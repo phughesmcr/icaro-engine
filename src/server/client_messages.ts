@@ -50,11 +50,8 @@ import {
   OFS_PARM0,
   OFS_RETURN,
 } from "../vm/opcodes.ts";
-import {
-  CLIENT_COMMAND_SIZE,
-  edFindFunctionIndex,
-  prExtfuncs,
-} from "../vm/edict.ts";
+import { CLIENT_COMMAND_SIZE, prExtfuncs } from "../vm/progs_init.ts";
+import { edFindFunctionIndex } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   prEdictNum,

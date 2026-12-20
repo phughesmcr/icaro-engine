@@ -38,15 +38,9 @@ import {
 import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
-import {
-  edClearEdict,
-  edLoadFromFile,
-  edMaxEdicts,
-  edNewString,
-  nomonsters,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../vm/edict.ts";
+import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
+import { edLoadFromFile, edNewString } from "../vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../vm/progs_init.ts";
 import {
   prEdictNum,
   prGetString,

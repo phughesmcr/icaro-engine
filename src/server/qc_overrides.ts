@@ -21,7 +21,8 @@ import {
   ev_vector,
   OFS_PARM0,
 } from "../vm/opcodes.ts";
-import { edFindGlobal, prExtfields, prExtfuncs } from "../vm/edict.ts";
+import { edFindGlobal, prExtfields } from "../vm/edict.ts";
+import { prExtfuncs } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   BUTTON_JUMP,

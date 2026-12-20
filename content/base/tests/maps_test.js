@@ -23,7 +23,7 @@ import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { prInit } from "../../../src/vm/edict.ts";
+import { prInit } from "../../../src/vm/progs_init.ts";
 import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,

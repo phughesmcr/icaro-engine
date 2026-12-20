@@ -41,7 +41,7 @@ import {
 } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
-import { edNewString } from "../../vm/edict.ts";
+import { edNewString } from "../../vm/edict_text.ts";
 import { svWriteClientdataToMessage } from "../../server/client_data.ts";
 import {
   type Client,

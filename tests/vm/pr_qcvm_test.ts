@@ -41,13 +41,15 @@ import {
   edAlloc,
   edFindFunction,
   max_edicts,
+  prExtfields,
+} from "../../src/vm/edict.ts";
+import {
   prAllocClientEdicts,
   prAllocEdicts,
-  prExtfields,
   prExtfuncs,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {

@@ -49,7 +49,7 @@ import {
   svc_playerinfo,
 } from "../../src/games/shared/protocol.ts";
 import "../../src/vm/progs.ts";
-import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -936,7 +936,7 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
   );
   const { MOVETYPE_FLY, MOVETYPE_NOCLIP, MOVETYPE_TOSS, MOVETYPE_WALK } =
     await import("../../src/sim/edict_constants.ts");
-  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
   const framing = await import("../../src/net/framing.ts");
   const read = await import("../../src/net/msg_read.ts");
   const oldClients = svs.clients;

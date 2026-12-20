@@ -31,13 +31,12 @@ import {
   OP_RETURN,
   OP_STORE_F,
 } from "../../src/vm/opcodes.ts";
+import { edFindFunctionIndex, prExtfields } from "../../src/vm/edict.ts";
 import {
-  edFindFunctionIndex,
   prAllocEdicts,
-  prExtfields,
   prExtfuncs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import {
   prEdictToProg,

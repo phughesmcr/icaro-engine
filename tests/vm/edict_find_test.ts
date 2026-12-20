@@ -5,7 +5,7 @@
 
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import type { Server } from "../../src/server/state.ts";
-import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import {
   edFindFlags,
   edFindFloat,

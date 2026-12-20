@@ -22,7 +22,7 @@ import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { svInit } from "../../../src/server/server_init.ts";
 import { svSpawnServer } from "../../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../../src/server/state.ts";
-import { prInit } from "../../../src/vm/edict.ts";
+import { prInit } from "../../../src/vm/progs_init.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { netState } from "../../../src/net/globals.ts";
 import { netDrivers, NetSocket } from "../../../src/net/socket.ts";

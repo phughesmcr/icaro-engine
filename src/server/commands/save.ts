@@ -18,13 +18,13 @@ import {
   progsDeps,
   serverSkill,
 } from "../../vm/progs.ts";
+import { edClearEdict } from "../../vm/edict.ts";
 import {
-  edClearEdict,
   edParseEdictFromParser,
   edParseGlobalsFromParser,
   edWrite,
   edWriteGlobals,
-} from "../../vm/edict.ts";
+} from "../../vm/edict_text.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { localClientPort, NUM_SPAWN_PARMS, sv, svs } from "../state.ts";

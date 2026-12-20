@@ -64,13 +64,12 @@ import {
   OFS_PARM7,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
+import { edFindFunction, edFindGlobal } from "../../vm/edict.ts";
 import {
-  edFindFunction,
-  edFindGlobal,
   prAllocClientEdicts,
   prEnableAutocvars,
   prLoadClientProgs,
-} from "../../vm/edict.ts";
+} from "../../vm/progs_init.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { pfAbort, pfFork, pfSleep, prThreadsRun } from "../../vm/thread.ts";
 import {

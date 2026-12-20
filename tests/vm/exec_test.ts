@@ -58,7 +58,7 @@ import {
 import * as pr_comp from "../../src/vm/opcodes.ts";
 import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
 import * as common from "../../src/console/print.ts";
-import { prLoadProgs } from "../../src/vm/edict.ts";
+import { prLoadProgs } from "../../src/vm/progs_init.ts";
 import { ProgsWriter, statementCode } from "../support/synthetic_progs.ts";
 import {
   pfMemalloc,

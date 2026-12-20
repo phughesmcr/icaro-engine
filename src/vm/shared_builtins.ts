@@ -23,7 +23,8 @@ import {
   OFS_RETURN,
 } from "./opcodes.ts";
 import { pfFixme, pfVarString } from "./builtins/core.ts";
-import { edFindFunctionIndex, edPrintEdicts, edPrintNum } from "./edict.ts";
+import { edFindFunctionIndex } from "./edict.ts";
+import { edPrintEdicts, edPrintNum } from "./edict_text.ts";
 import { prExecuteProgram } from "./exec.ts";
 import {
   prGlobalEdictNum,

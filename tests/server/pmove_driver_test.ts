@@ -170,9 +170,10 @@ const {
   svPmoveUndoJumps,
   svPmoveWriteBack,
 } = await import("../../src/server/pmove_driver.ts");
-const { edFindFieldOffset, prExtfields, prExtfuncs } = await import(
+const { edFindFieldOffset, prExtfields } = await import(
   "../../src/vm/edict.ts"
 );
+const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
 const { qcvm } = await import("../../src/vm/progs.ts");
 const {
   FL_JUMPRELEASED,

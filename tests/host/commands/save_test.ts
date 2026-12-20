@@ -20,6 +20,8 @@ const cvar = await import("../../../src/console/cvar.ts");
 const cvar_ns = await import("../../../src/console/cvar.ts");
 const { hostShutdownServer } = await import("../../../src/host/abort.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
+const pr_init = await import("../../../src/vm/progs_init.ts");
+const pr_text = await import("../../../src/vm/edict_text.ts");
 const progs = await import("../../../src/vm/progs.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
@@ -100,7 +102,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map start.bsp", cmd_state.srcCommand);
@@ -111,7 +113,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     // a level name with a newline, and a } inside an edict's string
     client.cl.levelname = "two\nlines";
     const player = progs.prEdictNum(1);
-    player.v.netname = pr_edict.edNewString("a } b");
+    player.v.netname = pr_text.edNewString("a } b");
     player.v.v_angle[0] = 30;
     player.v.v_angle[1] = 90;
     player.v.angles[0] = -10;
@@ -248,7 +250,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
     });
@@ -438,7 +440,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
@@ -515,7 +517,7 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map next", cmd_state.srcCommand);

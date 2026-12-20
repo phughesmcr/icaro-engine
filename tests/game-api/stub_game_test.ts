@@ -28,7 +28,7 @@ import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { serverState } from "../support/server_state.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
-import { prInit } from "../../src/vm/edict.ts";
+import { prInit } from "../../src/vm/progs_init.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,

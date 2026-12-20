@@ -1371,7 +1371,7 @@ for (const msec of [14, 60, 120]) {
 }
 
 Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it read", async () => {
-  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
   await onStartMap(
     "jumpheld",
     (client, queue, m) =>
@@ -1405,7 +1405,7 @@ Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it
 
 /** The engine's state a test of the override path changes, put back by restore */
 async function overrideState(client) {
-  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
   const { prGlobalStruct } = await import("../../src/vm/progs.ts");
   const g = prGlobalStruct();
   const ent = client.edict;

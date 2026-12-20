@@ -14,7 +14,10 @@ import {
   ev_float,
   ev_string,
 } from "../../src/vm/opcodes.ts";
-import { prAllocEdicts, prFindSupportedEffects } from "../../src/vm/edict.ts";
+import {
+  prAllocEdicts,
+  prFindSupportedEffects,
+} from "../../src/vm/progs_init.ts";
 import {
   EdictFieldAccessor,
   prSetStringsData,

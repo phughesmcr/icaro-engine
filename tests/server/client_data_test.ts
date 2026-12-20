@@ -27,7 +27,8 @@ import {
   svc_clientdata,
 } from "../../src/games/shared/protocol.ts";
 import { sv, svUser } from "../../src/server/state.ts";
-import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
 import { serverState } from "../support/server_state.ts";
 await import("../support/server_calls.ts");

@@ -43,11 +43,8 @@ import {
   ev_string,
   ev_vector,
 } from "../../../src/vm/opcodes.ts";
-import {
-  edFindField,
-  edFindFunction,
-  edParseEpair,
-} from "../../../src/vm/edict.ts";
+import { edFindField, edFindFunction } from "../../../src/vm/edict.ts";
+import { edParseEpair } from "../../../src/vm/edict_text.ts";
 import { edFieldAtOfs } from "../../../src/vm/value_print.ts";
 import { type Edict, prGetString, qcvm } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";

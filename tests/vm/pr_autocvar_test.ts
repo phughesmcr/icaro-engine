@@ -24,7 +24,7 @@ import {
   prEnableAutocvars,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import {
   clQcvm,
   prClearProgs,

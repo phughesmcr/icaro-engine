@@ -23,10 +23,12 @@ import {
   edAlloc,
   edFindFieldOffset,
   edFindFunction,
+} from "../../src/vm/edict.ts";
+import {
   prAllocClientEdicts,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import { pfFixme } from "../../src/vm/builtins/core.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { pfSleep, prThreadsRun } from "../../src/vm/thread.ts";

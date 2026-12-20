@@ -13,7 +13,7 @@ const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const { Cvar } = await import("../../src/console/cvar_registry.ts");
 const zone = await import("../../src/console/flush_command.ts");
 const { prProfile } = await import("../../src/vm/progs.ts");
-const pr_edict = await import("../../src/vm/edict.ts");
+const pr_edict = await import("../../src/vm/progs_init.ts");
 // hostInitCommands reaches the server's registrar through the wiring
 await import("../support/server_calls.ts");
 const { hostInitCommands } = await import(

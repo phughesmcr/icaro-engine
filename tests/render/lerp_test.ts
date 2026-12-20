@@ -661,7 +661,7 @@ async function lerpFinishRoundTrip(
   const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
     "../../src/vm/opcodes.ts"
   );
-  const { prAllocEdicts } = await import("../../src/vm/edict.ts");
+  const { prAllocEdicts } = await import("../../src/vm/progs_init.ts");
   const { statementCode } = await import("../support/synthetic_progs.ts");
   const { qcvm } = await import("../../src/vm/progs.ts");
   const { serverState } = await import("../support/server_state.ts");

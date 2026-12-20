@@ -39,7 +39,8 @@ import {
   cvarSet,
 } from "../../src/console/cvar.ts";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
-import { prAllocEdicts, prExtfields, prExtfuncs } from "../../src/vm/edict.ts";
+import { prAllocEdicts, prExtfuncs } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,

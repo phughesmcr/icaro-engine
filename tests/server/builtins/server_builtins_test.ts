@@ -31,11 +31,8 @@ import {
   OP_ADD_F,
   OP_DONE,
 } from "../../../src/vm/opcodes.ts";
-import {
-  edLoadFromFile,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../../../src/vm/edict.ts";
+import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
 import {
   prEdictToProg,
   prGetString,

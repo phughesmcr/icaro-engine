@@ -13,7 +13,7 @@ await import("../../src/fs/game_files.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const pr_edict = await import("../../src/vm/edict.ts");
+const pr_edict = await import("../../src/vm/progs_init.ts");
 const progs = await import("../../src/vm/progs.ts");
 const server_init = await import("../../src/server/server_init.ts");
 await import("../../src/server/physics.ts");

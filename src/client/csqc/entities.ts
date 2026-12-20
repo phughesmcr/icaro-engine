@@ -60,7 +60,8 @@ import {
   OFS_PARM5,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
-import { edAlloc, edFindField, edFree, edParseEpair } from "../../vm/edict.ts";
+import { edAlloc, edFindField, edFree } from "../../vm/edict.ts";
+import { edParseEpair } from "../../vm/edict_text.ts";
 import { edFindFlags, edFindFloat, edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";

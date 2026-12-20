@@ -161,11 +161,8 @@ import {
 } from "../../../src/server/client_messages.ts";
 import { serverState } from "../../support/server_state.ts";
 import { addStoredPak } from "../../support/stored_pak.ts";
-import {
-  prAllocEdicts,
-  prExtfields,
-  prLoadProgs,
-} from "../../../src/vm/edict.ts";
+import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
+import { prExtfields } from "../../../src/vm/edict.ts";
 import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import {

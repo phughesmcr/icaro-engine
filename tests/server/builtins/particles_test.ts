@@ -43,9 +43,8 @@ const {
   svSaveParticlePrecaches,
   svSendParticlePrecaches,
 } = await import("../../../src/server/builtins/particles.ts");
-const { prAllocEdicts, prExtfields } = await import(
-  "../../../src/vm/edict.ts"
-);
+const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
+const { prExtfields } = await import("../../../src/vm/edict.ts");
 const { MAX_PARTICLETYPES } = await import(
   "../../../src/sim/limits.ts"
 );

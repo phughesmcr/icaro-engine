@@ -12,7 +12,7 @@ import {
 } from "../../../src/server/builtins/surfaces.ts";
 import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
 import { serverState } from "../../support/server_state.ts";
-import { prAllocEdicts } from "../../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

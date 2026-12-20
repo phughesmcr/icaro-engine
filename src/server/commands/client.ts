@@ -12,7 +12,7 @@ import {
 } from "../../net/protocol/protocol_defs.ts";
 import { VERSION } from "../../sim/limits.ts";
 import { prGetString, prGlobalStruct } from "../../vm/progs.ts";
-import { edNewString } from "../../vm/edict.ts";
+import { edNewString } from "../../vm/edict_text.ts";
 import { cvarVariableString, cvarVariableValue } from "../../console/cvar.ts";
 import { netState } from "../../net/globals.ts";
 import { cmdArgc, cmdArgs, cmdArgv } from "../../console/cmd.ts";

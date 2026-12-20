@@ -30,7 +30,8 @@ import {
   svc_playerinfo,
 } from "../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,

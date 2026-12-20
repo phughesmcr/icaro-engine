@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../../src/console/args.ts";
 import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { prInit, prLoadProgs } from "../../../src/vm/edict.ts";
+import { prInit, prLoadProgs } from "../../../src/vm/progs_init.ts";
 import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";

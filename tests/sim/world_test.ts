@@ -28,7 +28,8 @@ import {
 } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
 import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
-import { edFree, prAllocEdicts } from "../../src/vm/edict.ts";
+import { edFree } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,

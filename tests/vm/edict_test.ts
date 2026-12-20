@@ -9,6 +9,8 @@ import {
   edFindFunction,
   edFindGlobal,
   edFree,
+} from "../../src/vm/edict.ts";
+import {
   edNewString,
   edParseEdict,
   edParseEpair,
@@ -16,9 +18,8 @@ import {
   edPrintEdictF,
   edWrite,
   edWriteGlobals,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../../src/vm/progs_init.ts";
 import {
   edPrint,
   prGlobalString,

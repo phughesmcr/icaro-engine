@@ -21,7 +21,8 @@ import {
 } from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
-import { edFindFunction, prInit } from "../../src/vm/edict.ts";
+import { edFindFunction } from "../../src/vm/edict.ts";
+import { prInit } from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import {
   OFS_PARM0,
