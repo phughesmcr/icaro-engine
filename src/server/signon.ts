@@ -166,6 +166,7 @@ export function svSendServerinfo(client: Client): void {
   client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
   client.signonOwed = true;
+  client.signonStage = 0;
   client.serverinfoHeld = false;
   client.spawned = false; // need prespawn, spawn, etc
   client.knowntoqc = false;

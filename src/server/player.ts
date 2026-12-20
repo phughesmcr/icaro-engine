@@ -974,6 +974,9 @@ function svRunPostThink(client: Client): void {
   }
 }
 
+/** The longest ping, in seconds, a client's clc_move can report */
+const MAX_PING_TIME = 4;
+
 /**
  * Reads a revision 5 clc_move and runs each move newer than the last one
  * run. A count outside 1 to CLC_MOVE_BACKUP is a bad read, which drops the
@@ -1024,8 +1027,18 @@ export function svReadClientMove(client: Client): void {
     return;
   }
 
-  client.pingTimes[client.numPings % NUM_PING_TIMES] = sv.time - ping;
-  client.numPings++;
+  // Not in C: the ping is the client's word, and NaN would make the average
+  // differ from the last one sent, so datagram.ts rewrites STAT_PING every
+  // frame. A sample that isn't a number is dropped, and any other is held to
+  // 0..MAX_PING_TIME seconds.
+  const latency = sv.time - ping;
+  if (Number.isFinite(latency)) {
+    client.pingTimes[client.numPings % NUM_PING_TIMES] = Math.min(
+      Math.max(latency, 0),
+      MAX_PING_TIME,
+    );
+    client.numPings++;
+  }
 
   const runs = svMovesRun(client);
   for (let i = 0; i < count; i++) {
@@ -1118,8 +1131,19 @@ export function svParsePacket(
   body: string,
   now: number,
 ): boolean {
-  const fnum = prExtfuncs.SV_ParseConnectionlessPacket;
-  if (fnum === 0 || client.spawned === false || client.edict === null) {
+  return svPacketAdmit(client, now) && svRunPacket(client, body);
+}
+
+/**
+ * Whether a packet from `client` will be run, spending one of its tokens if
+ * so: the checks svParsePacket makes before it runs the progs, apart so the
+ * message reader can skip the body of a packet that will be refused.
+ */
+function svPacketAdmit(client: Client, now: number): boolean {
+  if (
+    prExtfuncs.SV_ParseConnectionlessPacket === 0 || client.spawned === false ||
+    client.edict === null
+  ) {
     return false;
   }
   client.packetTokens = svBucketRefill(
@@ -1132,14 +1156,21 @@ export function svParsePacket(
   client.packetTime = now;
   if (client.packetTokens < 1) return false;
   client.packetTokens--;
+  return true;
+}
 
+/** Runs SV_ParseConnectionlessPacket for a packet svPacketAdmit took */
+function svRunPacket(client: Client, body: string): boolean {
+  const fnum = prExtfuncs.SV_ParseConnectionlessPacket;
+  const edict = client.edict;
+  if (edict === null) return false;
   const address = client.netconnection !== null ?
     client.netconnection.address :
     "";
   prSetGlobalInt(OFS_PARM0, prSetTempString(address));
   prSetGlobalInt(OFS_PARM0 + 3, prSetTempString(body));
   prGlobalStruct().time = sv.time;
-  prGlobalStruct().self = prEdictToProg(client.edict);
+  prGlobalStruct().self = prEdictToProg(edict);
   prExecuteProgram(fnum);
   return prGlobalFloat(OFS_RETURN) !== 0;
 }
@@ -1289,12 +1320,20 @@ export function svReadClientMessage(client: Client): boolean {
             svRequestCsprogs(client, hash, size);
           } else if (id === ICARO_EXT_PACKET && length <= ICARO_PACKET_MAX) {
             // the client program's sendpacket (revision 13)
-            let body = "";
-            for (let i = 0; i < length; i++) {
-              body += String.fromCharCode(msgReadByte());
+            // Deviation: the progs hook, spawned state and token bucket are
+            // checked before the body is built, so a client that floods
+            // refused packets costs a skip, not up to ICARO_PACKET_MAX
+            // string appends each. One fromCharCode over the bytes (not a
+            // "latin1" TextDecoder, which is windows-1252 for 0x80-0x9f).
+            if (svPacketAdmit(client, netState.netTime)) {
+              const start = msgState.msgReadCount;
+              const body = String.fromCharCode(
+                ...msgState.netMessage.data.subarray(start, start + length),
+              );
+              msgState.msgReadCount = start + length;
+              left = 0;
+              svRunPacket(client, body);
             }
-            left = 0;
-            svParsePacket(client, body, netState.netTime);
           }
           for (let i = 0; i < left; i++) {
             msgReadByte();

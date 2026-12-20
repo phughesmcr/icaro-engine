@@ -106,6 +106,33 @@ for (const num of [1, 2, 3]) {
   });
 }
 
+Deno.test("spawn before prespawn, and begin before spawn, are ignored", () => {
+  connectUpTo(1);
+  send("begin");
+  send("spawn");
+  step(2);
+  assertEquals(signonnums(), [], "no svc_signonnum 3 for a spawn out of order");
+  assert(!peer.client.spawned, "begin out of order didn't put it in the game");
+
+  // in order, they work
+  send("prespawn");
+  assertEquals(signOn(), [2, 3], "the rest of the signon");
+  assert(peer.client.spawned, "then the client is in the game");
+});
+
+Deno.test("begin right after prespawn is ignored", () => {
+  connectUpTo(2);
+  send("begin");
+  step(2);
+  assert(!peer.client.spawned, "begin skipped spawn's ClientConnect");
+  send("spawn");
+  step(2);
+  assertEquals(signonnums(), [3]);
+  send("begin");
+  step(1);
+  assert(peer.client.spawned, "begin after spawn");
+});
+
 Deno.test("the serverinfo waits for the answer over several level changes", () => {
   connectUpTo(3);
   changeLevel(GD_BASE_MAPS.next);

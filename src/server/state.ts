@@ -375,6 +375,11 @@ export class Client {
    * (prespawn, spawn or begin). Never more than one at a time.
    */
   declare signonOwed: boolean;
+  /**
+   * Not in C: how far it has signed on to this level: 0 sent the serverinfo,
+   * 1 prespawn taken, 2 spawn taken. spawn needs 1 and begin 2.
+   */
+  declare signonStage: number;
   /** Not in C: its serverinfo waits for that answer (svStartSignon) */
   declare serverinfoHeld: boolean;
   /** Not in C: it signs on again to the level it plays (svReconnect) */
@@ -570,6 +575,7 @@ export class Client {
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonOwed = false;
+    this.signonStage = 0;
     this.serverinfoHeld = false;
     this.rejoining = false;
     this.rejoinIntermission = 0;

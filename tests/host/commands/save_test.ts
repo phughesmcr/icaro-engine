@@ -182,6 +182,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.edict = progs.prEdictNum(1);
     c.netconnection = { connecttime: 0 };
     svUser.svPlayer = c.edict;
+    c.signonStage = 1; // prespawn taken
     cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");

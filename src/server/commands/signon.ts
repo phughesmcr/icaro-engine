@@ -2,7 +2,7 @@
 // Server. prespawn, spawn and begin.
 
 import { sysFloatTime, sysPrintf } from "../../platform/sys.ts";
-import { conPrintf } from "../../console/print.ts";
+import { conDPrintf, conPrintf } from "../../console/print.ts";
 import {
   msgWriteAngle,
   msgWriteByte,
@@ -73,6 +73,7 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
     return;
   }
   if (svTakeSignonAnswer(hostClient) === false) return;
+  hostClient.signonStage = 1;
 
   // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
   // one per message, then svc_signonnum 2
@@ -112,6 +113,13 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
     return;
   }
   if (svTakeSignonAnswer(hostClient) === false) return;
+  // Deviation: C, QuakeSpasm and Ironwail take spawn at any stage, so a
+  // guest can skip prespawn; the order is held here, as for begin
+  if (hostClient.signonStage !== 1) {
+    conDPrintf("Spawn not valid -- prespawn first\n");
+    return;
+  }
+  hostClient.signonStage = 2;
 
   // run the entrance script
   hostClient.knowntoqc = true; // QSS Host_Spawn_f
@@ -266,6 +274,14 @@ export function hostBeginF(ctx: CmdExecutionContext) {
 
   const client = hostCtxClient(ctx);
   if (svTakeSignonAnswer(client) === false) return;
+  // Deviation: C, QuakeSpasm and Ironwail take begin at any stage, so a
+  // guest could play in the slot's leftover edict, with no ClientConnect or
+  // PutClientInServer. It needs the spawn that runs them.
+  if (client.signonStage !== 2) {
+    conDPrintf("Begin not valid -- spawn first\n");
+    return;
+  }
+  client.signonStage = 3;
   client.spawned = true;
   client.enteredGame = true;
   // Not in C: moves of the level before may still arrive after serverinfo,
