@@ -44,8 +44,8 @@ much less than those engines do.
 - **One unload.** What a machine holds is the `Qcvm`'s own: the program, its call
   stack, `memalloc` heap and threads, and what its builtins keep in
   `Qcvm.builtinState`, which is open files and the folder rule, searches, string
-  buffers and hash tables (table 0 too, so it lasts as long as the program is
-  loaded), and JSON trees. Handles and their caps (256 files, 16 searches) are per
+  buffers and hash tables (FTEQW's table 0 is kept when the server loads the next
+  map's progs, and goes when the program unloads), and JSON trees. Handles and their caps (256 files, 16 searches) are per
   machine. `prClearProgs` is the one unload, as Ironwail's and Quakespasm-Spiked's
   `PR_ClearProgs` with `PR_ShutdownExtensions`: it saves open files as `fclose`
   does and frees the rest. `prLoadProgs`, a client program's unload, `hostError` and

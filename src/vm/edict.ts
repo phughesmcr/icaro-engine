@@ -982,7 +982,12 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   // installed (a bad file, refused above, leaves it), its files saved and what
   // its builtins hold freed
   // @see Ironwail Quake/pr_edict.c PR_LoadProgs
+  // Deviation: FTEQW's hash table 0 is "game-persistent", which the references
+  // with no hash tables can't show, so a new map's progs keeps it; the
+  // server's shutdown frees it with the rest.
+  const table0 = qcvm.builtinState.strbuf.table0;
   prClearProgs(qcvm);
+  qcvm.builtinState.strbuf.table0 = table0;
   prInstallProgs(file);
 
   // bind "= #0" builtins by name, and reset per-progs builtin state

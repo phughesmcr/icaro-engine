@@ -75,7 +75,10 @@ interface HashTable {
 export interface StrbufState {
   buffers: (Array<string | null> | null)[];
   tables: (HashTable | null)[];
-  /** the game-persistent table, #0, made on first use */
+  /**
+   * the game-persistent table, #0, made on first use. It outlives the
+   * server's map change (prLoadProgs) and goes when the VM unloads.
+   */
   table0: HashTable | null;
   chars: number;
 }

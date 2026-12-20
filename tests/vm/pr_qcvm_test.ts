@@ -4,6 +4,8 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
+// registers the unload hook that saves open files
+import "../../src/vm/builtins/files.ts";
 import * as common from "../../src/console/print.ts";
 import {
   ev_float,
@@ -776,4 +778,39 @@ Deno.test("a csprogs.dat load takes max_edicts rows", () => {
   } finally {
     max_edicts.value = saved;
   }
+});
+
+Deno.test("the server's next progs saves the last one's files and frees its builtins' state, but keeps hash table 0", () => {
+  withTwoVMs(({ server }) => {
+    localStorage.clear();
+    const state = svQcvm.builtinState;
+    const table0 = { defaultType: 1, entries: [], byKey: new Map() };
+    state.strbuf.table0 = table0;
+    state.strbuf.buffers.push([]);
+    state.strbuf.tables.push(table0);
+    state.json.nodes.set(1, {});
+    state.searches.push({ flags: 0, entries: [] });
+    state.files.handles.push({
+      key: "qcvm-reload-test",
+      folder: null,
+      keepEnd: false,
+      data: "kept",
+      offset: 4,
+      refused: false,
+    });
+
+    prLoadProgs(server.data);
+
+    assertEqual(localStorage.getItem("qcvm-reload-test"), "kept", "saved");
+    assertEqual(svQcvm.builtinState.files.handles.length, 0, "files");
+    assertEqual(svQcvm.builtinState.searches.length, 0, "searches");
+    assertEqual(svQcvm.builtinState.strbuf.buffers.length, 0, "buffers");
+    assertEqual(svQcvm.builtinState.strbuf.tables.length, 0, "tables");
+    assertEqual(svQcvm.builtinState.json.nodes.size, 0, "JSON");
+    assertEqual(svQcvm.builtinState.strbuf.table0 === table0, true, "table 0");
+
+    prClearProgs(svQcvm);
+    assertEqual(svQcvm.builtinState.strbuf.table0, null, "gone at unload");
+    localStorage.clear();
+  });
 });
