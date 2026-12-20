@@ -399,7 +399,7 @@ function prDefsError(defs: DDef[], limit: number, what: string): string | null {
     const def = defs[i];
     const words = prDefType(def.type) === ev_vector ? 3 : 1;
     if (def.ofs + words > limit) {
-      return "progs.dat " + what + " def " + i + " (" + def.ofs +
+      return what + " def " + i + " (" + def.ofs +
         ") is outside the " + limit + " " + what + "s";
     }
   }
@@ -427,12 +427,12 @@ function prFunctionsError(
     const f = functions[i];
     if (f.firstStatement < 0) continue;
     if (f.locals < 0 || f.parmStart < 0 || f.parmStart > numglobals) {
-      return "progs.dat function " + i + " has " + f.locals +
+      return "function " + i + " has " + f.locals +
         " locals at " + f.parmStart + ", outside the " + numglobals +
         " globals";
     }
     if (f.numparms > MAX_PARMS) {
-      return "progs.dat function " + i + " has " + f.numparms +
+      return "function " + i + " has " + f.numparms +
         " parms, more than " + MAX_PARMS;
     }
   }
@@ -441,7 +441,9 @@ function prFunctionsError(
 
 /**
  * The tables of a progs file whose header the caller has checked, or the
- * message of the error in them
+ * message of the error in them. The message names no file (the caller knows
+ * which one it is loading: progs.dat, csprogs.dat), except C's own text, which
+ * starts "PR_LoadProgs:".
  */
 export function prParseProgs(
   fileData: ArrayBuffer,
