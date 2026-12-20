@@ -2,9 +2,8 @@
 // The server's autosave check, run at the end of each tick.
 
 import { CONTENTS_LAVA, CONTENTS_SLIME } from "../sim/model/bspfile.ts";
-import { sysError } from "../platform/sys.ts";
 import { cbufAddText } from "../console/cmd.ts";
-import { sv, svs } from "./state.ts";
+import { localClientPort, sv, svs } from "./state.ts";
 import { sv_autosave, sv_autosave_interval } from "../sim/rules_cvars.ts";
 import {
   FL_GODMODE,
@@ -15,25 +14,6 @@ import {
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prGlobalStruct } from "../vm/progs.ts";
 
-/** What the autosave check calls that the server doesn't hold. */
-export interface AutosaveDeps {
-  /** the local player's client, wherever it runs */
-  localClient(): {
-    readonly present: boolean;
-    readonly intermission: number;
-    readonly signedOn: boolean;
-  };
-}
-
-export const autosaveDeps: AutosaveDeps = {
-  localClient: () => sysError("LocalClient: not registered"),
-};
-
-/** Fills autosaveDeps; the wiring calls it (src/wire/server.ts). */
-export function autosaveInstall(deps: AutosaveDeps): void {
-  Object.assign(autosaveDeps, deps);
-}
-
 /**
  * Ironwail host.c Host_CheckAutosave: saves to autosave/<map> when the single
  * player has gone long enough without saving and is not in danger. C's
@@ -41,7 +21,7 @@ export function autosaveInstall(deps: AutosaveDeps): void {
  * @see Ironwail Quake/host.c Host_CheckAutosave
  */
 export function hostCheckAutosave(): void {
-  const local = autosaveDeps.localClient();
+  const local = localClientPort.localClient();
   // a dedicated server has no client to save for
   if (local.present === false) return;
   if (

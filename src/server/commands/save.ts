@@ -27,7 +27,7 @@ import {
 } from "../../vm/edict.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
-import { NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
+import { localClientPort, NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
 import { svLinkEdict } from "../../sim/world.ts";
 import {
   AUTOSAVE_DIR,
@@ -37,7 +37,6 @@ import {
 } from "../../platform/save_names.ts";
 import { saveEncode, saveStore } from "../../platform/save_store.ts";
 import type { SaveToLoad } from "../../sim/saved_game.ts";
-import { serverCmdDeps } from "./deps.ts";
 
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
@@ -61,9 +60,9 @@ function hostSavegameComment() {
   // message (cl.mapname there; saving needs a local server, so sv.name is
   // the same map), and turn CRs and LFs into spaces: a level name with a
   // newline (autumn_sp) would otherwise break the line-based save file.
-  // With no client, cl's zeroed fields. serverCmdDeps.localClient(): the client may run
+  // With no client, cl's zeroed fields. localClientPort: the client may run
   // on another thread than this server.
-  const local = serverCmdDeps.localClient();
+  const local = localClientPort.localClient();
   let text = local.levelName !== "" ? local.levelName : sv.name;
   text = text.substring(0, 22).replace(/[\r\n]/g, " ");
   while (text.length < 22) text += " ";
@@ -137,7 +136,7 @@ function hostSaveRefusal() {
   if (sv.nomonsters) return 'Can\'t save when using "nomonsters".\n';
 
   if (
-    serverCmdDeps.localClient().intermission !== 0 ||
+    localClientPort.localClient().intermission !== 0 ||
     svs.clients[0].rejoinIntermission !== 0 // not at the client yet
   ) {
     return "Can't save in intermission.\n";

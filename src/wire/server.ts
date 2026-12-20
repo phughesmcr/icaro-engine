@@ -47,8 +47,6 @@ import { hostState } from "../host/host_state.ts";
 import { serverCmdInstall } from "../server/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
-import { serverFrameInstall } from "../server/server_frame.ts";
-import { autosaveInstall, hostCheckAutosave } from "../server/autosave.ts";
 import { svDropClient } from "../server/client_drop.ts";
 import { svMainInstall } from "../server/server_init.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
@@ -63,7 +61,7 @@ import {
 import { localClient } from "../host/local_player.ts";
 import { ca_dedicated, clientHostState } from "../host/client_port.ts";
 
-import { sv, svs } from "../server/state.ts";
+import { localClientInstall, sv, svs } from "../server/state.ts";
 
 import { hostClearMemory } from "../host/startup.ts";
 import { hostError } from "../host/abort.ts";
@@ -153,11 +151,9 @@ export function wireServerCalls(): void {
     load: svLoadSave,
     viewthing: svViewthingFrame,
   });
-  playerInstall({ svDropClient, localClient });
-  serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });
-  autosaveInstall({ localClient });
+  playerInstall({ svDropClient });
+  localClientInstall(localClient);
   serverCmdInstall({
-    localClient,
     setNoclipAnglehack: (on) => {
       hostState.noclipAnglehack = on;
     },

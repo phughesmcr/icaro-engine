@@ -608,7 +608,7 @@ Deno.test("autosave: refusals match save, without printing", async () => {
     // the page's tick carries cl.intermission to the Worker's localClient
     () =>
       onServer(async (load) =>
-        (await load("src/server/commands/deps.ts")).serverCmdDeps
+        (await load("src/server/state.ts")).localClientPort
           .localClient().intermission !== 0
       ),
   );
