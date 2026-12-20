@@ -6,7 +6,7 @@ import { changeLevel, serverRealm, step } from "../../support/server_realm.ts";
 import { serverPeer } from "../../support/net_driver.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { svExecuteUserCommand } from "../../../src/server/client_messages.ts";
-import { Client, sv, svs } from "../../../src/server/state.ts";
+import { Client, DropHold, sv, svs } from "../../../src/server/state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { NET_LOST_TIMEOUT } from "../../../src/net/framing.ts";
 import { netNewQSocket } from "../../../src/net/socket_pool.ts";
@@ -531,7 +531,7 @@ Deno.test("a level change while held keeps the place, with no ClientDisconnect i
 Deno.test("a send that fails on a transport already closed gets the short hold", () => {
   joinAs(SECRET_A);
   peer.client.netconnection!.lostReason = "the transport closed";
-  svDropClient(peer.client, true, "", "silent"); // what a failed send does
+  svDropClient(peer.client, true, "", DropHold.Silent); // what a failed send does
   assert(peer.client.held);
   assertEquals(
     peer.client.heldUntil - hostTiming.realtime,
@@ -541,7 +541,7 @@ Deno.test("a send that fails on a transport already closed gets the short hold",
 
   // on a connection with no reason, a failed send is a silent one
   joinAs(SECRET_A);
-  svDropClient(peer.client, true, "", "silent");
+  svDropClient(peer.client, true, "", DropHold.Silent);
   assertEquals(peer.client.heldUntil - hostTiming.realtime, 120);
 });
 

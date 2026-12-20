@@ -483,35 +483,66 @@ export function svPmoveTouch(
  * @see WinQuake/sv_phys.c SV_Physics_Client
  */
 export function svPhysicsClient(ent: Edict, num: number): void {
-  if (svPhysicsClientStep(ent, num)) svPlayerPostThink(ent);
+  if (svPhysicsClientStep(svs.clients[num - 1], ent)) svPlayerPostThink(ent);
 }
 
 /**
- * SV_Physics_Client up to its link: PlayerPreThink, the think and the move.
- * Returns whether PlayerPostThink may follow: false for an unconnected slot,
- * a client not yet put in the server, or a player its think freed.
- *
- * A step of `pmoveMsec` (above 0: svRunMoveSteps found it eligible before
- * PlayerPreThink, and ran svClientThink without acceleration) moves by
- * pmove if PlayerPreThink left it eligible: svPmoveStep. `buttons` are the
- * command's, for pmove's jump; a step without a move reads .button2.
+ * SV_Physics_Client up to its link: PlayerPreThink, the think and the move,
+ * on NetQuake's physics. Returns whether PlayerPostThink may follow: false
+ * for an unconnected slot, a client not yet put in the server, or a player
+ * its think freed. A step without a command reads the jump from .button2.
  * @see WinQuake/sv_phys.c SV_Physics_Client
+ */
+export function svPhysicsClientStep(client: Client, ent: Edict): boolean {
+  return svClientStep(client, ent, null, 0);
+}
+
+/**
+ * svPhysicsClientStep for one step of a command: `buttons` are the command's,
+ * for the jump.
  * @see QW/server/sv_user.c SV_RunCmd
  */
-export function svPhysicsClientStep(
+export function svPhysicsCommandStep(
+  client: Client,
   ent: Edict,
-  num: number,
-  pmoveMsec = 0,
-  buttons = -1,
+  buttons: number,
 ): boolean {
-  const client = svs.clients[num - 1];
+  return svClientStep(client, ent, buttons, 0);
+}
+
+/**
+ * svPhysicsCommandStep of `msec` (above 0: svRunMoveSteps found the player
+ * eligible before PlayerPreThink, and ran svClientThink without
+ * acceleration). It moves by pmove if PlayerPreThink left the player
+ * eligible: svPmoveStep; otherwise it takes NetQuake's path.
+ * @see QW/server/sv_user.c SV_RunCmd
+ */
+export function svPhysicsPmoveStep(
+  client: Client,
+  ent: Edict,
+  buttons: number,
+  msec: number,
+): boolean {
+  return svClientStep(client, ent, buttons, msec);
+}
+
+/**
+ * The step behind the entry points above: `buttons` null reads .button2,
+ * `pmoveMsec` 0 takes NetQuake's path.
+ */
+function svClientStep(
+  client: Client,
+  ent: Edict,
+  buttons: number | null,
+  pmoveMsec: number,
+): boolean {
   if (!svClientPlays(client)) {
     return false; // unconnected slot
   }
   // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
   // sv_gameplayfix_spawnbeforethinks is set
   if (
-    svs.clients[num - 1].knowntoqc === false &&
+    client.knowntoqc === false &&
     sv_gameplayfix_spawnbeforethinks.value !== 0
   ) {
     return false;
@@ -519,7 +550,7 @@ export function svPhysicsClientStep(
 
   // call standard client pre-think
   // the command's jump, before PlayerPreThink can clear .button2
-  const jump = buttons >= 0 ?
+  const jump = buttons !== null ?
     buttons & BUTTON_JUMP :
     (ent.v.button2 !== 0 ? BUTTON_JUMP : 0);
   svPmoveSnapshot(ent);
@@ -529,7 +560,7 @@ export function svPhysicsClientStep(
   prExecuteProgram(globals.PlayerPreThink);
   svPmoveDetectDrag(ent, hostTiming.hostFrametime);
 
-  if (pmoveMsec > 0 && svPmoveEligible(ent)) {
+  if (pmoveMsec > 0 && buttons !== null && svPmoveEligible(ent)) {
     return svPmoveStep(client, ent, pmoveMsec, buttons);
   }
   // a step that runs no playerMove: a held button doesn't jump after it
@@ -559,7 +590,7 @@ export function svPhysicsClientStep(
       }
       if (
         !svCheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP) &&
-        svs.clients[num - 1].onladder !== true
+        client.onladder !== true
       ) {
         svAddGravity(ent);
       }

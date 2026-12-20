@@ -15,7 +15,7 @@ import {
 import { svClearThinkScratch, svClientThink } from "./client_think.ts";
 import { svInputStep } from "./qc_overrides.ts";
 import type { Client } from "./state.ts";
-import { svClientPlays, svs, svUser } from "./state.ts";
+import { DropHold, svClientPlays, svs, svUser } from "./state.ts";
 
 /** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
@@ -24,7 +24,7 @@ export interface PlayerDeps {
     client: Client,
     crash: boolean,
     reason?: string,
-    hold?: boolean | "silent",
+    hold?: DropHold,
   ): void;
 }
 
@@ -58,7 +58,7 @@ export function svRunClients(): void {
         client,
         false,
         svReadFailureReason(),
-        svReadFailureReason() === "",
+        svReadFailureReason() === "" ? DropHold.Hold : DropHold.None,
       );
       continue;
     }
