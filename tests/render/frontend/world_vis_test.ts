@@ -504,7 +504,7 @@ function compareSpecialCases(world: Model): void {
 }
 
 function loadPakMap(pak: Uint8Array, map: string): Model {
-  comAddPack(comLoadPackFile("pak0.pak", pak.slice().buffer)!);
+  comAddPack(comLoadPackFile("pak0.pak", pak.slice().buffer));
   const world = modForName("maps/" + map + ".bsp", true);
   assert(world !== null, map + " loads");
   return world;

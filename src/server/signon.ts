@@ -424,7 +424,7 @@ function svPlaceIndex(secret: Uint8Array | null): number {
 
 /**
  * Web-only: whether secret names a place the server holds or still has
- * connected. The net layer asks (NetPort.holdsPlace) so a full room lets its
+ * connected. The net layer asks (netState.holdsPlace) so a full room lets its
  * guest in to take that place back.
  */
 export function svHoldsPlace(secret: Uint8Array | null): boolean {

@@ -4,7 +4,6 @@
 import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
-import { netPort } from "./framing.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarSet } from "../console/cvar.ts";
 import { hostcache, netCounts, netDrivers } from "./socket.ts";
@@ -69,7 +68,7 @@ export function maxPlayersF() {
     return;
   }
 
-  const { sv, svs } = netPort;
+  const { sv, svs } = netState;
   if (sv === null || svs === null) return;
   if (cmdArgc() !== 2) {
     conPrintf('"maxplayers" is "' + svs.maxclients + '"\n');
