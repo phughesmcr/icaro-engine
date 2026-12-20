@@ -26,7 +26,8 @@ import {
   conScroll,
   conScrollTop,
 } from "./console_draw.ts";
-import { Cvar, type CvarRegistry } from "./cvar_registry.ts";
+import { Cvar, cvarFindVar, cvarRegisterVariable } from "./cvar_registry.ts";
+import { cvarState } from "./cvar_state.ts";
 import type { CommandSystem } from "./cmd_system.ts";
 
 /**
@@ -119,8 +120,6 @@ interface ConRuntimeState {
 interface ConsoleHostDeps {
   /** Command system used for console command registration and tab completion. */
   cmds: CommandSystem;
-  /** Cvar registry used for `con_notifytime` registration and tab completion. */
-  cvars: CvarRegistry;
 }
 
 /** Minimal game-client callbacks invoked by `ConsoleHost`. */
@@ -150,14 +149,14 @@ interface ConsoleHostOptions {
 /**
  * Instantiable Quake developer console host (`WinQuake/console.c`). Wires its
  * own `ConsoleBuffer`, `TabCompleter`, `con_notifytime` cvar, and externals
- * directly to the injected `CommandSystem` and `CvarRegistry`.
+ * directly to the injected `CommandSystem` and the cvar functions.
  */
 export class ConsoleHost {
   /** Backing `ConState` layout and initialization state. */
   readonly state: ConState;
   /** Scrollback ring buffer and notify timestamps owned by this host. */
   readonly buffer: ConsoleBuffer;
-  /** Tab completer wired directly to this host's `cmds`, `cvars`, and `safePrintf`. */
+  /** Tab completer wired directly to this host's `cmds`, the cvar table, and `safePrintf`. */
   readonly tab: TabCompleter;
   /** Resolved external draw/sound/clock callbacks. */
   readonly ext: ConExternalsResolved;
@@ -177,14 +176,12 @@ export class ConsoleHost {
   /** Key/edit-line state bound to this console host. */
   readonly keyState: KeyState;
   readonly #cmds: CommandSystem;
-  readonly #cvars: CvarRegistry;
   readonly #getGameClient: () => ConGameClient | null;
   readonly #setSetting: (key: string, value: string) => boolean;
 
-  /** Creates a `ConsoleHost` bound to `deps.cmds` and `deps.cvars`. */
+  /** Creates a `ConsoleHost` bound to `deps.cmds`. */
   constructor(deps: ConsoleHostDeps, options: ConsoleHostOptions = {}) {
     this.#cmds = deps.cmds;
-    this.#cvars = deps.cvars;
     this.state = options.state ?? createConState();
     this.keyState = options.keyState ?? createKeyState();
     this.#getGameClient = options.getGameClient ?? (() => null);
@@ -220,8 +217,8 @@ export class ConsoleHost {
       notifyTopCss: 0,
     };
     this.tab = new TabCompleter({
-      findVar: (name: string) => this.#cvars.findVar(name),
-      cvars: () => this.#cvars.state.cvarVars.values(),
+      findVar: (name: string) => cvarFindVar(name),
+      cvars: () => cvarState.cvarVars.values(),
       commands: () => this.#cmds.state.cmdFunctions.values(),
       aliases: () => this.#cmds.state.cmdAlias.values(),
       listFiles: options.listFiles ?? (() => []),
@@ -372,11 +369,11 @@ export class ConsoleHost {
     this.printf("Console initialized.\n");
 
     // register our commands
-    this.#cvars.registerVariable(this.notifytime);
-    this.#cvars.registerVariable(this.notifycenter);
-    this.#cvars.registerVariable(this.notifyfade);
-    this.#cvars.registerVariable(this.notifyfadetime);
-    this.#cvars.registerVariable(this.maxcols);
+    cvarRegisterVariable(this.notifytime);
+    cvarRegisterVariable(this.notifycenter);
+    cvarRegisterVariable(this.notifyfade);
+    cvarRegisterVariable(this.notifyfadetime);
+    cvarRegisterVariable(this.maxcols);
 
     this.#cmds.addCommand("toggleconsole", () => this.toggleConsole());
     this.#cmds.addCommand("messagemode", () => this.messageMode());

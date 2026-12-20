@@ -43,7 +43,7 @@ export type CmdSource = typeof srcClient | typeof srcCommand;
  */
 export type XCommand = (ctx: CmdExecutionContext) => void;
 
-/** Signature of `cmdAddCommand`, passed to `CvarRegistry.registerCommands` to avoid an import cycle. */
+/** Signature of `cmdAddCommand`, passed to `cvarRegisterCommands`. */
 export type CmdAddCommand = (
   cmdName: string,
   fn: XCommand | null,
