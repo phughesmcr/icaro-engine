@@ -192,10 +192,10 @@ const csqcWorldSource: WorldSource = {
     return cl.worldmodel;
   },
   get edicts() {
-    return clQcvm.edictTable!.edicts;
+    return clQcvm.edictTable.edicts;
   },
   get numEdicts() {
-    return clQcvm.edictTable!.numEdicts;
+    return clQcvm.edictTable.numEdicts;
   },
   model: csqcModel,
   get time() {
