@@ -2,15 +2,16 @@ import {
   MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
-  netChannelBuildHandshakeReply,
-  netChannelBuildHello,
-  netChannelEnsureSequencer,
+  MAX_QUEUED_UNRELIABLE_CLIENT,
+  MAX_UNRELIABLE_RUN_SERVER,
   netChannelInitSocketSequence,
   netChannelIsNewerSequence,
   netChannelParseHandshakeReply,
-  NetChannelSequencer,
+  type NetChannelSequencer,
   netChannelValidateClientHello,
+  netClientSequencer,
   netSecretPending,
+  netServerSequencer,
   type SequencedSocket,
 } from "../../src/net/channel.ts";
 import {
@@ -18,6 +19,8 @@ import {
   HANDSHAKE_REJECT,
   NET_PACKET_HEADER_BYTES,
   NET_PACKET_MAGIC,
+  netBuildHandshakeReply,
+  netBuildHello,
   netDefaults,
   netInstall,
   netPort,
@@ -38,6 +41,21 @@ function makeSocket(): SequencedSocket {
   return sock;
 }
 
+/** A server queue with room for the tests; options override. */
+function serverQueue(
+  options: {
+    maxPendingMessages?: number;
+    maxPendingBytes?: number;
+    maxUnreliableRun?: number;
+  } = {},
+): NetChannelSequencer {
+  return netServerSequencer({
+    maxPendingMessages: 1024,
+    maxPendingBytes: 1 << 20,
+    ...options,
+  });
+}
+
 function buildPacket(
   sequencer: NetChannelSequencer,
   sock: SequencedSocket,
@@ -51,7 +69,7 @@ function buildPacket(
 }
 
 Deno.test("NetChannel handshake builders and validators preserve exact wire bytes", () => {
-  const hello = netChannelBuildHello(
+  const hello = netBuildHello(
     crypto.getRandomValues(new Uint8Array(16)),
   );
   assertEqual(hello.length, 22, "hello length: magic, revision, 16 bytes");
@@ -119,7 +137,7 @@ Deno.test("NetChannel handshake builders and validators preserve exact wire byte
 });
 
 Deno.test("NetChannel handshake reply builders and parser handle accept, reject, and invalid", () => {
-  const accept = netChannelBuildHandshakeReply(HANDSHAKE_ACCEPT);
+  const accept = netBuildHandshakeReply(HANDSHAKE_ACCEPT);
   assertEqual(accept[6], HANDSHAKE_ACCEPT, "accept status byte");
 
   const parsedAccept = netChannelParseHandshakeReply(accept);
@@ -129,7 +147,7 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
     assertEqual(parsedAccept.versionMismatch, false, "matching version");
   }
 
-  const reject = netChannelBuildHandshakeReply(
+  const reject = netBuildHandshakeReply(
     HANDSHAKE_REJECT,
     "Server is full",
   );
@@ -141,7 +159,7 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
     assertEqual(parsedReject.reason, "Server is full", "reject reason");
   }
 
-  const emptyReject = netChannelBuildHandshakeReply(
+  const emptyReject = netBuildHandshakeReply(
     HANDSHAKE_REJECT,
     "",
   );
@@ -186,7 +204,7 @@ Deno.test("NetChannel: a build from before revision 16 and one from after it ref
     // and the reply is laid out as the old client reads it: its version
     // byte, then the status at offset 6, where REJECT is anything it doesn't
     // read as "accepted"; the text starts at 7
-    const reply = netChannelBuildHandshakeReply(
+    const reply = netBuildHandshakeReply(
       HANDSHAKE_REJECT,
       refused.rejectReason,
     );
@@ -262,11 +280,13 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
 
   const clientSock = makeSocket();
   const serverSock = makeSocket();
-  const clientSeq = new NetChannelSequencer({
+  const clientSeq = netClientSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES_CLIENT,
   });
-  const serverSeq = new NetChannelSequencer({
+  // A run of 1, so the second unreliable replaces the first
+  const serverSeq = serverQueue({
     maxPendingMessages: MAX_PENDING_MESSAGES_SERVER,
+    maxUnreliableRun: 1,
   });
 
   // Client sends packet 0 (reliable) and packets 1, 2 (unreliable)
@@ -327,7 +347,7 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
 });
 
 Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRun", () => {
-  const seq = new NetChannelSequencer({ maxUnreliableRun: 3 });
+  const seq = serverQueue({ maxUnreliableRun: 3 });
   const push = (reliable: boolean, byte: number) =>
     assert(seq.push(reliable, new Uint8Array([byte])), "push " + byte);
   for (let byte = 1; byte <= 5; byte++) push(false, byte);
@@ -345,8 +365,8 @@ Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRu
 });
 
 Deno.test("a client sequencer delivers every unreliable in order, the newest past its cap", () => {
-  const seq = new NetChannelSequencer({
-    maxUnreliableRun: 0,
+  const seq = netClientSequencer({
+    maxPendingMessages: 100,
     maxQueuedUnreliable: 3,
   });
   const push = (reliable: boolean, byte: number) =>
@@ -388,9 +408,8 @@ Deno.test("a client sequencer delivers every unreliable in order, the newest pas
 });
 
 Deno.test("a client sequencer's cap keeps the queue under maxPendingMessages", () => {
-  const seq = new NetChannelSequencer({
+  const seq = netClientSequencer({
     maxPendingMessages: 4,
-    maxUnreliableRun: 0,
     maxQueuedUnreliable: 3,
   });
   for (let byte = 0; byte < 100; byte++) {
@@ -401,14 +420,14 @@ Deno.test("a client sequencer's cap keeps the queue under maxPendingMessages", (
   assertEqual(seq.shift()!.data[0], 97, "the newest three, oldest first");
 });
 
-Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain fixtures", () => {
-  const seq = new NetChannelSequencer({ maxPendingMessages: 2 });
+Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap", () => {
+  const seq = serverQueue({ maxPendingMessages: 2 });
   assert(seq.push(true, new Uint8Array([1])), "1st fits");
   assert(seq.push(true, new Uint8Array([2])), "2nd fits");
   assert(!seq.push(true, new Uint8Array([3])), "3rd overflows cap");
 
   // Consecutive unreliable still coalesces at capacity when tail is unreliable
-  const seq2 = new NetChannelSequencer({ maxPendingMessages: 2 });
+  const seq2 = serverQueue({ maxPendingMessages: 2, maxUnreliableRun: 1 });
   assert(seq2.push(true, new Uint8Array([1])), "reliable");
   assert(seq2.push(false, new Uint8Array([2])), "unreliable");
   assert(
@@ -416,20 +435,10 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
     "coalesced unreliable fits at cap",
   );
   assertEqual(seq2.pendingCount, 2, "count unchanged");
-
-  // NetChannel_EnsureSequencer wraps plain driverdata.pendingMessages in place
-  const fixture: {
-    pendingMessages: Array<{ reliable: boolean; data: Uint8Array }>;
-    sequencer?: NetChannelSequencer;
-  } = {
-    pendingMessages: [{ reliable: true, data: new Uint8Array([9]) }],
-  };
-  const ensured = netChannelEnsureSequencer(fixture);
-  assertEqual(ensured.pendingCount, 1, "sees pre-populated messages");
 });
 
 Deno.test("a sequencer's maxPendingBytes caps the bytes it queues, whatever the count", () => {
-  const seq = new NetChannelSequencer({
+  const seq = serverQueue({
     maxPendingMessages: 100,
     maxPendingBytes: 10,
     maxUnreliableRun: 2,
@@ -451,7 +460,7 @@ Deno.test("a sequencer's maxPendingBytes caps the bytes it queues, whatever the 
 
 Deno.test("maxPendingBytes stays right when unreliables replace or are dropped", () => {
   // the run cap: the new one replaces the last
-  const run = new NetChannelSequencer({
+  const run = serverQueue({
     maxPendingBytes: 20,
     maxUnreliableRun: 2,
   });
@@ -464,9 +473,8 @@ Deno.test("maxPendingBytes stays right when unreliables replace or are dropped",
   assertEqual(run.pendingCount, 2, "refused, unchanged");
 
   // the queued-unreliable cap: the oldest unreliable goes, a reliable stays
-  const queued = new NetChannelSequencer({
-    maxPendingBytes: 100,
-    maxUnreliableRun: 0,
+  const queued = netClientSequencer({
+    maxPendingMessages: 100,
     maxQueuedUnreliable: 2,
   });
   assert(queued.push(true, new Uint8Array(10)), "reliable");
@@ -474,20 +482,8 @@ Deno.test("maxPendingBytes stays right when unreliables replace or are dropped",
   assert(queued.push(false, new Uint8Array(2)), "b");
   assert(queued.push(false, new Uint8Array(4)), "c drops a");
   assertEqual(queued.pendingBytes, 16, "10 + 2 + 4");
-  assert(!queued.push(false, new Uint8Array(95)), "over");
-  assertEqual(queued.pendingBytes, 16, "unchanged");
-
-  // shift with maxUnreliableRun 1 drops all but the newest of a run
-  const wrapped = new NetChannelSequencer({
-    maxPendingBytes: 100,
-    queue: [
-      { reliable: false, data: new Uint8Array(1) },
-      { reliable: false, data: new Uint8Array(2) },
-    ],
-  });
-  assertEqual(wrapped.pendingBytes, 3, "a queue it wraps is counted");
-  assertEqual(wrapped.shift()!.data.length, 2, "the newest of the run");
-  assertEqual(wrapped.pendingBytes, 0, "every one shifted is given back");
+  queued.shift();
+  assertEqual(queued.pendingBytes, 6, "shift gives its bytes back");
 });
 
 Deno.test("a server queue is capped at MAX_PENDING_BYTES_SERVER, over what a frame reads", () => {
@@ -526,8 +522,8 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
     ackSequence: 0,
     unreliableSkipped: 0,
   };
-  const tx = new NetChannelSequencer();
-  const rx = new NetChannelSequencer();
+  const tx = serverQueue();
+  const rx = serverQueue();
   const txSock = { ...sock };
   rx.push(true, buildPacket(tx, txSock, new Uint8Array([1]), 1));
   rx.push(true, buildPacket(tx, txSock, new Uint8Array([2]), 1));
@@ -576,4 +572,136 @@ Deno.test("netSecretPending skips sockets that are lost, closed or not live", ()
     "the driver says its transport died",
   );
   assert(netSecretPending([waiting], secret, () => true), "and when live");
+});
+
+// The four production configurations: the room server and a WebRTC host
+// (netServerSequencer with the server caps), the browser WebSocket client and
+// a WebRTC guest (netClientSequencer with the client count cap).
+const PRODUCTION_SEQUENCERS: Array<{
+  name: string;
+  build: () => NetChannelSequencer;
+  /** Bytes of the unreliable messages kept, of 200 numbered 0..199 */
+  kept: (n: number) => number[];
+}> = [
+  {
+    name: "room server",
+    build: () =>
+      netServerSequencer({
+        maxPendingMessages: MAX_PENDING_MESSAGES_SERVER,
+        maxPendingBytes: MAX_PENDING_BYTES_SERVER,
+      }),
+    // The run is full at 32, so each later one replaces the last
+    kept: (n) => [
+      ...Array.from({ length: MAX_UNRELIABLE_RUN_SERVER - 1 }, (_, i) => i),
+      n - 1,
+    ],
+  },
+  {
+    name: "WebRTC host",
+    build: () =>
+      netServerSequencer({
+        maxPendingMessages: MAX_PENDING_MESSAGES_SERVER,
+        maxPendingBytes: MAX_PENDING_BYTES_SERVER,
+      }),
+    kept: (n) => [
+      ...Array.from({ length: MAX_UNRELIABLE_RUN_SERVER - 1 }, (_, i) => i),
+      n - 1,
+    ],
+  },
+  {
+    name: "browser WebSocket client",
+    build: () =>
+      netClientSequencer({ maxPendingMessages: MAX_PENDING_MESSAGES_CLIENT }),
+    // The oldest go: the newest 24 stay
+    kept: (n) =>
+      Array.from(
+        { length: MAX_QUEUED_UNRELIABLE_CLIENT },
+        (_, i) => n - MAX_QUEUED_UNRELIABLE_CLIENT + i,
+      ),
+  },
+  {
+    name: "WebRTC guest",
+    build: () =>
+      netClientSequencer({ maxPendingMessages: MAX_PENDING_MESSAGES_CLIENT }),
+    kept: (n) =>
+      Array.from(
+        { length: MAX_QUEUED_UNRELIABLE_CLIENT },
+        (_, i) => n - MAX_QUEUED_UNRELIABLE_CLIENT + i,
+      ),
+  },
+];
+
+for (const config of PRODUCTION_SEQUENCERS) {
+  Deno.test(
+    "the " + config.name + " sequencer drops unreliables as it always has",
+    () => {
+      const seq = config.build();
+      const drain = () => {
+        const got: number[] = [];
+        for (let msg = seq.shift(); msg !== null; msg = seq.shift()) {
+          got.push(msg.data[0]);
+        }
+        return got;
+      };
+
+      // A stalled reader: 200 unreliables, then a reliable and 2 more
+      for (let byte = 0; byte < 200; byte++) {
+        assert(seq.push(false, new Uint8Array([byte])), "push " + byte);
+      }
+      assertEqual(drain().join(), config.kept(200).join(), "the kept ones");
+      assertEqual(
+        seq.unreliableDropped,
+        200 - config.kept(200).length,
+        "dropped",
+      );
+
+      // Reliables are never dropped and keep their order among the unreliables
+      assertEqual(seq.pendingBytes, 0, "drained");
+      for (let byte = 0; byte < 5; byte++) {
+        seq.push(false, new Uint8Array([byte]));
+      }
+      seq.push(true, new Uint8Array([100]));
+      seq.push(false, new Uint8Array([5]));
+      assertEqual(drain().join(), "0,1,2,3,4,100,5", "under the cap, in order");
+    },
+  );
+}
+
+Deno.test("a server queue refuses past its bytes, a client queue has no byte cap", () => {
+  const server = netServerSequencer({
+    maxPendingMessages: 100,
+    maxPendingBytes: 64,
+  });
+  assert(server.push(true, new Uint8Array(64)), "fills the cap");
+  assert(!server.push(true, new Uint8Array(1)), "a reliable past it");
+  assert(!server.push(false, new Uint8Array(1)), "an unreliable past it");
+
+  const client = netClientSequencer({ maxPendingMessages: 100 });
+  assert(client.push(true, new Uint8Array(64000)), "a 64 KB message");
+  assert(client.push(true, new Uint8Array(64000)), "and another");
+  assertEqual(client.maxPendingBytes, 0, "no byte cap");
+});
+
+Deno.test("a sequencer's caps must be at least 1", () => {
+  for (
+    const build of [
+      () =>
+        netClientSequencer({ maxPendingMessages: 8, maxQueuedUnreliable: 0 }),
+      () => netClientSequencer({ maxPendingMessages: 0 }),
+      () =>
+        netServerSequencer({
+          maxPendingMessages: 8,
+          maxPendingBytes: 8,
+          maxUnreliableRun: 0,
+        }),
+    ]
+  ) {
+    let threw = false;
+    try {
+      build();
+    } catch (e) {
+      threw = e instanceof RangeError;
+    }
+    assert(threw, "a cap of 0 is refused");
+  }
 });

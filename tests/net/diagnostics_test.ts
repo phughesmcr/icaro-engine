@@ -354,7 +354,7 @@ Deno.test("a skip the gap hasn't shown yet is held for it", () => {
 
 Deno.test("showdrop and showpackets print what the transport discards", () => {
   const sock = socket();
-  const seq = new net_channel.NetChannelSequencer();
+  const seq = net_channel.netClientSequencer({ maxPendingMessages: 8 });
   const packet = (sequence) => {
     const data = new Uint8Array(net_framing.NET_PACKET_HEADER_BYTES + 8);
     const view = new DataView(data.buffer);
@@ -380,8 +380,8 @@ Deno.test("showdrop and showpackets print what the transport discards", () => {
 
 Deno.test("a client too slow for its queue reads no loss", () => {
   const sock = socket();
-  const seq = new net_channel.NetChannelSequencer({
-    maxUnreliableRun: 0,
+  const seq = net_channel.netClientSequencer({
+    maxPendingMessages: 100,
     maxQueuedUnreliable: 3,
   });
   let next = 0;
