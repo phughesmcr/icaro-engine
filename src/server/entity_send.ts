@@ -273,6 +273,15 @@ export function svNotePusherThink(ent: Edict, movedBefore: boolean): void {
   svPushThroughFreetime[num] = ent.freetime;
 }
 
+/**
+ * Not in C: clears every pusher's mark, for a new level: a never-freed edict has
+ * freetime 0 on every level, so the freetime alone doesn't tell its marks apart
+ */
+export function svResetPusherMarks(): void {
+  svPushThroughThink.fill(0);
+  svPushThroughFreetime.fill(0);
+}
+
 /** Whether ent's last think left it moving on (svNotePusherThink) */
 export function svPusherMovesOn(ent: Edict): boolean {
   const num = ent.index;
