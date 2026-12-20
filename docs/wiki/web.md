@@ -148,7 +148,7 @@ after changing its sources.
 
 - A link sets the game's rules only through `?map=`, `?skill=` and `?listen=`.
   Not built: server cvars (`deathmatch`, `coop`, `teamplay`, `fraglimit`,
-  `timelimit`, `maxplayers`, `sv_*`) from the player's own link, clamped to
+  `timelimit`, `sv_*`) from the player's own link, clamped to
   `GAME_OPTION_RANGES` and never saved, and `host_timescale` and `host_framerate`
   offline only, clamped to 0.5 to 2.
 - A module that fails to load (not to run) in the entry script's own imports
