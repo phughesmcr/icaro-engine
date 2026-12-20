@@ -507,6 +507,29 @@ Deno.test("a NULL function with a self that names no edict is still a Host_Error
   });
 });
 
+// PR_EnterFunction's stack overflow ran PR_StackTrace one frame past the stack
+// and died with a TypeError before Host_Error
+Deno.test("runaway recursion is a stack overflow PR_RunError, not a TypeError", () => {
+  const p = new ProgsWriter();
+  const recg = p.int(0);
+  const rec = p.function("rec", {}, () => [
+    [OP_CALL0, recg],
+    [OP_DONE],
+  ]);
+  p.globals.push({ ofs: recg, int: rec.number });
+
+  withProgs(p, (printed) => {
+    expectHostError(() => prExecuteProgram(rec.number), "Program error");
+    const out = printed.join("\n");
+    assert(out.includes("stack overflow"), out);
+    assert(out.includes("rec"), "stack trace: " + out);
+    assert(qcvm.prDepth === 0, "stack dumped");
+    // the frames left behind don't stop the next call
+    qcvm.localstackUsed = 0;
+    expectHostError(() => prExecuteProgram(rec.number), "Program error");
+  });
+});
+
 // a function with no OP_DONE runs off the end of the statements
 Deno.test("running off the end of the statements still reports the error", () => {
   const p = new ProgsWriter();
