@@ -48,7 +48,11 @@ import {
   csqcIsDownloaded,
 } from "../../../src/client/csqc/program.ts";
 import {
+  csqcView,
   csqcViewScale,
+  VF_ANGLES_X,
+  VF_CL_VIEWANGLES,
+  VF_CL_VIEWANGLES_Y,
   VF_DRAWCROSSHAIR,
   VF_DRAWWORLD,
   VF_MIN,
@@ -2093,6 +2097,51 @@ Deno.test("csqc view: properties read back, and clearscene resets them", () => {
       assertEqual(read("n_update"), 1);
       assertEqual(read("result"), 0, "clearscene's defaults");
     }));
+});
+
+Deno.test("csqc view: only the server's program may set the player's aim", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const p = program({
+    CSQC_Init: [],
+    CSQC_DrawHud: [
+      ["setproperty", { f: VF_CL_VIEWANGLES }, { v: [10, 20, 0] }],
+      ["setproperty", { f: VF_CL_VIEWANGLES_Y }, { f: 30 }],
+      ["setproperty", { f: VF_ANGLES_X }, { f: 5 }],
+    ],
+  });
+  const bytes = new Uint8Array(p.data);
+  const server = { hash: comBlockChecksum(bytes), size: bytes.length };
+  const saved = cl.viewangles.slice();
+  const drawn = (identity) =>
+    withIdentity(identity, () => {
+      cl.viewangles.fill(0);
+      csqcView.angles.fill(0);
+      try {
+        assert(clLoadCSProgsFrom(() => p.data), "didn't load");
+        const out = captured(() => clDrawCSQCHud(false, false));
+        return { out, aim: [...cl.viewangles], scene: csqcView.angles[0] };
+      } finally {
+        clShutdownCSProgs();
+        cl.viewangles.set(saved);
+      }
+    });
+
+  const simple = drawn({ hash: server.hash ^ 1, size: server.size });
+  assertJson(simple.aim, [0, 0, 0], "a HUD-only program can't turn the player");
+  assert(
+    simple.out.includes(
+      `PF_setproperty(${VF_CL_VIEWANGLES}): not allowed to access game properties`,
+    ) &&
+      simple.out.includes(
+        `PF_setproperty(${VF_CL_VIEWANGLES_Y}): not allowed to access game properties`,
+      ),
+    simple.out,
+  );
+  assertEqual(simple.scene, 5, "but may turn its own scene");
+
+  const full = drawn(server);
+  assertJson(full.aim, [10, 30, 0], "the server's program can");
+  assertEqual(full.scene, 5);
 });
 
 Deno.test("csqc view: a HUD-only program is never given the view, and one with no DrawHud needs to be full", () => {

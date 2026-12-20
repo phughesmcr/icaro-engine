@@ -1214,6 +1214,13 @@ function pfClAddentities(): void {
 
 /**
  * setproperty #303 (property, ...): `setviewprop`
+ * Deviation: a program that isn't the server's (`csqc.full === false`) may not
+ * write VF_CL_VIEWANGLES, the player's aim, which getproperty already keeps
+ * from it. Quakespasm-Spiked and FTEQW gate only the read, though both take
+ * CSQC_Input_Frame from such a program so it can't write the input frame. The
+ * write isn't the only way to turn (localcmd and cvar_set stay open), so this
+ * is defence in depth. VF_ORIGIN and VF_ANGLES stay writable: they move only
+ * the program's own scene, which a HUD may draw a model in.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setproperty
  */
 function pfClSetproperty(): void {
@@ -1221,6 +1228,17 @@ function pfClSetproperty(): void {
   const v = csqcView;
   const a = prGlobalVector(OFS_PARM1);
   const f = a[0];
+
+  if (
+    csqc.full === false && prop >= VF_CL_VIEWANGLES &&
+    prop <= VF_CL_VIEWANGLES_Z
+  ) {
+    conPrintf(
+      "PF_setproperty(%i): not allowed to access game properties\n",
+      prop,
+    );
+    return;
+  }
 
   // DarkPlaces' header numbers the fog where FTE's has other properties
   if (qcvm.prHeaderKind === "dp" && csqcViewSetDarkplaces(prop, a)) return;
