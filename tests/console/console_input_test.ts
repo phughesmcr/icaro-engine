@@ -5,6 +5,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { createKeyState, keyState } from "../../src/console/keys/key_state.ts";
 import { conState } from "../../src/console/console_state.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -595,7 +596,7 @@ function setupCompletion() {
     { name: "maps/sub/zze1m9.bsp", filepos: 0, filelen: 40000 },
     { name: "zzdemo1.dem", filepos: 0, filelen: 100 },
   ];
-  comAddPack({ files: files, data: new ArrayBuffer(0) });
+  comAddPack(handPack({ files: files, data: new ArrayBuffer(0) }));
 }
 
 Deno.test("console: Tab lists commands, cvars and aliases and extends to the common prefix", () => {

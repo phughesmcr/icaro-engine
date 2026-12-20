@@ -7,6 +7,7 @@
 // Bootstrap the client graph in its established safe import order.
 import { keyState } from "../../src/console/keys/key_state.ts";
 import { assertEqual } from "../support/assert.ts";
+import { handPack } from "../support/hand_pack.ts";
 await import("../../src/render/world_surfaces.ts");
 
 const common = await import("../../src/console/print.ts");
@@ -129,11 +130,11 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
     );
 
     const text = new TextEncoder().encode("gamma 0.5\n");
-    comAddPack({
+    comAddPack(handPack({
       filename: "zz.pak",
       files: [{ name: "default.cfg", filepos: 0, filelen: text.length }],
       data: text.buffer,
-    });
+    }));
     cvar.cvarSet("viewsize", "100");
 
     exec("exec default.cfg\n");
@@ -167,16 +168,19 @@ function addPak(filename, files, pathId) {
   for (const [name, text] of Object.entries(files)) {
     data.set(name, new TextEncoder().encode(text));
   }
-  comAddPack({
-    filename,
-    files: [...data].map(([name, bytes]) => ({
-      name,
-      filepos: 0,
-      filelen: bytes.length,
-      data: bytes,
-    })),
-    data: null,
-  }, pathId);
+  comAddPack(
+    handPack({
+      filename,
+      files: [...data].map(([name, bytes]) => ({
+        name,
+        filepos: 0,
+        filelen: bytes.length,
+        data: bytes,
+      })),
+      data: null,
+    }),
+    pathId,
+  );
 }
 
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +

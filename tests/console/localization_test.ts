@@ -24,6 +24,7 @@ import { qcvm } from "../../src/vm/progs.ts";
 import { svs } from "../../src/server/state.ts";
 import { svc_centerprint, svc_print } from "../../src/games/shared/protocol.ts";
 import { serverState } from "../support/server_state.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>
@@ -108,7 +109,7 @@ function addPack(filename, files) {
     pos += bytes.length;
   }
 
-  comAddPack({ filename, files: dir, data: data.buffer });
+  comAddPack(handPack({ filename, files: dir, data: data.buffer }));
 }
 
 // Loads the fixture through locInit; returns a restore function

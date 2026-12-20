@@ -4,6 +4,7 @@
 // monsters.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { handPack } from "../../support/hand_pack.ts";
 import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -532,14 +533,14 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
           server.sv.worldmodel.entities +
             '{\n"classname" "no_such_spawn"\n}\n',
         );
-        const pack = {
+        const pack = handPack({
           files: [{
             name: "maps/next.ent",
             filepos: 0,
             filelen: ents.length,
           }],
           data: ents.buffer,
-        };
+        });
         comAddPack(pack);
         dropEnts = () => {
           pack.files = [];

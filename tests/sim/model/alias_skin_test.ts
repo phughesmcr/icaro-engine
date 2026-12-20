@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../../support/assert.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -71,10 +72,10 @@ let serial = 0;
 
 function loadMdl(bytes) {
   const name = "progs/__fullbright_" + (serial++) + ".mdl";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224; // vidSetPalette's value; tests never run it
@@ -120,10 +121,10 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   // without a palette (the server) no mask is made
   const name = "progs/__fullbright_nopalette.mdl";
   const bytes = buildMdl(skinWithFullbright());
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const serverHdr = model_mod.modExtradata(model_mod.modForName(name, true));
   assertEqual(
     rTexture(serverHdr.glTextureNum[0][0])._fullbright == null,
@@ -354,10 +355,10 @@ function load(flags) {
   skin[9] = 255;
   const bytes = buildMdlAliasHoley(skin, flags);
   const name = "progs/__holey_" + (serial++) + ".mdl";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const mod = model_mod.modForName(name, true);
   const hdr = model_mod.modExtradata(mod);
   const e = new Entity();
