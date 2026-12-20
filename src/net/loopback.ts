@@ -8,7 +8,7 @@ import { hostcache, hostname, type NetSocket } from "./socket.ts";
 import { NET_MAXMESSAGE, netMessage } from "./framing.ts";
 import type { NetReceived, NetSent, SizeBufLike } from "./framing.ts";
 import { netState } from "./globals.ts";
-import { netNewQSocket } from "./socket_pool.ts";
+import { netFreeQSocket, netNewQSocket } from "./socket_pool.ts";
 import { netPort } from "./framing.ts";
 
 let localconnectpending = false;
@@ -97,14 +97,21 @@ export function loopIsServerSocket(sock: NetSocket | null): boolean {
   return loopServer !== null && sock === loopServer;
 }
 
-/** @see WinQuake/net_loop.c Loop_Connect */
+/**
+ * @see WinQuake/net_loop.c Loop_Connect
+ *
+ * Deliberate deviation: C sets localconnectpending before it makes the two
+ * ends, so a NET_NewQSocket that fails leaves the flag set and
+ * Loop_CheckNewConnections reads a NULL loop_server or loop_client. Here the
+ * flag is set once both ends exist, and a client end made by this call is
+ * freed when the server end can't be.
+ */
 export function loopConnect(host: string | null): NetSocket | null {
   if (host !== "local") {
     return null;
   }
 
-  localconnectpending = true;
-
+  let madeClient = false;
   if (loopClient === null) {
     loopClient = netNewQSocket(LOOP_DRIVER);
     if (loopClient === null) {
@@ -113,6 +120,7 @@ export function loopConnect(host: string | null): NetSocket | null {
     }
 
     loopClient.address = "localhost";
+    madeClient = true;
   }
   loopSizeQueue(loopClient);
 
@@ -123,6 +131,10 @@ export function loopConnect(host: string | null): NetSocket | null {
     loopServer = netNewQSocket(LOOP_DRIVER);
     if (loopServer === null) {
       conPrintf("Loop_Connect: no qsocket available\n");
+      if (madeClient) {
+        netFreeQSocket(loopClient);
+        loopClient = null;
+      }
       return null;
     }
 
@@ -136,6 +148,7 @@ export function loopConnect(host: string | null): NetSocket | null {
   loopClient.driverdata = loopServer;
   loopServer.driverdata = loopClient;
 
+  localconnectpending = true;
   return loopClient;
 }
 
@@ -146,8 +159,7 @@ export function loopCheckNewConnections(): NetSocket | null {
   }
 
   localconnectpending = false;
-  // Loop_Connect made both ends before it set localconnectpending (C reads
-  // them unchecked too)
+  // loopConnect sets localconnectpending only once both ends exist
   const server = loopServer!;
   const client = loopClient!;
   server.receiveMessageLength = 0;
@@ -189,7 +201,7 @@ export function loopGetMessage(sock: NetSocket): NetReceived {
 
   // C: ((qsocket_t *)sock->driverdata)->canSend, the other end of the pair
   const peer = sock.driverdata as NetSocket | null;
-  if (peer != null && ret === 1) {
+  if (peer !== null && ret === 1) {
     peer.canSend = true;
   }
 
@@ -286,7 +298,7 @@ export function loopCanSendUnreliableMessage(_sock: NetSocket): boolean {
 /** @see WinQuake/net_loop.c Loop_Close */
 export function loopClose(sock: NetSocket): void {
   const peer = sock.driverdata as NetSocket | null;
-  if (peer != null) {
+  if (peer !== null) {
     peer.driverdata = null;
   }
 
