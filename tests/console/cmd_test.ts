@@ -620,3 +620,65 @@ Deno.test("a demo's and CSQC's blocked lines print once each, even across a demo
   );
   assertEqual(play(cbuf.CMD_MARK_SERVER), "", "same name, same connection");
 });
+
+Deno.test("text a SERVER_OK handler queues keeps the running line's mark", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const ran = [];
+  sys.cmds.addCommand("zz_probe", (ctx) => ran.push(`probe ${ctx.fromServer}`));
+  sys.cmds.addCommand(
+    "zz_probe_ok",
+    (ctx) => ran.push(`ok ${ctx.fromServer} ${ctx.csqcUntrusted}`),
+    SERVER_OK,
+  );
+  sys.cmds.addCommand("zz_queue", () => {
+    sys.cmds.insertText("zz_probe; zz_probe_ok");
+    sys.cmds.addText("zz_probe\nzz_probe_ok\n");
+  }, SERVER_OK);
+
+  for (
+    const [label, mark, okLine] of [
+      ["server", cbuf.CMD_MARK_SERVER, "ok true false"],
+      ["csqc", cbuf.CMD_MARK_CSQC, "ok true true"],
+    ]
+  ) {
+    ran.length = 0;
+    sys.cmds.cbuf.addMarkedText("zz_queue\n", mark);
+    sys.cmds.cbufExecute();
+    assertEqual(
+      ran.join(","),
+      `${okLine},${okLine}`,
+      `${label}: the queued player-only command is refused, the SERVER_OK one runs marked`,
+    );
+  }
+
+  ran.length = 0;
+  sys.cmds.cbuf.addText("zz_queue\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    ran.join(","),
+    "probe false,ok false false,probe false,ok false false",
+    "the player's line queues the player's text",
+  );
+});
+
+Deno.test("a server line never runs a player's alias named like a SERVER_OK cvar", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const ran = [];
+  sys.cmds.addCommand("zz_probe", () => ran.push("probe"));
+  sys.cvars.registerVariable(
+    new cvar_registry.Cvar("zz_srv_cvar", "0", false, false, SERVER_OK),
+  );
+  sys.cmds.executeString('alias zz_srv_cvar "zz_probe"');
+  assertEqual(sys.cmds.serverMayRun("zz_srv_cvar"), true, "passes the gate");
+
+  sys.cmds.cbuf.addMarkedText("zz_srv_cvar 1\n", cbuf.CMD_MARK_SERVER);
+  sys.cmds.cbufExecute();
+  assertEqual(ran.length, 0, "the alias did not run");
+  assertEqual(sys.cvars.findVar("zz_srv_cvar").string, "1", "the cvar was set");
+
+  sys.cmds.cbuf.addText("zz_srv_cvar\n");
+  sys.cmds.cbufExecute();
+  assertEqual(ran.join(","), "probe", "the player's own line runs the alias");
+});
