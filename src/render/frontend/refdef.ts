@@ -233,6 +233,34 @@ export const r_wateralpha: CvarDesc = {
   flags: URL_SAFE,
 };
 
+// Deliberate deviation, from QuakeSpasm (gl_rmain.c): per-liquid alpha.
+// 0 means "use r_wateralpha", so the defaults keep GLQuake's look. QS
+// registers them in R_Init (gl_rmisc.c); here frontInit (startup.ts) does.
+
+/** Per-liquid lava alpha override cvar (`0` falls back to `r_wateralpha`). */
+export const r_lavaalpha: CvarDesc = {
+  name: "r_lavaalpha",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+
+/** Per-liquid slime alpha override cvar (`0` falls back to `r_wateralpha`). */
+export const r_slimealpha: CvarDesc = {
+  name: "r_slimealpha",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+
+/** Per-liquid teleporter alpha override cvar (`0` falls back to `r_wateralpha`). */
+export const r_telealpha: CvarDesc = {
+  name: "r_telealpha",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+
 /**
  * 0 is GLQuake's unsorted path. The surfaces are batched either way; what is
  * left of it is that its view has no mirror.
