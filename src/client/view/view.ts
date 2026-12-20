@@ -1003,7 +1003,9 @@ export function vCalcRefdef(): void {
     view.lerpflags &= ~LERP_FINISH;
   }
 
-  view.model = cl.modelPrecache[cl.stats[STAT_WEAPON]];
+  // Deliberate deviation: a stat is the server's to set (svc_updatestat), and
+  // one past the precache list is no model here, where C reads past the end
+  view.model = cl.modelPrecache[cl.stats[STAT_WEAPON]] ?? null;
   view.frame = cl.stats[STAT_WEAPONFRAME];
   view.colormap = 0; // vid.colormap
 

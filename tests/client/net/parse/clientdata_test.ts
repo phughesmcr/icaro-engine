@@ -356,3 +356,24 @@ Deno.test("svc_playerinfo for a slot past the players leaves other entities' PF_
   });
   assertEqual(clEntityScale(201), ENTSCALE_DEFAULT, "entity 201's scale");
 });
+
+Deno.test("svc_playerinfo with a model index past MAX_MODELS is a host error", async () => {
+  const { withServerBytes, expectHostError } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { PROTOCOL_ICARO, PF_MODEL } = protocol_defs;
+  const bad = engine_defs.MAX_MODELS + 904;
+  // slot 1, PF_MODEL, a zero origin and frame, then the model
+  const bytes = [1, PF_MODEL & 255, PF_MODEL >> 8];
+  for (let i = 0; i < 14; i++) bytes.push(0);
+  bytes.push(bad & 255, bad >> 8);
+  expectHostError(() => {
+    withServerBytes(PROTOCOL_ICARO, bytes, () => {
+      msg.msgBeginReading();
+      clParsePlayerInfo();
+    });
+  }, "CL_ParsePlayerInfo: bad modelindex");
+});

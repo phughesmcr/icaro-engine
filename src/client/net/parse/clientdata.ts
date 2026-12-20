@@ -6,6 +6,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTSCALE_DEFAULT,
   LERP_RESETANIM,
+  MAX_MODELS,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
   STAT_ARMOR,
@@ -275,7 +276,7 @@ export function clParseClientdata(
   }
 
   //johnfitz -- lerping
-  if (cl.viewent.model !== cl.modelPrecache[cl.stats[STAT_WEAPON]]) {
+  if (cl.viewent.model !== (cl.modelPrecache[cl.stats[STAT_WEAPON]] ?? null)) {
     cl.viewent.lerpflags |= LERP_RESETANIM; //don't lerp animation across model changes
   }
   //johnfitz
@@ -393,6 +394,9 @@ export function clParsePlayerInfo() {
   let modelindex = clState.clPlayerindex;
   if (flags & PF_MODEL) { // a short (MAX_MODELS 4096); only Icaro servers send playerinfo
     modelindex = msgReadShort() & 0xFFFF;
+    if (modelindex >= MAX_MODELS) {
+      clientHostCalls.hostError("CL_ParsePlayerInfo: bad modelindex");
+    }
   }
 
   // Read optional skin
