@@ -328,6 +328,14 @@ interface PmWork {
   onladder: boolean;
   /** @see QW/client/pmove.c frametime */
   frametime: number;
+  /** A walking jump that waits for the move's friction and acceleration */
+  jumpPending: boolean;
+  /**
+   * The first portal physent, numphysent for none. pmBind sets it: only the
+   * portals after the last physent that isn't one count, so a side must list
+   * its portals last.
+   */
+  firstPortal: number;
 }
 
 /**
@@ -433,6 +441,8 @@ export function createPlayerMove(): PlayerMove {
       watertype: CONTENTS_EMPTY,
       onladder: false,
       frametime: 0,
+      jumpPending: false,
+      firstPortal: 0,
     },
 
     portalTransform: null,
@@ -473,42 +483,20 @@ export function pmClearPhysents(pm: PlayerMove): void {
 let pmove: PlayerMove = createPlayerMove();
 let movevars: Movevars = createMovevars();
 
-// pmove.work, held in module variables while bound, as QW's file statics
-let onground = -1;
-let waterlevel = 0;
-let watertype = CONTENTS_EMPTY;
-let onladder = false;
-let frametime = 0;
-/** A walking jump that waits for the move's friction and acceleration */
-let jumpPending = false;
-/**
- * The bound state's first portal physent, numphysent for none. pmBind sets
- * it: only the portals after the last physent that isn't one count, so a
- * side must list its portals last.
- */
-let firstPortal = 0;
 /** Whether a playerMove is running (pmMoveRunning) */
 let moving = false;
 
-/** Stores the bound state's work, then binds state and vars and loads it */
+/**
+ * Binds state and vars, and sets the state's firstPortal. The move's
+ * working state is read and written in pmove.work itself, so there is
+ * nothing to copy in or out.
+ */
 function pmBind(state: PlayerMove, vars: Movevars): void {
-  const work = pmove.work;
-  work.onground = onground;
-  work.waterlevel = waterlevel;
-  work.watertype = watertype;
-  work.onladder = onladder;
-  work.frametime = frametime;
   pmove = state;
   movevars = vars;
-  const next = state.work;
-  onground = next.onground;
-  waterlevel = next.waterlevel;
-  watertype = next.watertype;
-  onladder = next.onladder;
-  frametime = next.frametime;
   let first = state.numphysent;
   while (first > 1 && state.physents[first - 1].isportal) first--;
-  firstPortal = first;
+  state.work.firstPortal = first;
 }
 
 const forward = new Float32Array(3);
@@ -705,7 +693,7 @@ const _pmHoleTrace = {
  * @see FTEQW engine/common/pmovetst.c PM_TestPlayerPosition
  */
 function inPortalHole(pos: Vec3Read): boolean {
-  for (let j = firstPortal; j < pmove.numphysent; j++) {
+  for (let j = pmove.work.firstPortal; j < pmove.numphysent; j++) {
     const pe = pmove.physents[j];
     const t = _pmHoleTrace;
     t.allsolid = true;
@@ -748,7 +736,7 @@ function cutPortalHoles(
   backoff: number,
 ): number {
   let hit = -1;
-  for (let j = firstPortal; j < pmove.numphysent; j++) {
+  for (let j = pmove.work.firstPortal; j < pmove.numphysent; j++) {
     const pe = pmove.physents[j];
     if (
       portalCSG(
@@ -842,7 +830,7 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
 
     // don't let the world stop the player inside a portal's hole
     let hit = i;
-    if (i === 0 && firstPortal < pmove.numphysent) {
+    if (i === 0 && pmove.work.firstPortal < pmove.numphysent) {
       const portal = cutPortalHoles(
         playerMins,
         playerMaxs,
@@ -966,7 +954,7 @@ function moveIntoExitHole(o: Float32Array, entry: PhysEnt): void {
   let best = -1;
   let bestDist = Infinity;
   let self = -1;
-  for (let j = firstPortal; j < pmove.numphysent; j++) {
+  for (let j = pmove.work.firstPortal; j < pmove.numphysent; j++) {
     const pe = pmove.physents[j];
     angleVectors(pe.angles, _pmPortalExitF, _pmPortalExitR, _pmPortalExitU);
     const dx = o[0] - pe.origin[0];
@@ -1225,7 +1213,7 @@ function nqTraceMove(
       trace.ent = i;
     }
 
-    if (first && firstPortal < pmove.numphysent) {
+    if (first && pmove.work.firstPortal < pmove.numphysent) {
       const portal = cutPortalHoles(
         nomonsters ? vec3Origin : playerMins,
         nomonsters ? vec3Origin : playerMaxs,
@@ -1307,7 +1295,7 @@ function pmFlyMove() {
   const planes = _pmFlymovePlanes;
   let numplanes = 0;
 
-  let timeLeft = frametime;
+  let timeLeft = pmove.work.frametime;
 
   for (let bumpcount = 0; bumpcount < numbumps; bumpcount++) {
     const end = _pmFlymoveEnd;
@@ -1446,7 +1434,7 @@ function pmFriction() {
   // edgefriction says. This is NetQuake's SV_UserFriction (a point trace, the
   // cvar's value) with Quakespasm-Spiked's rule that a trace starting inside
   // solid isn't a ledge; NetQuake looks at the fraction alone.
-  if (onground !== -1 && movevars.edgefriction !== 1) {
+  if (pmove.work.onground !== -1 && movevars.edgefriction !== 1) {
     const start = _pmFrictionStart;
     const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
@@ -1463,16 +1451,17 @@ function pmFriction() {
 
   let drop = 0;
 
-  if (waterlevel >= 2) {
+  if (pmove.work.waterlevel >= 2) {
     // apply water friction, even if in fly mode
-    drop += speed * movevars.waterfriction * waterlevel * frametime;
+    drop += speed * movevars.waterfriction * pmove.work.waterlevel *
+      pmove.work.frametime;
   } else if (pmFlying()) {
     // Quakespasm-Spiked's fly friction
-    drop += speed * PM_FLYFRICTION * frametime;
-  } else if (onground !== -1) {
+    drop += speed * PM_FLYFRICTION * pmove.work.frametime;
+  } else if (pmove.work.onground !== -1) {
     // apply ground friction
     const control = speed < movevars.stopspeed ? movevars.stopspeed : speed;
-    drop += control * friction * frametime;
+    drop += control * friction * pmove.work.frametime;
   }
 
   // scale the velocity
@@ -1502,7 +1491,7 @@ function pmAccelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
     return;
   }
 
-  let accelspeed = accel * frametime * wishspeed;
+  let accelspeed = accel * pmove.work.frametime * wishspeed;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -1536,7 +1525,7 @@ function pmAirAccelerate(
     return;
   }
 
-  let accelspeed = accel * wishspeed * frametime;
+  let accelspeed = accel * wishspeed * pmove.work.frametime;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -1612,7 +1601,7 @@ function pmLadderMove() {
     movevars.maxspeed,
     movevars.friction,
     movevars.accelerate,
-    frametime,
+    pmove.work.frametime,
   );
   pmStepOrFlyMove();
 }
@@ -1621,7 +1610,7 @@ function pmLadderMove() {
 function pmStepOrFlyMove() {
   // assume it is a stair or a slope, so press down from stepheight above
   const dest = _pmWatermoveDest;
-  vectorMA(pmove.origin, frametime, pmove.velocity, dest);
+  vectorMA(pmove.origin, pmove.work.frametime, pmove.velocity, dest);
   const start = _pmWatermoveStart;
   vectorCopy(dest, start);
   start[2] += STEPSIZE + 1;
@@ -1674,7 +1663,7 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
   const oldorg = _pmUnstickOrigin;
   const dest = _pmUnstickDest;
   vectorCopy(pmove.origin, oldorg);
-  const savedFrametime = frametime;
+  const savedFrametime = pmove.work.frametime;
   const speed = Math.sqrt(oldvel[0] * oldvel[0] + oldvel[1] * oldvel[1]);
   const dirx = oldvel[0] / speed;
   const diry = oldvel[1] / speed;
@@ -1710,10 +1699,10 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
     pmove.velocity[0] = oldvel[0];
     pmove.velocity[1] = oldvel[1];
     pmove.velocity[2] = 0;
-    frametime = 0.1;
+    pmove.work.frametime = 0.1;
     const before = crossings;
     pmFlyMove();
-    frametime = savedFrametime;
+    pmove.work.frametime = savedFrametime;
     if (crossings !== before) return true; // through a portal
 
     if (
@@ -1752,8 +1741,8 @@ function pmGroundMove() {
 
   // first try just moving to the destination
   const dest = _pmGroundmoveDest;
-  dest[0] = pmove.origin[0] + pmove.velocity[0] * frametime;
-  dest[1] = pmove.origin[1] + pmove.velocity[1] * frametime;
+  dest[0] = pmove.origin[0] + pmove.velocity[0] * pmove.work.frametime;
+  dest[1] = pmove.origin[1] + pmove.velocity[1] * pmove.work.frametime;
   dest[2] = pmove.origin[2];
 
   // first try moving directly to the next spot
@@ -1818,7 +1807,7 @@ function pmGroundMove() {
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
   if (unstuck) {
-    dest[2] -= movevars.entgravity * movevars.gravity * frametime;
+    dest[2] -= movevars.entgravity * movevars.gravity * pmove.work.frametime;
   }
   trace = tracePlayerPortals(pmove.origin, dest);
   if (crossings !== before) {
@@ -1982,7 +1971,10 @@ function pmStepSlideMove() {
   // copy z value from slide move
   pmove.velocity[2] = downvel[2];
 
-  if (onground === -1 && waterlevel < 2 && (blocked & 2) !== 0) {
+  if (
+    pmove.work.onground === -1 && pmove.work.waterlevel < 2 &&
+    (blocked & 2) !== 0
+  ) {
     // in pm_airstep mode, walking up a 16 unit high step kills 16% of
     // horizontal velocity
     const scale = 1 - 0.01 * (pmove.origin[2] - original[2]);
@@ -2023,17 +2015,18 @@ function pmAirMove() {
     wishspeed = movevars.maxspeed;
   }
 
-  if (onground !== -1) {
+  if (pmove.work.onground !== -1) {
     pmove.velocity[2] = 0;
     pmAccelerate(wishdir, wishspeed, movevars.accelerate);
-    if (jumpPending) {
+    if (pmove.work.jumpPending) {
       // every test in jumpButton held when jumpPending was set
-      jumpPending = false;
+      pmove.work.jumpPending = false;
       jumpButton();
       checkVelocity();
     }
-    pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
-    if (onground === -1) {
+    pmove.velocity[2] -= movevars.entgravity * movevars.gravity *
+      pmove.work.frametime;
+    if (pmove.work.onground === -1) {
       pmFlyMove();
     } else {
       pmGroundMove();
@@ -2043,7 +2036,8 @@ function pmAirMove() {
     pmAirAccelerate(wishdir, wishspeed, movevars.accelerate);
 
     // add gravity
-    pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
+    pmove.velocity[2] -= movevars.entgravity * movevars.gravity *
+      pmove.work.frametime;
 
     pmFlyMove();
   }
@@ -2061,16 +2055,16 @@ function pmCatagorizePosition() {
   point[2] = pmove.origin[2] - 1;
 
   if (pmove.velocity[2] > 180) {
-    onground = -1;
+    pmove.work.onground = -1;
   } else {
     const tr = tracePlayerProbe(pmove.origin, point);
     if (tr.plane.normal[2] < 0.7) {
-      onground = -1; // too steep
+      pmove.work.onground = -1; // too steep
     } else {
-      onground = tr.ent;
+      pmove.work.onground = tr.ent;
     }
 
-    if (onground !== -1) {
+    if (pmove.work.onground !== -1) {
       pmove.waterjumptime = 0;
       // PM_FLY isn't pulled onto the ground (QSS PM_CategorizePosition)
       if (!tr.startsolid && !tr.allsolid && !pmFlying()) {
@@ -2097,23 +2091,23 @@ function pmWaterLevel() {
   point[1] = pmove.origin[1];
 
   // get waterlevel
-  waterlevel = 0;
-  watertype = CONTENTS_EMPTY;
+  pmove.work.waterlevel = 0;
+  pmove.work.watertype = CONTENTS_EMPTY;
 
   point[2] = pmove.origin[2] + playerMins[2] + 1;
   let cont = pointContents(point);
 
   if (cont <= CONTENTS_WATER) {
-    watertype = cont;
-    waterlevel = 1;
+    pmove.work.watertype = cont;
+    pmove.work.waterlevel = 1;
     point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
     cont = pointContents(point);
     if (cont <= CONTENTS_WATER) {
-      waterlevel = 2;
+      pmove.work.waterlevel = 2;
       point[2] = pmove.origin[2] + 22;
       cont = pointContents(point);
       if (cont <= CONTENTS_WATER) {
-        waterlevel = 3;
+        pmove.work.waterlevel = 3;
       }
     }
   }
@@ -2142,20 +2136,20 @@ function jumpButton() {
   }
 
   if (pmove.waterjumptime > 0) {
-    pmove.waterjumptime -= frametime;
+    pmove.waterjumptime -= pmove.work.frametime;
     if (pmove.waterjumptime < 0) {
       pmove.waterjumptime = 0;
     }
     return;
   }
 
-  if (waterlevel >= 2) {
+  if (pmove.work.waterlevel >= 2) {
     // swimming, not jumping
-    onground = -1;
+    pmove.work.onground = -1;
 
-    if (watertype === CONTENTS_WATER) {
+    if (pmove.work.watertype === CONTENTS_WATER) {
       pmove.velocity[2] = 100;
-    } else if (watertype === CONTENTS_SLIME) {
+    } else if (pmove.work.watertype === CONTENTS_SLIME) {
       pmove.velocity[2] = 80;
     } else {
       pmove.velocity[2] = 50;
@@ -2163,7 +2157,7 @@ function jumpButton() {
     return;
   }
 
-  if (onground === -1) {
+  if (pmove.work.onground === -1) {
     return; // in air, so no effect
   }
 
@@ -2171,7 +2165,7 @@ function jumpButton() {
     return; // don't pogo stick
   }
 
-  onground = -1;
+  pmove.work.onground = -1;
   pmove.velocity[2] += 270;
 
   pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
@@ -2366,7 +2360,7 @@ function spectatorMove() {
   } else {
     const friction = movevars.friction * 1.5; // extra friction
     const control = speed < movevars.stopspeed ? movevars.stopspeed : speed;
-    const drop = control * friction * frametime;
+    const drop = control * friction * pmove.work.frametime;
 
     // scale the velocity
     let newspeed = speed - drop;
@@ -2407,7 +2401,7 @@ function spectatorMove() {
     return;
   }
 
-  let accelspeed = movevars.accelerate * frametime * wishspeed;
+  let accelspeed = movevars.accelerate * pmove.work.frametime * wishspeed;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -2417,7 +2411,7 @@ function spectatorMove() {
   }
 
   // move
-  vectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
+  vectorMA(pmove.origin, pmove.work.frametime, pmove.velocity, pmove.origin);
 }
 
 // NETQUAKE PHYSICS MODE
@@ -2498,7 +2492,7 @@ function pmNQUserFriction() {
     movevars.friction,
     movevars.edgefriction,
     movevars.stopspeed,
-    frametime,
+    pmove.work.frametime,
   );
 }
 
@@ -2535,7 +2529,7 @@ function pmNQAirMove() {
       wishdir,
       wishspeed,
       movevars.accelerate,
-      frametime,
+      pmove.work.frametime,
     );
   } else {
     // not on ground, so little effect on velocity
@@ -2544,7 +2538,7 @@ function pmNQAirMove() {
       wishvel,
       wishspeed,
       movevars.accelerate,
-      frametime,
+      pmove.work.frametime,
       speedcap,
     );
   }
@@ -2558,7 +2552,7 @@ function pmNQClientThink() {
   // DropPunchAngle. The start value is the punchangle of the last
   // svc_clientdata; the QC may set a new one later, which is not predicted.
   const punch = pmove.punchangle;
-  nqDropPunchAngle(punch, frametime);
+  nqDropPunchAngle(punch, pmove.work.frametime);
 
   // show 1/3 the pitch angle and all the roll angle, of v_angle +
   // punchangle (a float32 vector in svClientThink, so the sum is rounded
@@ -2586,8 +2580,8 @@ function pmNQClientThink() {
     // flag would still be set, but waterjumptime > 0 stands for the flag,
     // and the server's float32 teleport_time of a sv.time the client
     // doesn't know blurs that boundary anyway.
-    pmove.waterjumptime -= frametime;
-    if (pmove.waterjumptime <= 0 || waterlevel === 0) {
+    pmove.waterjumptime -= pmove.work.frametime;
+    if (pmove.waterjumptime <= 0 || pmove.work.waterlevel === 0) {
       pmove.waterjumptime = 0;
       pmove.teleporttime = 0; // svWaterJump clears teleport_time
     }
@@ -2612,7 +2606,8 @@ function pmNQClientThink() {
   }
 
   if (
-    (waterlevel >= 2 || onladder) && pmove.movetype !== PM_MOVETYPE_NOCLIP
+    (pmove.work.waterlevel >= 2 || pmove.work.onladder) &&
+    pmove.movetype !== PM_MOVETYPE_NOCLIP
   ) {
     // SV_WaterMove: full-pitch v_angle (pmove.angles)
     nqWaterMove(
@@ -2621,12 +2616,12 @@ function pmNQClientThink() {
       pmove.cmd.forwardmove,
       pmove.cmd.sidemove,
       pmove.cmd.upmove,
-      onladder,
+      pmove.work.onladder,
       (pmove.cmd.buttons & BUTTON_JUMP) !== 0,
       movevars.maxspeed,
       movevars.friction,
       movevars.accelerate,
-      frametime,
+      pmove.work.frametime,
     );
     return;
   }
@@ -2687,10 +2682,10 @@ function pmNQPlayerJump() {
     return;
   }
 
-  if (waterlevel >= 2) {
-    if (watertype === CONTENTS_WATER) {
+  if (pmove.work.waterlevel >= 2) {
+    if (pmove.work.watertype === CONTENTS_WATER) {
       pmove.velocity[2] = 100;
-    } else if (watertype === CONTENTS_SLIME) {
+    } else if (pmove.work.watertype === CONTENTS_SLIME) {
       pmove.velocity[2] = 80;
     } else {
       pmove.velocity[2] = 50;
@@ -2716,33 +2711,33 @@ function pmNQPlayerJump() {
  * svPointContents. Returns true when waterlevel > 1.
  */
 function pmNQCheckWater(yaw: number) {
-  onladder = ladderAheadOfPlayer(yaw);
+  pmove.work.onladder = ladderAheadOfPlayer(yaw);
 
   const point = _nqPoint;
   point[0] = pmove.origin[0];
   point[1] = pmove.origin[1];
   point[2] = pmove.origin[2] + playerMins[2] + 1;
 
-  waterlevel = 0;
-  watertype = CONTENTS_EMPTY;
+  pmove.work.waterlevel = 0;
+  pmove.work.watertype = CONTENTS_EMPTY;
 
   let cont = pmNQPointContents(point);
   if (cont <= CONTENTS_WATER) {
-    watertype = cont;
-    waterlevel = 1;
+    pmove.work.watertype = cont;
+    pmove.work.waterlevel = 1;
     point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
     cont = pmNQPointContents(point);
     if (cont <= CONTENTS_WATER) {
-      waterlevel = 2;
+      pmove.work.waterlevel = 2;
       point[2] = pmove.origin[2] + 22; // view_ofs
       cont = pmNQPointContents(point);
       if (cont <= CONTENTS_WATER) {
-        waterlevel = 3;
+        pmove.work.waterlevel = 3;
       }
     }
   }
 
-  return waterlevel > 1;
+  return pmove.work.waterlevel > 1;
 }
 
 /**
@@ -2817,7 +2812,7 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
     pmove.onground = false;
   },
   waterlevel() {
-    return waterlevel;
+    return pmove.work.waterlevel;
   },
   canStep() {
     // only nqWalkMove asks, and a WALK player takes pmove's arm
@@ -2867,17 +2862,17 @@ function pmNQPlayerMove() {
     // moves without clipping
     vectorCopy(pmove.cmd.angles, pmove.angles);
     if (pmove.waterlevel < 0) {
-      waterlevel = 0;
-      watertype = CONTENTS_EMPTY;
+      pmove.work.waterlevel = 0;
+      pmove.work.watertype = CONTENTS_EMPTY;
     } else {
-      waterlevel = pmove.waterlevel;
-      watertype = pmove.watertype;
+      pmove.work.waterlevel = pmove.waterlevel;
+      pmove.work.watertype = pmove.watertype;
     }
-    onladder = false;
+    pmove.work.onladder = false;
     pmNQClientThink();
-    vectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
+    vectorMA(pmove.origin, pmove.work.frametime, pmove.velocity, pmove.origin);
     pmove.nqvalid = true;
-    onground = pmove.onground ? 0 : -1;
+    pmove.work.onground = pmove.onground ? 0 : -1;
     return;
   }
 
@@ -2890,9 +2885,9 @@ function pmNQPlayerMove() {
   if (pmove.waterlevel < 0) {
     pmNQCheckWater(pmove.angles[YAW]);
   } else {
-    waterlevel = pmove.waterlevel;
-    watertype = pmove.watertype;
-    onladder = pmove.onladder;
+    pmove.work.waterlevel = pmove.waterlevel;
+    pmove.work.watertype = pmove.watertype;
+    pmove.work.onladder = pmove.onladder;
   }
 
   // svRunClients -> svClientThink
@@ -2902,16 +2897,17 @@ function pmNQPlayerMove() {
 
   // QC WaterMove: extra water drag,
   // self.velocity = self.velocity - 0.8*self.waterlevel*frametime*self.velocity
-  if (waterlevel !== 0 && !(pmove.waterjumptime > 0)) {
+  if (pmove.work.waterlevel !== 0 && !(pmove.waterjumptime > 0)) {
     const scale = Math.fround(
-      Math.fround(Math.fround(0.8) * waterlevel) * Math.fround(frametime),
+      Math.fround(Math.fround(0.8) * pmove.work.waterlevel) *
+        Math.fround(pmove.work.frametime),
     );
     for (let i = 0; i < 3; i++) {
       pmove.velocity[i] -= Math.fround(scale * pmove.velocity[i]);
     }
   }
 
-  if (waterlevel === 2) {
+  if (pmove.work.waterlevel === 2) {
     pmNQCheckWaterJump();
   }
 
@@ -2931,15 +2927,15 @@ function pmNQPlayerMove() {
     null,
     pmove.origin,
     pmove.velocity,
-    frametime,
+    pmove.work.frametime,
     null,
   );
 
-  pmove.waterlevel = waterlevel;
-  pmove.onladder = onladder;
-  pmove.watertype = watertype;
+  pmove.waterlevel = pmove.work.waterlevel;
+  pmove.onladder = pmove.work.onladder;
+  pmove.watertype = pmove.work.watertype;
   pmove.nqvalid = true;
-  onground = pmove.onground ? 0 : -1;
+  pmove.work.onground = pmove.onground ? 0 : -1;
 }
 
 /**
@@ -2950,7 +2946,7 @@ function pmNQPlayerMove() {
  * @see QW/client/pmove.c PlayerMove
  */
 function runPlayerMove(): void {
-  frametime = pmove.cmd.msec * 0.001;
+  pmove.work.frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
   pmove.crossedPortal = false;
 
@@ -2984,10 +2980,10 @@ function runPlayerMove(): void {
   // PreThink, so it drags here, at the start origin's water level
   if (movevars.waterdrag > 0 && !(pmove.waterjumptime > 0)) {
     pmWaterLevel();
-    if (waterlevel !== 0) {
+    if (pmove.work.waterlevel !== 0) {
       const scale = Math.fround(
-        Math.fround(Math.fround(movevars.waterdrag) * waterlevel) *
-          Math.fround(frametime),
+        Math.fround(Math.fround(movevars.waterdrag) * pmove.work.waterlevel) *
+          Math.fround(pmove.work.frametime),
       );
       for (let i = 0; i < 3; i++) {
         pmove.velocity[i] -= Math.fround(scale * pmove.velocity[i]);
@@ -3000,12 +2996,13 @@ function runPlayerMove(): void {
   // Deviation: QW has no ladders. As QSS's PM_CatagorizePosition, out of deep
   // water; the test is NetQuake's (physics.ts ladderAhead), from the
   // command's yaw, which the server's pmove step passes as well
-  onladder = waterlevel < 2 && ladderAheadOfPlayer(pmove.angles[YAW]);
+  pmove.work.onladder = pmove.work.waterlevel < 2 &&
+    ladderAheadOfPlayer(pmove.angles[YAW]);
 
   // PM_FLY neither water jumps nor jumps, nor lets go of a held jump
   // (Quakespasm-Spiked PM_PlayerMove, PM_CheckJump)
   const fly = pmFlying();
-  if (waterlevel === 2 && !fly) {
+  if (pmove.work.waterlevel === 2 && !fly) {
     checkWaterJump();
   }
 
@@ -3013,7 +3010,7 @@ function runPlayerMove(): void {
     pmove.waterjumptime = 0;
   }
 
-  jumpPending = false;
+  pmove.work.jumpPending = false;
   if (fly) {
     // no jump
   } else if (pmove.cmd.buttons & BUTTON_JUMP) {
@@ -3022,10 +3019,11 @@ function runPlayerMove(): void {
     // PlayerPreThink's jump, so a bunny hop loses its speed to friction on
     // the landing frame. QW jumps first. Swimming, ladders and water jumps
     // keep QW's order.
-    jumpPending = !pmove.dead && !(pmove.waterjumptime > 0) &&
-      waterlevel < 2 && onground !== -1 && !onladder &&
+    pmove.work.jumpPending = !pmove.dead && !(pmove.waterjumptime > 0) &&
+      pmove.work.waterlevel < 2 && pmove.work.onground !== -1 &&
+      !pmove.work.onladder &&
       !(pmove.oldbuttons & BUTTON_JUMP);
-    if (!jumpPending) {
+    if (!pmove.work.jumpPending) {
       jumpButton();
     }
   } else {
@@ -3038,15 +3036,15 @@ function runPlayerMove(): void {
 
   // a ladder takes NetQuake's friction, in pmLadderMove; PM_FLY flies past
   // one, as Quakespasm-Spiked's does
-  if (!onladder || fly) {
+  if (!pmove.work.onladder || fly) {
     pmFriction();
   }
 
-  if (waterlevel >= 2) {
+  if (pmove.work.waterlevel >= 2) {
     pmWaterMove();
   } else if (fly) {
     pmFlyModeMove();
-  } else if (onladder) {
+  } else if (pmove.work.onladder) {
     pmLadderMove();
   } else {
     pmAirMove();
@@ -3061,7 +3059,7 @@ function runPlayerMove(): void {
 function countTeleportLock(): void {
   // sv.time advances by one frame; teleport_time stays put
   if (pmove.teleporttime > 0) {
-    pmove.teleporttime -= frametime;
+    pmove.teleporttime -= pmove.work.frametime;
     if (pmove.teleporttime < 0) {
       pmove.teleporttime = 0;
     }
