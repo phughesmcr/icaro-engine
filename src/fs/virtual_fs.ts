@@ -46,6 +46,7 @@ import {
   fetchPakEntries,
   isPakEntryDeferred,
   isPakModel,
+  MIN_MAP_SIZE,
   openBlobPak,
   openLazyPack,
   type PakFetchFn,
@@ -221,12 +222,30 @@ const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 // How many listed loose files are fetched at once when a directory mounts
 const LOOSE_FETCHES = 8;
 
+/**
+ * Whether a web server's answer to a request for a file nobody listed is its
+ * fallback page, not the file. A single-page host answers every missing path
+ * with 200 and its `index.html`, and a proxy may answer 200 with nothing: a
+ * missing file would then count as found. A reply typed `text/html`, an empty
+ * body, or a body that starts with `<` (as HTML does, when the host sends no
+ * type or a `text/*` one) is no game file: none of Quake's formats starts with
+ * `<` and a binary type, and a real 0-byte file is no `progs.dat`. Applied
+ * where Icaro asks for a name on a guess (probes), never to a file a listing,
+ * the disk or the player's storage names.
+ */
+function isFallbackPage(
+  contentType: string | null,
+  bytes: Uint8Array,
+): boolean {
+  const type = contentType === null ? "" : contentType.toLowerCase();
+  if (type.startsWith("text/html")) return true;
+  if (bytes.length === 0) return true;
+  return bytes[0] === 0x3c /* '<' */ &&
+    (type === "" || type.startsWith("text/"));
+}
+
 // A name that could leave its directory on disk
 const UNSAFE_LOOSE_NAME = /(^|[/\\])\.\.([/\\]|$)|^[/\\]|:/;
-
-// QuakeSpasm/Ironwail host_cmd.c ExtraMaps_Init: pak entries of 32 KiB or less
-// are item models, not maps.
-const MIN_MAP_SIZE = 32 * 1024;
 
 function noopPrint(_fmt: string, ..._args: unknown[]): void {}
 
@@ -271,6 +290,13 @@ function isDiskPath(url: string): boolean {
 function httpFailure(response: Response): string {
   return "HTTP " + response.status +
     (response.statusText !== "" ? " " + response.statusText : "");
+}
+
+/** Whether `pack`'s entries are read synchronously (Deno, a Worker). */
+function readsSync(pack: Pack): boolean {
+  const reader = pack.reader;
+  return reader !== null && reader !== undefined &&
+    reader.readSync !== null && reader.readSync !== undefined;
 }
 
 // The map a file of maps/ goes with: maps/<name>@<crc>.ent too
@@ -1240,8 +1266,8 @@ export class PakFileSystem {
     }
     if (await this.#fetchLooseListing(dir) !== null) return true;
     const progs = await this.#probeHead(dir + "progs.dat");
-    // A host returning an HTML fallback page (200 OK) has no such file
-    return progs !== null && progs.length > 0 && progs[0] !== 0x3c;
+    // A host returning a fallback page (200 OK) has no such file
+    return progs !== null && !isFallbackPage(null, progs);
   }
 
   /** The first bytes of `url` (a Range request), or `null` if it fails. */
@@ -1383,7 +1409,12 @@ export class PakFileSystem {
     }
   }
 
-  /** Drops the bytes of on-demand sounds, models and maps, and map sidecars. */
+  /**
+   * Drops the bytes of on-demand sounds, models and maps, and of the map
+   * sidecars `ensureFile` fetches again (`.lit`, `.ent`, `.nav`). A `.vis`
+   * isn't one of those: it is read when the pak is mounted, nothing fetches it
+   * again, and the next load of its map needs it.
+   */
   releaseDecoded(): void {
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
@@ -1393,6 +1424,7 @@ export class PakFileSystem {
           file.data = null;
           continue;
         }
+        if (!isPakEntryDeferred(file.name, file.filelen)) continue;
         const map = file.name.startsWith("maps/") ? mapOf(file.name) : null;
         if (map === null) continue;
         const found = this.#locate(map, map);
@@ -1543,35 +1575,62 @@ export class PakFileSystem {
   async #ensureNavFile(filename: string): Promise<void> {
     const navname = kexNavFileName(filename);
     if (navname === null) return;
-    const found = this.#locate(navname, navname);
-    if (found === null) return;
-    if ("gamedir" in found) {
-      if (found.entry === null) return;
-    } else if (
-      found.pack.reader !== null &&
-      found.pack.reader !== undefined &&
-      found.pack.reader.readSync !== null &&
-      found.pack.reader.readSync !== undefined
-    ) {
-      return; // Deno reads from disk when svLoadNav asks
-    }
-    await this.#ensureOneFile(navname);
+    await this.#ensureCompanion(navname, null);
   }
 
+  /**
+   * Fetches a map's companion `name` (`.lit`, `.nav`): a loose winner on disk
+   * and a pak winner read synchronously are read when asked for, and anything
+   * else is fetched. With no copy known, `probeBesideMap` (the map's name)
+   * has `name` asked for over HTTP unless the map is in a pak; `null` asks for
+   * nothing.
+   */
+  async #ensureCompanion(
+    name: string,
+    probeBesideMap: string | null,
+  ): Promise<void> {
+    const found = this.#locate(name, name);
+    if (found === null) {
+      if (probeBesideMap !== null && !this.#isInPak(probeBesideMap)) {
+        await this.#ensureOneFile(name);
+      }
+      return;
+    }
+    if ("gamedir" in found) {
+      if (found.entry === null) return; // read from disk when asked for
+    } else if (readsSync(found.pack)) {
+      return;
+    }
+    await this.#ensureOneFile(name);
+  }
+
+  /**
+   * Fetches a map's `.ent` overrides (`<name>.ent` and every `<name>@<crc>.ent`:
+   * the CRC of the map's entity lump isn't known before the map is read) that
+   * a pak holds or a game directory's listing or stored files name, each one's
+   * winning copy in search order. `.ent` is deferred, so nothing else reads
+   * them, and `loadExternalEntities` takes the `@<crc>` copy over the plain one
+   * wherever each is. Not in C.
+   * @see Quakespasm-Spiked Quake/gl_model.c Mod_LoadEntities
+   */
   async #ensureEntFiles(filename: string): Promise<void> {
     const search = filename.toLowerCase();
     if (!search.startsWith("maps/") || !search.endsWith(".bsp")) return;
 
     const base = search.slice(0, -4);
     const names = new Set<string>();
+    const add = (name: string) => {
+      if (!name.endsWith(".ent")) return;
+      if (name === base + ".ent" || name.startsWith(base + "@")) {
+        names.add(name);
+      }
+    };
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
-      for (const { name } of pack.files) {
-        if (!name.endsWith(".ent")) continue;
-        if (name === base + ".ent" || name.startsWith(base + "@")) {
-          names.add(name);
-        }
-      }
+      for (const { name } of pack.files) add(name);
+    }
+    for (const gamedir of this.#gamedirs) {
+      for (const name of gamedir.files.keys()) add(name);
     }
 
     await Promise.all([...names].map((n) => this.#ensureOneFile(n)));
@@ -1633,27 +1692,7 @@ export class PakFileSystem {
       return;
     }
 
-    const litname = search.slice(0, -4) + ".lit";
-    const found = this.#locate(litname, litname);
-    if (found === null) {
-      if (this.#isInPak(search)) return;
-      await this.#ensureOneFile(litname);
-      return;
-    }
-
-    // Deno reads from disk when Mod_LoadLighting asks
-    if ("gamedir" in found) {
-      if (found.entry === null) return;
-    } else if (
-      found.pack.reader !== null &&
-      found.pack.reader !== undefined &&
-      found.pack.reader.readSync !== null &&
-      found.pack.reader.readSync !== undefined
-    ) {
-      return;
-    }
-
-    await this.#ensureOneFile(litname);
+    await this.#ensureCompanion(search.slice(0, -4) + ".lit", search);
   }
 
   /** Reads a game directory's listed or stored loose file, once. */
@@ -1683,10 +1722,10 @@ export class PakFileSystem {
   async #probeLoose(basePath: string, name: string): Promise<boolean> {
     const gamedir = this.#gameDirAt(basePath);
     if (gamedir === null) {
-      return await this.preloadLooseFile(name, basePath + name);
+      return await this.preloadLooseFile(name, basePath + name, true);
     }
     const url = basePath + name;
-    const data = await this.#readLooseFile(url);
+    const data = await this.#readLooseFile(url, true);
     if (data === null) return false;
     gamedir.files.set(name.toLowerCase(), {
       url,
@@ -1697,26 +1736,28 @@ export class PakFileSystem {
     return true;
   }
 
+  /**
+   * Reads `filename`'s winning copy in search order: a loose file, a pak entry
+   * (fetched if its pak is read lazily), or a virtual file; else asks the loose
+   * base paths for it. The search path is walked once.
+   */
   async #ensureOneFile(filename: string): Promise<boolean> {
     const search = filename.toLowerCase();
-    const loose = this.#locate(search, filename);
-    if (loose !== null && "gamedir" in loose) {
-      if (loose.entry === null) return true;
-      const entry = loose.entry;
-      const dir = loose.gamedir.dir;
+    const found = this.#locate(search, filename);
+    if (found !== null && "gamedir" in found) {
+      if (found.entry === null) return true;
+      const entry = found.entry;
+      const dir = found.gamedir.dir;
       if (await this.#fetchLooseEntry(entry) !== null) return true;
       this.#conPrintf("Failed to fetch %s from %s\n", filename, dir);
       return false;
     }
 
-    if (this.findFile(filename) !== null) {
-      return true;
-    }
-
-    const found = this.#findPackFile(search);
     if (found !== null) {
+      // copied out: #locate's result is reused by the next lookup
       const pack = found.pack;
       const file = found.file;
+      if (this.#readPackEntry(pack, file) !== null) return true;
       try {
         let pending = this.#pendingFetches.get(file);
         if (pending === undefined) {
@@ -1746,6 +1787,8 @@ export class PakFileSystem {
       }
     }
 
+    if (this.#virtualFiles.has(search)) return true;
+
     // In no pak and no listing: ask each loose base path whose files aren't
     // already known (a listed or on-disk game directory's are)
     for (const basePath of this.#looseFileBasePaths) {
@@ -1765,15 +1808,31 @@ export class PakFileSystem {
     this.#virtualFiles.set(filename.toLowerCase(), data);
   }
 
-  /** Fetches a loose file from `url` and caches it under `filename` in virtual files. */
-  async preloadLooseFile(filename: string, url: string): Promise<boolean> {
-    const data = await this.#readLooseFile(url);
+  /**
+   * Fetches a loose file from `url` and caches it under `filename` in virtual
+   * files. `probe` says the name is a guess (no listing names it), so a web
+   * server's fallback page doesn't count (`isFallbackPage`).
+   */
+  async preloadLooseFile(
+    filename: string,
+    url: string,
+    probe = false,
+  ): Promise<boolean> {
+    const data = await this.#readLooseFile(url, probe);
     if (data === null) return false;
     this.#virtualFiles.set(filename.toLowerCase(), data);
     return true;
   }
 
-  async #readLooseFile(url: string): Promise<Uint8Array | null> {
+  /**
+   * Reads a loose file: the player's stored copy, the disk's, or the web
+   * server's. With `probe`, a web server's fallback page is no file
+   * (`isFallbackPage`); a stored or disk file is real whatever it holds.
+   */
+  async #readLooseFile(
+    url: string,
+    probe = false,
+  ): Promise<Uint8Array | null> {
     try {
       const user = this.#userFiles.get(url.toLowerCase());
       if (user !== undefined) {
@@ -1784,7 +1843,11 @@ export class PakFileSystem {
       }
       const response = await this.#fetch(url);
       if (!response.ok) return null;
-      return new Uint8Array(await response.arrayBuffer());
+      const data = new Uint8Array(await response.arrayBuffer());
+      if (probe && isFallbackPage(response.headers.get("content-type"), data)) {
+        return null;
+      }
+      return data;
     } catch {
       return null;
     }
@@ -1805,11 +1868,25 @@ export class PakFileSystem {
     base: boolean,
     listing: [string, number][] | null,
   ): Promise<void> {
-    const dir = gamedir.dir;
-    const prefix = dir.toLowerCase();
-    // Another game directory or base inside this one's URLs (static/ is
-    // id1's, static/<game>/ another game's) keeps its own files: one mounted,
-    // or one the player stored a pak, a progs.dat or a map in
+    await this.#collectLooseFiles(gamedir, base, listing);
+    await this.#fetchLooseEagerly(gamedir);
+    if (gamedir.files.size > 0) {
+      this.#sysPrintf(
+        "%d loose file(s) in %s\n",
+        gamedir.files.size,
+        gamedir.dir,
+      );
+    }
+  }
+
+  /**
+   * The first path segments under `gamedir`'s URL that belong to another game
+   * directory or base inside it (static/ is id1's, static/<game>/ another
+   * game's), which keeps its own files: one mounted, or one the player stored
+   * a pak, a progs.dat or a map in.
+   */
+  #innerLooseDirs(gamedir: GameDirEntry): Set<string> {
+    const prefix = gamedir.dir.toLowerCase();
     const inner = new Set<string>();
     for (const g of this.#gamedirs) {
       const other = g.dir.toLowerCase();
@@ -1824,6 +1901,21 @@ export class PakFileSystem {
       );
       if (match !== null) inner.add(match[1]);
     }
+    return inner;
+  }
+
+  /**
+   * Fills `gamedir.files` with the names of its loose files: the player's
+   * stored files, then the web server's listing or, without one, the probes.
+   */
+  async #collectLooseFiles(
+    gamedir: GameDirEntry,
+    base: boolean,
+    listing: [string, number][] | null,
+  ): Promise<void> {
+    const dir = gamedir.dir;
+    const prefix = dir.toLowerCase();
+    const inner = this.#innerLooseDirs(gamedir);
     const mine = (name: string) =>
       !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE &&
       // mounted, or read, by addPakSequence
@@ -1852,13 +1944,18 @@ export class PakFileSystem {
       await Promise.all(UNLISTED_PROBES.map(async (name) => {
         if (gamedir.files.has(name)) return;
         const url = dir + name;
-        const data = await this.#readLooseFile(url);
-        // A host returning an HTML fallback page (200 OK) has no loose file
-        if (data === null || data[0] === 0x3c /* '<' */) return;
+        const data = await this.#readLooseFile(url, true);
+        if (data === null) return;
         gamedir.files.set(name, { url, size: data.length, blob: null, data });
       }));
     }
+  }
 
+  /**
+   * Reads the files of `gamedir` that a synchronous lookup may want now, up
+   * to `LOOSE_FETCHES` at once; one that fails is dropped.
+   */
+  async #fetchLooseEagerly(gamedir: GameDirEntry): Promise<void> {
     const eager = [...gamedir.files]
       .filter(([name, entry]) =>
         entry.data === null && !isLooseDeferred(name, entry.size) &&
@@ -1877,9 +1974,6 @@ export class PakFileSystem {
     await Promise.all(
       Array.from({ length: Math.min(LOOSE_FETCHES, eager.length) }, worker),
     );
-    if (gamedir.files.size > 0) {
-      this.#sysPrintf("%d loose file(s) in %s\n", gamedir.files.size, dir);
-    }
   }
 
   /**
@@ -1931,7 +2025,7 @@ export class PakFileSystem {
     for (const mapName of mapList) {
       const filename = "maps/" + mapName + ".bsp";
       const url = base + mapName + ".bsp";
-      if (await this.preloadLooseFile(filename, url)) {
+      if (await this.preloadLooseFile(filename, url, true)) {
         loaded++;
       }
     }

@@ -16,6 +16,7 @@ import {
   MAXCMDLINE,
 } from "./keys/tables.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
+import { MIN_MAP_SIZE } from "../fs/readers.ts";
 import { CommandLine } from "./cmd_args.ts";
 import {
   type CmdAlias,
@@ -250,7 +251,7 @@ export class TabCompleter {
   // LibreQuake's item models are up to 42k and are listed
   #completeMaps(partialLower: string): boolean {
     if (this.tabArgc < 3) {
-      this.#completeFileList(partialLower, "maps", "bsp", 32 * 1024);
+      this.#completeFileList(partialLower, "maps", "bsp", MIN_MAP_SIZE);
     }
     return true;
   }
