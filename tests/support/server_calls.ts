@@ -8,8 +8,8 @@ const { wireServerCalls } = await import("../../src/wire/server.ts");
 
 wireServerCalls();
 
-// wireServerPorts gives the net its sv and svs, with the rest of netPort
-const { netPort } = await import("../../src/net/framing.ts");
+// wireServerPorts gives the net its sv and svs (netState)
+const { netState } = await import("../../src/net/globals.ts");
 const { sv, svs } = await import("../../src/server/state.ts");
-netPort.sv = sv;
-netPort.svs = svs;
+netState.sv = sv;
+netState.svs = svs;

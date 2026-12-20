@@ -7,7 +7,6 @@ import { useSockets } from "../support/net_sockets.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
-const { netPort } = await import("../../src/net/framing.ts");
 const { netState } = await import("../../src/net/globals.ts");
 const { netRefuseSecret, netForgetRefused } = await import(
   "../../src/net/driver.ts"
@@ -52,13 +51,13 @@ Deno.test("netSecretRefused matches a kicked secret and nothing else", () => {
 Deno.test("a full room asks the server's holdsPlace, and lets in the guest it names", () => {
   const restoreSockets = useSockets(4);
   const maxclients = svs.maxclients;
-  const holdsPlace = netPort.holdsPlace;
+  const holdsPlace = netState.holdsPlace;
   const active = netState.netActiveConnections;
   const secret = new Uint8Array(16).fill(4);
   const asked = [];
   svs.maxclients = 1;
   netState.netActiveConnections = 1;
-  netPort.holdsPlace = (s) => {
+  netState.holdsPlace = (s) => {
     asked.push(s);
     return s !== null && s[0] === 4;
   };
@@ -77,7 +76,7 @@ Deno.test("a full room asks the server's holdsPlace, and lets in the guest it na
   } finally {
     netState.netResumeQueued = 0;
     netState.netActiveConnections = active;
-    netPort.holdsPlace = holdsPlace;
+    netState.holdsPlace = holdsPlace;
     svs.maxclients = maxclients;
     restoreSockets();
   }

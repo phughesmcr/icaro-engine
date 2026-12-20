@@ -7,7 +7,7 @@
 import { sysError } from "../platform/sys.ts";
 import { netState } from "./globals.ts";
 import { NetSocket } from "./socket.ts";
-import { netPort, netSecretsEqual } from "./framing.ts";
+import { netSecretsEqual } from "./framing.ts";
 
 /**
  * Called by drivers when a new communications endpoint is required. Each
@@ -35,13 +35,13 @@ export function netNewQSocket(
     return null;
   }
 
-  const svs = netPort.svs;
+  const svs = netState.svs;
   let resumes = false;
   if (
     svs !== null &&
     netState.netActiveConnections + pendingConnections >= svs.maxclients
   ) {
-    if (netPort.holdsPlace(secret) === false) return null;
+    if (netState.holdsPlace(secret) === false) return null;
     resumes = true; // a full room, and its guest coming back
   }
 
