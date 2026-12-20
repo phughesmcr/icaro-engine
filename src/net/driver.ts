@@ -23,7 +23,6 @@ import { hostname, netCounts, netDrivers, NetSocket } from "./socket.ts";
 import { netFreeQSocket } from "./socket_pool.ts";
 import { netState } from "./globals.ts";
 import {
-  netDiagIncoming,
   netDiagSent,
   netDiagStale,
   showdrop,
@@ -72,19 +71,17 @@ import {
   net_fakelag,
   net_fakeloss,
   net_fakeseed,
-  netFaked,
-  netFakeFlush,
-  netFakeForget,
-  netFakeGetMessage,
-  netFakeOut,
-  netFakeSend,
-  netFakeSock,
+  netLinkCanSend,
+  netLinkClose,
+  netLinkGetMessage,
+  netLinkPoll,
+  netLinkSend,
 } from "./fake_link.ts";
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 
-// hostname is net.ts's (net.h extern's it), with netMessage
+// hostname is socket.ts's (net.h extern's it), with netMessage in framing.ts
 
 /** @see WinQuake/net_main.c NET_CheckNewConnections */
 export function netCheckNewConnections(): NetSocket | null {
@@ -107,8 +104,7 @@ export function netCheckNewConnections(): NetSocket | null {
       continue;
     }
     const ret = netDrivers[i].checkNewConnections();
-    if (ret != null) {
-      netFakeForget(ret); // a pooled qsocket that was once a client's
+    if (ret !== null) {
       if (netState.netResumeQueued > 0 && ret.resumeAdmitted) {
         netState.netResumeQueued--;
       }
@@ -173,12 +169,8 @@ export function netClose(sock: NetSocket | null): void {
 
   setNetTime();
 
-  // delayed sends, the clc_disconnect among them, go before the close
-  if (netFakeSock === sock) netFakeFlush(true);
-  netFakeForget(sock);
-
   // call the driver_Close function
-  netDrivers[sock.driver].close(sock);
+  netLinkClose(sock);
 
   netFreeQSocket(sock);
 }
@@ -204,10 +196,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
 
   setNetTime();
 
-  const faked = netFaked(sock);
-  const ret = faked ?
-    netFakeGetMessage(sock) :
-    netDrivers[sock.driver].qGetMessage(sock);
+  const ret = netLinkGetMessage(sock);
 
   // Web-only: remember that the connection died, so clDisconnect can tell
   // a lost connection (reconnect) from a deliberate disconnect.
@@ -228,10 +217,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
   if (ret > 0) {
     if (sock.driver) {
       sock.lastMessageTime = netState.netTime;
-      // a faked socket's were counted as the driver handed them over
-      if (faked === false) {
-        netDiagIncoming(sock, ret, netMessage.cursize);
-      }
+      // netLinkGetMessage has counted it with netDiagIncoming
       if (ret === 1) {
         netCounts.messagesReceived++;
       } else if (ret === 2) {
@@ -265,9 +251,7 @@ export function netSendMessage(
   }
 
   setNetTime();
-  const r = netFaked(sock) ?
-    netFakeSend(sock, data, true) :
-    netDrivers[sock.driver].qSendMessage(sock, data);
+  const r = netLinkSend(sock, data, true);
   if (r === -1 && netConnectionDead(sock) === true) {
     sock.lost = true; // web-only, see netGetMessage
   }
@@ -292,9 +276,7 @@ export function netSendUnreliableMessage(
   }
 
   setNetTime();
-  const r = netFaked(sock) ?
-    netFakeSend(sock, data, false) :
-    netDrivers[sock.driver].sendUnreliableMessage(sock, data);
+  const r = netLinkSend(sock, data, false);
   if (r === -1 && netConnectionDead(sock) === true) {
     sock.lost = true; // web-only, see netGetMessage
   }
@@ -320,13 +302,7 @@ export function netCanSendMessage(sock: NetSocket | null): boolean {
 
   setNetTime();
 
-  let r = netDrivers[sock.driver].canSendMessage(sock);
-  if (netFaked(sock)) {
-    netFakeFlush(false);
-    r = r && netFakeOut!.fit(NET_MAXMESSAGE) !== -1;
-  }
-
-  return r;
+  return netLinkCanSend(sock);
 }
 
 /**
@@ -524,7 +500,7 @@ export function netShutdown(): void {
 export function netPoll(): void {
   setNetTime();
 
-  netFakeFlush(false);
+  netLinkPoll();
 
   if (slistSendTime <= netState.netTime) slistSend();
   if (slistPollTime <= netState.netTime) slistPoll();

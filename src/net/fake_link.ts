@@ -126,12 +126,12 @@ const netFakeClients = new WeakSet<NetSocket>();
 // The queues are made the first time the fake cvars are used
 let netFakeIn: NetFakeQueue | null = null;
 
-export let netFakeOut: NetFakeQueue | null = null;
+let netFakeOut: NetFakeQueue | null = null;
 
 let netFakeScratch: SizeBufLike | null = null;
 
 /** The socket whose messages the queues hold */
-export let netFakeSock: NetSocket | null = null;
+let netFakeSock: NetSocket | null = null;
 
 let netFakeSeeded = 0;
 
@@ -148,7 +148,7 @@ export function netFakeAdopt(sock: NetSocket | null): void {
   netFakeClients.add(sock);
 }
 
-export function netFakeForget(sock: NetSocket): void {
+function netFakeForget(sock: NetSocket): void {
   if (netFakeSock === sock) netFakeReset();
   netFakeClients.delete(sock);
 }
@@ -157,13 +157,14 @@ export function netFakeForget(sock: NetSocket): void {
  * Whether sock's messages go through the delay queues: it is this client's
  * remote connection, and a fake cvar is set or messages are still queued.
  */
-export function netFaked(sock: NetSocket): boolean {
+function netFaked(sock: NetSocket): boolean {
   if (sock.driver === 0 || netFakeClients.has(sock) === false) return false;
 
   const active = net_fakelag.value > 0 || net_fakejitter.value > 0 ||
     net_fakeloss.value > 0;
   const queued = netFakeSock === sock &&
-    (netFakeIn!.count > 0 || netFakeOut!.count > 0 ||
+    ((netFakeIn !== null && netFakeIn.count > 0) ||
+      (netFakeOut !== null && netFakeOut.count > 0) ||
       netFakeSendFailed === true);
   if (active === false && queued === false) return false;
 
@@ -236,7 +237,7 @@ function netFakeRelease(q: NetFakeQueue): number {
  * Hands the driver the queued sends that are due (all of them if all).
  * True once the driver has failed one on a dead connection.
  */
-export function netFakeFlush(all: boolean): boolean {
+function netFakeFlush(all: boolean): boolean {
   const sock = netFakeSock;
   const q = netFakeOut;
   const buf = netFakeScratch;
@@ -262,12 +263,12 @@ export function netFakeFlush(all: boolean): boolean {
 }
 
 /** netSend(Unreliable)Message through the delay queue */
-export function netFakeSend(
+function netFakeSend(
   sock: NetSocket,
+  q: NetFakeQueue,
   data: SizeBufLike,
   reliable: boolean,
 ): NetSent {
-  const q = netFakeOut!;
   if (netFakeFlush(false)) return -1;
 
   if (reliable === false && netFakeLost(q)) {
@@ -296,8 +297,7 @@ export function netFakeSend(
 }
 
 /** The driver's qGetMessage through the delay queue */
-export function netFakeGetMessage(sock: NetSocket): NetReceived {
-  const q = netFakeIn!;
+function netFakeGetMessage(sock: NetSocket, q: NetFakeQueue): NetReceived {
   netFakeFlush(false);
 
   const driver = netDrivers[sock.driver];
@@ -337,4 +337,54 @@ export function netFakeGetMessage(sock: NetSocket): NetReceived {
 
   // a closed connection is reported after what it sent has arrived
   return closed === true && q.count === 0 ? -1 : 0;
+}
+
+// The link: what driver.ts calls for each operation on a socket. A socket that
+// isn't faked goes straight to its driver, so the NET_* functions needn't ask.
+
+/** NET_GetMessage's read: the driver's qGetMessage, delayed or dropped */
+export function netLinkGetMessage(sock: NetSocket): NetReceived {
+  const q = netFaked(sock) ? netFakeIn : null;
+  if (q !== null) return netFakeGetMessage(sock, q);
+
+  const ret = netDrivers[sock.driver].qGetMessage(sock);
+  // a faked socket's were counted as the driver handed them over
+  if (ret > 0) netDiagIncoming(sock, ret, netMessage.cursize);
+  return ret;
+}
+
+/** NET_SendMessage (reliable) and NET_SendUnreliableMessage */
+export function netLinkSend(
+  sock: NetSocket,
+  data: SizeBufLike,
+  reliable: boolean,
+): NetSent {
+  const q = netFaked(sock) ? netFakeOut : null;
+  if (q !== null) return netFakeSend(sock, q, data, reliable);
+
+  const driver = netDrivers[sock.driver];
+  return reliable === true ?
+    driver.qSendMessage(sock, data) :
+    driver.sendUnreliableMessage(sock, data);
+}
+
+/** NET_CanSendMessage: the driver's, and room in the delay queue */
+export function netLinkCanSend(sock: NetSocket): boolean {
+  const r = netDrivers[sock.driver].canSendMessage(sock);
+  if (netFaked(sock) === false) return r;
+
+  netFakeFlush(false);
+  return r && (netFakeOut === null || netFakeOut.fit(NET_MAXMESSAGE) !== -1);
+}
+
+/** NET_Close: the delayed sends, the clc_disconnect among them, go first */
+export function netLinkClose(sock: NetSocket): void {
+  if (netFakeSock === sock) netFakeFlush(true);
+  netFakeForget(sock);
+  netDrivers[sock.driver].close(sock);
+}
+
+/** NET_Poll: the delayed sends that are due */
+export function netLinkPoll(): void {
+  netFakeFlush(false);
 }
