@@ -12,13 +12,14 @@ import {
   LOCALSTACK_SIZE,
   MAX_STACK_DEPTH,
   PRBadEdictError,
-  prEdicts,
+  prEdictTable,
   prGetString,
   prGlobalStruct,
   prHostError,
   prProgToEdict,
   prStrcmpOfs,
   prStringIsEmpty,
+  PRVectorRangeError,
   type Qcvm,
   qcvm,
   svServer,
@@ -35,6 +36,7 @@ import {
   OPX_COUNT,
 } from "./opcodes.ts";
 import type { DFunction } from "./opcodes.ts";
+import * as opcodes from "./opcodes.ts";
 import { prExecExt } from "./exec_ext.ts";
 import { PRPointerError, prPtrEdict } from "./pointer.ts";
 import {
@@ -114,6 +116,34 @@ const prOpnames = [
   "BITOR",
 ];
 
+// the names of FTE's opcodes, and Icaro's OPX_ ones, past id's: built when a
+// trace or an error first prints one
+let extOpnames: Map<number, string> | null = null;
+
+/**
+ * An opcode's name as a trace prints it: id's table for its own, and the
+ * names opcodes.ts gives FTE's and Icaro's (OP_ADD_I, OPX_ADDRESS) past them.
+ * undefined for a number that is none, such as a version 6 program's opcode
+ * past id's with 0x10000 set (prHideExtendedOps). Not in C, which has only id's.
+ */
+export function prOpName(op: number): string | undefined {
+  if (op >= 0 && op < prOpnames.length) return prOpnames[op];
+  if (extOpnames === null) {
+    extOpnames = new Map();
+    for (const [key, value] of Object.entries(opcodes)) {
+      const name = /^OPX?_([A-Z0-9_]+)$/.exec(key);
+      if (
+        typeof value !== "number" || name === null || key === "OPX_COUNT" ||
+        extOpnames.has(value)
+      ) {
+        continue;
+      }
+      extOpnames.set(value, name[1]);
+    }
+  }
+  return extOpnames.get(op);
+}
+
 /**
  * Prints statement s, or nothing for a number outside the program.
  * @see WinQuake/pr_exec.c PR_PrintStatement
@@ -127,8 +157,9 @@ function prPrintStatement(s: number): void {
   const op = code[o], a = code[o + 1], b = code[o + 2], c = code[o + 3];
   let line = "";
 
-  if (op < prOpnames.length) {
-    line += prOpnames[op];
+  const name = prOpName(op);
+  if (name !== undefined) {
+    line += name;
     while (line.length < 10) {
       line += " ";
     }
@@ -233,6 +264,13 @@ export function prEnterFunction(f: DFunction): number {
   return f.firstStatement - 1; // offset the s++
 }
 
+/**
+ * A frame's locals that the stack no longer holds. Thrown by prLeaveFunction,
+ * which doesn't know the statement that returned, for prRun to make a
+ * prRunError at it.
+ */
+class PRStackError extends Error {}
+
 /** @see WinQuake/pr_exec.c PR_LeaveFunction */
 function prLeaveFunction(): number {
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
@@ -247,7 +285,9 @@ function prLeaveFunction(): number {
   const localstack = vm.localstack;
   const localstackUsed = vm.localstackUsed -= c;
   if (localstackUsed < 0) {
-    prRunError("PR_ExecuteProgram: locals stack underflow\n");
+    // prRun's catch reports it: the statement counter is a local there, and
+    // prXstatement holds the last call's or error's
+    throw new PRStackError("PR_ExecuteProgram: locals stack underflow\n");
   }
 
   const gi = vm.prGlobalsInt;
@@ -307,7 +347,10 @@ function prCheckBadEdict(): void {
       return;
   }
 
-  if (prEdicts()[n] === undefined) {
+  // with no map there is no edict to name (prEdicts() would throw a plain Error
+  // here, and replace the TypeError)
+  const edicts = prEdictTable().edicts;
+  if (edicts === null || edicts[n] === undefined) {
     prRunError("bad edict number " + n);
   }
 }
@@ -978,7 +1021,10 @@ export function prRun(
     vm.prXstatement = s;
     if (e instanceof TypeError) {
       prCheckBadEdict();
-    } else if (e instanceof PRBadEdictError || e instanceof PRPointerError) {
+    } else if (
+      e instanceof PRBadEdictError || e instanceof PRPointerError ||
+      e instanceof PRVectorRangeError || e instanceof PRStackError
+    ) {
       prRunError(e.message);
     }
     throw e;

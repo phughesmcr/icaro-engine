@@ -431,9 +431,11 @@ export function edPrintNum(ent: number): void {
  * For debugging, prints a single edict
  * @see WinQuake/pr_edict.c ED_PrintEdict_f
  */
-function edPrintEdictF(): void {
+export function edPrintEdictF(): void {
   const i = parseInt(cmdArgv(1)) || 0;
-  if (i >= svServer().numEdicts) {
+  // Ironwail and Quakespasm-Spiked also refuse a negative number (id's, which
+  // would read before the edicts, doesn't)
+  if (i < 0 || i >= svServer().numEdicts) {
     conPrintf("Bad edict number\n");
     return;
   }
@@ -1103,6 +1105,15 @@ function prSetAutocvar(def: DDef, value: string): void {
     // cvar that keeps changing doesn't grow the string table
     prUnzoneString(globals.getInt32(def.ofs));
     globals.setInt32(def.ofs, prZoneString(value));
+  } else if ((def.type & ~DEF_SAVEGLOBAL) === ev_entity) {
+    // Deliberate deviation from Ironwail and Quakespasm-Spiked, whose
+    // ED_ParseEpair runs EDICT_NUM(atoi(s)) here, and so Host_Errors: the
+    // server's progs loads before sv.max_edicts is set, and EDICT_NUM refuses
+    // every number then. The number is stored as it is, without edParseEpair's
+    // lookup, which has no table at that point (svSpawnServer sets sv.edicts
+    // after prLoadProgs); it is checked where a program uses it, as for any
+    // entity global. atoi: junk is the world.
+    globals.setInt32(def.ofs, parseInt(value, 10) || 0);
   } else {
     edParseEpair(globals, def, value);
   }

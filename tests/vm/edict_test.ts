@@ -13,6 +13,7 @@ import {
   edParseEdict,
   edParseEpair,
   edParseGlobals,
+  edPrintEdictF,
   edWrite,
   edWriteGlobals,
   prAllocEdicts,
@@ -51,6 +52,7 @@ import {
   ev_vector,
 } from "../../src/vm/opcodes.ts";
 import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
+import { cmdTokenizeString } from "../../src/console/cmd.ts";
 import * as common from "../../src/console/print.ts";
 import "../../src/server/physics.ts";
 import "../../src/host/startup.ts";
@@ -869,6 +871,35 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
     prSwitchQCVM(null);
     clQcvm.edictTable = oldTable;
     clQcvm.prGlobalStruct = oldGlobals;
+    serverState.sv = oldSV;
+  }
+});
+
+// id's ED_PrintEdict_f checks only the number's top; Ironwail's and
+// Quakespasm-Spiked's also refuse a negative one
+Deno.test("the edict command refuses a number outside the edicts", () => {
+  const oldSV = serverState.sv;
+  const printed = [];
+  const oldHostError = progsDeps.hostError;
+  progsDeps.hostError = (message) => {
+    throw new Error("Host_Error: " + message);
+  };
+  common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
+  try {
+    serverState.sv = {
+      numEdicts: 3,
+      maxEdicts: 3,
+      edicts: prAllocEdicts(3, 5),
+    };
+    for (const arg of ["-1", "-100", "3", "99"]) {
+      printed.length = 0;
+      cmdTokenizeString("edict " + arg);
+      edPrintEdictF();
+      assertEqual(printed.join(), "Bad edict number\n", arg);
+    }
+  } finally {
+    common.conSetPrintFunctions(null, null);
+    progsDeps.hostError = oldHostError;
     serverState.sv = oldSV;
   }
 });
