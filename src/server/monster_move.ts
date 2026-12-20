@@ -22,6 +22,7 @@ import { svLinkEdict, svPointContents } from "./physics.ts";
 import { svMoveInto } from "../sim/world.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, Trace } from "../sim/trace.ts";
 import {
+  type Edict,
   prBuiltinEdict,
   prEdictToProg,
   prGlobalFloat,
@@ -29,7 +30,6 @@ import {
   prProgToEdict,
   prSetGlobalFloat,
 } from "../vm/progs.ts";
-import type { Edict } from "../vm/progs.ts";
 
 /** What monster movement calls in the builtins, which import this module. */
 export interface MonsterMoveDeps {

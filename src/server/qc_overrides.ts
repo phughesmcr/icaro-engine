@@ -6,8 +6,8 @@
  * the engine's pmove for any edict.
  */
 
-import type { Edict } from "../vm/progs.ts";
 import {
+  type Edict,
   prEdictToProg,
   prGlobalEdict,
   prGlobalStruct,

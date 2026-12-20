@@ -29,6 +29,7 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Edict,
   prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
@@ -41,7 +42,6 @@ import {
 import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/builtins/core.ts";
 import { prExtfields } from "../../vm/edict.ts";
-import type { Edict } from "../../vm/progs.ts";
 import { type Client, svs } from "../state.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 

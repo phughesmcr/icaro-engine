@@ -18,6 +18,7 @@ import {
   prHostError,
   prProgToEdict,
   prStrcmpOfs,
+  type Qcvm,
   qcvm,
   svServer,
 } from "./progs.ts";
@@ -33,7 +34,6 @@ import {
   OPX_COUNT,
 } from "./opcodes.ts";
 import type { DFunction } from "./opcodes.ts";
-import type { Qcvm } from "./progs.ts";
 import { prExecExt } from "./exec_ext.ts";
 import { PRPointerError, prPtrEdict } from "./pointer.ts";
 import {

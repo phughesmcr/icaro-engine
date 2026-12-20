@@ -31,6 +31,7 @@ import {
   SOLID_TRIGGER,
 } from "../sim/limits.ts";
 import {
+  type Edict,
   prEdictNum,
   prEdictToProg,
   prGetString,
@@ -108,7 +109,6 @@ import {
   type NqMover,
   nqWalkMove,
 } from "../sim/nq_phys.ts";
-import type { Edict } from "../vm/progs.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import {
