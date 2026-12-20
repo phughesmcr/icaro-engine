@@ -222,6 +222,7 @@ import {
   ev_float,
   ev_function,
   ev_string,
+  ev_vector,
   ev_void,
   OFS_PARM0,
   OFS_RETURN,
@@ -421,6 +422,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
   for (const name of ["clientcommandframe", "servercommandframe"]) {
     ofs[name] = w.global(name, ev_float);
   }
+  ofs.view_angles = w.global("view_angles", ev_vector, 3);
   // the parms a function is called with, copied before a call overwrites them
   const incoming = w.global(null, 0, 12);
   ofs.incoming = incoming;
@@ -2180,6 +2182,34 @@ Deno.test("csqc view: a HUD-only program is never given the view, and one with n
   });
 });
 
+Deno.test("csqc view: only the server's program is given the player's aim in view_angles", () => {
+  const p = program({ CSQC_Init: [], CSQC_DrawHud: [] });
+  const bytes = new Uint8Array(p.data);
+  const server = { hash: comBlockChecksum(bytes), size: bytes.length };
+  const saved = cl.viewangles.slice();
+  const seen = (identity) =>
+    withIdentity(identity, () => {
+      cl.viewangles.set([12.5, 80, -3]);
+      try {
+        assert(clLoadCSProgsFrom(() => p.data), "didn't load");
+        clDrawCSQCHud(false, false);
+        const at = p.ofs.view_angles;
+        return [...clQcvm.prGlobalsFloat.subarray(at, at + 3)];
+      } finally {
+        clShutdownCSProgs();
+        cl.viewangles.set(saved);
+      }
+    });
+
+  // the server's first, so the HUD-only load can't keep its aim
+  assertJson(seen(server), [12.5, 80, -3], "the server's program");
+  assertJson(
+    seen({ hash: server.hash ^ 1, size: server.size }),
+    [0, 0, 0],
+    "a HUD-only program",
+  );
+});
+
 Deno.test("csqc view: an error in UpdateView unloads the program and the engine's list comes back", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer(() => {
@@ -3707,7 +3737,7 @@ Deno.test("csqc consoles: con_printf makes one, con_getset reads it, and a click
     })
   );
   assertEqual(
-    out.replace("Programs occupy 2K.\n", ""),
+    withoutSize(out),
     "1|t||u||link|\\k\\v",
     "lines, name, no such console, next, last; then the one link click",
   );

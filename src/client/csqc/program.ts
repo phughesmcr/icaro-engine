@@ -2514,7 +2514,12 @@ function csqcSetFrame(): void {
   csqcSetGlobal(csqc.intermission, cl.intermission);
   csqcSetGlobal(csqc.intermission_time, cl.completedTime);
   csqcSetCommandFrames();
-  csqcSetViewAngles(cl.viewangles);
+  // Only the server's program is given the player's aim, which getproperty's
+  // VF_CL_VIEWANGLES keeps from a HUD-only one; such a program keeps whatever
+  // it holds. As in FTEQW, whose CSQC_FindGlobals unlinks view_angles for a
+  // program without game access, and Quakespasm-Spiked, which sets it before
+  // CSQC_UpdateView (SCR_UpdateScreen) but not CSQC_DrawHud (Sbar_Draw).
+  if (csqc.full === true) csqcSetViewAngles(cl.viewangles);
   const g = prGlobalStruct();
   g.time = cl.time;
   g.frametime = hostTiming.hostFrametime;
