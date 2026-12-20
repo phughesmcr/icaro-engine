@@ -74,7 +74,8 @@ import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import { modPointContents } from "../sim/model/load.ts";
 import { mod_brush, type Model } from "../sim/model/types.ts";
-import { pmRecursiveHullCheck, PmTrace } from "../sim/pmove/pmove.ts";
+import { hullLogHooks, hullRecursiveCheck } from "../sim/hull.ts";
+import { Trace } from "../sim/trace.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,
@@ -2540,7 +2541,7 @@ function remove(n: number): void {
   p.type[last] = null;
 }
 
-const _trace = new PmTrace();
+const _trace = new Trace();
 const _start = new Float32Array(3);
 const _end = new Float32Array(3);
 const _normal = new Float32Array(3);
@@ -2584,7 +2585,7 @@ function traceModel(
   _trace.fraction = 1;
   _trace.endpos.set(_relEnd);
   const hull = model.hulls[0];
-  pmRecursiveHullCheck(
+  hullRecursiveCheck(
     hull,
     hull.firstclipnode,
     0,
@@ -2592,6 +2593,7 @@ function traceModel(
     _relStart,
     _relEnd,
     _trace,
+    hullLogHooks,
   );
   if (_trace.fraction >= best) return best;
   for (let j = 0; j < 3; j++) _hit[j] = _trace.endpos[j] + at[j];
