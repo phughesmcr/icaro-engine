@@ -52,7 +52,7 @@ export function svSendCsprogs(client: Client): void {
     msgWriteShort(msg, ICARO_EXT_CSPROGS);
     msgWriteShort(msg, 4 + n);
     msgWriteLong(msg, offset);
-    szWrite(msg, data.subarray(offset, offset + n), n);
+    szWrite(msg, data, n, offset);
     offset += n;
   }
   client.csdownloadPos = offset < data.length ? offset : CSDOWNLOAD_NONE;

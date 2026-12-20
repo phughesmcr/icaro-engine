@@ -1,4 +1,4 @@
-// How the engine finds Icaro's own base (docs/base-content.md, step 7): the
+// How the engine finds Icaro's own base (docs/wiki/base-content.md): the
 // names src/platform/deno/game_data.ts, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 

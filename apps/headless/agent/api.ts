@@ -4,7 +4,7 @@
 // Web-only addition. It lets an LLM agent play:
 // compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
-// steps it. The design is in docs/design/agent-interface.md.
+// steps it. How agents play is on docs/wiki/agent.md.
 // apps/web/src/engine_start.ts exposes it as window.icaro. Nothing here touches window or document at import time.
 // The code is in the modules beside this one, which it re-exports.
 

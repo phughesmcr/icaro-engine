@@ -1,7 +1,7 @@
 # Icaro's base QuakeC
 
 The source of the base game's `progs.dat`, and the compiled file itself
-(`docs/base-content.md`, step 6): a player who can walk, jump and change map,
+([base content](../../../docs/wiki/base-content.md)): a player who can walk, jump and change map,
 alone or with others, and the general entities of a map (doors, buttons, lifts,
 trains, triggers, teleporters, lights), with checkpoints, a clock and a finish,
 and no weapons and no monsters. `defs.qc` follows the order of id's `defs.qc` for

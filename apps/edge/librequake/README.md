@@ -4,7 +4,7 @@ A Cloudflare Worker that serves LibreQuake's pinned release zips from an R2
 bucket at `https://quake.anglezarke.games/static/librequake/v0.09-beta/full.zip`
 and `lite.zip`, the URLs the intro page downloads from (`LQ_DOWNLOAD_BASE` and
 `LQ_RELEASES` in `src/platform/librequake_release.ts`). The design is
-[docs/librequake-content.md](../../../docs/librequake-content.md), Hosting. The
+[docs/wiki/games.md](../../../docs/wiki/games.md#librequake), Hosting. The
 zips are too big for the client Worker's static assets (25 MiB a file), and
 GitHub's release downloads send no CORS headers, so the page can't fetch them
 from GitHub.

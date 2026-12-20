@@ -1,4 +1,4 @@
-// The base's room generator (docs/base-content.md, "Maps"; web-only tooling):
+// The base's room generator (docs/wiki/base-content.md; web-only tooling):
 // a description of a closed, axis-aligned box room in, a BSP29 file out. It is
 // grown from synthetic_bsp.js, which writes the lumps. Plain JavaScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a lump byte

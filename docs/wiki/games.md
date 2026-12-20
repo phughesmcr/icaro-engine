@@ -63,8 +63,41 @@ far side through each ([renderer](renderer.md)).
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id's maps, art and QuakeC. The repository holds no pak, so the tests,
 benchmarks and game server run LibreQuake too (`deno task fetch-data`). The
-browser selects it with `?base=librequake`. How it is downloaded is on
-[web](web.md) and in [librequake-content](../librequake-content.md).
+browser selects it with `?base=librequake`; the launcher that offers it is on
+[web](web.md#how-a-launch-works).
+
+- **Full or lite.** Both zips of v0.09-beta are pinned by size and SHA-256 in
+  `LQ_RELEASES` (`src/platform/librequake_release.ts`): full (116 MB, episodes 0
+  to 4, the `lqdm*` maps) is the main button, and lite (56 MB, episode 0) the
+  second. A newer release needs new sizes, hashes and a new `LQ_DOWNLOAD_BASE`
+  folder.
+- **The gate.** Nothing of LibreQuake's, or of a player's own data, is fetched
+  before a person presses a button, so bots and link previews that load the page
+  download neither. `sw.js` caches neither; they live in the browser's storage
+  (`src/platform/browser/librequake.ts`). On a local development host the page
+  first asks the dev server, with a HEAD, for the LibreQuake that
+  `deno task fetch-data` put in the data folder, and reads it from there by URL;
+  each dev-server port is a new origin, and would download the zip again.
+- **Download.** The zip is stored in 8 MiB parts as it arrives. Pressing the
+  button again resumes with `Range: bytes=N-`: a 206 carries on, a 200 starts from
+  zero, and a 206 from another offset is an error. The whole zip is then hashed,
+  zip.js unpacks it (its web workers off, because `worker-src` is `'self'`) under
+  the URLs `?base=librequake` fetches, and `librequake/manifest.json` is written
+  last, so an unpack that stops part way leaves nothing used.
+- **Storage.** `navigator.storage.estimate()` must show room for the rest of the
+  zip and the unpacked files (365 MB for full) before anything is fetched, and the
+  page asks for persistent storage when the download starts. The browser may
+  still evict it, and the launcher then offers it again.
+- **Hosting.** GitHub's release downloads can't be fetched by a page: their
+  redirect has no `Access-Control-Allow-Origin`. So the game's own origin serves
+  `static/librequake/<version>/` from an R2 bucket, through the Worker in
+  `apps/edge/librequake/` on a route in front of the client Worker, and the
+  download is same-origin. Another host would need that header for the game's
+  origin, and `Access-Control-Expose-Headers: Content-Range`; without it a resume
+  is trusted and the hash check catches a bad one. `tools/client-build/build.js`
+  denies `static/librequake/`.
+
+LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 
 ## Features
 
@@ -170,7 +203,7 @@ Not tested:
 
 - A game stays in Quake's formats: QuakeC, BSP maps and Quake's fields. A
   Hexen II profile is planned, and needs its own design first
-  ([protocol-design](../design/protocol-design.md)).
+  ([protocol-design](../design/protocol-design.md#worked-example-hexen-ii)).
 - Games are written in QuakeC. A TypeScript game API was built and removed in
   December 2026.
 - A game module is part of the engine's build, not loaded from a pak.

@@ -11,7 +11,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `sed`, `awk` and `date` are BSD. Edit files with the `Edit` tool; for a bulk rewrite use `gsed -i`, and for anything multi-line `rg`, `jq` or `uv run python`.
 - Inside a worktree, run git only against that worktree: no `cd` or `git -C` to another checkout, which the worktree isolation check blocks.
 - If a permission classifier or site permissions deny a tool call, don't retry it; report the block once. If the classifier gave `no verdict`, retry once as the message says, then stop and report.
-- Use the `quake-c-reference` skill when a change to ported engine code needs its reference C source (id's Quake, QuakeSpasm or Ironwail).
 
 ### Context
 

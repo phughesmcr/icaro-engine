@@ -190,30 +190,28 @@ export function szGetSpace(buf: SizeBufLike, length: number): number {
 }
 
 /**
- * Appends `length` bytes from `data` (a string, `Uint8Array`, or array-like) to `buf`.
+ * Appends `length` bytes of `data` (a string, `Uint8Array`, or array-like),
+ * from index `start`, to `buf`.
  * @see WinQuake/common.c SZ_Write
  */
 export function szWrite(
   buf: SizeBufLike,
   data: string | ArrayLike<number>,
   length: number,
+  start = 0,
 ): void {
   const offset = szGetSpace(buf, length);
   if (typeof data === "string") {
     for (let i = 0; i < length; i++) {
-      buf.data[offset + i] = data.charCodeAt(i);
+      buf.data[offset + i] = data.charCodeAt(start + i);
     }
-  } else if (data instanceof Uint8Array) {
-    if (length === data.byteLength) {
-      buf.data.set(data, offset);
-    } else {
-      for (let i = 0; i < length; i++) {
-        buf.data[offset + i] = data[i];
-      }
-    }
+  } else if (
+    data instanceof Uint8Array && start === 0 && length === data.byteLength
+  ) {
+    buf.data.set(data, offset);
   } else {
     for (let i = 0; i < length; i++) {
-      buf.data[offset + i] = data[i];
+      buf.data[offset + i] = data[start + i];
     }
   }
 }

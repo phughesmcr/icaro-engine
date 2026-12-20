@@ -465,7 +465,7 @@ export interface TempEntityArgs {
   model: string | null;
 }
 
-/** Temp entities: the game's TE numbers (protocol-design.md) */
+/** Temp entities: the game's TE numbers (docs/design/protocol-design.md, "Game profiles") */
 export interface TempEntities {
   /** clInitTEnts: precache the beam models */
   init(): void;

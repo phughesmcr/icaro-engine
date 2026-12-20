@@ -7,7 +7,7 @@ import { Wav_Write } from "../../../tools/formats/wav.js";
 
 /**
  * The sounds of the pak. The engine and the Quake game module name these
- * outside the game's own progs (docs/base-content.md, tiers 1 to 3): the
+ * outside the game's own progs (docs/wiki/base-content.md): the
  * console's chat sound (`console.ts`), the two ambient loops (`sInit`), the
  * menu sounds (`menu.ts`) and the temporary entities' (`clInitTEnts`).
  * The base's own progs (content/base/qc/) play those in items/ and movers/.

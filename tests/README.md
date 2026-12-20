@@ -1,6 +1,6 @@
 # Tests
 
-The file layout and the one-file command are in [AGENTS.md](../AGENTS.md). This page holds the exceptions and the support rules.
+A test goes in the test file of the module it covers, `tests/<folder>/<module>_test.ts` for `src/<folder>/<module>.ts`; `tools/tests/test_layout_test.js` checks the name. Run one file with `deno test --no-check --preload=tests/support/preload.ts --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.ts`.
 
 - Asserts come from `@std/assert` and structure from `@std/testing`. `tests/support/assert.ts` keeps wrappers that are stricter than `@std/assert` for the older call sites (its header says how).
 - Files under `tests/` are TypeScript. Those converted from JavaScript start with `// @ts-nocheck`; remove it a folder at a time, fixing what `deno task check` then reports.

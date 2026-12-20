@@ -1,4 +1,4 @@
-// The base's player model, progs/player.mdl (docs/base-content.md, step 6;
+// The base's player model, progs/player.mdl (docs/wiki/base-content.md;
 // web-only tooling). A small low-poly winged pilot in the look of the status
 // bar's face (hud.js): a leather cap with Icaro's sun, goggles, and a pair of
 // white wings, built from nine boxes. Plain JavaScript with no Deno or Node

@@ -1,4 +1,4 @@
-// Icaro's own base pak (docs/base-content.md step 1): the builder fits its
+// Icaro's own base pak (docs/wiki/base-content.md): the builder fits its
 // budget and holds the core files. The pak here is
 // built without progs.dat; content/base/tests/qc_test.js builds it with the committed
 // one.

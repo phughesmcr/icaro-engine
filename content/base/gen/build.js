@@ -1,4 +1,4 @@
-// Builds Icaro's own base pak (docs/base-content.md; web-only tooling). One
+// Builds Icaro's own base pak (docs/wiki/base-content.md; web-only tooling). One
 // pure function: the committed sources of content/base/ in, the pak's bytes out.
 // Plain JavaScript with no Deno or Node API (sources.js and main.js do the
 // I/O), so tests, tools and the Vite plugin can all import it.
@@ -28,13 +28,13 @@ import {
  * Where the pak goes, under the data folder. The base is a basedir like
  * librequake/ and rerelease/, whose own game directory is icaro/ instead of
  * Quake's id1, so -game <mod> stacks icaro/<mod> on icaro/icaro/ (decided
- * 2026-12-18; docs/base-content.md, Decisions). src/platform/deno/game_data.ts
+ * 2026-12-18; docs/wiki/base-content.md, Decisions). src/platform/deno/game_data.ts
  * (GD_BASE_PAK) and url_config.ts (?base=icaro) repeat them, because neither can
  * import tools/; content/base/tests/wiring_test.js checks that they agree.
  */
 export const BASE_PAK_PATH = "icaro/icaro/pak0.pak";
 
-/** The pak's budget: 2 MiB uncompressed (docs/base-content.md, Decisions) */
+/** The pak's budget: 2 MiB uncompressed (docs/wiki/base-content.md, Decisions) */
 export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 
 /**

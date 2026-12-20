@@ -46,7 +46,7 @@ apps/web/static/music
 # deployed with the client (tools/client-build/build.js denies the folder).
 apps/web/static/librequake
 # Icaro's own base pak (deno task base-build writes it to the data folder;
-# docs/base-content.md). Built from content/base/, never committed.
+# docs/wiki/base-content.md). Built from content/base/, never committed.
 apps/web/static/icaro
 
 # The served files moved from static/ to apps/web/static/; a checkout from before

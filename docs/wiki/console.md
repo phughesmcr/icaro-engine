@@ -125,7 +125,3 @@ register.
   run of the buffer. id's never ends.
 - `reset` goes back to the value in the code. Ironwail also counts what
   `default.cfg` sets, but Icaro runs configs later.
-
-## Design notes
-
-[librequake-content](../librequake-content.md): what LibreQuake's configs need.

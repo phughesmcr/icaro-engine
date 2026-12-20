@@ -1,6 +1,11 @@
 # Icaro protocol design
 
-Built (migration steps 1 to 3; steps 4 to 6 are design only); status and open work: [netplay](../wiki/netplay.md). Full text with history: `git show fe7b366:docs/design/protocol-design.md`.
+Steps 1 to 3 of the migration are built, and steps 4 to 6 are design only. This
+keeps the wire rules that code cites and what steps 4 to 6 need; status and open
+work are on [netplay](../wiki/netplay.md#the-protocol). The revision history is in
+`src/net/protocol/protocol_defs.ts`; the full text, with the built entity
+extensions, is at `git show 309e0a6:docs/design/protocol-design.md`, and with
+history at `fe7b366`.
 
 Reference sources were read at pinned commits. Their citations are
 `repo/path:line` at these commits:
@@ -26,33 +31,6 @@ Icaro citations are `file:line` on `dev` at `bbcb183` (2026-11-26).
 
 New requirement: the protocol must leave room for games that are not Quake, such
 as Hexen II and custom Icaro games.
-
-## Summary of the design
-
-- The svc byte space splits into two layers.
-  - **Game layer, 0 to 95.** Numbers and payloads belong to the game, because
-    QuakeC writes them as raw bytes. Each game profile (Quake, later Hexen II)
-    has its own table here, and a table may override a shared number.
-  - **Engine layer, 96 to 127.** These are Icaro's own messages, the same for
-    every game. 127 is a length-prefixed escape for extensions a client may skip.
-  - **128 to 255** keep the NetQuake fast-update meaning in the 15, 666 and 999
-    readers. Icaro's server never sends them.
-- The hello is `svc_serverinfo` with `1015`, then a `0` byte where 1015 used to
-  put `maxclients`. Then come a revision number, a game profile id and the
-  server's `csprogs.dat` identity. An old client reads the 0 as `maxclients`
-  and stops with "Bad maxclients (0)". A new client can tell a legacy 1015
-  stream from a versioned one by the same byte.
-- Features are not negotiated. A client plays one revision, and the revision
-  fixes every layout, so signon buffers, which are shared by all clients and
-  replayed from a server's stream, are the same for every client.
-- Entities, players and statics carry their extension fields in the messages
-  that already describe them: `PE_EXTEND2` and `PF_EXTEND` are the extend bits,
-  and a field costs nothing while it keeps its value. Baselines may later move
-  to a delta-from-null encoding, as FTE's `svcfte_spawnbaseline2` does, so new
-  entity fields get baselines for free.
-- The client parser becomes a table per (protocol, revision, game profile). 15,
-  666 and 999 are tables for other engines' demos. 1015 has one table: the
-  client reads only the server's revision.
 
 ## Design
 
@@ -140,195 +118,11 @@ string  sounds[]...   then a 0 byte
 - **The revision is the whole contract.** The hello lists no features, and the
   client doesn't reply. A client that reads another revision refuses with a
   message that says which side is older.
-
-### Revisions
-
-What each revision changed. A change to a layout, an opcode, an entity, player
-or clientdata bit or an escape id is a new revision, whatever its size.
-
-- **Revision 2 has revision 1's layout.** Its `svc_playerinfo` usercmd also
-  carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
-  still act (not yet used on the ground, or swimming).
-- **Revision 3 numbers the moves.** `clc_move` ends with a `short`, the low 16
-  bits of the move's sequence, and `svc_moveack` (102, `short`) names the newest
-  one the server has read, before `svc_clientdata` (reference:
-  `QW/client/net_chan.c`). The server reads the field from every move. The
-  client sends it and takes the acknowledgement from `svc_moveack`.
-- **Revision 4 counts choke.** `svc_chokecount` (103, `byte`) says how many
-  snapshots the server held back for this client since the last one it sent,
-  for its byte budget or a backed-up transport (reference:
-  `QW/server/sv_send.c`; QuakeWorld's number, 42, is FitzQuake's
-  `svc_spawnbaseline2`). It comes before `svc_clientdata` and is never sent on
-  loopback. The
-  `rate` client command that sets the budget is a `clc_stringcmd` like `color`;
-  the client sends it only to an Icaro server.
-- **Revision 5 gives moves their length.** `clc_move` is the ping time
-  (`float`), a count (`byte`, 1 to 3) and that many moves, oldest first: the
-  move's sequence (`short`), its length in milliseconds (`float`), the angles
-  (three angle16), forward, side and up (`short`s), buttons and impulse
-  (`byte`s). The client repeats its last moves, so a lost packet loses none,
-  and the server runs each move it hasn't run, for its own length, as it reads
-  it (reference: `QW/server/sv_user.c` `SV_ExecuteClientMessage`,
-  `SV_RunCmd`), with NetQuake's player physics. It cuts a move to what its own
-  clock allows and moves a client that has fallen 0.25 s behind itself.
-- **Revision 6 gives moves their view time.** Each move in a `clc_move` ends
-  with a `float`: the server time its frame drew the other players at
-  (`clLerpTime`), or -1 for none. The server rewinds the other players to it,
-  at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
-  `src/server/antilag.ts`), so a modified client can pick its rewind
-  within that window.
-- **Revision 7 gives three signon messages back id's layout.**
-  `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` are read as
-  id's (with Icaro's 32-bit coordinates), and the server sends its own
-  as `svc_spawnbaseline2`, `svc_spawnstatic2` and `svc_spawnstaticsound2` (42
-  to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
-  QuakeSpasm's new numbers do.
-- **Revision 8 adds particle effects.** `svcdp_precache` (54) numbers an effect
-  name, `svcdp_pointparticles` (61) and `svcdp_pointparticles1` (62) draw one at
-  a point, and `svcdp_trailparticles` (60) one along a line, all in
-  QuakeSpasm-Spiked's layouts. They were in the wrong order, 60, 61 and 62
-  respectively, until revision 15. The server sends them for QuakeC's
-  `particleeffectnum`, `pointparticles` and `trailparticles`.
-- **Revision 9 turns moves made before a turn of the view.** When the server
-  sends `svc_setangle` (a teleport, a respawn, any QuakeC `fixangle`), it
-  numbers the turn and adds how far it turned the view from the last move's
-  angles to the turns before. `svc_icaro_teleport` (104: `byte` number,
-  3 `float` turns added up, 3 `angle` angles set, as `svc_setangle` writes
-  them) goes in every datagram until
-  the client's moves carry that number, as each move in a `clc_move` now ends
-  with a `byte`, the newest turn its client had read. The server turns a move
-  made before the newest turn by the turns since (at most 63), so the moves in
-  flight while the turn reached the client go the new way; the client turns
-  its unacknowledged moves the same way for prediction
-  (`src/server/teleport.ts`, `src/sim/teleport_turn.ts`). Not
-  in id's C, whose moves go the old way for a round trip; MVDSV's
-  `HIGHLAGTELEPORT` turns their forward and side moves instead.
-  Revision 19 replaced the layout (below).
-- **Revision 10 adds the client program's identity.** The two longs after the
-  game profile are the hash and size of the `csprogs.dat` the server found
-  in its search path when the map spawned, or zeroes. The client hashes the
-  program it loads and runs it as the full CSQC only when both match (a
-  15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
-  does); else the HUD set only. A recording is protocol 999 and has no hello, so
-  it plays the same way.
-- **Revision 11 sends the program's own entities.** A client whose program
-  takes them says so with `enablecsqc`; the server then sends it each
-  `SendEntity` edict as an update instead of a packet entity
-  (`src/server/csqc.ts`). They go in `svcdp_csqcentities` (58, a game
-  layer number as in Quakespasm-Spiked): a list of entries, ended by a short 0.
-  An entry is a short with the entity number's low 14 bits and `0x8000` for a
-  remove and `0x4000` when a byte with the higher bits follows; an update then
-  has a short length and that many bytes, the ones the program's `SendEntity`
-  wrote with `MSG_ENTITY`. Quakespasm-Spiked's form has no length; this one lets
-  a client with no program, and a demo played without one, skip them. The list
-  is in the client's own datagram, ahead of the packet entities, so
-  `enablecsqc` can differ by  client. A client acknowledges each snapshot it
-  reads since its last move with its own `clc_delta` (a byte of the sequence),
-  so only a lost one returns its flags. Revision 11 also registers
-  `svcfte_cgamepacket` (83) in the table: a client whose program has
-  `CSQC_Parse_Event` runs it on the rest of the message, which the server's
-  progs wrote itself, and any other ends the connection, as in
-  Quakespasm-Spiked. The client's `sendevent` is `clcfte_qcrequest` (81,
-  Quakespasm-Spiked's and FTEQW's number, so a demo or tool that knows it reads
-  it). It has up to seven typed values (a client's call carries six): a type
-  byte (`ev_string` 3, `ev_float` 1, `ev_vector` 4, `ev_entity` 5 as the
-  server's short number, `ev_ext_integer` 8, or 9 for an unsigned one) and the
-  value, then a byte 0 and the event's name. The server runs
-  `CSEv_<name>_<types>` (`s f v e i u`) with the client's player as `self`,
-  from a spawned client only; a message it cannot read drops the client. A
-  client connects only to a server of its own revision, so it never sends it to
-  a server that lacks it.
-- **Revision 12 lets a client download the server's program.** A client whose
-  hello names a `csprogs.dat` it doesn't have asks for it with
-  `ICARO_EXT_CSDOWNLOAD` and the server answers in `ICARO_EXT_CSPROGS` chunks
-  (see the escape table). It is a request for the one file the hello
-  identifies, never for a name, and the client drops it unless its size and
-  checksum match the hello (`src/client/net/csprogs_download.ts`).
-- **Revision 13 carries the client program's `sendpacket`.** `ICARO_EXT_PACKET`
-  (client to server, see the escape table) is FTE's out-of-band packet on the
-  game connection: at most 1023 bytes, 10 a second with a burst of 10, for the
-  server progs' `SV_ParseConnectionlessPacket` and dropped when it has none.
-- **Revision 15 corrects the particle numbers and reads mods' hand-written
-  svcs.** `svcdp_trailparticles` is 60, `svcdp_pointparticles` 61 and
-  `svcdp_pointparticles1` 62, as in DarkPlaces, FTE and Quakespasm-Spiked; the
-  payloads are as before. Icaro's own reader also reads `svc_skybox` (37),
-  `svc_bf` (40), `svc_fog` (41) and Nehahra's `svcdp_showpic` and
-  `svcdp_hidepic` (35, 36; read and not drawn), for QuakeC that writes them
-  with `WriteByte`. The server sends none of them itself.
-- **Revision 16 puts scale, think moment, effects and pusher stop in the entity
-  messages, and the revision in the transport handshake.** The capability words
-  are gone from the hello, and so are the escape ids `0x0001` to `0x0005` and
-  `0x0008`, which listed these values once per snapshot, whole, for every entity.
-  They are now fields of the packet entity delta (a third flag byte, `PE_EXTEND2`
-  and on), of `svc_playerinfo` (`PF_EXTEND`, which moves `PF_NOPREDICT` to bit
-  16) and of `svc_spawnstatic2` (`B_SCALE`, `B_EMITEFFECT`); see "Entity, player
-  and baseline extension room". The transport handshake's version byte is
-  `ICARO_REVISION`, so a client of another revision is refused before any game
-  data, on WebSocket and WebRTC alike (see Transports).
-- **Revision 17 sends a player's origin as floats and the whole of the ammo and
-  armour counts.** `svc_playerinfo`'s origin is three floats, which cost what the
-  1/8 coordinates did and remove their rounding from prediction. `svc_clientdata`
-  sends a count over 255 in FitzQuake's `SU_ARMOR2` to `SU_CELLS2` bytes, as
-  QuakeSpasm-Spiked does, and a mission pack's weapon byte is 255 for no weapon.
-- **Revision 18 adds the client's secret for the room to the transport
-  hello** (16 bytes after the revision; see Transports). The game stream is
-  unchanged.
-- **Revision 19 turns the view by portal crossings, as rotations.** A player
-  who goes through a `SOLID_PORTAL` pair has the view turned by the pair
-  ([QuakeC](../wiki/quakec.md#portals)), and the server numbers that turn as it numbers
-  a `svc_setangle`'s. The two kinds of turn have different shapes, because
-  each is what turns a late move exactly. A set (`TURN_SET`: a teleport, a
-  respawn, any `fixangle`) is the Euler delta from the view it replaced to
-  the one it set, as in revision 9: a client that had seen it would have the
-  set angles plus its own mouse movement since, so adding the delta is
-  exact. As a rotation it would not be: a move looking down 70 degrees, 30
-  degrees of yaw after the view it replaced, set level and about, would come
-  out 20 degrees off in yaw and rolled 28. A crossing (`TURN_PORTAL`) is a
-  rotation, a quaternion: it turns the view about any axis and rolls it, such
-  as a floor portal's exit from a wall, which added Euler angles can't
-  express. A move's turns are applied one by one, in order.
-  `svc_icaro_teleport` (104) now has a turn's kind, the crossing's move and
-  each kind's own turn:
-
-  ```
-  byte    104           svc_icaro_teleport
-  byte    newest        the newest turn's number
-  byte    count         the turns that follow, at most 8 (TELEPORT_WRITE_MAX)
-  count times, oldest first:
-    byte  kind          0 a svc_setangle's turn (TURN_SET), 1 a portal crossing (TURN_PORTAL)
-    TURN_SET:
-      float x 3         the Euler delta, added to a late move's angles
-      3 angle           the angles set, as svc_setangle writes them
-    TURN_PORTAL:
-      short sequence    the move (its clc_move sequence) whose steps crossed
-      float x, y, z, w  the turn, a quaternion: the view after it is q * the view before
-  ```
-
-  Each move in a `clc_move` ends with two bytes: the newest turn its client
-  had read, as before, then how many portal crossings the client had
-  predicted and turned its view by that no turn it had read stands for. The
-  server turns a late move by the turns after the one it had read, in order,
-  leaving out that many crossings, the first ones: those the client had
-  turned it by already. Several crossings in the steps of one move are one
-  turn. The client turns its view when it predicts a crossing. The server's
-  turn for it, matched by its move to within two, turns the view again only
-  by any difference between the two turns. A crossing the client missed turns
-  the view when the turn comes. The turn comes in the datagram that
-  acknowledges its move, so a crossing still waiting is matched with the
-  replay's from the acknowledged state, which may find it a move or two
-  later; one the replay no longer makes is turned back at once. A set
-  forgets the crossings
-  still waiting (`src/server/teleport.ts`,
-  `src/client/predict/prediction.ts`, `src/sim/teleport_turn.ts`).
-  A deviation from FTEQW, which has no high-ping turn: its client corrects a
-  late move's crossing by the snapshot alone.
-- **Revision 1 has today's features**, on the new numbers. It includes 32-bit
-  coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
-  the SU and SND extension bits, and entity alpha.
 - **No per-client tailoring.** The hello itself goes to each client's own
-  message buffer (`src/server/sv_main.ts`), but the signon buffers
+  message buffer (`svSendServerinfo`, `src/server/signon.ts`), but the signon buffers
   that follow it are built once per map and shared by every client
-  (`src/server/sv_main.ts`, sent at `:810-829`). What a signon message carries
+  (`svCreateBaseline` in `src/server/spawn.ts`, `src/server/signon_buffer.ts`,
+  sent from `src/server/datagram.ts`). What a signon message carries
   therefore can't depend on the client.
 
 ### The escape message
@@ -363,90 +157,6 @@ A client of the revision knows every one of them, so none is gated by anything
 else. Ids `0x0001` to `0x0005` and `0x0008` carried scale, think times, effects
 and pusher stops until revision 16 and are free.
 
-### Entity, player and baseline extension room
-
-- **Packet entities.** Bit 15 of the second byte is `PE_EXTEND2`, so a third
-  byte of bits 16 to 23 follows, sent only when one of them is set. The reader
-  refuses (`hostError`) a third byte with a bit it doesn't know (bits 21 to 23).
-  Their fields follow the second byte's, in this order, after `PE_ALPHA`'s
-  byte and `PE_FRAME2`'s:
-
-  | Bit | Name            | Field                                             |
-  | --- | --------------- | ------------------------------------------------- |
-  | 16  | `PE_SCALE`      | byte, `ENTSCALE_*` (QuakeSpasm's `U_SCALE`, 16 is 1.0) |
-  | 17  | `PE_LERPFINISH` | short, the entity's next think as a moment         |
-  | 18  | `PE_TRAILEFFECT`| short, Quakespasm-Spiked's `traileffectnum`        |
-  | 19  | `PE_EMITEFFECT` | short, its `emiteffectnum`                         |
-  | 20  | `PE_PUSHSTOP`   | short, a pusher's stop (below)                     |
-
-  They are part of the entity state a delta is from, so a value that hasn't
-  changed since the state the client acknowledged (or the baseline) costs
-  nothing, and a new entity starts from the default (0, or `ENTSCALE_DEFAULT`
-  for scale), as does an edict number reused after a free: the server's `PE_REMOVE` for the
-  old entity makes the client forget its state, and without one the new entity
-  deltas from the old state, which is still right because both sides hold it. A snapshot that
-  overflows the datagram keeps the client's copy of the entities it left out,
-  fields included, so the state the server deltas the next from is the client's.
-  - **Moments.** A time on the wire is a server time in milliseconds modulo 65536,
-    as a short, never below 3 (0 means none, and the pusher stop uses 1 and 2).
-    The client takes the time within 32 s of the datagram's own. A moment is a
-    fixed point in time, so it doesn't change while the thing it names is the
-    same, which a time left to a think would, every snapshot. The precision is
-    1 ms, about a quarter of a 72 Hz tick. A time never needs more than 32 s.
-  - **`PE_LERPFINISH`** is Ironwail's and QuakeSpasm's `U_LERPFINISH`, for an
-    entity whose think interval `svPhysics` marks as other than 0.1 s. The
-    moment is the entity's `nextthink`, where QuakeSpasm sends the time to it in
-    1/255 s. A moment at or before the datagram's time is read as 1/255 s
-    after it (QuakeSpasm's byte 0 is sent as 1 for the same reason). 0 is none.
-  - **`PE_TRAILEFFECT`, `PE_EMITEFFECT`** are the numbers `svcdp_precache` names.
-  - **`PE_PUSHSTOP`** tells prediction where a lift or a door stops. 0
-    (`PUSHSTOP_NONE`) is an entity that isn't a pusher, or never seen to move
-    by its velocity: it is extrapolated as before, like a pusher moved by
-    `setorigin` with no velocity (hipnotic's `func_movewall`) or a `SOLID_BSP`
-    entity that flies or noclips. 1 (`PUSHSTOP_STILL`) is a pusher that isn't
-    moving, after one that has been (it isn't moved on, which a stop that hasn't
-    reached the client yet would otherwise read as moving). 2
-    (`PUSHSTOP_UNCAPPED`) is one whose last think left it moving as it was
-    moving before, or with more than 32 s left: a rerelease `func_bob` thinks
-    every 50 ms, and a train that turns at a corner without a wait goes
-    straight on, so its think needn't stop it. Anything else is the moment it
-    stops, `sv.time + nextthink - ltime`, which is as far as `SV_Physics_Pusher`
-    moves it before the progs can stop or turn it. A lift, a door, or id1's
-    train stops at its think, and id1's `train_next` starts from still at one,
-    so they keep theirs. `ltime` is a `float32` that gains the frame time, so
-    that moment wanders by a few microseconds from frame to frame; the server
-    keeps the last one it sent for the edict while the new one is within 2 ms
-    of it, so it is sent again only when the pusher is blocked or changes. The
-    client extrapolates a mover no further than its stop, inside its 500 ms and
-    48-unit bounds, so the player no longer rides past a lift's top until the
-    next snapshot. 
-- **Player info.** `PF_*` bit 15 is `PF_EXTEND`, so a byte of `PF_*` bits 16 to
-  23 follows the flags short. `PF_NOPREDICT` is bit 16. Bits 17 to 20 are
-  `PF_SCALE` (a byte), `PF_LERPFINISH`, `PF_TRAILEFFECT` and `PF_EMITEFFECT`
-  (shorts, as for entities). They come last in the message, after `PF_ALPHA`'s
-  byte, in that order. Bits 21 to 23 are reserved (game-profile fields later). The
-  client reads the flags short as unsigned, then adds the byte. `svc_playerinfo`
-  isn't a delta, so a player's values that aren't the default are sent in every
-  snapshot. A player's pusher stop is never sent.
-- **Statics.** `svc_spawnstatic2`'s bits gain `B_EMITEFFECT` (`1 << 4`), after
-  QuakeSpasm's `B_SCALE`. The scale byte follows the alpha byte, then the emit
-  effect's short. A static never moves, so it has no other fields. The 15, 666
-  and 999 readers never see the bit set.
-- **Client data.** Icaro sends only `SU_EXTEND1`, `SU_EXTEND2`,
-  `SU_WEAPONFRAME2` and `SU_WEAPONALPHA` of Ironwail's set
-  (`src/net/protocol/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
-  `svc_clientdata` is a game-layer message, so a profile that needs a different
-  layout defines its own (see Hexen II).
-- **Baselines (a later revision).** `svc_icaro_baseline` (100) and `svc_icaro_static`
-  (101) send an entity as a packet-entity delta from a null state, the way
-  `SVFTE_EmitBaseline` does (`fteqw/engine/server/sv_ents.c:1453`). Every field
-  added to `PE_*` then has a baseline without a new message. Under 1015 the
-  server stops sending `svc_spawnbaseline2` (42) and `svc_spawnstatic2` (43).
-  The 15, 666 and 999 readers keep them.
-
-Bits on these paths have no lengths, so every one of them is either part of a
-revision. Rule 4 below says so.
-
 ### Game profiles
 
 A game profile is everything about the wire that depends on the game. It is
@@ -459,7 +169,7 @@ profile defines:
 - the entity and player bits it uses in the ranges left free (`PE` bits 21 to 23 and
   `PF` bits 21 to 23 are reserved; a profile that needs more asks for them in a
   revision), with the fields they fill;
-- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/limits.ts:103-104`) and
+- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/limits.ts:112-113`) and
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;
@@ -491,10 +201,11 @@ were not read.
   (`fteqw/engine/client/cl_parse.c:9344-9350`).
   - Scale uses the engine's scale bit.
   - The two H2-only fields use the profile range: drawflags (the light mode and
-    scale type, `fteqw/engine/common/protocol.h:1887` onward) at bit 24, and
-    `abslight` at bit 25. This is the same pair FTE adds as `U_DRAWFLAGS` and
+    scale type, `fteqw/engine/common/protocol.h:1887` onward) and `abslight`
+    in two of the reserved `PE` bits 21 to 23. This is the same pair FTE adds as `U_DRAWFLAGS` and
     `U_ABSLIGHT` (`:745-746`).
-  - `svc_playerinfo` carries them for players in `PF` bits 20 and 21.
+  - `svc_playerinfo` carries them for players in two of the reserved `PF` bits
+    21 to 23 (bit 20 is `PF_EMITEFFECT`).
 - **Player class.**
   - The server keeps H2's `svch2_updateclass` `[player][byte class]` in the H2
     table (FTE's reader: `fteqw/engine/client/cl_parse.c:9262-9267`). Icaro has
@@ -595,7 +306,7 @@ adds escape ids from `0x8000`, or registers its own profile id.
     666 and 999;
   - its baseline, static and static-sound parsers.
 - **How the tables are built.** Handlers whose payloads agree are shared.
-  `clParseServerMessage` becomes one table lookup instead of a switch.
+  `clParseServerMessage` is one table lookup, not a switch.
 - **The readers.**
 
 | Reader      | Coords             | Fast updates   | Extra svcs                                    |
@@ -616,29 +327,38 @@ adds escape ids from `0x8000`, or registers its own profile id.
   36, are shared by the 15, 666, 999 and 1015 tables (`clSharedHandlers`), from
   revision 15. QuakeC that writes them by hand works on Icaro too.
 
+
 ## Migration plan
 
 Each step is one PR. "Wire break" means a client and server from either side of
 the PR can't play together, and a demo recorded before it may stop playing.
+Steps 1 to 3 (table-driven client dispatch, the 666 and 999 demo readers, and the
+versioned hello with the renumber) are built.
 
-1. **Table-driven client dispatch.** No wire break. Built.
-2. **666 and 999 demo readers.** Client only, no wire break. Built.
-3. **The versioned hello and the renumber.** Wire break. Built.
 4. **Game profile registry.** No wire break.
    - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
      behind a `"quake"` profile object that the reader and the server both look
-     up.
+     up. Part of it is built: the module's `protocol.id` and `tempEntities`
+     (`src/game-api/game_module.ts`), the server's `protocolId` in the hello
+     (`src/server/signon.ts`), and the client's refusal of a profile it can't
+     play (`src/client/net/parse/signon.ts`). The svc, stats and clientdata
+     tables are still one reader's.
    - Files: a new `src/game_profile.ts`, `src/client/net/parse/`,
-     `src/games/shared/temp_entities.ts`, `src/server/sv_main.ts`.
+     `src/games/shared/temp_entities.ts`, `src/server/signon.ts`.
 5. **A later revision: delta baselines and more entity extras.** Wire break.
-   - Add `svc_icaro_baseline` and `svc_icaro_static`, and colormod in the third
-     byte (`PE_EXTEND2` and `PF_EXTEND` are built, with scale).
-
-   - Files: `src/net/protocol/protocol_defs.ts`, `src/server/sv_main.ts`
-     (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
-     `src/client/net/parse/`, the renderer (scale),
-     `tests/server/sv_packetentities_test.ts`, `tests/server/sv_signon_test.ts`,
-     `tools/bench/net_bench.js` (checksum).
+   - `svc_icaro_baseline` (100) and `svc_icaro_static` (101) send an entity as a
+     packet-entity delta from a null state, the way `SVFTE_EmitBaseline` does
+     (`fteqw/engine/server/sv_ents.c:1453`), so every field added to `PE_*` has a
+     baseline without a new message. Under 1015 the server then stops sending
+     `svc_spawnbaseline2` (42) and `svc_spawnstatic2` (43); the 15, 666 and 999
+     readers keep them.
+   - Colormod in the third byte (`PE_EXTEND2` and `PF_EXTEND` are built, with
+     scale).
+   - Files: `src/net/protocol/protocol_defs.ts`, `src/server/spawn.ts`
+     (`svCreateBaseline`), `src/server/entity_send.ts`
+     (`svWriteEntitiesToClient`, `svWritePlayersToClient`),
+     `src/client/net/parse/`, `tests/server/sv_packetentities_test.ts`,
+     `tests/server/sv_signon_test.ts`, `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
    `"hexen2"` profile:
    - its table, TE table, stats, clientdata and the two entity fields;

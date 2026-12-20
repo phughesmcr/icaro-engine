@@ -1,4 +1,4 @@
-// The base's sounds (docs/base-content.md, step 4): every sound the engine, the
+// The base's sounds (docs/wiki/base-content.md): every sound the engine, the
 // Quake game module and the base's own progs name is in the pak, the
 // engine's own getWavInfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
