@@ -16,14 +16,12 @@ import { HostError } from "../util/host_error.ts";
 interface SizeBufOptions {
   /** Initial capacity in bytes; when provided, allocates backing storage immediately. */
   size?: number;
-  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
+  /** If false, overflow raises `hostError`/`sysError` instead of clearing. */
   allowoverflow?: boolean;
-  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `sysError`). */
-  onHostError?: (msg: string) => never;
 }
 
 // The wiring installs the host's hostError via comSetHostError
-// (src/wire/server.ts).
+// (src/wire/host.ts).
 const szHooks: { hostError: ((msg: string) => never) | null } = {
   hostError: null,
 };
@@ -44,11 +42,7 @@ export function comHostError(msg: string): never {
   throw new HostError("Host_Error: " + msg);
 }
 
-function getSpaceWithHandler(
-  buf: SizeBufLike,
-  length: number,
-  onHostError: ((msg: string) => never) | null,
-): number {
+function getSpaceSlow(buf: SizeBufLike, length: number): number {
   if (length < 0) {
     sysError("SZ_GetSpace: negative length " + length);
   }
@@ -57,9 +51,7 @@ function getSpaceWithHandler(
   const limit = buf.maxsize < dataLen ? buf.maxsize : dataLen;
   if (buf.cursize + length > limit) {
     if (buf.allowoverflow !== true) {
-      if (onHostError !== null) {
-        onHostError("SZ_GetSpace: overflow without allowoverflow set");
-      } else if (szHooks.hostError !== null) {
+      if (szHooks.hostError !== null) {
         szHooks.hostError("SZ_GetSpace: overflow without allowoverflow set");
       }
       sysError("SZ_GetSpace: overflow without allowoverflow set");
@@ -87,7 +79,7 @@ const EMPTY_BYTES = new Uint8Array(0);
  * @see WinQuake/common.h sizebuf_t
  */
 export class SizeBuf implements SizeBufLike {
-  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
+  /** If false, overflow raises `hostError`/`sysError` instead of clearing. */
   allowoverflow = false;
   /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed = false;
@@ -97,54 +89,15 @@ export class SizeBuf implements SizeBufLike {
   maxsize = 0;
   /** Current number of bytes written. */
   cursize = 0;
-  readonly #onHostError: ((msg: string) => never) | null;
 
-  /** Creates a `SizeBuf`, optionally pre-allocating storage or supplying an isolated overflow handler. */
+  /** Creates a `SizeBuf`, optionally pre-allocating storage. */
   constructor(options?: SizeBufOptions) {
-    this.#onHostError = options?.onHostError ?? null;
     if (options?.allowoverflow === true) {
       this.allowoverflow = true;
     }
     if (options?.size !== undefined) {
-      this.alloc(options.size);
+      szAlloc(this, options.size);
     }
-  }
-
-  /** Allocates `data` with at least 256 bytes and resets `cursize` to 0 (WinQuake `SZ_Alloc`). */
-  alloc(size: number): void {
-    szAlloc(this, size);
-  }
-
-  /** Resets `cursize` to 0 (WinQuake `SZ_Clear`). */
-  clear(): void {
-    szClear(this);
-  }
-
-  /**
-   * Reserves `length` bytes at the end of the buffer and returns the starting
-   * byte offset, invoking `onHostError` (or the global hook / `sysError`) on
-   * overflow without `allowoverflow` (WinQuake `SZ_GetSpace`).
-   */
-  getSpace(length: number): number {
-    if (length >= 0) {
-      const next = this.cursize + length;
-      if (next <= this.maxsize && next <= this.data.byteLength) {
-        const offset = this.cursize;
-        this.cursize = next;
-        return offset;
-      }
-    }
-    return getSpaceWithHandler(this, length, this.#onHostError);
-  }
-
-  /** Appends `length` bytes (defaulting to `data.length`) from `data` to the buffer (WinQuake `SZ_Write`). */
-  write(data: string | ArrayLike<number>, length: number = data.length): void {
-    szWrite(this, data, length);
-  }
-
-  /** Appends a NUL-terminated string, overwriting a trailing NUL if present (WinQuake `SZ_Print`). */
-  print(data: string): void {
-    szPrint(this, data);
   }
 }
 
@@ -183,10 +136,7 @@ export function szGetSpace(buf: SizeBufLike, length: number): number {
       return offset;
     }
   }
-  if (buf instanceof SizeBuf) {
-    return buf.getSpace(length);
-  }
-  return getSpaceWithHandler(buf, length, null);
+  return getSpaceSlow(buf, length);
 }
 
 /**
