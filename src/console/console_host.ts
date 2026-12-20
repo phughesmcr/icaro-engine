@@ -26,7 +26,6 @@ import {
   conNotifyBox,
   conScroll,
   conScrollTop,
-  defaultViewportHeightCss,
 } from "./console_draw.ts";
 import { Cvar, type CvarRegistry } from "./cvar_registry.ts";
 import type { CommandSystem } from "./cmd_system.ts";
@@ -153,32 +152,6 @@ interface ConsoleHostOptions {
   setSetting?: (key: string, value: string) => boolean;
 }
 
-interface GlobalDocumentLike {
-  document?: {
-    createElement?(tag: string): {
-      href: string;
-      download: string;
-      click(): void;
-    };
-  } | null;
-}
-
-function defaultDownloadTextFile(filename: string, text: string): void {
-  const doc = (globalThis as unknown as GlobalDocumentLike).document;
-  if (
-    typeof doc !== "object" || doc === null ||
-    typeof doc.createElement !== "function"
-  ) {
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const a = doc.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 /**
  * Instantiable Quake developer console host (`WinQuake/console.c`). Wires its
  * own `ConsoleBuffer`, `TabCompleter`, `con_notifytime` cvar, and externals
@@ -243,8 +216,8 @@ export class ConsoleHost {
       realVid: { width: 640, height: 480 },
       drawGetVirtualWidth: (): number => ext.realVid.width,
       drawGetVirtualHeight: (): number => ext.realVid.height,
-      getViewportHeightCss: defaultViewportHeightCss,
-      downloadTextFile: defaultDownloadTextFile,
+      getViewportHeightCss: (): number => 0,
+      downloadTextFile: (): void => {},
       getRealtime: (): number => 0,
       developer: { value: 0 },
       drawCharacter: null,
