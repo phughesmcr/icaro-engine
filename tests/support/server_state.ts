@@ -9,24 +9,28 @@ import { localServerDeps } from "../../src/host/local_server.ts";
 import { netState } from "../../src/net/globals.ts";
 import { svGame } from "../../src/server/server_init.ts";
 import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
+import {
+  type EdictTable,
+  prNewEdictTable,
+  svQcvm,
+} from "../../src/vm/progs.ts";
 
 export const serverState = {
   get sv(): Server | null {
-    return progsDeps.sv;
+    return svQcvm.edictTable as unknown as Server;
   },
   set sv(sv: Server | null) {
-    progsDeps.sv =
-      netState.sv =
+    svQcvm.edictTable = sv ?? prNewEdictTable(null);
+    netState.sv =
       localServerDeps.sv =
       bspExternalDeps.server =
         sv;
   },
   get svs(): ServerStatic | null {
-    return progsDeps.svs;
+    return netState.svs;
   },
   set svs(svs: ServerStatic | null) {
-    progsDeps.svs = netState.svs = localServerDeps.svs = svs;
+    netState.svs = localServerDeps.svs = svs;
   },
   get game(): GameModule | null {
     return svGame.module;
@@ -35,3 +39,19 @@ export const serverState = {
     svGame.module = game;
   },
 };
+
+/**
+ * A server's edict table as the VM reads it (progs.ts EdictTable), with the
+ * server's settings (grown one at a time, `time` its clock) and these fields
+ */
+export function serverTable(fields: object): EdictTable & { time: number } {
+  return {
+    ...prNewEdictTable(null),
+    growChunk: 1,
+    time: 0,
+    clock() {
+      return this.time;
+    },
+    ...fields,
+  };
+}

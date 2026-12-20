@@ -11,6 +11,7 @@ import {
   ev_float,
   ev_function,
   ev_string,
+  MAX_PARMS,
   OFS_RETURN,
   OP_ADD_F,
   OP_ADDRESS,
@@ -58,8 +59,6 @@ import {
   prSwitchQCVM,
   qcvm,
   svQcvm,
-  svServer,
-  svServerStatic,
 } from "../../src/vm/progs.ts";
 import { prEdictNum, prEdicts, prEdictTable } from "../../src/vm/edict_mem.ts";
 import {
@@ -541,6 +540,52 @@ Deno.test("a bad second progs is not fatal", () => {
   });
 });
 
+Deno.test("a bad def or function names the file being loaded", () => {
+  withTwoVMs(({ errors }) => {
+    const field = new ProgsWriter();
+    field.field("f", ev_float, ENTITYFIELDS);
+    const fn = new ProgsWriter();
+    fn.function("f", { locals: 1 }, () => [[OP_DONE]]);
+    const cases = [
+      ["field def", field, "field def 1 (128) is outside the 128 fields"],
+      ["function", fn, "function 1 has -4 locals at "],
+    ];
+    for (const [name, p, message] of cases) {
+      const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
+      if (p === fn) {
+        // function 1's locals, in the record at the header's ofsFunctions
+        const view = new DataView(data);
+        view.setInt32(
+          view.getInt32(8 + 3 * 8, true) + 28 + MAX_PARMS + 8,
+          -4,
+          true,
+        );
+      }
+
+      printed.length = 0;
+      inClientVM(() => {
+        assertEqual(prLoadClientProgs(data, "csprogs.dat"), false, name);
+      });
+      const text = printed.join("");
+      assertEqual(text.includes("csprogs.dat: " + message), true, text);
+      assertEqual(
+        text.includes("progs.dat"),
+        text.includes("csprogs.dat"),
+        text,
+      );
+      assertEqual(/(^|[^s])progs\.dat/.test(text), false, `${name}: ${text}`);
+
+      errors.length = 0;
+      assertThrows(() => prLoadProgs(data), /progs\.dat/, name);
+      assertEqual(
+        errors.join().startsWith("progs.dat " + message),
+        true,
+        errors.join(),
+      );
+    }
+  });
+});
+
 Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", () => {
   withTwoVMs(({ errors }) => {
     const fields = { ...svQcvm };
@@ -650,10 +695,6 @@ Deno.test("state read before it is set throws an error that names it", () => {
     assertThrows(() => prGlobalStruct(), /no progs loaded/);
     serverState.sv = { edicts: null };
     assertThrows(() => prEdicts(), /no map loaded/);
-    serverState.sv = null;
-    serverState.svs = null;
-    assertThrows(() => svServer(), /SV_Server: /);
-    assertThrows(() => svServerStatic(), /SV_ServerStatic: /);
   } finally {
     qcvm.prGlobalStruct = saved.globals;
     serverState.sv = saved.sv;

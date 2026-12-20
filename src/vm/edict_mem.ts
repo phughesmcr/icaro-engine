@@ -19,7 +19,7 @@ import {
   type EdictTable,
   prHostError,
   qcvm,
-  svServer,
+  svQcvm,
 } from "./progs.ts";
 
 export const MAX_ENT_LEAFS = 16;
@@ -187,12 +187,11 @@ export const typeSize = [1, 1, 1, 3, 1, 1, 1, 1, 1];
 
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
- * The server's are server/state.ts's Server, which core reaches through
- * progsDeps.
+ * The server's are server/state.ts's Server, which the wiring binds to
+ * svQcvm.
  */
 export function prEdictTable(): EdictTable {
-  const table = qcvm.edictTable;
-  return table !== null ? table : svServer();
+  return qcvm.edictTable;
 }
 
 /** prEdictTable's edicts, for code that runs only once they are allocated */
@@ -303,7 +302,7 @@ export function prProgToEdict(e: number): Edict {
     e >= prEdictTable().maxEdicts ||
     // not in C: a client program's table grows at spawn only (edAlloc), so a
     // stray number can't allocate edicts
-    qcvm.edictTable !== null
+    qcvm !== svQcvm
   ) {
     return ed;
   }

@@ -27,14 +27,18 @@ import {
   prGlobalFloat,
   prGlobalStruct,
   prGlobalVector,
-  svServer,
 } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 import { svBroadcastPrintf } from "../messages.ts";
-import { svCsqcEntityBuffer, svMulticastBuffer, svs } from "../state.ts";
+import {
+  svCsqcEntityBuffer,
+  svMulticastBuffer,
+  svs,
+  svServer,
+} from "../state.ts";
 import {
   svc_centerprint,
   svc_print,

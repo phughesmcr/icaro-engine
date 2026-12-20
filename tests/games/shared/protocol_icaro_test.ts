@@ -15,7 +15,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { TD_Mount } from "../../support/test_data.ts";
-import { serverState } from "../../support/server_state.ts";
+import { serverState, serverTable } from "../../support/server_state.ts";
 import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import {
   MSG_ANGLE_16,
@@ -1320,14 +1320,13 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
   const oldSV = serverState.sv;
   const oldSVS = serverState.svs;
   try {
-    const s = {
+    const s = serverTable({
       maxEdicts: 2000,
       numEdicts: 2,
-      time: 0,
+      reservedEdicts: 2,
       edicts: prAllocEdicts(8, 105, 2000),
-    };
+    });
     serverState.sv = s;
-    serverState.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = edAlloc();
     assertEqual(s.numEdicts, 1032, "num_edicts after 1030 allocations");

@@ -34,7 +34,6 @@ import {
   prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
-  svServer,
 } from "../../vm/progs.ts";
 import { prExtfields } from "../../vm/edict.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
@@ -43,6 +42,7 @@ import { svMoveInto, svPointContents } from "../../sim/world.ts";
 import { sv_aim } from "../../sim/server_cvars.ts";
 import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
 import { teamplay } from "../../sim/rules_cvars.ts";
+import { svServer } from "../state.ts";
 
 /**
  * Writes new values for v_forward, v_up, and v_right based on angles

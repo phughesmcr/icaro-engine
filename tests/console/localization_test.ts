@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import * as loc from "../../src/console/loc.ts";
-import { LocalizationStore, utf8ToQuake } from "../../src/console/loc_store.ts";
+import { sysSetPreferredLanguagesProvider } from "../../src/platform/sys.ts";
 import { cvarSet, cvarVariableString } from "../../src/console/cvar.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
@@ -256,48 +256,48 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
 });
 
 Deno.test("UTF8_ToQuake maps Quake glyphs, two-character transliterations and astral code points", () => {
-  assertEqual(utf8ToQuake("abc"), "abc", "ASCII");
-  assertEqual(utf8ToQuake("Æ"), "AE", "two characters");
+  assertEqual(loc.utf8ToQuake("abc"), "abc", "ASCII");
+  assertEqual(loc.utf8ToQuake("Æ"), "AE", "two characters");
   assertEqual(
-    utf8ToQuake("←"),
+    loc.utf8ToQuake("←"),
     String.fromCharCode(127),
     "Quake glyph, uncoloured copy wins",
   );
   assertEqual(
-    utf8ToQuake("•"),
+    loc.utf8ToQuake("•"),
     String.fromCharCode(133),
     "coloured-only Quake glyph",
   );
   assertEqual(
-    utf8ToQuake("\u{1F600}"),
+    loc.utf8ToQuake("\u{1F600}"),
     String.fromCharCode(11),
     "outside the BMP",
   );
-  assertEqual(utf8ToQuake("Ж"), "Zh", "Cyrillic");
+  assertEqual(loc.utf8ToQuake("Ж"), "Zh", "Cyrillic");
 });
 
 Deno.test("UTF8_ToQuake keeps pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
   const box = String.fromCharCode(11);
 
   const ascii = "Hello, Quake!\t\n\x01\x7f";
-  assertEqual(utf8ToQuake(ascii), ascii, "ASCII unchanged");
-  assertEqual(utf8ToQuake(""), "", "empty string");
+  assertEqual(loc.utf8ToQuake(ascii), ascii, "ASCII unchanged");
+  assertEqual(loc.utf8ToQuake(""), "", "empty string");
 
-  assertEqual(utf8ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
+  assertEqual(loc.utf8ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
   assertEqual(
-    utf8ToQuake("a\0b"),
+    loc.utf8ToQuake("a\0b"),
     "a" + box + "b",
     "embedded NUL -> QCHAR_BOX",
   );
 
   // Mixed ASCII prefix + BMP non-ASCII + astral surrogate pair + ASCII suffix
   assertEqual(
-    utf8ToQuake("ok Café \u{1F600}\u{1F680}!"),
+    loc.utf8ToQuake("ok Café \u{1F600}\u{1F680}!"),
     "ok Cafe " + box + box + "!",
     "mixed ASCII, BMP non-ASCII, and consecutive astral surrogate pairs",
   );
   assertEqual(
-    utf8ToQuake("Æ\0←\u{1D11E}z"),
+    loc.utf8ToQuake("Æ\0←\u{1D11E}z"),
     "AE" + box + String.fromCharCode(127) + box + "z",
     "two-char translit, NUL, Quake glyph, astral musical symbol, trailing ASCII",
   );
@@ -505,81 +505,103 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
 });
 
 Deno.test("the browser's languages pick the strings, else English", () => {
-  const files = new Map([
-    ["localization/loc_french.txt", 'greeting = "Bonjour"\n'],
+  mountFixtures();
+  addPack("zz_langs.pak", [
+    [
+      "localization/loc_french.txt",
+      new TextEncoder().encode('greeting = "Bonjour"\n'),
+    ],
     [
       "localization/loc_english.txt",
-      'greeting = "Hello"\nesc = "Bad \\q escape"\n',
+      new TextEncoder().encode(
+        'greeting = "Hello"\nesc = "Bad \\q escape"\n',
+      ),
     ],
   ]);
-  const logs = [];
-  const store = (prefs) => {
-    const s = new LocalizationStore({
-      loadFile: (path) =>
-        files.has(path) ? new TextEncoder().encode(files.get(path)) : null,
-      preferredLanguages: () => prefs,
-      conPrintf: (fmt, ...args) => logs.push(format(fmt, args)),
-    });
-    s.init();
-    return s;
+  const saved = cvarVariableString("language");
+  const setPreferred = (prefs) => {
+    sysSetPreferredLanguagesProvider(() => prefs);
+    cvarSet("language", "auto");
+    loc.locShutdown();
+    printed.length = 0;
+    loc.locInit();
   };
-  for (
-    const [prefs, language] of [
-      [["ja-JP", "fr-CA"], "french"],
-      [["", "it-IT"], "italian"],
-      [["DE-at"], "german"],
-      [["es-419"], "spanish"],
-      [["ja-JP", "ko-KR"], "english"],
-      [[], "english"],
-    ]
-  ) {
-    assertEqual(store(prefs).getSystemLanguage(), language, prefs.join());
+  try {
+    for (
+      const [prefs, language] of [
+        [["ja-JP", "fr-CA"], "french"],
+        [["", "it-IT"], "italian"],
+        [["DE-at"], "german"],
+        [["es-419"], "spanish"],
+        [["ja-JP", "ko-KR"], "english"],
+        [[], "english"],
+      ]
+    ) {
+      sysSetPreferredLanguagesProvider(() => prefs);
+      assertEqual(loc.locGetSystemLanguage(), language, prefs.join());
+    }
+    setPreferred(["fr-CA"]);
+    assertEqual(loc.locGetString("$greeting"), "Bonjour", "French");
+    setPreferred(["it-IT"]); // no Italian file
+    assertEqual(loc.locGetString("$greeting"), "Hello", "English instead");
+    assertEqual(loc.locGetString("$esc"), "Bad q escape", "unknown escape");
+    assert(
+      printed.some((s) => s.includes("unrecognized escape sequence \\q")),
+      "escape reported",
+    );
+  } finally {
+    sysSetPreferredLanguagesProvider(null);
+    cvarSet("language", saved);
+    loc.locShutdown();
   }
-  assertEqual(store(["fr-CA"]).getString("$greeting"), "Bonjour", "French");
-  const italian = store(["it-IT"]); // no Italian file
-  assertEqual(italian.getString("$greeting"), "Hello", "English instead");
-  assertEqual(italian.getString("$esc"), "Bad q escape", "unknown escape");
-  assert(
-    logs.some((s) => s.includes("unrecognized escape sequence \\q")),
-    "escape reported",
-  );
 });
 
-Deno.test("LocalizationStore placeholder edge cases", () => {
-  const enc = new TextEncoder();
-  const store = new LocalizationStore({
-    loadFile: () => enc.encode('k = "v"\n'),
-    conPrintf: () => {},
-    conDPrintf: () => {},
-  });
+Deno.test("placeholder edge cases", () => {
+  mountFixtures();
+  addPack("zz_edge.pak", [
+    ["localization/loc_zzedge.txt", new TextEncoder().encode('k = "v"\n')],
+  ]);
 
-  // Before loading any strings, hasPlaceholders is false
-  assertEqual(
-    store.hasPlaceholders("{0}"),
-    false,
-    "unloaded store has no placeholders",
-  );
-  assertEqual(store.loadFile("any.txt"), true, "loaded file");
+  try {
+    loc.locShutdown();
+    // Before loading any strings, hasPlaceholders is false
+    assertEqual(
+      loc.locHasPlaceholders("{0}"),
+      false,
+      "unloaded table has no placeholders",
+    );
+    assertEqual(
+      loc.locLoadFile("localization/loc_zzedge.txt"),
+      true,
+      "loaded file",
+    );
 
-  assertEqual(store.hasPlaceholders("{}"), true, "empty braces is arg 0");
-  assertEqual(store.hasPlaceholders("{12}"), true, "multi-digit arg");
-  assertEqual(store.hasPlaceholders("{x}"), false, "non-digit rejected");
-  assertEqual(
-    store.hasPlaceholders("{"),
-    false,
-    "trailing open brace rejected",
-  );
-  assertEqual(store.hasPlaceholders("{12"), false, "unclosed digits rejected");
+    assertEqual(loc.locHasPlaceholders("{}"), true, "empty braces is arg 0");
+    assertEqual(loc.locHasPlaceholders("{12}"), true, "multi-digit arg");
+    assertEqual(loc.locHasPlaceholders("{x}"), false, "non-digit rejected");
+    assertEqual(
+      loc.locHasPlaceholders("{"),
+      false,
+      "trailing open brace rejected",
+    );
+    assertEqual(
+      loc.locHasPlaceholders("{12"),
+      false,
+      "unclosed digits rejected",
+    );
 
-  // Multi-digit indices, empty braces and malformed braces
-  const text = store.format(
-    "A={} B={12} C={x} D={1 E={0}",
-    (idx) => `arg${idx}`,
-    0,
-  );
-  assertEqual(
-    text,
-    "A=arg0 B=arg12 C={x} D={1 E=arg0",
-    "only well-formed placeholders are filled",
-  );
+    // Multi-digit indices, empty braces and malformed braces
+    const text = loc.locFormat(
+      "A={} B={12} C={x} D={1 E={0}",
+      (idx) => `arg${idx}`,
+      0,
+    );
+    assertEqual(
+      text,
+      "A=arg0 B=arg12 C={x} D={1 E=arg0",
+      "only well-formed placeholders are filled",
+    );
+  } finally {
+    loc.locShutdown();
+  }
 });

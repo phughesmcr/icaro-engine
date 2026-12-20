@@ -3,6 +3,7 @@
 
 import { assert } from "../support/assert.ts";
 import { prExecuteProgram, prOpName, prRunError } from "../../src/vm/exec.ts";
+import { PRBadEdictError } from "../../src/vm/edict_mem.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   prGlobalStruct,
@@ -1175,6 +1176,46 @@ Deno.test("PR_ExecuteProgram runs a function bound to a builtin", () => {
     qcvm.prAbort = false;
     Object.assign(qcvm, saved);
   }
+});
+
+// The engine's call of a function bound to a builtin runs outside prRun's try,
+// so it converts the engine's own errors to a PR_RunError itself
+Deno.test("a bound builtin that throws a bad edict is a PR_RunError, not an uncaught throw", () => {
+  const p = new ProgsWriter();
+  p.function("filler", {}, () => [[OP_DONE]]);
+  withProgs(p, (printed) => {
+    const saved = {
+      prFunctions: qcvm.prFunctions,
+      prBuiltins: qcvm.prBuiltins,
+      prNumbuiltins: qcvm.prNumbuiltins,
+    };
+    try {
+      qcvm.prFunctions = [null, { firstStatement: -1 }, { firstStatement: -2 }];
+      qcvm.prBuiltins = [null, () => {
+        throw new PRBadEdictError(9999);
+      }, () => {
+        throw new TypeError("not an engine error");
+      }];
+      qcvm.prNumbuiltins = 3;
+      printed.length = 0;
+      expectHostError(() => prExecuteProgram(1), "Program error");
+      assert(
+        printed.join("\n").includes("bad edict number 9999"),
+        printed.join("\n"),
+      );
+      assert(qcvm.prDepth === 0, "stack dumped");
+
+      let caught = null;
+      try {
+        prExecuteProgram(2);
+      } catch (error) {
+        caught = error;
+      }
+      assert(caught instanceof TypeError, "a TypeError is rethrown: " + caught);
+    } finally {
+      Object.assign(qcvm, saved);
+    }
+  });
 });
 
 // A bad edict number is a PR_RunError in a version 6 progs (prCheckBadEdict)
