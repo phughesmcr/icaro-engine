@@ -5,8 +5,7 @@
  * liquidfriction, lightshadow, lightcubemapnum, lightcorona.
  */
 
-import { comParse } from "../util/tokenize.ts";
-import { createParseState } from "../util/tokenize_state.ts";
+import { comParse, createParseState } from "../util/tokenize.ts";
 import { conDPrintf } from "../console/print.ts";
 import { LEGACY_NAMES, ParticleType } from "./particle_type.ts";
 

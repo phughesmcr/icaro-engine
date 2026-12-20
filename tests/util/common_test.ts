@@ -4,7 +4,11 @@
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { FZ_BoundReads } from "../support/fuzz.ts";
-import { createParseState, parseState } from "../../src/util/tokenize_state.ts";
+import {
+  createParseState,
+  parseState,
+  scanComToken,
+} from "../../src/util/tokenize.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -17,7 +21,6 @@ import {
   msgState,
 } from "../../src/net/msg_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { scanComToken } from "../../src/util/tokenize.ts";
 import {
   comFileBase,
   comSkipPath,
