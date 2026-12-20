@@ -14,10 +14,12 @@ import {
   edParseEpair,
   edParseGlobals,
   edWrite,
+  edWriteGlobals,
   prAllocEdicts,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
 import {
+  edPrint,
   prGlobalString,
   prGlobalStringNoContents,
   prUglyValueString,
@@ -41,6 +43,7 @@ import {
   DDef,
   DEF_SAVEGLOBAL,
   DFunction,
+  ev_ext_integer,
   ev_field,
   ev_float,
   ev_function,
@@ -229,7 +232,6 @@ Deno.test("values of a type the engine can't show print as a bad type", () => {
       prValueString(type, ed._fieldAccessor, 0) + "|" +
       prUglyValueString(type, ed._fieldAccessor, 0);
     assertEqual(show(ev_pointer), "pointer|bad type 7", "pointer");
-    assertEqual(show(8), "bad type 8|bad type 8", "integer");
     assertEqual(show(9 | DEF_SAVEGLOBAL), "bad type 9|bad type 9", "unknown");
   });
 });
@@ -627,6 +629,70 @@ Deno.test("a savegame keeps effect numbers for progs without the fields", () => 
     edParseEdict(lines.slice(1).join("\n"), edicts[2]);
     assertEqual(edicts[2].traileffectnum, 3, "read back");
     assertEqual(edicts[2].emiteffectnum, 4, "read back");
+  });
+});
+
+// FTE's ED_ParseEpair reads ev_integer with strtol and PR_UglyValueString
+// writes it as "%i"; its type_size counts one slot, so ED_Write keeps it
+Deno.test("an integer field survives write and parse, and one of an unknown type is kept", () => {
+  withVM((printed) => {
+    prSetStringsData(new TextEncoder().encode("\0score\0odd\0"));
+    qcvm.prFielddefs = [
+      { type: 0, ofs: 0, sName: 0 },
+      { type: ev_ext_integer, ofs: 6, sName: 1 },
+      { type: 9, ofs: 7, sName: 7 },
+    ];
+    const edicts = prAllocEdicts(3, 8);
+    serverState.sv = { edicts };
+
+    // -5, and a pattern that is a NaN as a float
+    for (const value of [-5, 0x7fc00001, 7]) {
+      edicts[1]._fieldAccessor.setInt32(6, value);
+      const lines = [];
+      edWrite(lines, edicts[1]);
+      assertEqual(lines.join(" "), '{ "score" "' + value + '" }', "written");
+      edParseEdict(lines.slice(1).join("\n"), edicts[2]);
+      assertEqual(edicts[2]._fieldAccessor.getInt32(6), value, "read back");
+    }
+
+    // a field of a type no EType has is written as a bad type, not dropped
+    edicts[1]._fieldAccessor.setInt32(6, 0);
+    edicts[1]._fieldAccessor.setInt32(7, 1);
+    const lines = [];
+    edWrite(lines, edicts[1]);
+    assertEqual(lines.join(" "), '{ "odd" "bad type 9" }', "unknown type");
+
+    // ED_Print shows it, too
+    edicts[1]._fieldAccessor.setInt32(6, -5);
+    printed.length = 0;
+    edPrint(edicts[1]);
+    assertEqual(
+      printed.some((l) => l.includes("score") && l.includes("-5")),
+      true,
+      "printed",
+    );
+  });
+});
+
+// QSS's and FTEQW's ED_WriteGlobals save integer globals too
+Deno.test("an integer global is saved and read back", () => {
+  withVM(() => {
+    prSetStringsData(new TextEncoder().encode("\0count\0"));
+    const globals = prAllocEdicts(1, 8)[0]._fieldAccessor;
+    qcvm.prGlobals = globals;
+    qcvm.prGlobaldefs = [{
+      type: ev_ext_integer | DEF_SAVEGLOBAL,
+      ofs: 3,
+      sName: 1,
+    }];
+    globals.setInt32(3, -123456);
+    const lines = [];
+    edWriteGlobals(lines);
+    assertEqual(lines.join(" "), '{ "count" "-123456" }', "written");
+
+    globals.setInt32(3, 0);
+    edParseGlobals(lines.slice(1).join("\n"));
+    assertEqual(globals.getInt32(3), -123456, "read back");
   });
 });
 

@@ -62,6 +62,7 @@ import {
   prProfile,
   prSetStringsData,
   prSwitchQCVM,
+  prTypeSize,
   prUnzoneString,
   prZoneString,
   qcvm,
@@ -71,7 +72,6 @@ import {
   svQcvm,
   svServer,
   svServerStatic,
-  typeSize,
   type WordBlock,
 } from "./progs.ts";
 import { prExecuteProgram } from "./exec.ts";
@@ -382,7 +382,7 @@ export function edWrite(lines: string[], ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < typeSize[type]; j++) {
+    for (let j = 0; j < prTypeSize(type); j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;
@@ -494,7 +494,11 @@ export function edWriteGlobals(lines: string[]): void {
     }
     type &= ~DEF_SAVEGLOBAL;
 
-    if (type !== ev_string && type !== ev_float && type !== ev_entity) {
+    // QSS and FTEQW save integer globals as well
+    if (
+      type !== ev_string && type !== ev_float && type !== ev_entity &&
+      type !== ev_ext_integer
+    ) {
       continue;
     }
 
@@ -649,9 +653,13 @@ export function edParseEpair(
       break;
     }
 
+    case ev_ext_integer:
+      // atoi, as QSS and FTEQW (strtol) read it; junk is 0
+      accessor.setInt32(ofs, parseInt(s, 10) | 0);
+      break;
+
     case ev_void:
     case ev_pointer:
-    case ev_ext_integer:
     case -1:
       break;
     default: {

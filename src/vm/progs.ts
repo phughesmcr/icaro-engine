@@ -864,8 +864,22 @@ export const STRINGTEMP_BUFFERS = 256;
 export const STRINGTEMP_LENGTH = 1024;
 
 // typeSize[etype] - number of int/float slots per type
-/** @see WinQuake/pr_edict.c type_size */
-export const typeSize = [1, 1, 1, 3, 1, 1, 1, 1];
+/**
+ * Index 8 is ev_ext_integer: one slot, as QSS's pr_edict.c would have it (its
+ * type_size has 8 entries, so reads past them) and FTEQW's qcc_cmdlib.c
+ * type_size does.
+ * @see WinQuake/pr_edict.c type_size
+ */
+export const typeSize = [1, 1, 1, 3, 1, 1, 1, 1, 1];
+
+/**
+ * Icaro: typeSize[type] for a def's type with DEF_SAVEGLOBAL cleared, or 1
+ * for a number no EType has. C reads past type_size there; undefined would
+ * end ED_Write's and ED_Print's zero test before it started, hiding the field.
+ */
+export function prTypeSize(type: number): number {
+  return typeSize[type] ?? 1;
+}
 
 /** Sets the string table and the count of its bytes in use. */
 export function prSetStringsData(d: Uint8Array): void {

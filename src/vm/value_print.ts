@@ -29,8 +29,8 @@ import {
   type EdictFieldAccessor,
   prGetString,
   prNumForEdict,
+  prTypeSize,
   qcvm,
-  typeSize,
 } from "./progs.ts";
 
 // Reads the float32 value of a bit pattern (the sign and payload of a NaN
@@ -161,7 +161,8 @@ export function prValueString(
 
     case ev_pointer:
       return "pointer";
-    case ev_ext_integer:
+    case ev_ext_integer: // "%i"
+      return "" + accessor.getInt32(ofs);
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
     default: {
@@ -213,8 +214,10 @@ export function prUglyValueString(
         formatFloat32Fixed(accessor.getInt32(ofs + 1), 6) + " " +
         formatFloat32Fixed(accessor.getInt32(ofs + 2), 6);
 
+    case ev_ext_integer: // "%i"
+      return "" + accessor.getInt32(ofs);
+
     case ev_pointer:
-    case ev_ext_integer:
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
     default: {
@@ -280,7 +283,7 @@ export function edPrint(ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < typeSize[type]; j++) {
+    for (let j = 0; j < prTypeSize(type); j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;
