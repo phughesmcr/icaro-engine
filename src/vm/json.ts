@@ -3,8 +3,7 @@
 /**
  * FTE's JSON builtins (`json_parse` and the `json_get_*` family), for any VM.
  * A node is an id into the active VM's table, not a pointer into QuakeC
- * memory (the program has no memory it could address until a later PR), so a
- * program can only hand an id back to a builtin. `prJsonClear` frees them
+ * memory, so a program can only hand an id back to a builtin. `prJsonClear` frees them
  * when the program unloads. The text is the program's, so the depth, size and
  * node count are capped.
  * @module

@@ -20,9 +20,10 @@
  * - Written files are text in the settings store (one character a byte), not
  *   files on disk: `fopen` of a file for appending keeps its text, where
  *   Quakespasm-Spiked truncates it.
- * - `fread` and `fwrite` take a pointer, which is a string-table offset
- *   until the program's memory is a flat one (PR 27); a pointer or size
- *   outside it is a program error, as in FTEQW.
+ * - `fread` and `fwrite` take any pointer the VM has (pointer.ts: a string,
+ *   the globals, a `memalloc` block or an edict's fields), checked as
+ *   `memcpy` is; a pointer or size outside it is a program error, as in
+ *   FTEQW. `fread` may write only a temporary string, as `memcpy` may.
  * - `fseek64` and `fsize64` take and return 64 bits as FTEQW's do; the file
  *   itself is far smaller.
  * - FTEQW's `rmtree` is a stub; here it removes the stored files under a
@@ -51,6 +52,7 @@ import {
 } from "../opcodes.ts";
 import { pfVarString } from "./core.ts";
 import { prRunError } from "../exec.ts";
+import { prPtrCheck, prPtrReadChars, prPtrWriteChars } from "../pointer.ts";
 import { prStrbufOf, prStrbufPush } from "../string_buffer.ts";
 import {
   prGlobalFloat,
@@ -551,18 +553,6 @@ export function pfFsize64(): void {
   prSetReturn64(prSize(file, qcvm.prArgc > 1 ? prParm64(OFS_PARM1) : null));
 }
 
-// The range of the program's memory a pointer and size name, or a program
-// error: the start, with the bytes' end checked against the strings in use
-function prMemory(builtin: string, ptr: number, size: number): number {
-  if (
-    size < 0 || ptr < 1 || ptr > qcvm.prStringsSize ||
-    ptr + size > qcvm.prStringsSize
-  ) {
-    prRunError(builtin + ": invalid ptr / size");
-  }
-  return ptr;
-}
-
 /**
  * int(float handle, __variant *buffer, int size, optional int dstoffset)
  * fread = #0: reads up to size bytes into the program's memory, and returns
@@ -574,18 +564,16 @@ export function pfFread(): void {
   const file = prGetFile("PF_fread");
   if (file === null) return;
   const size = prGlobalInt(OFS_PARM2);
-  const at = prGlobalInt(OFS_PARM1) +
-    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0);
-  prMemory("PF_fread", at, size);
+  const at = (prGlobalInt(OFS_PARM1) +
+    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0)) | 0;
+  if (size < 0) prRunError("PF_fread: invalid size " + size);
+  prPtrCheck(at, size, true);
   if (file.key !== null) {
     conWarning("PF_fread: file not opened for reading\n");
     return;
   }
   const count = Math.max(0, Math.min(size, file.data.length - file.offset));
-  const memory = qcvm.prStringsData;
-  for (let i = 0; i < count; i++) {
-    memory[at + i] = file.data.charCodeAt(file.offset + i) & 0xff;
-  }
+  prPtrWriteChars(at, file.data, file.offset, count);
   file.offset += count;
   prSetGlobalInt(OFS_RETURN, count);
 }
@@ -601,17 +589,18 @@ export function pfFwrite(): void {
   const file = prGetFile("PF_fwrite");
   if (file === null) return;
   const size = prGlobalInt(OFS_PARM2);
-  const at = prGlobalInt(OFS_PARM1) +
-    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0);
-  prMemory("PF_fwrite", at, size);
+  const at = (prGlobalInt(OFS_PARM1) +
+    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0)) | 0;
+  if (size < 0) prRunError("PF_fwrite: invalid size " + size);
+  prPtrCheck(at, size, false);
   if (file.key === null) {
     conWarning("PF_fwrite: file not open for writing\n");
     return;
   }
-  let text = "";
-  const memory = qcvm.prStringsData;
-  for (let i = 0; i < size; i++) text += String.fromCharCode(memory[at + i]);
-  prSetGlobalInt(OFS_RETURN, prPut(file, text, "PF_fwrite"));
+  prSetGlobalInt(
+    OFS_RETURN,
+    prPut(file, prPtrReadChars(at, size), "PF_fwrite"),
+  );
 }
 
 /**
