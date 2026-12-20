@@ -591,6 +591,14 @@ export class Client {
     // svConnectClient's memset, so a client that spawns before its first
     // clc_move thinks with no movement rather than reading null.
     this.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
+    this.lastcmd = {
+      angles: new Float32Array(3),
+      forwardmove: 0,
+      sidemove: 0,
+      upmove: 0,
+      buttons: 0,
+      impulse: 0,
+    };
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
