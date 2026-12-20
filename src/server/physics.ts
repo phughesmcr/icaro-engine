@@ -66,14 +66,7 @@ import {
   MOVETYPE_WALK,
   svMoveType,
 } from "../sim/edict_constants.ts";
-import {
-  inLadder,
-  svEntityContents,
-  svLinkEdict as _svLinkEdict,
-  svMoveInto as _svMoveInto,
-  svPointContents as _svPointContents,
-  svTestEntityPosition as _svTestEntityPosition,
-} from "../sim/world.ts";
+import { inLadder, svEntityContents } from "../sim/world.ts";
 import { MOVE_NORMAL, Trace } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
 import { svClearPushScratch, svPhysicsPusher } from "./push.ts";
