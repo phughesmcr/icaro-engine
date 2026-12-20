@@ -32,7 +32,7 @@ const { svHullPointContents } = await import(
 );
 const { svFindTouchedLeafs } = await import("../../../src/sim/world_link.ts");
 const { pmHullPointContents } = await import(
-  "../../../src/sim/pmove/pmove.ts"
+  "../../../src/sim/pmove/pmove_hull.ts"
 );
 const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const sky = await import("../../../src/render/sky_chain.ts");

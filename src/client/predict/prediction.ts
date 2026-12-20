@@ -13,19 +13,21 @@ import {
   MAX_PHYSENTS,
   playerMaxs,
   playerMins,
-  playerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   pmClearPhysents,
   pmGetOnGround,
   pmGetWaterType,
-  pmHullPointContents,
+} from "../../sim/pmove/pmove_state.ts";
+import {
+  playerMove,
   pmoveInit,
   pmPlayerMove,
   pmUnroundOrigin,
 } from "../../sim/pmove/pmove.ts";
-import type { PlayerMove, PmUsercmd } from "../../sim/pmove/pmove.ts";
+import { pmHullPointContents } from "../../sim/pmove/pmove_hull.ts";
+import type { PlayerMove, PmUsercmd } from "../../sim/pmove/pmove_state.ts";
 import { nqDropPunchAngle } from "../../sim/nq_move.ts";
 import { moveSteps } from "../../sim/pmove/move_steps.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";

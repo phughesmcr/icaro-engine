@@ -7,7 +7,7 @@ import {
   sv_gravity,
   sv_maxvelocity,
 } from "../sim/phys_cvars.ts";
-import type { Movevars } from "../sim/pmove/pmove.ts";
+import type { Movevars } from "../sim/pmove/pmove_state.ts";
 import {
   pm_bunnyspeedcap,
   sv_accelerate,

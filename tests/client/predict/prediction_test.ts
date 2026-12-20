@@ -17,11 +17,13 @@ import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   playerMove,
-  pmGetOnLadder,
-  pmGetWaterType,
   pmPlayerMove,
   pmTestPlayerPosition,
 } from "../../../src/sim/pmove/pmove.ts";
+import {
+  pmGetOnLadder,
+  pmGetWaterType,
+} from "../../../src/sim/pmove/pmove_state.ts";
 import {
   momentToWire,
   PacketEntities,

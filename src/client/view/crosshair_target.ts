@@ -24,7 +24,7 @@ import {
 } from "../../sim/mathlib.ts";
 import { type AliasHdr } from "../../sim/model/types_alias.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
-import { playerMaxs, playerMins } from "../../sim/pmove/pmove.ts";
+import { playerMaxs, playerMins } from "../../sim/pmove/pmove_state.ts";
 import { hullLogHooks, hullRecursiveCheck } from "../../sim/hull.ts";
 import { Trace } from "../../sim/trace.ts";
 import {

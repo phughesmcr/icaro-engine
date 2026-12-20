@@ -181,7 +181,7 @@ const {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } = await import("../../src/sim/edict_constants.ts");
-const { BUTTON_JUMP } = await import("../../src/sim/pmove/pmove.ts");
+const { BUTTON_JUMP } = await import("../../src/sim/pmove/pmove_state.ts");
 
 /** info_player_start's origin, 1 up, where a player box fits */
 function spawnSpot() {

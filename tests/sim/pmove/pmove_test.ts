@@ -21,21 +21,25 @@ import {
   BUTTON_JUMP,
   createMovevars,
   createPlayerMove,
-  playerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_WALK,
   pmGetOnGround,
   pmGetOnLadder,
   pmGetWaterType,
+  PmTrace,
+} from "../../../src/sim/pmove/pmove_state.ts";
+import {
+  playerMove,
+  pmPlayerMove,
+  pmUnroundOrigin,
+} from "../../../src/sim/pmove/pmove.ts";
+import {
   pmHullForBox,
   pmHullPointContents,
   pmInitBoxHull,
-  pmPlayerMove,
   pmRecursiveHullCheck,
-  PmTrace,
-  pmUnroundOrigin,
-  pmWireCoord,
-} from "../../../src/sim/pmove/pmove.ts";
+} from "../../../src/sim/pmove/pmove_hull.ts";
+import { pmWireCoord } from "../../../src/sim/pmove/pmove_position.ts";
 import { hullNode, makeHull, portalWorld } from "../../support/hull.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";

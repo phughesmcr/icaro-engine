@@ -23,8 +23,8 @@
  */
 
 import { angleVectors } from "../../sim/mathlib.ts";
-import { MAX_PHYSENTS } from "../../sim/pmove/pmove.ts";
-import type { PlayerMove } from "../../sim/pmove/pmove.ts";
+import { MAX_PHYSENTS } from "../../sim/pmove/pmove_state.ts";
+import type { PlayerMove } from "../../sim/pmove/pmove_state.ts";
 import { mod_sprite } from "../../sim/model/types.ts";
 import { SPR_ORIENTED } from "../../sim/model/types_sprite.ts";
 import type { MSprite } from "../../sim/model/types_sprite.ts";

@@ -532,9 +532,16 @@ export const DUPLICATE_GLOBALS = [
     files: ["src/sim/limits.ts", "src/platform/browser/web_input.ts"],
   },
   {
+    why:
+      "pmove's scratch vectors, which its files share; the CSQC view keeps " +
+      "its own",
+    names: ["forward", "right", "up"],
+    files: ["src/client/csqc/view.ts", "src/sim/pmove/pmove_state.ts"],
+  },
+  {
     why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
-    files: ["src/sim/pmove/pmove.ts", "src/sim/nq_phys.ts"],
+    files: ["src/sim/pmove/pmove_slide.ts", "src/sim/nq_phys.ts"],
   },
   {
     why: PER_GAME,

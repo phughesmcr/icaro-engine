@@ -29,7 +29,12 @@ Ironwail's additions, including Ironwail's modern HUD and its menus.
   `demo/readers.ts` (old demos).
 - `src/client/net/`: recording and playing demos, downloads, and `parse/`, which
   reads the server's messages.
-- `src/sim/pmove/pmove.ts`: QuakeWorld's movement, which the server runs too.
+- `src/sim/pmove/`: QuakeWorld's movement, which the server runs too.
+  `pmove.ts` is the entry (`runPlayerMove`, `playerMove`); `pmove_state.ts` has
+  the move's types and the bound state, `pmove_hull.ts` and `pmove_trace.ts` the
+  position tests and traces, `pmove_slide.ts`, `pmove_water.ts`,
+  `pmove_ground.ts` and `pmove_position.ts` the moves, and `pmove_nq.ts`
+  NetQuake's physics mode.
 - `src/console/keys/` (keys and bindings) and `src/ui/` (the screen and menus).
 - `src/games/quake/`: Quake's status bars and HUD. Icaro's base draws its own in
   client QuakeC ([quakec](quakec.md#making-a-hud)).
