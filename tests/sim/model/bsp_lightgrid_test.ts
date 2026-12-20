@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { parseLightGrid, sampleLightGrid } = await import(
@@ -148,10 +149,10 @@ function loadMap(lump) {
   map.lighting = new Uint8Array(128).fill(30);
   map.bspx = [["LIGHTGRID_OCTREE", lump]];
   const bytes = writeMap(false, map);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   return model_mod.modForName(name, true);
 }
 

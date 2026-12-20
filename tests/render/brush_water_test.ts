@@ -7,6 +7,7 @@
 import { assertEqual } from "../support/assert.ts";
 import * as THREE from "three";
 import { rState } from "../../src/render/render_state.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/brush_draw.ts");
@@ -67,10 +68,10 @@ function loadLiquidMap(names) {
 
   const name = "maps/__brushwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
-  });
+  }));
   return model_mod.modForName(name, true);
 }
 
