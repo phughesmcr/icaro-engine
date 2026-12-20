@@ -2214,6 +2214,29 @@ Deno.test("a pak that is itself wrong is fatal on disk and over HTTP, whatever i
   );
 });
 
+Deno.test("a pak1 that can't be read through ends the pakN run, and is not fatal", async () => {
+  const enc = new TextEncoder();
+  const url = "https://pak.test/mod/";
+  const files = new Map([
+    [url + "pak0.pak", makePakLazy([["a.txt", enc.encode("a")]])],
+    [url + "pak1.pak", makePakLazy([["b.txt", enc.encode("b")]])],
+  ]);
+  const serve = stubFetch(files, true, []);
+  // the header comes by Range as it should, the directory comes whole
+  const fs = new PakFileSystem({
+    fatalError: sysFatal,
+    conPrintf() {},
+    lazyPakSize: 0,
+    fetchFn: (u, init) =>
+      u.endsWith("pak1.pak") && init !== undefined &&
+        init.headers.Range !== "bytes=0-11" ?
+        Promise.resolve(new Response("whole", { status: 200 })) :
+        serve(u, init),
+  });
+  assertEqual(await fs.addPakSequence(url + "pak0.pak"), 1, "pak0 alone");
+  assertEqual(fs.loadFileAsString("a.txt"), "a", "pak0 mounted");
+});
+
 Deno.test("a pak0 the server can't give says why, not that it is not a packfile", async () => {
   const url = "https://pak.test/mod/pak0.pak";
   const fs = (fetchFn) =>
@@ -2264,6 +2287,23 @@ Deno.test("a pak0 the server can't give says why, not that it is not a packfile"
       ).addPakSequence(url),
     /^Failed to fetch https:\/\/pak\.test\/mod\/pak0\.pak: boom$/,
     "network",
+  );
+
+  // the small pak's refetch is no different
+  await assertRejects(
+    () =>
+      fs((u, init) =>
+        init !== undefined ?
+          Promise.resolve(
+            new Response(makePakLazy([["a.txt", new Uint8Array(1)]]), {
+              status: 206,
+              headers: { "content-range": "bytes 0-11/200" },
+            }),
+          ) :
+          Promise.reject(new TypeError("boom"))
+      ).addPakSequence("https://pak.test/mod/pak0.pak"),
+    /^Failed to fetch https:\/\/pak\.test\/mod\/pak0\.pak: boom$/,
+    "refetch",
   );
 
   // a missing pak0 is still no pak

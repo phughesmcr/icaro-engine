@@ -463,6 +463,22 @@ export class PakFileSystem {
     throw new PakError(code, message);
   }
 
+  /**
+   * `#fetch` of a pak. A request that fails outright (offline, refused) is
+   * not a missing pak, and is not Sys_Error either (C has no network), so it
+   * still escapes, but with the pak's name.
+   */
+  async #fetchPak(url: string, init?: RequestInit): Promise<Response> {
+    try {
+      return await this.#fetch(url, init);
+    } catch (e) {
+      throw new Error(
+        "Failed to fetch " + url + ": " + String(comErrorMessage(e)),
+        { cause: e },
+      );
+    }
+  }
+
   #fetch(url: string, init?: RequestInit): Promise<Response> {
     if (this.#fetchFn !== undefined) {
       return this.#fetchFn(url, init);
@@ -2086,24 +2102,12 @@ export class PakFileSystem {
       }
     }
 
-    let response: Response;
-    try {
-      response = await this.#fetch(
-        url,
-        this.#isBasePakUrl(url) ?
-          undefined :
-          { headers: { Range: "bytes=0-11" } },
-      );
-    } catch (e) {
-      // not a missing pak: the server wasn't reached. Not Sys_Error either
-      // (C has no network), so it still escapes, but names the pak.
-      throw new Error(
-        "Failed to fetch " + url + ": " + String(comErrorMessage(e)),
-        {
-          cause: e,
-        },
-      );
-    }
+    let response = await this.#fetchPak(
+      url,
+      this.#isBasePakUrl(url) ?
+        undefined :
+        { headers: { Range: "bytes=0-11" } },
+    );
     if (!response.ok) {
       const missing = response.status === 404;
       const reason = httpFailure(response);
@@ -2156,7 +2160,7 @@ export class PakFileSystem {
         }
       }
 
-      response = await this.#fetch(url);
+      response = await this.#fetchPak(url);
       if (!response.ok) {
         const reason = httpFailure(response);
         this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
