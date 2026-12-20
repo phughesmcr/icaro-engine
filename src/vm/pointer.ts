@@ -269,13 +269,60 @@ export function prPtrFill(dst: number, v: number, n: number): void {
   for (let i = 0; i < n; i++) setByteAt(rOfs + i, v);
 }
 
+/** Checks the n bytes at p, so a builtin can refuse before it moves any */
+export function prPtrCheck(p: number, n: number, write: boolean): void {
+  resolve(p, n, write);
+}
+
+/**
+ * Writes the low bytes of text's n characters from index from at p (fread).
+ * The range is checked first, so it all goes or none.
+ */
+export function prPtrWriteChars(
+  p: number,
+  text: string,
+  from: number,
+  n: number,
+): void {
+  if (n === 0) return;
+  resolve(p, n, true);
+  for (let i = 0; i < n; i++) setByteAt(rOfs + i, text.charCodeAt(from + i));
+}
+
+// The characters prPtrReadChars builds a string from at a time
+const CHARS_CHUNK = 8192;
+const charsScratch = new Uint8Array(CHARS_CHUNK);
+
+/**
+ * The n bytes at p as a string of one character a byte (fwrite). The range
+ * is checked first.
+ */
+export function prPtrReadChars(p: number, n: number): string {
+  if (n === 0) return "";
+  resolve(p, n, false);
+  let text = "";
+  for (let done = 0; done < n; done += CHARS_CHUNK) {
+    const count = Math.min(CHARS_CHUNK, n - done);
+    for (let i = 0; i < count; i++) charsScratch[i] = byteAt(rOfs + done + i);
+    text += String.fromCharCode.apply(
+      null,
+      (count === CHARS_CHUNK ?
+        charsScratch :
+        charsScratch.subarray(0, count)) as unknown as number[],
+    );
+  }
+  return text;
+}
+
 // The heap. Blocks are 4-byte aligned and zeroed when handed out. A pointer
 // may reach any byte of the heap, not only its own block, as in FTE, whose
 // arena check is the whole of the memory it has handed out.
 
 /**
  * Allocates a zeroed block of size bytes and returns its address, or 0 when
- * size is beyond the limits (FTE's PF_memalloc).
+ * size is beyond the limits (FTE's PF_memalloc). A freed block is reused
+ * first (the smallest that fits); the scan is over the freed blocks only, and
+ * a block past the heap's top costs nothing more than the top itself.
  * @see FTEQW engine/common/pr_bgcmd.c PF_memalloc
  */
 export function prHeapAlloc(size: number): number {
@@ -285,33 +332,38 @@ export function prHeapAlloc(size: number): number {
   size = (size + 3) & ~3;
 
   // best fit among the freed blocks
-  const free = vm.prHeapFree;
+  const freeOfs = vm.prHeapFreeOfs;
+  const freeSize = vm.prHeapFreeSize;
+  const count = vm.prHeapFreeCount;
   let best = -1;
-  for (let i = 0; i < free.length; i++) {
-    const fsize = free[i].size;
-    if (fsize >= size && (best < 0 || fsize < free[best].size)) best = i;
+  let bestSize = 0;
+  for (let i = 0; i < count; i++) {
+    const fsize = freeSize[i];
+    if (fsize >= size && (best < 0 || fsize < bestSize)) {
+      best = i;
+      bestSize = fsize;
+    }
   }
   if (best >= 0) {
-    const block = free[best];
-    if (block.size > size) {
+    const ofs = freeOfs[best];
+    if (bestSize > size) {
       // keep the rest of it free
-      free[best] = { ofs: block.ofs + size, size: block.size - size };
+      freeOfs[best] = ofs + size;
+      freeSize[best] = bestSize - size;
     } else {
-      free.splice(best, 1);
+      freeOfs.copyWithin(best, best + 1, count);
+      freeSize.copyWithin(best, best + 1, count);
+      vm.prHeapFreeCount = count - 1;
     }
-    vm.prHeap.fill(0, block.ofs, block.ofs + size);
-    vm.prHeapBlocks.set(block.ofs, size);
-    return PTR_HEAP + block.ofs;
+    vm.prHeap.fill(0, ofs, ofs + size);
+    vm.prHeapBlocks.set(ofs, size);
+    return PTR_HEAP + ofs;
   }
 
-  // past the last block
-  let top = 0;
-  for (const [ofs, blockSize] of vm.prHeapBlocks) {
-    top = Math.max(top, ofs + blockSize);
-  }
-  for (let i = 0; i < free.length; i++) {
-    top = Math.max(top, free[i].ofs + free[i].size);
-  }
+  // past the last block. The top is the end of the furthest block ever
+  // handed out, live or freed: freeing never lowers it (a freed block at the
+  // top stays on the free list).
+  const top = vm.prHeapTop;
   if (top + size > HEAP_MAX) return 0;
   if (top + size > vm.prHeap.length) {
     const grown = new Uint8Array(
@@ -320,6 +372,7 @@ export function prHeapAlloc(size: number): number {
     grown.set(vm.prHeap);
     vm.prHeap = grown;
   }
+  vm.prHeapTop = top + size;
   vm.prHeapBlocks.set(top, size);
   return PTR_HEAP + top;
 }
@@ -342,16 +395,49 @@ export function prHeapFree(p: number): void {
     return;
   }
   vm.prHeapBlocks.delete(ofs);
-  const free = vm.prHeapFree;
-  free.push({ ofs, size });
 
-  // merge neighbours, so freeing a run of blocks makes room for a big one
-  free.sort((a, b) => a.ofs - b.ofs);
-  for (let i = free.length - 2; i >= 0; i--) {
-    if (free[i].ofs + free[i].size === free[i + 1].ofs) {
-      free[i].size += free[i + 1].size;
-      free.splice(i + 1, 1);
+  // The free list is kept sorted by offset, with neighbours merged, so
+  // freeing a run of blocks makes room for a big one. Find where the block
+  // goes (the first freed block past it) and join it to the ones either side.
+  let freeOfs = vm.prHeapFreeOfs;
+  let freeSize = vm.prHeapFreeSize;
+  const count = vm.prHeapFreeCount;
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (freeOfs[mid] < ofs) lo = mid + 1;
+    else hi = mid;
+  }
+  const joinsPrev = lo > 0 && freeOfs[lo - 1] + freeSize[lo - 1] === ofs;
+  const joinsNext = lo < count && ofs + size === freeOfs[lo];
+  if (joinsPrev) {
+    freeSize[lo - 1] += size;
+    if (joinsNext) {
+      freeSize[lo - 1] += freeSize[lo];
+      freeOfs.copyWithin(lo, lo + 1, count);
+      freeSize.copyWithin(lo, lo + 1, count);
+      vm.prHeapFreeCount = count - 1;
     }
+  } else if (joinsNext) {
+    freeOfs[lo] = ofs;
+    freeSize[lo] += size;
+  } else {
+    if (count === freeOfs.length) {
+      // grows by doubling, so the cost is amortized
+      const cap = Math.max(16, count * 2);
+      const o = new Int32Array(cap);
+      const sz = new Int32Array(cap);
+      o.set(freeOfs);
+      sz.set(freeSize);
+      freeOfs = vm.prHeapFreeOfs = o;
+      freeSize = vm.prHeapFreeSize = sz;
+    }
+    freeOfs.copyWithin(lo + 1, lo, count);
+    freeSize.copyWithin(lo + 1, lo, count);
+    freeOfs[lo] = ofs;
+    freeSize[lo] = size;
+    vm.prHeapFreeCount = count + 1;
   }
 }
 
@@ -360,5 +446,6 @@ export function prHeapClear(): void {
   const vm = qcvm;
   vm.prHeap = new Uint8Array(0);
   vm.prHeapBlocks.clear();
-  vm.prHeapFree.length = 0;
+  vm.prHeapFreeCount = 0;
+  vm.prHeapTop = 0;
 }

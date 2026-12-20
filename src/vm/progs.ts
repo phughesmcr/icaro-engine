@@ -484,8 +484,15 @@ export interface Qcvm {
   prHeap: Uint8Array;
   /** the live blocks of prHeap: offset -> size in bytes */
   prHeapBlocks: Map<number, number>;
-  /** the freed blocks of prHeap, which memalloc reuses */
-  prHeapFree: { ofs: number; size: number }[];
+  /**
+   * the freed blocks of prHeap, which memalloc reuses: the first
+   * prHeapFreeCount of these two arrays, sorted by offset, no two adjoining
+   */
+  prHeapFreeOfs: Int32Array;
+  prHeapFreeSize: Int32Array;
+  prHeapFreeCount: number;
+  /** the end of the furthest block memalloc ever handed out (never lowered) */
+  prHeapTop: number;
   /** log2 of the bytes between one edict's pointers and the next's (pointer.ts) */
   prEdictShift: number;
   /**
@@ -587,7 +594,10 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prZoneFree: [],
     prHeap: new Uint8Array(0),
     prHeapBlocks: new Map(),
-    prHeapFree: [],
+    prHeapFreeOfs: new Int32Array(0),
+    prHeapFreeSize: new Int32Array(0),
+    prHeapFreeCount: 0,
+    prHeapTop: 0,
     prEdictShift: 0,
     prExitDepth: 0,
     prAbort: false,
