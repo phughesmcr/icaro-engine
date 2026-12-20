@@ -1,4 +1,4 @@
-// Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/common.c; Quakespasm-Spiked Quake/sv_main.c; Quakespasm-Spiked Quake/host_cmd.c
+// Origin: Quakespasm-Spiked Quake/pr_ext.c; WinQuake/pr_cmds.c; Quakespasm-Spiked Quake/common.c; Quakespasm-Spiked Quake/sv_main.c; Quakespasm-Spiked Quake/host_cmd.c
 // The server's side of scripted particle effects: the effect names it has
 // numbered (sv.particlePrecache), the builtins that send an effect by number,
 // and the names' way to late joiners and savegames.
@@ -10,22 +10,27 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../../net/msg_write.ts";
+import { svStartParticle } from "../messages.ts";
 import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { qAtoi, scanComToken } from "../../util/tokenize.ts";
 import { cvarVariableString } from "../../console/cvar.ts";
 import { vec3Origin } from "../../sim/mathlib.ts";
 import { MAX_EDICTS, MAX_PARTICLETYPES } from "../../sim/limits.ts";
 import {
+  svc_temp_entity,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
   svcdp_trailparticles,
+  TEDP_PARTICLERAIN,
+  TEDP_PARTICLESNOW,
 } from "../../net/protocol/protocol_defs.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
+  OFS_PARM4,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
@@ -311,4 +316,54 @@ export function svLoadParticlePrecaches(lines: readonly string[]): void {
     const index = Number(m[1]);
     if (index >= 1 && index < MAX_PARTICLETYPES) names[index] = m[2];
   }
+}
+
+/**
+ * DarkPlaces' rain and snow: (vector min, vector max, vector velocity,
+ * float count, float colour), unreliably to every client. Quakespasm-Spiked
+ * leaves out the clients without FTE's protocol extensions; all of Icaro's
+ * speak PROTOCOL_ICARO.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
+function sendWeather(type: number): void {
+  const count = Math.min(prGlobalFloat(OFS_PARM3), 65535);
+  // 43: more than the message takes
+  const { datagram } = svServer();
+  if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
+  msgWriteByte(datagram, svc_temp_entity);
+  msgWriteByte(datagram, type);
+  for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
+    const v = prGlobalVector(parm);
+    for (let i = 0; i < 3; i++) msgWriteCoord(datagram, v[i]);
+  }
+  msgWriteShort(datagram, count | 0);
+  msgWriteByte(datagram, prGlobalFloat(OFS_PARM4) | 0);
+}
+
+/**
+ * te_particlerain = #409
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
+export function pfTeParticlerain(): void {
+  sendWeather(TEDP_PARTICLERAIN);
+}
+
+/**
+ * te_particlesnow = #410
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlesnow
+ */
+export function pfTeParticlesnow(): void {
+  sendWeather(TEDP_PARTICLESNOW);
+}
+
+/**
+ * particle(origin, color, count)
+ * @see WinQuake/pr_cmds.c PF_particle
+ */
+export function pfParticle(): void {
+  const org = prGlobalVector(OFS_PARM0);
+  const dir = prGlobalVector(OFS_PARM1);
+  const color = prGlobalFloat(OFS_PARM2);
+  const count = prGlobalFloat(OFS_PARM3);
+  svStartParticle(org, dir, color, count);
 }
