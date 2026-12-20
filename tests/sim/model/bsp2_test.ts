@@ -8,6 +8,7 @@ import {
   assertEquals,
   assertThrows,
 } from "../../support/assert.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -37,10 +38,10 @@ let pakSerial = 0;
 
 function loadBsp(bytes) {
   const name = "maps/__bsp2_" + (pakSerial++) + ".bsp";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   return model_mod.modForName(name, true);
 }
 

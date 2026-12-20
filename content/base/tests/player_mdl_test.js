@@ -4,6 +4,7 @@
 // alias model loader reads it (mesh and skin) as the client does.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { handPack } from "../../../tests/support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -69,10 +70,10 @@ Deno.test("base player.mdl: frames, mesh winding and skin ranges", () => {
 Deno.test("base player.mdl: the engine's loader reads the mesh and the skin", () => {
   const bytes = PlayerMdl_Build();
   const parsed = Mdl_Parse(bytes);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: PLAYER_MDL_NAME, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const mod = model_mod.modForName(PLAYER_MDL_NAME, true);
   assertEqual(mod.type, types_mod.mod_alias, "an alias model");
   const hdr = model_mod.modExtradata(mod);

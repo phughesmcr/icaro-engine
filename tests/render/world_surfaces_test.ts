@@ -4,6 +4,7 @@ import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
@@ -1463,10 +1464,10 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
     map.textures = [{ name: "wall", flags: 0 }];
     for (const face of map.faces) face.texinfo = 0;
     const bytes = writeMap(false, map);
-    comAddPack({
+    comAddPack(handPack({
       files: [{ name, filepos: 0, filelen: bytes.length }],
       data: new Uint8Array(bytes).buffer,
-    });
+    }));
     return model_mod.modForName(name, true);
   };
   const world = load("maps/__ext_world.bsp");
@@ -1614,10 +1615,10 @@ async function withAnimatedWorld(name, textures, body) {
   map.textures = textures;
   for (const face of map.faces) face.texinfo = 0;
   const bytes = writeMap(false, map);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
-  });
+  }));
   const world = model_mod.modForName(name, true);
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();

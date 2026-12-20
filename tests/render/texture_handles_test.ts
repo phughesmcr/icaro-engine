@@ -5,6 +5,7 @@
 
 import { assertEquals, assertNotEquals } from "@std/assert";
 import * as THREE from "three";
+import { handPack } from "../support/hand_pack.ts";
 
 const handles = await import("../../src/render/texture_handles.ts");
 const { rTexture, rTextureAdd, rTextureDispose, rTextureFullbright } = handles;
@@ -347,11 +348,11 @@ function withBrushMap(
   map.faces[0].lightofs = 0;
   const bytes = writeMap(false, map);
   const name = "maps/__handle0_brush" + (brushSerial++) + ".bsp";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
     // deno-lint-ignore no-explicit-any
-  } as any);
+  }) as any);
   const mod = modForName(name, true)!;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();

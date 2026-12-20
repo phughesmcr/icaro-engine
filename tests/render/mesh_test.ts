@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -358,7 +359,7 @@ Deno.test("rDrawAliasModel draws the row's skin image over its skins once it has
   targa[16] = 32;
   targa.set([1, 2, 3, 255], 18);
   const file = { name: "skins/row.tga", filepos: 0, filelen: targa.length };
-  comAddPack({ files: [file], data: targa.buffer });
+  comAddPack(handPack({ files: [file], data: targa.buffer }));
   const row = aliasRow(buildEntity(), buildHeader(), 0, false);
   const coloured = new THREE.Texture();
   aliasTable.skin[row] = rTextureAdd(coloured);
@@ -616,10 +617,10 @@ function buildMdl(tris, frames, numtrisOverride, numverts = 3) {
 
 function loadMdl(bytes) {
   const name = "progs/__ironwail_fix_" + (pakSerial++) + ".mdl";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   return model_mod.modExtradata(model_mod.modForName(name, true));
 }
 

@@ -26,6 +26,7 @@ import {
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const { rSkyBox, rSkyGeometry, worldSky } = await import(
@@ -327,7 +328,7 @@ function addSkyBox(name, size, { skip = [], sizes = {} } = {}) {
     o += b.length;
   }
 
-  comAddPack({ files, data: data.buffer });
+  comAddPack(handPack({ files, data: data.buffer }));
 }
 
 function worldspawn(keys) {

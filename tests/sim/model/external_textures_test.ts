@@ -6,6 +6,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertJson } from "../../support/assert.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -79,7 +80,7 @@ function addFiles(entries) {
     files.push({ name: name, filepos: pos, filelen: body.length });
     pos += body.length;
   }
-  comAddPack({ files: files, data: data.buffer });
+  comAddPack(handPack({ files: files, data: data.buffer }));
 }
 
 // Adds a pack whose entries are read one at a time, as a lazily opened pak
@@ -97,7 +98,7 @@ function addLazyFiles(entries, hang = [], hangBody = []) {
     files.push({ name: name, filepos: pos, filelen: body.length, data: null });
     pos += body.length;
   }
-  comAddPack({
+  comAddPack(handPack({
     filename: "lazy.pak",
     files: files,
     data: null,
@@ -116,7 +117,7 @@ function addLazyFiles(entries, hang = [], hangBody = []) {
       },
       readSync: null,
     },
-  });
+  }));
   return reads;
 }
 

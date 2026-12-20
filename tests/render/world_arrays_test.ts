@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../src/render/lightmap.ts");
@@ -643,10 +644,10 @@ function litWorld() {
   map.faces[0].lightofs = 0;
   const name = "maps/__world_arrays_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   return model_mod.modForName(name, true);
 }
 

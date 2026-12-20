@@ -18,6 +18,7 @@ import {
   navNearestEdictNode,
   resolveNavEdicts,
 } from "../../src/server/nav_graph.ts";
+import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -225,7 +226,7 @@ Deno.test({
         filepos += bytes.length;
         return { name, filepos: filepos - bytes.length, filelen: bytes.length };
       });
-      comAddPack({ files: entries, data: data.buffer }, pathId);
+      comAddPack(handPack({ files: entries, data: data.buffer }), pathId);
     };
     // a two-node graph whose link waits on edict `i`, where it is now
     const navWaitingOn = (i) => {

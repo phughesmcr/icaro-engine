@@ -93,6 +93,7 @@ import {
 import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
+import { handPack } from "../../../tests/support/hand_pack.ts";
 await import("../../../tests/support/model_bind.ts");
 await import("../../../tests/support/server_calls.ts");
 
@@ -396,7 +397,7 @@ try {
   const both = new Uint8Array(progs.length + model.length);
   both.set(progs, 0);
   both.set(model, progs.length);
-  comAddPack({
+  comAddPack(handPack({
     files: [
       { name: "progs.dat", filepos: 0, filelen: progs.length },
       {
@@ -406,7 +407,7 @@ try {
       },
     ],
     data: both.buffer,
-  });
+  }));
   comAddPack(comLoadPackFile("base.pak", pakBytes.buffer.slice(0)));
   hostTiming.hostFrametime = 0.05;
 } finally {

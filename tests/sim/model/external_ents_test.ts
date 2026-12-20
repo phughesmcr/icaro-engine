@@ -3,6 +3,7 @@
 // synthetic.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { handPack } from "../../support/hand_pack.ts";
 import { assertEqual } from "../../support/assert.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { modForName, modInit } from "../../../src/sim/model/load.ts";
@@ -41,10 +42,10 @@ const MOD_DIR = 1001;
 
 function addFile(name, data, pathId = BASE_DIR) {
   comAddPack(
-    {
+    handPack({
       files: [{ name: name, filepos: 0, filelen: data.length, data: null }],
       data: new Uint8Array(data).buffer,
-    },
+    }),
     pathId,
   );
 }
@@ -288,7 +289,7 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
   });
   // as in a browser: no synchronous reads
   comAddPack(
-    {
+    handPack({
       files: files,
       data: null,
       filename: "lazy.pak",
@@ -297,7 +298,7 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
           Promise.resolve(data[files.find((f) => f.filepos === pos).index]),
         readSync: null,
       },
-    },
+    }),
     BASE_DIR,
   );
 

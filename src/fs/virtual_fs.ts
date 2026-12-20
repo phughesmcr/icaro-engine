@@ -295,8 +295,7 @@ function httpFailure(response: Response): string {
 /** Whether `pack`'s entries are read synchronously (Deno, a Worker). */
 function readsSync(pack: Pack): boolean {
   const reader = pack.reader;
-  return reader !== null && reader !== undefined &&
-    reader.readSync !== null && reader.readSync !== undefined;
+  return reader !== null && reader.readSync !== null;
 }
 
 // The map a file of maps/ goes with: maps/<name>@<crc>.ent too
@@ -325,8 +324,10 @@ function parseLooseListing(text: string): [string, number][] | null {
   } catch {
     return null;
   }
-  if (json === null || typeof json !== "object") return null;
-  const files = (json as { files?: unknown }).files;
+  if (json === null || typeof json !== "object" || !("files" in json)) {
+    return null;
+  }
+  const files = json.files;
   if (!Array.isArray(files)) return null;
   const out: [string, number][] = [];
   for (const row of files) {
@@ -426,40 +427,22 @@ export class PakFileSystem {
 
   /** Constructs a new isolated `PakFileSystem` instance with optional hooks. */
   constructor(options: PakFileSystemOptions = {}) {
-    this.#conPrintf = options.conPrintf !== undefined ?
-      options.conPrintf :
-      noopPrint;
-    this.#sysPrintf = options.sysPrintf !== undefined ?
-      options.sysPrintf :
-      noopPrint;
+    this.#conPrintf = options.conPrintf ?? noopPrint;
+    this.#sysPrintf = options.sysPrintf ?? noopPrint;
     this.#fatalErrorFn = options.fatalError;
     this.#fetchFn = options.fetchFn;
-    this.#takePrefetched = options.takePrefetched !== undefined ?
-      options.takePrefetched :
-      () => null;
-    this.#readBody = options.readBody !== undefined ?
-      options.readBody :
-      defaultReadBody;
-    this.#isBasePakUrl = options.isBasePakUrl !== undefined ?
-      options.isBasePakUrl :
-      () => false;
-    this.#isValidGameDir = options.isValidGameDir !== undefined ?
-      options.isValidGameDir :
-      (name: string) => COM_GAMEDIR_NAME.test(name);
+    this.#takePrefetched = options.takePrefetched ?? (() => null);
+    this.#readBody = options.readBody ?? defaultReadBody;
+    this.#isBasePakUrl = options.isBasePakUrl ?? (() => false);
+    this.#isValidGameDir = options.isValidGameDir ??
+      ((name: string) => COM_GAMEDIR_NAME.test(name));
     this.#getModifiedFn = options.getModified;
     this.#setModifiedFn = options.setModified;
-    this.#looseFileBasePaths = options.looseFileBasePaths !== undefined ?
-      options.looseFileBasePaths.slice() :
+    this.#looseFileBasePaths = options.looseFileBasePaths?.slice() ??
       ["static/"];
-    this.#lazyPakSize = options.lazyPakSize !== undefined ?
-      options.lazyPakSize :
-      COM_LAZY_PAK_SIZE;
-    this.#userPaks = options.userPaks !== undefined ?
-      options.userPaks :
-      new Map<string, Blob>();
-    this.#userFiles = options.userFiles !== undefined ?
-      options.userFiles :
-      new Map<string, Blob>();
+    this.#lazyPakSize = options.lazyPakSize ?? COM_LAZY_PAK_SIZE;
+    this.#userPaks = options.userPaks ?? new Map<string, Blob>();
+    this.#userFiles = options.userFiles ?? new Map<string, Blob>();
     this.#wildPaks = options.wildPaks ?? (() => true);
     this.#packOptions = {
       onModified: () => this.#setModified(true),
@@ -653,19 +636,14 @@ export class PakFileSystem {
 
   /** A pak entry's bytes, or `null` while a lazily opened pak's isn't fetched. */
   #readPackEntry(pack: Pack, file: Packfile): Uint8Array | null {
-    if (pack.data !== null && pack.data !== undefined) {
+    if (pack.data !== null) {
       return new Uint8Array(pack.data, file.filepos, file.filelen);
     }
-    if (file.data !== null && file.data !== undefined) return file.data;
+    if (file.data !== null) return file.data;
     // Deno and a browser's Worker read a lazily opened pak synchronously, and
     // keep the bytes until releaseOtherMaps
     const reader = pack.reader;
-    if (
-      reader !== null &&
-      reader !== undefined &&
-      reader.readSync !== null &&
-      reader.readSync !== undefined
-    ) {
+    if (reader !== null && reader.readSync !== null) {
       try {
         file.data = reader.readSync(file.filepos, file.filelen);
       } catch (e) {
@@ -673,7 +651,7 @@ export class PakFileSystem {
         this.#conPrintf(
           "Couldn't read %s from %s: %s\n",
           file.name,
-          pack.filename ?? "",
+          pack.filename,
           comErrorMessage(e),
         );
         return null;
@@ -796,7 +774,7 @@ export class PakFileSystem {
         this.#conPrintf(
           "Warning: %s is in %s but was not fetched\n",
           search,
-          pack.filename ?? "",
+          pack.filename,
         );
       }
 
@@ -890,16 +868,14 @@ export class PakFileSystem {
       if (file === undefined) continue;
 
       return async () => {
-        if (pack.data !== null && pack.data !== undefined) {
+        if (pack.data !== null) {
           return new Uint8Array(
             new Uint8Array(pack.data, file.filepos, file.filelen),
           );
         }
-        if (file.data !== null && file.data !== undefined) {
-          return new Uint8Array(file.data);
-        }
+        if (file.data !== null) return new Uint8Array(file.data);
         const reader = pack.reader;
-        if (reader === null || reader === undefined) {
+        if (reader === null) {
           throw new PakError("not_lazy", "not a lazily opened pak");
         }
         return new Uint8Array(await reader.read(file.filepos, file.filelen));
@@ -1010,7 +986,7 @@ export class PakFileSystem {
         }
       }
       if (pack === null) continue;
-      const packName = comSkipPath(pack.filename ?? "");
+      const packName = comSkipPath(pack.filename);
       for (const file of pack.files) {
         visit(file.name, file.filelen, dirName, packName);
       }
@@ -1039,7 +1015,7 @@ export class PakFileSystem {
     }
     return {
       gamedir: this.#gameDirNameOf(found.pathId),
-      pack: comSkipPath(found.pack.filename ?? ""),
+      pack: comSkipPath(found.pack.filename),
     };
   }
 
@@ -1055,7 +1031,7 @@ export class PakFileSystem {
         lines.push(search.path ?? "");
         continue;
       }
-      const label = search.path !== null ? search.path : (pack.filename ?? "");
+      const label = search.path !== null ? search.path : (pack.filename);
       lines.push(label + " (" + pack.files.length + " files)");
     }
     for (const basePath of this.#looseFileBasePaths) {
@@ -1092,7 +1068,7 @@ export class PakFileSystem {
     if (found !== null) {
       for (const entry of this.#searchpaths) {
         if (entry.pack === found.pack) {
-          return entry.path ?? found.pack.filename ?? "";
+          return entry.path ?? found.pack.filename;
         }
       }
     }
@@ -1349,9 +1325,7 @@ export class PakFileSystem {
     if (found === null || "gamedir" in found) return false;
     const { pack, file } = found;
     const reader = pack.reader;
-    return reader !== null && reader !== undefined &&
-      (reader.readSync === null || reader.readSync === undefined) &&
-      (file.data === null || file.data === undefined);
+    return reader !== null && reader.readSync === null && file.data === null;
   }
 
   /**
@@ -1372,7 +1346,7 @@ export class PakFileSystem {
       const data = this.#readPackEntry(pack, file);
       if (data !== null) return data.subarray(0, n);
       const reader = pack.reader;
-      if (reader === null || reader === undefined) return null;
+      if (reader === null) return null;
       // all of it, if that is all there is to read
       if (file.filelen <= n) {
         if (!await this.#ensureOneFile(filename)) return null;
@@ -1444,13 +1418,13 @@ export class PakFileSystem {
     if (this.#keepingModels !== null) return this.#keepingModels;
     const wanted: [PakReader, Packfile[]][] = [];
     for (const { pack } of this.#searchpaths) {
-      if (pack === null) continue;
+      if (pack === null || pack.reader === null) continue;
       const models = pack.files.filter((f) => f.onDemand && isPakModel(f.name));
       if (models.length === 0) continue;
       // before the reads: a level's releaseDecoded leaves them alone, and a
       // pak that can't be read is not tried again
       for (const file of models) file.onDemand = false;
-      wanted.push([pack.reader!, models]);
+      wanted.push([pack.reader, models]);
     }
     if (wanted.length === 0) return null;
     this.#keepingModels = this.#readKeptModels(wanted);
@@ -1507,7 +1481,7 @@ export class PakFileSystem {
         null;
     }
     const { pack, file } = found;
-    return pack.reader !== null && pack.reader !== undefined &&
+    return pack.reader !== null &&
         (file.onDemand || isPakEntryDeferred(file.name, file.filelen)) ?
       file :
       null;
@@ -1531,8 +1505,7 @@ export class PakFileSystem {
     };
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
-      const sync = pack.reader !== null && pack.reader !== undefined &&
-        pack.reader.readSync !== null && pack.reader.readSync !== undefined;
+      const sync = readsSync(pack);
       for (const file of pack.files) {
         if (sync) file.data = null;
         else release(file.name, file);
@@ -1766,7 +1739,7 @@ export class PakFileSystem {
         let pending = this.#pendingFetches.get(file);
         if (pending === undefined) {
           const reader = pack.reader;
-          if (reader === null || reader === undefined) {
+          if (reader === null) {
             throw new PakError("not_lazy", "not a lazily opened pak");
           }
           pending = reader.read(file.filepos, file.filelen);
@@ -1784,7 +1757,7 @@ export class PakFileSystem {
         this.#conPrintf(
           "Failed to fetch %s from %s: %s\n",
           file.name,
-          pack.filename ?? "",
+          pack.filename,
           comErrorMessage(e),
         );
         return false;
@@ -2083,9 +2056,7 @@ export class PakFileSystem {
     if ("gamedir" in found) {
       return (entry as LooseEntry).blob !== null && canReadBlobSync();
     }
-    const readSync = found.pack.reader?.readSync;
-    return (entry as Packfile).onDemand === true ||
-      (readSync !== null && readSync !== undefined);
+    return (entry as Packfile).onDemand === true || readsSync(found.pack);
   }
 
   /**

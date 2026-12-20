@@ -2,6 +2,7 @@
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
+import { handPack } from "../support/hand_pack.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
@@ -132,10 +133,10 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
   const load = (width, height) => {
     const bytes = buildBspWithTexture(width, height);
     const name = "maps/__odd_texture_" + width + "x" + height + ".bsp";
-    comAddPack({
+    comAddPack(handPack({
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
-    });
+    }));
     printed.length = 0;
     const mod = model_mod.modForName(name, true);
     return { mod: mod, text: printed.join("") };

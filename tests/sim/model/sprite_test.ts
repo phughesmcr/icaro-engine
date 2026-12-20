@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -109,10 +110,10 @@ let serial = 0;
 
 function loadSprViaPack(bytes) {
   const name = "progs/__spr_" + (serial++) + ".spr";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const mod = model_mod.modForName(name, true);
   return { mod, sprite: model_mod.modExtradata(mod) };
 }

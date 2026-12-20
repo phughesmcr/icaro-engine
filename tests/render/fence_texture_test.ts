@@ -6,6 +6,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import { handPack } from "../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -128,10 +129,10 @@ let serial = 0;
 function loadTextures(textures) {
   const bytes = texturesBsp(textures);
   const name = "maps/__fence_" + (serial++) + ".bsp";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   const mod = model_mod.modForName(name, true);
   const byName = new Map();
   for (let i = 0; i < mod.numtextures; i++) {
