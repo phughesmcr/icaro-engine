@@ -2400,7 +2400,7 @@ export class PakFileSystem {
     listing: [string, number][] | null,
   ): string[] {
     const names = new Set<string>();
-    for (const name of this.#bytes.list(dir === "" ? "." : dir, "file")) {
+    for (const name of this.#bytes.list(dir === "" ? "." : dir, "notdir")) {
       names.add(name);
     }
     for (const [name] of listing ?? []) {

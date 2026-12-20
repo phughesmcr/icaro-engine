@@ -66,6 +66,7 @@ Deno.test("ByteSource: lists, stats and reads the disk", async () => {
     await Deno.writeTextFile(dir + "/a.cfg", "x");
     const disk = source(() => Promise.reject(new Error("no request")));
     assertEquals(disk.list(dir, "file"), ["a.cfg"]);
+    assertEquals(disk.list(dir, "notdir"), ["a.cfg"]);
     assertEquals(disk.list(dir, "dir"), ["sub"]);
     assertEquals(disk.list(dir + "/none", "file"), []);
     assertEquals(disk.stat(dir + "/a.cfg")?.isFile, true);
@@ -77,6 +78,12 @@ Deno.test("ByteSource: lists, stats and reads the disk", async () => {
     assertEquals(await disk.read(dir + "/a.cfg"), bytes("x"));
     assertEquals(await disk.read(dir + "/none"), null);
     assertEquals(await disk.readText(dir + "/a.cfg"), "x");
+    // as Deno.readTextFile leaves it, a byte order mark stays
+    await Deno.writeFile(
+      dir + "/bom.lst",
+      new Uint8Array([0xef, 0xbb, 0xbf, 0x61]),
+    );
+    assertEquals(await disk.readText(dir + "/bom.lst"), "\ufeffa");
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

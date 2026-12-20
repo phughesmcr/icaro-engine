@@ -84,17 +84,21 @@ export class ByteSource {
   }
 
   /**
-   * The names of the files (`"file"`) or folders (`"dir"`) at the top of the
-   * disk folder `path`; none when it isn't there, or isn't a disk path.
+   * The names at the top of the disk folder `path` that are regular files
+   * (`"file"`), anything but a folder (`"notdir"`) or folders (`"dir"`); none
+   * when it isn't there, or isn't a disk path.
    */
-  list(path: string, kind: "file" | "dir"): string[] {
+  list(path: string, kind: "file" | "notdir" | "dir"): string[] {
     if (!this.isDisk(path)) return [];
     const names: string[] = [];
     try {
       for (const entry of Deno.readDirSync(path)) {
-        if (kind === "file" ? !entry.isDirectory : entry.isDirectory) {
-          names.push(entry.name);
-        }
+        const wanted = kind === "file" ?
+          entry.isFile :
+          kind === "dir" ?
+          entry.isDirectory :
+          !entry.isDirectory;
+        if (wanted) names.push(entry.name);
       }
     } catch {
       // no such directory
@@ -148,9 +152,20 @@ export class ByteSource {
     }
   }
 
-  /** A file's text (UTF-8), or `null` when it can't be read: see `read`. */
+  /**
+   * A file's text (UTF-8), or `null` when it can't be had: the player's
+   * stored copy (which rejects if unreadable), the disk's (a leading byte
+   * order mark stays, as `Deno.readTextFile` leaves it) or the web server's.
+   */
   async readText(url: string): Promise<string | null> {
-    const data = await this.read(url);
-    return data === null ? null : new TextDecoder().decode(data);
+    const stored = this.#stored(url.toLowerCase());
+    if (stored !== undefined) return await stored.text();
+    try {
+      if (this.isDisk(url)) return await Deno.readTextFile(url);
+      const response = await this.#fetch(url);
+      return response.ok ? await response.text() : null;
+    } catch {
+      return null;
+    }
   }
 }
