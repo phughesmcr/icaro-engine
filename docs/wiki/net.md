@@ -107,7 +107,8 @@ Today a profile is its temp entities and `svc_clientdata`: the client's half is
 engine's table), the server's is `GameModule.writeClientdata`
 (`src/game-api/game_module.ts`). A second game with its own wire would also need
 its own stats, escape ids from 0x8000, and entity fields in the free `PE_*` and
-`PF_*` bits 21 to 23, which are a new revision.
+`PF_*` bits 21 to 23, which are a new revision. It might later also need its own movement rules for
+prediction (`src/sim/pmove/pmove.ts`, movevars).
 
 ### Versioning rules
 

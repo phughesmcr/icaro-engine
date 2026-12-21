@@ -353,6 +353,9 @@ day, the certificate expires and the player gets back in.
 
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
   the client acknowledged, as entities already are.
+- Planned: an entity's `colormod` on the wire, with the renderer drawing it
+  ([renderer](renderer.md)). It needs free `PE_*` and `PF_*` bits and a new
+  revision ([net](net.md#versioning-rules)).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
