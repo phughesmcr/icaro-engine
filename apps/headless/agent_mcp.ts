@@ -74,7 +74,9 @@
 // Determinism and fair play: the seeded start, the state hash and the
 // fair-play check are mcp/session_child.ts's, so they hold in every session:
 // truth is off unless a call asks for it, and with the map tier it needs a
-// local server. This server adds "tic=N hash=H" to each result.
+// local server, and benchmark's rules (impulses on the game's list, no load)
+// hold too. This server adds "tic=N hash=H" to each result, after a
+// benchmark's record lines (session_record_line).
 //
 // A child that ends (a crash, or a call with no reply in sessions.ts's
 // timeout, after which it is killed) fails that call and every later one with
@@ -120,6 +122,7 @@ import {
 // Its engine loads only in a child (session_child_open)
 import {
   SESSION_PROTOCOL,
+  session_record_line,
   type SessionOp,
   type SessionResult,
 } from "./mcp/session_child.ts";
@@ -247,9 +250,10 @@ ${STATUS}
 - entity lines "#id kind distance yawN [pitchN]", for what is in your line of sight: step with {yaw: N} to face one;
 ${EVENTS}
 ${FOOTER}
-${STEP_HELP}
+- before it, "record tic=N impulse=I" for each impulse sent, and "record tic=N load="name" refused" for each load tried, since the last result; a refused one ends with "refused".
+${STEP_HELP} An impulse off the game's list is refused (Quake's is 1-8, 10 and 12: no cheats such as 9 or 255).
 Walk into buttons and doors to use them; shoot some buttons.
-key and menu drive the menus. The console isn't part of the benchmark: key refuses its keys, and menu its row.`;
+key and menu drive the menus. The console isn't part of the benchmark: key refuses its keys, and menu its row. Saving is, but loading a save isn't, and dying restarts the level.`;
 
 const BUTTONS_DESC =
   'Buttons held for the step, comma separated: forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. Left out, the ones a hold left down stay held; "" releases them';
@@ -785,7 +789,12 @@ function tool(sessions: AgentMcpSessions, op: SessionOp) {
   return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
     sessions.call(session as string, async (s) => {
       const r = await s.request(op, args) as SessionResult;
-      return r.text + "\ntic=" + r.tic +
+      // benchmark's record, a line each, before the footer's last line
+      let record = "";
+      for (const entry of r.record ?? []) {
+        record += "\n" + session_record_line(entry);
+      }
+      return r.text + record + "\ntic=" + r.tic +
         (r.hash !== "" ? " hash=" + r.hash : "");
     }, ctx.mcpReq.signal);
 }

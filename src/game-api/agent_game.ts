@@ -66,7 +66,32 @@ export interface AgentGame {
   /** The "key:" event's text, or "" when this gain includes no key. */
   keysGained(gained: number): string;
   weaponLimit(): AgentWeaponLimit;
+  /**
+   * The impulses a fair player sends (the benchmark profile refuses the rest,
+   * mcp/session_child.ts): weapon selection, not QuakeC's cheats. Read when an
+   * impulse is checked, as the content mounted can add some. A game with no
+   * other list returns QUAKE_FAIR_IMPULSES.
+   */
+  fairImpulses(): readonly number[];
 }
+
+/**
+ * Quake's fair impulses: 1-8 select a weapon, 10 the next and 12 the previous.
+ * Not id's cheats (weapons.qc ImpulseCommands), which work in single player:
+ * 9 every weapon, ammo and key, 11 the runes, 255 the quad.
+ */
+export const QUAKE_FAIR_IMPULSES: readonly number[] = Object.freeze([
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  10,
+  12,
+]);
 
 export const NO_KINDS: ReadonlySet<string> = new Set();
 
@@ -87,4 +112,5 @@ export const NO_AGENT_GAME: AgentGame = {
   combat: () => null,
   keysGained: () => "",
   weaponLimit: () => "none",
+  fairImpulses: () => QUAKE_FAIR_IMPULSES,
 };

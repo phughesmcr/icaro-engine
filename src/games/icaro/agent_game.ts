@@ -7,6 +7,8 @@
 import type { AgentGame, AgentText } from "../../game-api/agent_game.ts";
 import { NO_KINDS } from "../../game-api/agent_game.ts";
 
+const NO_IMPULSES: readonly number[] = Object.freeze([]);
+
 const TEXT: AgentText = {
   title: "",
   impulse: "This game has no weapons to select. In the portal game " +
@@ -26,4 +28,7 @@ export const icaroAgent: AgentGame = {
   combat: () => null,
   keysGained: () => "",
   weaponLimit: () => "none",
+  // Neither game's QuakeC reads the player's impulse (content/base/qc and
+  // content/portal/qc; portal.qc's .impulse is a portal's size)
+  fairImpulses: () => NO_IMPULSES,
 };

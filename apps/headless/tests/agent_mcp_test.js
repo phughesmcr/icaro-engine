@@ -310,6 +310,27 @@ Deno.test("agent_mcp: the benchmark profile lists only its tools, with no truth 
   }
 });
 
+Deno.test("agent_mcp: a benchmark result has its record's lines before the footer", async () => {
+  const s = await mcp_session({ profile: "benchmark" });
+  try {
+    const started = footer(await s.call("start", { seed: 1 }));
+    const cheat = await s.raw("step", { impulse: 9 });
+    assert(
+      cheat.isError === true &&
+        /impulse 9 is not in the benchmark profile/.test(cheat.content[0].text),
+      "impulse 9: " + JSON.stringify(cheat),
+    );
+    const text = await s.call("step", { impulse: 2, tics: 4 });
+    const t = started.tic;
+    const lines = "\nrecord tic=" + t + " impulse=9 refused\nrecord tic=" +
+      (t + 1) + " impulse=2\ntic=" + (t + 4) + " hash=";
+    assert(text.includes(lines), "record: " + text);
+    footer(text);
+  } finally {
+    await s.close();
+  }
+});
+
 Deno.test("agent_mcp: the grant check names each grant the profile doesn't have, or has and shouldn't", () => {
   const grants = (extra) => (d) => {
     const flag = d.name + ("variable" in d ? "=" + d.variable : "") +

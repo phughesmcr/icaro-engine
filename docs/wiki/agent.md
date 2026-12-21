@@ -66,6 +66,22 @@ weapon, ammo, keys, kills, secrets, position, yaw, pitch, ground, water), the
 menu or console focus, the events (level, damage, death, kills, secrets, keys,
 intermission, console and centre prints) and the tic and state hash.
 
+A benchmark sends only the impulses a fair player sends, the game's
+`AgentGame.fairImpulses`: in Quake 1-8 (weapons), 10 and 12 (next and previous
+weapon), with the Laser Cannon's 225 and Mjolnir's 226 in the mission packs that
+have them, and none in Icaro's games. id's QuakeC cheats (9: every weapon, ammo
+and key; 11: the runes; 255: the quad) work in single player, and coop, which
+turns some off, would change the game. No save loads, though saving stays. The child
+wraps the `impulse` and `load` commands, which every route ends in, and
+refuses first the routes it knows, with an error: `step`'s impulse, a key bound
+to an impulse off the list or to `load`, and a Load menu slot by `menu` or
+enter. One that only the commands catch, such as an alias, is dropped without
+an error. `sv_autoload` stays 0, so dying restarts the level instead of loading
+the last save. Each result has a record, a `record tic=N impulse=I` or
+`record tic=N load="name" refused` line before the footer for every impulse
+sent and load tried since the last result, so a refused call's come with the
+next one. A tic is counted from the start of the game it was sent in.
+
 A long call can be cancelled (`notifications/cancelled`). A queued one is
 dropped. A running `step`, `goto` or `attack` stops at its next tic and the
 session runs on from there, so that run no longer replays. A call that hasn't
@@ -121,7 +137,7 @@ level or connection.
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play` and `benchmark` profiles, picked by the task; no `screenshot` headless |
-| A fair-play profile for benchmarks | partial | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth` or map tier, enforced in the child. A QuakeC cheat sent as `step`'s impulse is not refused: on LibreQuake `impulse 9` gives every weapon, ammo and both keys, and `impulse 255` the quad. Nor is a save loaded from the menu. Scores compare only within one profile |
+| A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
