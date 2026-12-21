@@ -417,12 +417,13 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
 
 // THE IMPORT GRAPH
 
-// What may never reach a dev tool: the page, the room server, and the MCP
-// server a playing agent talks to
+// What may never reach a dev tool: the page, the room server, the MCP
+// server a playing agent talks to, and its play session child
 const ROOTS = [
   "apps/web/src/main.ts",
   "apps/room-server/game_server.ts",
   "apps/headless/agent_mcp.ts",
+  "apps/headless/mcp/session_child.ts",
 ];
 
 // Dev files the roots reach, and files outside apps/headless/dev/ that name it in a
