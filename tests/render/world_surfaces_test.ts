@@ -1192,7 +1192,10 @@ Deno.test("a liquid's WorldBatch draws its shown triangle lists as given", () =>
     const g = new THREE.BufferGeometry();
     g.setAttribute(
       "position",
-      new THREE.BufferAttribute(new Float32Array([0, 0, z, 1, 0, z, 0, 1, z]), 3),
+      new THREE.BufferAttribute(
+        new Float32Array([0, 0, z, 1, 0, z, 0, 1, z]),
+        3,
+      ),
     );
     return g;
   };
