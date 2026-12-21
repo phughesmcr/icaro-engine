@@ -79,6 +79,8 @@ let keySkin = new Int32Array(0);
 let keyPose1 = new Int32Array(0);
 let keyPose2 = new Int32Array(0);
 let order = new Int32Array(0);
+// order's first n rows, made once for each n
+let orderViews: (Int32Array | undefined)[] = [];
 
 // Reusable (no allocations in the draw)
 const _position = new THREE.Vector3();
@@ -137,6 +139,7 @@ function grow(rows: number): void {
   keyPose1 = new Int32Array(rows);
   keyPose2 = new Int32Array(rows);
   order = new Int32Array(rows);
+  orderViews = [];
 }
 
 function newBuffer(capacity: number): {
@@ -333,7 +336,12 @@ export function aliasBatchDraw(
     order[n++] = row;
   }
   if (n < 2) return;
-  order.subarray(0, n).sort(compareRows);
+  let rows = orderViews[n];
+  if (rows === undefined) {
+    rows = order.subarray(0, n);
+    orderViews[n] = rows;
+  }
+  rows.sort(compareRows);
 
   for (let start = 0; start < n;) {
     let end = start + 1;
