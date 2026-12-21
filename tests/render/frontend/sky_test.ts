@@ -956,6 +956,18 @@ Deno.test("a map change and skywind_load read the wind file again", async () => 
   });
 });
 
+Deno.test("skywind reads a number that isn't finite as 0", async () => {
+  await withWind(async () => {
+    await skyLoadSkyBox("__wind_n/s_");
+    command("skywind Infinity -Infinity 1e999 nan");
+    assertEqual(windValues(), "0 0 0 0", "set");
+    command("skywind 1 90 10 0");
+    command("skywind_rotate Infinity 1e999");
+    command("skywind_lookdir Infinity Infinity");
+    assertEqual(windValues(), "0 180 0 -0", "rotated and turned");
+  });
+});
+
 Deno.test("skySetupFrame: the direction and a phase over half a period, still with no wind", async () => {
   await withWind(async () => {
     const out = new Float32Array(4).fill(9);

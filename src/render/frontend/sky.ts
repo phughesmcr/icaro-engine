@@ -171,9 +171,14 @@ function skyWindFilename(name: string): string {
   return "gfx/env/" + name + "wind.cfg";
 }
 
-/** C's atof for what "%g" writes, exponents included */
+/**
+ * C's atof for what "%g" writes, exponents included. Hardening, not in C:
+ * infinity reads as 0, as it would make the wind's uniforms NaN and the sky
+ * black.
+ */
 function skyAtof(str: string): number {
-  return Number.parseFloat(str) || 0;
+  const v = Number.parseFloat(str);
+  return Number.isFinite(v) ? v : 0;
 }
 
 function skyClamp(dist: number): number {
