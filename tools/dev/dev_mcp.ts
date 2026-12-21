@@ -40,8 +40,9 @@ const INSTRUCTIONS =
   "Writes (edicts set, view set and freeze) need a loaded map. See tools/dev/README.md.";
 
 /**
- * The functions of each apps/headless/dev/ module, for dev's description:
- * tools/tests/dev_mcp_test.js checks them against the modules' exports.
+ * The functions of each apps/headless/dev/ module: dev's description, and
+ * the only ones dev calls (DEV_CALLS). tools/tests/dev_mcp_test.js checks
+ * them against the modules' exports.
  */
 export const DEV_READS: Record<string, string[]> = {
   cvars: ["get(name)", "find(pattern)"],
@@ -63,6 +64,45 @@ export const DEV_WRITES: Record<string, string[]> = {
 const dev_list = (table: Record<string, string[]>) =>
   Object.entries(table).map(([module, fns]) => module + " " + fns.join(", "))
     .join("; ");
+
+// "get(num, fields?)" -> "get"
+const dev_fn = (signature: string) =>
+  signature.slice(0, signature.indexOf("("));
+
+/** Module -> the function names dev may call, from both tables */
+export const DEV_CALLS: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const calls = new Map<string, Set<string>>();
+  for (const table of [DEV_READS, DEV_WRITES]) {
+    for (const [module, fns] of Object.entries(table)) {
+      const names = calls.get(module) ?? new Set<string>();
+      for (const fn of fns) names.add(dev_fn(fn));
+      calls.set(module, names);
+    }
+  }
+  return calls;
+})();
+
+/**
+ * Refuses a module or function the description doesn't list. The error names
+ * only what the caller sent and the valid names: dev would otherwise import
+ * any file of apps/headless/dev/ and call any of its exports, and a missing
+ * one's error carries the file's absolute path.
+ */
+function dev_check(module: string, fn: string): void {
+  const fns = DEV_CALLS.get(module);
+  if (fns === undefined) {
+    throw new Error(
+      "dev: no module " + JSON.stringify(module) + " (modules: " +
+        [...DEV_CALLS.keys()].join(", ") + ")",
+    );
+  }
+  if (fns.has(fn) === false) {
+    throw new Error(
+      "dev: " + module + " has no function " + JSON.stringify(fn) +
+        " (functions: " + [...fns].join(", ") + ")",
+    );
+  }
+}
 
 // SESSIONS
 
@@ -281,17 +321,15 @@ export function dev_mcp_server(): McpServer {
 
   const DEV_ARGS = z.strictObject({
     session: SESSION,
-    module: z.string().regex(/^[a-z0-9_]+$/).describe(
-      [...new Set([...Object.keys(DEV_READS), ...Object.keys(DEV_WRITES)])]
-        .join(", "),
-    ),
-    fn: z.string().describe("An exported function of the module"),
+    module: z.string().describe([...DEV_CALLS.keys()].join(", ")),
+    fn: z.string().describe("One of the module's functions that dev lists"),
     args: z.array(z.unknown()).optional().describe("Its arguments, as JSON"),
   });
   server.registerTool(
     "dev",
     {
-      description: "Calls a developer module in the engine. " +
+      description:
+        "Calls a developer module in the engine, only these functions. " +
         "Reads: " + dev_list(DEV_READS) + ". " +
         "Writes: " + dev_list(DEV_WRITES) + ". " +
         "edicts set returns the fields it wrote, read back, with the " +
@@ -301,9 +339,10 @@ export function dev_mcp_server(): McpServer {
       inputSchema: DEV_ARGS,
       annotations: { openWorldHint: false },
     },
-    tool(({ session, module, fn, args = [] }: z.infer<typeof DEV_ARGS>) =>
-      session_of(session).dev(module, fn, ...args)
-    ),
+    tool(({ session, module, fn, args = [] }: z.infer<typeof DEV_ARGS>) => {
+      dev_check(module, fn);
+      return session_of(session).dev(module, fn, ...args);
+    }),
   );
 
   server.registerTool(
