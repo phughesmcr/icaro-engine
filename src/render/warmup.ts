@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Web-only (no C source): compile the level's GPU pipelines behind the loading
-// plaque using Three.js r187 WebGPURenderer.compileAsync().
+// plaque using Three.js r188 WebGPURenderer.compileAsync().
 //
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
 // recompilation), each material compiles once per level. rWarmupStart compiles
@@ -53,9 +53,10 @@ let _extrasScene: FogScene | null = null;
 let _camera: THREE.PerspectiveCamera | null = null;
 let _test: WarmupTestHooks | null = null;
 
-// The newest run until it settles. Overlapping compileAsync calls throw in
-// three 0.187.0 (mrdoob/three.js#35315), so the next run on the same renderer
-// waits for `done`, which does not reject.
+// The newest run until it settles. Overlapping compileAsync calls threw in
+// three 0.187.0 (mrdoob/three.js#35315, fixed in r188 by #35359); the next run
+// on the same renderer still waits for `done`, which does not reject, so one
+// warm-up compiles at a time.
 let _inFlight: { renderer: RendererLike; done: Promise<void> } | null = null;
 
 let _generation = 0;

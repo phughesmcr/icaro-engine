@@ -995,7 +995,7 @@ export function rSetupFog(scene: FogScene | null, view: ViewRecord): void {
 
   // The scene keeps its fog node with density 0 while the fog is off. A fog
   // node coming or going changes every render object's cache key, so three
-  // rebuilds them, a shader compile each, and three r187 can do that in the
+  // rebuilds them, a shader compile each, and three (seen on r187) can do that in the
   // middle of a render: it frees a shared uniform buffer that draws already
   // queued still use (WebGPU "used in submit while destroyed").
   if (_threeFog === null) {

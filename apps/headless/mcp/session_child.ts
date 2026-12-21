@@ -9,7 +9,7 @@
 //
 //   deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/mcp/session_child.ts
 //
-// The protocol is tools/dev/session.ts's, which the dev backends speak:
+// The protocol is apps/headless/mcp/sessions.ts's, which the dev backends speak:
 //
 //   parent: {"id": 1, "op": "open", "args": [content]}
 //   child:  {"id": 1, "ok": true, "result": {"protocol": 1}}

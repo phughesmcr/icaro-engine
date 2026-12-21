@@ -19,7 +19,7 @@ Deno.test("three/webgpu's BatchedMesh has the private members the adapter uses",
   if (problem !== null) {
     throw new Error(
       `three.js r${THREE_WEBGPU.REVISION} BatchedMesh no longer matches ` +
-        `src/render/batched_mesh.ts (written against r187): ${problem}`,
+        `src/render/batched_mesh.ts (written against r188): ${problem}`,
     );
   }
 });
@@ -88,8 +88,8 @@ Deno.test("a built batch lets go of its update ranges", () => {
 });
 
 Deno.test("a batch that sorts hands three.js's update the indirect texture passed in", async () => {
-  // r188 passes a nested render's own texture, which the pinned stock update
-  // ignores, so a stand-in records it. A second instance of the adapter
+  // r188 passes a nested render's own texture; a stand-in for the stock
+  // update records what it is handed. A second instance of the adapter
   // captures the stand-in as the stock update at import
   const proto = THREE.BatchedMesh.prototype;
   const stock = proto._updateDrawParameters;

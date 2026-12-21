@@ -1,5 +1,5 @@
 /**
- * The browser backend's child (session.ts): the game in a Playwright Chromium
+ * The browser backend's child (apps/headless/mcp/sessions.ts): the game in a Playwright Chromium
  * with a fresh profile, served by a Vite dev server on 127.0.0.1, in lockstep,
  * answering the session protocol on its pipes. Engine modules are imported
  * from that server (/src/...), which gives the running game's own instances.
@@ -78,7 +78,7 @@ export function Dev_ContentOptions(base = "librequake", game, who = "open") {
 }
 
 /**
- * session.ts DevOpenOptions checked for the browser: { base, game, renderer,
+ * sessions.ts DevOpenOptions checked for the browser: { base, game, renderer,
  * size, ref, checkout }, null where not asked for.
  */
 export function Dev_BrowserOptions(options) {
