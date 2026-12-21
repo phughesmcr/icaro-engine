@@ -82,9 +82,10 @@ lost packet.
 ### 2. Both sides keep what each snapshot held
 
 - **Server.** `client.frames[seq & PE_UPDATE_MASK]` gains each sent player's
-  state, as wire values in a preallocated `Int32Array`: 16 slots × 28 fields,
-  plus a presence mask. It also gains the client data, as the profile's
-  `Int32Array`. What is stored is what was written. A player the overflow check
+  state, as wire values in a preallocated buffer: 16 slots × 28 fields of 4
+  bytes, read through an `Int32Array` and, for the origin floats, a
+  `Float32Array` over the same memory, plus a presence mask. It also gains the
+  client data, as the profile's `Int32Array`. What is stored is what was written. A player the overflow check
   left out is absent from the frame, as an entity the entity rewind drops is.
 - **Client.** The same record joins the entity frame (`clGetEntityFrame(seq)`),
   holding the decoded wire values. A delta is decoded against the stored base,
@@ -100,8 +101,10 @@ Sixteen clients use about 1.9 MB. The client keeps one copy.
 ### 3. Present, unchanged and gone
 
 - A player with no `svc_playerinfo` in a snapshot is not in it: out of the PVS,
-  hidden by a customiser, or left out by overflow. That is what happens today, so
-  no remove bit is needed.
+  hidden by a customiser, or left out by overflow. The client already treats
+  such a player as gone (`clSetUpPlayerPrediction` in
+  `src/client/predict/prediction.ts` drops a player whose `serverSequence`
+  isn't this snapshot's), so no remove bit is needed.
 - A player that is present and unchanged costs the 4-byte header with no data
   bits.
 - Player `j`'s base is their state in the base snapshot if they were in it.
@@ -129,8 +132,8 @@ Two kinds of bit:
 | --- | --- | --- | --- | --- |
 | 0 to 2 | `PF_ORIGIN1` to `3` | Δ | float each | 0 |
 | 3 | `PF_FRAME` | Δ | short | 0 |
-| 4 | `PF_COMMAND` | Δ | usercmd, `CM_*` against the base's command | `nullcmd` |
-| 5 | `PF_MSEC` | V | byte | 0 |
+| 4 | `PF_COMMAND` | Δ | usercmd, `CM_*` against the base's command (other players only) | `nullcmd` |
+| 5 | `PF_MSEC` | V | byte (other players only) | 0 |
 | 6 to 8 | `PF_VELOCITY1` to `3` | Δ | short each | 0 |
 | 9 | `PF_WEAPONFRAME` | Δ | short (the receiver only) | 0 |
 | 10 | `PF_DEAD` | V | none | |
@@ -250,12 +253,19 @@ second extension byte.
   The recorder depends on two things in the 1015 stream: the svc numbers 15 and
   96 (`recEndCmd`'s switch) and the slot as the byte after 96. This design
   keeps both. A 1015 recording from an older revision is already refused.
+- **Recording mid-game.** QSS and FTE ask the server for a full snapshot when
+  `record` starts (an acknowledgement of -1), because they save the stream they
+  get. Icaro's recorder writes from parsed state, so it needs no full snapshot.
+  This is a deviation from both.
 
 ## Expected saving
 
 Bytes per snapshot, from the layouts above (arithmetic, not a measurement). The
 base is a few snapshots old: at 100 ms round trip, 2 at 20 Hz and 7 at 72 Hz. A
 running player's animation frame has changed by then, so a running frame costs 2.
+Another player's msec is taken as 0, as it is while their moves are timed to the
+tick (`client.move.age`, a smoothed lead that is rarely exactly 0). A player
+whose msec is sent costs 1 byte more.
 
 | Message | Idle | Running | Running and firing |
 | --- | --- | --- | --- |
@@ -286,8 +296,8 @@ the 1,200-byte datagram cap, so fewer packet entities are deferred.
 
 - **QuakeSpasm (666/999).** Not a delta. `SV_WriteClientdataToMessage`
   (`Quake/sv_main.c`) writes every field that isn't 0 or its default in every
-  datagram, with `SU_*2` high bytes for counts over 255. Bit 8 (`SU_AIMENT`) is
-  never sent.
+  datagram, with `SU_*2` high bytes for counts over 255. Bit 8 is never sent
+  (`SU_UNUSED8`, "AVAILABLE BIT", in `Quake/protocol.h`).
 - **QuakeWorld and FTEQW's classic `svc_playerinfo`.** Not a delta. FTE's
   `SV_WritePlayerToClient` (`engine/server/sv_ents.c`) sets `PF_*` for
   non-default values. `PF_EXTRA_PFS` adds a byte of flags, and the usercmd is a
