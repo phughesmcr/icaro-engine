@@ -67,7 +67,8 @@
 // Console output goes to console.log (sysPrintf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
 //
-// The process holds one host: hostInit can't run twice.
+// The process holds one host: hostInit can't run twice. So `quit` here ends
+// the game instead of shutting the host down (see headlessQuit).
 
 import {
   comGameDirArgs,
@@ -93,7 +94,9 @@ import type { SWMount } from "../../src/host/server_worker_protocol.ts";
 import { hostFrame } from "../../src/host/frame.ts";
 import { hostInit } from "../../src/host/startup.ts";
 import type { GameChoice } from "../../src/game-api/game_module.ts";
-import { cbufAddText } from "../../src/console/cmd.ts";
+import { cbufAddText, cbufInsertText } from "../../src/console/cmd.ts";
+import { hostCmdDeps } from "../../src/host/commands/deps.ts";
+import { localServerDropSpawn } from "../../src/host/local_server.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
@@ -126,6 +129,19 @@ let headlessWorker: ServerWorker | null = null;
  */
 export function headlessServerWorker(): ServerWorker | null {
   return headlessWorker;
+}
+
+/**
+ * The quit command's shutdown here. C's Host_Quit_f shuts the engine down, and
+ * after that this process's host would never run again: hostInit can't run
+ * twice, and the server Worker, no longer answered, stops as hung. A
+ * deliberate deviation, as the quit menu's (src/ui/menu/quit.ts mQuitYes):
+ * end the game (drop a server still starting, then disconnect) and keep the
+ * host, so the next map or start begins a new one.
+ */
+function headlessQuit(): void {
+  localServerDropSpawn();
+  cbufInsertText("disconnect\n");
 }
 
 /** headlessSearchPaths' options, and headlessInit's (see headlessInit). */
@@ -478,6 +494,7 @@ export async function headlessInit(
     game,
     clhost,
   );
+  hostCmdDeps.hostShutdown = headlessQuit;
   if (headlessWorker !== null) {
     headlessWorker.afterHostInit();
     // a page doesn't wait, but the callers here count frames

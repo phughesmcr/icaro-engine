@@ -165,6 +165,11 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
         .readOnlyHint === true,
       "observe is read-only",
     );
+    assert(
+      list.result.tools.find((t) => t.name === "cmd").annotations
+        .destructiveHint === true,
+      "cmd's quit and map end the game",
+    );
 
     c.notify("notifications/initialized");
     const ping = await c.request("ping", {});
@@ -351,6 +356,63 @@ Deno.test({
     const after = await call("observe", { ents: 0 });
     assert(after.startsWith(GD_MAPS.level + " "), "the game ended: " + after);
     assert(footer(after).tic === before.tic, "tics ran");
+  },
+});
+
+// quit used to shut the host down: the Worker, no longer answered, stopped
+// after 60 s, and every later call failed. Each route to it ends the game,
+// and start begins a new one that the Worker still serves.
+Deno.test({
+  name: "agent_mcp: quitting ends the game and start begins a new one",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const { keyState } = await import(
+      "../../../src/console/keys/key_state.ts"
+    );
+    const { key_game } = await import("../../../src/platform/key_codes.ts");
+    const routes = {
+      cmd: async () => {
+        await call("cmd", { text: "quit" });
+      },
+      // The menu's disconnect, toggleconsole and the typed line all run on
+      // the next frame
+      menu: async () => {
+        await call("key", { name: "escape" });
+        await call("menu", { label: "Quit" });
+        await call("key", { name: "y" });
+        await call("step", { tics: 1 });
+      },
+      console: async () => {
+        await call("key", { name: "`" });
+        await call("step", { tics: 1 });
+        for (const c of "quit") await call("key", { name: c });
+        await call("key", { name: "enter" });
+        await call("step", { tics: 1 });
+      },
+    };
+    try {
+      for (const [route, quit] of Object.entries(routes)) {
+        await call("start", { map: GD_MAPS.level, skill: 1 });
+        const t0 = performance.now();
+        await quit();
+        const ms = performance.now() - t0;
+        assert(ms < 2000, route + ": took " + Math.round(ms) + " ms");
+        keyState.keyDest = key_game;
+
+        const r = await raw("goto", { pos: [0, 0, 0] });
+        const text = r.content[0].text;
+        assert(r.isError === true, route + ": goto ran: " + text);
+        assert(text.includes("the start tool"), route + ": " + text);
+        const seen = await call("observe", { ents: 0 });
+        assert(seen.startsWith("state=disconnected"), route + ": " + seen);
+
+        await call("start", { map: GD_MAPS.level, skill: 1 });
+        const truth = await call("observe", { ents: 1, truth: true });
+        assert(truth.startsWith(GD_MAPS.level + " "), route + ": " + truth);
+      }
+    } finally {
+      keyState.keyDest = key_game;
+    }
   },
 });
 
