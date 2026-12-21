@@ -146,12 +146,11 @@ level or connection.
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
-| Dev sessions, headless or in a browser | done | `deno task agent-mcp-dev`, `dev-run`, `dev-tour`, `dev-compare`, `dev-mcp`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
+| Dev sessions, headless or in a browser | done | `deno task agent-mcp-dev`, `dev-run`, `dev-tour`, `dev-compare`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
 
 ## In flight and planned
 
-- Planned: `dev-mcp` goes, as `agent-mcp`'s `dev` profile has its tools; an
-  `exec` tool, and Tasks and Events for long actions
+- Planned: an `exec` tool, and Tasks and Events for long actions
   ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
