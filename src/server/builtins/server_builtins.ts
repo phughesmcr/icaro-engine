@@ -205,6 +205,7 @@ import {
   pfCopyentity,
   pfFind,
   pfFindradius,
+  pfFindradiusList,
   pfGetmodelindex,
   pfNextent,
   pfPrecacheFile,
@@ -235,6 +236,7 @@ import {
   pfClientcommand,
   pfInfokey,
   pfInfokeyf,
+  pfIsbackbuffered,
   pfSetcolors,
   pfStuffcmd,
 } from "./client.ts";
@@ -562,6 +564,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["te_lightning3", te.pfTeLightning3, 430, null],
   ["te_beam", te.pfTeBeam, 431, null],
   ["te_plasmaburn", te.pfTeTarexplosion, 433, null],
+  ["isbackbuffered", pfIsbackbuffered, 234, null], // float(entity player)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -700,6 +703,8 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["search_fopen", pfSearchFopen, 0, null],
   ["stopsound", pfStopsound, 0, null], // void(entity e, float channel)
   ["te_muzzleflash", te.pfTeMuzzleflash, 0, null],
+  // entity*(vector org, float rad, __out int foundcount, int sort)
+  ["findradius_list", pfFindradiusList, 0, null],
 ];
 
 /**

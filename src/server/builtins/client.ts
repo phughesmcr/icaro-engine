@@ -3,7 +3,7 @@
 
 import { NUM_PING_TIMES, svs, svServer } from "../state.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
-import { VERSION } from "../../sim/limits.ts";
+import { DATAGRAM_MTU, VERSION } from "../../sim/limits.ts";
 import { conPrintf } from "../../console/print.ts";
 import { cvarFindVar } from "../../console/cvar.ts";
 import { msgWriteByte, msgWriteString } from "../../net/msg_write.ts";
@@ -90,6 +90,19 @@ export function pfSetcolors(): void {
   msgWriteByte(datagram, svc_updatecolors);
   msgWriteByte(datagram, i);
   msgWriteByte(datagram, colors);
+}
+
+/**
+ * float(entity player) isbackbuffered = #234: 1 when the player's reliable
+ * message is too full to add more to this frame, or there is no such player
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_isbackbuffered
+ */
+export function pfIsbackbuffered(): void {
+  const i = prGlobalEdictNum(OFS_PARM0) - 1;
+  const client = i >= 0 && i < svs.maxclients ? svs.clients[i] : null;
+  const clogged = client === null || !client.active ||
+    client.message.cursize > DATAGRAM_MTU;
+  prSetGlobalFloat(OFS_RETURN, clogged ? 1 : 0);
 }
 
 /**
