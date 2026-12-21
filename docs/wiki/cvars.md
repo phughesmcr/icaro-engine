@@ -21,9 +21,9 @@ when a default differs.
 
 ## What is missing
 
-In December 2026 Icaro registered 313 cvars, counted from a running engine and
+In December 2026 Icaro registered 314 cvars, counted from a running engine and
 the modules' exports. GLQuake declares 179, QuakeSpasm 229 and Ironwail 294;
-Icaro has 233 of the 365 names they have between them. 80 of Icaro's are its own
+Icaro has 234 of the 365 names they have between them. 80 of Icaro's are its own
 or come from Quakespasm-Spiked, DarkPlaces or FTEQW.
 
 All of the cvars that id shares with QuakeSpasm or Ironwail are there. The rest
@@ -35,7 +35,7 @@ Ironwail that Icaro lacks:
 | `r_drawflat` | id, QS | missing | see [renderer](renderer.md) |
 | `r_skywind` | IW | missing | see [renderer](renderer.md) |
 | `r_sky_quality` | QS | not planned | the sky is worked out for each pixel, so there is no grid to tune |
-| Water: `r_oldwater`, `r_waterquality` | QS, IW | missing | |
+| `r_waterquality` | QS | not planned | liquids are warped for each pixel, so there is no warp image to tessellate |
 | Other drawing: `gl_zfix`, `r_lightmapwide`, `r_quadparticles`, `r_vfog`, `r_dither`, `gl_lodbias`, `gl_compress_textures`, `external_textures` | QS, IW | missing | |
 | `r_stereo*` | QS | missing | |
 | `r_alphasort`, `r_oit` | IW | not planned | Three.js sorts see-through surfaces ([renderer](renderer.md)) |
