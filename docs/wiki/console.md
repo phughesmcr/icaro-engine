@@ -89,7 +89,7 @@ register.
 | `envmap` | id | missing | takes the six pictures of a skybox |
 | `vid_restart` | QS, IW | missing | nobody has checked how each video cvar is applied |
 | `gl_info`, `hunk_print`, `gl_describetexturemodes` | QS, IW | missing | reports on the renderer and memory |
-| `skies`, `skywind_*`, `r_showbboxes_filter*`, `menu_gamepad`, `+gyroaction` | IW | missing | |
+| `skies`, `r_showbboxes_filter*`, `menu_gamepad`, `+gyroaction` | IW | missing | |
 | `saveconfig`, `unset`, `defer`, `cvar_resettodefaults_*` | DP, FTE | missing | |
 | Alias arguments and `$` macros (`$1`, `$cvar`), `vstr` | DP, FTE | missing | neither QS, IW nor QSS has them; only content made for DP or FTE uses them |
 | `setfl` | QSS | missing | |

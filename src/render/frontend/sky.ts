@@ -1,5 +1,6 @@
 // Origin: Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_sky.c
-// Skyboxes: skyLoadSkyBox, skyNewMap, skySkyCommandF and skyClearAll.
+// Skyboxes: skyLoadSkyBox, skyNewMap, skySkyCommandF and skyClearAll, and
+// their wind (Ironwail's skywind commands and r_skywind, skySetupFrame).
 // Skyrooms (Quakespasm-Spiked) are in sky_room.ts; the map's
 // worldspawn key and the command are read and registered here.
 //
@@ -17,11 +18,27 @@
 //   faces, so such a set warns and keeps the scrolling sky.
 // - Ironwail keeps every box loaded since the last map unload; this keeps
 //   only the current one, and drops it on a map that doesn't use it.
-// - The skywind commands are not ported.
+// - A box's wind file is fetched, so it may arrive after the box does.
+// - The skywind commands are local (no SERVER_OK), and say so without a box
+//   even before a map, where Ironwail does nothing while not connected.
+// - skywind_save writes the settings store, as writeconfig does; the saved
+//   text then stands in for the game's wind file.
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { conPrintf } from "../../console/print.ts";
+import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { parseWorldspawn } from "../../sim/worldspawn.ts";
+import { comParse, parseState } from "../../util/tokenize.ts";
+import { qFormatFloat } from "../../vm/qc_sprintf.ts";
+import {
+  comEnsureFile,
+  comLoadFileAsString,
+  comModDirs,
+} from "../../fs/game_files.ts";
+import {
+  storageGetSetting,
+  storageSetSetting,
+} from "../../platform/ports/storage_port.ts";
+import { saveBase } from "../../platform/save_names.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import {
@@ -31,6 +48,7 @@ import {
 } from "../../fs/image.ts";
 import type { SceneResources } from "../../platform/ports/scene_port.ts";
 import { skyroom, skyRoomSet, skySkyRoomCommandF } from "./sky_room.ts";
+import { r_skywind, rRefdef } from "./refdef.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -40,10 +58,23 @@ const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 /** @see Ironwail Quake/gl_sky.c cubemap_order */
 export const cubemapOrder: number[] = [3, 1, 4, 5, 0, 2];
 
-/** A loaded box: its name and its cube texture's handle. */
+/** @see Ironwail Quake/gl_sky.c skybox_t wind_dist and the rest */
+export interface SkyWind {
+  dist: number;
+  yaw: number;
+  period: number;
+  pitch: number;
+}
+
+/** A loaded box: its name, its cube texture's handle and its wind. */
 interface SkyBox {
   name: string;
   cube: number;
+  wind: SkyWind;
+  /** Bumped by each load of the wind, so an earlier one's file is dropped */
+  windSerial: number;
+  /** A map change since the wind was loaded, so it is read again */
+  windStale: boolean;
 }
 
 /** skyLoadSkyBoxFaces' result: the six RGBA faces in cubemapOrder. */
@@ -70,6 +101,8 @@ let skyboxName = "";
 let skyboxSerial = 0;
 // The last loaded box, reused when a map asks for it again
 let skyboxCache: SkyBox | null = null;
+// The box being drawn, or null: the one the skywind commands change
+let skyboxShown: SkyBox | null = null;
 
 function skySkyBoxFilename(name: string, i: number): string {
   return "gfx/env/" + name + suf[i];
@@ -126,6 +159,7 @@ export function skyLoadSkyBoxFaces(
 
 /** Makes `sky` the box the backend draws, or null for the scrolling sky. */
 function skySetBox(sky: SkyBox | null): void {
+  skyboxShown = sky;
   if (_resources !== null) {
     _resources.setSkyBox(sky !== null ? sky.cube : -1);
   }
@@ -138,24 +172,123 @@ function skyFreeSkyBox(sky: SkyBox | null): void {
   }
 }
 
+function skyWindFilename(name: string): string {
+  return "gfx/env/" + name + "wind.cfg";
+}
+
+/** The settings key of skywind_save's copy, per base and game directory */
+function skyWindKey(name: string): string {
+  const base = saveBase();
+  const dir = comModDirs()[0]?.name ?? "id1";
+  return (base === "" ? "quake" : base) + "_skywind_" +
+    (dir === "id1" ? "" : dir) + "/" + name;
+}
+
+/** C's atof for what "%g" writes, exponents included */
+function skyAtof(str: string): number {
+  return Number.parseFloat(str) || 0;
+}
+
+function skyClamp(dist: number): number {
+  return Math.min(Math.max(dist, -2), 2);
+}
+
+/** C's CLAMP'ed fmod of a pitch: into (-90, 90) */
+function skyWrapPitch(pitch: number): number {
+  return (pitch + 90) % 180 - 90;
+}
+
+/**
+ * "skywind distance yaw period pitch". A field left out keeps Skywind_Clear's
+ * value; a file that doesn't start with "skywind" changes nothing.
+ * @see Ironwail Quake/gl_sky.c Skywind_Load_f
+ */
+function skyParseWind(wind: SkyWind, text: string): void {
+  let data = comParse(text);
+  if (data === null) return;
+  if (parseState.comToken !== "skywind") {
+    conPrintf("Skywind_Load_f: first token must be 'skywind'.\n");
+    return;
+  }
+
+  // Skywind_Clear
+  wind.dist = 0;
+  wind.yaw = 45;
+  wind.pitch = 0;
+  wind.period = 30;
+
+  if ((data = comParse(data)) !== null) {
+    wind.dist = skyClamp(skyAtof(parseState.comToken));
+  }
+  if ((data = comParse(data)) !== null) {
+    wind.yaw = skyAtof(parseState.comToken) % 360;
+  }
+  if ((data = comParse(data)) !== null) {
+    wind.period = skyAtof(parseState.comToken);
+  }
+  if (comParse(data) !== null) {
+    wind.pitch = skyWrapPitch(skyAtof(parseState.comToken));
+  }
+}
+
+/** Reads the box's wind: skywind_save's copy, or the game's file */
+function skyLoadWind(sky: SkyBox): Promise<void> {
+  const serial = ++sky.windSerial;
+  const saved = storageGetSetting(skyWindKey(sky.name));
+  if (saved !== null) {
+    skyParseWind(sky.wind, saved);
+    return Promise.resolve();
+  }
+
+  const filename = skyWindFilename(sky.name);
+  return comEnsureFile(filename).catch(() => false).then(() => {
+    if (serial !== sky.windSerial) return;
+    const text = comLoadFileAsString(filename);
+    if (text === null) {
+      conDPrintf("Sky wind config not found '%s'.\n", filename);
+    } else {
+      skyParseWind(sky.wind, text);
+    }
+  });
+}
+
+/** A new box's wind, and a kept one's on a new map: none, then its file's */
+function skyResetWind(sky: SkyBox): Promise<void> {
+  sky.windStale = false;
+  const wind = sky.wind;
+  wind.dist =
+    wind.yaw =
+    wind.period =
+    wind.pitch =
+      0;
+  return skyLoadWind(sky);
+}
+
 /** The end of skyLoadSkyBox, once the faces are available */
 function skyInstallSkyBox(
   name: string,
   images: readonly (DecodedImage | null)[],
-): void {
+): Promise<void> {
   const loaded = skyLoadSkyBoxFaces(name, images);
   if (loaded === null || _resources === null) {
     skySetBox(null);
     skyboxName = ""; // so asking again retries, as Ironwail does
-    return;
+    return Promise.resolve();
   }
 
   // no box is drawn while a fetch is pending, so the cache is not in use
   skyFreeSkyBox(skyboxCache);
 
   const cube = _resources.createCubeTexture(loaded.size, loaded.faces);
-  skyboxCache = { name, cube };
+  skyboxCache = {
+    name,
+    cube,
+    wind: { dist: 0, yaw: 0, period: 0, pitch: 0 },
+    windSerial: 0,
+    windStale: false,
+  };
   skySetBox(skyboxCache);
+  return skyResetWind(skyboxCache);
 }
 
 /**
@@ -188,7 +321,9 @@ export function skyLoadSkyBox(name: string): Promise<void> {
   // check if already loaded
   if (skyboxCache !== null && skyboxCache.name === name) {
     skySetBox(skyboxCache);
-    return Promise.resolve();
+    return skyboxCache.windStale ?
+      skyResetWind(skyboxCache) :
+      Promise.resolve();
   }
 
   // the scrolling sky until the faces arrive
@@ -202,11 +337,9 @@ export function skyLoadSkyBox(name: string): Promise<void> {
     reads[i] = imageLoadExternal(imageFindExternal(stem) ?? stem + ".tga");
   }
 
-  return Promise.all(reads).then((images) => {
-    if (serial === skyboxSerial) {
-      skyInstallSkyBox(name, images);
-    }
-  });
+  return Promise.all(reads).then((images) =>
+    serial === skyboxSerial ? skyInstallSkyBox(name, images) : undefined
+  );
 }
 
 /**
@@ -220,6 +353,137 @@ export function skyClearAll(): void {
   skyboxSerial++;
   skySetBox(null);
   skyboxName = "";
+  // Ironwail frees the box, so its wind is read again
+  if (skyboxCache !== null) skyboxCache.windStale = true;
+}
+
+/**
+ * The frame's wind into `out`: its direction in the box's cube space (Ironwail
+ * FrameData.WindDir) in xyz, and the phase, in [-0.5, 0.5), in w. All 0 while
+ * the sky stands still.
+ * @see Ironwail Quake/gl_sky.c Sky_IsAnimated and Sky_SetupFrame
+ */
+export function skySetupFrame(time: number, out: Float32Array): void {
+  const wind = skyboxShown !== null ? skyboxShown.wind : null;
+  const speed = r_skywind.value;
+  if (wind === null || speed === 0 || wind.dist === 0) {
+    out[0] =
+      out[1] =
+      out[2] =
+      out[3] =
+        0;
+    return;
+  }
+
+  const yaw = wind.yaw * Math.PI / 180;
+  const pitch = wind.pitch * Math.PI / 180;
+  const dist = skyClamp(wind.dist);
+  const cp = Math.cos(pitch);
+  const period = wind.period / speed;
+  let phase = period !== 0 ? time * 0.5 / period : 0.5;
+  phase -= Math.floor(phase) + 0.5;
+
+  out[0] = dist * cp * Math.sin(yaw);
+  out[1] = dist * Math.sin(pitch);
+  out[2] = -dist * cp * Math.cos(yaw);
+  out[3] = phase;
+}
+
+/** The shown box, or null after saying there is none */
+function skyWindBox(): SkyBox | null {
+  if (skyboxShown === null) conPrintf("No skybox loaded\n");
+  return skyboxShown;
+}
+
+function skyFormatG(v: number): string {
+  return qFormatFloat("g", 0, -1, -1, v);
+}
+
+/** @see Ironwail Quake/gl_sky.c Skywind_f */
+function skyWindCommandF(): void {
+  const sky = skyWindBox();
+  if (sky === null) return;
+  const wind = sky.wind;
+  const argc = cmdArgc();
+
+  if (argc < 2) {
+    conPrintf(
+      "usage:\n" +
+        "   " + cmdArgv(0) + " [distance] [yaw] [period] [pitch]\n" +
+        "current values:\n" +
+        '   "distance" is "' + skyFormatG(wind.dist) + '"\n' +
+        '   "yaw"      is "' + skyFormatG(wind.yaw) + '"\n' +
+        '   "period"   is "' + skyFormatG(wind.period) + '"\n' +
+        '   "pitch"    is "' + skyFormatG(wind.pitch) + '"\n',
+    );
+    return;
+  }
+
+  wind.dist = skyClamp(skyAtof(cmdArgv(1)));
+  if (argc >= 3) wind.yaw = skyAtof(cmdArgv(2)) % 360;
+  if (argc >= 4) wind.period = skyAtof(cmdArgv(3));
+  if (argc >= 5) wind.pitch = skyWrapPitch(skyAtof(cmdArgv(4)));
+}
+
+/** @see Ironwail Quake/gl_sky.c Skywind_Save_f */
+function skyWindSaveF(): void {
+  const sky = skyWindBox();
+  if (sky === null) return;
+  const wind = sky.wind;
+  const text = "// distance yaw period pitch\nskywind " +
+    skyFormatG(wind.dist) + " " + skyFormatG(wind.yaw) + " " +
+    skyFormatG(wind.period) + " " + skyFormatG(wind.pitch) + "\n";
+  const written = storageSetSetting(skyWindKey(sky.name), text);
+  conPrintf(
+    written ? "Wrote %s\n" : "Couldn't write '%s'.\n",
+    skyWindFilename(sky.name),
+  );
+}
+
+/** @see Ironwail Quake/gl_sky.c Skywind_Load_f */
+function skyWindLoadF(): void {
+  const sky = skyWindBox();
+  if (sky !== null) skyLoadWind(sky);
+}
+
+/**
+ * The wind comes from where the player looks. Deviation: the angles are the
+ * drawn view's (punch and bob included), not cl.viewangles.
+ * @see Ironwail Quake/gl_sky.c Skywind_LookDir_f
+ */
+function skyWindLookDirF(): void {
+  const sky = skyWindBox();
+  if (sky === null) return;
+  const wind = sky.wind;
+  const argc = cmdArgc();
+
+  // invert the view direction, so that clouds move towards the player
+  wind.yaw = (rRefdef.viewangles[1] + 180) % 360;
+  wind.pitch = -rRefdef.viewangles[0];
+
+  if (argc >= 2) wind.period = skyAtof(cmdArgv(1));
+  else if (wind.period === 0) wind.period = 30;
+
+  if (argc >= 3) wind.dist = skyClamp(skyAtof(cmdArgv(2)));
+  else if (wind.dist === 0) wind.dist = 1;
+}
+
+/** @see Ironwail Quake/gl_sky.c Skywind_Rotate_f */
+function skyWindRotateF(): void {
+  const sky = skyWindBox();
+  if (sky === null) return;
+  const wind = sky.wind;
+  const argc = cmdArgc();
+
+  if (argc < 2) {
+    conPrintf("usage:\n   " + cmdArgv(0) + " <yawdelta> [pitchdelta]\n");
+    return;
+  }
+
+  wind.yaw = (wind.yaw + skyAtof(cmdArgv(1))) % 360;
+  if (argc >= 3) {
+    wind.pitch = skyWrapPitch(wind.pitch + skyAtof(cmdArgv(2)));
+  }
 }
 
 /**
@@ -273,4 +537,9 @@ export function skyInit(): void {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
   cmdAddCommand("sky", skySkyCommandF, SERVER_OK);
   cmdAddCommand("skyroom", skySkyRoomCommandF, SERVER_OK);
+  cmdAddCommand("skywind", skyWindCommandF);
+  cmdAddCommand("skywind_save", skyWindSaveF);
+  cmdAddCommand("skywind_load", skyWindLoadF);
+  cmdAddCommand("skywind_lookdir", skyWindLookDirF);
+  cmdAddCommand("skywind_rotate", skyWindRotateF);
 }

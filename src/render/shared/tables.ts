@@ -138,6 +138,7 @@ export function newViewRecord(): ViewRecord {
     skyfog: 0,
     fastSky: false,
     skyAlpha: 1,
+    skyWind: new Float32Array(4),
   };
 }
 

@@ -12,8 +12,12 @@ import type {
   RenderWorld,
 } from "../../platform/ports/view_port.ts";
 import { r_drawworld, r_fastsky, r_skyalpha } from "./refdef.ts";
+import { skySetupFrame } from "./sky.ts";
 
-/** The fog fields from the client's resolved fog (fog.ts fogFillFrame). */
+/**
+ * The fog fields from the client's resolved fog (fog.ts fogFillFrame), and the
+ * sky's, whose wind reads the record's clock.
+ */
 export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
   view.fogDensity = fog.density;
   const c = fog.color;
@@ -25,6 +29,7 @@ export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
   view.skyfog = fog.skyfog;
   view.fastSky = r_fastsky.value !== 0;
   view.skyAlpha = r_skyalpha.value;
+  skySetupFrame(view.time, view.skyWind);
 }
 
 /**

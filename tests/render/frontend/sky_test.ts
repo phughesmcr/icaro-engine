@@ -7,9 +7,11 @@ import { imageLoadExternal, imageLoadTGA } from "../../../src/fs/image.ts";
 import {
   skyBind,
   skyClearAll,
+  skyInit,
   skyLoadSkyBox,
   skyLoadSkyBoxFaces,
   skyNewMap,
+  skySetupFrame,
   skySkyCommandF,
 } from "../../../src/render/frontend/sky.ts";
 import {
@@ -25,6 +27,8 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
+import { cmdExecuteString } from "../../../src/console/cmd_system.ts";
+import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 import { handPack } from "../../support/hand_pack.ts";
 
@@ -44,6 +48,9 @@ const { instanceKey } = await import(
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 await import("../../../src/render/scene_passes.ts");
+const { r_skywind, rRefdef } = await import(
+  "../../../src/render/frontend/refdef.ts"
+);
 const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
@@ -536,6 +543,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
   conSetPrintFunctions(() => {}, () => {});
   try {
     await skyLoadSkyBox("__test_a/a_");
+    read.length = 0; // its wind file
     for (
       const name of [
         "../../secret",
@@ -820,4 +828,148 @@ Deno.test("skyTurnView turns a view about an axis, a zero axis being up, and lea
   assertEqual([...angles].map(Math.round).join(), "20,120,40", "about z");
   skyTurnView(angles, 0, 0, 5, -90);
   assertEqual([...angles].map(Math.round).join(), "20,30,40", "any length");
+});
+
+/** A pak of loose text files, by name */
+function addTextFiles(texts) {
+  const encoder = new TextEncoder();
+  const blobs = Object.values(texts).map((text) => encoder.encode(text));
+  const files = [];
+  let pos = 0;
+  Object.keys(texts).forEach((name, i) => {
+    files.push({ name, filepos: pos, filelen: blobs[i].length });
+    pos += blobs[i].length;
+  });
+  const data = new Uint8Array(pos);
+  blobs.forEach((b, i) => data.set(b, files[i].filepos));
+  comAddPack(handPack({ files, data: data.buffer }));
+}
+
+for (const name of ["w", "n", "x", "p"]) addSkyBox("__wind_" + name + "/s_", 2);
+addTextFiles({
+  "gfx/env/__wind_w/s_wind.cfg":
+    "// distance yaw period pitch\nskywind 3 450 10 100",
+  "gfx/env/__wind_x/s_wind.cfg": "wind 1 2 3 4\n",
+  "gfx/env/__wind_p/s_wind.cfg": "skywind 0.5\n",
+});
+
+skyInit();
+
+/** Runs a console command; what it printed */
+function command(line) {
+  const printed = [];
+  conSetPrintFunctions(
+    (fmt, ...args) =>
+      printed.push(fmt.replace("%s", () => String(args.shift()))),
+    () => {},
+  );
+  try {
+    cmdExecuteString(line);
+  } finally {
+    conSetPrintFunctions(null, null);
+  }
+  return printed.join("");
+}
+
+/** skywind's "current values", as [distance, yaw, period, pitch] */
+function windValues() {
+  return [...command("skywind").matchAll(/is "([^"]*)"/g)].map((m) => m[1])
+    .join(" ");
+}
+
+/** Runs `test` with the commands registered and settings kept in a map */
+async function withWind(test) {
+  const settings = new Map();
+  storageRegisterSettings({
+    get: (key) => settings.get(key) ?? null,
+    set: (key, value) => void settings.set(key, value),
+    remove: (key) => void settings.delete(key),
+  });
+  const loosePaths = comGetLooseFileBasePaths();
+  comSetLooseFileBasePaths([]); // a box without a wind file asks no disk
+  skyBind(threeResources);
+  try {
+    await test(settings);
+  } finally {
+    r_skywind.value = 1;
+    skyClearAll();
+    comSetLooseFileBasePaths(loosePaths);
+    storageRegisterSettings(null);
+  }
+}
+
+Deno.test("a box's wind file: values clamped and wrapped, defaults for what it leaves out", async () => {
+  await withWind(async () => {
+    await skyLoadSkyBox("__wind_w/s_");
+    assertEqual(windValues(), "2 90 10 -80", "whole file");
+    await skyLoadSkyBox("__wind_p/s_");
+    assertEqual(windValues(), "0.5 45 30 0", "distance only");
+    await skyLoadSkyBox("__wind_n/s_");
+    assertEqual(windValues(), "0 0 0 0", "no file");
+    await skyLoadSkyBox("__wind_x/s_");
+    assertEqual(windValues(), "0 0 0 0", "not a skywind file");
+  });
+});
+
+Deno.test("the skywind commands change the shown box's wind", async () => {
+  await withWind(async () => {
+    skyClearAll();
+    assertEqual(command("skywind 1"), "No skybox loaded\n", "no box");
+
+    await skyLoadSkyBox("__wind_n/s_");
+    rRefdef.viewangles[0] = 20;
+    rRefdef.viewangles[1] = 270;
+    command("skywind_lookdir");
+    assertEqual(windValues(), "1 90 30 -20", "against the view");
+    command("skywind_lookdir 12 -5");
+    assertEqual(windValues(), "-2 90 12 -20", "period and distance");
+    command("skywind_rotate 300 -80");
+    assertEqual(windValues(), "-2 30 12 -100", "rotated");
+    command("skywind 1.5 -400");
+    assertEqual(windValues(), "1.5 -40 12 -100", "set in part");
+    rRefdef.viewangles[0] = 0;
+    rRefdef.viewangles[1] = 0;
+  });
+});
+
+Deno.test("skywind_save's text stands in for the file, and a map change reads it again", async () => {
+  await withWind(async (settings) => {
+    await skyNewMap(worldspawn('"sky" "__wind_w/s_"'));
+    command("skywind 1 30 20 5");
+    await skyNewMap(worldspawn('"sky" "__wind_w/s_"'));
+    assertEqual(windValues(), "2 90 10 -80", "a new map reads the file");
+
+    command("skywind 1 30 20 0.000001");
+    assertEqual(
+      command("skywind_save"),
+      "Wrote gfx/env/__wind_w/s_wind.cfg\n",
+      "saved",
+    );
+    assertEqual(settings.size, 1, "one key");
+    command("skywind 0");
+    command("skywind_load");
+    assertEqual(windValues(), "1 30 20 1e-06", "read back");
+  });
+});
+
+Deno.test("skySetupFrame: the direction and a phase over half a period, still with no wind", async () => {
+  await withWind(async () => {
+    const out = new Float32Array(4).fill(9);
+    await skyLoadSkyBox("__wind_n/s_");
+    skySetupFrame(5, out);
+    assertEqual(out.join(), "0,0,0,0", "no wind");
+
+    // yaw 90: along the cube's x; one cycle every 2 * 10 seconds
+    command("skywind 1 90 10 0");
+    skySetupFrame(5, out);
+    assertEqual(out[0], 1, "x");
+    assert(Math.abs(out[2]) < 1e-6, "z");
+    assertEqual(out[3], -0.25, "phase");
+    r_skywind.value = 2;
+    skySetupFrame(5, out);
+    assertEqual(out[3], 0, "twice as fast");
+    r_skywind.value = 0;
+    skySetupFrame(5, out);
+    assertEqual(out.join(), "0,0,0,0", "r_skywind 0");
+  });
 });

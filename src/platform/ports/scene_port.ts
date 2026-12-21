@@ -355,6 +355,8 @@ export interface ViewRecord {
   fastSky: boolean;
   /** r_skyalpha: the cloud layer's opacity. */
   skyAlpha: number;
+  /** 4: the skybox wind's direction and phase (skySetupFrame), all 0 if still */
+  readonly skyWind: Float32Array;
 }
 
 /** gl_flashblend's dynamic lights, one entry a light (MAX_DLIGHTS at most). */
