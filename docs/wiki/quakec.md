@@ -145,7 +145,7 @@ empty cell means that it doesn't apply there.
 | `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
-| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | done | done |
+| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity`; the server's `tracebox` isn't lag compensated, unlike `traceline`, so a mod that uses it for hitscan or melee registers hits online differently (owner, 21 December 2026, to match QSS) | QSS, FTE | done | done |
 | String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
 | `whichpack`, `search_*` | QSS, FTE | missing | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
