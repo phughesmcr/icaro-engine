@@ -56,7 +56,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   device). The ticket isn't tied to an address, and coming back has its own limit.
   Someone who knows only the code can join, but can't take, end or free it.
 - A room holds up to 16 players, or a game's `players.max`: _Max players_ in
-  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4.
+  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4,
+  never above its `players.max`.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
   with a [`trigger_invite`](trenchbroom.md). The link also names

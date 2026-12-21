@@ -1115,6 +1115,20 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
         data: new TextEncoder().encode("{}"),
       }]),
     });
+    // the first map may be in the game's own pak
+    const mapped = await open({
+      "icaro.json": text({ firstMap: "arena" }),
+      "icon.png": pngOf(512, 512),
+      "pak0.pak": Pak_Write([{
+        name: "maps/arena.bsp",
+        data: new Uint8Array(1),
+      }]),
+    });
+    assert(
+      (await readGameError(mapped)) === null,
+      "the game's own map isn't found",
+    );
+
     // the first map may be Icaro's own, and the engine ignores its case
     const own = [
       Pak_Write([{ name: "maps/ARENA.bsp", data: new Uint8Array(1) }]),
