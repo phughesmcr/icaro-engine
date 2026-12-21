@@ -45,6 +45,7 @@ import {
 } from "../shared/room_rules.ts";
 import { hostCheatAllowed } from "../../server/commands/permissions.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
+import { svWriteQuakeClientdata } from "../../server/client_data.ts";
 import { svUser } from "../../server/state.ts";
 
 export const quakeGame: GameModule = {
@@ -60,6 +61,7 @@ export const quakeGame: GameModule = {
     exitRuleValues: roomExitRuleValues,
     applyExitRules: roomApplyExitRules,
   },
+  writeClientdata: svWriteQuakeClientdata,
   commands: { give: svGiveF },
 };
 

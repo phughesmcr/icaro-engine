@@ -717,6 +717,8 @@ function pfBuiltinFind(): void {
 /**
  * float(optional float timetype) gettime = #519: 0 the time at the frame's
  * start, 1 the time now, 5 the level's time. Other types are 0's.
+ * Deviation: type 5. Quakespasm-Spiked and a dedicated FTEQW have no time for
+ * it and give 0's.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_gettimef
  */
 function pfGettime(): void {

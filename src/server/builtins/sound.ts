@@ -9,7 +9,7 @@ import {
   OFS_PARM3,
   OFS_PARM4,
 } from "../../vm/opcodes.ts";
-import { conPrintf } from "../../console/print.ts";
+import { conDPrintf, conPrintf } from "../../console/print.ts";
 import {
   msgWriteByte,
   msgWriteCoord,
@@ -116,14 +116,21 @@ export function pfLocalsound(): void {
 
 /**
  * void(entity e, float channel) stopsound: tells every client to stop what
- * the entity plays on the channel. An entity past 4095 doesn't fit
- * svc_stopsound and is left alone.
+ * the entity plays on the channel. An entity past 4095 or a channel outside
+ * 0 to 7 doesn't fit svc_stopsound and is left alone.
+ * Deviation: FTEQW has more channels than the message's three bits.
  * @see FTEQW engine/server/pr_cmds.c PF_StopSound
  */
 export function pfStopsound(): void {
   const num = prGlobalEdictNum(OFS_PARM0);
-  if (num > 4095) return;
+  const channel = Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (num > 4095 || channel < 0 || channel > 7) {
+    conDPrintf(
+      "stopsound: can't send entity " + num + " channel " + channel + "\n",
+    );
+    return;
+  }
   const msg = svServer().reliableDatagram;
   msgWriteByte(msg, svc_stopsound);
-  msgWriteShort(msg, (num << 3) | (prGlobalFloat(OFS_PARM1) & 7));
+  msgWriteShort(msg, (num << 3) | channel);
 }

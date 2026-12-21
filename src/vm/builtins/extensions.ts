@@ -76,8 +76,9 @@ function qcExtension(
 /**
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
- * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (no
- * argv_start_index or argv_end_index),
+ * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (its builtins
+ * are here, but tokenize_console splits as tokenize does, as Ironwail's, and
+ * nobody has checked that against the console's splitting),
  * `DP_SV_ROTATINGBMODEL` (see pfCheckextension), and the names whose
  * builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
@@ -173,6 +174,7 @@ export const prQcextensions: readonly QcExtension[] = [
     [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
     1,
   ),
+  qcExtension("EXT_BITSHIFT", [218]),
   qcExtension("FTE_MEMALLOC", [384, 385, 386, 387, 388, 389, 390]),
   qcExtension("FTE_MULTITHREADED", [210, 211, 212]),
   qcExtension("FTE_PART_NAMESPACES", []),
