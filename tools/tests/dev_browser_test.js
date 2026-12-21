@@ -10,7 +10,7 @@ import {
   assertJson,
   assertThrows,
 } from "../../tests/support/assert.ts";
-import { dev_backend } from "../dev/session.ts";
+import { dev_backend } from "../../apps/headless/mcp/sessions.ts";
 import {
   Dev_BrowserOptions,
   Dev_CheckMounted,

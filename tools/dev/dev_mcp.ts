@@ -1,5 +1,5 @@
 /**
- * MCP server for building the engine: the sessions of tools/dev/session.ts and
+ * MCP server for building the engine: the sessions of apps/headless/mcp/sessions.ts and
  * the dev modules they call, as tools over stdio. Web-only: no C counterpart.
  *
  *   deno task dev-mcp          (stdio; .mcp.json names it)
@@ -9,7 +9,7 @@
  *
  * There is no eval tool, and no tool passes on an op that the caller names. A
  * session runs this checkout, or with open's checkout another worktree of this
- * repository (dev_root, session.ts: no other folder, no ref), and a shot is a
+ * repository (dev_root, sessions.ts: no other folder, no ref), and a shot is a
  * file name under tools/dev/out/. Claude Code starts one server of this file
  * per session, in the main checkout's folder even for a session in a worktree
  * (.claude/worktrees/<name>), so a session there passes its own folder. apps/headless/agent_mcp.ts, which a playing agent
@@ -28,7 +28,7 @@ import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
 import { MAP_MAX_SIZE } from "../../apps/headless/agent/limits.ts";
-import { dev_open, type DevSession } from "./session.ts";
+import { dev_open, type DevSession } from "../../apps/headless/mcp/sessions.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
 
