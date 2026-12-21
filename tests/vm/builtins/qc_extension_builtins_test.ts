@@ -1819,6 +1819,8 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     assertEqual(retF(), 1, "a precached model");
     call(200, "progs/b.mdl", 1);
     assertEqual(retF(), 0, "one that isn't, queried");
+    call(200, " progs/a.mdl");
+    assertEqual(retF(), 0, "a name that starts with a space");
 
     sv.edicts = prAllocEdicts(3, 105);
     sv.numEdicts = sv.maxEdicts = 3;
@@ -1835,6 +1837,13 @@ Deno.test("the server's getmodelindex and stopsound", () => {
       "16,19,0",
       "svc_stopsound",
     );
+    const sent = sv.reliableDatagram.cursize;
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      9,
+    );
+    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 9");
   } finally {
     sv.modelPrecache = oldPrecache;
     sv.reliableDatagram = oldDatagram;

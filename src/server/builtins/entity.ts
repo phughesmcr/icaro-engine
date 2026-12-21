@@ -292,11 +292,12 @@ export function pfPrecacheSound(): void {
 
 // Precaches the model, or finds it, and gives its index
 function svPrecacheModel(s: string): number {
-  prCheckLatePrecache(svServer().modelPrecache, s);
-  if (!svServer().modelPrecache) return 0;
+  const precache = svServer().modelPrecache;
+  prCheckLatePrecache(precache, s);
+  if (precache === null || precache === undefined) return 0;
   for (let i = 0; i < MAX_MODELS; i++) {
-    if (svServer().modelPrecache[i] == null) {
-      svServer().modelPrecache[i] = s;
+    if (precache[i] === null || precache[i] === undefined) {
+      precache[i] = s;
       // Quakespasm-Spiked: only the world (model 1) has to load
       svServer().models[i] = modForName(s, i === 1);
       if (svServer().models[i] === null) {
@@ -304,7 +305,7 @@ function svPrecacheModel(s: string): number {
       }
       return i;
     }
-    if (svServer().modelPrecache[i] === s) return i;
+    if (precache[i] === s) return i;
   }
   prRunError("PF_precache_model: overflow");
 }
@@ -320,17 +321,23 @@ export function pfPrecacheModel(): void {
 /**
  * float(string name, optional float queryonly) getmodelindex = #200:
  * precache_model, but returns the index; with queryonly it precaches nothing
- * and gives 0 for a model that isn't precached.
+ * and gives 0 for a model that isn't precached. A name that starts with a
+ * space or a control character gives 0.
  * @see FTEQW engine/server/pr_cmds.c PF_getmodelindex
  */
 export function pfGetmodelindex(): void {
   const s = prGlobalString(OFS_PARM0);
   const queryonly = qcvm.prArgc > 1 && prGlobalFloat(OFS_PARM1) !== 0;
   let index = 0;
-  if (s.length > 0) {
-    index = queryonly ?
-      Math.max(0, svServer().modelPrecache.indexOf(s)) :
-      svPrecacheModel(s);
+  if (s.length > 0 && s.charCodeAt(0) > 32) {
+    if (queryonly) {
+      const precache = svServer().modelPrecache;
+      if (precache !== null && precache !== undefined) {
+        index = Math.max(0, precache.indexOf(s));
+      }
+    } else {
+      index = svPrecacheModel(s);
+    }
   }
   prSetGlobalFloat(OFS_RETURN, index);
 }
