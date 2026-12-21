@@ -52,7 +52,7 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 | DarkPlaces' particle messages (60 to 62) | QSS, DP | done | |
 | FitzQuake's fog, skybox and `bf` messages and Nehahra's pictures, sent by a mod in play | QS, QSS | done | Nehahra's pictures (35 and 36) are read and not drawn |
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
-| Demos in protocols BJP3 and DP7 | QSS | missing | refused |
+| Demos in protocols BJP3 and DP7 | QSS | not planned | refused; they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
 | Demos with `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC` or `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | refused, as in Quakespasm-Spiked |
 | Recording demos in protocol 999 (`record`, `src/client/net/record.ts`) | QS, IW | done | built from what the client parsed; other engines should play them, but none has been tried (see Open issues) |
 | QuakeWorld's packets and demos | QW | not planned | its packet format; its ideas are in Icaro's own protocol ([netplay](netplay.md)), and its limit on how fast a client is sent data is ported |

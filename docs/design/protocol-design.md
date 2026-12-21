@@ -181,6 +181,9 @@ without the profile refuses with "This client can't play <game>".
 
 ### Worked example: Hexen II
 
+The Hexen II profile is cut ([games](../wiki/games.md#decisions)); this stays as an
+illustration of a game profile.
+
 Everything below about Hexen II is as FTE defines it. Raven's source and uHexen2
 were not read.
 
@@ -359,8 +362,8 @@ versioned hello with the renumber) are built.
      (`svWriteEntitiesToClient`, `svWritePlayersToClient`),
      `src/client/net/parse/`, `tests/server/sv_packetentities_test.ts`,
      `tests/server/sv_signon_test.ts`, `tools/bench/net_bench.js` (checksum).
-6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
-   `"hexen2"` profile:
+6. **Hexen II profile.** Cut ([games](../wiki/games.md#decisions)). It was not
+   protocol-only; the protocol part was a `"hexen2"` profile:
    - its table, TE table, stats, clientdata and the two entity fields;
    - built on steps 3 to 5.
    - The game itself (progs, BSP, models, physics, HUD) is far larger, and needs
