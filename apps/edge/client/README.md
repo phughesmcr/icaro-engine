@@ -140,8 +140,8 @@ to run: Icaro's doesn't admit other sites.
 The build also adds the file itself to the game's last pak, in place of any
 `icaro.json` there, and the engine reads `firstMap` from it
 (`src/platform/game_settings.ts`), so a dedicated server and the headless host
-get it too. From a game folder with no paks, the engine reads a loose
-`icaro.json`. A bad value there is ignored.
+get it too. Where no pak holds it, the room server reads a loose `icaro.json`
+in the game's folder. A bad value there is ignored.
 
 `source`, `players`, `rooms` and `touch`
 ([the design](../../../docs/design/shipping-a-game.md#the-settings-file)) are

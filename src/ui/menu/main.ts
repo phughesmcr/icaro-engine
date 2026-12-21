@@ -63,6 +63,8 @@ function mStartNewGame() {
   // a coop or deathmatch game is single-player again
   cbufAddText("deathmatch 0\n");
   cbufAddText("coop 0\n");
+  // Deviation: M_SinglePlayer_Key runs "map start"; a game's icaro.json may
+  // name another first map
   cbufAddText("map " + comFirstMap() + "\n");
 }
 
