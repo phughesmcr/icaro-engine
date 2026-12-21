@@ -28,6 +28,7 @@ import {
 } from "../../../src/sim/limits.ts";
 import { type Entity } from "../../../src/sim/entity_types.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
+import { localServerLink } from "../../../src/host/local_server.ts";
 import {
   cbufAddText,
   cbufExecute,
@@ -1285,6 +1286,9 @@ async function agentCommandNow(input: unknown) {
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
   cbufExecute();
+  const worker = localServerLink();
+  // lockstep: asked ahead of the tic, which then brings the answer
+  const ran = agentStore.mode === "lockstep" ? worker?.ran() : undefined;
   if (agentReady()) {
     const forwarded = agentForwarding();
     // One frame lets it take effect (an impulse rides on the next move)
@@ -1312,11 +1316,26 @@ async function agentCommandNow(input: unknown) {
   }
 
   await agentSettle();
+  if (worker !== null) await agentWaitWorker(ran ?? worker.ran());
   // Return the unread events too, and mark them read, so the next
   // observation doesn't repeat them
   const lines = agentEventsSince(Math.min(first, agentStore.eventRead));
   agentStore.eventRead = agentStore.eventSeq;
   return lines.join("\n");
+}
+
+// A server in its Worker runs what the page posted (edict) on a later frame
+// of its own, and its prints are messages that arrive after that. Lockstep
+// runs tics only if none has run it yet (no map, a room's own clock).
+async function agentWaitWorker(ran: Promise<void>) {
+  let done = false;
+  ran.then(() => done = true);
+  await null; // so that an answer already in counts: no tic for it
+  await agentWaitFor(() => done, 1000);
+  if (agentStore.mode === "lockstep") return;
+  // the client reads the server's messages (god's reply) in a later frame
+  const frame = hostTiming.hostFramecount;
+  await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
 }
 
 // True while console text forwarded to the server (god, give, kill) is

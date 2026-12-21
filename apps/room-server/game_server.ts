@@ -57,8 +57,8 @@ import {
   cvarRegisterVariable,
   cvarSetValue,
 } from "../../src/console/cvar.ts";
-import { gameContent } from "../../src/games/registry.ts";
-import { serverGame } from "../../src/games/server_games.ts";
+import type { GameChoice } from "../../src/game-api/game_module.ts";
+import { serverContentGame } from "../../src/games/server_games.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
 import { prInit } from "../../src/vm/progs_init.ts";
 import { svInit } from "../../src/server/server_init.ts";
@@ -360,9 +360,9 @@ export function Room_ApplyGameSettings(
   }
 }
 
-async function Host_Init_Server() {
+async function Host_Init_Server(choice: GameChoice) {
   // Only the game arguments go to comInitArgv (see gameArgv)
-  comSetContent(gameContent);
+  comSetContent(choice.content);
   comInitArgv(gameArgv(CONFIG));
   // The paks come first: they may name the game (icaro-module.txt)
   // pak0.pak plus any pak1.pak, pak2.pak... next to it
@@ -401,7 +401,7 @@ async function Host_Init_Server() {
   Room_ApplyGameSettings(CONFIG, comGameSettings());
 
   // The game the paks name, with no client (server_games.ts)
-  const chosen = serverGame(null);
+  const chosen = choice.choose();
   sysPrintf("Game module: %s\n", chosen.manifest.name);
   const game = chosen.server;
   if (game === null) throw new Error(chosen.manifest.name + " has no server");
@@ -686,9 +686,10 @@ async function runServerLoop() {
 }
 
 /**
- * Entry point
+ * Runs the server until the process ends, with the settings on the command
+ * line. choice: the game to run and its content.
  */
-async function main() {
+export async function roomServerMain(choice: GameChoice) {
   // Reduce log write volume in production. Keep only allowlisted lines.
   (globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 
@@ -706,7 +707,7 @@ async function main() {
   }
 
   try {
-    await Host_Init_Server();
+    await Host_Init_Server(choice);
     await runServerLoop();
   } catch (error) {
     console.error("Fatal error:", error);
@@ -715,5 +716,5 @@ async function main() {
 }
 
 if (import.meta.main) {
-  main();
+  roomServerMain(serverContentGame);
 }

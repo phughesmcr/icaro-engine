@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The games a host with a client registers: the manifest and the client half
 // of each, and the agent's data. Only entry points with a client import it:
-// the browser's (engine_start.ts) and host.ts's callers. They run no server:
+// the browser's (main.ts) and host.ts's callers. They run no server:
 // the Worker and the room server register the server halves
 // (server_games.ts).
 

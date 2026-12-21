@@ -71,8 +71,9 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
-- `playdemo` can't open a loose `.dem` that has yet to be fetched: it says
-  "couldn't open". Demos in paks play. (unchecked)
+- In a browser, `playdemo` can't open a loose `.dem` that has yet to be fetched: it
+  says "couldn't open". Demos in paks play, and so does one recorded in the
+  browser, after a reload too (21 December 2026).
 - `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions

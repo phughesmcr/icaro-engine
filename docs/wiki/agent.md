@@ -53,16 +53,19 @@ without one, a lockstep step throws.
 
 ## Open issues
 
-- `goto` stalled on id1's `e1m1` at a secret door that opens when shot, and at a
-  door opened by a trigger that the walk graph doesn't list. (unchecked)
+- `goto` stops short on id1's `e1m1` at a secret door that opens when shot, and at
+  a door opened by a trigger that the walk graph doesn't list; its message names
+  the door (21 December 2026).
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
-- `cmd` guesses how long to wait for a remote server's reply. (unchecked)
-- Content other than LibreQuake has been played over MCP for only a second.
-  (unchecked)
+- `cmd` guesses how long to wait for a remote server's reply, so a late one
+  comes back with the next call. (unchecked)
+- Content other than LibreQuake has had little play over MCP: id1 with Copper on
+  `e1m1` for under a minute, with movement, shooting, a save and a load
+  (21 December 2026).
 - Undecided: whether `window.icaro` should need `?agent=` in production, and
   whether a benchmark should see other players as NetQuake or as QuakeWorld
   shows them.

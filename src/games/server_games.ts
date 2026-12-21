@@ -4,13 +4,17 @@
 // (apps/web/src/server_worker.ts). Server halves only, so neither loads a
 // client module or the agent's data.
 
-import type { GameRegistry, RegisteredGame } from "../game-api/game_module.ts";
+import type {
+  GameChoice,
+  GameRegistry,
+  RegisteredGame,
+} from "../game-api/game_module.ts";
 import { comGameModuleName } from "../fs/game_files.ts";
 import { icaroGame } from "./icaro/game.ts";
 import { icaroManifest } from "./icaro/manifest.ts";
 import { quakeGame } from "./quake/game.ts";
 import { quakeManifest } from "./quake/manifest.ts";
-import { createGameRegistry } from "./registry.ts";
+import { createGameRegistry, gameContent } from "./registry.ts";
 
 /** Registers every game the build ships, with no client and no agent. */
 export function registerServerGames(registry: GameRegistry): void {
@@ -40,3 +44,9 @@ export function serverGame(pageGame: string | null): RegisteredGame {
   const named = pageGame !== null ? registry.findGame(pageGame) : null;
   return named !== null ? named : registry.chooseGame(comGameModuleName());
 }
+
+/** The game the mounted paks name: what the dedicated server starts. */
+export const serverContentGame: GameChoice = {
+  content: gameContent,
+  choose: () => serverGame(null),
+};

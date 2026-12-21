@@ -72,6 +72,14 @@ enginePromise.then((module) => {
   engine = module;
 }, () => {});
 
+// The games this page ships, which main() hands to the engine. Asked for after
+// engine_start.ts has run, so a dev server can't run the client halves ahead of
+// the engine's own modules
+const gamesPromise = enginePromise.then(() =>
+  import("../../../src/games/client_registry.ts")
+);
+gamesPromise.catch(() => {});
+
 // web-only. No game runs until the engine has loaded.
 pwaInitLaunchQueue(
   window,
@@ -141,6 +149,7 @@ async function main() {
     // what it ignored. The engine chunk parses them (engineParseURL), as the
     // ?cfg. allowlist is complete only once it has loaded
     const { engineStart, engineParseURL } = await enginePromise;
+    const { contentGame } = await gamesPromise;
     const urlCfg = engineParseURL(urlParams);
     for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
@@ -152,6 +161,7 @@ async function main() {
     const argv = urlCfgArgv(urlCfg, base);
 
     await engineStart({
+      choice: contentGame,
       urlCfg,
       urlParams,
       base,
