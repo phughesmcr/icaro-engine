@@ -2151,6 +2151,39 @@ Deno.test("a pak with no files is ignored and ends the pakN run", async () => {
   assertEqual(await bare.addPakSequence(first + "/pak0.pak"), 0, "no pak0");
 });
 
+Deno.test("over HTTP, a listing with allPaks asks for no other pak, but for the base pak", async () => {
+  const log = [];
+  const files = new Map([
+    ["http://h.test/base/pak0.pak", makePak({ "a.txt": "base" })],
+    [
+      "http://h.test/base/" + LOOSE_LISTING_FILE,
+      JSON.stringify({ allPaks: true, files: [] }),
+    ],
+    [
+      "http://h.test/mod/" + LOOSE_LISTING_FILE,
+      JSON.stringify({ allPaks: true, files: [["b.txt", 1]] }),
+    ],
+    ["http://h.test/mod/b.txt", "b"],
+  ]);
+  const fs = new PakFileSystem({
+    fetchFn: listedServer(files, log),
+    isBasePakUrl: (url) => url === "http://h.test/base/pak0.pak",
+  });
+  assertEqual(
+    await fs.addPakSequence("http://h.test/base/pak0.pak"),
+    1,
+    "the base pak, which no listing names",
+  );
+  log.length = 0;
+  assertEqual(await fs.gameDirPathExists("http://h.test/mod"), true, "listed");
+  assertEqual(await fs.addPakSequence("http://h.test/mod/pak0.pak"), 0, "none");
+  assertEqual(
+    log.join(),
+    "mod/icaro-files.json,mod/icaro-files.json,mod/b.txt",
+    "no pak asked for",
+  );
+});
+
 Deno.test("over HTTP, the listing names the extra paks and pak.lst", async () => {
   const log = [];
   const files = new Map([

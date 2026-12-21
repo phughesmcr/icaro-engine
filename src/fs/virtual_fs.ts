@@ -284,11 +284,19 @@ function isLooseDeferred(name: string, size: number): boolean {
     LOOSE_DEFERRED_EXTENSIONS.some((ext) => name.endsWith(ext));
 }
 
+/** A `LOOSE_LISTING_FILE` body. */
+interface LooseListing {
+  /** `[name, size]` pairs. */
+  files: [string, number][];
+  /** `files` names every pak of the directory. */
+  allPaks: boolean;
+}
+
 /**
- * The `[name, size]` pairs of a `LOOSE_LISTING_FILE` body, or `null` when it
- * isn't one (a web server's page for a missing file, say).
+ * The listing a `LOOSE_LISTING_FILE` body holds, or `null` when it isn't one
+ * (a web server's page for a missing file, say).
  */
-function parseLooseListing(text: string): [string, number][] | null {
+function parseLooseListing(text: string): LooseListing | null {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -310,7 +318,8 @@ function parseLooseListing(text: string): [string, number][] | null {
       out.push([row[0], row[1]]);
     }
   }
-  return out;
+  const allPaks = "allPaks" in json && json.allPaks === true;
+  return { files: out, allPaks };
 }
 
 /**
@@ -1204,11 +1213,12 @@ export class PakFileSystem {
     const mounted = this.#gameDirAt(dir);
     if (mounted !== null && mounted.listed) return true;
 
+    // before the paks: a folder with a listing needs no pak asked for
+    if (await this.#fetchLooseListing(dir) !== null) return true;
     for (const name of ["pak0.pak", "PAK0.PAK"]) {
       const head = await this.#probeHead(dir + name);
       if (head !== null && isPack(head)) return true;
     }
-    if (await this.#fetchLooseListing(dir) !== null) return true;
     const progs = await this.#probeHead(dir + "progs.dat");
     // A host returning a fallback page (200 OK) has no such file
     return progs !== null && !isFallbackPage(null, progs);
@@ -1232,10 +1242,10 @@ export class PakFileSystem {
   }
 
   /**
-   * The web server's listing of `dir`'s loose files (`LOOSE_LISTING_FILE`),
+   * The web server's listing of `dir`'s files (`LOOSE_LISTING_FILE`),
    * or `null` when it has none.
    */
-  async #fetchLooseListing(dir: string): Promise<[string, number][] | null> {
+  async #fetchLooseListing(dir: string): Promise<LooseListing | null> {
     try {
       const response = await this.#fetch(dir + LOOSE_LISTING_FILE);
       if (!response.ok) return null;
@@ -2270,7 +2280,9 @@ export class PakFileSystem {
    * `pathId`. A pak with no files is ignored and ends the `pakN` run, which
    * for Icaro's base is `pak0.pak` alone.
    * `pak.lst` and other names are seen only where the folder can be listed
-   * (disk, stored files, a host with an icaro-files.json). Returns the number
+   * (disk, stored files, a host with an icaro-files.json). A listing with
+   * `allPaks` rules out every other `pakN.pak`, which isn't asked for, but for
+   * Icaro's base pak. Returns the number
    * of paks; a directory with none is still mounted, as in C (callers check
    * that it exists, `gameDirPathExists`). A URL not named `pak0.pak` is
    * mounted alone, as a pak of its own.
@@ -2300,8 +2312,13 @@ export class PakFileSystem {
     };
     this.#gamedirs.push(gamedir);
 
-    const listing = gamedir.disk ? null : await this.#fetchLooseListing(dir);
+    const reply = gamedir.disk ? null : await this.#fetchLooseListing(dir);
+    const listing = reply?.files ?? null;
     const names = this.#topLevelNames(dir, listing);
+    // the only paks the web server has, when its listing says it names them all
+    const listed = reply?.allPaks === true ?
+      new Set(reply.files.map(([name]) => name.toLowerCase())) :
+      null;
     const mounted = new Set<string>();
     let count = 0;
     const mount = (pak: Pack, name: string) => {
@@ -2344,6 +2361,13 @@ export class PakFileSystem {
         null;
       let missing = false;
       let reason: string | undefined;
+      // the dev server builds the base pak in memory, so no listing names it
+      if (
+        pak === null && listed !== null && !listed.has(name) &&
+        !this.#isBasePakUrl(dir + name)
+      ) {
+        break;
+      }
       if (pak === null) {
         const res = await this.#fetchPakInternal(
           dir + name,

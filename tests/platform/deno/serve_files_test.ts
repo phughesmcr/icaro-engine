@@ -80,6 +80,11 @@ Deno.test("serve files: a listing skips dot files, nested paks and the listing i
     assert(body !== null, "a directory lists");
     const listed = JSON.parse(body).files.map((row) => row[0]).sort();
     assertJson(listed, ["a.pak", "maps/e1m1.bsp", "note.txt"], "names");
+    assert(JSON.parse(body).allPaks === true, "names every pak");
+    await Deno.symlink(dir + "/a.pak", dir + "/pak0.pak");
+    const linked = await Serve_ListLooseFiles(dir);
+    assert(linked !== null, "lists with a link");
+    assert(JSON.parse(linked).allPaks === false, "a linked pak isn't named");
     assert(await Serve_ListLooseFiles(dir + "/note.txt") === null, "a file");
   } finally {
     await Deno.remove(dir, { recursive: true });

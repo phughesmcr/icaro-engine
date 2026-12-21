@@ -95,13 +95,15 @@ const LISTING_MAX_FILES = 20000;
 const LISTING_MAX_DEPTH = 8;
 
 /**
- * The body of dir's SERVE_LOOSE_LISTING, {"files": [[name, size], ...]} with
- * names relative to dir: each file under it a Quake folder may serve
+ * The body of dir's SERVE_LOOSE_LISTING, {"allPaks": boolean, "files":
+ * [[name, size], ...]} with names relative to dir: each file under it a Quake folder may serve
  * (Serve_IsAllowedGameFile), leaving out paks under a folder (never mounted),
  * dot files and symlinks, at most LISTING_MAX_FILES files and
  * LISTING_MAX_DEPTH folders deep. null when dir isn't a directory. The engine
  * reads what it lists (src/fs/virtual_fs.ts), so a game directory's loose
- * files come before its paks without a request per file.
+ * files come before its paks without a request per file. "allPaks" says every
+ * pak at the top is named, so the engine asks for no other: not when a link to
+ * one is left out, or the listing is full.
  */
 export async function Serve_ListLooseFiles(
   dir: string,
@@ -112,6 +114,7 @@ export async function Serve_ListLooseFiles(
     return null;
   }
   const files: [string, number][] = [];
+  let linkedPak = false;
   const walk = async (rel: string, depth: number): Promise<void> => {
     let entries;
     try {
@@ -123,6 +126,9 @@ export async function Serve_ListLooseFiles(
       if (files.length >= LISTING_MAX_FILES) return;
       if (entry.name.startsWith(".")) continue;
       const name = rel === "" ? entry.name : rel + "/" + entry.name;
+      if (rel === "" && entry.isSymbolicLink() && /\.pak$/i.test(name)) {
+        linkedPak = true;
+      }
       if (entry.isDirectory()) {
         if (depth < LISTING_MAX_DEPTH) await walk(name, depth + 1);
       } else if (
@@ -139,5 +145,6 @@ export async function Serve_ListLooseFiles(
     }
   };
   await walk("", 0);
-  return JSON.stringify({ files });
+  const allPaks = !linkedPak && files.length < LISTING_MAX_FILES;
+  return JSON.stringify({ allPaks, files });
 }
