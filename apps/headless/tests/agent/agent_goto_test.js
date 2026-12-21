@@ -17,7 +17,15 @@ import {
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
 import { cvarFindVar } from "../../../../src/console/cvar.ts";
-import { agentGotoCourse, AgentGotoSteer } from "../../agent/macros.ts";
+import {
+  agentGotoCourse,
+  agentSteer,
+  agentSteerFailed,
+  agentSteerJudge,
+  agentSteerLearn,
+  agentSteerReset,
+  agentSteerYaw,
+} from "../../agent/macros.ts";
 import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
@@ -464,15 +472,14 @@ Deno.test("agent goto: a tic is judged on course, off course or neither", () => 
 // game that walks remap(yaw set, tic) instead. blocked(x, y, vx, vy) edits the
 // velocity, as a wall or a blow would.
 function walk(remap, { tics = 400, vx = 0, vy = 0, blocked = null } = {}) {
-  const steer = new AgentGotoSteer();
-  steer.reset();
+  agentSteerReset();
   const FULL = 320 / 72, KEEP = 1 - 4 / 72, ACCEL = 10 / 72 * FULL;
   const v = [vx * FULL, vy * FULL];
   let x = 0, y = 0, most = 0; // most: the largest offset it held
   for (let t = 1; t <= tics; t++) {
     const dx = 1000 - x, dy = -y, flat = Math.hypot(dx, dy);
-    if (flat < 20) return { arrived: t, offset: steer.offset, most };
-    const yaw = steer.yaw(Math.atan2(dy, dx) * 180 / Math.PI);
+    if (flat < 20) return { arrived: t, offset: agentSteer.offset, most };
+    const yaw = agentSteerYaw(Math.atan2(dy, dx) * 180 / Math.PI);
     const rad = remap(yaw, t) * Math.PI / 180;
     const wx = Math.cos(rad), wy = Math.sin(rad);
     const [px, py] = v;
@@ -484,13 +491,13 @@ function walk(remap, { tics = 400, vx = 0, vy = 0, blocked = null } = {}) {
     if (blocked !== null) blocked(x, y, v, t);
     x += v[0];
     y += v[1];
-    steer.learn(yaw, px, py, v[0], v[1], FULL, 4, 10);
-    most = Math.max(most, Math.abs(steer.offset));
-    if (steer.judge(dx / flat, dy / flat, v[0], v[1])) {
-      return { gaveUp: t, offset: steer.offset, most };
+    agentSteerLearn(yaw, px, py, v[0], v[1], FULL, 4, 10);
+    most = Math.max(most, Math.abs(agentSteer.offset));
+    if (agentSteerJudge(dx / flat, dy / flat, v[0], v[1])) {
+      return { gaveUp: t, offset: agentSteer.offset, most };
     }
   }
-  return { timedOut: true, offset: steer.offset, most };
+  return { timedOut: true, offset: agentSteer.offset, most };
 }
 
 const off = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
@@ -550,6 +557,18 @@ Deno.test("agent goto: a remap that isn't a rotation stops the walk", () => {
     const r = walk(remap);
     assert(r.gaveUp < 400, remap + ": " + JSON.stringify(r));
   }
+});
+
+Deno.test("agent goto: a walk stuck under an ignored yaw says why", () => {
+  // the camera looks 60 degrees off the path, and a wall stops the walk soon
+  const wall = (x, _y, v) => {
+    if (x + v[0] > 60) v[0] = v[1] = 0;
+  };
+  const r = walk(() => 60, { tics: 120, blocked: wall });
+  assert(r.timedOut && agentSteerFailed(), JSON.stringify(r));
+  // the same wall under a rotation is not a remap's doing
+  walk((yaw) => yaw + 90, { tics: 120, blocked: wall });
+  assert(agentSteerFailed() === false, JSON.stringify(agentSteer));
 });
 
 Deno.test({

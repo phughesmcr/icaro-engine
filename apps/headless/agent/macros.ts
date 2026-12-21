@@ -133,6 +133,7 @@ const GOTO_STEER_DEADBAND = 3; // degrees: a smaller offset is left alone
 const GOTO_STEER_PUSH = 0.02; // units a tic: a smaller push has no direction
 const GOTO_STEER_TRUST = 0.02; // farther off what was asked isn't a push
 const GOTO_STEER_STEADY = 0.01; // of full speed: the most it changes walking
+const GOTO_STEER_SWAYED = 8; // pushes off the offset that a rotation wouldn't
 
 // Path being followed (Golden Rule #4: grown, never shrunk)
 let gotoPos = new Float32Array(0);
@@ -168,98 +169,119 @@ export function agentGotoCourse(
  * goto's steering. It turns the view and holds forward, and a game may turn
  * that key into movement its own way (relative to its camera, say). This keeps
  * a smoothed angle from the yaw set to the way the game pushes the player, to
- * aim with it taken off, and gives up when no such angle gets them on course.
+ * aim with it taken off, and tells when no such angle works.
  *
  * The push is what a tic added to the velocity friction left: SV_Accelerate
  * adds it along the wish direction, so momentum and turns don't blur it. A
  * push is trusted only when it fits the speed the move asked for, which one
  * off a wall, a ledge or a blow doesn't.
  */
-export class AgentGotoSteer {
-  offset = 0; // degrees
-  private cos = 0; // decayed sums of the measured angle
-  private sin = 0;
+export const agentSteer = {
+  offset: 0, // degrees
+  cos: 0, // decayed sums of the measured angle
+  sin: 0,
+  // trusted pushes that landed where the offset said, and far from it
+  held: 0,
+  swayed: 0,
   // tics moving another way than the path: in a row, in all, and on course
-  private offRun = 0;
-  private offTics = 0;
-  private onTics = 0;
+  offRun: 0,
+  offTics: 0,
+  onTics: 0,
+};
 
-  reset() {
-    this.offRun = this.offTics = this.onTics = 0;
-    this.relearn();
-  }
-
-  /** Drops the offset, in case a wall taught a wrong one. */
-  relearn() {
-    this.offset = this.cos = this.sin = 0;
-  }
-
-  /** The yaw to set to walk toward bearing (degrees). */
-  yaw(bearing: number): number {
-    return agentAngleMod(bearing - this.offset);
-  }
-
-  /**
-   * After a tic walking on the ground with yaw set: (px, py) is the velocity
-   * before it and (vx, vy) after, and full the speed the move asked for, all
-   * in units a tic. friction and accel are sv_friction and sv_accelerate.
-   */
-  learn(
-    yaw: number,
-    px: number,
-    py: number,
-    vx: number,
-    vy: number,
-    full: number,
-    friction: number,
-    accel: number,
-  ) {
-    const keep = Math.max(0, 1 - friction / 72);
-    const x = vx - keep * px, y = vy - keep * py;
-    const push = Math.hypot(x, y);
-    if (push < GOTO_STEER_PUSH) return;
-    // SV_Accelerate adds up to accel / 72 of full speed. Less than that, the
-    // push ends at full speed along itself, and the speed holds; off a wall
-    // the player speeds up or slows down first, or settles at another speed
-    const most = full * accel / 72;
-    if (Math.abs(push - most) > most * GOTO_STEER_TRUST) {
-      const heading = push + keep * (px * x + py * y) / push;
-      const change = Math.hypot(vx, vy) - Math.hypot(px, py);
-      if (
-        Math.abs(heading - full) > full * GOTO_STEER_TRUST ||
-        Math.abs(change) > full * GOTO_STEER_STEADY
-      ) return;
-    }
-    const angle = Math.atan2(y, x) - yaw * Math.PI / 180;
-    this.cos += (Math.cos(angle) - this.cos) * GOTO_STEER_GAIN;
-    this.sin += (Math.sin(angle) - this.sin) * GOTO_STEER_GAIN;
-    const offset = Math.atan2(this.sin, this.cos) * 180 / Math.PI;
-    this.offset = Math.abs(offset) < GOTO_STEER_DEADBAND ? 0 : offset;
-  }
-
-  /**
-   * Judges a steered tic that moved (mx, my) against the path's direction
-   * (ax, ay), a unit vector. True to give up: off course for too long, so no
-   * offset is working.
-   */
-  judge(ax: number, ay: number, mx: number, my: number): boolean {
-    const course = agentGotoCourse(ax, ay, mx, my);
-    if (course > 0) {
-      this.offRun = 0;
-      this.onTics++;
-    } else if (course < 0) {
-      this.offTics++;
-      return ++this.offRun >= GOTO_REMAP_TICS;
-    }
-    return false;
-  }
-
-  /** For a walk that got stuck or timed out: was it mostly off course? */
-  mostlyOff(): boolean {
-    return this.offTics >= GOTO_REMAP_MIN && this.offTics > this.onTics;
-  }
+export function agentSteerReset() {
+  agentSteer.held = agentSteer.swayed = 0;
+  agentSteer.offRun = agentSteer.offTics = agentSteer.onTics = 0;
+  agentSteerRelearn();
 }
-const gotoSteer = new AgentGotoSteer();
+
+// Drops the offset, in case a wall taught a wrong one
+function agentSteerRelearn() {
+  agentSteer.offset = agentSteer.cos = agentSteer.sin = 0;
+}
+
+/** The yaw to set to walk toward bearing (degrees). */
+export function agentSteerYaw(bearing: number): number {
+  return agentAngleMod(bearing - agentSteer.offset);
+}
+
+/**
+ * After a tic walking on the ground with yaw set: (px, py) is the velocity
+ * before it and (vx, vy) after, and full the speed the move asked for, all in
+ * units a tic. friction and accel are sv_friction and sv_accelerate.
+ */
+export function agentSteerLearn(
+  yaw: number,
+  px: number,
+  py: number,
+  vx: number,
+  vy: number,
+  full: number,
+  friction: number,
+  accel: number,
+) {
+  const keep = Math.max(0, 1 - friction / 72);
+  const x = vx - keep * px, y = vy - keep * py;
+  const push = Math.hypot(x, y);
+  if (push < GOTO_STEER_PUSH) return;
+  // SV_Accelerate adds up to accel / 72 of full speed. Less than that, the
+  // push ends at full speed along itself, and the speed holds; off a wall
+  // the player speeds up or slows down first, or settles at another speed
+  const most = full * accel / 72;
+  if (Math.abs(push - most) > most * GOTO_STEER_TRUST) {
+    const heading = push + keep * (px * x + py * y) / push;
+    const change = Math.hypot(vx, vy) - Math.hypot(px, py);
+    if (
+      Math.abs(heading - full) > full * GOTO_STEER_TRUST ||
+      Math.abs(change) > full * GOTO_STEER_STEADY
+    ) return;
+  }
+  const angle = Math.atan2(y, x) - yaw * Math.PI / 180;
+  // A rotation lands where the last pushes did. Movement that ignores the yaw,
+  // or mirrors it, moves off whenever the offset moves the yaw
+  if (agentSteer.cos !== 0 || agentSteer.sin !== 0) {
+    const off = angle - agentSteer.offset * Math.PI / 180;
+    if (Math.cos(off) < Math.SQRT1_2) agentSteer.swayed++;
+    else agentSteer.held++;
+  }
+  agentSteer.cos += (Math.cos(angle) - agentSteer.cos) * GOTO_STEER_GAIN;
+  agentSteer.sin += (Math.sin(angle) - agentSteer.sin) * GOTO_STEER_GAIN;
+  const offset = Math.atan2(agentSteer.sin, agentSteer.cos) * 180 / Math.PI;
+  agentSteer.offset = Math.abs(offset) < GOTO_STEER_DEADBAND ? 0 : offset;
+}
+
+/**
+ * Judges a steered tic that moved (mx, my) against the path's direction
+ * (ax, ay), a unit vector. True to give up: off course for too long, so no
+ * offset is working.
+ */
+export function agentSteerJudge(
+  ax: number,
+  ay: number,
+  mx: number,
+  my: number,
+): boolean {
+  const course = agentGotoCourse(ax, ay, mx, my);
+  if (course > 0) {
+    agentSteer.offRun = 0;
+    agentSteer.onTics++;
+  } else if (course < 0) {
+    agentSteer.offTics++;
+    return ++agentSteer.offRun >= GOTO_REMAP_TICS;
+  }
+  return false;
+}
+
+/**
+ * For a walk that got stuck or timed out: mostly off course, or with pushes
+ * mostly not where the offset said? A wall can stop the player before either
+ * the course or the run of it says so.
+ */
+export function agentSteerFailed(): boolean {
+  const { held, swayed, offTics, onTics } = agentSteer;
+  return (offTics >= GOTO_REMAP_MIN && offTics > onTics) ||
+    (swayed >= GOTO_STEER_SWAYED && swayed > held);
+}
 
 // Holds or releases one agent button, issuing the command only on a change
 function agentHoldButton(name: string, on: boolean) {
@@ -679,7 +701,7 @@ async function agentGotoNow(
   let stuck = 0, stuckX = 0, stuckY = 0; // escalation, and where it began
   let replans = 0; // stuck replans this call: a loop of them is blocked too
   let jumpTic = -1;
-  gotoSteer.reset();
+  agentSteerReset();
   let gotStuck = false;
   let why = "timeout";
   let tics = 0;
@@ -720,7 +742,7 @@ async function agentGotoNow(
       const dx = wx - gotoMe[0], dy = wy - gotoMe[1], dz = wz - gotoMe[2];
       const flat = Math.hypot(dx, dy);
       if (flat > 1 && shooting === false) {
-        cl.viewangles[YAW] = gotoSteer.yaw(Math.atan2(dy, dx) * 180 / Math.PI);
+        cl.viewangles[YAW] = agentSteerYaw(Math.atan2(dy, dx) * 180 / Math.PI);
       }
       // In water, swim at it (Quake pitch is positive looking down);
       // on land, look level
@@ -746,9 +768,9 @@ async function agentGotoNow(
         cl.inwater === false && cl.onground &&
         (flags & (NAV_LINK_PLAT | NAV_LINK_MOVER)) === 0;
       const fromX = gotoMe[0], fromY = gotoMe[1];
-      // the server's: goto runs with a local one
-      const velocity = agentEdict(1)!.v.velocity;
-      const vx = velocity[0] / 72, vy = velocity[1] / 72;
+      const before = agentEdict(1); // the server's, as agentPlayerOrigin's
+      const vx = before === null ? 0 : before.v.velocity[0] / 72;
+      const vy = before === null ? 0 : before.v.velocity[1] / 72;
       const yaw = cl.viewangles[YAW];
 
       await agentTic();
@@ -817,14 +839,14 @@ async function agentGotoNow(
 
       if (steered) {
         const mx = gotoMe[0] - fromX, my = gotoMe[1] - fromY;
-        const v = agentEdict(1)!.v.velocity;
-        if (cl.onground) {
-          gotoSteer.learn(
+        const after = agentEdict(1);
+        if (before !== null && after !== null && cl.onground) {
+          agentSteerLearn(
             yaw,
             vx,
             vy,
-            v[0] / 72,
-            v[1] / 72,
+            after.v.velocity[0] / 72,
+            after.v.velocity[1] / 72,
             // SV_AirMove's wish speed; a rotating remap keeps its length
             Math.min(
               Math.hypot(cl.cmd.forwardmove, cl.cmd.sidemove),
@@ -834,7 +856,7 @@ async function agentGotoNow(
             sv_accelerate.value,
           );
         }
-        if (gotoSteer.judge(dx / flat, dy / flat, mx, my)) {
+        if (agentSteerJudge(dx / flat, dy / flat, mx, my)) {
           why = GOTO_REMAP_WHY;
           break;
         }
@@ -891,7 +913,7 @@ async function agentGotoNow(
         if (stuck === 1) {
           jumpTic = tics; // hop: a lip or a step the walk caught on
         } else if (stuck === 2 && ++replans <= 3) {
-          gotoSteer.relearn();
+          agentSteerRelearn();
           gotoFrom.set(gotoMe);
           if (agentGotoPlan() === false) {
             why = "no path from here (try another target)";
@@ -909,7 +931,7 @@ async function agentGotoNow(
   }
 
   // Remapped keys often end against a wall before they are off for long
-  if ((gotStuck || why === "timeout") && gotoSteer.mostlyOff()) {
+  if ((gotStuck || why === "timeout") && agentSteerFailed()) {
     why = GOTO_REMAP_WHY;
   }
   return finish(why, tics);
