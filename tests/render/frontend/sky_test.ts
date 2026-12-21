@@ -28,7 +28,6 @@ import {
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
 import { cmdExecuteString } from "../../../src/console/cmd_system.ts";
-import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 import { handPack } from "../../support/hand_pack.ts";
 
@@ -876,24 +875,17 @@ function windValues() {
     .join(" ");
 }
 
-/** Runs `test` with the commands registered and settings kept in a map */
+/** Runs `test` with a backend for boxes, and puts the wind back after */
 async function withWind(test) {
-  const settings = new Map();
-  storageRegisterSettings({
-    get: (key) => settings.get(key) ?? null,
-    set: (key, value) => void settings.set(key, value),
-    remove: (key) => void settings.delete(key),
-  });
   const loosePaths = comGetLooseFileBasePaths();
   comSetLooseFileBasePaths([]); // a box without a wind file asks no disk
   skyBind(threeResources);
   try {
-    await test(settings);
+    await test();
   } finally {
     r_skywind.value = 1;
     skyClearAll();
     comSetLooseFileBasePaths(loosePaths);
-    storageRegisterSettings(null);
   }
 }
 
@@ -949,23 +941,18 @@ Deno.test("a pak's box asks no disk for a wind file it lacks", async () => {
   });
 });
 
-Deno.test("skywind_save's text stands in for the file, and a map change reads it again", async () => {
-  await withWind(async (settings) => {
+Deno.test("a map change and skywind_load read the wind file again", async () => {
+  await withWind(async () => {
     await skyNewMap(worldspawn('"sky" "__wind_w/s_"'));
     command("skywind 1 30 20 5");
     await skyNewMap(worldspawn('"sky" "__wind_w/s_"'));
     assertEqual(windValues(), "2 90 10 -80", "a new map reads the file");
 
     command("skywind 1 30 20 0.000001");
-    assertEqual(
-      command("skywind_save"),
-      "Wrote gfx/env/__wind_w/s_wind.cfg\n",
-      "saved",
-    );
-    assertEqual(settings.size, 1, "one key");
-    command("skywind 0");
+    assertEqual(windValues(), "1 30 20 1e-06", "printed as %g");
     command("skywind_load");
-    assertEqual(windValues(), "1 30 20 1e-06", "read back");
+    await settle();
+    assertEqual(windValues(), "2 90 10 -80", "read back");
   });
 });
 

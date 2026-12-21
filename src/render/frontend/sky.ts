@@ -23,25 +23,17 @@
 //   is asked for over HTTP, which most boxes would answer with a 404.
 // - The skywind commands are local (no SERVER_OK), and say so without a box
 //   even before a map, where Ironwail does nothing while not connected.
-// - skywind_save writes the settings store, under the key writeconfig would
-//   use for that file name; the saved text then stands in for the game's.
+// - No skywind_save: there is no writing into the game directory here.
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
-import { USER_FILE_PREFIX } from "../../console/console_state.ts";
 import { parseWorldspawn } from "../../sim/worldspawn.ts";
 import { comParse, parseState } from "../../util/tokenize.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";
 import {
   comEnsureCompanion,
   comLoadFileAsString,
-  comModDirs,
 } from "../../fs/game_files.ts";
-import {
-  storageGetSetting,
-  storageSetSetting,
-} from "../../platform/ports/storage_port.ts";
-import { saveBase } from "../../platform/save_names.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import {
@@ -179,17 +171,6 @@ function skyWindFilename(name: string): string {
   return "gfx/env/" + name + "wind.cfg";
 }
 
-/**
- * The settings key of skywind_save's copy: a writeconfig file's, per base and
- * game directory (host/startup.ts).
- */
-function skyWindKey(name: string): string {
-  const base = saveBase();
-  const dir = comModDirs()[0]?.name ?? "id1";
-  return (base === "" ? USER_FILE_PREFIX : base + "_files_") +
-    (dir === "id1" ? "" : dir + "/") + skyWindFilename(name).toLowerCase();
-}
-
 /** C's atof for what "%g" writes, exponents included */
 function skyAtof(str: string): number {
   return Number.parseFloat(str) || 0;
@@ -237,15 +218,9 @@ function skyParseWind(wind: SkyWind, text: string): void {
   }
 }
 
-/** Reads the box's wind: skywind_save's copy, or the game's file */
+/** Reads the box's wind file */
 function skyLoadWind(sky: SkyBox): Promise<void> {
   const serial = ++sky.windSerial;
-  const saved = storageGetSetting(skyWindKey(sky.name));
-  if (saved !== null) {
-    skyParseWind(sky.wind, saved);
-    return Promise.resolve();
-  }
-
   const filename = skyWindFilename(sky.name);
   const stem = skySkyBoxFilename(sky.name, 0);
   const face = imageFindExternal(stem) ?? stem + ".tga";
@@ -433,21 +408,6 @@ function skyWindCommandF(): void {
   if (argc >= 5) wind.pitch = skyWrapPitch(skyAtof(cmdArgv(4)));
 }
 
-/** @see Ironwail Quake/gl_sky.c Skywind_Save_f */
-function skyWindSaveF(): void {
-  const sky = skyWindBox();
-  if (sky === null) return;
-  const wind = sky.wind;
-  const text = "// distance yaw period pitch\nskywind " +
-    skyFormatG(wind.dist) + " " + skyFormatG(wind.yaw) + " " +
-    skyFormatG(wind.period) + " " + skyFormatG(wind.pitch) + "\n";
-  const written = storageSetSetting(skyWindKey(sky.name), text);
-  conPrintf(
-    written ? "Wrote %s\n" : "Couldn't write '%s'.\n",
-    skyWindFilename(sky.name),
-  );
-}
-
 /** @see Ironwail Quake/gl_sky.c Skywind_Load_f */
 function skyWindLoadF(): void {
   const sky = skyWindBox();
@@ -546,7 +506,6 @@ export function skyInit(): void {
   cmdAddCommand("sky", skySkyCommandF, SERVER_OK);
   cmdAddCommand("skyroom", skySkyRoomCommandF, SERVER_OK);
   cmdAddCommand("skywind", skyWindCommandF);
-  cmdAddCommand("skywind_save", skyWindSaveF);
   cmdAddCommand("skywind_load", skyWindLoadF);
   cmdAddCommand("skywind_lookdir", skyWindLookDirF);
   cmdAddCommand("skywind_rotate", skyWindRotateF);
