@@ -683,6 +683,7 @@ Deno.test("the sky surfaces in the walk's list are drawn, and no others", () => 
       gl_rsurf.rCleanupSkyMeshes();
       assert(meshes.every((m) => m.parent === null), "unlisted sky stayed");
     } finally {
+      makeWorldSky(0, []); // frees the batch
       threeTables.world = { ...threeTables.world, sky };
       sky.count = oldSky;
     }
