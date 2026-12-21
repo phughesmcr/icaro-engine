@@ -333,7 +333,7 @@ day, the certificate expires and the player gets back in.
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
 | A host that loses the lobby gets its room back | Icaro | done | needs the lobby and the page redeployed. Not tried: the deployed lobby, Turnstile, a real network drop (unchecked) |
 | Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a phone, Safari or Firefox (unchecked) |
-| A failed join says which step failed, with one thing to try | Icaro | done | a dead room code shown in desktop Chromium with a local lobby (21 December 2026); the robot check not tried in a browser; no phone (unchecked) |
+| A failed join says which step failed, with one thing to try | Icaro | done | a dead room code and a full room shown in desktop Chromium with a local lobby (21 December 2026); the robot check not tried in a browser; no phone (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |
@@ -499,9 +499,10 @@ Not tried (unchecked):
   and 0.02 for the guest.
 - A phone host hidden for over 20 seconds, locked, or on iOS; a host hidden in
   Firefox or Safari.
-- In a live room: the relay, Cloudflare's Turnstile check, snapshots at 72 Hz, a
-  host whose frame loop fails, the list of commands a server may send, and the
-  flood limits with a mod that forces colours.
+- In a live room: the relay, a full room that holds a lost player's place,
+  Cloudflare's Turnstile check, snapshots at 72 Hz, a host whose frame loop fails,
+  the list of commands a server may send, and the flood limits with a mod that
+  forces colours.
 - Recent lobby changes on the deployed lobby, unreliable channels on iOS Safari,
   messages of 64,000 bytes, the 4 bytes that escaping adds to some, and loss near a network's packet size.
 

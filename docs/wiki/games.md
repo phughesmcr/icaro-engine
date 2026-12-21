@@ -193,9 +193,10 @@ Not tested:
 
 - Third-party Copper and Quoth maps; any mod played past its first seconds;
   a rerelease finale. (unchecked)
-- A ctf flag carrier fragged by an enemy. (unchecked) A browser-hosted room
-  (hosting, joining and picking a team) works, and a dropped flag returns by
-  itself (headless, after the carrier's `kill`; 21 December 2026).
+- ctf flags, captures and the grapple in a browser-hosted room, and a flag carrier
+  fragged by an enemy. (unchecked) Hosting, joining and picking a team work in such
+  a room, and a dropped flag returns by itself (headless, after the carrier's
+  `kill`; 21 December 2026).
 - A player with LibreQuake lite joining a room on `start`, whose map differs from
   the full release's. (unchecked) Joining a room from the menu during a LibreQuake
   game works (desktop Chromium, 21 December 2026).
