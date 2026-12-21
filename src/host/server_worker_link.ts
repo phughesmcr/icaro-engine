@@ -177,7 +177,10 @@ function createServerWorker(worker: Worker): ServerWorker {
   let droppedSpawns = 0;
   // autosaves, viewthings and probes out: serverStopped ends them
   const calls = new PendingCalls<
-    Extract<SWWorkerMessage, { t: "autosaved" | "viewthing" | "probed" }>
+    Extract<
+      SWWorkerMessage,
+      { t: "autosaved" | "viewthing" | "probed" | "ran" }
+    >
   >();
   // the last write of the autosave slot reached the page's storage
   let autosaveStored = true;
@@ -378,6 +381,12 @@ function createServerWorker(worker: Worker): ServerWorker {
       }
       post({ t: "cmd", text });
     },
+    ran() {
+      if (stopped === true) return Promise.resolve();
+      return new Promise((resolve) => {
+        calls.send("ran", (id) => post({ t: "ran", id }), () => resolve());
+      });
+    },
     spawn(text, mapfile, save, done) {
       if (stopped === true) {
         conPrintf("The server Worker stopped; reload to play\n");
@@ -474,6 +483,7 @@ function createServerWorker(worker: Worker): ServerWorker {
       case "autosaved":
       case "viewthing":
       case "probed":
+      case "ran":
         calls.settle(message);
         return;
       case "boxes":
