@@ -56,7 +56,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   device). The ticket isn't tied to an address, and coming back has its own limit.
   Someone who knows only the code can join, but can't take, end or free it.
 - A room holds up to 16 players, or a game's `players.max`: _Max players_ in
-  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4.
+  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4,
+  never above its `players.max`.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
   with a [`trigger_invite`](trenchbroom.md). The link also names
@@ -329,7 +330,7 @@ day, the certificate expires and the player gets back in.
 | Lifts and doors predicted to where they will stop | Icaro | done | |
 | Other players drawn between snapshots | id, IW | done | `cl_predict_players 1` guesses ahead, as QuakeWorld does |
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
-| Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws |
+| Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws; only `traceline` and `aim` are rewound, not `tracebox` (owner, 21 December 2026, as QSS) |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
 | A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js`; see Open issues |
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
