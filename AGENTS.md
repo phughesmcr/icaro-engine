@@ -9,7 +9,7 @@ Icaro is an engine for web games you share with a link and play together on most
 - **Hot paths**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
 - **Tests**: `deno task test` checks where a test file goes; how to run one and the exceptions: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
-- **Dev tools**: `apps/headless/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.
+- **Dev tools**: `apps/headless/dev/` loads only in `agent-mcp`'s `dev` sessions (the headless child, or the page a browser session drives) and in scripts under `tools/`; the game a player loads, the room server, the `agent-mcp` process and its `play` and `benchmark` sessions never import it. Benchmark checksums in `tools/bench/` change only when behaviour does.
 - **Pre-release**: write no compatibility code for saves, settings or demos from older Icaro builds.
 - **Untrusted input**: URL parameters use an explicit allowlist; remote `stuffcmd` is filtered and never saved.
 - Mission packs, state objects, module globals and import cycles: see [codebase](docs/wiki/codebase.md).

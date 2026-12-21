@@ -15,9 +15,11 @@
  *
  * open comes first, once, and answers SESSION_PROTOCOL. Then each op takes
  * one object and answers a DevResult. A dev child's ops are the play child's
- * (session_child.ts SESSION_OPS) and the session's methods here (map, dev,
- * eval, serverEval, log, and in a browser shot and stats); a browser child
- * runs the ones the page can. close comes last, after whose reply the child
+ * (session_child.ts SESSION_OPS), the session's methods here (map, dev,
+ * eval, serverEval, log, and in a browser shot and stats) and agent-mcp's dev
+ * tools (dev_read, dev_write, screenshot: mcp/dev_tools.ts); a browser child
+ * runs the ones the page can. A dev child's open also answers the log's
+ * cursor and the content's start map (DevOpened). close comes last, after whose reply the child
  * exits. The child also exits when its stdin ends. Only replies go to its
  * stdout.
  *
@@ -91,13 +93,22 @@ export type DevOpenOptions = {
   checkout?: string; // serve the checkout in this folder (absolute path)
   root?: string; // run the session from this worktree of this repository
   timeout?: number; // ms a request may take (default 120000); not sent on
+  signal?: AbortSignal; // ends the process while it opens; not sent on
+};
+
+/** What a dev child's open answers */
+export type DevOpened = {
+  protocol: number;
+  profile: "dev";
+  next: number; // the log's cursor after start-up
+  level: string; // the content's start map
 };
 
 const REPO_ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
 // A play call may walk 8640 tics (GOTO_MAX_TICS), about 13 s here and far
 // longer on a slow machine
-const PLAY_TIMEOUT = 600_000;
+export const PLAY_TIMEOUT = 600_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
@@ -556,7 +567,15 @@ export class DevSession {
 export async function dev_open(
   options: DevOpenOptions = {},
 ): Promise<DevSession> {
-  const { timeout = DEFAULT_TIMEOUT, root: asked, ...sent } = options;
+  return (await dev_open_with(options)).session;
+}
+
+/** dev_open, with what open answered */
+export async function dev_open_with(
+  options: DevOpenOptions = {},
+): Promise<{ session: DevSession; opened: DevOpened }> {
+  const { timeout = DEFAULT_TIMEOUT, root: asked, signal, ...sent } = options;
+  signal?.throwIfAborted();
   const name = sent.backend ?? "headless";
   // Before the folder exists: an unknown backend must not leave one behind.
   const backend = require_backend(name);
@@ -570,6 +589,8 @@ export async function dev_open(
     throw err;
   }
 
+  const kill = () => session.kill();
+  signal?.addEventListener("abort", kill);
   try {
     const opened = await session.request("open", sent) as {
       protocol?: unknown;
@@ -581,11 +602,13 @@ export async function dev_open(
           "origin/dev into it",
       );
     }
+    return { session, opened: opened as DevOpened };
   } catch (err) {
     await session.close();
     throw err;
+  } finally {
+    signal?.removeEventListener("abort", kill);
   }
-  return session;
 }
 
 /**

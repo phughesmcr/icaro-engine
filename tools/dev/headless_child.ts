@@ -30,6 +30,7 @@ import type {
   SessionEngine,
   SessionOpTable,
 } from "../../apps/headless/mcp/session_child.ts";
+import { dev_call_check } from "../../apps/headless/mcp/dev_calls.ts";
 import { Dev_SessionOps } from "./session_ops.js";
 
 const log: DevLogEntry[] = [];
@@ -101,6 +102,7 @@ let child: Child | null = null;
 let engine: SessionEngine | null = null;
 let table: SessionOpTable | null = null;
 let written = false; // a write since the last start or map
+let level = ""; // the content's start map, start's default
 // The base pak, built from this checkout's content/base/ into the session's folder, so
 // base: "icaro" needs no task run first and shows the sources as they are
 async function build_base(dir: string): Promise<string> {
@@ -197,6 +199,8 @@ async function open(options: Record<string, unknown>, dir: string) {
   if (engine !== null) throw new Error("open: the engine is already running");
 
   const { content, opts } = await headless_options(options, dir);
+  const names = await import("../../apps/headless/mcp/content.ts");
+  level = names.agent_mcp_content_names(content).level;
   await Dev_SessionOps(
     new URL("src/", ROOT).href,
     ROOT.href,
@@ -289,6 +293,27 @@ function dev_ops(c: Child): SessionOpTable {
       }
       return wrote(await ops().dev(a.module, a.fn, rest));
     },
+    // agent-mcp's dev_read and dev_write: only what the table lists
+    // (mcp/dev_calls.ts), checked before any dev module is imported. A write
+    // asks devCheckWrite first, where the server runs, whatever the function
+    // checks itself (view thaw checks nothing).
+    dev_read: async (_e: SessionEngine, a: Record<string, unknown>) => {
+      const { module, fn, args } = dev_call_check("read", a);
+      return await ops().dev(module, fn, args);
+    },
+    dev_write: async (_e: SessionEngine, a: Record<string, unknown>) => {
+      const { module, fn, args } = dev_call_check("write", a);
+      await ops().dev("guard", "devCheckWrite", [
+        "dev_write " + module + " " + fn,
+      ]);
+      written = true; // before it runs: a write that throws may have begun
+      return await ops().dev(module, fn, args);
+    },
+    screenshot: () => {
+      throw new Error(
+        "screenshot: a headless session has no pixels: open one with backend browser",
+      );
+    },
     eval: async (_e: SessionEngine, a: { source?: unknown; arg?: unknown }) =>
       wrote(await ops().eval(a.source, "arg" in a ? [a.arg] : [])),
     serverEval: async (
@@ -335,6 +360,7 @@ async function run(line: string, dir: string): Promise<void> {
           protocol: SESSION_PROTOCOL,
           profile: "dev",
           next: log.length,
+          level,
         },
       });
       return;

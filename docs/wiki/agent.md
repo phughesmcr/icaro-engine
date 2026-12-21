@@ -19,7 +19,8 @@ on 16 December 2026, because nothing used it.
   state hash and fair-play check, served over pipes. `sessions.ts` starts
   sessions, each an engine in a child process driven over pipes: the MCP
   server's play children (`PLAY_BACKENDS`) and the developer tools'
-  (`DEV_BACKENDS`).
+  (`DEV_BACKENDS`). `dev_tools.ts` holds the `dev` profile's tools, and
+  `dev_calls.ts` the one table of dev functions they may call.
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 
@@ -47,8 +48,12 @@ agent-mcp-bench` is **benchmark**: `open`, `close`, `start`, `step`, `observe`,
 `key` and `menu`, with what a player could see and nothing else. At start the
 server checks its own grants against its profile's and exits, naming each one
 it lacks or has unscoped and shouldn't. Deno can't list grants, so a scoped
-extra such as `--allow-net=host` isn't seen. No profile lists `screenshot`,
-since the headless host has no pixels.
+extra such as `--allow-net=host` isn't seen. `deno task agent-mcp-dev` is
+**dev**, for building the engine and named in `.mcp.json`: play's tools, and
+`screenshot`, `log`, `dev_read` and `dev_write`, in sessions headless or in a
+browser, from this checkout or another worktree of it
+([tools/dev](../../tools/dev/README.md)). Only dev lists `screenshot`, for a
+browser session, since the headless host has no pixels.
 
 In play, `truth: true` adds what only the game's server knows: monster health,
 doors, buttons, lifts, exits and teleporters. Every tool that returns an
@@ -136,19 +141,18 @@ level or connection.
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
-| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play` and `benchmark` profiles, picked by the task; no `screenshot` headless |
+| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
-| Dev sessions, headless or in a browser | done | `deno task dev-run`, `dev-tour`, `dev-compare`, `dev-mcp`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
+| Dev sessions, headless or in a browser | done | `deno task agent-mcp-dev`, `dev-run`, `dev-tour`, `dev-compare`, `dev-mcp`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
 
 ## In flight and planned
 
-- Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools in a
-  `dev` profile beside `play` and `benchmark`, with an `exec` tool, and Tasks
-  and Events for long actions ([agent-mcp](../design/agent-mcp.md)). It
-  replaces the planned `act` tool.
+- Planned: `dev-mcp` goes, as `agent-mcp`'s `dev` profile has its tools; an
+  `exec` tool, and Tasks and Events for long actions
+  ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -185,7 +189,12 @@ level or connection.
   remote transports, and a session's child process has no network: its flags
   are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
   write), and no client string reaches its command line. The server's own
-  `--allow-run=deno` could start anything, so its flags prove nothing.
+  `--allow-run=deno` could start anything, so its flags prove nothing. A `dev`
+  browser session is the full page under `-A`, its Vite on 127.0.0.1, and its
+  browser context refuses HTTP and WebSocket off this machine: Playwright's
+  routes, and a proxy that closes every connection for what they miss (a
+  Worker's WebSocket). WebRTC isn't blocked itself, but it can't open a room
+  without the lobby's signalling.
 - The `deno task` that starts the MCP server picks its profile, never a
   client, and the server exits if its grants aren't its profile's.
 - `truth` and the map tier show what a player can't see. `truth` is off unless
@@ -200,8 +209,10 @@ level or connection.
   reserved key number, and `cl.viewangles`), so the server sees an ordinary
   move and Quake's physics are untouched. A macro stops early on damage or a new
   enemy and returns it, so a model replans from one line of text.
-- Dev tools are never console commands, cvars, builtins or protocol messages.
-  Their writes need this process to run the server, with only loopback clients.
+- Dev tools are never console commands, cvars, builtins or protocol messages,
+  and only `agent-mcp`'s `dev` profile lists them. A write needs its session's
+  process to run the server with only loopback clients, and marks the state
+  hash as no longer a replay.
 - No baseline images are committed.
 
 ## Design notes

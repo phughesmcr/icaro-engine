@@ -212,6 +212,10 @@
       "description": "agent-mcp's benchmark profile: start, step, observe, key and menu, with nothing a player couldn't see (no truth, map tier, macros or console).",
       "command": "deno run --quiet --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno apps/headless/agent_mcp.ts --profile=benchmark"
     },
+    "agent-mcp-dev": {
+      "description": "agent-mcp's dev profile, for building the engine: play's tools, and screenshot, log, dev_read and dev_write, in headless or browser sessions of this checkout or a worktree of it. Named in .mcp.json.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno apps/headless/agent_mcp.ts --profile=dev"
+    },
     "netplay": {
       "description": "One room on 127.0.0.1 and N headless clients with their own latency and loss, run by a script; prints their metrics (tools/netplay/README.md).",
       "command": "deno run --quiet --no-prompt --allow-net=127.0.0.1 --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno tools/netplay/run.ts"

@@ -8,6 +8,7 @@
 //
 //   deno task agent-mcp         (the play profile)
 //   deno task agent-mcp-bench   (the benchmark profile: --profile=benchmark)
+//   deno task agent-mcp-dev     (the dev profile: --profile=dev; .mcp.json)
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno apps/headless/agent_mcp.ts
 //
 // All run from the repository root. The command line picks the profile
@@ -18,8 +19,13 @@
 // observe, cmd, key and menu. benchmark lists open, close, start, step,
 // observe, key and menu, without truth or the map tier, and starts benchmark
 // children (sessions.ts), which enforce its rules themselves
-// (mcp/session_child.ts): this process only hides the tools. No profile lists
-// screenshot: there are no pixels headless.
+// (mcp/session_child.ts): this process only hides the tools. dev, for
+// building the engine, lists play's tools (step with format) and
+// mcp/dev_tools.ts's: screenshot, log, dev_read and dev_write. Its open also
+// takes a backend (headless or browser), a checkout and a size, and starts a
+// dev child (tools/dev/), which runs the play child's ops and the dev ops.
+// This process imports mcp/dev_tools.ts only in dev, and only dev lists its
+// tools. Play and benchmark have no screenshot: there are no pixels headless.
 //
 // Sessions: open starts a session, a child process of its own that runs one
 // headless game (mcp/session_child.ts, started by mcp/sessions.ts
@@ -48,7 +54,10 @@
 // needs and lacks, or one it has unscoped and shouldn't (net, write, sys, ffi,
 // import, any env or run). Deno can't list grants, so a scoped extra
 // (--allow-net=host) passes; the children's fixed flags, not these, are what
-// keeps the games off the network. It reads the game data folder (src/platform/deno/data_dir.ts:
+// keeps the games off the network. dev also writes (a session's temporary
+// folder, a screenshot under tools/dev/out/): unscoped, as a task can't name
+// $TMPDIR on every system, and its --allow-run=deno could write anyway. Its
+// children's flags are sessions.ts DEV_BACKENDS's. It reads the game data folder (src/platform/deno/data_dir.ts:
 // $ICARO_DATA, else ~/.quake), wherever it is, hence the unscoped --allow-read
 // (a task can't name a folder resolved at run time), and runs deno for the
 // children. --allow-run=deno could start anything, so no network rests on the
@@ -94,7 +103,9 @@
 // to stderr.
 //
 // No bot joins a public room: headlessInit registers no remote transports, and
-// a session's child has no network.
+// a play or benchmark session's child has no network. A dev browser session's
+// page reaches only this machine (tools/dev/browser_backend.js
+// Dev_BlockOffLoopback).
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -134,12 +145,20 @@ export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
 // PROFILES
 
 /** The profiles: the deno task that starts the server picks one, never a client */
-export type AgentMcpProfile = PlayProfile;
+export type AgentMcpProfile = PlayProfile | "dev";
 
 /** The command line that picks each profile (deno.json's agent-mcp tasks) */
 export const AGENT_MCP_PROFILE_ARGS: Record<AgentMcpProfile, string[]> = {
   play: [],
   benchmark: ["--profile=benchmark"],
+  dev: ["--profile=dev"],
+};
+
+/** The deno task that starts each profile */
+export const AGENT_MCP_TASKS: Record<AgentMcpProfile, string> = {
+  play: "agent-mcp",
+  benchmark: "agent-mcp-bench",
+  dev: "agent-mcp-dev",
 };
 
 /** The profile a command line picks, or null for one that picks none */
@@ -175,10 +194,16 @@ const PLAY_GRANTS: readonly Grant[] = [
   [{ name: "import" }, false],
 ];
 
+// dev: play's, and write (a session's folder and its screenshots)
+const DEV_GRANTS: readonly Grant[] = PLAY_GRANTS.map(([d, want]): Grant =>
+  d.name === "write" ? [d, true] : [d, want]
+);
+
 /** Each profile's grants, as its deno.json task gives them */
 export const AGENT_MCP_GRANTS: Record<AgentMcpProfile, readonly Grant[]> = {
   play: PLAY_GRANTS,
   benchmark: PLAY_GRANTS,
+  dev: DEV_GRANTS,
 };
 
 // A grant's name as a flag gives it: run=deno, env=HOME, net
@@ -440,7 +465,7 @@ export const AGENT_MCP_CANCEL_GRACE = 2000;
 export async function agent_mcp_open_child(
   content: AgentMcpContent,
   signal?: AbortSignal,
-  profile: AgentMcpProfile = "play",
+  profile: PlayProfile = "play",
 ): Promise<AgentMcpSession> {
   const { session, opened } = await play_open(content, { signal, profile });
   const o = opened as { protocol?: unknown; profile?: unknown } | null;
@@ -681,6 +706,24 @@ export class AgentMcpSessions {
    * failed or cancelled open leaves no session.
    */
   open(args: z.infer<typeof OPEN_ARGS>, signal?: AbortSignal): Promise<Reply> {
+    return this.open_with(async (abort) => {
+      const c = await open_content(args);
+      return { session: await this.#open(c, abort), text: (id) => open_text(id, c) };
+    }, signal);
+  }
+
+  /**
+   * open on a starter of the caller's: the dev profile's (mcp/dev_tools.ts).
+   * start resolves with the session and its reply's text by id; its signal
+   * aborts when the open is cancelled or the session closed while it opens.
+   */
+  open_with(
+    start: (signal: AbortSignal) => Promise<{
+      session: AgentMcpSession;
+      text: (id: string) => string;
+    }>,
+    signal?: AbortSignal,
+  ): Promise<Reply> {
     if (this.#entries.size >= this.#max) {
       return this.#track(Promise.resolve(reply_error(
         "open: " + this.#max + " sessions are open (" +
@@ -689,9 +732,9 @@ export class AgentMcpSessions {
     }
     const id = "s" + this.#next++;
     const abort = new AbortController();
-    const content = open_content(args);
     signal?.addEventListener("abort", () => abort.abort(), { once: true });
-    const opening = content.then((c) => this.#open(c, abort.signal));
+    const started = start(abort.signal);
+    const opening = started.then((o) => o.session);
     const entry: Entry = {
       id,
       abort,
@@ -707,8 +750,7 @@ export class AgentMcpSessions {
     });
     return this.#track((async () => {
       try {
-        await opening;
-        return reply(open_text(id, await content));
+        return reply((await started).text(id));
       } catch (err) {
         if (abort.signal.aborted === false) return reply_error(err);
         return reply_error("session " + id + " was closed while it opened");
@@ -783,9 +825,9 @@ export class AgentMcpSessions {
 
 // TOOLS
 
-// Runs a play op in the session's child, with the footer. The schema has
-// checked that session is a string.
-function tool(sessions: AgentMcpSessions, op: SessionOp) {
+// Runs a play op in the session's child (or in dev a dev op, named as its
+// tool), with the footer. The schema has checked that session is a string.
+function tool(sessions: AgentMcpSessions, op: SessionOp | string) {
   return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
     sessions.call(session as string, async (s) => {
       const r = await s.request(op, args) as SessionResult;
@@ -795,7 +837,8 @@ function tool(sessions: AgentMcpSessions, op: SessionOp) {
         record += "\n" + session_record_line(entry);
       }
       return r.text + record + "\ntic=" + r.tic +
-        (r.hash !== "" ? " hash=" + r.hash : "");
+        (r.hash !== "" ? " hash=" + r.hash : "") +
+        (r.written === true ? " written" : "");
     }, ctx.mcpReq.signal);
 }
 
@@ -817,13 +860,21 @@ const KEY_DESC =
 const BENCH_KEY_DESC =
   "Presses a key for the menus: one character, or enter escape up down left right tab backspace space. The console's keys are refused, and while the console is up (with no game) only escape, which opens the menu";
 
-// The play ops each profile lists, in order, with what it lists them as
-function play_tools(profile: AgentMcpProfile): [SessionOp, ToolSpec][] {
+// The play ops each profile lists, in order, with what it lists them as.
+// dev's step also takes a format (mcp/dev_tools.ts DEV_STEP_FORMAT).
+function play_tools(
+  profile: AgentMcpProfile,
+  dev: DevTools | null = null,
+): [SessionOp, ToolSpec][] {
   const bench = profile === "benchmark";
   const step: ToolSpec = {
     description:
       "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. A cancel stops it at its next tic.",
-    inputSchema: bench ? BENCH_STEP_ARGS : STEP_ARGS,
+    inputSchema: bench ?
+      BENCH_STEP_ARGS :
+      dev !== null ?
+      STEP_ARGS.extend({ format: dev.DEV_STEP_FORMAT }) :
+      STEP_ARGS,
     annotations: { ...LOCAL, idempotentHint: false },
   };
   const start: ToolSpec = {
@@ -893,32 +944,54 @@ function play_tools(profile: AgentMcpProfile): [SessionOp, ToolSpec][] {
   ];
 }
 
+/** mcp/dev_tools.ts, which only the dev profile imports */
+export type DevTools = typeof import("./mcp/dev_tools.ts");
+
 /**
  * Builds the server with the profile's tools, over a connection's sessions.
  * serveStdio calls it once per connection. A tool the profile doesn't have
- * isn't listed; the benchmark child refuses its ops too.
+ * isn't listed; the benchmark child refuses its ops too. The dev profile
+ * needs mcp/dev_tools.ts, passed in as dev.
  */
 export function agent_mcp_server(
   sessions: AgentMcpSessions,
   profile: AgentMcpProfile = "play",
+  dev: DevTools | null = null,
 ): McpServer {
+  if ((profile === "dev") !== (dev !== null)) {
+    throw new Error("agent_mcp_server: the dev tools are the dev profile's");
+  }
   const server = new McpServer(SERVER_INFO, {
-    instructions: profile === "benchmark" ?
+    instructions: dev !== null ?
+      dev.DEV_INSTRUCTIONS :
+      profile === "benchmark" ?
       BENCHMARK_INSTRUCTIONS :
       PLAY_INSTRUCTIONS,
   });
 
-  server.registerTool(
-    "open",
-    {
-      description:
-        "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
-      inputSchema: OPEN_ARGS,
-      annotations: { ...LOCAL, idempotentHint: false },
-    },
-    (args: z.infer<typeof OPEN_ARGS>, ctx: ToolContext) =>
-      sessions.open(args, ctx.mcpReq.signal),
-  );
+  if (dev !== null) {
+    server.registerTool(
+      "open",
+      dev.DEV_OPEN,
+      (args: Parameters<DevTools["dev_session_open"]>[0], ctx: ToolContext) =>
+        sessions.open_with(
+          (signal) => dev.dev_session_open(args, signal),
+          ctx.mcpReq.signal,
+        ),
+    );
+  } else {
+    server.registerTool(
+      "open",
+      {
+        description:
+          "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
+        inputSchema: OPEN_ARGS,
+        annotations: { ...LOCAL, idempotentHint: false },
+      },
+      (args: z.infer<typeof OPEN_ARGS>, ctx: ToolContext) =>
+        sessions.open(args, ctx.mcpReq.signal),
+    );
+  }
 
   server.registerTool("close", {
     description:
@@ -931,7 +1004,10 @@ export function agent_mcp_server(
     },
   }, ({ session }: { session: string }) => sessions.close(session));
 
-  for (const [op, spec] of play_tools(profile)) {
+  for (const [op, spec] of play_tools(profile, dev)) {
+    server.registerTool(op, spec, tool(sessions, op));
+  }
+  for (const [op, spec] of dev?.DEV_TOOLS ?? []) {
     server.registerTool(op, spec, tool(sessions, op));
   }
   return server;
@@ -940,7 +1016,8 @@ export function agent_mcp_server(
 /** agent_mcp_serve's options */
 export type AgentMcpServeOptions = {
   profile?: AgentMcpProfile; // the tools listed, and the children (default play)
-  open?: AgentMcpOpener; // how a session starts (default: a child of the profile)
+  dev?: DevTools; // mcp/dev_tools.ts, which the dev profile needs
+  open?: AgentMcpOpener; // how a play session starts (default: a child of the profile)
   max_sessions?: number; // open at once (default AGENT_MCP_MAX_SESSIONS)
   cancel_grace?: number; // ms (default AGENT_MCP_CANCEL_GRACE)
   onclose?: () => void; // after the connection has closed
@@ -957,14 +1034,19 @@ export function agent_mcp_serve(
   options: AgentMcpServeOptions = {},
 ): { close(): Promise<void>; sessions: AgentMcpSessions } {
   const { profile = "play" } = options;
+  const dev = options.dev ?? null;
   const sessions = new AgentMcpSessions(
     options.open ??
-      ((content, signal) => agent_mcp_open_child(content, signal, profile)),
+      ((content, signal) => {
+        // the dev profile's open is dev_tools.ts's, which needs no opener
+        if (profile === "dev") throw new Error("open: no play sessions in dev");
+        return agent_mcp_open_child(content, signal, profile);
+      }),
     options.max_sessions,
     options.cancel_grace,
   );
   const handle = serveStdio(() => {
-    const server = agent_mcp_server(sessions, profile);
+    const server = agent_mcp_server(sessions, profile, dev);
     server.server.onclose = () => {
       sessions.close_all().finally(() => options.onclose?.());
     };
@@ -990,7 +1072,7 @@ if (import.meta.main) {
   const profile = agent_mcp_profile(Deno.args);
   if (profile === null) {
     console.error(
-      "agent_mcp: takes no arguments but --profile=benchmark (deno task agent-mcp-bench): open chooses each session's content (base, game, gamedir)",
+      "agent_mcp: takes no arguments but --profile=benchmark (deno task agent-mcp-bench) or --profile=dev (deno task agent-mcp-dev): open chooses each session's content (base, game, gamedir)",
     );
     Deno.exit(2);
   }
@@ -999,15 +1081,20 @@ if (import.meta.main) {
     console.error(
       "agent_mcp: the " + profile + " profile's grants don't match: " +
         wrong.join(", ") + ". Start it with deno task " +
-        (profile === "play" ? "agent-mcp" : "agent-mcp-bench") + ".",
+        AGENT_MCP_TASKS[profile] + ".",
     );
     Deno.exit(2);
   }
-  await serve_process_stdio(profile);
+  // the dev tools load only in dev
+  const dev = profile === "dev" ? await import("./mcp/dev_tools.ts") : null;
+  await serve_process_stdio(profile, dev);
 }
 
 // The stdio entry point: serves until stdin ends or a signal
-async function serve_process_stdio(profile: AgentMcpProfile): Promise<void> {
+async function serve_process_stdio(
+  profile: AgentMcpProfile,
+  dev: DevTools | null,
+): Promise<void> {
   const process = (await import("node:process")).default;
   const { PassThrough } = await import("node:stream");
   let served: { sessions: AgentMcpSessions } | null = null;
@@ -1036,5 +1123,9 @@ async function serve_process_stdio(profile: AgentMcpProfile): Promise<void> {
       exit();
     });
   });
-  served = agent_mcp_serve(input, process.stdout, { profile, onclose: exit });
+  served = agent_mcp_serve(input, process.stdout, {
+    profile,
+    ...(dev !== null ? { dev } : {}),
+    onclose: exit,
+  });
 }

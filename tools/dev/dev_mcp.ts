@@ -12,8 +12,10 @@
  * repository (dev_root, sessions.ts: no other folder, no ref), and a shot is a
  * file name under tools/dev/out/. Claude Code starts one server of this file
  * per session, in the main checkout's folder even for a session in a worktree
- * (.claude/worktrees/<name>), so a session there passes its own folder. apps/headless/agent_mcp.ts, which a playing agent
- * talks to, has none of this.
+ * (.claude/worktrees/<name>), so a session there passes its own folder.
+ * apps/headless/agent_mcp.ts's dev profile (deno task agent-mcp-dev) has
+ * these tools in its own form and replaces this server; its play and
+ * benchmark profiles have none of them.
  *
  * The protocol is as in agent_mcp.ts: the official SDK, its serveStdio, and
  * tool calls queued to run one at a time, in arrival order.
@@ -29,6 +31,7 @@ import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
 import { MAP_MAX_SIZE } from "../../apps/headless/agent/limits.ts";
 import { dev_open, type DevSession } from "../../apps/headless/mcp/sessions.ts";
+import { DEV_READS, DEV_WRITES } from "../../apps/headless/mcp/dev_calls.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
 
@@ -39,29 +42,11 @@ const INSTRUCTIONS =
   "A headless session runs in lockstep: it advances only in map, cmd, step and some dev calls. " +
   "Writes (edicts set, view set and freeze) need a loaded map. See tools/dev/README.md.";
 
-/**
- * The functions of each apps/headless/dev/ module: dev's description, and
- * the only ones dev calls (DEV_CALLS). tools/tests/dev_mcp_test.js checks
- * them against the modules' exports.
- */
-export const DEV_READS: Record<string, string[]> = {
-  cvars: ["get(name)", "find(pattern)"],
-  commands: ["get(name)", "find(pattern)"],
-  files: ["find(name)", "searchPath()", "maps()"],
-  edicts: ["get(num, fields?)", "find({ classname?, field?, value?, limit? })"],
-  netplay: ["read(next?)"],
-};
-export const DEV_WRITES: Record<string, string[]> = {
-  edicts: ["set(num, { field: value })"],
-  view: [
-    "set({ origin?, angles?, fov? })",
-    "freeze({ time?, seed?, hide? })",
-    "thaw()",
-    "draw()",
-  ],
-};
+// The functions of each dev module: dev's description, and the only ones
+// dev calls (DEV_CALLS). agent-mcp's dev profile lists the same table.
+export { DEV_READS, DEV_WRITES };
 
-const dev_list = (table: Record<string, string[]>) =>
+const dev_list = (table: Readonly<Record<string, readonly string[]>>) =>
   Object.entries(table).map(([module, fns]) => module + " " + fns.join(", "))
     .join("; ");
 

@@ -16,6 +16,7 @@ import {
   Dev_CheckMounted,
   Dev_ContentFiles,
   Dev_LoopbackOrigin,
+  Dev_OffLoopback,
   Dev_RequirePaks,
   Dev_ShotPath,
 } from "../dev/browser_backend.js";
@@ -123,6 +124,65 @@ Deno.test("dev browser: a relative shot stays in tools/dev/out/", () => {
   assert(path.endsWith("/tools/dev/out/e1m1/door.png"), path);
   assertThrows(() => Dev_ShotPath("../door.png"), /leaves/, "parent");
   assertThrows(() => Dev_ShotPath("door.jpg"), /\.png/, "not a png");
+});
+
+Deno.test("dev browser: what leaves this machine", () => {
+  for (
+    const url of [
+      "http://example.com/",
+      "https://lobby.example.org/rooms",
+      "ws://192.168.1.2:8137/",
+      "wss://[2001:db8::1]/",
+      "http://127.0.0.2/",
+      "http://localhost.example.com/",
+    ]
+  ) {
+    assert(Dev_OffLoopback(url) === true, url + " is off this machine");
+  }
+  for (
+    const url of [
+      "http://127.0.0.1:5173/src/main.ts",
+      "ws://localhost:5173/",
+      "https://[::1]:8000/",
+      "data:text/plain,a",
+      "blob:http://127.0.0.1:5173/0",
+    ]
+  ) {
+    assert(Dev_OffLoopback(url) === false, url + " stays here");
+  }
+});
+
+// A page and its Worker reach a host that resolves here, until the block is
+// on: then only loopback. In its own process, as Chromium needs -A; CI has no
+// Chromium, so there it is skipped.
+Deno.test("dev browser: a session's page can't reach a host off this machine", async () => {
+  const out = await new Deno.Command("deno", {
+    args: [
+      "run",
+      "-A",
+      fileURLToPath(
+        new URL("fixtures/loopback_block_probe.js", import.meta.url),
+      ),
+    ],
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const decoder = new TextDecoder();
+  assert(out.success, decoder.decode(out.stderr));
+  const result = JSON.parse(decoder.decode(out.stdout));
+  if (result.skip !== undefined) {
+    console.log("skipped: " + result.skip);
+    return;
+  }
+  const reached = { fetched: "reached", socket: "reached" };
+  const both = { page: reached, worker: reached };
+  assertJson(result.open, { outside: both, loopback: both }, "without it");
+  assertJson(result.blocked.loopback, both, "loopback, with it");
+  for (const where of ["page", "worker"]) {
+    const { fetched, socket } = result.blocked.outside[where];
+    assert(fetched !== "reached", where + "'s fetch got out");
+    assert(socket !== "reached", where + "'s WebSocket got out");
+  }
 });
 
 Deno.test("dev-run: flags are open's defaults", () => {

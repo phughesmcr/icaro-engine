@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "icaro-dev": {
+    "icaro": {
       "command": "deno",
-      "args": ["task", "dev-mcp"]
+      "args": ["task", "agent-mcp-dev"]
     }
   }
 }

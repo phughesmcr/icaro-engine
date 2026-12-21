@@ -1,0 +1,188 @@
+// Origin: Icaro
+//
+// agent-mcp's dev profile (deno task agent-mcp-dev): the tools for building
+// the engine that apps/headless/agent_mcp.ts lists on top of play's, and how
+// a dev session opens. agent_mcp.ts imports this module only when its profile
+// is dev, and no other profile lists these tools. Web-only: no C counterpart.
+//
+// A dev session is a sessions.ts dev child (tools/dev/headless_child.ts, or
+// with backend browser tools/dev/browser_backend.js), run from this checkout
+// or with checkout from another worktree of this repository (dev_root). It
+// runs play's ops, on the play child's table, and the dev ops these tools
+// name: screenshot, log, dev_read and dev_write. dev_read and dev_write call
+// only what mcp/dev_calls.ts lists, and the child checks each call against
+// that table before it imports a dev module; a write also asks devCheckWrite,
+// where the server runs, so it needs a local server with loopback clients
+// only. The scripts' free ops (dev, eval, serverEval) have no tool.
+//
+// This module imports no engine and no dev module: the import-graph test
+// (tools/tests/dev_run_test.js) walks it from agent_mcp.ts.
+
+import * as z from "zod";
+import { AGENT_MCP_BASES } from "./content.ts";
+import { dev_call_list, DEV_READS, DEV_WRITES } from "./dev_calls.ts";
+import { dev_open_with, type DevSession, PLAY_TIMEOUT } from "./sessions.ts";
+
+/** The dev profile's instructions, before any session is open */
+export const DEV_INSTRUCTIONS =
+  `Builds and checks Icaro Engine, in sessions: play's tools, and screenshot, log, dev_read and dev_write. Call open first: it returns a session id, which every other tool takes, the session's start map and the log's cursor. close ends a session.
+A session runs this checkout, or with open's checkout another worktree of this repository: a session working in .claude/worktrees/<name> passes its own folder. backend headless (default) runs in lockstep, like play's sessions; backend browser renders in a Chromium page, which can reach only this machine (HTTP and WebSocket off loopback are refused). A browser session has start, step, observe, cmd and the dev tools, not goto, turn_to, attack, key or menu, and no seed or truth.
+Calls to one session run one at a time, in the order they arrive. Each result ends "tic=N hash=H", and with " written" after a dev_write, until the next start: the hash is then no replay's.
+start {session, map, skill} starts a game (default: the start map). log {session, since} lists console lines, warnings and errors since a cursor; each log answers the next cursor. dev_read and dev_write call the dev functions their descriptions list. A write needs a game this session's process serves, with only loopback clients. See tools/dev/README.md.`;
+
+const SESSION = z.string().max(32).describe(
+  "The session id that open returned",
+);
+
+// Game directory names; the child checks them (sys.ts comGameDirIsValid)
+const NAMES = z.array(z.string().max(64)).max(16);
+
+const OPEN_ARGS = z.strictObject({
+  backend: z.enum(["headless", "browser"]).optional().describe(
+    "headless (default), or browser to render",
+  ),
+  base: z.enum(AGENT_MCP_BASES).optional().describe(
+    "The data, as the browser's ?base=: id1, rerelease, librequake or icaro (built from the checkout's content/base/). Left out: headless, the repository's data; browser, librequake",
+  ),
+  game: NAMES.optional().describe(
+    "Game directories, as -game (a browser session takes one)",
+  ),
+  args: z.array(z.string().max(256)).max(32).optional().describe(
+    "Further engine arguments (+set name value, ...), sent in the open request, never on the child's command line; headless only",
+  ),
+  renderer: z.enum(["webgpu", "webgl"]).optional().describe(
+    "Browser only: the renderer (default: the engine's choice)",
+  ),
+  size: z.array(z.number().int().min(1).max(8192)).length(2).optional()
+    .describe("Browser only: the viewport [width, height] (default 1280x720)"),
+  checkout: z.string().max(4096).optional().describe(
+    "Absolute path of a git worktree of this repository to run the session from, instead of this server's checkout",
+  ),
+  headed: z.boolean().optional().describe(
+    "Browser only: show the window on this machine's screen (default false). Lockstep still holds",
+  ),
+});
+
+/** The dev profile's open: its schema, description and annotations */
+export const DEV_OPEN = {
+  description:
+    "Starts a session: an engine in a process of its own, headless or in a browser, from this checkout or another worktree of this repository. Returns its id, which every other tool takes, its start map and the log's cursor.",
+  inputSchema: OPEN_ARGS,
+  annotations: {
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+};
+
+/**
+ * Starts a dev session for open, and its reply's text by session id. An
+ * abort ends the process it is starting.
+ */
+export async function dev_session_open(
+  args: z.infer<typeof OPEN_ARGS>,
+  signal: AbortSignal,
+): Promise<{ session: DevSession; text: (id: string) => string }> {
+  const { checkout, ...rest } = args;
+  const { session, opened } = await dev_open_with({
+    ...rest,
+    size: rest.size as [number, number] | undefined,
+    root: checkout,
+    timeout: PLAY_TIMEOUT,
+    signal,
+  });
+  if (typeof opened.level !== "string") {
+    await session.close();
+    throw new Error(
+      "open: the checkout is older than this server's dev tools: merge origin/dev into it",
+    );
+  }
+  return {
+    session,
+    text: (id) =>
+      "session " + id + ": " + (rest.backend ?? "headless") +
+      ", start map " + opened.level + ", log cursor " + opened.next +
+      '. Begin with start {session: "' + id + '", map: "' + opened.level +
+      '", skill: 1}.',
+  };
+}
+
+/** step's format, which only the dev profile has */
+export const DEV_STEP_FORMAT = z.enum(["text", "json"]).optional().describe(
+  "text (default), or json: the observation's fields (AgentObservation, apps/headless/agent/types.ts)",
+);
+
+const SHOT_ARGS = z.strictObject({
+  session: SESSION,
+  file: z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/).max(128)
+    .describe(
+      "A .png file name, without folders: it goes in tools/dev/out/, which git ignores",
+    ),
+});
+
+const LOG_ARGS = z.strictObject({
+  session: SESSION,
+  since: z.number().int().min(0).optional().describe(
+    "A cursor: open's, or the last log's next (default 0, the whole log)",
+  ),
+});
+
+const call_args = (modules: string) =>
+  z.strictObject({
+    session: SESSION,
+    module: z.string().max(32).describe(modules),
+    fn: z.string().max(64).describe("One of the module's functions listed"),
+    args: z.array(z.unknown()).max(8).optional().describe(
+      "Its arguments, as JSON",
+    ),
+  });
+
+/** A dev tool: the child op of its name, with its schema and annotations */
+export type DevToolSpec = {
+  description: string;
+  inputSchema: z.ZodObject;
+  annotations: Record<string, boolean>;
+};
+
+/**
+ * The dev tools, listed after play's: each runs the child op of its name
+ * (tools/dev/headless_child.ts, tools/dev/browser_backend.js)
+ */
+export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
+  ["screenshot", {
+    description:
+      "Browser sessions only: writes a PNG of the view and its overlay, and returns { path, width, height, luminance }, its path in the checkout and its mean luminance (0 to 255; near 0 is a black view). It waits out a level's loading plaque.",
+    inputSchema: SHOT_ARGS,
+    annotations: { destructiveHint: false, openWorldHint: false },
+  }],
+  ["log", {
+    description:
+      "Console lines, warnings and errors since a cursor: { next, entries [{ seq, kind, text }] }. Pass next as since to read on.",
+    inputSchema: LOG_ARGS,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  }],
+  ["dev_read", {
+    description: "Reads engine state through a dev module, only these: " +
+      dev_call_list("read") +
+      ". Returns the function's value as JSON; one that returns nothing answers \"ok\".",
+    inputSchema: call_args(Object.keys(DEV_READS).join(", ")),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  }],
+  ["dev_write", {
+    description: "Writes engine state through a dev module, only these: " +
+      dev_call_list("write") +
+      ". Needs a game this session's process serves, with only loopback clients, and marks the results written until the next start. edicts set returns the fields it wrote, read back; view draw returns { drawn, vieworg, viewangles }, drawn false headless.",
+    inputSchema: call_args(Object.keys(DEV_WRITES).join(", ")),
+    annotations: { destructiveHint: true, openWorldHint: false },
+  }],
+];

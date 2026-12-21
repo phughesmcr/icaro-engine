@@ -3,13 +3,7 @@
 // that apps/headless/agent_mcp.ts, which a playing agent talks to, has no write tool.
 
 import { PassThrough } from "node:stream";
-import {
-  DEV_CALLS,
-  dev_mcp_close_all,
-  dev_mcp_serve,
-  DEV_READS,
-  DEV_WRITES,
-} from "../dev/dev_mcp.ts";
+import { DEV_CALLS, dev_mcp_close_all, dev_mcp_serve } from "../dev/dev_mcp.ts";
 import { dev_root } from "../../apps/headless/mcp/sessions.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { mcp_client } from "../../tests/support/agent_mcp_client.ts";
@@ -276,27 +270,8 @@ Deno.test("dev-mcp: dev_root accepts only a worktree of the same repository", as
   }
 });
 
-Deno.test("dev-mcp: dev's description lists every dev function", async () => {
-  const listed = (table, module) =>
-    (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
-  for await (const entry of Deno.readDir(ROOT + "apps/headless/dev")) {
-    const module = entry.name.replace(/\.ts$/, "");
-    if (module === "guard" || module === entry.name) continue;
-    const source = await Deno.readTextFile(
-      ROOT + "apps/headless/dev/" + entry.name,
-    );
-    // dev* exports (devMatches) are helpers for the engine's own callers
-    const exported = [
-      ...source.matchAll(/^export (?:async )?function (\w+)/gm),
-    ].map((m) => m[1]).filter((name) => /^dev[A-Z]/.test(name) === false)
-      .sort();
-    const described = [
-      ...listed(DEV_READS, module),
-      ...listed(DEV_WRITES, module),
-    ].sort();
-    assertJson(described, exported, module + "'s functions");
-  }
-});
+// The table's match with the dev modules' exports: mcp/dev_calls.ts, which
+// this server lists (apps/headless/tests/mcp/dev_tools_test.js)
 
 Deno.test("dev-mcp: dev refuses what its description doesn't list", async () => {
   const c = await connect();
