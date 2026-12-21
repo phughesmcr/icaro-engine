@@ -55,8 +55,7 @@ textures and meshes.
 
 - MD5 and IQM models have been drawn only in desktop Chromium, not on a phone or a
   headset. (unchecked)
-- BSP2 maps with more than 32,767 leafs haven't been loaded in a browser, and
-  2PSB and `RGBLIGHTING` have been tried only with made-up files. (unchecked)
+- `RGBLIGHTING` has been tried only with made-up files. (unchecked)
 - Replacement skins haven't been tried with a real one. (unchecked)
 - It isn't known which published maps need `LMSHIFT` and not `RGBLIGHTING`.
 - The size of an MD5 model's poses isn't limited, as an IQM's is, so a bad file

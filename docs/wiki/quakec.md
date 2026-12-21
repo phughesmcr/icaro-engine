@@ -253,11 +253,10 @@ scripts and debugger. `js_run_script` is refused.
 
 ## Open issues
 
-- Quoth and Copper haven't been run with the current `checkextension` answers.
-  (unchecked)
-- `SendEntity` and `CSQC_Ent_Update` have run one published mod, FTE's `csqctest`, in a
-  local game: its players, monsters, rockets and nails are sent, change and are removed.
-  Not run with a remote server or a second player. (unchecked)
+- `SendEntity` and `CSQC_Ent_Update` have run one published mod, FTE's `csqctest`: its
+  players, monsters, rockets and nails are sent, change and are removed in a local
+  game, and a guest in a browser-hosted room gets them too, with the rockets' and
+  nails' removals (21 December 2026, two Chromium tabs on one machine).
 - A client program's `trailparticles("tr_rocket")` and `pointparticles("te_explosion")`
   draw nothing unless `r_particledesc` names a script that has them, as in
   Quakespasm-Spiked. This is why `csqctest`'s rockets have no trail.

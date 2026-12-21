@@ -112,6 +112,11 @@ export interface LocalServerLink {
   /** Runs a server command's text there, as typed (`changelevel e1m2`). */
   command(text: string): void;
   /**
+   * Resolves once a frame has run there since it got what was posted before
+   * this, with that frame's prints on the console, or once the Worker stops.
+   */
+  ran(): Promise<void>;
+  /**
    * Runs `map` or `load` there once mapfile (the BSP it needs, which the
    * page has fetched) is there too. save, when set, is the save `load`
    * reads, so it is the one the page has. done(true) once the server has

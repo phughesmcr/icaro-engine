@@ -30,8 +30,11 @@ Mods are the test bed: they must load and play, though the feel may differ.
 
 ## How a game is chosen
 
-Each entry point mounts its paks, then reads the first line of the first
-`icaro-module.txt` in the search path. Icaro's base says `icaro`. In the base's
+Whoever starts a host passes it a `GameChoice`: `apps/web/src/main.ts` the
+page, the server's own entry `roomServerMain`, and a test the headless host.
+The shipped choices take what the content names: each mounts its paks, then
+reads the first line of the first `icaro-module.txt` in the search path.
+Icaro's base says `icaro`. In the base's
 own `pak0.pak` the file also lifts Quake's check that a modified game needs the
 registered version, which id's `common.c` does not allow for. Never put it in
 `engine.pak`, which is mounted under every game.
@@ -110,7 +113,7 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons, contact, lobby and first map, and its name on the launcher, from `icaro.json` | Icaro | done | `players`, `rooms` and `touch` are checked but not read: the room menu's choices stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | missing | needed to [ship a game](../design/shipping-a-game.md); the headless host already does |
+| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's text is Icaro's |
 
 ### The 2021 rerelease
 
@@ -123,7 +126,7 @@ runs its content, so Ironwail is the reference.
 | Bots | missing | the design waits for a decision on the parts it had to guess |
 | ctf's team prompt (`ex_prompt`) | missing | ctf asks `checkextension` first, then falls back to a message and impulses 1 and 2 or jump |
 | ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW has it, and Ironwail doesn't. It is the only way a client hears the team captures, so players see a capture only as frags. Whether to ignore it or draw a scoreboard is undecided |
-| ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 and 2048, and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console (unchecked) |
+| ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 (team pick) and 2048 (no grapple), and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console, and a guest then picks a team (desktop Chromium, 21 December 2026) |
 | `mg3`'s Laser Cannon and Mjolnir on the status bar | missing | as in Ironwail's classic bar |
 | `mg3` over original id1 data turns `scr_usekfont` on | missing | Ironwail does; the rerelease's own config does it already |
 | The episode list in `mapdb.json` | missing | the file only identifies the pak |
@@ -193,11 +196,13 @@ Not tested:
 
 - Third-party Copper and Quoth maps; any mod played past its first seconds;
   a rerelease finale. (unchecked)
-- ctf in a browser-hosted room, a carrier fragged by an enemy, and a dropped
-  flag left to return by itself. (unchecked)
-- Joining a room from the menu during a LibreQuake game, and a player with
-  LibreQuake lite joining a room on `start`, whose map differs from the full
-  release's. (unchecked)
+- ctf flags, captures and the grapple in a browser-hosted room, and a flag carrier
+  fragged by an enemy. (unchecked) Hosting, joining and picking a team work in such
+  a room, and a dropped flag returns by itself (headless, after the carrier's
+  `kill`; 21 December 2026).
+- A player with LibreQuake lite joining a room on `start`, whose map differs from
+  the full release's. (unchecked) Joining a room from the menu during a LibreQuake
+  game works (desktop Chromium, 21 December 2026).
 
 ## Decisions
 
