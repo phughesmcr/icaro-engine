@@ -18,6 +18,7 @@ import * as agent from "../../apps/headless/agent/api.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { joinMenuPorts } from "../../src/ui/menu/join.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
+import { WS_CHANNEL_RELIABLE } from "../../src/net/framing.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import {
@@ -142,6 +143,37 @@ function lagProxy(port, ms) {
   return { port: listener.addr.port, close };
 }
 
+/**
+ * Holds back the client's reliable messages while its unreliable ones pass, as
+ * WebRTC's two channels can. Set send or receive to the ms each way, and
+ * swallow to text whose reliable messages never leave.
+ */
+function slowReliable() {
+  const Real = globalThis.WebSocket;
+  const hold = { send: 0, receive: 0, swallow: "" };
+  const reliable = (data) => new Uint8Array(data)[0] === WS_CHANNEL_RELIABLE;
+  globalThis.WebSocket = class extends Real {
+    send(data) {
+      if (!reliable(data)) return super.send(data);
+      const text = new TextDecoder().decode(data);
+      if (hold.swallow !== "" && text.includes(hold.swallow)) return;
+      if (hold.send === 0) return super.send(data);
+      const copy = data.slice(); // the driver reuses its buffer
+      setTimeout(() => {
+        if (this.readyState === Real.OPEN) super.send(copy);
+      }, hold.send);
+    }
+    set onmessage(handler) {
+      super.onmessage = handler === null ? null : (event) => {
+        if (hold.receive === 0 || !reliable(event.data)) return handler(event);
+        setTimeout(() => handler(event), hold.receive);
+      };
+    }
+  };
+  hold.restore = () => globalThis.WebSocket = Real;
+  return hold;
+}
+
 const ackedOrigin = () =>
   clGetFrame(clGetIncomingSequence()).playerstate.origin;
 
@@ -152,6 +184,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
     const port = freePort();
     const room = await startRoom(pak, port);
     let lag = null;
+    const slow = slowReliable();
     try {
       assertEqual(
         room.log().includes(
@@ -215,9 +248,37 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       agent.agentAttach("realtime");
       const frames = setInterval(headlessFrame, 16);
       try {
-        const ping = await agent.agentCommand("ping");
-        assert(ping.includes("Client ping times:"), "ping: " + ping);
-        assertEqual(await agent.agentCommand("echo next"), "msg: next");
+        const assertPing = async () => {
+          const ping = await agent.agentCommand("ping");
+          assert(ping.includes("Client ping times:"), "ping: " + ping);
+          assert(!ping.includes("Current rate"), "ping: " + ping);
+          assertEqual(await agent.agentCommand("echo next"), "msg: next");
+        };
+        await assertPing();
+
+        // a command that asks the rate itself keeps its answer
+        const rate = await agent.agentCommand("cmd rate");
+        assert(/^msg: Current rate is \d+$/.test(rate), "rate: " + rate);
+
+        // moves overtake the command, then their acks overtake its reply
+        cbufAddText("disconnect\n");
+        await headlessRun(0.2);
+        await headlessConnect("ws://127.0.0.1:" + port);
+        await headlessRun(10, () => cls.signon === SIGNONS);
+        slow.send = 300;
+        await assertPing();
+        slow.send = 0;
+        slow.receive = 300;
+        await assertPing();
+        slow.receive = 0;
+
+        // a mod that swallows the question, as SV_ParseClientCommand can
+        slow.swallow = "rate\0";
+        const swallowed = await agent.agentCommand("ping");
+        assert(
+          swallowed.includes("agent: no answer from the server yet"),
+          "swallowed: " + swallowed,
+        );
       } finally {
         clearInterval(frames);
         agent.agentDetach();
@@ -228,6 +289,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         cbufAddText("-forward\ndisconnect\n");
         await headlessRun(0.2);
       }
+      slow.restore();
       lag?.close();
       await room.stop();
     }
