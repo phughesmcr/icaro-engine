@@ -7,7 +7,11 @@ import {
   viewRecordSignon,
   viewShowsWorld,
 } from "../../../src/render/frontend/view_record.ts";
-import { r_drawworld } from "../../../src/render/frontend/refdef.ts";
+import {
+  gl_subdivide_size,
+  r_drawworld,
+  r_oldwater,
+} from "../../../src/render/frontend/refdef.ts";
 import { newViewRecord } from "../../../src/render/shared/tables.ts";
 import type { RenderFrame } from "../../../src/platform/ports/view_port.ts";
 
@@ -166,4 +170,24 @@ Deno.test("the signon part says whether the map has a .lit", () => {
   assertEquals(view.unlitMap, true, "each view's fill too");
   viewRecordSignon(view, frame({}), null);
   assertEquals(view.unlitMap, false, "no world bound");
+});
+
+Deno.test("r_oldwater 1 takes GLQuake's wave over 48 units, else the corrected one", () => {
+  const view = newViewRecord();
+  const size = gl_subdivide_size.value;
+  const wave = () => {
+    viewRecordFill(view, frame({}), null);
+    return view.oldWaterWave;
+  };
+  try {
+    assertEquals(wave(), 0, "r_oldwater 0");
+    r_oldwater.value = 1;
+    gl_subdivide_size.value = 128;
+    assertEquals(wave(), 1 / 8);
+    gl_subdivide_size.value = 48;
+    assertEquals(wave(), Math.PI / 64);
+  } finally {
+    r_oldwater.value = 0;
+    gl_subdivide_size.value = size;
+  }
 });

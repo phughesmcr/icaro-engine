@@ -355,6 +355,11 @@ export interface ViewRecord {
   fastSky: boolean;
   /** r_skyalpha: the cloud layer's opacity. */
   skyAlpha: number;
+  /**
+   * r_oldwater 1's wave, in radians per texel; 0 is r_oldwater 0's warp, per
+   * pixel.
+   */
+  oldWaterWave: number;
 }
 
 /** gl_flashblend's dynamic lights, one entry a light (MAX_DLIGHTS at most). */

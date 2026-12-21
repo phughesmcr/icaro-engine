@@ -24,6 +24,7 @@ import type { CvarDesc } from "../platform/cvar_desc.ts";
 import {
   glCreateSpriteMaterial,
   glGetSceneFogNode,
+  glSetOldWater,
   glSetSceneFog,
   glSetSkyFog,
 } from "./materials.ts";
@@ -1007,6 +1008,7 @@ function rRenderScene(inSkyRoom = false): void {
 
   if (rState.scene !== null) rSyncSceneMatrix(rState.scene);
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
+  glSetOldWater(threeScene.tables.view.oldWaterWave);
 
   // rDrawBrushModel and the world's legacy chains read it
   rReadFrameClock();

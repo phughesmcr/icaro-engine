@@ -135,7 +135,8 @@ otherwise, where there is one.
 | `.lmp` and `.dds` images | IW, QSS | missing | |
 | `r_fastsky`, `r_skyalpha`, `r_oldskyleaf` | QS, IW | done | Ironwail registers the first two and never reads them |
 | `skywind`, `r_skywind` | IW | missing | |
-| `r_oldwater`, `r_waterquality`, `r_quadparticles` | QS | missing | |
+| `r_oldwater` | QS | done | 0, the default, warps each pixel, as Ironwail does; QuakeSpasm warps into an image on an `r_waterquality` grid |
+| `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |
 | Filters, links and health colours for entity boxes (`r_showbboxes_*`) | IW | missing | |
 | `colormod` | QSS, FTE | missing | |
