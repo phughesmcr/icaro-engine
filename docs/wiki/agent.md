@@ -30,6 +30,8 @@ needs `?agent=lockstep` or `?agent=realtime` to give the agent a link to it;
 without one, a lockstep step throws. A server joined over the network keeps its
 own clock, so lockstep and the calls that need it throw there too: use realtime.
 The headless host and the MCP server register no remote transports.
+In the headless host `quit` ends the game, not the engine, as the quit menu
+does in a page: the next `start` or `map` begins a new game.
 
 `goto` steers by turning the view and holding forward. A game may turn that key
 into movement its own way (relative to its camera, say), so on the ground `goto`
@@ -78,8 +80,10 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: finish the agent API and the MCP server, including an `act` tool
-  that takes any macro, `use` among them.
+- Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools, with
+  sessions, `play`, `benchmark` and `dev` profiles, an `exec` tool, and Tasks
+  and Events for long actions ([agent-mcp](../design/agent-mcp.md)). It
+  replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -127,5 +131,6 @@ level or connection.
 
 ## Design notes
 
-[rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
-its `.nav` paths.
+- [agent-mcp](../design/agent-mcp.md): one MCP server for any client.
+- [rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
+  its `.nav` paths.

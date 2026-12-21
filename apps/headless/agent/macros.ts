@@ -123,6 +123,10 @@ import { agentEventsSince, agentObserve } from "./observe.ts";
 
 // NAVIGATION AND MACROS
 
+// A macro's error with no game, as text.ts's disconnected state words it
+const AGENT_NO_GAME =
+  ': no game running (start a game: icaro.new_game("lq_e1m1", 1))';
+
 const GOTO_RADIUS = 20; // a waypoint counts as reached within this, flat
 const GOTO_STUCK_TICS = 36; // no progress for this long is stuck
 const GOTO_STUCK_DIST = 8;
@@ -651,7 +655,7 @@ async function agentGotoNow(
 ) {
   agentRequireLockstep("goto");
   if (agentLoading()) await agentSettle();
-  if (agentReady() === false) throw new Error("goto: no game running");
+  if (agentReady() === false) throw new Error("goto" + AGENT_NO_GAME);
 
   const max_tics = Math.max(
     1,
@@ -1100,7 +1104,7 @@ export function agentUse(
 async function agentUseNow(target: number | null, opts: AgentGotoOpts) {
   agentRequireLockstep("use");
   if (agentLoading()) await agentSettle();
-  if (agentReady() === false) throw new Error("use: no game running");
+  if (agentReady() === false) throw new Error("use" + AGENT_NO_GAME);
   if (agentServerActive() === false) {
     throw new Error("use: needs this game's own server (goto, then step)");
   }
@@ -1318,7 +1322,7 @@ export function agentTurnTo(
   target: number | { yaw: number },
   opts: AgentObserveOpts = {},
 ): string {
-  if (agentReady() === false) throw new Error("turn_to: no game running");
+  if (agentReady() === false) throw new Error("turn_to" + AGENT_NO_GAME);
   let label;
   if (typeof target === "number" && Number.isInteger(target) && target > 0) {
     if (agentAimPoint(target) === false) {
@@ -1360,7 +1364,7 @@ export function agentAttack(
 async function agentAttackNow(target: number, opts: AgentAttackOpts) {
   agentRequireLockstep("attack");
   if (agentLoading()) await agentSettle();
-  if (agentReady() === false) throw new Error("attack: no game running");
+  if (agentReady() === false) throw new Error("attack" + AGENT_NO_GAME);
   if (Number.isInteger(target) === false || target <= 0) {
     throw new Error("attack: target must be an entity id (#N)");
   }
