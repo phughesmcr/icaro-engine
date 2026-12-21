@@ -177,6 +177,28 @@ export const TL_MOVABLE: TLMovable[] = [
 ];
 
 /**
+ * The game's own buttons (icaro.json's "touch", in that order): moved, sized
+ * and hidden as the built-in ones, by id, so a profile keeps their places;
+ * the game sets their labels. A little smaller than a custom button, and
+ * kept as low as WPN▶, so the HUD lift has as much room as before. On its
+ * side, the first two go inward of WPN▶ and ◀, over where custom buttons
+ * start, and the next two on those places; upright, two abreast over the
+ * first two custom buttons. The rest find what room is left, and may cover a
+ * player's custom button or, on a small screen, the stick.
+ */
+// deno-fmt-ignore -- a table reads better in rows
+export const TL_GAME: TLMovable[] = [
+  { id: "touch-game-1", label: "", cx: 236, cy: 186, size: 48, up: [48, 352] },
+  { id: "touch-game-2", label: "", cx: 292, cy: 186, size: 48, up: [108, 352] },
+  { id: "touch-game-3", label: "", cx: 236, cy: 130, size: 48, up: [48, 412] },
+  { id: "touch-game-4", label: "", cx: 292, cy: 130, size: 48, up: [108, 412] },
+  { id: "touch-game-5", label: "", cx: 236, cy: 54, size: 48, up: [48, 472] },
+  { id: "touch-game-6", label: "", cx: 292, cy: 54, size: 48, up: [108, 472] },
+  { id: "touch-game-7", label: "", cx: 348, cy: 130, size: 48, up: [168, 150] },
+  { id: "touch-game-8", label: "", cx: 348, cy: 186, size: 48, up: [168, 210] },
+];
+
+/**
  * The top bar's buttons: these can only be hidden (the bar lays them out).
  * Those with `hidden` start hidden, to leave the top of the screen to the HUD:
  * the menu has what they do, and the layout editor brings them back.
@@ -229,14 +251,20 @@ function tlNewProfile(name: string): TLProfile {
 }
 
 function tlValidId(id: string): boolean {
-  for (const b of TL_MOVABLE) if (b.id === id) return true;
+  if (tlDefault(id) !== null) return true;
   for (const b of TL_HIDE_ONLY) if (b.id === id) return true;
   return false;
 }
 
 function tlDefault(id: string): TLMovable | null {
   for (const b of TL_MOVABLE) if (b.id === id) return b;
+  for (const b of TL_GAME) if (b.id === id) return b;
   return null;
+}
+
+/** Can button id move and resize (a built-in or game one, not the bar's) */
+export function tlMovable(id: string): boolean {
+  return tlDefault(id) !== null;
 }
 
 function tlCheckPlace(o: TLUntrusted | null | undefined): TLPlace {

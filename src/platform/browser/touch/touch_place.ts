@@ -4,6 +4,7 @@
 
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import {
+  TL_GAME,
   TL_MOVABLE,
   tlButton,
   type TLButtonOut,
@@ -27,10 +28,12 @@ import {
   barButtons,
   customButtons,
   type EditTarget,
+  gameButtons,
   holdButtons,
   PAUSE_SIZE,
   tapButtons,
   touchButtonById,
+  touchGameShown,
   touchIsWeaponButton,
 } from "./touch_controls.ts";
 import { stickLayout } from "./touch_stick.ts";
@@ -39,6 +42,7 @@ import {
   touchReleaseHold,
   touchSetButtonPressed,
   touchSyncCustom,
+  touchSyncGame,
 } from "./touch_buttons.ts";
 import { touchLayoutBar, touchUpdateNotifyTop } from "./touch_bar.ts";
 
@@ -65,12 +69,19 @@ for (let i = 0; i < HUD_RECTS; i++) {
   hudEdges.push({ near: 0, far: 0, bottom: 0, top: 0 });
 }
 const liftButtons: { x: number; y: number; size: number }[] = []; // the default buttons, as tlHudLift takes them
-for (let i = 0; i < TL_MOVABLE.length; i++) {
+for (let i = 0; i < TL_MOVABLE.length + TL_GAME.length; i++) {
   liftButtons.push({ x: 0, y: 0, size: 0 });
 }
 // How far the HUD lifted the buttons still at their default centre (px)
 let defaultLift = 0;
 const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
+
+// Which game buttons the last layout showed (touchGameShown)
+let gameShown = 0;
+// The map the game's buttons were last read for: a new one reads them again
+// (its paks are mounted by then). Not null, so the first layout reads them.
+const NO_WORLD = {};
+let layoutWorld: unknown = NO_WORLD;
 
 // Whether the last layout showed DOWN (touchPort.canDescend)
 let downShown = true;
@@ -138,10 +149,28 @@ export function touchLayout() {
   let highest = 0; // the top of the highest default button
   weaponsShown = touchPort.hasWeapons();
   downShown = touchPort.canDescend();
+  // The game's buttons, read when the map changes (icaro.json, never per
+  // frame or per layout); every one it has lifts with the rest, shown now or
+  // not, so none jumps when its stat changes
+  const world = touchPort.cl?.worldmodel ?? null;
+  if (world !== layoutWorld) {
+    layoutWorld = world;
+    touchSyncGame(touchPort.gameButtons());
+  }
   for (const d of TL_MOVABLE) {
     if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     if (d.stickSide) continue; // the HUD lift is the action side's
     tlButton(d.id, upright, _tlButton);
+    if (_tlButton.hidden || !_tlButton.atDefault) continue;
+    const b = liftButtons[n++];
+    b.x = insetNear + _tlButton.cx * scale;
+    b.y = touchArea.insetBottom + _tlButton.cy * scale;
+    b.size = _tlButton.size * scale;
+    highest = Math.max(highest, b.y + b.size / 2);
+  }
+  for (const g of gameButtons) {
+    if (g.command === "") continue;
+    tlButton(g.id, upright, _tlButton);
     if (_tlButton.hidden || !_tlButton.atDefault) continue;
     const b = liftButtons[n++];
     b.x = insetNear + _tlButton.cx * scale;
@@ -230,6 +259,27 @@ export function touchLayout() {
       b.touches.size > 0
     ) {
       touchReleaseHold(b);
+    }
+  }
+
+  // The game's own buttons: those it has, while their stats say so (checked
+  // each frame, touchLayoutFrame); the layout editor has every one it has
+  gameShown = touchGameShown(touchPort.cl?.stats ?? null);
+  for (let i = 0; i < gameButtons.length; i++) {
+    const b = gameButtons[i];
+    tlButton(b.id, upright, _tlButton);
+    place(
+      b.el,
+      _tlButton.cx,
+      _tlButton.cy,
+      _tlButton.size,
+      _tlButton.hidden,
+      touchLift(b.id),
+    );
+    if (
+      b.command === "" || (!touchState.editing && (gameShown & (1 << i)) === 0)
+    ) {
+      b.el.style.display = "none";
     }
   }
 
@@ -360,18 +410,26 @@ export function touchEditTargets(out: EditTarget[]): EditTarget[] {
     const b = touchButtonById(d.id);
     if (b !== null) out.push({ id: d.id, el: b.el, custom: -1 });
   }
+  for (const b of gameButtons) {
+    if (b.command !== "") out.push({ id: b.id, el: b.el, custom: -1 });
+  }
   for (let i = 0; i < customButtons.length; i++) {
     out.push({ id: customButtons[i].id, el: customButtons[i].el, custom: i });
   }
   return out;
 }
 
-/** Lays out again if the cvars, the profile, the HUD or the weapons changed */
+/**
+ * Lays out again if the cvars, the profile, the HUD, the weapons, the map or
+ * the game buttons' stats changed
+ */
 export function touchLayoutFrame(): void {
   if (
     touchMeasureHud() || touchLayoutKey() !== layoutKey ||
     tlState.tlVersion !== layoutVersion ||
     touchPort.hasWeapons() !== weaponsShown ||
+    touchGameShown(touchPort.cl?.stats ?? null) !== gameShown ||
+    (touchPort.cl?.worldmodel ?? null) !== layoutWorld ||
     touchPort.canDescend() !== downShown
   ) {
     touchLayout();

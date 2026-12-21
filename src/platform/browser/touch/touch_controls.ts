@@ -4,6 +4,7 @@
 
 import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
 import { NO_EL } from "./touch_dom.ts";
+import { TL_GAME } from "./touch_layout.ts";
 
 /** A button the layout editor can pick (touchEditTargets) */
 export interface EditTarget {
@@ -162,6 +163,37 @@ export const barButtons: BarButton[] = [
 ];
 tapButtons.push(...barButtons);
 
+// The game's own buttons (icaro.json "touch", touch_layout.ts TL_GAME): a
+// tap sends the button's impulse. touchSyncGame fills them in; one the game
+// hasn't has no command and doesn't show.
+export interface GameButton extends TapButton {
+  /** shown only while this client stat is nonzero; null: always */
+  stat: number | null;
+}
+export const gameButtons: GameButton[] = TL_GAME.map((d) => ({
+  id: d.id,
+  label: "",
+  command: "",
+  el: NO_EL,
+  stat: null,
+}));
+tapButtons.push(...gameButtons);
+
+/**
+ * Which of gameButtons show now, as bits (1 << i): the game has the button,
+ * and its stat, if it names one, is nonzero
+ */
+export function touchGameShown(stats: ArrayLike<number> | null): number {
+  let shown = 0;
+  for (let i = 0; i < gameButtons.length; i++) {
+    const b = gameButtons[i];
+    if (b.command === "") continue;
+    if (b.stat !== null && (stats?.[b.stat] ?? 0) === 0) continue;
+    shown |= 1 << i;
+  }
+  return shown;
+}
+
 // The player's own buttons (touch_layout.ts profiles), web-only: each runs a
 // command like a key binding, a +command held while the finger stays on it.
 // Rebuilt by touchSyncCustom when the profile changes.
@@ -195,5 +227,6 @@ export function touchButtonById(id: string): HoldButton | TapButton | null {
     case "touch-fire2":
       return fire2Button;
   }
+  for (const b of gameButtons) if (b.id === id) return b;
   return null;
 }

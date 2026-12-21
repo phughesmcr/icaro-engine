@@ -32,6 +32,7 @@ import {
   tlAddProfile,
   tlDeleteActive,
   tlHideButton,
+  tlMovable,
   tlMoveButton,
   tlMoveCustom,
   tlRemoveCustom,
@@ -56,6 +57,7 @@ import {
   touchShownButton,
 } from "./touch.ts";
 import { touchUpright } from "./touch_cvars.ts";
+import { gameButtons } from "./touch_controls.ts";
 
 const cmdAddCommand = (name: string, fn: () => void) =>
   touchPort.cmdAddCommand(name, fn);
@@ -353,13 +355,12 @@ function tePointerMove(e: PointerEvent): void {
 
 // Can the picked button move and resize (the bar's buttons only hide)
 function teMovable(): boolean {
-  if (selCustom >= 0) return true;
-  for (const d of TL_MOVABLE) if (d.id === selId) return true;
-  return false;
+  return selCustom >= 0 || tlMovable(selId);
 }
 
 function teLabel(id: string): string {
   for (const d of TL_MOVABLE) if (d.id === id) return d.label;
+  for (const b of gameButtons) if (b.id === id) return b.label;
   for (const d of TL_HIDE_ONLY) if (d.id === id) return d.label;
   return id;
 }

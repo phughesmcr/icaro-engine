@@ -12,9 +12,11 @@ import {
 import type { TouchControl } from "./touch_state.ts";
 import { BUTTON_CSS, haptic, makeDiv, touchEls } from "./touch_dom.ts";
 import { HINT_FIRE, HINT_WEAPONS, hintDid } from "./touch_hints.ts";
+import type { GameTouchButton } from "../../game_settings.ts";
 import {
   type CustomButton,
   customButtons,
+  gameButtons,
   type HoldButton,
   holdButtons,
   type TapButton,
@@ -180,5 +182,22 @@ export function touchSyncCustom(): void {
     }
     const label = c.label !== "" ? c.label : String(i + 1);
     if (b.el.textContent !== label) b.el.textContent = label;
+  }
+}
+
+/**
+ * Makes gameButtons match the game's list (icaro.json "touch"): each sends
+ * its impulse, and the rest have no command, so they don't show
+ */
+export function touchSyncGame(list: readonly GameTouchButton[]): void {
+  for (let i = 0; i < gameButtons.length; i++) {
+    const b = gameButtons[i];
+    const g = i < list.length ? list[i] : null;
+    b.label = g !== null ? g.label : "";
+    b.command = g !== null ? "impulse " + g.impulse + "\n" : "";
+    b.stat = g !== null ? g.stat : null;
+    if (b.el !== null && b.el.textContent !== b.label) {
+      b.el.textContent = b.label;
+    }
   }
 }

@@ -70,6 +70,7 @@ import {
 import { clViewFliesOrClimbs } from "../client/predict/prediction.ts";
 import { clientMovevars } from "../client/predict/movevars.ts";
 import { scrFovScale } from "../ui/screen/view_size.ts";
+import { comGameSettings } from "../fs/game_settings.ts";
 
 // GameClient.downOnlyDives, asked once a map: it reads the search path
 let diveWorld: object | null = null;
@@ -169,6 +170,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     hasWeapons: () =>
       gameClientState.client?.hasWeapons(cl.items, cl.stats) ?? true,
     canDescend: touchCanDescend,
+    gameButtons: () => comGameSettings().touch,
     wheelCovers: () => gameClientState.client?.wheelCoversWeapons() ?? false,
     hudBottom: () => conState.conHudTop,
     inAttack,

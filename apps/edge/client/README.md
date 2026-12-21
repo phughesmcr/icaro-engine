@@ -148,9 +148,10 @@ from it (`src/platform/game_settings.ts`), so a room server run on the built
 paks reads it too. Where no pak holds it, the room server reads a loose `icaro.json`
 in the game's folder. A bad value there is ignored.
 
-`source` and `touch`
-([the design](../../../docs/design/shipping-a-game.md#the-settings-file)) are
-checked, but nothing reads them yet, and the build says so. A setting that isn't
+The engine also reads `touch`, the game's own touch buttons
+([mobile](../../../docs/wiki/mobile.md#a-games-buttons)). `source`
+([the design](../../../docs/design/shipping-a-game.md#the-settings-file)) is
+checked, but nothing reads it yet, and the build says so. A setting that isn't
 listed, a missing required one or a bad value stops the build.
 
 The privacy page's other words stay, with the game's name for Icaro's. They

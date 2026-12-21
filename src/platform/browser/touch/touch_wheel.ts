@@ -9,6 +9,7 @@ import { touch_size, touchLayoutScale, touchUpright } from "./touch_cvars.ts";
 import { haptic, touchEls } from "./touch_dom.ts";
 import {
   customButtons,
+  gameButtons,
   holdButtons,
   touchButtonById,
   weaponNextButton,
@@ -220,6 +221,7 @@ function buttonsTop(): number {
   let top = window.innerHeight;
   for (const b of holdButtons) top = higher(b.el, top);
   for (const b of customButtons) top = higher(b.el, top);
+  for (const b of gameButtons) top = higher(b.el, top);
   top = higher(weaponNextButton.el, top);
   return higher(touchButtonById("touch-weapon-prev")?.el, top);
 }

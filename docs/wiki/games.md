@@ -111,7 +111,7 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A game chosen by its content | Icaro | done | |
 | The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, players passing through, predicted at any ping, and the far side drawn through each, are done; objects don't pass, and there are no sounds, no crosshair and no touch or gamepad input for the second portal; see Open issues |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
-| A game's own title, description, address, share card, icons, contact, lobby, first map, player counts and room menu, and its name on the launcher, from `icaro.json` | Icaro | done | `source` and `touch` are checked but not read ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
+| A game's own title, description, address, share card, icons, contact, lobby, first map, player counts and room menu, and its name on the launcher, from `icaro.json` | Icaro | done | the touch buttons are on [mobile](mobile.md#a-games-buttons); `source` is checked but not read ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
 | The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's LibreQuake wording is Icaro's |
 

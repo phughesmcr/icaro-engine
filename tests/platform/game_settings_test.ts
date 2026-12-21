@@ -56,3 +56,53 @@ Deno.test("icaro.json: players and rooms keep what is good in them", () => {
     "the room's limit",
   );
 });
+
+Deno.test("icaro.json: touch buttons keep the good ones, at most 8", () => {
+  const good = gameSettingsParse(JSON.stringify({
+    touch: [
+      { label: "USE", impulse: 30, stat: 69 },
+      { label: "GADGET", impulse: 40 },
+    ],
+  }));
+  assertEqual(
+    JSON.stringify(good.touch),
+    '[{"label":"USE","impulse":30,"stat":69},' +
+      '{"label":"GADGET","impulse":40,"stat":null}]',
+    "as written, a missing stat as null",
+  );
+  const bad = gameSettingsParse(JSON.stringify({
+    touch: [
+      { label: "GADGETS", impulse: 40 }, // over 6 characters
+      { label: " ", impulse: 1 },
+      { label: "A\nB", impulse: 1 },
+      { label: "USE" },
+      { label: "USE", impulse: 0 },
+      { label: "USE", impulse: 256 },
+      { label: "USE", impulse: 1.5 },
+      { label: "USE", impulse: "30" },
+      { label: "USE", impulse: 30, stat: -1 },
+      { label: "USE", impulse: 30, stat: 256 },
+      { label: "USE", impulse: 30, stat: null },
+      null,
+      "USE",
+    ],
+  }));
+  assertEqual(bad.touch.length, 0, "none of them");
+  assertEqual(
+    gameSettingsParse('{"touch":{"label":"A"}}').touch.length,
+    0,
+    "not a list",
+  );
+  assertEqual(gameSettingsParse(null).touch.length, 0, "no file");
+  const many = gameSettingsParse(JSON.stringify({
+    touch: Array.from(
+      { length: 10 },
+      (_, i) => ({ label: "B" + i, impulse: 1 + i }),
+    ),
+  }));
+  assertEqual(
+    many.touch.map((b) => b.label).join(),
+    "B0,B1,B2,B3,B4,B5,B6,B7",
+    "the first 8",
+  );
+});

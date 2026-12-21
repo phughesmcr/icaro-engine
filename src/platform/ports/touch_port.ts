@@ -5,6 +5,7 @@
 
 import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../cvar_desc.ts";
+import type { GameTouchButton } from "../game_settings.ts";
 import type { Cvar } from "../../console/cvar_registry.ts";
 import type {
   InputClientLike,
@@ -74,6 +75,8 @@ export interface TouchPort {
   hasWeapons: () => boolean;
   /** Whether the DOWN button does anything now (or might, in a mod) */
   canDescend: () => boolean;
+  /** The game's own buttons (icaro.json "touch"); read on each layout */
+  gameButtons: () => readonly GameTouchButton[];
   /** Whether the weapon wheel holds all of the running game's weapons */
   wheelCovers: () => boolean;
   /** How far down the HUD along the top reaches, in CSS pixels; 0 if none */
@@ -101,6 +104,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   sbarGetFootprint: () => [],
   hasWeapons: () => true,
   canDescend: () => true,
+  gameButtons: () => [],
   wheelCovers: () => false,
   hudBottom: () => 0,
   inAttack: { down: [0, 0], state: 0 },

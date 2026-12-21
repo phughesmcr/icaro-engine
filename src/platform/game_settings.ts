@@ -28,6 +28,23 @@ export const GAME_SETTINGS_ROOM_ROWS = [
   "timelimit",
 ] as const;
 
+/** The most touch buttons a game adds: as many as a player's own layout may. */
+export const GAME_SETTINGS_TOUCH_BUTTONS = 8;
+/** The longest touch button label: a custom button's (touch_layout.ts). */
+export const GAME_SETTINGS_TOUCH_LABEL = 6;
+/** The highest impulse a button sends: the impulse byte of a move. */
+export const GAME_SETTINGS_IMPULSE_MAX = 255;
+/** The highest client stat a button can follow (MAX_CL_STATS - 1). */
+export const GAME_SETTINGS_STAT_MAX = 255;
+
+/** A touch button of the game's: its label, and the impulse a tap sends. */
+export interface GameTouchButton {
+  label: string;
+  impulse: number;
+  /** shown only while this client stat is nonzero; null: always */
+  stat: number | null;
+}
+
 export type GameRoomType = (typeof GAME_SETTINGS_ROOM_TYPES)[number];
 export type GameRoomRow = (typeof GAME_SETTINGS_ROOM_ROWS)[number];
 
@@ -38,6 +55,8 @@ export interface GameSettings {
   players: { default: number | null; max: number | null };
   /** a room's first game type, and the menu rows it leaves out */
   rooms: { type: GameRoomType | null; hide: readonly GameRoomRow[] };
+  /** the game's touch buttons, in order; the bad ones left out */
+  touch: readonly GameTouchButton[];
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -50,6 +69,39 @@ const playerCount = (value: unknown): number | null =>
     value <= GAME_SETTINGS_MAX_PLAYERS ?
     value :
     null;
+
+const whole = (value: unknown, lo: number, hi: number): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value >= lo &&
+    value <= hi ?
+    value :
+    null;
+
+/**
+ * Whether value is a touch button's label: one line of text, not blank, at
+ * most GAME_SETTINGS_TOUCH_LABEL characters (the build's check too).
+ */
+export function gameSettingsIsTouchLabel(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "" &&
+    [...value].length <= GAME_SETTINGS_TOUCH_LABEL &&
+    // deno-lint-ignore no-control-regex
+    /[\x00-\x1f\x7f]/.test(value) === false;
+}
+
+/** A touch button of the file's, or null if any of it is bad. */
+function touchButton(value: unknown): GameTouchButton | null {
+  const button = record(value);
+  const impulse = whole(button.impulse, 1, GAME_SETTINGS_IMPULSE_MAX);
+  const stat = button.stat === undefined ?
+    null :
+    whole(button.stat, 0, GAME_SETTINGS_STAT_MAX);
+  if (
+    gameSettingsIsTouchLabel(button.label) === false || impulse === null ||
+    (button.stat !== undefined && stat === null)
+  ) {
+    return null;
+  }
+  return { label: button.label, impulse, stat };
+}
 
 /** The settings in text, an icaro.json's contents (null: there is none). */
 export function gameSettingsParse(text: string | null): GameSettings {
@@ -78,5 +130,9 @@ export function gameSettingsParse(text: string | null): GameSettings {
         null,
       hide: GAME_SETTINGS_ROOM_ROWS.filter((row) => hide.includes(row)),
     },
+    touch: (Array.isArray(file.touch) ? file.touch : [])
+      .slice(0, GAME_SETTINGS_TOUCH_BUTTONS)
+      .map(touchButton)
+      .filter((button) => button !== null),
   };
 }
