@@ -14,7 +14,7 @@ import {
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { sysPageURL } from "../../platform/sys.ts";
+import { sysPageReplaceURL, sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCharacter,
   mDrawPic,
@@ -569,7 +569,7 @@ function mLanConfigJoin(roomId: string) {
   }
 
   // Update browser URL so user can share it
-  history.replaceState(null, "", sysPageURL(roomId));
+  sysPageReplaceURL(sysPageURL(roomId));
   mLanConfigConnect(connectUrl);
 }
 

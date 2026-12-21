@@ -22,7 +22,7 @@ import {
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { sysPageURL } from "../../platform/sys.ts";
+import { sysPageReplaceURL, sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCursor,
   mDrawPic,
@@ -434,7 +434,7 @@ function mHostInBrowser(mapName: string) {
       room.public === true ? "listed" : "private",
     );
     // The address to share
-    history.replaceState(null, "", sysPageURL(room.id));
+    sysPageReplaceURL(sysPageURL(room.id));
     if (getKeyDest() === key_game) mMenuInviteF(mMainContinue);
   }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure

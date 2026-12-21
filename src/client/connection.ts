@@ -165,7 +165,12 @@ import {
   vResetPunchAngles,
   vUsePrediction,
 } from "./view/view.ts";
-import { sysFloatTime, sysLeaveGameURL, sysPageURL } from "../platform/sys.ts";
+import {
+  sysFloatTime,
+  sysLeaveGameURL,
+  sysPageReplaceURL,
+  sysPageURL,
+} from "../platform/sys.ts";
 import {
   clGetEntityFrame,
   clGetPredictedPlayer,
@@ -588,12 +593,12 @@ export async function clEstablishConnection(
   conDPrintf("CL_EstablishConnection: connected to %s\n", host);
 
   // Update browser URL with room ID for sharing
-  if (typeof window !== "undefined" && host.includes("?room=")) {
+  if (host.includes("?room=")) {
     try {
       const url = new URL(host);
       const roomId = url.searchParams.get("room");
-      if (roomId) {
-        history.replaceState(null, "", sysPageURL(roomId));
+      if (roomId !== null && roomId !== "") {
+        sysPageReplaceURL(sysPageURL(roomId));
       }
     } catch {
       // Ignore URL parsing errors
