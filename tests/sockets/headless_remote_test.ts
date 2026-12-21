@@ -6,13 +6,15 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { fileURLToPath } from "node:url";
-import { assertEqual } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import {
   headlessConnect,
+  headlessFrame,
   headlessInit,
   headlessRun,
 } from "../../apps/headless/host.ts";
+import * as agent from "../../apps/headless/agent/api.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { joinMenuPorts } from "../../src/ui/menu/join.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
@@ -97,6 +99,49 @@ async function startRoom(pak, port) {
   return { log: () => log, conLog, stop };
 }
 
+/** A way to the room on which every byte is ms late, each way, in order */
+function lagProxy(port, ms) {
+  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const conns = [];
+  const forward = async (from, to) => {
+    const writer = to.writable.getWriter();
+    let written = Promise.resolve();
+    try {
+      for await (const chunk of from.readable) {
+        const due = performance.now() + ms;
+        written = written.then(async () => {
+          const wait = Math.max(0, due - performance.now());
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          await writer.write(chunk);
+        }).catch(() => {}); // closed
+      }
+    } catch {
+      // closed
+    }
+    await written;
+  };
+  const accept = async () => {
+    for await (const near of listener) {
+      const far = await Deno.connect({ hostname: "127.0.0.1", port });
+      conns.push(near, far);
+      forward(near, far);
+      forward(far, near);
+    }
+  };
+  accept();
+  const close = () => {
+    listener.close();
+    for (const conn of conns) {
+      try {
+        conn.close();
+      } catch {
+        // already closed
+      }
+    }
+  };
+  return { port: listener.addr.port, close };
+}
+
 const ackedOrigin = () =>
   clGetFrame(clGetIncomingSequence()).playerstate.origin;
 
@@ -106,6 +151,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
   await TD_WithBasePak(async (pak) => {
     const port = freePort();
     const room = await startRoom(pak, port);
+    let lag = null;
     try {
       assertEqual(
         room.log().includes(
@@ -159,12 +205,30 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       await headlessRun(10, () => cls.signon === SIGNONS);
       assertEqual(cls.signon, SIGNONS, "signed on again");
       assertEqual(cls.state, ca_connected, "connected again");
+
+      // the agent's cmd waits for a distant server's reply
+      lag = lagProxy(port, 150);
+      cbufAddText("disconnect\n");
+      await headlessRun(0.2);
+      await headlessConnect("ws://127.0.0.1:" + lag.port);
+      await headlessRun(10, () => cls.signon === SIGNONS);
+      agent.agentAttach("realtime");
+      const frames = setInterval(headlessFrame, 16);
+      try {
+        const ping = await agent.agentCommand("ping");
+        assert(ping.includes("Client ping times:"), "ping: " + ping);
+        assertEqual(await agent.agentCommand("echo next"), "msg: next");
+      } finally {
+        clearInterval(frames);
+        agent.agentDetach();
+      }
     } finally {
       // Close the client's socket before the room goes, pass or fail
       if (cls.state === ca_connected) {
         cbufAddText("-forward\ndisconnect\n");
         await headlessRun(0.2);
       }
+      lag?.close();
       await room.stop();
     }
   });

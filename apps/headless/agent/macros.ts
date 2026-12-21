@@ -36,6 +36,10 @@ import {
 } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { netCanSendMessage } from "../../../src/net/driver.ts";
+import {
+  clGetIncomingSequence,
+  clGetOutgoingSequence,
+} from "../../../src/client/predict/prediction.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import {
   K_DOWNARROW,
@@ -1289,6 +1293,7 @@ async function agentCommandNow(input: unknown) {
   const worker = localServerLink();
   // lockstep: asked ahead of the tic, which then brings the answer
   const ran = agentStore.mode === "lockstep" ? worker?.ran() : undefined;
+  let answered = true; // false once a wait for the server gives up
   if (agentReady()) {
     const forwarded = agentForwarding();
     // One frame lets it take effect (an impulse rides on the next move)
@@ -1297,7 +1302,7 @@ async function agentCommandNow(input: unknown) {
       const frame = hostTiming.hostFramecount;
       await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
     }
-    if (forwarded) await agentWaitReply();
+    if (forwarded) answered = await agentWaitReply();
   }
 
   // Map loads fetch files before the server spawns: let those settle
@@ -1316,26 +1321,35 @@ async function agentCommandNow(input: unknown) {
   }
 
   await agentSettle();
-  if (worker !== null) await agentWaitWorker(ran ?? worker.ran());
+  if (worker !== null && !await agentWaitWorker(ran ?? worker.ran())) {
+    answered = false;
+  }
   // Return the unread events too, and mark them read, so the next
   // observation doesn't repeat them
   const lines = agentEventsSince(Math.min(first, agentStore.eventRead));
   agentStore.eventRead = agentStore.eventSeq;
+  // said to the caller only: the console prints nothing of the agent's
+  if (answered === false) lines.push(AGENT_NO_REPLY);
   return lines.join("\n");
 }
 
+const AGENT_NO_REPLY =
+  "agent: no answer from the server yet; its reply may come with the next call";
+
 // A server in its Worker runs what the page posted (edict) on a later frame
 // of its own, and its prints are messages that arrive after that. Lockstep
-// runs tics only if none has run it yet (no map, a room's own clock).
-async function agentWaitWorker(ran: Promise<void>) {
+// runs tics only if none has run it yet (no map, a room's own clock). False
+// if the Worker never got to it.
+async function agentWaitWorker(ran: Promise<void>): Promise<boolean> {
   let done = false;
   ran.then(() => done = true);
   await null; // so that an answer already in counts: no tic for it
-  await agentWaitFor(() => done, 1000);
-  if (agentStore.mode === "lockstep") return;
+  if (!await agentWaitFor(() => done)) return false;
+  if (agentStore.mode === "lockstep") return true;
   // the client reads the server's messages (god's reply) in a later frame
   const frame = hostTiming.hostFramecount;
   await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
+  return true;
 }
 
 // True while console text forwarded to the server (god, give, kill) is
@@ -1352,17 +1366,32 @@ function agentForwarding() {
 // replies in the frame after the one that sends it; the client reads the
 // reply at the end of that frame. The server runs a move as it reads it
 // (client_move.ts svRunCmd), so the player's QuakeC (PlayerPostThink's weapon
-// switch, say) sees the command with the next move: one more frame. A remote
-// server replies after its ack: allow two more frames, and that one. Lockstep
-// runs the frames; realtime waits for them.
-async function agentWaitReply() {
-  await agentWaitFor(() => agentForwarding() === false, 1000);
-  const frames = agentServerActive() ? 1 : 3;
+// switch, say) sees the command with the next move: one more frame. Lockstep
+// runs the frames; realtime waits for them. False if the server never
+// answered.
+async function agentWaitReply(): Promise<boolean> {
+  if (!await agentWaitFor(() => agentForwarding() === false)) return false;
+  if (!agentServerActive()) return await agentWaitRemote();
   const frame = hostTiming.hostFramecount;
-  await agentWaitFor(
-    () => hostTiming.hostFramecount - frame >= frames,
-    1000,
-  );
+  await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
+  return true;
+}
+
+// A remote server is any time away, but says which move it read last
+// (svc_moveack). One that acknowledges a move sent after the command has run
+// it. Its print is sent behind that frame's update, and over WebRTC can
+// arrive after a later one, so wait for a second round trip.
+async function agentWaitRemote(): Promise<boolean> {
+  for (let trip = 0; trip < 2; trip++) {
+    const mark = clGetOutgoingSequence(); // the next move to be sent
+    const ok = await agentWaitFor(() =>
+      clGetIncomingSequence() >= mark ||
+      // a new level or connection starts the numbers again
+      clGetOutgoingSequence() < mark || agentReady() === false
+    );
+    if (ok === false) return false;
+  }
+  return true;
 }
 
 /**
