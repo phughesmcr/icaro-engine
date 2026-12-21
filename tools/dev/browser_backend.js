@@ -245,7 +245,8 @@ let refuser = null;
  * newContext's proxy for a dev session: everything but the loopback names
  * goes to a proxy that closes the connection, so a request or WebSocket that
  * the routes don't see (a Worker's WebSocket) fails too, and so does one to an
- * address that no name resolves.
+ * address that no name resolves. <-loopback> first drops Chromium's own
+ * bypass rules, which also let link-local addresses past the proxy.
  */
 export function Dev_OffLoopbackProxy() {
   if (refuser === null) {
@@ -256,7 +257,7 @@ export function Dev_OffLoopbackProxy() {
   }
   return {
     server: "http://127.0.0.1:" + refuser.addr.port,
-    bypass: LOOPBACK_HOSTS.join(","),
+    bypass: ["<-loopback>", ...LOOPBACK_HOSTS].join(","),
   };
 }
 
@@ -577,12 +578,12 @@ async function redraw(has_view) {
 }
 
 // PNG of the page: the game's view and its 2D overlay
-async function shot(file) {
+async function shot(file, flag = "w") {
   const path = Dev_ShotPath(file);
   await page.evaluate(redraw, has_view);
   const png = await page.screenshot({ type: "png" });
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, png);
+  await writeFile(path, png, { flag });
   return path;
 }
 
@@ -641,7 +642,13 @@ async function screenshot(a) {
   ) {
     throw new Error("screenshot: file is a .png name, without folders");
   }
-  const path = await shot(a.file);
+  // wx: never over a file there, nor through a link there
+  const path = await shot(a.file, "wx").catch((err) => {
+    if (err?.code !== "EEXIST") throw err;
+    throw new Error(
+      "screenshot: tools/dev/out/" + a.file + " is there: pick another name",
+    );
+  });
   return JSON.stringify({
     path: relative(ROOT, path).split(sep).join("/"),
     ...await stats(a.file),

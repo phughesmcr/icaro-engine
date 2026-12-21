@@ -475,7 +475,8 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
   const tasks = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", ROOT)),
   ).tasks;
-  // dev also writes: its sessions' folders and screenshots
+  // dev also writes: its sessions' temporary folders (their browser children
+  // write the screenshots)
   const GRANTS = {
     play:
       "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",

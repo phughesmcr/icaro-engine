@@ -1,10 +1,9 @@
 // The developer MCP server (tools/dev/dev_mcp.ts): its tools over the real
 // protocol, headless sessions on Icaro's base, and the deno.json task. Also
-// that apps/headless/agent_mcp.ts, which a playing agent talks to, has no write tool.
+// that apps/headless/agent_mcp.ts's play profile lists no dev tool.
 
 import { PassThrough } from "node:stream";
 import { DEV_CALLS, dev_mcp_close_all, dev_mcp_serve } from "../dev/dev_mcp.ts";
-import { dev_root } from "../../apps/headless/mcp/sessions.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { mcp_client } from "../../tests/support/agent_mcp_client.ts";
 import { assert, assertJson } from "../../tests/support/assert.ts";
@@ -96,7 +95,7 @@ Deno.test("dev-mcp: no eval tool, and no way to one", async () => {
     await refused(c.call("eval", { fn: "() => 1" }), /eval/, "eval");
     await refused(
       c.call("open", { checkout: "/tmp" }),
-      /not a git checkout/,
+      /not a checkout of this repository/,
       "a folder that is no checkout",
     );
     await refused(
@@ -219,56 +218,7 @@ Deno.test("dev-mcp: open's checkout runs a session from a worktree of this repos
   }
 });
 
-Deno.test("dev-mcp: dev_root accepts only a worktree of the same repository", async () => {
-  const tmp = await Deno.makeTempDir({ prefix: "icaro-dev-root-test-" });
-  try {
-    const repo = async (name, worktree_of = null) => {
-      const dir = tmp + "/" + name;
-      await Deno.mkdir(dir + "/tools/dev", { recursive: true });
-      await Deno.writeTextFile(dir + "/tools/dev/headless_child.ts", "");
-      if (worktree_of === null) {
-        await Deno.mkdir(dir + "/.git/worktrees/wt", { recursive: true });
-      } else {
-        const gitdir = worktree_of + "/.git/worktrees/" + name;
-        await Deno.mkdir(gitdir, { recursive: true });
-        await Deno.writeTextFile(gitdir + "/commondir", "../..\n");
-        await Deno.writeTextFile(dir + "/.git", "gitdir: " + gitdir + "\n");
-      }
-      return await Deno.realPath(dir);
-    };
-    const main = await repo("main");
-    const wt = await repo("wt", main);
-    const wt2 = await repo("wt2", main);
-    const other = await repo("other");
-
-    const url = (await dev_root(wt, main)).pathname;
-    assert(url === wt + "/", "the worktree's folder, got " + url);
-    assert(
-      (await dev_root(main, wt)).pathname === main + "/",
-      "the main checkout, from a worktree",
-    );
-    assert(
-      (await dev_root(wt2, wt)).pathname === wt2 + "/",
-      "a sibling worktree, from a worktree",
-    );
-    await refused(
-      dev_root(other, main),
-      /not a checkout of this repository/,
-      "another repository",
-    );
-    await refused(dev_root(tmp, main), /not a git checkout/, "no .git");
-    await refused(dev_root(tmp + "/nowhere", main), /no folder/, "no folder");
-    await refused(dev_root("wt", main), /absolute path/, "a relative path");
-    await Deno.remove(wt + "/tools/dev/headless_child.ts");
-    await refused(
-      dev_root(wt, main),
-      /no tools\/dev\/headless_child\.ts/,
-      "an old checkout",
-    );
-  } finally {
-    await Deno.remove(tmp, { recursive: true });
-  }
-});
+// dev_root: apps/headless/tests/mcp/dev_tools_test.js
 
 // The table's match with the dev modules' exports: mcp/dev_calls.ts, which
 // this server lists (apps/headless/tests/mcp/dev_tools_test.js)
@@ -321,9 +271,9 @@ Deno.test("dev-mcp: dev refuses what its description doesn't list", async () => 
   }
 });
 
-Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
-  // A new play tool goes in this list; one that writes engine state (as eval
-  // or the dev modules do) belongs in dev_mcp.ts instead
+Deno.test("dev-mcp: agent_mcp's play profile lists no dev tool", async () => {
+  // A new play tool goes in this list; one that writes engine state through
+  // the dev modules belongs in the dev profile (mcp/dev_tools.ts) instead
   const agent = await mcp_client();
   try {
     assertJson(

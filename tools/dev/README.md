@@ -451,15 +451,15 @@ It lists play's tools (`start`, `step`, `goto`, `turn_to`, `attack`,
 `observe`, `cmd`, `key`, `menu`; [agent](../../docs/wiki/agent.md)), on the
 play child's ops, and these:
 
-| Tool         | Arguments after `session`                                                         |
-| ------------ | --------------------------------------------------------------------------------- |
+| Tool         | Arguments after `session`                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------- |
 | `open`       | no `session`; `backend`, `base`, `game`, `args`, `renderer`, `size`, `checkout`, `headed` |
-| `step`       | play's, and `format` (`text` or `json`)                                           |
-| `screenshot` | `file`: a `.png` name without folders, under `tools/dev/out/`; browser only       |
-| `log`        | `since`: a cursor, `open`'s or the last `log`'s `next`                            |
-| `dev_read`   | `module`, `fn`, `args` (a list): only what `dev_read`'s description lists        |
-| `dev_write`  | the same, for `dev_write`'s                                                       |
-| `close`      |                                                                                   |
+| `step`       | play's, and `format` (`text` or `json`)                                                   |
+| `screenshot` | `file`: a new `.png` name without folders, under `tools/dev/out/`; browser only           |
+| `log`        | `since`: a cursor, `open`'s or the last `log`'s `next`                                    |
+| `dev_read`   | `module`, `fn`, `args` (a list): only what `dev_read`'s description lists                 |
+| `dev_write`  | the same, for `dev_write`'s                                                               |
+| `close`      |                                                                                           |
 
 `map` is `start` (with `map`, `skill` and a `seed`, headless), `mark` is
 `open`'s and `log`'s cursor, and `shot` and `stats` are `screenshot`, which
@@ -470,12 +470,15 @@ until the next `start`. A browser session has `start` (no seed or truth),
 
 `dev_read` and `dev_write` call only the functions of
 `apps/headless/mcp/dev_calls.ts`'s table, which writes their descriptions:
-the child checks each call against it before it imports a dev module, and
-another module or function is refused with the valid names. A `dev_write`
+the server checks each call against it, and so does the child before it
+imports a dev module (its code is the checkout's); another module or function
+is refused with the valid names. A `dev_write`
 also asks `devCheckWrite` first, where the server runs. A script's `dev` has
 no such list; it can `load` any module anyway. There is no `eval` tool: for
-that, write a script. Calls run one at a time, in arrival order, and every
-session ends with the server. `deno task agent-mcp` and `agent-mcp-bench`, the
+that, write a script. Calls run one at a time, in arrival order. Every
+session's processes end with the server, however it ends: a child ends when
+its pipe from the server closes, and a browser child's Vite when its pipe from
+the child does. A killed server leaves the sessions' temporary folders. `deno task agent-mcp` and `agent-mcp-bench`, the
 profiles for playing, have none of these tools.
 
 `deno task dev-mcp` (`tools/dev/dev_mcp.ts`) serves the older tools, `map`,
@@ -498,7 +501,9 @@ own folder:
 `checkout` (`root` in `dev_open`) runs the session's process from that worktree: its `deno.json`,
 `tools/dev/` scripts and engine, for both backends. It must be an absolute path
 to a worktree of this repository (the main checkout included); any other folder
-is refused, since its scripts would run with this server's permissions. A
+is refused, since its scripts would run here: a headless child with its fixed
+flags, a browser child with `-A`. A `.git` that is a link, or a `.git` file
+that git's own entry for the worktree doesn't name back, is refused too. A
 worktree from before this protocol is refused with a note to merge `origin/dev`
 into it. Without the MCP, `deno task dev-run` from the worktree runs that
 worktree. `ref` is for scripts only (`dev-run`, `dev-compare`), not an MCP

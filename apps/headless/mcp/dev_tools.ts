@@ -20,7 +20,12 @@
 
 import * as z from "zod";
 import { AGENT_MCP_BASES } from "./content.ts";
-import { dev_call_list, DEV_READS, DEV_WRITES } from "./dev_calls.ts";
+import {
+  dev_call_check,
+  dev_call_list,
+  DEV_READS,
+  DEV_WRITES,
+} from "./dev_calls.ts";
 import { dev_open_with, type DevSession, PLAY_TIMEOUT } from "./sessions.ts";
 
 /** The dev profile's instructions, before any session is open */
@@ -137,11 +142,15 @@ const call_args = (modules: string) =>
     ),
   });
 
-/** A dev tool: the child op of its name, with its schema and annotations */
+/**
+ * A dev tool: the child op of its name, with its schema and annotations, and
+ * what this server checks before it sends a call on (throws to refuse it)
+ */
 export type DevToolSpec = {
   description: string;
   inputSchema: z.ZodObject;
   annotations: Record<string, boolean>;
+  check?: (args: Record<string, unknown>) => void;
 };
 
 /**
@@ -151,7 +160,7 @@ export type DevToolSpec = {
 export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
   ["screenshot", {
     description:
-      "Browser sessions only: writes a PNG of the view and its overlay, and returns { path, width, height, luminance }, its path in the checkout and its mean luminance (0 to 255; near 0 is a black view). It waits out a level's loading plaque.",
+      "Browser sessions only: writes a PNG of the view and its overlay to a new file under tools/dev/out/ (never over one there), and returns { path, width, height, luminance }, its path in the checkout and its mean luminance (0 to 255; near 0 is a black view). It waits out a level's loading plaque.",
     inputSchema: SHOT_ARGS,
     annotations: { destructiveHint: false, openWorldHint: false },
   }],
@@ -171,6 +180,8 @@ export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
       dev_call_list("read") +
       '. Returns the function\'s value as JSON; one that returns nothing answers "ok".',
     inputSchema: call_args(Object.keys(DEV_READS).join(", ")),
+    // here as well as in the child, whose code is the checkout's
+    check: (args) => void dev_call_check("read", args),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -183,6 +194,7 @@ export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
       dev_call_list("write") +
       ". Needs a game this session's process serves, with only loopback clients, and marks the results written until the next start. edicts set returns the fields it wrote, read back; view draw returns { drawn, vieworg, viewangles }, drawn false headless.",
     inputSchema: call_args(Object.keys(DEV_WRITES).join(", ")),
+    check: (args) => void dev_call_check("write", args),
     annotations: { destructiveHint: true, openWorldHint: false },
   }],
 ];

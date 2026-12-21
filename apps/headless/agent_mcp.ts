@@ -54,9 +54,11 @@
 // needs and lacks, or one it has unscoped and shouldn't (net, write, sys, ffi,
 // import, any env or run). Deno can't list grants, so a scoped extra
 // (--allow-net=host) passes; the children's fixed flags, not these, are what
-// keeps the games off the network. dev also writes (a session's temporary
-// folder, a screenshot under tools/dev/out/): unscoped, as a task can't name
-// $TMPDIR on every system, and its --allow-run=deno could write anyway. Its
+// keeps the games off the network. dev also writes each session's temporary
+// folder, which it makes and removes (a browser child, under -A, writes the
+// screenshots): unscoped, as a task can't name $TMPDIR on every system
+// (--allow-write=$TMPDIR is an empty path where it is unset), and its
+// --allow-run=deno could write anyway. Its
 // children's flags are sessions.ts DEV_BACKENDS's. It reads the game data folder (src/platform/deno/data_dir.ts:
 // $ICARO_DATA, else ~/.quake), wherever it is, hence the unscoped --allow-read
 // (a task can't name a folder resolved at run time), and runs deno for the
@@ -830,9 +832,14 @@ export class AgentMcpSessions {
 
 // Runs a play op in the session's child (or in dev a dev op, named as its
 // tool), with the footer. The schema has checked that session is a string.
-function tool(sessions: AgentMcpSessions, op: SessionOp | string) {
+function tool(
+  sessions: AgentMcpSessions,
+  op: SessionOp | string,
+  check?: (args: Record<string, unknown>) => void,
+) {
   return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
     sessions.call(session as string, async (s) => {
+      check?.(args);
       const r = await s.request(op, args) as SessionResult;
       // benchmark's record, a line each, before the footer's last line
       let record = "";
@@ -1010,8 +1017,8 @@ export function agent_mcp_server(
   for (const [op, spec] of play_tools(profile, dev)) {
     server.registerTool(op, spec, tool(sessions, op));
   }
-  for (const [op, spec] of dev?.DEV_TOOLS ?? []) {
-    server.registerTool(op, spec, tool(sessions, op));
+  for (const [op, { check, ...spec }] of dev?.DEV_TOOLS ?? []) {
+    server.registerTool(op, spec, tool(sessions, op, check));
   }
   return server;
 }
