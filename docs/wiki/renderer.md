@@ -173,8 +173,8 @@ otherwise, where there is one.
     each frame before batching draws.
   - Scripted particles are a draw for each texture and blend (18 to 46 a view on
     `ad_sepulcher`); id's are one.
-  - Sprites, coronas (`gl_flashblend 1`), a brush entity's liquids and its sky
-    faces are a draw each.
+  - Sprites, coronas (`gl_flashblend 1`) and a brush entity's liquids are a draw
+    each, and its sky faces a draw each a layer.
   - The default dynamic lights (`r_dlightpixel 0`) are added to the light maps
     on the CPU.
 - Planned after 1.0: normal and gloss maps, with the light's direction from a `.lux`
