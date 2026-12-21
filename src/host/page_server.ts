@@ -18,14 +18,20 @@ import {
   registerServerCvars,
 } from "../sim/server_cvars.ts";
 import { type HostServerCmds, hostServerCmds } from "./commands/deps.ts";
-import { localServerForward, localServerLink } from "./local_server.ts";
+import {
+  localServerForward,
+  localServerLink,
+  localServerOnlyRan,
+} from "./local_server.ts";
 import type { HostServer } from "./server_port.ts";
 
 const NO_LOCAL_SERVER = "%s: no local server (its Worker isn't running)\n";
 
 /** A command of the server's console: it runs there. */
 export function forwardF(): void {
-  if (localServerForward() === false) conPrintf(NO_LOCAL_SERVER, cmdArgv(0));
+  if (localServerForward()) return;
+  conPrintf(NO_LOCAL_SERVER, cmdArgv(0));
+  localServerOnlyRan.delete(cmdArgv(0)); // said here
 }
 
 /** A client's sign-on command, typed at this console. */

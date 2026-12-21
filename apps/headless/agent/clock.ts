@@ -220,6 +220,15 @@ export function agentCheckRemote(): void {
   ) throw new Error(AGENT_REMOTE_SERVER);
 }
 
+// goto, use and attack. A server joined over the network refuses first:
+// attach("lockstep") would only say the same
+export function agentRequireLockstep(call: string): void {
+  agentCheckRemote();
+  if (agentStore.mode !== "lockstep") {
+    throw new Error(call + ' needs lockstep mode: attach("lockstep") first');
+  }
+}
+
 // One lockstep tic. The extra microsecond keeps the frame above
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
