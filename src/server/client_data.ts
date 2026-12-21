@@ -39,6 +39,7 @@ import {
   svc_setangle,
 } from "../net/protocol/protocol_defs.ts";
 import { svs, svUser } from "./state.ts";
+import { svGame } from "./server_init.ts";
 import { FL_ONGROUND } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
 import { type Edict, prProgToEdict } from "../vm/edict_mem.ts";
@@ -122,6 +123,18 @@ export function svWriteClientdataToMessage(
   }
   if (client !== undefined) svTeleportWrite(client, msg);
 
+  // the game's own layout; with no module (unit tests) Quake's
+  const game = svGame.module;
+  if (game === null) svWriteQuakeClientdata(ent, msg);
+  else game.writeClientdata(ent, msg);
+}
+
+/**
+ * The "quake" profile's svc_clientdata: FitzQuake's layout with Icaro's wide
+ * fields (GameModule.writeClientdata).
+ * @see WinQuake/sv_main.c SV_WriteClientdataToMessage
+ */
+export function svWriteQuakeClientdata(ent: Edict, msg: SizeBufLike): void {
   let bits = 0;
 
   if (ent.v.view_ofs[2] !== DEFAULT_VIEWHEIGHT) {
