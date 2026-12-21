@@ -11,6 +11,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
+import { QUAKE_CLIENTDATA_FIELDS } from "../../src/net/protocol/snapshot_state.ts";
 import { assert } from "../support/assert.ts";
 import { analyse } from "../../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
@@ -93,6 +94,7 @@ const stubGame = {
   assets: { playerModel: null },
   roomRules: null,
   commands: { stub_game: () => {} },
+  clientdataFields: QUAKE_CLIENTDATA_FIELDS,
   writeClientdata: svWriteQuakeClientdata,
 };
 

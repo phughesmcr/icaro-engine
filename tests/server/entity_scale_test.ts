@@ -51,6 +51,7 @@ const { edClearEdict, edFree, prExtfields } = await import(
 const { prAllocEdicts } = await import("../../src/vm/progs_init.ts");
 const { prSetStringsData } = await import("../../src/vm/progs_strings.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
+const { svSnapshotBaseAge } = await import("../../src/server/entity_delta.ts");
 const { svEntScale, svWriteEntitiesToClient, svWritePlayersToClient } =
   await import("../../src/server/entity_send.ts");
 const { svNotePusherThink } = await import("../../src/server/pusher_stop.ts");
@@ -163,6 +164,7 @@ function clientParse(write, check) {
 function writeEmptyPacket(m, seq) {
   msgIo.msgWriteByte(m, svc_serversequence);
   msgIo.msgWriteLong(m, seq);
+  msgIo.msgWriteByte(m, 0); // no base
   msgIo.msgWriteByte(m, svc_packetentities);
   msgIo.msgWriteShort(m, 0);
 }
@@ -278,6 +280,7 @@ function makeWorld(scales, playerScale, setup) {
   const send = (seq) => {
     c.outgoingSequence = seq;
     const msg = makeMsg(MAX_MSGLEN);
+    msg.age = svSnapshotBaseAge(c);
     svWritePlayersToClient(c, edicts[1], pvs, msg);
     const players = msg.cursize;
     svWriteEntitiesToClient(c, edicts[1], pvs, msg);
@@ -296,6 +299,7 @@ const datagram = (seq, msg) => (m) => {
   msgIo.msgWriteFloat(m, sv.time);
   msgIo.msgWriteByte(m, svc_serversequence);
   msgIo.msgWriteLong(m, seq);
+  msgIo.msgWriteByte(m, msg.age);
   copyInto(m, msg);
 };
 

@@ -11,29 +11,44 @@ import {
   msgWriteLong,
   msgWriteShort,
 } from "../net/msg_write.ts";
-import { ENTALPHA_DEFAULT, entAlphaEncode } from "../sim/limits.ts";
+import { entAlphaEncode } from "../sim/limits.ts";
 import {
-  DEFAULT_VIEWHEIGHT,
-  SU_AMMO2,
+  CD_ACTIVEWEAPON,
+  CD_AMMO,
+  CD_ARMOR,
+  CD_HEALTH,
+  CD_IDEALPITCH,
+  CD_ITEMS,
+  CD_PUNCH,
+  CD_SHELLS,
+  CD_VELOCITY,
+  CD_VIEWHEIGHT,
+  CD_WEAPON,
+  CD_WEAPONALPHA,
+  CD_WEAPONFRAME,
+  cdSetDefault,
+  QUAKE_CLIENTDATA_FIELDS,
+  wireChar,
+  wireShort,
+} from "../net/protocol/snapshot_state.ts";
+import {
+  SU_ACTIVEWEAPON,
+  SU_AMMO,
   SU_ARMOR,
-  SU_ARMOR2,
-  SU_CELLS2,
   SU_EXTEND1,
   SU_EXTEND2,
+  SU_HEALTH,
+  SU_ICARO_WEAPONALPHA,
   SU_IDEALPITCH,
   SU_INWATER,
   SU_ITEMS,
-  SU_NAILS2,
   SU_ONGROUND,
   SU_PUNCH1,
-  SU_ROCKETS2,
-  SU_SHELLS2,
+  SU_SHELLS,
   SU_VELOCITY1,
   SU_VIEWHEIGHT,
   SU_WEAPON,
-  SU_WEAPONALPHA,
   SU_WEAPONFRAME,
-  SU_WEAPONFRAME2,
   svc_clientdata,
   svc_damage,
   svc_setangle,
@@ -64,15 +79,34 @@ export function svUpdateEntAlpha(ent: Edict): void {
   }
 }
 
-// An ammo or armour count as the wire holds it: the low byte, and the high
-// byte under an SU_*2 bit. Not in C, whose byte wraps (300 shells show as 44);
-// a count past what two bytes hold stops there.
+// An ammo or armour count as the wire holds it, a short. Not in C, whose byte
+// wraps (300 shells show as 44); a count past what two bytes hold stops there.
 function statWire(v: number): number {
   v = v | 0;
   return v < 0 ? 0 : v > 0xFFFF ? 0xFFFF : v;
 }
 
+// What a message with no base writes its client data into: never a base
+let _cdScratch = new Int32Array(0);
+
+/** A scratch array of the game profile's client data size */
+export function svClientdataScratch(): Int32Array {
+  const n = svClientdataFields();
+  if (_cdScratch.length !== n) _cdScratch = new Int32Array(n);
+  return _cdScratch;
+}
+
+/** The game profile's client data size (GameModule.clientdataFields) */
+export function svClientdataFields(): number {
+  const game = svGame.module;
+  return game === null ? QUAKE_CLIENTDATA_FIELDS : game.clientdataFields;
+}
+
 /**
+ * Revision 21: `from` is the client data of the snapshot this datagram is a
+ * delta from (null for none: the reliable signon's, or a full snapshot), and
+ * `to` gets this message's, the frame's record (the scratch where it is never
+ * a base).
  * setIdealPitch is false where an earlier datagram of the same send has run
  * svSetIdealPitch and no QuakeC has since, so its answer still holds.
  * @see WinQuake/sv_main.c SV_WriteClientdataToMessage
@@ -81,6 +115,8 @@ export function svWriteClientdataToMessage(
   ent: Edict,
   msg: SizeBufLike,
   setIdealPitch = true,
+  from: Int32Array | null = null,
+  to: Int32Array = svClientdataScratch(),
 ): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
@@ -125,25 +161,27 @@ export function svWriteClientdataToMessage(
 
   // the game's own layout; with no module (unit tests) Quake's
   const game = svGame.module;
-  if (game === null) svWriteQuakeClientdata(ent, msg);
-  else game.writeClientdata(ent, msg);
+  if (game === null) svWriteQuakeClientdata(ent, msg, from, to);
+  else game.writeClientdata(ent, msg, from, to);
 }
 
+// The base of a message that has none: the defaults
+const _cdDefault = new Int32Array(QUAKE_CLIENTDATA_FIELDS);
+cdSetDefault(_cdDefault);
+
 /**
- * The "quake" profile's svc_clientdata: FitzQuake's layout with Icaro's wide
- * fields (GameModule.writeClientdata).
+ * The "quake" profile's svc_clientdata (GameModule.writeClientdata):
+ * FitzQuake's bits as a delta from `from`, the base's client data (null:
+ * from the defaults), with Icaro's wide fields; `to` gets this message's.
  * @see WinQuake/sv_main.c SV_WriteClientdataToMessage
  */
-export function svWriteQuakeClientdata(ent: Edict, msg: SizeBufLike): void {
-  let bits = 0;
-
-  if (ent.v.view_ofs[2] !== DEFAULT_VIEWHEIGHT) {
-    bits |= SU_VIEWHEIGHT;
-  }
-
-  if (ent.v.idealpitch !== 0) {
-    bits |= SU_IDEALPITCH;
-  }
+export function svWriteQuakeClientdata(
+  ent: Edict,
+  msg: SizeBufLike,
+  from: Int32Array | null,
+  to: Int32Array,
+): void {
+  const base = from !== null ? from : _cdDefault;
 
   // stuff the sigil bits into the high bits of items for sbar, or else
   // mix in the optional mission-pack items2 field
@@ -158,64 +196,77 @@ export function svWriteQuakeClientdata(ent: Edict, msg: SizeBufLike): void {
     items = (ent.v.items | 0) | (serverflags << 28);
   }
 
-  bits |= SU_ITEMS;
+  //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail)
+  svUpdateEntAlpha(ent);
 
-  if ((ent.v.flags | 0) & FL_ONGROUND) {
-    bits |= SU_ONGROUND;
-  }
-
-  if (ent.v.waterlevel >= 2) {
-    bits |= SU_INWATER;
-  }
-
+  // the wire's values: a char wraps as C's does (velocity past 2047)
+  to[CD_VIEWHEIGHT] = wireChar(ent.v.view_ofs[2] | 0);
+  to[CD_IDEALPITCH] = wireChar(ent.v.idealpitch | 0);
   for (let i = 0; i < 3; i++) {
-    if (ent.v.punchangle[i]) {
-      bits |= SU_PUNCH1 << i;
-    }
-    if (ent.v.velocity[i]) {
+    to[CD_PUNCH + i] = wireChar(ent.v.punchangle[i] | 0);
+    to[CD_VELOCITY + i] = wireChar((ent.v.velocity[i] / 16) | 0);
+  }
+  to[CD_HEALTH] = wireShort(ent.v.health | 0);
+  to[CD_ITEMS] = items | 0;
+  to[CD_WEAPONFRAME] = (ent.v.weaponframe | 0) & 0xFFFF;
+  to[CD_ARMOR] = statWire(ent.v.armorvalue);
+  // C writes a byte; PROTOCOL_ICARO a short (MAX_MODELS 4096). Ironwail
+  // sends the high byte with SU_WEAPON2 instead.
+  to[CD_WEAPON] = svModelIndex(prGetString(ent.v.weaponmodel)) & 0xFFFF;
+  to[CD_AMMO] = statWire(ent.v.currentammo);
+  to[CD_SHELLS] = statWire(ent.v.ammo_shells);
+  to[CD_SHELLS + 1] = statWire(ent.v.ammo_nails);
+  to[CD_SHELLS + 2] = statWire(ent.v.ammo_rockets);
+  to[CD_SHELLS + 3] = statWire(ent.v.ammo_cells);
+  if (comArgsState.missionPack === false) {
+    to[CD_ACTIVEWEAPON] = (ent.v.weapon | 0) & 0xFF;
+  } else {
+    // Mission pack: send weapon as bit index. Not in C, whose loop writes
+    // nothing for no weapon and leaves the message a byte short: 255 here,
+    // which no bit has (the client shows no weapon).
+    const weapon = ent.v.weapon | 0;
+    to[CD_ACTIVEWEAPON] = weapon === 0 ?
+      255 :
+      31 - Math.clz32(weapon & -weapon);
+  }
+  //for now, weaponalpha = client entity alpha
+  to[CD_WEAPONALPHA] = ent.alpha & 0xFF;
+
+  // the delta bits, and the two that are the state
+  let bits = 0;
+  if (to[CD_VIEWHEIGHT] !== base[CD_VIEWHEIGHT]) bits |= SU_VIEWHEIGHT;
+  if (to[CD_IDEALPITCH] !== base[CD_IDEALPITCH]) bits |= SU_IDEALPITCH;
+  for (let i = 0; i < 3; i++) {
+    if (to[CD_PUNCH + i] !== base[CD_PUNCH + i]) bits |= SU_PUNCH1 << i;
+    if (to[CD_VELOCITY + i] !== base[CD_VELOCITY + i]) {
       bits |= SU_VELOCITY1 << i;
     }
   }
-
-  if (ent.v.weaponframe) {
-    bits |= SU_WEAPONFRAME;
+  if (to[CD_HEALTH] !== base[CD_HEALTH]) bits |= SU_HEALTH;
+  if (to[CD_ITEMS] !== base[CD_ITEMS]) bits |= SU_ITEMS;
+  if ((ent.v.flags | 0) & FL_ONGROUND) bits |= SU_ONGROUND;
+  if (ent.v.waterlevel >= 2) bits |= SU_INWATER;
+  if (to[CD_WEAPONFRAME] !== base[CD_WEAPONFRAME]) bits |= SU_WEAPONFRAME;
+  if (to[CD_ARMOR] !== base[CD_ARMOR]) bits |= SU_ARMOR;
+  if (to[CD_WEAPON] !== base[CD_WEAPON]) bits |= SU_WEAPON;
+  if (to[CD_AMMO] !== base[CD_AMMO]) bits |= SU_AMMO;
+  for (let i = 0; i < 4; i++) {
+    if (to[CD_SHELLS + i] !== base[CD_SHELLS + i]) bits |= SU_SHELLS << i;
   }
-
-  if (ent.v.armorvalue) {
-    bits |= SU_ARMOR;
+  if (to[CD_ACTIVEWEAPON] !== base[CD_ACTIVEWEAPON]) bits |= SU_ACTIVEWEAPON;
+  if (to[CD_WEAPONALPHA] !== base[CD_WEAPONALPHA]) {
+    bits |= SU_ICARO_WEAPONALPHA;
   }
-
-  // always send weapon
-  bits |= SU_WEAPON;
-
-  //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail; Icaro sends only these, see
-  // SU_EXTEND1 in protocol.ts)
-  svUpdateEntAlpha(ent);
-  if ((bits & SU_WEAPONFRAME) && ((ent.v.weaponframe | 0) & 0xFF00)) {
-    bits |= SU_WEAPONFRAME2;
-  }
-  if ((bits & SU_WEAPON) && ent.alpha !== ENTALPHA_DEFAULT) {
-    bits |= SU_WEAPONALPHA; //for now, weaponalpha = client entity alpha
-  }
-  // QuakeSpasm's SU_*2 bits, which Icaro sends for its other stats too
-  if (statWire(ent.v.armorvalue) > 0xFF) bits |= SU_ARMOR2;
-  if (statWire(ent.v.currentammo) > 0xFF) bits |= SU_AMMO2;
-  if (statWire(ent.v.ammo_shells) > 0xFF) bits |= SU_SHELLS2;
-  if (statWire(ent.v.ammo_nails) > 0xFF) bits |= SU_NAILS2;
-  if (statWire(ent.v.ammo_rockets) > 0xFF) bits |= SU_ROCKETS2;
-  if (statWire(ent.v.ammo_cells) > 0xFF) bits |= SU_CELLS2;
   if (bits >= 65536) {
     bits |= SU_EXTEND1;
   }
   if (bits >= 16777216) {
     bits |= SU_EXTEND2;
   }
-  //johnfitz
 
   // send the data
   msgWriteByte(msg, svc_clientdata);
   msgWriteShort(msg, bits & 0xFFFF);
-
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & SU_EXTEND1) {
     msgWriteByte(msg, (bits >> 16) & 0xFF);
@@ -225,67 +276,24 @@ export function svWriteQuakeClientdata(ent: Edict, msg: SizeBufLike): void {
   }
   //johnfitz
 
-  if (bits & SU_VIEWHEIGHT) {
-    msgWriteChar(msg, ent.v.view_ofs[2]);
-  }
-
-  if (bits & SU_IDEALPITCH) {
-    msgWriteChar(msg, ent.v.idealpitch);
-  }
-
+  // the fields, in bit order
+  if (bits & SU_VIEWHEIGHT) msgWriteChar(msg, to[CD_VIEWHEIGHT]);
+  if (bits & SU_IDEALPITCH) msgWriteChar(msg, to[CD_IDEALPITCH]);
   for (let i = 0; i < 3; i++) {
-    if (bits & (SU_PUNCH1 << i)) {
-      msgWriteChar(msg, ent.v.punchangle[i]);
-    }
-    if (bits & (SU_VELOCITY1 << i)) {
-      msgWriteChar(msg, ent.v.velocity[i] / 16);
-    }
+    if (bits & (SU_PUNCH1 << i)) msgWriteChar(msg, to[CD_PUNCH + i]);
   }
-
-  // [always sent] if (bits & SU_ITEMS)
-  msgWriteLong(msg, items);
-
-  if (bits & SU_WEAPONFRAME) {
-    msgWriteByte(msg, ent.v.weaponframe);
+  for (let i = 0; i < 3; i++) {
+    if (bits & (SU_VELOCITY1 << i)) msgWriteChar(msg, to[CD_VELOCITY + i]);
   }
-  if (bits & SU_ARMOR) {
-    msgWriteByte(msg, statWire(ent.v.armorvalue));
+  if (bits & SU_HEALTH) msgWriteShort(msg, to[CD_HEALTH]);
+  if (bits & SU_ITEMS) msgWriteLong(msg, to[CD_ITEMS]);
+  if (bits & SU_WEAPONFRAME) msgWriteShort(msg, to[CD_WEAPONFRAME]);
+  if (bits & SU_ARMOR) msgWriteShort(msg, to[CD_ARMOR]);
+  if (bits & SU_WEAPON) msgWriteShort(msg, to[CD_WEAPON]);
+  if (bits & SU_AMMO) msgWriteShort(msg, to[CD_AMMO]);
+  for (let i = 0; i < 4; i++) {
+    if (bits & (SU_SHELLS << i)) msgWriteShort(msg, to[CD_SHELLS + i]);
   }
-  // C writes a byte; PROTOCOL_ICARO a short (MAX_MODELS 4096). Ironwail
-  // sends the high byte with SU_WEAPON2 instead.
-  if (bits & SU_WEAPON) {
-    msgWriteShort(msg, svModelIndex(prGetString(ent.v.weaponmodel)));
-  }
-
-  msgWriteShort(msg, ent.v.health);
-  msgWriteByte(msg, statWire(ent.v.currentammo));
-  msgWriteByte(msg, statWire(ent.v.ammo_shells));
-  msgWriteByte(msg, statWire(ent.v.ammo_nails));
-  msgWriteByte(msg, statWire(ent.v.ammo_rockets));
-  msgWriteByte(msg, statWire(ent.v.ammo_cells));
-
-  if (comArgsState.missionPack === false) {
-    msgWriteByte(msg, ent.v.weapon);
-  } else {
-    // Mission pack: send weapon as bit index. Not in C, whose loop writes
-    // nothing for no weapon and leaves the message a byte short: 255 here,
-    // which no bit has (the client shows no weapon).
-    const weapon = ent.v.weapon | 0;
-    msgWriteByte(msg, weapon === 0 ? 255 : 31 - Math.clz32(weapon & -weapon));
-  }
-
-  //johnfitz -- PROTOCOL_FITZQUAKE
-  if (bits & SU_ARMOR2) msgWriteByte(msg, statWire(ent.v.armorvalue) >> 8);
-  if (bits & SU_AMMO2) msgWriteByte(msg, statWire(ent.v.currentammo) >> 8);
-  if (bits & SU_SHELLS2) msgWriteByte(msg, statWire(ent.v.ammo_shells) >> 8);
-  if (bits & SU_NAILS2) msgWriteByte(msg, statWire(ent.v.ammo_nails) >> 8);
-  if (bits & SU_ROCKETS2) msgWriteByte(msg, statWire(ent.v.ammo_rockets) >> 8);
-  if (bits & SU_CELLS2) msgWriteByte(msg, statWire(ent.v.ammo_cells) >> 8);
-  if (bits & SU_WEAPONFRAME2) {
-    msgWriteByte(msg, (ent.v.weaponframe | 0) >> 8);
-  }
-  if (bits & SU_WEAPONALPHA) {
-    msgWriteByte(msg, ent.alpha); //for now, weaponalpha = client entity alpha
-  }
-  //johnfitz
+  if (bits & SU_ACTIVEWEAPON) msgWriteByte(msg, to[CD_ACTIVEWEAPON]);
+  if (bits & SU_ICARO_WEAPONALPHA) msgWriteByte(msg, to[CD_WEAPONALPHA]);
 }

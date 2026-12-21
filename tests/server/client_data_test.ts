@@ -15,16 +15,27 @@ import { Edict } from "../../src/vm/edict_mem.ts";
 import { progsDeps, qcvm } from "../../src/vm/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
-  SU_AMMO2,
+  SU_ACTIVEWEAPON,
+  SU_AMMO,
   SU_ARMOR,
-  SU_ARMOR2,
-  SU_CELLS2,
+  SU_CELLS,
   SU_EXTEND1,
+  SU_EXTEND2,
+  SU_HEALTH,
+  SU_ICARO_KNOWN,
+  SU_ICARO_WEAPONALPHA,
+  SU_IDEALPITCH,
+  SU_INWATER,
   SU_ITEMS,
-  SU_NAILS2,
-  SU_ROCKETS2,
-  SU_SHELLS2,
+  SU_NAILS,
+  SU_ONGROUND,
+  SU_PUNCH1,
+  SU_ROCKETS,
+  SU_SHELLS,
+  SU_VELOCITY1,
+  SU_VIEWHEIGHT,
   SU_WEAPON,
+  SU_WEAPONFRAME,
   svc_clientdata,
 } from "../../src/games/shared/protocol.ts";
 import { sv, svUser } from "../../src/server/state.ts";
@@ -32,6 +43,11 @@ import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
 import { msgWriteByte } from "../../src/net/msg_write.ts";
+import {
+  CD_HEALTH,
+  CD_SHELLS,
+  QUAKE_CLIENTDATA_FIELDS,
+} from "../../src/net/protocol/snapshot_state.ts";
 import { serverState } from "../support/server_state.ts";
 await import("../support/server_calls.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
@@ -44,8 +60,9 @@ function writeAndReadItems(ent) {
 
   const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.cursize);
   assertEqual(msg.data[0], svc_clientdata, "clientdata opcode");
-  assertEqual(view.getUint16(1, true), SU_ITEMS | SU_WEAPON, "clientdata bits");
-  assertEqual(msg.cursize, 17, "clientdata packet size"); // SU_WEAPON is a short
+  // revision 21: only what differs from the defaults
+  assertEqual(view.getUint16(1, true), SU_ITEMS, "clientdata bits");
+  assertEqual(msg.cursize, 7, "clientdata packet size");
   return view.getUint32(3, true);
 }
 
@@ -142,14 +159,10 @@ Deno.test("SV_WriteClientdataToMessage writes the game module's svc_clientdata",
   }
 });
 
-// Reads the svc_clientdata of an entity with no view height, punch or velocity
-// as the client does (FitzQuake's layout, Icaro's short weapon model), and
-// the end of the message; returns the stats the way clParseClientdata sums them
-function readClientdata(ent) {
-  const msg = new SizeBuf();
-  szAlloc(msg, 64);
-  svUser.svPlayer = ent;
-  svWriteClientdataToMessage(ent, msg);
+// Reads an svc_clientdata in the quake profile's revision 21 layout as the
+// client does, each field from `from` (the defaults: null) where its bit is
+// clear, and the end of the message
+function decodeClientdata(msg, from = null) {
   const old = msgState.netMessage;
   msgState.netMessage = msg;
   try {
@@ -157,23 +170,51 @@ function readClientdata(ent) {
     assertEqual(msgReadByte(), svc_clientdata, "clientdata opcode");
     let bits = msgReadShort() & 0xFFFF;
     if (bits & SU_EXTEND1) bits |= msgReadByte() << 16;
-    const d = {};
-    msgReadLong(); // items
-    d.armor = bits & SU_ARMOR ? msgReadByte() : 0;
-    msgReadShort(); // weapon model
-    msgReadShort(); // health
-    d.ammo = msgReadByte();
-    d.shells = msgReadByte();
-    d.nails = msgReadByte();
-    d.rockets = msgReadByte();
-    d.cells = msgReadByte();
-    d.weapon = msgReadByte();
-    if (bits & SU_ARMOR2) d.armor |= msgReadByte() << 8;
-    if (bits & SU_AMMO2) d.ammo |= msgReadByte() << 8;
-    if (bits & SU_SHELLS2) d.shells |= msgReadByte() << 8;
-    if (bits & SU_NAILS2) d.nails |= msgReadByte() << 8;
-    if (bits & SU_ROCKETS2) d.rockets |= msgReadByte() << 8;
-    if (bits & SU_CELLS2) d.cells |= msgReadByte() << 8;
+    if (bits & SU_EXTEND2) bits |= msgReadByte() << 24;
+    assertEqual(bits & ~SU_ICARO_KNOWN, 0, "only known bits");
+    const f = from ?? {
+      viewheight: DEFAULT_VIEWHEIGHT,
+      idealpitch: 0,
+      punch: [0, 0, 0],
+      velocity: [0, 0, 0],
+      health: 0,
+      items: 0,
+      weaponframe: 0,
+      armor: 0,
+      weaponmodel: 0,
+      ammo: 0,
+      shells: 0,
+      nails: 0,
+      rockets: 0,
+      cells: 0,
+      weapon: 0,
+      alpha: 0,
+    };
+    const char = () => (msgReadByte() << 24) >> 24;
+    const short = () => msgReadShort() & 0xFFFF;
+    const d = { bits };
+    d.viewheight = bits & SU_VIEWHEIGHT ? char() : f.viewheight;
+    d.idealpitch = bits & SU_IDEALPITCH ? char() : f.idealpitch;
+    d.punch = [0, 1, 2].map((i) =>
+      bits & (SU_PUNCH1 << i) ? char() : f.punch[i]
+    );
+    d.velocity = [0, 1, 2].map((i) =>
+      bits & (SU_VELOCITY1 << i) ? char() : f.velocity[i]
+    );
+    d.health = bits & SU_HEALTH ? msgReadShort() : f.health;
+    d.items = bits & SU_ITEMS ? msgReadLong() : f.items;
+    d.onground = (bits & SU_ONGROUND) !== 0;
+    d.inwater = (bits & SU_INWATER) !== 0;
+    d.weaponframe = bits & SU_WEAPONFRAME ? short() : f.weaponframe;
+    d.armor = bits & SU_ARMOR ? short() : f.armor;
+    d.weaponmodel = bits & SU_WEAPON ? short() : f.weaponmodel;
+    d.ammo = bits & SU_AMMO ? short() : f.ammo;
+    d.shells = bits & SU_SHELLS ? short() : f.shells;
+    d.nails = bits & SU_NAILS ? short() : f.nails;
+    d.rockets = bits & SU_ROCKETS ? short() : f.rockets;
+    d.cells = bits & SU_CELLS ? short() : f.cells;
+    d.weapon = bits & SU_ACTIVEWEAPON ? msgReadByte() : f.weapon;
+    d.alpha = bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : f.alpha;
     assertEqual(msgState.msgBadRead, false, "no read past the end");
     assertEqual(
       msg.cursize,
@@ -186,7 +227,16 @@ function readClientdata(ent) {
   }
 }
 
-Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255, in FitzQuake's high bytes", () => {
+// Writes an entity's svc_clientdata from no base and reads it back
+function readClientdata(ent) {
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
+  svUser.svPlayer = ent;
+  svWriteClientdataToMessage(ent, msg);
+  return decodeClientdata(msg);
+}
+
+Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255 as shorts", () => {
   const ent = new Edict(1, 105);
   const oldPlayer = svUser.svPlayer;
   const oldMission = comArgsState.missionPack;
@@ -217,7 +267,7 @@ Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255, in Fit
   }
 });
 
-Deno.test("SV_WriteClientdataToMessage always sends a mission pack's weapon byte", () => {
+Deno.test("SV_WriteClientdataToMessage sends a mission pack's weapon as its bit number", () => {
   const ent = new Edict(1, 105);
   const oldPlayer = svUser.svPlayer;
   const oldMission = comArgsState.missionPack;
@@ -228,11 +278,65 @@ Deno.test("SV_WriteClientdataToMessage always sends a mission pack's weapon byte
     ent.v.ammo_cells = 9;
     ent.v.weapon = 4096; // a bit: its number goes
     assertEqual(readClientdata(ent).weapon, 12, "the bit's number");
-    ent.v.weapon = 0; // none: a byte still goes, and the shells follow it
+    ent.v.weapon = 0; // none: 255, which no bit has
     const d = readClientdata(ent);
     assertEqual(d.weapon, 255, "no weapon");
     assertEqual(d.shells, 7, "shells, not shifted");
     assertEqual(d.cells, 9, "cells, not shifted");
+  } finally {
+    comArgsState.missionPack = oldMission;
+    svUser.svPlayer = oldPlayer;
+  }
+});
+
+Deno.test("svc_clientdata is a delta from the base's client data, and its record is what it wrote", () => {
+  const ent = new Edict(1, 105);
+  const oldPlayer = svUser.svPlayer;
+  const oldMission = comArgsState.missionPack;
+  try {
+    comArgsState.missionPack = false;
+    svUser.svPlayer = ent;
+    ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
+    ent.v.health = 100;
+    ent.v.ammo_shells = 25;
+    ent.v.velocity[0] = 320;
+    ent.v.flags = 512; // FL_ONGROUND
+    const base = new Int32Array(QUAKE_CLIENTDATA_FIELDS);
+    const full = new SizeBuf();
+    szAlloc(full, 64);
+    svWriteClientdataToMessage(ent, full, false, null, base);
+    const first = decodeClientdata(full);
+    assertEqual(first.health, 100, "health from the defaults");
+    assertEqual(first.velocity[0], 20, "velocity / 16");
+    assertEqual(base[CD_HEALTH], 100, "the record keeps the health");
+    assertEqual(base[CD_SHELLS], 25, "and the shells");
+
+    // nothing changed: the svc and the bits, which carry SU_ONGROUND
+    const to = new Int32Array(QUAKE_CLIENTDATA_FIELDS);
+    const same = new SizeBuf();
+    szAlloc(same, 64);
+    svWriteClientdataToMessage(ent, same, false, base, to);
+    assertEqual(same.cursize, 3, "an unchanged state is 3 bytes");
+    assertEqual(decodeClientdata(same, first).onground, true, "on the ground");
+    assertEqual(
+      JSON.stringify([...to]),
+      JSON.stringify([...base]),
+      "the record repeats the base",
+    );
+
+    // a value that goes back to its default is sent: it differs from the base
+    ent.v.health = 0;
+    ent.v.velocity[0] = 0;
+    ent.v.flags = 0;
+    const back = new SizeBuf();
+    szAlloc(back, 64);
+    svWriteClientdataToMessage(ent, back, false, base, to);
+    const d = decodeClientdata(back, first);
+    assertEqual(d.bits, SU_HEALTH | SU_VELOCITY1, "health and velocity");
+    assertEqual(d.health, 0, "health 0");
+    assertEqual(d.velocity[0], 0, "velocity 0");
+    assertEqual(d.shells, 25, "the shells are the base's");
+    assertEqual(d.onground, false, "off the ground");
   } finally {
     comArgsState.missionPack = oldMission;
     svUser.svPlayer = oldPlayer;

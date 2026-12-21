@@ -93,6 +93,7 @@ import { clState } from "../../client_state.ts";
 import { fteReadBaseline } from "../fte.ts";
 import { netDiagSetInvalid } from "../../../net/diagnostics.ts";
 import { clPublishEntityExt } from "./entity_ext.ts";
+import { clSnapshotBase } from "./snapshot.ts";
 
 /**
  * A model index from the server, checked as CL_ParseUpdate checks U_MODEL's.
@@ -305,6 +306,20 @@ export function clParsePacketEntities(delta: boolean) {
     oldpacket = from;
   } else {
     oldpacket = -1;
+  }
+
+  // Revision 21: the base svc_serversequence named, which the players and the
+  // client data were read against. A refused one, or one this byte disagrees
+  // with, makes the snapshot a lost packet. -2: no svc_serversequence (tests
+  // that send the entities alone).
+  const base = clSnapshotBase();
+  if (
+    base === -3 ||
+    (base !== -2 &&
+      (delta ? base === -1 || (base & 255) !== oldpacket : base !== -1))
+  ) {
+    flushEntityPacket();
+    return;
   }
 
   let full = false;

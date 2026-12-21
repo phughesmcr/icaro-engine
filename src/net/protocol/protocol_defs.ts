@@ -104,6 +104,10 @@ export const PROTOCOL_ICARO = 1015;
 // deltas from an empty state, in svc_icaro_baseline and svc_icaro_static, in
 // place of svc_spawnbaseline2 and svc_spawnstatic2, so a field added to PE_*
 // needs no new message.
+// Revision 21 sends svc_playerinfo and the quake profile's svc_clientdata as
+// deltas from the snapshot the client last acknowledged, the base the packet
+// entities already use: svc_serversequence names its age, PF_* and SU_* bits
+// say what differs from it (above), and a player not in a snapshot is gone.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -188,6 +192,26 @@ export const SU_CELLS2 = 1 << 22; // 1 byte, this is .ammo_cells & 0xFF00 (secon
 export const SU_EXTEND2 = 1 << 23; // another byte to follow
 export const SU_WEAPONFRAME2 = 1 << 24; // 1 byte, this is .weaponframe & 0xFF00 (second byte)
 export const SU_WEAPONALPHA = 1 << 25; // 1 byte, this is alpha for weaponmodel, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
+// The quake profile's svc_clientdata under PROTOCOL_ICARO (revision 21). The
+// bits above keep their numbers but mean "differs from the base", the client
+// data of the snapshot svc_serversequence names (from the defaults, 0 but
+// DEFAULT_VIEWHEIGHT and ENTALPHA_DEFAULT, when there is none); SU_ONGROUND and
+// SU_INWATER are the state. SU_WEAPONFRAME and SU_ARMOR carry a short, and
+// the fields id always sent have bits of their own; the SU_*2 bytes are gone.
+// The fields follow in bit order. The 15, 666 and 999 readers keep id's and
+// FitzQuake's meaning.
+export const SU_HEALTH = 1 << 8; // [short] (id's unused SU_AIMENT)
+export const SU_AMMO = 1 << 16; // [short] .currentammo
+export const SU_SHELLS = 1 << 17; // [short]
+export const SU_NAILS = 1 << 18; // [short]
+export const SU_ROCKETS = 1 << 19; // [short]
+export const SU_CELLS = 1 << 20; // [short]
+// [byte] .weapon (a mission pack's bit number, 255 for none)
+export const SU_ACTIVEWEAPON = 1 << 21;
+// [byte] the view model's alpha (ENTALPHA_ENCODE); FitzQuake's is bit 25
+export const SU_ICARO_WEAPONALPHA = 1 << 22;
+/** The SU_* bits the quake profile defines under PROTOCOL_ICARO */
+export const SU_ICARO_KNOWN = 0x00FFFFFF;
 
 // a sound with no channel is a local only sound
 export const SND_VOLUME = 1 << 0; // a byte
@@ -419,49 +443,63 @@ export const svc_playerinfo = 96;
 export const svc_icaro_baseline = 100; // [short] entity, then the delta
 export const svc_icaro_static = 101; // the delta
 
-// playerinfo flags from server
-// playerinfo always sends: playernum, flags, origin[] and frame (a short
-// here, QW: a byte; PF_WEAPONFRAME is a short too)
-export const PF_MSEC = 1 << 0;
-export const PF_COMMAND = 1 << 1;
-export const PF_VELOCITY1 = 1 << 2;
-export const PF_VELOCITY2 = 1 << 3;
-export const PF_VELOCITY3 = 1 << 4;
-export const PF_MODEL = 1 << 5;
-export const PF_SKINNUM = 1 << 6;
-export const PF_EFFECTS = 1 << 7;
-export const PF_WEAPONFRAME = 1 << 8; // only sent for view player
-export const PF_DEAD = 1 << 9; // don't block movement any more
-export const PF_GIB = 1 << 10; // offset the view height differently
-// Not in QW: the view player's NQ movetype, for prediction (view player only)
-export const PF_FLY = 1 << 11; // MOVETYPE_FLY
-export const PF_NOCLIP = 1 << 12; // MOVETYPE_NOCLIP
-// Not in QW: [byte] ent->v.teleport_time - sv.time in 10 ms units (view player
-// only), for the teleporter back-move lock and waterjump in prediction
-export const PF_TELEPORT = 1 << 13;
-// Not in QW: [byte] the player's alpha (ENTALPHA_ENCODE), not sent if
-// ENTALPHA_DEFAULT. Ironwail sends player entities with U_ALPHA.
+// playerinfo flags from server (revision 21). The header is the svc, the
+// slot, a short of bits, PF_EXTEND's byte of bits 16 to 23 and PF_EXTEND2's
+// of bits 24 to 31; the fields follow in bit order. A delta bit says the field
+// differs from the player's state in the snapshot svc_serversequence names
+// (from the default state below when the player wasn't in it, or there is
+// none), and its value follows. A value bit is the state in every message, as
+// SU_ONGROUND is: PF_MSEC and PF_TELEPORT carry a byte while they are nonzero.
+// QW's bits mean "not the default"; their names stay, their numbers don't.
+export const PF_ORIGIN1 = 1 << 0; // delta: [float] origin[0]
+export const PF_ORIGIN2 = 1 << 1; // delta: [float] origin[1]
+export const PF_ORIGIN3 = 1 << 2; // delta: [float] origin[2]
+export const PF_FRAME = 1 << 3; // delta: [short] frame (QW: always a byte)
+// delta: the usercmd, CM_* bits against the base's (other players only)
+export const PF_COMMAND = 1 << 4;
+// value: [byte] how old the state is, in ms, while nonzero (other players)
+export const PF_MSEC = 1 << 5;
+export const PF_VELOCITY1 = 1 << 6; // delta: [short]
+export const PF_VELOCITY2 = 1 << 7; // delta: [short]
+export const PF_VELOCITY3 = 1 << 8; // delta: [short]
+export const PF_WEAPONFRAME = 1 << 9; // delta: [short] (the receiver only)
+export const PF_DEAD = 1 << 10; // value: don't block movement any more
+export const PF_EFFECTS = 1 << 11; // delta: [byte]
+export const PF_MODEL = 1 << 12; // delta: [short] (default: the player model)
+export const PF_SKINNUM = 1 << 13; // delta: [byte]
+// Not in QW: delta: [byte] the player's alpha (ENTALPHA_ENCODE, default
+// ENTALPHA_DEFAULT). Ironwail sends player entities with U_ALPHA.
 export const PF_ALPHA = 1 << 14;
-// Not in QW: a byte of PF_* bits 16 to 23 follows the flags short. The fields
-// it names are written after PF_ALPHA's, and the byte is sent only when one of
-// them is set. Bits 21 to 23 are reserved.
+// Not in QW: a byte of PF_* bits 16 to 23 follows the flags short
 export const PF_EXTEND = 1 << 15;
-// Not in QW: the server doesn't move this player by pmove, or not as the
-// client can (SV_PlayerPhysics, .customphysics, a pause, a hull or movetype
-// it doesn't predict), so the client takes the server's position and does
-// not extrapolate it (every player's entry)
-export const PF_NOPREDICT = 1 << 16;
-// [byte] the player's scale (ENTSCALE_ENCODE), not sent if ENTSCALE_DEFAULT
-export const PF_SCALE = 1 << 17;
-// [short] the moment of the player's next think, as PE_LERPFINISH's
-export const PF_LERPFINISH = 1 << 18;
-// [short] .traileffectnum, then (PF_EMITEFFECT) [short] .emiteffectnum: the
-// numbers svcdp_precache names
-export const PF_TRAILEFFECT = 1 << 19;
-export const PF_EMITEFFECT = 1 << 20;
-/** The bits of PF_EXTEND's byte this revision defines (bit 15 is PF_EXTEND) */
-export const PF_EXTEND_KNOWN = PF_NOPREDICT | PF_SCALE | PF_LERPFINISH |
-  PF_TRAILEFFECT | PF_EMITEFFECT;
+export const PF_GIB = 1 << 16; // value: offset the view height differently
+// Not in QW: value: the receiver's NQ movetype, for prediction
+export const PF_FLY = 1 << 17; // MOVETYPE_FLY
+export const PF_NOCLIP = 1 << 18; // MOVETYPE_NOCLIP
+// Not in QW: value: the server doesn't move this player by pmove, or not as
+// the client can (SV_PlayerPhysics, .customphysics, a pause, a hull or
+// movetype it doesn't predict), so the client takes the server's position and
+// does not extrapolate it (every player's entry)
+export const PF_NOPREDICT = 1 << 19;
+// Not in QW: value: [byte] ent->v.teleport_time - sv.time in 10 ms units
+// (the receiver only), for the teleporter back-move lock and waterjump
+export const PF_TELEPORT = 1 << 20;
+// delta: [byte] the player's scale (ENTSCALE_ENCODE, default ENTSCALE_DEFAULT)
+export const PF_SCALE = 1 << 21;
+// delta: [short] the moment of the player's next think, as PE_LERPFINISH's
+export const PF_LERPFINISH = 1 << 22;
+// a byte of PF_* bits 24 to 31 follows PF_EXTEND's (which is then set too)
+export const PF_EXTEND2 = 1 << 23;
+// delta: [short] .traileffectnum and [short] .emiteffectnum, the numbers
+// svcdp_precache names
+export const PF_TRAILEFFECT = 1 << 24;
+export const PF_EMITEFFECT = 1 << 25;
+// Bits 26 to 30 are free; 31 is kept for a third byte of bits (rule 7)
+/** The PF_* bits this revision defines */
+export const PF_KNOWN = 0x03FFFFFF;
+/** The value bits: the player's state in every message they are in */
+export const PF_STATE = PF_DEAD | PF_GIB | PF_FLY | PF_NOCLIP | PF_NOPREDICT |
+  PF_TELEPORT;
 
 // command move bits (for delta compression of Usercmd)
 export const CM_ANGLE1 = 1 << 0;
@@ -487,7 +525,11 @@ export const CM_ANGLE2 = 1 << 7;
 // svc_updateplinfo and svc_rawprint.
 export const svc_packetentities = 97; // [...]
 export const svc_deltapacketentities = 98; // [...]
-export const svc_serversequence = 99; // [long] server frame sequence number
+// [long] the server's sequence for this snapshot, then (revision 21) [byte]
+// the age of the snapshot its players, client data and packet entities are
+// deltas from: 0 for none, else 1 to PE_UPDATE_BACKUP - 2 (the snapshot
+// sequence - age, which the client acknowledged with clc_delta)
+export const svc_serversequence = 99;
 // Revision 3. [short] the low 16 bits of the sequence of the newest clc_move
 // the server has read, as QW/client/net_chan.c acknowledges a sequence
 export const svc_moveack = 102;

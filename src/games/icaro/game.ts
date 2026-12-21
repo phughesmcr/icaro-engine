@@ -24,6 +24,7 @@ import {
 import { icaroAssets } from "./assets.ts";
 import { icaroManifest } from "./manifest.ts";
 import { svWriteQuakeClientdata } from "../../server/client_data.ts";
+import { QUAKE_CLIENTDATA_FIELDS } from "../../net/protocol/snapshot_state.ts";
 import { svUser } from "../../server/state.ts";
 
 export const icaroGame: GameModule = {
@@ -39,6 +40,7 @@ export const icaroGame: GameModule = {
     exitRuleValues: roomExitRuleValues,
     applyExitRules: roomApplyExitRules,
   },
+  clientdataFields: QUAKE_CLIENTDATA_FIELDS,
   writeClientdata: svWriteQuakeClientdata,
   commands: { give: svGiveF },
 };

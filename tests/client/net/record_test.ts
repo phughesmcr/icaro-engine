@@ -70,7 +70,11 @@ const {
   PF_ALPHA,
   PF_COMMAND,
   PF_EFFECTS,
+  PF_FRAME,
   PF_MODEL,
+  PF_ORIGIN1,
+  PF_ORIGIN2,
+  PF_ORIGIN3,
   PF_SKINNUM,
   CM_ANGLE1,
   CM_ANGLE2,
@@ -82,13 +86,17 @@ const {
   PE_LERPFINISH,
   PE_SCALE,
   momentToWire,
+  SU_ACTIVEWEAPON,
+  SU_AMMO,
   SU_ARMOR,
-  SU_ARMOR2,
+  SU_CELLS,
   SU_EXTEND1,
-  SU_EXTEND2,
-  SU_SHELLS2,
-  SU_WEAPONALPHA,
-  SU_WEAPONFRAME2,
+  SU_HEALTH,
+  SU_ICARO_WEAPONALPHA,
+  SU_ITEMS,
+  SU_NAILS,
+  SU_ROCKETS,
+  SU_SHELLS,
   SU_ONGROUND,
   SU_VIEWHEIGHT,
   SU_WEAPON,
@@ -540,14 +548,17 @@ function snapshot(time, players, entities, before = () => {}) {
   w.float(time);
   w.byte(protocol.svc_serversequence);
   w.long(++sequence);
+  w.byte(0); // no base
   before(w);
   for (const p of players) {
+    // revision 21, a full snapshot: every field sent, in bit order
     w.byte(protocol.svc_playerinfo);
     w.byte(p.slot);
     const ext = (p.scale !== undefined ? PF_SCALE : 0) |
       (p.lerp !== undefined ? PF_LERPFINISH : 0);
     w.short(
-      PF_COMMAND | PF_MODEL | PF_SKINNUM | PF_EFFECTS | PF_ALPHA |
+      PF_ORIGIN1 | PF_ORIGIN2 | PF_ORIGIN3 | PF_FRAME | PF_COMMAND |
+        PF_EFFECTS | PF_MODEL | PF_SKINNUM | PF_ALPHA |
         (ext !== 0 ? PF_EXTEND : 0),
     );
     if (ext !== 0) w.byte(ext >> 16);
@@ -556,9 +567,9 @@ function snapshot(time, players, entities, before = () => {}) {
     w.byte(CM_ANGLE1 | CM_ANGLE2);
     w.short(Math.round(p.cmdangles[0] * 65536 / 360));
     w.short(Math.round(p.cmdangles[1] * 65536 / 360));
+    w.byte(p.effects);
     w.short(p.model);
     w.byte(p.skin);
-    w.byte(p.effects);
     w.byte(p.alpha);
     if (p.scale !== undefined) w.byte(p.scale);
     if (p.lerp !== undefined) w.short(momentToWire(p.lerp));
@@ -798,28 +809,32 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(p1.scale, 16, "a player without PF_SCALE has the default");
 });
 
-Deno.test("svc_clientdata is FitzQuake's layout of what was parsed", () => {
+Deno.test("svc_clientdata is recorded in FitzQuake's layout of what was parsed", () => {
   const demo = withRecording(() => {
     const w = writer();
     w.byte(protocol.svc_time);
     w.float(3);
     w.byte(protocol.svc_serversequence);
     w.long(++sequence);
+    w.byte(0); // no base
     w.byte(protocol.svc_clientdata);
-    w.short(
-      SU_VIEWHEIGHT | SU_ONGROUND | SU_WEAPONFRAME | SU_ARMOR | SU_WEAPON,
-    );
+    // revision 21: the fields in bit order
+    const bits = SU_VIEWHEIGHT | SU_HEALTH | SU_ITEMS | SU_ONGROUND |
+      SU_WEAPONFRAME | SU_ARMOR | SU_WEAPON | SU_EXTEND1 | SU_AMMO |
+      SU_SHELLS | SU_NAILS | SU_ROCKETS | SU_CELLS | SU_ACTIVEWEAPON;
+    w.short(bits & 0xffff);
+    w.byte(bits >> 16);
     w.byte(30); // view height
-    w.long(0x12345);
-    w.byte(9); // weapon frame
-    w.byte(100); // armor
-    w.short(300); // weapon model, a short in Icaro's layout
     w.short(-5); // health
-    w.byte(50);
-    w.byte(1);
-    w.byte(2);
-    w.byte(3);
-    w.byte(4);
+    w.long(0x12345);
+    w.short(9); // weapon frame
+    w.short(100); // armor
+    w.short(300); // weapon model
+    w.short(50); // ammo
+    w.short(1);
+    w.short(2);
+    w.short(3);
+    w.short(4);
     w.byte(8); // active weapon
     w.byte(protocol.svc_packetentities);
     w.short(0);
@@ -850,27 +865,20 @@ Deno.test("svc_clientdata with 300 shells records as what 999 holds: its high by
       w.float(time);
       w.byte(protocol.svc_serversequence);
       w.long(++sequence);
+      w.byte(0); // no base
       for (const b of build) b(w);
       w.byte(protocol.svc_packetentities);
       w.short(0);
       parse(w.b);
     };
-    const bits = SU_ARMOR | SU_EXTEND1 | SU_ARMOR2 | SU_SHELLS2;
+    const bits = SU_HEALTH | SU_ARMOR | SU_EXTEND1 | SU_SHELLS;
     const clientdata = (w) => {
       w.byte(protocol.svc_clientdata);
       w.short(bits & 0xffff);
       w.byte(bits >> 16);
-      w.long(0);
-      w.byte(250); // armor
       w.short(100); // health
-      w.byte(0); // ammo
-      w.byte(44); // shells, low byte of 300
-      w.byte(0);
-      w.byte(0);
-      w.byte(0);
-      w.byte(0); // active weapon
-      w.byte(0); // armor, high byte
-      w.byte(1); // shells, high byte
+      w.short(250); // armor
+      w.short(300); // shells
     };
     send(3, clientdata);
     // a stat the progs set past 16 bits, as svc_updatestat can
@@ -894,20 +902,17 @@ Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads 
     w.float(3);
     w.byte(protocol.svc_serversequence);
     w.long(++sequence);
+    w.byte(0); // no base
     w.byte(protocol.svc_clientdata);
-    const bits = SU_WEAPONFRAME | SU_WEAPON | SU_EXTEND1 | SU_EXTEND2 |
-      SU_WEAPONFRAME2 | SU_WEAPONALPHA;
+    const bits = SU_HEALTH | SU_ITEMS | SU_WEAPONFRAME | SU_WEAPON |
+      SU_EXTEND1 | SU_ICARO_WEAPONALPHA;
     w.short(bits & 0xffff);
-    w.byte((bits >> 16) & 255);
-    w.byte(bits >>> 24);
-    w.long(0x12345);
-    w.byte(0x2c); // weapon frame 0x12c, with its high byte below
-    w.short(5);
+    w.byte(bits >> 16);
     w.short(100);
-    for (let i = 0; i < 5; i++) w.byte(i);
-    w.byte(1);
-    w.byte(1); // SU_WEAPONFRAME2
-    w.byte(77); // SU_WEAPONALPHA
+    w.long(0x12345);
+    w.short(0x12c); // weapon frame
+    w.short(5);
+    w.byte(77); // SU_ICARO_WEAPONALPHA
     w.byte(protocol.svc_packetentities);
     w.short(0);
     parse(w.b);
@@ -1705,4 +1710,52 @@ Deno.test("a recording begun in the middle of a game plays back as the live clie
   assertEqual(live.length, 2, "live snapshots");
   compareCaps(live, played, "mid-game");
   assertEqual(played[0].stats[40], 7, "a stat past 31 carried to the start");
+});
+
+Deno.test("a recording made over a lossy link, of deltas and a refused snapshot, plays to its end as the live client saw it", () => {
+  // revision 21: a datagram whose players are deltas from the snapshot
+  // `age` before it, with its packet entities unchanged from that one
+  const deltaSnapshot = (time, age, players, capture = true) => {
+    const w = writer();
+    w.byte(protocol.svc_time);
+    w.float(time);
+    w.byte(protocol.svc_serversequence);
+    w.long(++sequence);
+    w.byte(age);
+    for (const [slot, flags, write] of players) {
+      w.byte(protocol.svc_playerinfo);
+      w.byte(slot);
+      w.short(flags);
+      write(w);
+    }
+    w.byte(protocol.svc_deltapacketentities);
+    w.byte((sequence - age) & 255);
+    w.short(0);
+    parse(w.b);
+    if (capture) captureLive(time);
+  };
+  const same = (slot) => [slot, 0, () => {}];
+  const { live, played } = roundTrip(() => {
+    snapshot(1, [player0(), player1()], [{ num: 5, write: ent5 }]);
+    deltaSnapshot(1.1, 1, [[0, PF_ORIGIN1, (w) => w.float(101)], same(1)]);
+    ++sequence; // lost
+    // a delta from the lost one: refused, so neither applied nor recorded
+    deltaSnapshot(
+      1.2,
+      1,
+      [[0, PF_ORIGIN1, (w) => w.float(500)], same(1)],
+      false,
+    );
+    snapshot(1.3, [player0({ origin: [102, 200, 300.125] }), player1()], [
+      { num: 5, write: ent5 },
+    ]);
+    deltaSnapshot(1.4, 1, [same(0), [1, PF_FRAME, (w) => w.short(301)]]);
+    // the server hasn't heard 1.4 acknowledged: from 1.3 again
+    deltaSnapshot(1.5, 2, [same(0), [1, PF_FRAME, (w) => w.short(302)]]);
+  });
+  assertEqual(live.length, 5, "live snapshots, the refused one left out");
+  assertEqual(live[1].players[0].origin[0], 101, "the delta's origin");
+  assertEqual(live[2].players[0].origin[0], 102, "the refused one dropped");
+  assertEqual(live[4].players[1].frame, 302, "a delta from an older base");
+  compareCaps(live, played, "lossy link");
 });

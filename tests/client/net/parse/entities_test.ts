@@ -79,6 +79,7 @@ function parsePacket(seq, from, remove = -1) {
     szClear(m);
     msgWriteByte(m, svc_serversequence);
     msgWriteLong(m, seq);
+    msgWriteByte(m, from === -1 ? 0 : (seq - from) & 255); // the base's age
     if (from === -1) {
       msgWriteByte(m, svc_packetentities);
     } else {
@@ -176,6 +177,7 @@ Deno.test("a model index past MAX_MODELS is a host error, in a packet entity or 
         szClear(m);
         msgWriteByte(m, svc_serversequence);
         msgWriteLong(m, 1);
+        msgWriteByte(m, 0); // no base
         msgWriteByte(m, svc_packetentities);
         msgWriteShort(m, 5);
         msgWriteByte(m, PE_MOREBITS);

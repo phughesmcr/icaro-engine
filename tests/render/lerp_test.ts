@@ -4,6 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
+import { snapshotFields } from "../support/sv_client_fixtures.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
@@ -678,9 +679,6 @@ async function lerpFinishRoundTrip(
   const { msgState } = await import("../../src/net/msg_read.ts");
   const net_framing = await import("../../src/net/framing.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
-  const { PacketEntities } = await import(
-    "../../src/games/quake/constants.ts"
-  );
 
   const G_THINK = 30; // global holding the think builtin's function number
   const count = Math.max(...Object.keys(plans).map(Number)) + 1;
@@ -726,6 +724,7 @@ async function lerpFinishRoundTrip(
     svs: {
       maxclients: 1,
       clients: [{
+        ...snapshotFields(),
         csqc: {},
         teleport: {},
         active: true,
@@ -806,11 +805,9 @@ async function lerpFinishRoundTrip(
     msgIo.msgWriteFloat(msg, sv.time);
     msgIo.msgWriteByte(msg, protocol.svc_serversequence);
     msgIo.msgWriteLong(msg, 1);
+    msgIo.msgWriteByte(msg, 0); // no base
     const client = {
-      frames: Array.from(
-        { length: 64 },
-        () => ({ entities: new PacketEntities() }),
-      ),
+      frames: snapshotFields().frames,
       outgoingSequence: 1,
       deltaSequence: -1,
       peCursor: 0,

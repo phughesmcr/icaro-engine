@@ -8,6 +8,7 @@
 import { clParseSvcClientdataIcaro } from "../../src/client/net/parse/svc.ts";
 import { svc_clientdata } from "../../src/net/protocol/protocol_defs.ts";
 import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
+import { QUAKE_CLIENTDATA_FIELDS } from "../../src/net/protocol/snapshot_state.ts";
 import { assert } from "../support/assert.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
@@ -123,6 +124,7 @@ const stub = {
     assets: { playerModel: null },
     roomRules: null,
     commands: { stub_game: () => {} },
+    clientdataFields: QUAKE_CLIENTDATA_FIELDS,
     writeClientdata: svWriteQuakeClientdata,
   },
   client: {
