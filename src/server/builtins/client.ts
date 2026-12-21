@@ -101,7 +101,7 @@ export function pfSetcolors(): void {
 export function pfIsbackbuffered(): void {
   const i = prGlobalEdictNum(OFS_PARM0) - 1;
   const client = i >= 0 && i < svs.maxclients ? svs.clients[i] : null;
-  const clogged = client === null || !client.active ||
+  const clogged = client === null || client.active === false ||
     client.message.cursize > DATAGRAM_MTU;
   prSetGlobalFloat(OFS_RETURN, clogged ? 1 : 0);
 }

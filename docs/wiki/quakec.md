@@ -157,7 +157,8 @@ empty cell means that it doesn't apply there.
 | `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
-| `findradius_list`, `isbackbuffered` | QSS, FTE | done | missing |
+| `findradius_list`; its list lasts only until about 256 temporary strings later | FTE | done | missing |
+| `isbackbuffered` | QSS, FTE | done | |
 | `forceinfokey` | QSS, FTE | missing | missing |
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
 | `shaderforname`, `stuffcmdflags`, `pointcontentsmask`, a coloured `lightstyle` | FTE | missing | missing |
