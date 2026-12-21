@@ -6,6 +6,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
+import { snapshotFields } from "../support/sv_client_fixtures.ts";
 import { EF_BLUE, EF_DIMLIGHT, EF_RED } from "../../src/sim/model/types.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import {
@@ -26,7 +27,7 @@ import {
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
 } from "../../src/sim/edict_constants.ts";
-import { ENTALPHA_ZERO } from "../../src/games/shared/protocol.ts";
+import { ENTALPHA_ZERO, PF_EFFECTS } from "../../src/games/shared/protocol.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
@@ -238,7 +239,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
 
 Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or masks them", () => {
   // The other player's effects byte is written only when a bit survives
-  // (PF_EFFECTS), and ends the message here (no skin or weaponframe).
+  // (PF_EFFECTS): a full update, where the default has none.
   const write = (effects) => {
     const edicts = prAllocEdicts(4, 105);
     sv.modelPrecache = ["", "progs/player.mdl"];
@@ -251,6 +252,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
       edicts[i + 1].numLeafs = 1;
       edicts[i + 1].leafnums[0] = 0;
       svs.clients.push({
+        ...snapshotFields(),
         csqc: {},
         pmove: {},
         teleport: {},
@@ -283,12 +285,25 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
 
   for (const [label, translate, mask, cases] of WIRE_CASES) {
     withServer(mask, translate, () => {
-      const none = write(0).cursize;
+      const none = write(0);
       for (const [qc, wire] of cases) {
         const msg = write(qc);
+        // the same message with PF_EFFECTS set and its byte in bit order
+        // (revision 21: other fields may follow it)
+        let flags = 0;
+        while (msg.data[flags] === none.data[flags]) flags++;
         assert(
-          msg.cursize === none + 1 && msg.data[msg.cursize - 1] === wire,
-          `${label}, ${qc}: byte ${msg.data[msg.cursize - 1]}, not ${wire}`,
+          msg.data[flags] === (none.data[flags] | (PF_EFFECTS >> 8)),
+          `${label}, ${qc}: PF_EFFECTS set`,
+        );
+        let at = flags + 1;
+        while (at < none.cursize && msg.data[at] === none.data[at]) at++;
+        assert(
+          msg.cursize === none.cursize + 1 && msg.data[at] === wire &&
+            msg.data.subarray(at + 1, msg.cursize).every((b, i) =>
+              b === none.data[at + i]
+            ),
+          `${label}, ${qc}: byte ${msg.data[at]}, not ${wire}`,
         );
       }
     });

@@ -175,7 +175,6 @@ import {
   clParseSvcPlayerinfo,
   clParseSvcPrint,
   clParseSvcSellscreen,
-  clParseSvcServersequence,
   clParseSvcSetangle,
   clParseSvcSetpause,
   clParseSvcSetview,
@@ -199,6 +198,7 @@ import {
   clParseSvcUpdatestatIcaro,
   clParseSvcVersionIcaro,
 } from "./svc.ts";
+import { clParseSvcServersequence, clSnapshotReset } from "./snapshot.ts";
 import {
   clParseSvcdpCsqcentitiesSized,
   clParseSvcfteCgamepacket,
@@ -930,6 +930,7 @@ export function clParseServerMessage(): void {
   // cl.onground stays as the last svc_clientdata left it. id cleared it here;
   // QuakeSpasm and Ironwail (CL_ParseServerMessage) don't.
   clSetMoveack(-1);
+  clSnapshotReset();
 
   // parse the message
   msgBeginReading();

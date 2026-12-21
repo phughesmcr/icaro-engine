@@ -19,6 +19,7 @@ import {
   TELEPORT_RING,
 } from "../net/protocol/protocol_defs.ts";
 import { PacketEntities } from "../net/protocol/packet_entities.ts";
+import { SnapshotPlayers } from "../net/protocol/snapshot_state.ts";
 import { SizeBuf } from "../net/sizebuf.ts";
 import { ss_loading } from "../sim/edict_constants.ts";
 import { sysError } from "../platform/sys.ts";
@@ -345,10 +346,19 @@ class ClientFrame {
   declare csqcCount: number;
   declare csqcNums: number[];
   declare csqcBits: number[];
+  /**
+   * Revision 21: the players this frame's datagram sent, and its client data
+   * in the game profile's layout (GameModule.clientdataFields), as written:
+   * the base of a later delta (docs/wiki/net.md, "Snapshot deltas")
+   */
+  declare players: SnapshotPlayers;
+  declare clientdata: Int32Array;
 
   constructor() {
     this.senttime = 0;
     this.entities = new PacketEntities();
+    this.players = new SnapshotPlayers();
+    this.clientdata = new Int32Array(0);
     this.csqcSequence = -1;
     this.csqcCount = 0;
     this.csqcNums = [];

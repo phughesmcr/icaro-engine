@@ -80,7 +80,11 @@ import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
 } from "./entity_send.ts";
-import { svWriteClientdataToMessage } from "./client_data.ts";
+import { svSnapshotBaseAge } from "./entity_delta.ts";
+import {
+  svClientdataFields,
+  svWriteClientdataToMessage,
+} from "./client_data.ts";
 import { svWriteStats } from "./stats.ts";
 import { svSendCsprogs } from "./csprogs_send.ts";
 import { svCheckEntGravity, svCheckMovevars } from "./signon.ts";
@@ -432,9 +436,13 @@ function svSendClientDatagram(client: Client): boolean {
   msgWriteByte(_scdMsg, svc_time);
   msgWriteFloat(_scdMsg, sv.time);
 
-  // Write server sequence number for delta compression
+  // Write server sequence number for delta compression, and (revision 21)
+  // the age of the snapshot the players, the client data and the packet
+  // entities are deltas from (svSnapshotBaseAge, which each writer asks)
+  const age = svSnapshotBaseAge(client);
   msgWriteByte(_scdMsg, svc_serversequence);
   msgWriteLong(_scdMsg, client.outgoingSequence);
+  msgWriteByte(_scdMsg, age);
 
   // before svc_clientdata, whose reader takes the acknowledgement
   if (client.move.sequence >= 0) {
@@ -449,10 +457,22 @@ function svSendClientDatagram(client: Client): boolean {
     client.rate.chokecount = 0;
   }
 
+  // this frame's record of the client data, and the base's
+  const frame = client.frames[client.outgoingSequence & PE_UPDATE_MASK];
+  const fields = svClientdataFields();
+  if (frame.clientdata.length !== fields) {
+    frame.clientdata = new Int32Array(fields); // once, or a new game profile
+  }
+  const from = age !== 0 ?
+    client.frames[(client.outgoingSequence - age) & PE_UPDATE_MASK]
+      .clientdata :
+    null;
   svWriteClientdataToMessage(
     client.edict!,
     _scdMsg,
     !_idealPitchSet || !svEcValid,
+    from !== null && from.length === fields ? from : null,
+    frame.clientdata,
   );
   _idealPitchSet = true;
 
@@ -498,7 +518,7 @@ function svSendClientDatagram(client: Client): boolean {
   svCopyServerDatagram(_scdMsg);
 
   // Record frame senttime and increment sequence
-  client.frames[client.outgoingSequence & PE_UPDATE_MASK].senttime = sv.time;
+  frame.senttime = sv.time;
   client.outgoingSequence++;
 
   // send the datagram

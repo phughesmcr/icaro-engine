@@ -17,6 +17,7 @@ import {
   CM_ANGLE3,
   CM_BUTTONS,
   CM_FORWARD,
+  CM_IMPULSE,
   CM_SIDE,
   CM_UP,
 } from "../../src/net/protocol/protocol_defs.ts";
@@ -24,7 +25,10 @@ import {
   PF_COMMAND,
   PF_DEAD,
   PF_EXTEND,
+  PF_EXTEND2,
+  PF_FRAME,
   PF_MSEC,
+  PF_ORIGIN1,
   PF_VELOCITY1,
   PF_VELOCITY3,
   svc_playerinfo,
@@ -39,13 +43,15 @@ import {
 import { serverState } from "../support/server_state.ts";
 import {
   makeMsg,
+  snapshotFields,
   withSavedServer,
   withStrings,
 } from "../support/sv_client_fixtures.ts";
 await import("../support/server_calls.ts");
 
 // Reads the svc_playerinfo svWritePlayersToClient wrote at the start of msg,
-// as the client does, up to the end of its usercmd
+// as the client does, up to its velocity: a full update (no base), each
+// field the default where its bit is clear (revision 21)
 function readPlayerinfo(msg) {
   const oldNetMessage = msgState.netMessage;
   msgState.netMessage = msg;
@@ -54,21 +60,28 @@ function readPlayerinfo(msg) {
     const info = { svc: msgReadByte(), slot: msgReadByte() };
     info.flags = msgReadShort() & 0xFFFF;
     if ((info.flags & PF_EXTEND) !== 0) info.flags |= msgReadByte() << 16;
-    info.origin = [msgReadFloat(), msgReadFloat(), msgReadFloat()];
-    info.frame = msgReadShort();
-    info.msec = (info.flags & PF_MSEC) !== 0 ? msgReadByte() : null;
+    if ((info.flags & PF_EXTEND2) !== 0) info.flags |= msgReadByte() << 24;
+    info.origin = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      if ((info.flags & (PF_ORIGIN1 << i)) !== 0) {
+        info.origin[i] = msgReadFloat();
+      }
+    }
+    info.frame = (info.flags & PF_FRAME) !== 0 ? msgReadShort() : 0;
+    const angles = [0, 0, 0];
+    info.cmd = { angles, forwardmove: 0, sidemove: 0, upmove: 0, buttons: 0 };
     if ((info.flags & PF_COMMAND) !== 0) {
       const bits = msgReadByte();
-      const angles = [0, 0, 0];
       if ((bits & CM_ANGLE1) !== 0) angles[0] = msgReadAngle16();
       if ((bits & CM_ANGLE2) !== 0) angles[1] = msgReadAngle16();
       if ((bits & CM_ANGLE3) !== 0) angles[2] = msgReadAngle16();
-      info.cmd = { angles, forwardmove: 0, sidemove: 0, upmove: 0, buttons: 0 };
       if ((bits & CM_FORWARD) !== 0) info.cmd.forwardmove = msgReadShort();
       if ((bits & CM_SIDE) !== 0) info.cmd.sidemove = msgReadShort();
       if ((bits & CM_UP) !== 0) info.cmd.upmove = msgReadShort();
       if ((bits & CM_BUTTONS) !== 0) info.cmd.buttons = msgReadByte();
+      if ((bits & CM_IMPULSE) !== 0) msgReadByte();
     }
+    info.msec = (info.flags & PF_MSEC) !== 0 ? msgReadByte() : 0;
     info.velocity = [0, 0, 0];
     for (let i = 0; i < 3; i++) {
       if ((info.flags & (PF_VELOCITY1 << i)) !== 0) {
@@ -90,6 +103,7 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left 
       sv.time = 1;
       svs.maxclients = 2;
       const clientOf = (i, active, spawned) => ({
+        ...snapshotFields(),
         csqc: {},
         pmove: {},
         teleport: {},
@@ -178,6 +192,7 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       sv.time = 1;
       svs.maxclients = 2;
       const clientOf = (i, fields) => ({
+        ...snapshotFields(),
         csqc: {},
         pmove: {},
         teleport: {},
@@ -316,6 +331,7 @@ Deno.test("SV_WritePlayersToClient sends a player's origin as floats, not rounde
       svs.clients = [
         {
           move: {},
+          ...snapshotFields(),
           csqc: {},
           pmove: {},
           teleport: {},
@@ -326,6 +342,7 @@ Deno.test("SV_WritePlayersToClient sends a player's origin as floats, not rounde
           hold: {},
         },
         {
+          ...snapshotFields(),
           csqc: {},
           pmove: {},
           teleport: {},
@@ -431,6 +448,7 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
     for (let i = 0; i < 2; i++) {
       edicts[i + 1].v.modelindex = 1;
       svs.clients.push({
+        ...snapshotFields(),
         csqc: {},
         pmove: {},
         teleport: {},
@@ -485,6 +503,7 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
     sv.modelPrecache = ["", "progs/player.mdl", "progs/a.mdl"];
     svs.maxclients = 2;
     const clientOf = (i) => ({
+      ...snapshotFields(),
       csqc: {},
       pmove: {},
       teleport: {},

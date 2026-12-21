@@ -105,9 +105,10 @@ A client without the profile refuses with "This client can't play <game>".
 Today a profile is its temp entities and `svc_clientdata`: the client's half is
 `ClientGame.protocol` (`tempEntities`, and `svcs`, the handlers it lays over the
 engine's table), the server's is `GameModule.writeClientdata`
-(`src/game-api/game_module.ts`). A second game with its own wire would also need
-its own stats, escape ids from 0x8000, and entity fields in the free `PE_*` and
-`PF_*` bits 21 to 23, which are a new revision. It might later also need its own movement rules for
+(`src/game-api/game_module.ts`), a delta from the base's client data (see
+[Snapshot deltas](#snapshot-deltas)). A second game with its own wire would also
+need its own stats, escape ids from 0x8000, and entity fields in the free `PE_*`
+bits 21 to 23 and `PF_*` bits 26 to 30, which are a new revision. It might later also need its own movement rules for
 prediction (`src/sim/pmove/pmove.ts`, movevars).
 
 ### Versioning rules
@@ -121,7 +122,8 @@ prediction (`src/sim/pmove/pmove.ts`, movevars).
    demo.
 4. A new bit on an unframed path (`PE_*`, `PF_*`, `SU_*`, sound flags, opcodes 96
    to 126) can only be read by a client that knows it. A bit in a flag byte that
-   is sent only when one of its bits is set (`PE_EXTEND2`, `PF_EXTEND`) adds a
+   is sent only when one of its bits is set (`PE_EXTEND2`, `PF_EXTEND`,
+   `PF_EXTEND2`) adds a
    field without lengthening every message.
 5. An unknown escape id is skipped by its length.
 6. A bit or an id isn't reused for another meaning within a revision. A retired
@@ -140,6 +142,69 @@ prediction (`src/sim/pmove/pmove.ts`, movevars).
 and angles are read, and a table of 256 handlers, so that reading a message is one
 lookup. Protocols 15, 666 and 999 come only from demos, and follow Ironwail. The
 rerelease's messages that Ironwail has no case for end the demo, as there.
+
+### Snapshot deltas
+
+Since revision 21 a datagram's players and client data are deltas, as its packet
+entities are (QW `SV_EmitPacketEntities`). Its `svc_serversequence` is
+`byte 99, long sequence, byte age`: everything after it is a change from the
+snapshot `age` sequences before, the last one the client acknowledged with
+`clc_delta` (`svSnapshotBaseAge`, `src/server/entity_delta.ts`). An age of 0 is a
+full snapshot: no acknowledgement, a new level, a reconnect, or a base 63 or more
+snapshots old (the ring holds 64). `svc_deltapacketentities` keeps its own `from`
+byte, which the client checks against the age.
+
+- Both ends keep what each snapshot sent, in wire form: `ClientFrame.players`
+  and `.clientdata` (`src/server/state.ts`), `EntityFrame.players` and
+  `.clientdata` (`src/client/predict/prediction.ts`), laid out by
+  `src/net/protocol/snapshot_state.ts` (24 fields a player and a mask of the
+  players present; the `quake` profile's 20 client data fields). A delta is
+  read against the base's record, never against `cl`, so a value that changed
+  in a snapshot the server hasn't seen acknowledged, and changed back, stays
+  right.
+- A player not in the base (out of sight, not yet in the game, or left out by an
+  overflow) is sent from the default: zeros, the player model, the default
+  alpha and scale. Only the players written go in the record.
+- `PF_*` delta bits mean "changed": the origin, frame, command, velocity, weapon
+  frame, effects, model, skin, alpha, scale, think moment and particle effects.
+  Value bits are the state in every message: `PF_MSEC`, `PF_DEAD`, `PF_GIB`,
+  `PF_FLY`, `PF_NOCLIP`, `PF_NOPREDICT`, `PF_TELEPORT`. The usercmd is a delta
+  from the base's. Fields follow in bit order, and `PF_EXTEND` and `PF_EXTEND2`
+  add the bytes of bits 16 to 23 and 24 to 31.
+- `svc_clientdata` (15) stays the profile's message. The `quake` profile keeps
+  FitzQuake's `SU_*` names, but each field's bit means "changed": `SU_HEALTH`
+  (bit 8), `SU_AMMO` to `SU_CELLS` and `SU_ACTIVEWEAPON` (16 to 21) and
+  `SU_ICARO_WEAPONALPHA` (22) give the fields id always sent bits of their own.
+  `SU_ONGROUND` and `SU_INWATER` are values. Counts, armour, the weapon frame and
+  the weapon model are shorts. `GameModule.writeClientdata(ent, msg, from, to)`
+  diffs against `from` (null: the profile's defaults) and writes what it sent to
+  `to`; the engine keeps `clientdataFields` values a snapshot.
+- A base the client hasn't got (lost, flushed, or its slot reused) is refused:
+  the snapshot is read into scratch, none of it is applied, the packet entities
+  are flushed, and the next `clc_move` asks for a full snapshot. Until then the
+  players of the last accepted snapshot stay where they were, present and solid
+  to prediction. A `svc_deltapacketentities` whose `from` byte disagrees with
+  the age, which only a broken server sends, is found after the players and
+  client data are applied, so only its packet entities are flushed.
+- The spawn's reliable `svc_clientdata` has no `svc_serversequence`. It is read
+  from the defaults and is never a base.
+- Recordings stay protocol 999. `record.ts` writes from what the client parsed,
+  so a delta records as a full message would, and it skips a refused snapshot,
+  which is marked invalid. The 15, 666 and 999 readers keep FitzQuake's and
+  QuakeWorld's bit meanings.
+
+Deliberate deviations: Quakespasm-Spiked and FTEQW send players as entities and
+the stats on change, from the last state sent, resending what a lost frame
+carried (`SVFTE_DroppedFrame`, `SV_CSQC_DroppedPacket`). Icaro keeps
+`svc_playerinfo`, which prediction and antilag are built on, keeps
+`svc_clientdata` as the profile's, and repeats a change until it is
+acknowledged. Those engines also ask for a full snapshot when `record` starts;
+Icaro's recorder needs none.
+
+Measured on 21 December 2026 (`lqdm1`, 2 and 4 players, 100 ms each way, with
+and without `loss`, 3 runs): bytes down per player fell by 27 to 30% at both
+20 and 72 Hz (4 players at 72 Hz: about 10.4 KB/s to 7.2), and prediction
+error was unchanged (mean 0.01 to 0.04 units, p95 at most 0.1).
 
 ## Features
 
@@ -179,6 +244,10 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions
+
+- Revision 21's deltas keep velocity in `svc_clientdata`, keep the `from` byte of
+  `svc_deltapacketentities`, send `PF_*`'s extension byte while a rare value bit
+  is set, and keep float origins (owner, 21 December 2026).
 
 - Playing on other engines' servers isn't a goal. A server that names any
   protocol but Icaro's is refused. `sv_protocol` takes QuakeSpasm's values and

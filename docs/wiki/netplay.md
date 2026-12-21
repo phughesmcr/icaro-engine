@@ -214,13 +214,12 @@ its snapshot entry, and of `svc_playerinfo` and `svc_icaro_static`, so they cost
 nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
 `src/net/protocol/protocol_defs.ts`). The baselines and static entities of a
 level's signon are snapshot entries too, changes from an empty one
-(`svc_icaro_baseline`, `svc_icaro_static`), so every field has a baseline. A player's own are sent in every
-snapshot while they aren't the default, as `svc_playerinfo` isn't a delta. Its
-origin is three floats (4 bytes each, as the 1/8 coordinates were) and its velocity
-whole units in shorts. `svc_clientdata` is FitzQuake's layout: ammo and armour
-are a byte, and a count over 255 adds its high byte under `SU_SHELLS2` and its
-kin, up to 65535. A mission pack's weapon is the number of its bit, or 255 for
-none.
+(`svc_icaro_baseline`, `svc_icaro_static`), so every field has a baseline.
+`svc_playerinfo` and `svc_clientdata` are changes from the snapshot the client
+acknowledged too ([net](net.md#snapshot-deltas)). A player's origin is three
+floats (4 bytes each, as the 1/8 coordinates were) and its velocity whole units in
+shorts. In `svc_clientdata` the counts and armour are shorts, and a mission
+pack's weapon is the number of its bit, or 255 for none.
 
 The server runs each move as it arrives, for the time it covers, and tells
 the client when it can't predict. Prediction errors of up to 64 units fade out
@@ -351,8 +350,6 @@ day, the certificate expires and the player gets back in.
 
 ## In flight and planned
 
-- Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
-  the client acknowledged, as entities already are.
 - Planned: an entity's `colormod` on the wire, with the renderer drawing it
   ([renderer](renderer.md)). It needs free `PE_*` and `PF_*` bits and a new
   revision ([net](net.md#versioning-rules)).

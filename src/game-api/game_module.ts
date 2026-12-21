@@ -178,10 +178,24 @@ export interface GameModule {
    */
   readonly commands: Readonly<Record<string, XCommand>>;
   /**
-   * Writes a client's svc_clientdata in the layout of the game profile
-   * (manifest.protocolId). Runs for every client each frame: no allocations.
+   * The length of the profile's client data state (writeClientdata's `to`),
+   * the fields its deltas are made of
    */
-  readonly writeClientdata: (ent: Edict, msg: SizeBufLike) => void;
+  readonly clientdataFields: number;
+  /**
+   * Writes a client's svc_clientdata in the layout of the game profile
+   * (manifest.protocolId), as a delta from `from`, the client data of the
+   * snapshot the client acknowledged (null: from the profile's defaults), and
+   * fills `to` with this message's values as the wire carries them, which the
+   * engine keeps as a later base (docs/wiki/net.md, "Snapshot deltas"). Runs
+   * for every client each frame: no allocations.
+   */
+  readonly writeClientdata: (
+    ent: Edict,
+    msg: SizeBufLike,
+    from: Int32Array | null,
+    to: Int32Array,
+  ) => void;
 }
 
 /** A 2D picture the draw functions take: draw2d_port.ts GLPic */
