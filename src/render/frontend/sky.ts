@@ -17,7 +17,7 @@
 //   faces, so such a set warns and keeps the scrolling sky.
 // - Ironwail keeps every box loaded since the last map unload; this keeps
 //   only the current one, and drops it on a map that doesn't use it.
-// - r_fastsky, r_skyalpha and the skywind commands are not ported.
+// - The skywind commands are not ported.
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import { conPrintf } from "../../console/print.ts";

@@ -225,6 +225,34 @@ export const r_novis: CvarDesc = {
   archive: true,
 };
 
+/**
+ * Sky in one flat colour, the average of the cloud layer's opaque pixels, or
+ * the fog colour in fog; no skybox or skyroom either.
+ * @see QuakeSpasm Quake/gl_sky.c Sky_DrawSky (Ironwail registers it but never
+ * reads it)
+ */
+export const r_fastsky: CvarDesc = { name: "r_fastsky", string: "0", value: 0 };
+
+/**
+ * The cloud layer's opacity over the scrolling sky (not a skybox).
+ * @see QuakeSpasm Quake/gl_sky.c Sky_DrawFaceQuad
+ */
+export const r_skyalpha: CvarDesc = {
+  name: "r_skyalpha",
+  string: "1",
+  value: 1,
+};
+
+/**
+ * 0 doesn't draw the surfaces a sky leaf holds; 1 draws them, as GLQuake did.
+ * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces
+ */
+export const r_oldskyleaf: CvarDesc = {
+  name: "r_oldskyleaf",
+  string: "0",
+  value: 0,
+};
+
 /** The liquids' opacity (liquid_alpha.ts). */
 export const r_wateralpha: CvarDesc = {
   name: "r_wateralpha",

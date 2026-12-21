@@ -29,6 +29,7 @@ import {
   alphaSkyMaterial,
   rDrawWorldSky,
   rEnsureSkyMaterials,
+  rFastSkyMaterial,
   rSkyBox,
   rSkyBoxMaterial,
   solidSkyMaterial,
@@ -235,6 +236,8 @@ export function rWarmupMeshes(level: WorldWarmup): THREE.Mesh[] {
     if (sky === null && alphaSkyMaterial !== null) {
       _warmMeshes.push(rWarmupMesh(_warmSkyGeometry, alphaSkyMaterial));
     }
+    // so turning r_fastsky on mid-game doesn't stop to compile it
+    _warmMeshes.push(rWarmupMesh(_warmSkyGeometry, rFastSkyMaterial()));
   }
 
   return _warmMeshes;

@@ -134,13 +134,13 @@ Deno.test("setSkyLayers is read when the sky's materials are next made", () => {
   const [solid, alpha, later] = [skyLayer(), skyLayer(), skyLayer()];
   sky.rDisposeSkyMaterials();
   try {
-    threeResources.setSkyLayers(solid, alpha);
+    threeResources.setSkyLayers(solid, alpha, [0, 0, 0]);
     sky.rEnsureSkyMaterials();
     assertStrictEquals(sky.solidSkyMaterial!.map, rTexture(solid));
     assertStrictEquals(sky.alphaSkyMaterial!.map, rTexture(alpha));
 
     // a model with a sky of its own, loaded during the map
-    threeResources.setSkyLayers(later, later);
+    threeResources.setSkyLayers(later, later, [0, 0, 0]);
     sky.rEnsureSkyMaterials();
     assertStrictEquals(sky.solidSkyMaterial!.map, rTexture(solid));
 
@@ -155,7 +155,7 @@ Deno.test("setSkyLayers is read when the sky's materials are next made", () => {
     assertEquals(sky.solidSkyMaterial!.map, null, "the plain blue sky");
     assertEquals(sky.alphaSkyMaterial, null);
   } finally {
-    threeResources.setSkyLayers(-1, -1);
+    threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
     sky.rDisposeSkyMaterials();
     for (const h of [solid, alpha, later]) rTextureDispose(h);
   }

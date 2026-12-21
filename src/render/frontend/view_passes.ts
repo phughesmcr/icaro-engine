@@ -30,7 +30,7 @@ import {
 } from "./instances.ts";
 import { lightmapState, lightmapViewFill, rFillStains } from "./lightmap.ts";
 import { portalRowsMark, portalViewsDraw } from "./portal_views.ts";
-import { rOrigin } from "./refdef.ts";
+import { r_fastsky, rOrigin } from "./refdef.ts";
 import {
   skyroom,
   skyroomPass,
@@ -58,7 +58,9 @@ const _savedEye = new Float32Array(3);
 /** Whether this view draws a skyroom behind its sky. */
 function drawsSkyRoom(scene: Scene, frame: RenderFrame): boolean {
   // a CSQC program's VF_SKYROOM_CAMERA stands in for the map's skyroom
+  // r_fastsky turns it off (Quakespasm-Spiked gl_rmain.c R_SkyroomWasVisible)
   return (skyroom.enabled || frame.skycameraon) && skyroomPass.visible &&
+    r_fastsky.value === 0 &&
     isXRActive() === false && scene.tables.view.drawworld;
 }
 

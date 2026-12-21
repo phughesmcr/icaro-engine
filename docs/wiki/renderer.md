@@ -133,7 +133,8 @@ otherwise, where there is one.
 | `r_noshadow_list`, `r_pos`, `r_clearcolor`, `r_drawworld` | QS, IW | done | `r_drawworld 0` works in single player only |
 | Clean edges on see-through pictures | QS, IW | partial | not on `MF_HOLEY` skins, 8-bit sprites or replacement textures |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
-| `r_skyalpha`, `r_fastsky`, `r_oldskyleaf`; `skywind` (IW only) | QS, IW | missing | |
+| `r_fastsky`, `r_skyalpha`, `r_oldskyleaf` | QS | done | Ironwail registers the first two and never reads them |
+| `skywind`, `r_skywind` | IW | missing | |
 | `r_oldwater`, `r_waterquality`, `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |
 | Filters, links and health colours for entity boxes (`r_showbboxes_*`) | IW | missing | |

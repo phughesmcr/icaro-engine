@@ -207,7 +207,11 @@ Deno.test("a sky's two layers are linear, owned by the model, and given to the s
     d8to24table[1] = front;
     d8to24table[2] = back;
   }
-  assertEquals(calls, [["setSkyLayers", 101, 102]], "solid, then alpha");
+  assertEquals(
+    calls,
+    [["setSkyLayers", 101, 102, [1 / 255, 2 / 255, 3 / 255]]],
+    "solid, then alpha, then r_fastsky's colour",
+  );
   assertEquals([...mod._textures], [101, 102]);
   for (const { pixels: _, ...desc } of rgba) {
     assertEquals(desc, {

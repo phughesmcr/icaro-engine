@@ -32,8 +32,11 @@ const worldVisTable = {
 const { rOrigin, rRefdef, vpn, vright, vup } = await import(
   "../../../src/render/frontend/refdef.ts"
 );
-const { r_litwater, r_novis } = await import(
+const { r_litwater, r_novis, r_oldskyleaf } = await import(
   "../../../src/render/frontend/refdef.ts"
+);
+const { worldMarkLeaves } = await import(
+  "../../../src/render/frontend/world_vis.ts"
 );
 const { r_mirroralpha } = await import(
   "../../../src/render/shared/cvars.ts"
@@ -43,6 +46,9 @@ const { angleVectors, boxOnPlaneSide, dotProduct } = await import(
 );
 const { modForName, modPointInLeaf } = await import(
   "../../../src/sim/model/load.ts"
+);
+const { CONTENTS_SKY } = await import(
+  "../../../src/sim/model/bspfile.ts"
 );
 const { modLeafPVS } = await import("../../../src/sim/model/known.ts");
 const {
@@ -590,5 +596,41 @@ Deno.test("a portal's pass marks a liquid leaf's fat PVS from its point", () => 
     sameSet(observedMarked(world), want, "marked from the exit point");
   } finally {
     leafs.liquid[water] = oldLiquid;
+  }
+});
+
+Deno.test("r_oldskyleaf draws a sky leaf's surfaces, else leaves them out", () => {
+  const world = syntheticMap();
+  const leafs = world.leafs!;
+  let water = -1;
+  for (let i = 1; i <= world.numleafs; i++) {
+    if (leafs.contents[i] === -3) water = i; // CONTENTS_WATER
+  }
+  const inLeaf = world.marksurfaces![leafs.firstmarksurface[water]];
+  const contents = leafs.contents.slice();
+  const st = {
+    rViewLeaf: -1,
+    rOldViewLeaf: -1,
+    rVisFrameCount: 0,
+    rFrameCount: 0,
+  };
+  const visible = new Uint8Array(world.numsurfaces);
+  const origin = new Float32Array(3);
+  const mark = () => worldMarkLeaves(world, st, origin, false, visible);
+  // every open leaf a sky leaf: no surface is left but by r_oldskyleaf
+  for (let i = 1; i <= world.numleafs; i++) {
+    if (leafs.contents[i] !== CONTENTS_SOLID) leafs.contents[i] = CONTENTS_SKY;
+  }
+  try {
+    mark();
+    assertEquals(visible[inLeaf], 0, "r_oldskyleaf 0");
+    // the same view leaf: the cvar alone marks again
+    r_oldskyleaf.value = 1;
+    assertEquals(mark(), true);
+    assertEquals(visible[inLeaf], 1, "r_oldskyleaf 1");
+    assertEquals(mark(), false, "nothing changed");
+  } finally {
+    r_oldskyleaf.value = 0;
+    leafs.contents.set(contents);
   }
 });
