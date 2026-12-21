@@ -13,7 +13,7 @@ A scenario is a local module whose default export gets `open`:
 export default async function ({ open }) {
   const s = await open({ base: "icaro" });
   await s.map("start");
-  await s.step(72, { buttons: "forward" });
+  await s.step({ tics: 72, buttons: "forward" });
   return await s.serverEval(async (load) => {
     const { sv } = await load("src/server/state.ts");
     return { map: sv.name, edicts: sv.numEdicts };
@@ -180,22 +180,31 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 | Method                  | Does                                                          |
 | ----------------------- | ------------------------------------------------------------- |
 | `map(name)`             | Starts the map and waits for signon; throws if it can't       |
-| `cmd(text)`             | Runs console text; returns the console lines it printed       |
-| `step(tics, action?, o?)` | Tics of 1/72 s (0 to 4320) with `agentStep`'s action       |
+| `cmd(text)`             | Runs console text; returns what it printed, or `(no output)`  |
+| `step({ tics, ... })`   | Tics of 1/72 s (0 to 4320, default 1) with an action held     |
 | `dev(module, fn, ...a)` | Calls an export of `apps/headless/dev/<module>.ts` in the engine    |
 | `eval(fn, arg?)`        | Runs `fn(load, arg)` in the engine                            |
 | `serverEval(fn, arg?)`  | `eval` where the server runs: in its Worker                   |
 | `shot(file)`            | Browser only: writes a PNG of the page; returns its path      |
 | `stats(file)`           | Browser only: its `{ width, height, luminance }`              |
 | `mark()`, `log(since?)` | The log's position; the `{ seq, kind, text }` entries from it |
-| `request(op, ...args)`  | Sends any op of the protocol                                  |
+| `request(op, args)`     | Sends any op of the protocol, with its one object             |
 | `close()`               | Ends the child (the runner does it too)                       |
 
-`step`'s options are `agentStep`'s observation options: `format` (`"text"`,
-the default, or `"json"`, an object with the nearest entities as fields),
-`ents` (how many, default 10) and `map` (an ASCII map that many cells across,
-default none). Positions in either are rounded to whole units; `dev("edicts",
-"get", ...)` has exact ones.
+`step` takes the play child's `step` arguments in one object
+(`apps/headless/mcp/session_child.ts`, the `step` tool's): `tics`, the action
+(`buttons`, `yaw`, `pitch`, `face`, `impulse`, `hold`), and the observation's
+options: `format` (`"text"`, the default, or `"json"`, an object with the
+nearest entities as fields), `ents` (how many, default 10) and `map` (an ASCII
+map that many cells across, default none). Positions in either are rounded to
+whole units; `dev("edicts", "get", ...)` has exact ones.
+
+The headless child runs the play child's game and ops (`start`, `goto`,
+`observe` and the rest, through `request`), so lockstep has one code path.
+Every op answers `{ text, tic, hash }`: the tics since the session opened (or
+since its last `start`) and the state hash, `written: true` once a `dev`,
+`eval` or `serverEval` call may have changed the game since the last `start`
+or `map`. The methods above return the text, or the value it holds.
 
 Arguments and results are JSON (a typed array arrives as an object, `NaN` as
 `null`). A `dev` function that returns nothing answers `"ok"`, so `null` is
@@ -330,7 +339,7 @@ export default async function ({ open }) {
   for (let n = 0; n < SESSIONS; n++) {
     const s = await open({ base: "librequake" });
     await s.map("lq_e1m2");
-    if (n % 2 === 1) await s.step(30); // as a slower load would leave it
+    if (n % 2 === 1) await s.step({ tics: 30 }); // as a slower load would leave it
     const spawn = await s.dev("view", "freeze", { time: 5 });
     shots.spawn.push(await s.shot("floor-spawn-" + n + ".png"));
     shots.spawn.push(await s.shot("floor-spawn-" + n + "-again.png"));
