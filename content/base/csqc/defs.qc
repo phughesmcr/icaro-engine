@@ -1,3 +1,7 @@
+#pragma warning disable Q208
+// Q208 ("system defs not recognised") can't pass here: a client program declares
+// only the globals it uses, so FTEQCC's system-defs CRC check never matches.
+
 // Icaro's base game, the client program: definitions (GPL-2.0-or-later, written
 // for Icaro). hud.qc is the HUD itself; start there.
 //

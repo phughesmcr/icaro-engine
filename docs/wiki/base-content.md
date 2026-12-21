@@ -94,6 +94,9 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
 - No laps, best times or teams.
 - The suns of `env_day` fade into each other and don't move, so shadows don't either, and
   the sky keeps its stars by day. There is no snow.
+- The title camera of the base's `start` map borrows the hidden player's own body in
+  its client-program view, and a mod can't override that. It should move to a camera
+  of its own (21 December 2026).
 
 ## Decisions
 
