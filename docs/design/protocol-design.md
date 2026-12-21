@@ -366,5 +366,5 @@ versioned hello with the renumber) are built.
    protocol-only; the protocol part was a `"hexen2"` profile:
    - its table, TE table, stats, clientdata and the two entity fields;
    - built on steps 3 to 5.
-   - The game itself (progs, BSP, models, physics, HUD) is far larger, and needs
-     its own design.
+   - The game itself (progs, BSP, models, physics, HUD) is far larger, and would
+     have needed its own design.
