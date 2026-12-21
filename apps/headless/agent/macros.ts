@@ -31,6 +31,7 @@ import { gameClientState } from "../../../src/host/game_client.ts";
 import {
   localServer,
   localServerLink,
+  localServerOnlyRan,
 } from "../../../src/host/local_server.ts";
 import {
   cbufAddText,
@@ -92,6 +93,7 @@ import {
   agentLoading,
   agentReady,
   agentReleaseButtons,
+  agentRequireLockstep,
   agentSerial,
   agentSettle,
   agentTic,
@@ -515,10 +517,7 @@ async function agentGotoNow(
   target: number | number[] | Float32Array | AgentXYZ,
   opts: AgentGotoOpts,
 ) {
-  if (agentStore.mode !== "lockstep") {
-    throw new Error('goto needs lockstep mode: attach("lockstep") first');
-  }
-  agentCheckRemote();
+  agentRequireLockstep("goto");
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("goto: no game running");
 
@@ -958,10 +957,7 @@ export function agentUse(
   return agentSerial(() => agentUseNow(target, opts));
 }
 async function agentUseNow(target: number | null, opts: AgentGotoOpts) {
-  if (agentStore.mode !== "lockstep") {
-    throw new Error('use needs lockstep mode: attach("lockstep") first');
-  }
-  agentCheckRemote();
+  agentRequireLockstep("use");
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("use: no game running");
   if (agentServerActive() === false) {
@@ -1221,10 +1217,7 @@ export function agentAttack(
   return agentSerial(() => agentAttackNow(target, opts));
 }
 async function agentAttackNow(target: number, opts: AgentAttackOpts) {
-  if (agentStore.mode !== "lockstep") {
-    throw new Error('attack needs lockstep mode: attach("lockstep") first');
-  }
-  agentCheckRemote();
+  agentRequireLockstep("attack");
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("attack: no game running");
   if (Number.isInteger(target) === false || target <= 0) {
@@ -1350,6 +1343,7 @@ async function agentCommandNow(input: unknown) {
   const first = agentStore.eventSeq;
   const text = String(input);
   if (agentStore.mode === "lockstep") agentCheckRemote();
+  localServerOnlyRan.clear();
   cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
@@ -1394,6 +1388,12 @@ async function agentCommandNow(input: unknown) {
   agentStore.eventRead = agentStore.eventSeq;
   // said to the caller only: the console prints nothing of the agent's
   if (answered === false) lines.push(AGENT_NO_REPLY);
+  // edict and its kin print nothing without one, which reads as no such edict
+  if (localServer().active === false) {
+    for (const name of localServerOnlyRan) {
+      lines.push(name + ": needs a local server");
+    }
+  }
   return lines.join("\n");
 }
 

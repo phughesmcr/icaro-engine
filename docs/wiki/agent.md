@@ -37,12 +37,14 @@ course, across or against the view: after 54 tics of that, or when it gets stuck
 gone that way, it stops and says to use `step`.
 
 `setpos` turns noclip on, as QuakeSpasm's does, so the player has no gravity or
-collision until `noclip 0`. With a local server, the status line says `noclip`.
+collision until `noclip 0`. The status line then says `air noclip`: the ground
+flag stays as it was, so neither the line nor the observation reports ground.
 
 `cmd` waits for the server to run the command: a server Worker says it has, and
 a remote server is waited for until it acknowledges a later move, twice over,
 so the print is in. If neither happens in time, `cmd` says so, and the reply may
-come with the next call.
+come with the next call. `edict`, `edicts`, `edictcount` and `profile` read the
+local server; without one, `cmd` adds `needs a local server`.
 
 ## Features
 
