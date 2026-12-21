@@ -151,7 +151,9 @@ function lagProxy(port, ms) {
 function slowReliable() {
   const Real = globalThis.WebSocket;
   const hold = { send: 0, receive: 0, swallow: "" };
-  // messages held back on receive arrive in the order they came
+  // messages held back on receive arrive in the order they came, and by
+  // hold.release at the latest
+  hold.release = Infinity;
   let arrived = Promise.resolve();
   let waiting = 0;
   const reliable = (data) => new Uint8Array(data)[0] === WS_CHANNEL_RELIABLE;
@@ -173,8 +175,10 @@ function slowReliable() {
         const due = performance.now() + hold.receive;
         waiting++;
         arrived = arrived.then(async () => {
-          const wait = Math.max(0, due - performance.now());
-          await new Promise((resolve) => setTimeout(resolve, wait));
+          while (performance.now() < Math.min(due, hold.release)) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+
           waiting--;
           handler(event);
         });
@@ -267,6 +271,14 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         };
         await assertPing();
 
+        // setting the rate and naming the command ask the server nothing
+        assertEqual(await agent.agentCommand("cmd rate 100000"), "");
+        assertEqual(
+          await agent.agentCommand("echo cmd rate"),
+          "msg: cmd rate",
+        );
+        await assertPing();
+
         // a command that asks the rate itself keeps its answer
         const rate = await agent.agentCommand("cmd rate");
         assert(/^msg: Current rate is \d+$/.test(rate), "rate: " + rate);
@@ -292,9 +304,13 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
 
         // answers later than cmd waits don't end the next call's wait early
         slow.receive = 16000;
-        const late = await agent.agentCommand("ping");
-        assert(late.includes("agent: no answer from the server"), late);
+        for (let i = 0; i < 2; i++) {
+          const late = await agent.agentCommand("ping");
+          assert(late.includes("agent: no answer from the server"), late);
+        }
         slow.receive = 0;
+        // what is still held comes in during the next call
+        slow.release = performance.now() + 1000;
         const next = await agent.agentCommand("ping");
         assertEqual(
           next.split("Client ping times:").length,

@@ -347,18 +347,24 @@ export const agentRateAsked: boolean[] = [];
 const AGENT_RATE_REPLY = /^Current rate is \d+\n$/;
 let rateHidden = false; // the print being read answers cmd's own question
 
+// What the server prints ahead of a level's serverinfo (svSendServerinfo)
+const AGENT_NEW_LEVEL = /VERSION [0-9.]+ SERVER \(/;
+
 // Takes each of the server's prints ahead of the console and the client program
 export function agentServerPrintHook(str: string): void {
+  // a new level: the server drops what it hadn't sent, answers included
+  if (AGENT_NEW_LEVEL.test(str)) agentRateAsked.length = 0;
   rateHidden = AGENT_RATE_REPLY.test(str) && agentRateAsked.shift() === true;
 }
 
 // Exported for tools/dev/headless_child.ts, which takes the console's one hook
 // to keep a log and passes each line on
 export function agentConsoleHook(txt: string): void {
-  // the answer to cmd's own `rate` is no event
+  // The answer to cmd's own `rate` is no event, but it still ends a line that
+  // a print before it left open
   if (rateHidden && AGENT_RATE_REPLY.test(txt)) {
     rateHidden = false;
-    return;
+    txt = "\n";
   }
 
   conPartial += agentCleanText(txt);

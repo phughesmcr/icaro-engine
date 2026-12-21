@@ -1485,11 +1485,11 @@ async function agentCommandNow(input: unknown) {
   const text = String(input);
   if (agentStore.mode === "lockstep") agentCheckRemote();
   localServerOnlyRan.clear();
-  agentNoteOwnRate(text);
   cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
   cbufExecute();
+  agentNoteOwnRate();
   const worker = localServerLink();
   // lockstep: asked ahead of the tic, which then brings the answer
   const ran = agentStore.mode === "lockstep" ? worker?.ran() : undefined;
@@ -1542,14 +1542,25 @@ async function agentCommandNow(input: unknown) {
 // The connection agentRateAsked's questions went over
 let rateConnection: typeof cls.netcon = null;
 
-// A command that asks the rate itself (cmd rate) is answered ahead of cmd's
-// own question, maybe before cmd gets to ask that
-function agentNoteOwnRate(text: string) {
+// A `rate` with no argument as cls.message carries it, which the server answers
+// with its rate
+const AGENT_ASKS_RATE = new RegExp(
+  String.fromCharCode(clc_stringcmd) + '"?rate"?\\s*\\0',
+  "gi",
+);
+const _latin1 = new TextDecoder("latin1");
+
+// The command's own `rate` (cmd rate) is answered ahead of cmd's question,
+// maybe before cmd gets to ask that: note it as soon as it is queued
+function agentNoteOwnRate() {
   // the questions of an earlier connection get no answer
   if (cls.netcon !== rateConnection) agentRateAsked.length = 0;
   rateConnection = cls.netcon;
   if (localServer().active || agentReady() === false) return;
-  const own = text.match(/\bcmd\s+rate\b/gi)?.length ?? 0;
+  const queued = _latin1.decode(
+    cls.message.data.subarray(0, cls.message.cursize),
+  );
+  const own = queued.match(AGENT_ASKS_RATE)?.length ?? 0;
   for (let i = 0; i < own; i++) agentRateAsked.push(false);
 }
 
@@ -1613,20 +1624,14 @@ async function agentWaitRemote(): Promise<boolean> {
   agentRateAsked.push(true);
   msgWriteByte(cls.message, clc_stringcmd);
   msgWriteString(cls.message, "rate");
-  const asked = agentRateAsked.length;
   const sent = clGetOutgoingSequence();
-  // a new level or connection drops a question and starts the moves again
+  // a new level or connection starts the moves again
   const gone = () => clGetOutgoingSequence() < sent || agentReady() === false;
-  // answers come in order, those a call gave up on first
+  // Answers come in order, so those a call gave up on come first: they stay
+  // asked until they are in, or a new level or connection drops them
   const replied = await agentWaitFor(() =>
     gone() || agentRateAsked.length === 0
   );
-  // Some answers and not all: the rest are lost, so wait for them no more.
-  // With none, the server may only be slow
-  if (gone() || (replied === false && agentRateAsked.length < asked)) {
-    agentRateAsked.length = 0;
-  }
-
   if (replied === false) return false;
   const mark = clGetOutgoingSequence(); // the next move to be sent
   return await agentWaitFor(() => gone() || clGetIncomingSequence() >= mark);
