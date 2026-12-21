@@ -4,7 +4,7 @@
 // BatchedMeshes (the translucent ones sort their instances), and
 // rMergeBatchDraws merges their neighbouring surfaces' draws.
 //
-// Three.js 0.187's BatchedMesh turns every visible instance into its own draw:
+// Three.js r188's BatchedMesh turns every visible instance into its own draw:
 // a `multiDrawArrays` slot on WebGL2, a `draw` call on WebGPU (which has no
 // multi-draw, and merges only consecutive instances of the *same* geometry
 // range). A liquid batch holds surfaces that sit one after another in its
@@ -30,7 +30,7 @@ import {
 /**
  * The draw list for a batch that neither sorts nor tests its instances: one
  * draw per run of visible instances whose ranges are adjacent. The loop is
- * Three.js 0.187's `BatchedMesh._updateDrawParameters` with the range test
+ * Three.js r188's `BatchedMesh._updateDrawParameters` with the range test
  * changed, and allocates nothing.
  */
 function mergeAdjacentRuns(

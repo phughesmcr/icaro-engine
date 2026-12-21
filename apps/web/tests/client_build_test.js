@@ -1409,7 +1409,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
       "../../../apps/web/src/main.ts",
       "../../../vendor/zip.js-2.25.1/zip-core-external.min.js",
       "../../../node_modules/three/build/three.module.js",
-      "../../../node_modules/.deno/three@0.187.0/node_modules/three/build/three.core.js",
+      "../../../node_modules/.deno/three@0.188.0/node_modules/three/build/three.core.js",
       "../../../__vite-browser-external",
     ],
   };

@@ -161,29 +161,22 @@ otherwise, where there is one.
   risk, as for other replacement images below. FTE's `r_glsl_pbr` follows only if
   these fall short.
 
-### Upgrading Three.js to r188
+### Three.js r188
 
-These come from reading three's dev branch before r188 was released, so check them
-again against the release.
+Icaro is on r188. Left from the upgrade:
 
-- r188 removes `trackTimestamp` and `resolveTimestampsAsync`, which
-  `src/render/gpu_time.ts` uses. `r_gputime` would get no more samples, with only a
-  one-time warning in the browser console. The replacement, `GPUTimer`, works on
-  both backends. On WebGPU it measures from the start of the first pass to the end
-  of the last, gaps included; on WebGL2 it adds up the passes.
-- `BatchedMesh._updateDrawParameters`, which `batched_mesh.ts` replaces, gains a
-  fifth argument, `indirectTexture`; `batched_mesh.ts` already forwards it.
-- Bump together: the `three` entries in `deno.json`, the `@ts-types` pragmas
-  in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
-  `THIRD_PARTY.md`, the version in the path in
-  `apps/web/tests/client_build_test.js`, and the r187 text in `batched_mesh.ts`,
-  `world_batch.ts`, `materials.ts` and `warmup.ts` (`rg 'r187|0\.187'` finds the
-  rest).
-- Check what makes `needsFrameBufferTarget` true ([From the 3D view to the canvas](#from-the-3d-view-to-the-canvas)); r188
-  adds dithering.
-- Check `Info.beginRender`, new in r188, which allocates on every `render()`.
-- Read the Migration Guide in three's GitHub wiki, compare its `warnOnce`
-  deprecation messages, and run `deno task smoke` on both backends.
+- r188 came out on 21 December 2026, so `deno.json` exempts `npm:three` from
+  `minimumDependencyAge` (7 days). Drop the `exclude` entry after 28 December.
+- `@types/three` has no 0.188 yet. The `@ts-types` pragmas in `materials.ts` and
+  `view_buffers.ts` and the members in `vid_state.ts` stay on 0.187's, and
+  `gpu_time.ts` declares `GPUTimer` itself. When the types are out, bump them
+  and drop that declaration.
+- `r_gputime` uses r188's `GPUTimer`. On WebGPU it measures from the start of
+  the frame's first pass to the end of its last, so the GPU's waits between
+  passes count; on WebGL2 it still adds up the passes. WebGPU values from before
+  r188 (the 18 December 2026 rows in [perf](perf.md)) don't compare with today's.
+- r188's `Info.beginRender` allocates an object on every `render()`, a few a
+  frame. That is three's, and Icaro can't avoid it.
 
 ## Open issues
 
