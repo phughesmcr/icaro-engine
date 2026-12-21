@@ -48,6 +48,7 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
 import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { prPtrGetInt } from "../../../src/vm/pointer.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import {
@@ -1902,6 +1903,64 @@ Deno.test("the server's te_ builtins write the temp entity they name", () => {
     sv.worldmodel = oldWorld;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
+    restore();
+  }
+});
+
+Deno.test("findradius_list lists what is in reach, and isbackbuffered a full client", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const svs = server.svs;
+  const saved = {
+    sv: serverState.sv,
+    edicts: sv.edicts,
+    numEdicts: sv.numEdicts,
+    maxEdicts: sv.maxEdicts,
+    clients: svs.clients,
+    maxclients: svs.maxclients,
+  };
+  const builtin = (name) =>
+    qcvm.prBuiltins.indexOf(prExtbuiltins.find(([n]) => n === name)[1]);
+
+  try {
+    serverState.sv = sv;
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = sv.maxEdicts = 4;
+    // near by its box, out of reach, and near but not solid
+    const [, near, far, ghost] = sv.edicts;
+    near.v.solid = far.v.solid = 1;
+    near.v.origin[0] = 100;
+    near.v.mins[0] = -50;
+    far.v.origin[0] = 100;
+    ghost.v.origin[0] = 10;
+
+    call(builtin("findradius_list"), [0, 0, 0], 60, 0);
+    const list = qcvm.prGlobalsInt[OFS_RETURN];
+    assertEqual(qcvm.prGlobalsInt[OFS_PARM2], 1, "count");
+    assertEqual(prPtrGetInt(list), prEdictToProg(near), "the near one");
+    assertEqual(prPtrGetInt(list + 4), 0, "ended by the world");
+    ghost.v.flags = 1 << 14; // FL_FINDABLE_NONSOLID
+    call(builtin("findradius_list"), [0, 0, 0], 60, 0);
+    assertEqual(qcvm.prGlobalsInt[OFS_PARM2], 2, "findable though not solid");
+
+    const player = { active: true, message: { cursize: 1400 } };
+    svs.clients = [player];
+    svs.maxclients = 1;
+    const clogged = (ed) => {
+      call(234, { int: prEdictToProg(ed) });
+      return retF();
+    };
+    assertEqual(clogged(near), 0, "room for more");
+    player.message.cursize = 1401;
+    assertEqual(clogged(near), 1, "too full");
+    assertEqual(clogged(far), 1, "not a client");
+  } finally {
+    serverState.sv = saved.sv;
+    sv.edicts = saved.edicts;
+    sv.numEdicts = saved.numEdicts;
+    sv.maxEdicts = saved.maxEdicts;
+    svs.clients = saved.clients;
+    svs.maxclients = saved.maxclients;
     restore();
   }
 });

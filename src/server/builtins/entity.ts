@@ -30,7 +30,13 @@ import {
   prSetGlobalInt,
   qcvm,
 } from "../../vm/progs.ts";
-import { prGlobalString } from "../../vm/progs_strings.ts";
+import {
+  prGlobalString,
+  prSetTempString,
+  STRINGTEMP_LENGTH,
+} from "../../vm/progs_strings.ts";
+import { prPtrSetInt } from "../../vm/pointer.ts";
+import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 import { svLinkEdict } from "../../sim/world.ts";
@@ -170,6 +176,11 @@ export function pfFind(): void {
 // QuakeC while its scratch is live.
 const findradiusEorg = new Float32Array(3);
 
+// FTE's flag (world.h) for a non-solid entity that findradius_list finds
+const FL_FINDABLE_NONSOLID = 1 << 14;
+// entities and the ending world in one temporary string's buffer
+const FIND_LIST_MAX = STRINGTEMP_LENGTH / 4 - 1;
+
 /**
  * Returns a chain of entities that have origins within a spherical area
  *
@@ -205,6 +216,47 @@ export function pfFindradius(): void {
   }
 
   prReturnEdict(chain);
+}
+
+/**
+ * entity*(vector org, float rad, __out int foundcount, int sort) findradius_list:
+ * the solid and FL_FINDABLE_NONSOLID entities within rad of org by their
+ * boxes, as an array in a temporary string's buffer that the world ends. FTE
+ * ignores sort too.
+ *
+ * Deviations from FTEQW: it looks at every edict, as findradius does, not the
+ * linked ones; it measures the box from the offset to the origin, as FTE's
+ * findradius does (its list bounds the point itself); and the list stops at
+ * what one buffer holds, and lasts only until 256 more temporary strings reuse
+ * that buffer (FTE's stays while the program refers to it).
+ * @see FTEQW engine/common/pr_bgcmd.c PF_findradius_list
+ */
+export function pfFindradiusList(): void {
+  const org = prGlobalVector(OFS_PARM0);
+  const rad = prGlobalFloat(OFS_PARM1);
+  const list = prSetTempString(""); // claims the next buffer
+  let count = 0;
+
+  for (let i = 1; i < svServer().numEdicts && count < FIND_LIST_MAX; i++) {
+    const ent = prEdictNum(i);
+    if (ent.free) continue;
+    if (
+      ent.v.solid === 0 && // SOLID_NOT
+      (qFloatToInt(ent.v.flags) & FL_FINDABLE_NONSOLID) === 0
+    ) continue;
+    let d = 0;
+    for (let j = 0; j < 3; j++) {
+      const e = org[j] - ent.v.origin[j];
+      const o = e - Math.max(ent.v.mins[j], Math.min(ent.v.maxs[j], e));
+      d += o * o;
+    }
+    if (d > rad * rad) continue;
+    prPtrSetInt(list + 4 * count++, prEdictToProg(ent));
+  }
+
+  prPtrSetInt(list + 4 * count, 0); // the world
+  prSetGlobalInt(OFS_PARM2, count);
+  prSetGlobalInt(OFS_RETURN, list);
 }
 
 /**
