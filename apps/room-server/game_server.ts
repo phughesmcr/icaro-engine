@@ -348,8 +348,14 @@ export function Room_ApplyGameSettings(
   if (config.mapGiven === false && settings.firstMap !== null) {
     config.maps = [settings.firstMap];
   }
-  if (config.maxClientsGiven === false && settings.players.default !== null) {
-    config.maxClients = settings.players.default;
+  const { players } = settings;
+  if (config.maxClientsGiven === false) {
+    // default is at most max already (gameSettingsParse); max caps the
+    // server's own count too
+    config.maxClients = players.default ?? config.maxClients;
+    if (players.max !== null && config.maxClients > players.max) {
+      config.maxClients = players.max;
+    }
   }
   // several maps are a deathmatch rotation (configError)
   if (

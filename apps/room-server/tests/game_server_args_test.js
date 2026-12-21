@@ -518,3 +518,18 @@ Deno.test("the game's icaro.json sets the player count and co-op no flag did", (
   assertEqual(applied("-maxclients", "12", "-coop", "0"), "12 0");
   assertEqual(applied("-map", "dm1,dm2"), "6 undefined");
 });
+
+Deno.test("a game's players.max caps a server no flag gave a count", () => {
+  const applied = (max, ...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, {
+      firstMap: null,
+      players: { default: null, max },
+      rooms: { type: null, hide: [] },
+    });
+    return config.maxClients;
+  };
+  assertEqual(applied(2), 2);
+  assertEqual(applied(8), 4, "the server's own count");
+  assertEqual(applied(2, "-maxclients", "6"), 6);
+});

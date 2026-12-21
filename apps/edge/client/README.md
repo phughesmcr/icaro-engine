@@ -139,7 +139,8 @@ The build writes `name` and `lobby` into `<meta name="icaro-name">` and
 `<meta name="icaro-lobby">` (without its `/lobby`, as `?server=` takes it), which the engine reads from the page only, never
 from a pak (`src/platform/page_settings.ts`). The player isn't asked about the
 `lobby`; a `?server=` link that names another still is. The lobby is the maker's
-to run: Icaro's doesn't admit other sites.
+to run: Icaro's deployed lobby refuses other sites' pages, through its
+`LOBBY_ORIGINS` ([wrangler.jsonc](../../lobby/worker/wrangler.jsonc)).
 
 The build also adds the file itself to the game's last pak, in place of any
 `icaro.json` there, and the engine reads `firstMap`, `players` and `rooms`

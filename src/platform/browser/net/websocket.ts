@@ -231,7 +231,9 @@ function wsPageIsLocal(): boolean {
  */
 export function wsDefaultServer(): string {
   const own = pageSetting(PAGE_LOBBY_META);
-  // the build takes wss: only (tools/client-build/game_settings.js)
+  // the build takes wss: only (tools/client-build/game_settings.js). On
+  // localhost too: a built game page keeps its lobby wherever it is served,
+  // and ?server= names a local one
   if (own !== null && own.startsWith("wss://")) return own;
   if (wsPageIsLocal()) return WS_DEFAULT_LOCAL_LOBBY;
 

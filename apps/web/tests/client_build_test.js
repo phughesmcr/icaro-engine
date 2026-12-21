@@ -29,6 +29,7 @@ import {
   Client_GameDenyReason,
   Client_GamePakPath,
   Client_GamePaks,
+  Client_PakAdd,
   Client_PakEntries,
   Client_ReadGame,
 } from "../../../tools/client-build/game_ship.js";
@@ -1046,6 +1047,24 @@ function packed(bytes, name) {
   const entry = Client_PakEntries(bytes).find((e) => e.name === name);
   return decoded(bytes.subarray(entry.offset, entry.offset + entry.size));
 }
+
+Deno.test("client build: no icaro.json is added past a pak's file limit", () => {
+  const files = (n) =>
+    Pak_Write(Array.from({ length: n }, (_, i) => ({
+      name: "f" + i,
+      data: new Uint8Array(1),
+    })));
+  const data = new Uint8Array(2);
+  const full = Client_PakAdd(files(2047), "icaro.json", data);
+  assert(Client_PakEntries(full).length === 2048, "the last one fits");
+  // one replaced is not one more
+  Client_PakAdd(full, "icaro.json", data);
+  assertThrows(
+    () => Client_PakAdd(files(2048), "icaro.json", data),
+    /no room for icaro\.json/,
+    "one past the limit",
+  );
+});
 
 Deno.test("client build: a game's icaro.json and the files it names are read from its folder", async () => {
   const text = (extra) =>
