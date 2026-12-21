@@ -39,13 +39,28 @@ import {
 } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
-import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
+import {
+  PE_UPDATE_BACKUP,
+  PROTOCOL_VERSION,
+  PS_BSP,
+} from "../../../src/net/protocol/protocol_defs.ts";
 import {
   EFLAGS_VIEWMODEL,
   entAlphaEncode,
   LERP_EXPLICIT,
 } from "../../../src/sim/limits.ts";
-import { Entity } from "../../../src/sim/entity_types.ts";
+import { Entity, EntityState } from "../../../src/sim/entity_types.ts";
+import { makeHull } from "../../support/hull.ts";
+import {
+  clGetEntityFrame,
+  clGetValidSequence,
+  clSetValidSequence,
+} from "../../../src/client/predict/prediction.ts";
+import {
+  CONTENTS_EMPTY,
+  CONTENTS_SOLID,
+} from "../../../src/sim/model/bspfile.ts";
+import { mod_brush } from "../../../src/sim/model/types.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,
@@ -131,6 +146,7 @@ const F = {
 function load() {
   const w = new ProgsWriter();
   const touches = w.global("n_touches", 2, 1);
+  const networkEntity = w.global("trace_networkentity", ev_float, 1);
   const one = w.float(1);
   for (
     const name of [
@@ -173,6 +189,7 @@ function load() {
   }
   return {
     touches: () => clQcvm.prGlobalsFloat[touches],
+    networkEntity: () => clQcvm.prGlobalsFloat[networkEntity],
     skip: skip.number,
     touched: touched.number,
   };
@@ -455,6 +472,100 @@ Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the prog
     bi(N.remove, ref(e));
     bi(N.traceline, at(0), at(16), 0, ref(self));
     assertEqual(trace().fraction, 1, "a freed entity is unlinked");
+  }));
+
+Deno.test("csqc world: traces stop at the server's brush entities, naming the world", () =>
+  withProgram((program) => {
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
+    const at = (x) => ({ v: [start[0] + x, start[1], start[2]] });
+    // solid from 8 units either side of the entity's origin
+    const slab = makeHull({
+      firstclipnode: 0,
+      lastclipnode: 1,
+      planes: [{ normal: [1, 0, 0], dist: -8 }, { normal: [1, 0, 0], dist: 8 }],
+      clipnodes: [
+        { planenum: 0, children: [1, CONTENTS_EMPTY] },
+        { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
+      ],
+    });
+    const wall = {
+      name: "*99",
+      type: mod_brush,
+      hulls: [slab, slab, slab],
+      mins: Float32Array.of(-8, -8, -8),
+      maxs: Float32Array.of(8, 8, 8),
+    };
+    // the snapshot the client deltas from next is put back as it was. Its
+    // sequence may be 0, which the client takes for none: the same slot's
+    // next is set meanwhile.
+    const oldSeq = clGetValidSequence();
+    const frame = clGetEntityFrame(oldSeq);
+    const pak = frame.packetEntities;
+    const kept = [];
+    for (let i = 0; i < pak.numEntities; i++) {
+      kept.push(pak.load(i, new EntityState()));
+    }
+    const slot = cl.modelPrecache.length - 1;
+    const oldModel = cl.modelPrecache[slot];
+    const NUM = 1000;
+    const oldOrigin = Float32Array.from(clEntities[NUM].origin);
+    try {
+      clSetValidSequence(oldSeq !== 0 ? oldSeq : oldSeq + PE_UPDATE_BACKUP);
+      cl.modelPrecache[slot] = wall;
+      const state = new EntityState();
+      state.number = NUM;
+      state.modelindex = slot;
+      state.solid = PS_BSP;
+      pak.store(pak.numEntities, state);
+      pak.numEntities++;
+      clEntities[NUM].origin.set(at(12).v); // solid from 4 to 20
+
+      const self = spawn();
+      const g = () =>
+        inVM(() => ({
+          fraction: prGlobalStruct().trace_fraction,
+          ent: prGlobalStruct().trace_ent,
+        }));
+      bi(N.traceline, at(0), at(16), 0, ref(self));
+      let t = g();
+      assert(Math.abs(t.fraction - 0.25) < 1e-2, "fraction " + t.fraction);
+      assertEqual(t.ent, 0, "trace_ent is the world");
+      assertEqual(program.networkEntity(), NUM, "trace_networkentity");
+      bi(N.traceline, at(0), at(16), 1, ref(self));
+      assert(g().fraction < 1, "nomonsters still stops at a brush entity");
+      bi(
+        N.tracebox,
+        at(0),
+        { v: [-1, -1, -1] },
+        { v: [1, 1, 1] },
+        at(16),
+        0,
+        ref(self),
+      );
+      assert(g().fraction < 1, "tracebox");
+
+      // the program's own edict in front is hit instead
+      const e = spawn();
+      bi(N.setsize, ref(e), { v: [-1, -1, -1] }, { v: [1, 1, 1] });
+      e.v.solid = 2; // SOLID_BBOX
+      bi(N.setorigin, ref(e), at(2));
+      bi(N.traceline, at(0), at(16), 0, ref(self));
+      t = g();
+      assertEqual(t.ent, e.index, "the program's edict is nearer");
+      assertEqual(program.networkEntity(), 0);
+      bi(N.remove, ref(e));
+
+      pak.numEntities--;
+      bi(N.traceline, at(0), at(16), 0, ref(self));
+      assertEqual(g().fraction, 1, "with it gone the line is open");
+      assertEqual(program.networkEntity(), 0);
+    } finally {
+      clSetValidSequence(oldSeq);
+      pak.numEntities = kept.length;
+      kept.forEach((k, i) => pak.store(i, k));
+      cl.modelPrecache[slot] = oldModel;
+      clEntities[NUM].origin.set(oldOrigin);
+    }
   }));
 
 Deno.test("csqc world: touchtriggers runs the touch of the trigger the entity is in", () =>
