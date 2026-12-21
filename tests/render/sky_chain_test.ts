@@ -175,12 +175,16 @@ Deno.test("the sky surfaces take the layers, a box, or r_fastsky's flat colour",
     _skyGeoCache: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
     _skyGeoCache2: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
   };
-  /** The materials of the meshes a draw puts in the world. */
-  const drawn = (): unknown[] => {
-    group.clear();
+  /** The materials in the world after a draw, with what the last one left. */
+  const redrawn = (): unknown[] => {
     // deno-lint-ignore no-explicit-any
     sky.rDrawSkySurfaces([surface as any], 1);
     return group.children.map((mesh) => (mesh as THREE.Mesh).material);
+  };
+  /** The materials of the meshes a draw puts in the world. */
+  const drawn = (): unknown[] => {
+    group.clear();
+    return redrawn();
   };
   sky.rDisposeSkyMaterials();
   try {
@@ -193,7 +197,22 @@ Deno.test("the sky surfaces take the layers, a box, or r_fastsky's flat colour",
     assertEquals(drawn(), [sky.rFastSkyMaterial()], "over a box too");
     view.fastSky = false;
     assertEquals(drawn(), [sky.rSkyBoxMaterial(sky.rSkyBox()!)]);
+
+    // the scene is retained: a frame without the clouds takes last frame's out
+    threeResources.setSkyBox(-1);
+    const layers = drawn();
+    threeResources.setSkyBox(box);
+    assertEquals(redrawn(), [sky.rSkyBoxMaterial(sky.rSkyBox()!)], "a box");
+    threeResources.setSkyBox(-1);
+    assertEquals(redrawn(), layers, "the clouds come back");
+    view.fastSky = true;
+    assertEquals(redrawn(), [sky.rFastSkyMaterial()], "r_fastsky");
+    view.fastSky = false;
+    assertEquals(redrawn(), layers);
+    sky.rSetSkyMask(true);
+    assertEquals(redrawn(), [], "a skyroom's mask is in a scene of its own");
   } finally {
+    sky.rSetSkyMask(false).clear();
     view.fastSky = fastSky;
     view.fogDensity = fogDensity;
     threeResources.setSkyBox(-1);
