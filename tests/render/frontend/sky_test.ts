@@ -543,7 +543,6 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
   conSetPrintFunctions(() => {}, () => {});
   try {
     await skyLoadSkyBox("__test_a/a_");
-    read.length = 0; // its wind file
     for (
       const name of [
         "../../secret",
@@ -929,6 +928,24 @@ Deno.test("the skywind commands change the shown box's wind", async () => {
     assertEqual(windValues(), "1.5 -40 12 -100", "set in part");
     rRefdef.viewangles[0] = 0;
     rRefdef.viewangles[1] = 0;
+  });
+});
+
+Deno.test("a pak's box asks no disk for a wind file it lacks", async () => {
+  await withWind(async () => {
+    const read = [];
+    const readFile = Deno.readFile;
+    comSetLooseFileBasePaths(["static/__sky/"]);
+    Deno.readFile = (url) => {
+      read.push(url);
+      return Promise.reject(new Deno.errors.NotFound());
+    };
+    try {
+      await skyLoadSkyBox("__wind_n/s_");
+    } finally {
+      Deno.readFile = readFile;
+    }
+    assertEqual(read.join(), "", "nothing read");
   });
 });
 

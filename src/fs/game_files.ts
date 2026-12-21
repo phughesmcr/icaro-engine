@@ -279,6 +279,14 @@ export function comEnsureFile(filename: string): Promise<boolean> {
   return defaultPakFs.ensureFile(filename);
 }
 
+/** See `PakFileSystem.ensureCompanion`. */
+export function comEnsureCompanion(
+  name: string,
+  beside: string,
+): Promise<void> {
+  return defaultPakFs.ensureCompanion(name, beside);
+}
+
 /** The first `n` bytes of `filename` without fetching the rest; see `PakFileSystem.readHead`. */
 export function comReadHead(
   filename: string,

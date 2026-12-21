@@ -18,19 +18,22 @@
 //   faces, so such a set warns and keeps the scrolling sky.
 // - Ironwail keeps every box loaded since the last map unload; this keeps
 //   only the current one, and drops it on a map that doesn't use it.
-// - A box's wind file is fetched, so it may arrive after the box does.
+// - A box's wind file is fetched, so it may arrive after the box does. A box
+//   from a pak has its wind file only if a pak or a listing names it: nothing
+//   is asked for over HTTP, which most boxes would answer with a 404.
 // - The skywind commands are local (no SERVER_OK), and say so without a box
 //   even before a map, where Ironwail does nothing while not connected.
-// - skywind_save writes the settings store, as writeconfig does; the saved
-//   text then stands in for the game's wind file.
+// - skywind_save writes the settings store, under the key writeconfig would
+//   use for that file name; the saved text then stands in for the game's.
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
+import { USER_FILE_PREFIX } from "../../console/console_state.ts";
 import { parseWorldspawn } from "../../sim/worldspawn.ts";
 import { comParse, parseState } from "../../util/tokenize.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";
 import {
-  comEnsureFile,
+  comEnsureCompanion,
   comLoadFileAsString,
   comModDirs,
 } from "../../fs/game_files.ts";
@@ -176,12 +179,15 @@ function skyWindFilename(name: string): string {
   return "gfx/env/" + name + "wind.cfg";
 }
 
-/** The settings key of skywind_save's copy, per base and game directory */
+/**
+ * The settings key of skywind_save's copy: a writeconfig file's, per base and
+ * game directory (host/startup.ts).
+ */
 function skyWindKey(name: string): string {
   const base = saveBase();
   const dir = comModDirs()[0]?.name ?? "id1";
-  return (base === "" ? "quake" : base) + "_skywind_" +
-    (dir === "id1" ? "" : dir) + "/" + name;
+  return (base === "" ? USER_FILE_PREFIX : base + "_files_") +
+    (dir === "id1" ? "" : dir + "/") + skyWindFilename(name).toLowerCase();
 }
 
 /** C's atof for what "%g" writes, exponents included */
@@ -193,7 +199,7 @@ function skyClamp(dist: number): number {
   return Math.min(Math.max(dist, -2), 2);
 }
 
-/** C's CLAMP'ed fmod of a pitch: into (-90, 90) */
+/** Ironwail's fmod(pitch + 90, 180) - 90, which C's sign leaves below -90 */
 function skyWrapPitch(pitch: number): number {
   return (pitch + 90) % 180 - 90;
 }
@@ -241,7 +247,9 @@ function skyLoadWind(sky: SkyBox): Promise<void> {
   }
 
   const filename = skyWindFilename(sky.name);
-  return comEnsureFile(filename).catch(() => false).then(() => {
+  const stem = skySkyBoxFilename(sky.name, 0);
+  const face = imageFindExternal(stem) ?? stem + ".tga";
+  return comEnsureCompanion(filename, face).catch(() => {}).then(() => {
     if (serial !== sky.windSerial) return;
     const text = comLoadFileAsString(filename);
     if (text === null) {
