@@ -25,6 +25,7 @@ import {
   AGENT_TIC,
   agentApplyLook,
   agentAttach,
+  agentCheckRemote,
   agentLoading,
   agentParseButtons,
   agentReleaseButtons,
@@ -91,6 +92,7 @@ async function agentStepNow(
   opts: AgentObserveOpts,
 ) {
   if (agentStore.mode === "off") agentAttach("realtime");
+  if (agentStore.mode === "lockstep") agentCheckRemote();
   tics = Math.max(0, Math.min(72 * 60, Math.floor(Number(tics) || 0)));
 
   if (agentLoading()) await agentSettle();
@@ -239,7 +241,7 @@ export function agentObserve(
     };
   }
 
-  const status = agentStatusText();
+  const status = agentStatusText(opts.truth !== false);
   const ui = agentUIText();
   let s = status;
   if (ui !== "ui=game") s += "\n" + ui;

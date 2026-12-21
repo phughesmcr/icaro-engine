@@ -81,6 +81,7 @@ import {
   agentAngleDiff,
   agentAngleMod,
   agentAttach,
+  agentCheckRemote,
   agentLoading,
   agentReady,
   agentReleaseButtons,
@@ -109,6 +110,12 @@ const GOTO_RADIUS = 20; // a waypoint counts as reached within this, flat
 const GOTO_STUCK_TICS = 36; // no progress for this long is stuck
 const GOTO_STUCK_DIST = 8;
 const GOTO_DOOR_WAIT = 108; // extra patience on door and plat links
+const GOTO_REMAP_TICS = 54; // off course this long in a row: remapped keys
+const GOTO_REMAP_MIN = 18; // or this often, mostly, in a walk that got stuck
+const GOTO_REMAP_WHY = "movement doesn't follow the yaw it sets: this game " +
+  "seems to remap movement, so use step instead";
+const GOTO_REMAP_STEP = 1.5; // units a tic: slower is pushing on something
+const GOTO_REMAP_JUMP = 32; // units a tic: farther is a teleport
 
 // Path being followed (Golden Rule #4: grown, never shrunk)
 let gotoPos = new Float32Array(0);
@@ -122,6 +129,23 @@ const gotoMe = new Float32Array(3);
 const gotoMins = new Float32Array(3);
 const gotoMaxs = new Float32Array(3);
 let gotoHasbox = false;
+
+/**
+ * Judges a tic that moved (mx, my) while steering along the unit vector
+ * (ax, ay): -1 across or against it, 1 on course, 0 when it moved too little
+ * (pushing on something) or too far (a teleport) to tell. A wall slide can
+ * turn the player far off, but one near a right angle is too slow to judge.
+ */
+export function agentGotoCourse(
+  ax: number,
+  ay: number,
+  mx: number,
+  my: number,
+): number {
+  const step = Math.hypot(mx, my);
+  if (step < GOTO_REMAP_STEP || step > GOTO_REMAP_JUMP) return 0;
+  return mx * ax + my * ay < step * 0.1 ? -1 : 1;
+}
 
 // Holds or releases one agent button, issuing the command only on a change
 function agentHoldButton(name: string, on: boolean) {
@@ -487,6 +511,7 @@ async function agentGotoNow(
   if (agentStore.mode !== "lockstep") {
     throw new Error('goto needs lockstep mode: attach("lockstep") first');
   }
+  agentCheckRemote();
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("goto: no game running");
 
@@ -540,6 +565,9 @@ async function agentGotoNow(
   let stuck = 0, stuckX = 0, stuckY = 0; // escalation, and where it began
   let replans = 0; // stuck replans this call: a loop of them is blocked too
   let jumpTic = -1;
+  // tics moving another way than steered: in a row, in all, and on course
+  let offRun = 0, offTics = 0, onTics = 0;
+  let gotStuck = false;
   let why = "timeout";
   let tics = 0;
 
@@ -600,6 +628,11 @@ async function agentGotoNow(
         heldButtons.has("jump") === false
       ) jump = true;
       agentHoldButton("jump", jump && shooting === false);
+      // Walking where the yaw says: not swimming, carried or standing
+      const steered = riding === false && shooting === false && flat > 1 &&
+        cl.inwater === false && cl.onground &&
+        (flags & (NAV_LINK_PLAT | NAV_LINK_MOVER)) === 0;
+      const fromX = gotoMe[0], fromY = gotoMe[1];
 
       await agentTic();
       tics++;
@@ -665,6 +698,25 @@ async function agentGotoNow(
         }
       }
 
+      if (steered) {
+        const course = agentGotoCourse(
+          dx / flat,
+          dy / flat,
+          gotoMe[0] - fromX,
+          gotoMe[1] - fromY,
+        );
+        if (course > 0) {
+          offRun = 0;
+          onTics++;
+        } else if (course < 0) {
+          offTics++;
+          if (++offRun >= GOTO_REMAP_TICS) {
+            why = GOTO_REMAP_WHY;
+            break;
+          }
+        }
+      }
+
       if (using) {
         if (shooting) continue; // standing still on purpose: not stuck
         if (agentGotoArrived()) {
@@ -723,6 +775,7 @@ async function agentGotoNow(
           }
         } else {
           why = agentGotoBlocked(Math.min(gotoK, gotoCount - 1));
+          gotStuck = true;
           break;
         }
       }
@@ -731,6 +784,11 @@ async function agentGotoNow(
     agentReleaseButtons();
   }
 
+  // Remapped keys often end against a wall before they are off for long
+  if (
+    (gotStuck || why === "timeout") && offTics >= GOTO_REMAP_MIN &&
+    offTics > onTics
+  ) why = GOTO_REMAP_WHY;
   return finish(why, tics);
 }
 
@@ -896,6 +954,7 @@ async function agentUseNow(target: number | null, opts: AgentGotoOpts) {
   if (agentStore.mode !== "lockstep") {
     throw new Error('use needs lockstep mode: attach("lockstep") first');
   }
+  agentCheckRemote();
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("use: no game running");
   if (agentServerActive() === false) {
@@ -1158,6 +1217,7 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
   if (agentStore.mode !== "lockstep") {
     throw new Error('attack needs lockstep mode: attach("lockstep") first');
   }
+  agentCheckRemote();
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("attack: no game running");
   if (Number.isInteger(target) === false || target <= 0) {
@@ -1282,6 +1342,7 @@ async function agentCommandNow(input: unknown) {
   if (agentStore.mode === "off") agentAttach("realtime");
   const first = agentStore.eventSeq;
   const text = String(input);
+  if (agentStore.mode === "lockstep") agentCheckRemote();
   cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
