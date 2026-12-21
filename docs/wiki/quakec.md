@@ -54,6 +54,8 @@ much less than those engines do.
   a server shutdown all call it, so a caller keeps no list of things to clear. The
   server's `Qcvm` is not replaced, since its builtin table and `prExtfields` are
   held once; it is reset in place.
+- **Files on the server.** A server program has no folder of its own: each file it
+  writes is held to 4 MiB, but its files have no total cap.
 - **Entities.** All of a map's entities are in one flat block of memory
   ([perf](perf.md)).
 - **Full and HUD-only programs.** A client program that is the very file the server
@@ -168,7 +170,8 @@ solid boxes such as monsters, and the other players who are alive, where they ar
 One of the server's sets `trace_ent` to `world`, as in QSS, DarkPlaces and FTEQW, and
 `trace_networkentity`, if the program declares it, to its entity number (0 otherwise).
 `MOVE_NOMONSTERS` still stops at a brush entity but passes boxes and players. The local
-player is never hit, as in DarkPlaces, so a trace from the player's origin isn't solid.
+player is never hit, as in DarkPlaces, nor is the player being viewed, so a trace from
+their origin isn't solid.
 
 Also missing from the server:
 
@@ -178,8 +181,8 @@ Also missing from the server:
 - `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
-MenuQC, where a mod writes its own menus (QSS, FTE), is **missing** and would follow
-client QuakeC.
+MenuQC, where a mod writes its own menus in `menu.dat` (QSS, FTE), is **not planned**:
+it doesn't serve link-shared multiplayer web games (owner, 21 December 2026).
 
 `checkextension` says yes only to a name whose every promise Icaro keeps, so it says no
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names

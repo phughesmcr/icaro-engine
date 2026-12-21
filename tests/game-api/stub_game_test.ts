@@ -10,6 +10,7 @@
 // walks this file's import graph and fails if it reaches src/games/.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
 import { assert } from "../support/assert.ts";
 import { analyse } from "../../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
@@ -92,6 +93,7 @@ const stubGame = {
   assets: { playerModel: null },
   roomRules: null,
   commands: { stub_game: () => {} },
+  writeClientdata: svWriteQuakeClientdata,
 };
 
 // The stub progs.dat's globals, after GlobalVars's last (SetChangeParms, 91)

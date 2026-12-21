@@ -12,6 +12,8 @@
 // temp entities), so the dedicated server, which imports the GameModule, loads
 // no client module.
 
+import type { SizeBufLike } from "../net/framing.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import type { PhysicsSounds } from "../sim/server_cvars.ts";
 import type { AgentGame } from "./agent_game.ts";
 import type { JoinFailure } from "../net/framing.ts";
@@ -175,6 +177,11 @@ export interface GameModule {
    * command runs (Quake's Host_Give_f)
    */
   readonly commands: Readonly<Record<string, XCommand>>;
+  /**
+   * Writes a client's svc_clientdata in the layout of the game profile
+   * (manifest.protocolId). Runs for every client each frame: no allocations.
+   */
+  readonly writeClientdata: (ent: Edict, msg: SizeBufLike) => void;
 }
 
 /** A 2D picture the draw functions take: draw2d_port.ts GLPic */
@@ -507,6 +514,9 @@ export interface ClientAssets {
   readonly translatedPic: string | null;
 }
 
+/** An svc handler of the client's parser; it takes the command byte */
+export type SvcHandler = (cmd: number) => void;
+
 /**
  * The game's client half, which the browser and headless entry points pass
  * to clHostRegister. Not a GameModule member: apps/room-server/game_server.ts
@@ -522,6 +532,12 @@ export interface ClientGame {
      */
     readonly id: string;
     readonly tempEntities: TempEntities;
+    /**
+     * The profile's handlers in PROTOCOL_ICARO's table, by svc number: the
+     * messages whose layout is the game's, such as svc_clientdata. They go
+     * over the engine's own, and only for svc numbers below 96.
+     */
+    readonly svcs: readonly (readonly [number, SvcHandler])[];
   };
 }
 

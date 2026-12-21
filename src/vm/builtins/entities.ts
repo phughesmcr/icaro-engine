@@ -131,6 +131,8 @@ export function edCopyentity(): Edict {
  * checkpvs #240 (viewpos, viewee): whether the entity is in a leaf the
  * position sees, in `worldmodel`. An entity that is not linked, or has no
  * model, is never.
+ * Deviation: an entity in MAX_ENT_LEAFS leaves or more is always true, where
+ * Quakespasm-Spiked tests only the leaves it holds.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkpvs
  */
 export function prCheckpvs(worldmodel: Model | null): void {

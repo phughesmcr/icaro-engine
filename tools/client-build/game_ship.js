@@ -21,6 +21,7 @@ import {
   CLIENT_SETTINGS_FILE,
 } from "./game_settings.js";
 import { quakeProducts } from "../../src/games/quake/products.ts";
+import { MAX_FILES_IN_PACK } from "../../src/fs/pak_format.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
 
@@ -189,6 +190,13 @@ export function Client_PakAdd(bytes, name, data) {
     if (entries[i].name.toLowerCase() === name.toLowerCase()) continue;
     const at = dirofs + i * PAK_ENTRY_BYTES;
     kept.push(bytes.subarray(at, at + PAK_ENTRY_BYTES));
+  }
+  // the engine refuses to mount a pak of more
+  if (kept.length >= MAX_FILES_IN_PACK) {
+    throw new Error(
+      "the pak already holds " + kept.length + " files, with no room for " +
+        name + ": split it into more paks",
+    );
   }
   const newDirofs = bytes.byteLength + data.byteLength;
   const newDirlen = (kept.length + 1) * PAK_ENTRY_BYTES;
@@ -532,11 +540,30 @@ export async function Client_ReadGame(dataDir, game, own) {
   } finally {
     for (const pak of commercial) pak.file.close();
   }
+  const firstMap = page?.settings.firstMap;
+  if (firstMap !== undefined) {
+    // the engine finds files whatever their case
+    const bsp = ("maps/" + firstMap + ".bsp").toLowerCase();
+    const found = [...paks.map((p) => p.bytes), ...own].some((bytes) =>
+      Client_PakEntries(bytes).some((e) => e.name.toLowerCase() === bsp)
+    );
+    if (found === false) {
+      throw new Error(
+        gameDir + "/" + CLIENT_SETTINGS_FILE + ": firstMap " +
+          JSON.stringify(firstMap) + " has no " + bsp +
+          " in the game's paks or Icaro's",
+      );
+    }
+  }
   // the engine reads the settings from the game's last pak, which wins over
   // the others
   const last = paks.at(-1);
   if (page !== null && last !== undefined) {
-    last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
+    try {
+      last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
+    } catch (e) {
+      throw new Error(last.from + ": " + e.message);
+    }
     if (last.bytes.byteLength > CLIENT_MAX_FILE_BYTES) {
       throw new Error(
         last.from + " with " + CLIENT_SETTINGS_FILE +

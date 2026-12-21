@@ -1189,7 +1189,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
   "DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE DP_REGISTERCVAR " +
-  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK DP_TE_STANDARDEFFECTBUILTINS EXT_BITSHIFT " +
+  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK DP_TE_STANDARDEFFECTBUILTINS " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1197,7 +1197,8 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
   "DP_SV_CUSTOMIZEENTITYFORCLIENT DP_SV_DRAWONLYTOCLIENT " +
   "DP_SV_NODRAWTOCLIENT DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
-  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_CSQC EXT_CSQC_1 FRIK_FILE " +
+  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_BITSHIFT EXT_CSQC EXT_CSQC_1 " +
+  "FRIK_FILE " +
   "FTE_MEMALLOC FTE_MULTITHREADED " +
   "FTE_PART_NAMESPACES FTE_PART_NAMESPACE_EFFECTINFO " +
   "FTE_QC_CHECKCOMMAND FTE_QC_CROSSPRODUCT FTE_QC_INFOKEY " +
@@ -1819,6 +1820,8 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     assertEqual(retF(), 1, "a precached model");
     call(200, "progs/b.mdl", 1);
     assertEqual(retF(), 0, "one that isn't, queried");
+    call(200, " progs/a.mdl");
+    assertEqual(retF(), 0, "a name that starts with a space");
 
     sv.edicts = prAllocEdicts(3, 105);
     sv.numEdicts = sv.maxEdicts = 3;
@@ -1835,6 +1838,13 @@ Deno.test("the server's getmodelindex and stopsound", () => {
       "16,19,0",
       "svc_stopsound",
     );
+    const sent = sv.reliableDatagram.cursize;
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      9,
+    );
+    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 9");
   } finally {
     sv.modelPrecache = oldPrecache;
     sv.reliableDatagram = oldDatagram;

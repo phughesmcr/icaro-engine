@@ -9,6 +9,10 @@
  * `te_customflash`, `te_bloodshower`, `te_explosionrgb` and `te_particlecube`
  * are stubs, so those are FTEQW's, with DarkPlaces' codes.
  *
+ * Deviation: `te_spike`, `te_superspike`, `te_gunshot` and their quads go only
+ * to the players whose PVS holds the origin. Quakespasm-Spiked writes them
+ * into the datagram itself, so every player gets them.
+ *
  * @module
  */
 
@@ -72,8 +76,23 @@ function coords(msg: SizeBuf, ofs: number): void {
   for (let i = 0; i < 3; i++) msgWriteCoord(msg, v[i]);
 }
 
+// f held to the range before the conversion, which wraps at 2^31
+function intOf(f: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, f)) | 0;
+}
+
 function byteOf(f: number, min = 0): number {
-  return Math.min(255, Math.max(min, f | 0));
+  return intOf(f, min, 255);
+}
+
+const center = new Float32Array(3);
+
+// the middle of the box from PARM0 to PARM1
+function boxCenter(): Float32Array {
+  const min = prGlobalVector(OFS_PARM0);
+  const max = prGlobalVector(OFS_PARM1);
+  for (let i = 0; i < 3; i++) center[i] = (min[i] + max[i]) * 0.5;
+  return center;
 }
 
 // a type and an origin, to whoever the origin is in the PVS or PHS of
@@ -164,7 +183,7 @@ export function pfTeSpark(): void {
   coords(msg, OFS_PARM0);
   const vel = prGlobalVector(OFS_PARM1);
   for (let i = 0; i < 3; i++) {
-    msgWriteChar(msg, Math.min(127, Math.max(-128, vel[i] | 0)));
+    msgWriteChar(msg, intOf(vel[i], -128, 127));
   }
   msgWriteByte(msg, byteOf(count));
   svMulticast(prGlobalVector(OFS_PARM0), MULTICAST_PVS_U);
@@ -177,7 +196,7 @@ export function pfTeCustomflash(): void {
   if (radius <= 0 || lifetime < 1 / 256) return;
   const msg = begin(TEDP_CUSTOMFLASH);
   coords(msg, OFS_PARM0);
-  msgWriteByte(msg, byteOf(radius / 8 - 1));
+  msgWriteByte(msg, byteOf(radius / 8 - 1, 1));
   msgWriteByte(msg, byteOf(lifetime * 256 - 1));
   const color = prGlobalVector(OFS_PARM3);
   for (let i = 0; i < 3; i++) msgWriteByte(msg, byteOf(color[i] * 255));
@@ -205,11 +224,8 @@ export function pfTeBloodshower(): void {
   coords(msg, OFS_PARM0);
   coords(msg, OFS_PARM1);
   msgWriteCoord(msg, prGlobalFloat(OFS_PARM2));
-  msgWriteShort(
-    msg,
-    Math.min(65535, Math.max(0, prGlobalFloat(OFS_PARM3) | 0)),
-  );
-  svMulticast(prGlobalVector(OFS_PARM0), MULTICAST_PVS_U);
+  msgWriteShort(msg, intOf(prGlobalFloat(OFS_PARM3), 0, 65535));
+  svMulticast(boxCenter(), MULTICAST_PVS_U);
 }
 
 /**
@@ -217,16 +233,15 @@ export function pfTeBloodshower(): void {
  * randomveljitter)
  */
 export function pfTeParticlecube(): void {
+  const count = prGlobalFloat(OFS_PARM3);
+  if (count < 1) return;
   const msg = begin(TEDP_PARTICLECUBE);
   coords(msg, OFS_PARM0);
   coords(msg, OFS_PARM1);
   coords(msg, OFS_PARM2);
-  msgWriteShort(
-    msg,
-    Math.min(65535, Math.max(0, prGlobalFloat(OFS_PARM3) | 0)),
-  );
+  msgWriteShort(msg, intOf(count, 0, 65535));
   msgWriteByte(msg, byteOf(prGlobalFloat(OFS_PARM4)));
-  msgWriteByte(msg, (prGlobalFloat(OFS_PARM5) | 0) !== 0 ? 1 : 0);
+  msgWriteByte(msg, Math.abs(prGlobalFloat(OFS_PARM5)) >= 1 ? 1 : 0);
   msgWriteCoord(msg, prGlobalFloat(OFS_PARM6));
-  svMulticast(prGlobalVector(OFS_PARM0), MULTICAST_PVS_U);
+  svMulticast(boxCenter(), MULTICAST_PVS_U);
 }
