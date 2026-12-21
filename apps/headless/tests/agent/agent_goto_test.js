@@ -17,7 +17,7 @@ import {
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
 import { cvarFindVar } from "../../../../src/console/cvar.ts";
-import { agentGotoCourse } from "../../agent/macros.ts";
+import { agentGotoCourse, AgentGotoSteer } from "../../agent/macros.ts";
 import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
@@ -460,8 +460,100 @@ Deno.test("agent goto: a tic is judged on course, off course or neither", () => 
   assertEqual(agentGotoCourse(1, 0, 0, 200), 0, "a teleport");
 });
 
+// A player under Quake's ground movement, steered to +x as goto steers, in a
+// game that walks remap(yaw set, tic) instead. blocked(x, y, vx, vy) edits the
+// velocity, as a wall or a blow would.
+function walk(remap, { tics = 400, vx = 0, vy = 0, blocked = null } = {}) {
+  const steer = new AgentGotoSteer();
+  steer.reset();
+  const FULL = 320 / 72, KEEP = 1 - 4 / 72, ACCEL = 10 / 72 * FULL;
+  const v = [vx * FULL, vy * FULL];
+  let x = 0, y = 0, most = 0; // most: the largest offset it held
+  for (let t = 1; t <= tics; t++) {
+    const dx = 1000 - x, dy = -y, flat = Math.hypot(dx, dy);
+    if (flat < 20) return { arrived: t, offset: steer.offset, most };
+    const yaw = steer.yaw(Math.atan2(dy, dx) * 180 / Math.PI);
+    const rad = remap(yaw, t) * Math.PI / 180;
+    const wx = Math.cos(rad), wy = Math.sin(rad);
+    const [px, py] = v;
+    v[0] *= KEEP;
+    v[1] *= KEEP;
+    const add = Math.max(0, Math.min(ACCEL, FULL - v[0] * wx - v[1] * wy));
+    v[0] += add * wx;
+    v[1] += add * wy;
+    if (blocked !== null) blocked(x, y, v, t);
+    x += v[0];
+    y += v[1];
+    steer.learn(yaw, px, py, v[0], v[1], FULL, 4, 10);
+    most = Math.max(most, Math.abs(steer.offset));
+    if (steer.judge(dx / flat, dy / flat, v[0], v[1])) {
+      return { gaveUp: t, offset: steer.offset, most };
+    }
+  }
+  return { timedOut: true, offset: steer.offset, most };
+}
+
+const off = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+
+Deno.test("agent goto: unremapped movement is steered straight", () => {
+  const r = walk((yaw) => yaw);
+  assert(r.arrived < 260, JSON.stringify(r));
+  assertEqual(r.offset, 0);
+});
+
+Deno.test("agent goto: a rotating remap is learned and aimed off", () => {
+  for (const by of [-10, 30, 90, 180]) {
+    const r = walk((yaw) => yaw + by);
+    assert(r.arrived < 300, by + ": " + JSON.stringify(r));
+    assert(off(r.offset, by) < 1, by + " learned as " + r.offset);
+  }
+  // already moving, as after an earlier goto
+  const r = walk((yaw) => yaw + 90, { vx: -1 });
+  assert(r.arrived < 340 && off(r.offset, 90) < 1, JSON.stringify(r));
+});
+
+Deno.test("agent goto: a camera turning while it walks is followed", () => {
+  // 45 degrees a second, the whole way round in 8
+  for (const rate of [-45 / 72, 45 / 72]) {
+    const r = walk((yaw, t) => yaw + 100 + rate * t);
+    assert(r.arrived < 300, rate + ": " + JSON.stringify(r));
+  }
+});
+
+Deno.test("agent goto: a wall slide or a blow teaches no offset", () => {
+  // from tic 60 to 120 a wall 45 degrees across the way takes the velocity
+  // into it, leaving a slide
+  const slide = walk((yaw) => yaw, {
+    blocked: (_x, _y, v, t) => {
+      const into = (v[0] - v[1]) * Math.SQRT1_2;
+      if (t < 60 || t > 120 || into <= 0) return;
+      v[0] -= into * Math.SQRT1_2;
+      v[1] += into * Math.SQRT1_2;
+    },
+  });
+  assert(slide.arrived < 400, JSON.stringify(slide));
+  assertEqual(slide.most, 0, "slide");
+  // a blow from the side, which friction then wears off
+  const blow = walk((yaw) => yaw, {
+    blocked: (_x, _y, v, t) => {
+      if (t === 40) v[1] += 3;
+    },
+  });
+  assert(blow.arrived < 300, JSON.stringify(blow));
+  assertEqual(blow.most, 0, "blow");
+});
+
+Deno.test("agent goto: a remap that isn't a rotation stops the walk", () => {
+  // relative to a fixed camera (the yaw is ignored), and mirrored
+  const remaps = [() => 120, () => 180, (yaw) => 90 - yaw, (yaw) => 270 - yaw];
+  for (const remap of remaps) {
+    const r = walk(remap);
+    assert(r.gaveUp < 400, remap + ": " + JSON.stringify(r));
+  }
+});
+
 Deno.test({
-  name: "agent goto: movement that doesn't follow the yaw stops it",
+  name: "agent goto: a game that walks backwards is steered anyway",
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, true, GRUNT_MAP);
@@ -470,11 +562,11 @@ Deno.test({
       // +forward walks backwards, as a game with its own controls might
       await call("cmd", { text: "cl_forwardspeed -200" });
       const t = await call("goto", {
-        pos: HEALTH,
+        pos: [-64, -325, 24],
         ents: 0,
         stop_on_enemy: false,
       });
-      assert(/^goto .*: movement doesn't follow the yaw/.test(t), first(t));
+      assert(/^goto .*: arrived/.test(t), first(t));
     } finally {
       await call("cmd", { text: "cl_forwardspeed " + speed });
     }

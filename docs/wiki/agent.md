@@ -31,10 +31,14 @@ without one, a lockstep step throws. A server joined over the network keeps its
 own clock, so lockstep and the calls that need it throw there too: use realtime.
 The headless host and the MCP server register no remote transports.
 
-`goto` steers by turning the view and holding forward. A game that turns the
-keys into movement its own way (relative to its camera, say) sends it off
-course, across or against the view: after 54 tics of that, or when it gets stuck or times out having mostly
-gone that way, it stops and says to use `step`.
+`goto` steers by turning the view and holding forward. A game may turn that key
+into movement its own way (relative to its camera, say), so on the ground `goto`
+measures the angle from the yaw it sets to the way the move pushes the player,
+and aims with a smoothed copy of it taken off. That covers a fixed turn of any
+size, and one that changes as it walks. When no angle gets the player on course
+(movement that ignores the yaw, or mirrors it), 54 tics off course, or getting
+stuck or timing out having mostly gone that way, stops it, and it says to use
+`step`. The measure assumes Quake's ground acceleration.
 
 `setpos` turns noclip on, as QuakeSpasm's does, so the player has no gravity or
 collision until `noclip 0`. With a local server, the status line says `noclip`.
@@ -71,9 +75,12 @@ come with the next call.
 - `goto` stops short on id1's `e1m1` at a secret door that opens when shot, and at
   a door opened by a trigger that the walk graph doesn't list; its message names
   the door (21 December 2026).
-- `goto` doesn't correct its aim from the direction the player really moves, so
-  it can't walk in a game that remaps movement. It doesn't notice a remap that
-  turns the movement less than a right angle.
+- `goto` corrects a remapped yaw only as it walks on the ground. In water, a
+  remap that turns movement past a right angle may also invert the pitch, so
+  `goto` can't swim up. A mod with its own player physics (`SV_PlayerPhysics`)
+  may give no measure, and stops as above.
+- A remap that ignores the yaw can read as `blocked` when the player runs into
+  a wall before `goto` has been off course long enough to say why.
 - On a server joined over the network there is no `goto`, `use` or `attack`:
   macros need lockstep.
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
