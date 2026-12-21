@@ -11,6 +11,10 @@ import { makeBrushModel, square } from "../support/brush_model.ts";
 import { skyPolyTriangles } from "../support/gl_polys.ts";
 
 await import("../../src/render/world_surfaces.ts");
+const { rEnsureWorldGroup } = await import(
+  "../../src/render/surface_state.ts"
+);
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const sky = await import("../../src/render/sky_chain.ts");
 const { rTexture, rTextureDispose } = await import(
   "../../src/render/texture_handles.ts"
@@ -134,13 +138,13 @@ Deno.test("setSkyLayers is read when the sky's materials are next made", () => {
   const [solid, alpha, later] = [skyLayer(), skyLayer(), skyLayer()];
   sky.rDisposeSkyMaterials();
   try {
-    threeResources.setSkyLayers(solid, alpha);
+    threeResources.setSkyLayers(solid, alpha, [0, 0, 0]);
     sky.rEnsureSkyMaterials();
     assertStrictEquals(sky.solidSkyMaterial!.map, rTexture(solid));
     assertStrictEquals(sky.alphaSkyMaterial!.map, rTexture(alpha));
 
     // a model with a sky of its own, loaded during the map
-    threeResources.setSkyLayers(later, later);
+    threeResources.setSkyLayers(later, later, [0, 0, 0]);
     sky.rEnsureSkyMaterials();
     assertStrictEquals(sky.solidSkyMaterial!.map, rTexture(solid));
 
@@ -155,8 +159,66 @@ Deno.test("setSkyLayers is read when the sky's materials are next made", () => {
     assertEquals(sky.solidSkyMaterial!.map, null, "the plain blue sky");
     assertEquals(sky.alphaSkyMaterial, null);
   } finally {
-    threeResources.setSkyLayers(-1, -1);
+    threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
     sky.rDisposeSkyMaterials();
     for (const h of [solid, alpha, later]) rTextureDispose(h);
+  }
+});
+
+Deno.test("the sky surfaces take the layers, a box, or r_fastsky's flat colour", () => {
+  const [solid, alpha] = [skyLayer(), skyLayer()];
+  const box = threeResources.createCubeTexture(1, new Array(6).fill(null));
+  const view = threeTables.view;
+  const { fastSky, fogDensity } = view;
+  const group = rEnsureWorldGroup();
+  const surface = {
+    _skyGeoCache: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
+    _skyGeoCache2: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
+  };
+  /** The materials in the world after a draw, with what the last one left. */
+  const redrawn = (): unknown[] => {
+    // deno-lint-ignore no-explicit-any
+    sky.rDrawSkySurfaces([surface as any], 1);
+    return group.children.map((mesh) => (mesh as THREE.Mesh).material);
+  };
+  /** The materials of the meshes a draw puts in the world. */
+  const drawn = (): unknown[] => {
+    group.clear();
+    return redrawn();
+  };
+  sky.rDisposeSkyMaterials();
+  try {
+    view.fastSky = false;
+    threeResources.setSkyLayers(solid, alpha, [1, 0, 0]);
+    assertEquals(drawn(), [sky.solidSkyMaterial, sky.alphaSkyMaterial]);
+    view.fastSky = true;
+    assertEquals(drawn(), [sky.rFastSkyMaterial()], "no cloud layer");
+    threeResources.setSkyBox(box);
+    assertEquals(drawn(), [sky.rFastSkyMaterial()], "over a box too");
+    view.fastSky = false;
+    assertEquals(drawn(), [sky.rSkyBoxMaterial(sky.rSkyBox()!)]);
+
+    // the scene is retained: a frame without the clouds takes last frame's out
+    threeResources.setSkyBox(-1);
+    const layers = drawn();
+    threeResources.setSkyBox(box);
+    assertEquals(redrawn(), [sky.rSkyBoxMaterial(sky.rSkyBox()!)], "a box");
+    threeResources.setSkyBox(-1);
+    assertEquals(redrawn(), layers, "the clouds come back");
+    view.fastSky = true;
+    assertEquals(redrawn(), [sky.rFastSkyMaterial()], "r_fastsky");
+    view.fastSky = false;
+    assertEquals(redrawn(), layers);
+    sky.rSetSkyMask(true);
+    assertEquals(redrawn(), [], "a skyroom's mask is in a scene of its own");
+  } finally {
+    sky.rSetSkyMask(false).clear();
+    view.fastSky = fastSky;
+    view.fogDensity = fogDensity;
+    threeResources.setSkyBox(-1);
+    threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
+    sky.rDisposeSkyMaterials();
+    group.clear();
+    for (const h of [solid, alpha, box]) rTextureDispose(h);
   }
 });

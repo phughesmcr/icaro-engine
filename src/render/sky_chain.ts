@@ -10,9 +10,12 @@
 
 import * as THREE from "three";
 import {
+  glCreateFastSkyMaterial,
   glCreateSkyBoxMaterial,
   glCreateSkyMaterial,
   glSetAlphaSkySpeed,
+  glSetFastSkyColor,
+  glSetSkyAlpha,
   glSetSkyBoxCubemap,
   glSetSkyOrigin,
   glSetSolidSkySpeed,
@@ -41,15 +44,23 @@ import { rTexture, rTextureAdd } from "./texture_handles.ts";
 let _solidLayer = -1;
 let _alphaLayer = -1;
 let _skyBox = -1;
+let _layersFlat: readonly [number, number, number] = [0, 0, 0];
+// r_fastsky's colour, taken when the solid material is made, as the layers are
+let _flat = _layersFlat;
 
 /**
  * SceneResources.setSkyLayers. rEnsureSkyMaterials reads them when it next
  * makes the materials, so a model with a sky texture that loads during a map
  * doesn't change the map's sky.
  */
-export function rSetSkyLayers(solid: number, alpha: number): void {
+export function rSetSkyLayers(
+  solid: number,
+  alpha: number,
+  flat: readonly [number, number, number],
+): void {
   _solidLayer = solid;
   _alphaLayer = alpha;
+  _layersFlat = flat;
 }
 
 /** SceneResources.setSkyBox. */
@@ -158,6 +169,14 @@ export function rBuildWorldSky(desc: WorldDesc): void {
 export let solidSkyMaterial: MeshBasicNodeMaterial | null = null;
 export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
 
+let _fastSkyMaterial: MeshBasicNodeMaterial | null = null;
+
+/** r_fastsky's material, one for every map: its colour is a uniform. */
+export function rFastSkyMaterial(): MeshBasicNodeMaterial {
+  if (_fastSkyMaterial === null) _fastSkyMaterial = glCreateFastSkyMaterial();
+  return _fastSkyMaterial;
+}
+
 /**
  * Split out of rDrawSkySurfaces (web-only) so rWarmupMeshes can build the sky
  * materials before the first frame. The code is unchanged.
@@ -165,6 +184,7 @@ export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
   const solid = rTexture(_solidLayer);
+  if (solidSkyMaterial === null) _flat = _layersFlat;
   if (solid !== null && !solidSkyMaterial) {
     solidSkyMaterial = glCreateSkyMaterial({
       map: solid,
@@ -239,14 +259,29 @@ export function rDrawSkySurfaces(
 
   // Skybox (frontend/sky.ts): drawn on the sky surfaces in place of both layers
   const sky = rSkyBox();
-  const solidMaterial = sky !== null ? rSkyBoxMaterial(sky) : solidSkyMaterial!; // rEnsureSkyMaterials made it
+  const view = threeTables.view;
+  const { fastSky } = view;
+  if (fastSky) {
+    // QuakeSpasm Sky_DrawSky: the fog's colour, unmixed, while there is fog
+    if (view.fogDensity > 0) {
+      const c = view.fogColor;
+      glSetFastSkyColor(c[0], c[1], c[2]);
+    } else {
+      glSetFastSkyColor(_flat[0], _flat[1], _flat[2]);
+    }
+  }
+  const solidMaterial = fastSky ?
+    rFastSkyMaterial() :
+    sky !== null ?
+    rSkyBoxMaterial(sky) :
+    solidSkyMaterial!; // rEnsureSkyMaterials made it
 
   // Solid sky layer (background, speed = time*8)
   const time = rWarpTime();
   let solidSpeed = time * 8;
   solidSpeed -= (solidSpeed | 0) & ~127;
   glSetSolidSkySpeed(solidSpeed);
-  const { eye } = threeTables.view;
+  const { eye } = view;
   glSetSkyOrigin(eye[0], eye[1], eye[2]);
 
   for (let i = 0; i < count; i++) {
@@ -275,7 +310,10 @@ export function rDrawSkySurfaces(
   }
 
   // Alpha sky layer (overlay, speed = time*16)
-  if (alphaSkyMaterial && sky === null && !_skyMasking) {
+  if (
+    alphaSkyMaterial !== null && sky === null && !fastSky && !_skyMasking
+  ) {
+    glSetSkyAlpha(view.skyAlpha);
     let alphaSpeed = time * 16;
     alphaSpeed -= (alphaSpeed | 0) & ~127;
     glSetAlphaSkySpeed(alphaSpeed);
@@ -302,6 +340,10 @@ export function rDrawSkySurfaces(
         _skyMeshesInScene.add(mesh);
       }
     }
+  } else {
+    // web-only: the scene is retained and rCleanupSkyMeshes runs after the
+    // render, so last frame's clouds would be drawn once more
+    for (let i = 0; i < count; i++) surfaces[i]._skyMesh2?.removeFromParent();
   }
 }
 

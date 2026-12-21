@@ -351,6 +351,10 @@ export interface ViewRecord {
   fogDensity: number; // 0 = off
   readonly fogColor: Float32Array; // 4: r, g, b, 1
   skyfog: number;
+  /** r_fastsky: the sky is one flat colour. */
+  fastSky: boolean;
+  /** r_skyalpha: the cloud layer's opacity. */
+  skyAlpha: number;
 }
 
 /** gl_flashblend's dynamic lights, one entry a light (MAX_DLIGHTS at most). */
@@ -779,7 +783,11 @@ export interface SceneResources {
    * warm-up after clearWorld. Disposing a layer leaves the sky without it, so
    * a map with no sky needs no call.
    */
-  setSkyLayers(solid: number, alpha: number): void;
+  setSkyLayers(
+    solid: number,
+    alpha: number,
+    flat: readonly [number, number, number],
+  ): void;
   /**
    * The box (createCubeTexture) drawn in place of both sky layers, or -1 for
    * the scrolling sky.

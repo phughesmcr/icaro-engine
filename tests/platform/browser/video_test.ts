@@ -624,3 +624,18 @@ Deno.test("automatic picks WebGL2 only where there is immersive VR", async () =>
   const silent = xr(new Promise(() => {}));
   assertEquals(await vidChooseWebGL(null, "auto", silent, quest, 1), false);
 });
+
+Deno.test("rInitSky's flat colour is the front layer's opaque average", () => {
+  const table = new Uint32Array(256);
+  table[1] = 0xff000000 | 200; // red
+  table[2] = 0xff000000 | (100 << 16); // blue
+  // a 4x1 sky: the front layer (index 0 is see-through), then the back
+  const data = new Uint8Array([1, 2, 5, 5]);
+  const flat = (front: number[]) => {
+    data.set(front);
+    return rInitSky({ data, offsets: [0], width: 4, height: 1 }, table)!.flat;
+  };
+  assertEqual(String(flat([1, 2])), String([100 / 255, 0, 50 / 255]), "both");
+  assertEqual(String(flat([0, 2])), String([0, 0, 100 / 255]), "one opaque");
+  assertEqual(String(flat([0, 0])), "0,0,0", "none opaque");
+});

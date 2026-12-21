@@ -178,7 +178,7 @@ function initSky(tx: Texture): void {
     mipmap: false,
     filter: "linear",
   }));
-  resources.setSkyLayers(solid, alpha);
+  resources.setSkyLayers(solid, alpha, layers.flat);
 }
 
 /**

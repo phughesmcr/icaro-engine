@@ -9,6 +9,7 @@
 import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import { MAX_VISEDICTS } from "../../sim/limits.ts";
 import {
+  CONTENTS_SKY,
   CONTENTS_SOLID,
   PLANE_X,
   PLANE_Y,
@@ -30,6 +31,7 @@ import type {
 import { rStoreEfrags } from "./efrags.ts";
 import { rIsLitTurb, rUpdateSurfaceLightmap } from "./lightmap.ts";
 import { modelorg, rCullBox } from "./view_frustum.ts";
+import { r_oldskyleaf } from "./refdef.ts";
 
 /** The view state the marking reads and advances (the backend's rState). */
 export interface WorldVisState {
@@ -43,7 +45,8 @@ export interface WorldVisState {
 /**
  * surfaceVisible from the leaves marked this vis frame: a surface is shown
  * when any open leaf holding it is (world_meshes.ts made one instance per
- * surface with all of its leaves).
+ * surface with all of its leaves). r_oldskyleaf 0 leaves a sky leaf's surfaces
+ * out (QuakeSpasm r_world.c R_MarkSurfaces).
  */
 function worldSurfaceVisibility(
   worldmodel: Model,
@@ -53,9 +56,11 @@ function worldSurfaceVisibility(
   surfaceVisible.fill(0, 0, worldmodel.numsurfaces);
   const leafs = worldmodel.leafs!; // a loaded map has leafs
   const marks = worldmodel.marksurfaces!;
+  const skyLeaves = r_oldskyleaf.value !== 0;
   for (let i = 1; i <= worldmodel.numleafs; i++) {
     if (leafs.visframe[i] !== visframecount) continue;
     if (leafs.contents[i] === CONTENTS_SOLID) continue;
+    if (!skyLeaves && leafs.contents[i] === CONTENTS_SKY) continue;
     const first = leafs.firstmarksurface[i];
     const end = first + leafs.nummarksurfaces[i];
     for (let j = first; j < end; j++) surfaceVisible[marks[j]] = 1;
@@ -124,10 +129,14 @@ function rFatPVS(org: Float32Array, worldmodel: Model): void {
   rAddToFatPVS(org, 0, worldmodel);
 }
 
+// r_oldskyleaf when surfaceVisible was last written
+let _markedSkyLeaves = false;
+
 /**
  * Marks the leaves the view leaf's PVS shows, and their parents, with a new
  * vis frame, and writes surfaceVisible. Returns false when the PVS is the
- * one already marked (the same leaf), and leaves both as they were.
+ * one already marked (the same leaf, with the same r_oldskyleaf), and leaves
+ * both as they were.
  * @see WinQuake/gl_rsurf.c R_MarkLeaves
  */
 export function worldMarkLeaves(
@@ -146,7 +155,12 @@ export function worldMarkLeaves(
   // @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
   const portal = novis === false && st.rViewLeaf >= 0 &&
     leafs.liquid[st.rViewLeaf] !== 0;
-  if (st.rOldViewLeaf === st.rViewLeaf && novis === false && !portal) {
+  const skyLeaves = r_oldskyleaf.value !== 0;
+  const skyChanged = skyLeaves !== _markedSkyLeaves;
+  if (
+    st.rOldViewLeaf === st.rViewLeaf && novis === false && !portal &&
+    !skyChanged
+  ) {
     return false;
   }
 
@@ -160,13 +174,14 @@ export function worldMarkLeaves(
           break;
         }
       }
-      if (same) return false;
+      if (same && !skyChanged) return false;
     }
     _lastfat.set(_fatpvs.subarray(0, _fatbytes));
   }
 
   const visframecount = ++st.rVisFrameCount;
   st.rOldViewLeaf = st.rViewLeaf;
+  _markedSkyLeaves = skyLeaves;
 
   let vis;
   if (portal) {
@@ -278,7 +293,9 @@ function walkLeaf(leaf: number): void {
   const visframe = worldmodel.surfaces!.visframe;
   const first = leafs.firstmarksurface[leaf];
   const end = first + leafs.nummarksurfaces[leaf];
-  for (let c = first; c < end; c++) visframe[marks[c]] = framecount;
+  if (r_oldskyleaf.value !== 0 || leafs.contents[leaf] !== CONTENTS_SKY) {
+    for (let c = first; c < end; c++) visframe[marks[c]] = framecount;
+  }
 
   // deal with model fragments in this leaf
   const cl = _walkFrame;

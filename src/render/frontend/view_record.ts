@@ -11,7 +11,7 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../platform/ports/view_port.ts";
-import { r_drawworld } from "./refdef.ts";
+import { r_drawworld, r_fastsky, r_skyalpha } from "./refdef.ts";
 
 /** The fog fields from the client's resolved fog (fog.ts fogFillFrame). */
 export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
@@ -23,6 +23,8 @@ export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
   out[2] = c[2];
   out[3] = c[3];
   view.skyfog = fog.skyfog;
+  view.fastSky = r_fastsky.value !== 0;
+  view.skyAlpha = r_skyalpha.value;
 }
 
 /**

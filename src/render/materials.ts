@@ -1380,6 +1380,32 @@ interface SkyMaterialOptions {
   fallbackColor?: number;
 }
 
+const _uSkyAlpha: FloatUniform = uniform(1).setGroup(renderGroup);
+
+/** r_skyalpha: the alpha layer's opacity (QuakeSpasm Sky_DrawFaceQuad). */
+export function glSetSkyAlpha(value: number): void {
+  _uSkyAlpha.value = Math.min(Math.max(value, 0), 1);
+}
+
+const _uFastSkyColor: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 0))
+  .setGroup(renderGroup);
+
+/** r_fastsky's colour, sRGB [0, 1]. */
+export function glSetFastSkyColor(r: number, g: number, b: number): void {
+  _uFastSkyColor.value.set(r, g, b);
+}
+
+export function glCreateFastSkyMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  material.lights = false;
+  material.colorNode = vec4(_fromSRGB(_uFastSkyColor), 1.0);
+  material.userData = { quakeKind: "sky-fast" };
+  return material;
+}
+
 /**
  * Creates a TSL MeshBasicNodeMaterial for Quake's dual-layer scrolling sky
  * (gl_warp.c EmitSkyPolys) with Ironwail's flat r_skyfog mix.
@@ -1401,6 +1427,9 @@ export function glCreateSkyMaterial(
     fog: false,
   });
   material.lights = false;
+  // The cut moves with r_skyalpha, so a faint layer keeps its shape: QuakeSpasm
+  // blends it with no alpha test (gl_sky.c Sky_DrawFaceQuad)
+  if (isAlpha) material.alphaTestNode = float(0.05).mul(_uSkyAlpha);
 
   if (map !== null) {
     // Only the (linear) view direction is a varying; the normalisation, scale
@@ -1418,7 +1447,10 @@ export function glCreateSkyMaterial(
     );
     const sample = texture(map, skyUv);
     const fogged = mix(_toSRGB(sample.rgb), _uSkyFog.xyz, _uSkyFog.w);
-    material.colorNode = vec4(_fromSRGB(fogged), sample.a);
+    material.colorNode = vec4(
+      _fromSRGB(fogged),
+      isAlpha ? sample.a.mul(_uSkyAlpha) : sample.a,
+    );
   } else {
     const fb = color(fallbackHex);
     const fogged = mix(

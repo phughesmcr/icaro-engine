@@ -54,13 +54,16 @@ import {
   r_drawviewmodel,
   r_drawworld,
   r_dynamic,
+  r_fastsky,
   r_lavaalpha,
   r_litwater,
   r_nolerp_list,
   r_norefresh,
   r_noshadow_list,
   r_novis,
+  r_oldskyleaf,
   r_shadows,
+  r_skyalpha,
   r_slimealpha,
   r_telealpha,
   r_wateralpha,
@@ -157,6 +160,9 @@ export function frontInit(): void {
   cvarRegisterVariable(r_dlightpvs); // Icaro: DarkPlaces-style dlight PVS
   cvarRegisterVariable(r_dlightpixel); // Icaro: Ironwail-style clustered dlights
   cvarRegisterVariable(r_novis);
+  cvarRegisterVariable(r_oldskyleaf);
+  cvarRegisterVariable(r_fastsky);
+  cvarRegisterVariable(r_skyalpha);
   cvarRegisterVariable(r_pos);
   cvarRegisterVariable(gl_texsort);
   cvarRegisterVariable(gl_flashblend);

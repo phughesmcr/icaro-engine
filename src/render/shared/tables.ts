@@ -136,6 +136,8 @@ export function newViewRecord(): ViewRecord {
     fogDensity: 0,
     fogColor,
     skyfog: 0,
+    fastSky: false,
+    skyAlpha: 1,
   };
 }
 
