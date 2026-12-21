@@ -146,6 +146,13 @@ export function rGPUTimeBeginFrame(): void {
     }
   }
   if (gputime.status !== GPU_TIMING || timer === null) return;
+  if (sampling) {
+    // the last frame threw before rGPUTimeEndFrame: end its timer (begin()
+    // throws while one is active) and drop what it measured
+    sampling = false;
+    pending = true;
+    timer.end().then(onDiscarded, onDiscarded);
+  }
   if (pending) {
     r.backend.resolveTimestamps?.();
     return;

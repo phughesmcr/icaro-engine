@@ -1028,8 +1028,9 @@ const report = {
       "next one back); GPU time on its own is in gpu",
     gpu: "a pass of the same path with r_gputime 1, after the timed one " +
       "(which runs with it off), repeated until PERF_GPU_SAMPLES values or 8 " +
-      "passes: the GPU's time inside the frame's render passes " +
-      "(WebGPU timestamp queries, WebGL2 EXT_disjoint_timer_query_webgl2), " +
+      "passes: the GPU's time for the frame's render passes, from the " +
+      "first's start to the last's end on WebGPU (timestamp queries), their " +
+      "sum on WebGL2 (EXT_disjoint_timer_query_webgl2; three r188's GPUTimer), " +
       "one value per frame the engine could read back (a few frames pass " +
       "before a value arrives, and frames drawn meanwhile have none), as " +
       "median, p95 and mean of those values; frameMedianMs is the median " +

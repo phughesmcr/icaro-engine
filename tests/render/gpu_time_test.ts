@@ -150,6 +150,33 @@ Deno.test("r_gputime 1 drops a lost or empty measurement", async () => {
   });
 });
 
+Deno.test("r_gputime 1 recovers from a frame that never ended", async () => {
+  await withStub({ supported: true }, async (_renderer, log) => {
+    const frames = rState.viewPasses;
+    const samples = gputime.samples;
+    r_gputime.value = 1;
+    rGPUTimeBeginFrame();
+    rState.viewPasses++;
+    // the frame threw: no rGPUTimeEndFrame
+    rGPUTimeBeginFrame();
+    assertEqual(log.ends, 1, "the stale timer is ended");
+    assertEqual(log.begins, 1, "and no timer begun over it");
+    log.settle();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(gputime.samples, samples, "its time is dropped");
+    rGPUTimeBeginFrame();
+    assertEqual(log.begins, 2, "timing goes on");
+    rState.viewPasses++;
+    rGPUTimeEndFrame();
+    log.settle();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(gputime.samples, samples + 1, "with a sample");
+    rState.viewPasses = frames;
+  });
+});
+
 Deno.test("r_gputime 1 on a device with no timer queries asks nothing", async () => {
   await withStub({ supported: false }, (_renderer, log) => {
     r_gputime.value = 1;
