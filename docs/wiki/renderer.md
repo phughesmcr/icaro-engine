@@ -159,17 +159,18 @@ otherwise, where there is one.
   counted on 21 December 2026 ([perf](perf.md#measurements)):
   - Alias models are a draw each, lit on the CPU by a trace through the map for
     each entity in each view. Instancing them hasn't been tried. On
-    `ad_sepulcher` they are up to 192 draws a view and up to 1 ms of the frame's
-    CPU time; on `lq_e1m1` up to 14 and 0.1 ms.
+    `ad_sepulcher` they are up to 192 draws a view and about 0.8 ms of the
+    frame's CPU time; on `lq_e1m1` up to 14 and 0.1 ms. That is all of their
+    work, light and poses included, so instancing would save less.
   - Brush entities are a draw for each entity and texture or light map page: up
     to 38 a view on `lq_e1m1` and 188 on `ad_sepulcher`. On `lq_e1m1` most of
     their CPU time (0.5 of 0.6 ms at the views that cost most) goes to the ones
     with liquid surfaces, which add only 6 to 16 draws, so find what they do
     each frame before batching draws.
-  - Scripted particles are a draw for each texture and blend (26 to 46 a view on
+  - Scripted particles are a draw for each texture and blend (18 to 46 a view on
     `ad_sepulcher`); id's are one.
   - Sprites, coronas (`gl_flashblend 1`) and a brush entity's liquids are a draw
-    each, the sky two a surface (up to 36 a view on `lq_e1m1`, counted before
+    each, the sky two a surface (up to 24 a view on `lq_e1m1`, counted before
     sky surfaces were batched).
   - The default dynamic lights (`r_dlightpixel 0`) are added to the light maps
     on the CPU.
@@ -409,8 +410,11 @@ Other:
 
 Three.js:
 
-- A pass over Three.js on 18 December 2026 merged #1507 to #1516 and #1518:
-  world batches as one indexed mesh each (#1512), one node build for each kind
+- A pass over Three.js on 18 December 2026 merged #1495 to #1501, #1503,
+  #1504, #1507 to #1516 and #1518. First fixes: shader warm-up one material at
+  a time (#1495), unfiltered float targets where WebGL2 can't filter them
+  (#1499), the mirror's target cleared (#1500), WebGL2 on devices with VR
+  (#1504), and GPU memory in the perf tool (#1497). Then: world batches as one indexed mesh each (#1512), one node build for each kind
   of material (#1511) and one for all sprites (#1518), the world's uniforms
   that don't change in a frame set once (#1509), no forced world matrices
   (#1507), the screen cleared by the first render (#1508), the view's tint in
@@ -425,8 +429,16 @@ Three.js:
     way.
   - Three.js's reversed depth buffer. It fixed nothing on `ad_sepulcher` (no
     z-fighting in 240 views) and cost 5% more GPU time on WebGPU (WebGL2 too
-    noisy to tell). r187 reverses only cameras outside VR, so VR would break;
-    that was read in the source, not tried.
+    noisy to tell). Three.js then reversed only cameras outside VR, so VR
+    would break; that was read in the source, not tried.
+  - Other view target formats. sRGB-tagged RGBA8 was within a level of half
+    floats at gamma 1, but dark colours band below it (10 levels at gamma 0.5),
+    and `r_softemu` picked another palette colour in about 2.5% of pixels.
+    RG11B10 has no alpha, so blending into it lost water and the view's tint.
+  - Folding the skyroom's depth clear into the first render: one pass fewer,
+    but slower on WebGPU at 5120 pixels wide (2.27 ms against 2.16, and 1.54
+    against 1.45 again).
+    A full-screen triangle for the post passes made no difference.
   - An 8-bit output buffer for VR: a dark ramp kept 6 levels where half floats
     kept 40, so it bands. Tried on a stand-in XR session, not a headset.
   - The world in a `BundleGroup`: 0.12 ms less CPU time a frame on `lq_e1m1`
