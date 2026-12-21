@@ -63,6 +63,11 @@ import {
   keyMessageKey,
 } from "./editor.ts";
 
+// The client program took the last Escape press (no other key pressed since),
+// and has yet to hear its release
+let escapeSwallowed = false;
+let escapeHeldByProgram = false;
+
 const consoleKeys: Uint8Array = new Uint8Array(KEY_COUNT);
 const menuBound: Uint8Array = new Uint8Array(KEY_COUNT);
 const keyShift: Uint16Array = new Uint16Array(KEY_COUNT);
@@ -327,9 +332,17 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
     keyState.shiftDown = down;
   }
 
+  if (down && key !== K_ESCAPE) escapeSwallowed = false;
+
   // Handle escape specially so the user can never unbind it.
   if (key === K_ESCAPE) {
     if (!down) {
+      // the program that took the press hears its release
+      if (escapeHeldByProgram) {
+        escapeHeldByProgram = false;
+        const hook = keyState.csqcKeyHook;
+        if (hook !== null) hook(false, key, 0);
+      }
       return;
     }
 
@@ -338,6 +351,22 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
       conToggleConsoleF();
       return;
     }
+
+    // FTEQW Key_Event: in the game the client program may take Escape (to
+    // close a screen of its own) before the menu opens; Shift+Escape, above,
+    // it never sees. Deviation: a second Escape in a row, with no other key
+    // pressed between, always reaches the menu, so a program can't trap a
+    // player who has no Shift (touch, a gamepad, the browser's Back).
+    const hook = keyState.csqcKeyHook;
+    if (
+      keyState.keyDest === key_game && hook !== null && !escapeSwallowed &&
+      hook(true, key, 0) === true
+    ) {
+      escapeSwallowed = true;
+      escapeHeldByProgram = true;
+      return;
+    }
+    escapeSwallowed = false;
 
     const dest = keyState.keyDest;
     switch (dest) {
@@ -361,8 +390,8 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
   }
 
   // Quakespasm-Spiked CSQC_HandleKeyEvent: the client program may swallow a
-  // key in the game, or any release. Deviation: Escape (above) and the
-  // console's key are never offered, so a program cannot trap the player.
+  // key in the game, or any release. Deviation: the console's key is never
+  // offered, so a program cannot trap the player (Escape: above).
   // FTEQW also gives a press the character it types (CSQC_InputEvent's
   // second parameter, which Quakespasm-Spiked leaves 0).
   const csqcHook = keyState.csqcKeyHook;
