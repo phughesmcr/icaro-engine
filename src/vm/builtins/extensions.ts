@@ -167,7 +167,6 @@ export const prQcextensions: readonly QcExtension[] = [
   // globalstat is the one EXT_CSQC_1 adds
   qcExtension("EXT_CSQC", [82, 232]),
   qcExtension("EXT_CSQC_1", [82, 232, 233]),
-  qcExtension("EXT_BITSHIFT", [218]),
   qcExtension("EX_EXTENDED_EF", [], 4),
   qcExtension(
     "FRIK_FILE",
