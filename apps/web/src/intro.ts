@@ -61,6 +61,10 @@ import {
   urlCfgLauncher,
 } from "../../../src/platform/browser/url_config.ts";
 import {
+  PAGE_NAME_META,
+  pageSetting,
+} from "../../../src/platform/page_settings.ts";
+import {
   UD_CHOICE_KEY,
   UD_MOD_NAME_RULE,
   udErrorField,
@@ -473,12 +477,37 @@ function introJoins(params: URLSearchParams): boolean {
 }
 
 /** What a URL that names its content starts, in words. */
-export function introDescribe(params: URLSearchParams): string {
-  return introJoins(params) ? "a multiplayer game" : introContent(params);
+export function introDescribe(
+  params: URLSearchParams,
+  site: IntroSite | null = null,
+): string {
+  return introJoins(params) ? "a multiplayer game" : introContent(params, site);
+}
+
+/** What a page built for a game says of itself (its icaro.json). */
+export interface IntroSite {
+  name: string;
+  description: string | null;
+  /** the page's game directory, which goes by name */
+  game: string | null;
+}
+
+/** The page's own game, or null on a page built without icaro.json. */
+export function introSite(doc: Document): IntroSite | null {
+  const name = pageSetting(PAGE_NAME_META, doc);
+  if (name === null) return null;
+  return {
+    name,
+    description: pageSetting("description", doc),
+    game: pageSetting("icaro-game", doc),
+  };
 }
 
 // The content a URL names, in words: what a room's link needs, too
-function introContent(params: URLSearchParams): string {
+function introContent(
+  params: URLSearchParams,
+  site: IntroSite | null = null,
+): string {
   const { intro } = productsGet();
   // the last directory is the one on top
   const game = urlCfgGames(params).at(-1) ?? null;
@@ -491,7 +520,7 @@ function introContent(params: URLSearchParams): string {
   }
   // a game directory over Icaro's base: a fork's game
   if (base === "icaro" && game !== null && game.mission === false) {
-    return game.dir;
+    return site !== null && site.game === game.dir ? site.name : game.dir;
   }
   if (base === "icaro") return "Icaro's own base content";
   if (label !== null) return label;
@@ -726,7 +755,11 @@ function introEl<K extends keyof HTMLElementTagNameMap>(
 }
 
 // What a link that names its content starts, and why, above its card
-function introWhy(params: URLSearchParams, want: IntroWanted): string {
+function introWhy(
+  params: URLSearchParams,
+  want: IntroWanted,
+  site: IntroSite | null,
+): string {
   if (want.base === "librequake") {
     if (introJoins(params)) {
       return "This link starts a multiplayer game, which runs LibreQuake.";
@@ -735,7 +768,7 @@ function introWhy(params: URLSearchParams, want: IntroWanted): string {
       return "This link starts a map by name. LibreQuake runs it.";
     }
   }
-  return "This link starts " + introDescribe(params) + ".";
+  return "This link starts " + introDescribe(params, site) + ".";
 }
 
 // The launcher itself; resolves with the base to start once a person picks.
@@ -773,12 +806,15 @@ function introShow(
     const box = introEl(doc, "main", null, page);
     box.className = "intro-box";
 
-    introEl(doc, "h1", "Icaro", box).id = "intro-title";
+    // a game's own name and words (icaro.json), set as text
+    const site = introSite(doc);
+    introEl(doc, "h1", site?.name ?? "Icaro", box).id = "intro-title";
     introEl(
       doc,
       "p",
-      "A web-native indie game engine. Play in the browser, or add your own " +
-        "pak files. A link joins a multiplayer room.",
+      site?.description ??
+        "A web-native indie game engine. Play in the browser, or add your " +
+          "own pak files. A link joins a multiplayer room.",
       box,
     ).id = "intro-about";
 
@@ -798,7 +834,7 @@ function introShow(
             "This link starts ") +
           introContent(params) + ", which needs id Software's own files. " +
           "They aren't in this browser. Add them below, or play LibreQuake." :
-          introWhy(params, want),
+          introWhy(params, want, site),
         box,
       );
       why.id = "intro-why";
@@ -912,7 +948,7 @@ function introShow(
       // Icaro's base alone; a game directory over it goes by its own name
       const game = link ? urlCfgGames(params).at(-1) ?? null : null;
       const own = base === "icaro" && (game === null || game.mission);
-      const section = card(own ? "Icaro" : introDescribe(params));
+      const section = card(own ? "Icaro" : introDescribe(params, site));
       if (own) {
         introEl(
           doc,
@@ -1256,7 +1292,7 @@ function introShow(
         }
         if (why !== null) {
           why.textContent = "Added. This link starts " +
-            introDescribe(params) + ".";
+            introDescribe(params, site) + ".";
         }
         play ??= button(
           section,

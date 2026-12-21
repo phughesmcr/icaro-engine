@@ -727,6 +727,10 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ contact: "tel:123" }, "contact"],
       [{ contact: "mailto:" }, "contact"],
       [{ lobby: "https://swarm.example/" }, "lobby"],
+      [{ lobby: "wss://swarm.example/mp" }, "lobby"],
+      [{ lobby: "ws://swarm.example/mp" }, "lobby"],
+      [{ lobby: "wss://me@swarm.example/mp" }, "lobby"],
+      [{ lobby: "wss://swarm.example/mp?a=1" }, "lobby"],
       [{ icon: "../icon.png" }, "icon"],
       [{ icon: "/etc/icon.png" }, "icon"],
       [{ icon: "art/icon.png" }, "icon"],
@@ -801,12 +805,29 @@ Deno.test("client build: a game's settings replace Icaro's words, addresses and 
   }
   assert(worker.includes('"static/icon.png"'), "sw.js lacks the icon");
 
+  for (
+    const part of [
+      '<meta name="icaro-name" content="' + escaped + '">',
+      '<meta name="icaro-lobby" content="wss://swarm.example/mp">',
+    ]
+  ) {
+    assert(
+      Client_SettingsPage(
+        index,
+        settingsOf({ lobby: "wss://swarm.example/mp/lobby/" }),
+        { icon: false, share: null },
+      ).includes(part),
+      "the page lacks " + part,
+    );
+  }
+
   // only the required settings: no picture or contact of Icaro's, its icons stay
   const bare = settingsOf();
   const barePage = Client_SettingsPage(index, bare, {
     icon: false,
     share: null,
   });
+  assert(barePage.includes("icaro-lobby") === false, "a lobby from nowhere");
   assert(
     /og:image|anglezarke|static\/splash/.test(barePage) === false,
     "a picture, address or launch image of Icaro's",
