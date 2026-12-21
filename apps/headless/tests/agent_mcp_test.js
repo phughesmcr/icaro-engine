@@ -1,22 +1,33 @@
-// apps/headless/agent_mcp.ts: the MCP server over the headless host, through the
-// official SDK's stdio entry (tests/support/agent_mcp_client.ts). Checks both
-// protocol eras, the tool schemas, that calls run one at a time, and that a
-// seeded game replayed from an action log ends in the same state
-// (Agent_StateHash), even against the process's first game.
+// apps/headless/agent_mcp.ts: the MCP server, through the official SDK's
+// stdio entry (tests/support/agent_mcp_client.ts), with a session child
+// process per session (so --allow-run=deno). Checks both protocol eras, the
+// tool schemas, that each session's calls run one at a time, that a seeded
+// game replayed from an action log ends in the same state (Agent_StateHash),
+// in one session and in two at once, and that a dead child is reported. The
+// last tests read engine state, on this process's engine (local_open).
 
 import { assert } from "../../../tests/support/assert.ts";
+import { fileURLToPath } from "node:url";
 import { sysFloatTime, sysRandom } from "../../../src/platform/sys.ts";
 import {
+  local_engine,
+  local_open,
+  mcp_client,
   mcp_connect,
   mcp_session,
   MODERN_META,
   MODERN_VERSION,
 } from "../../../tests/support/agent_mcp_client.ts";
-import { agent_mcp_engine } from "../agent_mcp.ts";
+import { agent_mcp_open_child, agent_mcp_scrub } from "../agent_mcp.ts";
+import { play_backend, play_spawn } from "../mcp/sessions.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
-import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { GD_DATA_DIR, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+
+const ROOT = new URL("../../../", import.meta.url);
 
 const TOOL_NAMES = [
+  "open",
+  "close",
   "start",
   "step",
   "goto",
@@ -29,11 +40,12 @@ const TOOL_NAMES = [
   "screenshot",
 ];
 
-// api.ts keeps a MessageChannel open for its yields, and the host runs
-// once per process, so the engine tests share it and skip the sanitizers
+// The engine tests share a session (and its child process), and the last
+// ones this process's engine: api.ts keeps a MessageChannel open for its
+// yields, and the host runs once per process. They skip the sanitizers.
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
-// One connection for the engine tests, opened on first use
+// One connection and session for the engine tests, opened on first use
 let session = null;
 async function call(name, args = {}) {
   if (session === null) {
@@ -120,10 +132,10 @@ Deno.test("agent_mcp: serves 2026-07-28 clients from the same tools", async () =
       JSON.stringify(names) === JSON.stringify(TOOL_NAMES),
       "tools: " + names,
     );
-    // Checked against the schema before the engine is touched
+    // Checked against the schema before any session is
     const bad = await c.request("tools/call", {
       name: "step",
-      arguments: { tics: -1 },
+      arguments: { session: "s1", tics: -1 },
       _meta: MODERN_META,
     });
     assert(bad.result.isError === true, "bad argument: " + JSON.stringify(bad));
@@ -139,9 +151,18 @@ Deno.test({
   fn: async () => {
     const c = mcp_connect();
     try {
+      const opened = await c.request("tools/call", {
+        name: "open",
+        arguments: {},
+        _meta: MODERN_META,
+      });
+      assert(
+        opened.result?.content[0].text.startsWith("session s1: "),
+        "open: " + JSON.stringify(opened),
+      );
       const r = await c.request("tools/call", {
         name: "start",
-        arguments: { map: GD_MAPS.level, skill: 1 },
+        arguments: { session: "s1", map: GD_MAPS.level, skill: 1 },
         _meta: MODERN_META,
       });
       assert(
@@ -176,6 +197,10 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
         t.inputSchema.additionalProperties === false,
         t.name + " takes unknown arguments",
       );
+      assert(
+        t.name === "open" || t.inputSchema.required?.includes("session"),
+        t.name + " doesn't require a session",
+      );
     }
 
     const go = list.result.tools.find((t) =>
@@ -208,7 +233,7 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
     );
     const extra = await c.request("tools/call", {
       name: "cmd",
-      arguments: { text: "echo", loud: true },
+      arguments: { session: "s1", text: "echo", loud: true },
     });
     assert(extra.result.isError === true, "an unknown argument is an error");
     assert(
@@ -244,16 +269,153 @@ Deno.test("agent_mcp: stdio framing, one JSON reply per line", async () => {
 });
 
 // The process itself, for what the in-memory streams above can't show
-Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout", async () => {
-  const child = new Deno.Command(Deno.execPath(), {
+// The grants: the task adds running deno and nothing else, and no network
+// rests on the children's flags, since --allow-run=deno could start anything
+Deno.test("agent_mcp: the task runs deno, and a session child has no network or write", async () => {
+  const task = JSON.parse(
+    await Deno.readTextFile(new URL("deno.json", ROOT)),
+  ).tasks["agent-mcp"].command.split(" ");
+  assert(task.slice(0, 2).join(" ") === "deno run", "task: " + task);
+  const grants = task.filter((a) => a.startsWith("--allow-"));
+  assert(
+    grants.join(" ") ===
+      "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+    "the server's grants: " + grants,
+  );
+  const { command, args } = play_backend("headless");
+  // by name, as the grant names it (a shim on PATH is not Deno.execPath())
+  assert(command === "deno", "the child is deno: " + command);
+  const flags = args.filter((a) => a.startsWith("-"));
+  assert(
+    flags.join(" ") ===
+      "--no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --config=" +
+        fileURLToPath(new URL("deno.json", ROOT)),
+    "the child's flags: " + flags,
+  );
+  assert(
+    args.at(-1) ===
+      fileURLToPath(new URL("apps/headless/mcp/session_child.ts", ROOT)),
+    "the child: " + args.at(-1),
+  );
+
+  // A child with those flags is refused the network, a write and a spawn
+  const probe = stand_in("probe");
+  const { stdout } = await new Deno.Command(probe.command, {
+    args: probe.args,
+    cwd: fileURLToPath(ROOT),
+    stdout: "piped",
+    stderr: "null",
+  }).output();
+  const tried = JSON.parse(new TextDecoder().decode(stdout));
+  for (const [what, how] of Object.entries(tried)) {
+    assert(how === "NotCapable", what + ": " + how);
+  }
+  assert(Object.keys(tried).join() === "net,write,run", JSON.stringify(tried));
+});
+
+// The play child's command, running apps/headless/tests/fixtures/play_child_stand_in.ts
+// in its place, with its flags
+function stand_in(mode) {
+  const { command, args } = play_backend("headless");
+  return {
+    command,
     args: [
-      "run",
-      "--quiet",
-      "--no-prompt",
-      "--allow-read",
-      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-      new URL("../agent_mcp.ts", import.meta.url).pathname,
+      ...args.slice(0, -1),
+      fileURLToPath(
+        new URL("apps/headless/tests/fixtures/play_child_stand_in.ts", ROOT),
+      ),
+      mode,
     ],
+  };
+}
+
+// An opener whose children are stand-ins
+const stand_in_open = (mode) => async (content, signal) =>
+  (await play_spawn(stand_in(mode), content, { signal })).session;
+
+function no_paths(text) {
+  for (const path of [fileURLToPath(ROOT), "file:", Deno.env.get("HOME")]) {
+    assert(text.includes(path) === false, "names " + path + ": " + text);
+  }
+}
+
+Deno.test("agent_mcp: a child that dies with a stack trace names no path", async () => {
+  // In open: the open fails, and so does a call queued behind it
+  const a = await mcp_client({ open: stand_in_open("die-in-open") });
+  try {
+    const [opened, queued] = await Promise.all([
+      a.raw("open"),
+      a.raw("observe", { session: "s1" }),
+    ]);
+    for (const r of [opened, queued]) {
+      const text = r.content[0].text;
+      assert(r.isError === true && text.includes("process ended"), text);
+      no_paths(text);
+    }
+    // A failed open leaves no session, not a closed one
+    const after = await a.raw("observe", { session: "s1" });
+    assert(
+      after.content[0].text.includes('no session "s1"'),
+      JSON.stringify(after),
+    );
+  } finally {
+    await a.close();
+  }
+
+  // After open: the call it dies in, and the ones after it
+  const b = await mcp_client({ open: stand_in_open("die-after-open") });
+  try {
+    const s = await b.open();
+    for (const name of ["start", "observe"]) {
+      const r = await b.raw(name, { session: s });
+      const text = r.content[0].text;
+      assert(r.isError === true, name + ": " + text);
+      assert(text.startsWith("error: session s1 has ended: "), text);
+      no_paths(text);
+    }
+  } finally {
+    await b.close();
+  }
+});
+
+// close's abort kills a child still opening: else close would wait for the
+// open's 600 s timeout
+// The server's end kills a child still opening: else it would wait for the
+// open's 600 s timeout
+Deno.test("agent_mcp: the server's end kills a child that is still opening", async () => {
+  const c = await mcp_client({ open: stand_in_open("silent") });
+  c.raw("open"); // its reply never comes: the connection goes
+  await new Promise((r) => setTimeout(r, 200));
+  const t0 = performance.now();
+  await c.close();
+  const ms = performance.now() - t0;
+  assert(ms < 5000, "the end waited " + Math.round(ms) + " ms");
+});
+
+Deno.test("agent_mcp: errors name no local path, with either separator", () => {
+  const data = GD_DATA_DIR.replace(/\/$/, "");
+  const home = Deno.env.get("HOME");
+  const cases = [
+    [data + "/ad not found", "<data>/ad not found"],
+    [data + " not found", "<data> not found"],
+    [data + "\\ad", "<data>\\ad"],
+    [fileURLToPath(ROOT) + "apps/x.ts:1", "./apps/x.ts:1"],
+    [ROOT.href + "apps/x.ts:1", "./apps/x.ts:1"],
+  ];
+  if (home !== undefined) cases.push([home + "/other", "~/other"]);
+  for (const [text, want] of cases) {
+    const got = agent_mcp_scrub(text);
+    assert(got === want, JSON.stringify(text) + " -> " + JSON.stringify(got));
+  }
+});
+
+Deno.test("agent_mcp: a piped open, start, step and close run in order, and print nothing else on stdout", async () => {
+  const task = JSON.parse(
+    await Deno.readTextFile(new URL("deno.json", ROOT)),
+  ).tasks["agent-mcp"].command.split(" ");
+  const child = new Deno.Command(Deno.execPath(), {
+    args: task.slice(1),
+    cwd: fileURLToPath(ROOT),
     stdin: "piped",
     stdout: "piped",
     stderr: "null",
@@ -269,10 +431,31 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
       },
     },
     { method: "notifications/initialized" },
+    { id: 2, method: "tools/call", params: { name: "open", arguments: {} } },
+    // Sent before open's reply: they wait for the session, and close runs
+    // after them, in order
     {
-      id: 2,
+      id: 3,
       method: "tools/call",
-      params: { name: "start", arguments: { map: GD_MAPS.level } },
+      params: {
+        name: "start",
+        arguments: { session: "s1", map: GD_MAPS.level },
+      },
+    },
+    {
+      id: 4,
+      method: "tools/call",
+      params: { name: "step", arguments: { session: "s1", tics: 72 } },
+    },
+    {
+      id: 5,
+      method: "tools/call",
+      params: { name: "close", arguments: { session: "s1" } },
+    },
+    {
+      id: 6,
+      method: "tools/call",
+      params: { name: "observe", arguments: { session: "s1" } },
     },
   ].map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join("");
   const writer = child.stdin.getWriter();
@@ -285,10 +468,20 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
     return JSON.parse(line);
   });
   assert(
-    replies.map((r) => r.id).join() === "1,2",
+    replies.map((r) => r.id).sort().join() === "1,2,3,4,5,6",
     "replies: " + lines.join("\n"),
   );
-  assert(replies[1].result.isError !== true, "start: " + lines[1]);
+  for (const id of [2, 3, 4, 5]) {
+    const r = replies.find((r) => r.id === id);
+    assert(r.result.isError !== true, id + ": " + JSON.stringify(r));
+  }
+  const step = replies.find((r) => r.id === 4).result.content[0].text;
+  assert(/\ntic=[0-9]+ hash=/.test(step), step);
+  const after = replies.find((r) => r.id === 6).result;
+  assert(
+    after.isError === true && after.content[0].text.includes("s1 is closed"),
+    JSON.stringify(after),
+  );
 });
 
 Deno.test({
@@ -333,6 +526,11 @@ Deno.test({
       ["step", { tics: "many" }],
       ["step", { tics: 99999 }],
       ["step", { impulse: 0 }],
+      ["step", { session: 7 }],
+      ["step", { session: "s99" }],
+      ["open", { base: "nope" }],
+      ["open", { game: ["../x"] }],
+      ["open", { gamedir: ["id1/../.."] }],
     ];
     for (const [name, args] of bad) {
       const r = await raw(name, args);
@@ -386,28 +584,25 @@ Deno.test({
 
 // quit used to shut the host down: the Worker, no longer answered, stopped
 // after 60 s, and every later call failed. Each route to it ends the game,
-// and start begins a new one that the Worker still serves.
+// and start begins a new one that the Worker still serves. Each route has a
+// session of its own, so the menu or console it opens goes with it.
 Deno.test({
   name: "agent_mcp: quitting ends the game and start begins a new one",
   ...ENGINE_TEST,
   fn: async () => {
-    const { keyState } = await import(
-      "../../../src/console/keys/key_state.ts"
-    );
-    const { key_game } = await import("../../../src/platform/key_codes.ts");
     const routes = {
-      cmd: async () => {
+      cmd: async (call) => {
         await call("cmd", { text: "quit" });
       },
       // The menu's disconnect, toggleconsole and the typed line all run on
       // the next frame
-      menu: async () => {
+      menu: async (call) => {
         await call("key", { name: "escape" });
         await call("menu", { label: "Quit" });
         await call("key", { name: "y" });
         await call("step", { tics: 1 });
       },
-      console: async () => {
+      console: async (call) => {
         await call("key", { name: "`" });
         await call("step", { tics: 1 });
         for (const c of "quit") await call("key", { name: c });
@@ -415,15 +610,18 @@ Deno.test({
         await call("step", { tics: 1 });
       },
     };
+    const c = await mcp_client();
     try {
       for (const [route, quit] of Object.entries(routes)) {
+        const s = await c.open();
+        const call = (name, args = {}) => c.call(name, { session: s, ...args });
         await call("start", { map: GD_MAPS.level, skill: 1 });
         const t0 = performance.now();
-        await quit();
+        await quit(call);
         const ms = performance.now() - t0;
         assert(ms < 2000, route + ": took " + Math.round(ms) + " ms");
 
-        const r = await raw("goto", { pos: [0, 0, 0] });
+        const r = await c.raw("goto", { session: s, pos: [0, 0, 0] });
         const text = r.content[0].text;
         assert(r.isError === true, route + ": goto ran: " + text);
         assert(text.includes("the start tool"), route + ": " + text);
@@ -433,10 +631,10 @@ Deno.test({
         await call("start", { map: GD_MAPS.level, skill: 1 });
         const truth = await call("observe", { ents: 1, truth: true });
         assert(truth.startsWith(GD_MAPS.level + " "), route + ": " + truth);
-        keyState.keyDest = key_game; // the menu or console the route opened
+        await call("close");
       }
     } finally {
-      keyState.keyDest = key_game;
+      await c.close();
     }
   },
 });
@@ -460,18 +658,28 @@ const ACTION_LOG = [
   ["step", { tics: 10 }],
 ];
 
-async function playLog(seed) {
+// The log's calls, from the held buttons before start; play(name, args)
+// makes a call and resolves with its text, or with the texts of several
+// sessions
+const LOG = [
   // Leave buttons held in whatever game is running
-  await call("step", { buttons: "moveright,attack", hold: true, tics: 0 });
-  const start = footer(
-    await call("start", { map: GD_MAPS.level, skill: 1, seed }),
-  );
+  ["step", { buttons: "moveright,attack", hold: true, tics: 0 }],
+  ["start", { map: GD_MAPS.level, skill: 1 }],
+  ...ACTION_LOG,
+];
+
+async function playLog(seed, play = call) {
+  let start = null;
   let last = "";
-  for (const [name, args] of ACTION_LOG) {
-    last = await call(name, args);
+  for (const [name, args] of LOG) {
+    last = await play(name, name === "start" ? { ...args, seed } : args);
+    if (name === "start") start = last;
   }
-  return { start, end: footer(last), text: last };
+  return { start, last };
 }
+
+// The footer line of each session's text: "tic=N", and " hash=H" in a game
+const ends = (texts) => texts.map((t) => t.slice(t.lastIndexOf("\ntic=") + 1));
 
 Deno.test({
   name: "agent_mcp: a seeded action log replays to the same state hash",
@@ -479,8 +687,12 @@ Deno.test({
   fn: async () => {
     // The process's first game, then a restart: the strict case, since the
     // first load also fills the model and sound caches
-    const a = await playLog(1234);
-    const b = await playLog(1234);
+    const run = async (seed) => {
+      const { start, last } = await playLog(seed);
+      return { start: footer(start), end: footer(last), text: last };
+    };
+    const a = await run(1234);
+    const b = await run(1234);
     assert(
       a.start.tic === b.start.tic && a.start.hash === b.start.hash,
       "after start: " + JSON.stringify(a.start) + " vs " +
@@ -502,58 +714,119 @@ Deno.test({
     );
 
     // A different seed is a different game (monsters' first thinks are random)
-    const c = await playLog(99);
+    const c = await run(99);
     assert(c.start.hash !== a.start.hash, "seed 99 matches seed 1234 at start");
     assert(c.end.hash !== a.end.hash, "seed 99 matches seed 1234 at the end");
 
-    // Unseeded: both hooks are off again
-    await call("start", { map: GD_MAPS.level, skill: 1 });
-    // The virtual clock only moves with tics; the wall clock moves while we wait
-    const c0 = sysFloatTime();
-    await new Promise((r) => setTimeout(r, 20));
-    assert(sysFloatTime() - c0 > 0.01, "the virtual clock is still on");
-    const realRandom = Math.random;
-    Math.random = () => 0.125;
+    // Two sessions at once, each a process's first game: the same hash as
+    // each other after every call, and as the game above at the end
+    const two = await mcp_client();
     try {
-      assert(sysRandom() === 0.125, "Sys_Random is still seeded");
+      const ids = [await two.open(), await two.open()];
+      const both = async (name, args) => {
+        const texts = await Promise.all(
+          ids.map((session) => two.call(name, { session, ...args })),
+        );
+        const [x, y] = ends(texts);
+        assert(
+          x === y,
+          name + " " + JSON.stringify(args) + ": " + x + " vs " + y,
+        );
+        return texts[0];
+      };
+      const { last } = await playLog(1234, both);
+      assert(
+        footer(last).hash === a.end.hash,
+        "two sessions diverged from one: " + footer(last).hash + " vs " +
+          a.end.hash,
+      );
     } finally {
-      Math.random = realRandom;
+      await two.close();
     }
   },
 });
 
+// Kills a child: the call in flight and the ones after it say which session
+// ended, and name no local path (the child's stderr has stack traces)
 Deno.test({
-  name: "agent_mcp: a realtime observe asks the Worker for its edicts",
+  name: "agent_mcp: a dead session child is reported, without local paths",
   ...ENGINE_TEST,
   fn: async () => {
-    const { agent } = await agent_mcp_engine();
-    agent.agentServerLink(agent.agentServerWorker()); // drops the records
-    agent.agentAttach("realtime");
+    const children = [];
+    const c = await mcp_client({
+      open: async (content, signal) => {
+        const s = await agent_mcp_open_child(content, signal);
+        children.push(s);
+        return s;
+      },
+    });
     try {
-      assert(agentEdictCount() === 0, "records left over");
-      agent.agentObserve();
-      for (let i = 0; i < 100 && agentEdictCount() === 0; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+      const [s1, s2] = [await c.open(), await c.open()];
+      await c.call("start", { session: s1, map: GD_MAPS.level, skill: 1 });
+      await c.call("start", { session: s2, map: GD_MAPS.level, skill: 1 });
+      // s1's long step (seconds) doesn't hold up s2
+      let stepped = false;
+      const inflight = c.raw("step", { session: s1, tics: 72 * 60 })
+        .finally(() => stepped = true);
+      await c.call("observe", { session: s2, ents: 0 });
+      assert(stepped === false, "s2 waited for s1's step");
+      children[0].kill();
+      const replies = [
+        await inflight,
+        await c.raw("observe", { session: s1 }),
+        await c.raw("screenshot", { session: s1 }),
+      ];
+      for (const r of replies) {
+        const text = r.content[0].text;
+        assert(r.isError === true, "ran in a dead session: " + text);
+        assert(text.includes("session " + s1 + " has ended"), text);
+        for (
+          const path of [fileURLToPath(ROOT), "file:", Deno.env.get("HOME")]
+        ) {
+          assert(text.includes(path) === false, "names " + path + ": " + text);
+        }
       }
-      assert(agentEdictCount() > 0, "no edicts after an observe");
-    } finally {
-      agent.agentAttach("lockstep");
-    }
-  },
-});
+      // The other session runs on
+      await c.call("step", { session: s2, tics: 1 });
+      assert(
+        (await c.call("close", { session: s1 })) === "session s1 is closed",
+        "close a dead session",
+      );
+      // close is idempotent; a closed session's calls say so
+      await c.call("close", { session: s1 });
+      const gone = await c.raw("observe", { session: s1 });
+      assert(
+        gone.content[0].text.includes("s1 is closed"),
+        JSON.stringify(gone),
+      );
 
-// The Worker runs a forwarded `map` only when ticked: waiting for the load
-// without a tic sat out the 2 s timeout
-Deno.test({
-  name: "agent_mcp: a load after a disconnect doesn't wait out its timeout",
-  ...ENGINE_TEST,
-  fn: async () => {
-    const { agent } = await agent_mcp_engine();
-    await agent.agentNewGame("lq_e1m1", 1);
-    const start = performance.now();
-    await agent.agentNewGame("lq_e1m1", 1);
-    const ms = performance.now() - start;
-    assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
+      // A child's own error names no path either: headless_init names the
+      // folder it didn't find. A call queued behind the open says so too.
+      const [bad, queued] = await Promise.all([
+        c.raw("open", { gamedir: ["nosuchdir"] }),
+        c.raw("observe", { session: "s3" }),
+      ]);
+      for (const r of [bad, queued]) {
+        const text = r.content[0].text;
+        assert(r.isError === true && text.includes("nosuchdir"), text);
+        for (
+          const path of [fileURLToPath(ROOT), "file:", Deno.env.get("HOME")]
+        ) {
+          assert(text.includes(path) === false, "names " + path + ": " + text);
+        }
+      }
+      assert(
+        queued.content[0].text.startsWith("error: session s3 did not open: "),
+        queued.content[0].text,
+      );
+    } finally {
+      await c.close();
+    }
+    // Closing the connection ends the other session's child
+    assert(
+      children.every((s) => s.ended !== null),
+      "a child outlived its server",
+    );
   },
 });
 
@@ -578,12 +851,256 @@ Deno.test({
     await refused("step", { map: 5 });
     await call("observe");
 
-    // No remote transports (and here no net permission): no public room
+    // No remote transports (and in the child no net permission): no public room
     await call("cmd", { text: "connect wss://rooms.example/room/1" });
     await call("step", { tics: 8 });
-    const { cls } = await import("../../../src/client/session.ts");
-    const { ca_connected } = await import("../../../src/host/client_port.ts");
-    assert(cls.state !== ca_connected, "joined a remote server");
+    const seen = await call("observe", { ents: 0 });
+    assert(seen.startsWith("state=disconnected"), "joined a room: " + seen);
     await refused("observe", { map: 5 });
+  },
+});
+
+// close ends a session at once, whatever is queued: the call in flight ends
+// with its process and the calls behind it fail. A second close waits for the
+// first.
+const tic_of = (text) => Number(/\ntic=([0-9]+)/.exec(text)[1]);
+
+// A cancelled step stops at its next tic, and the session runs on from there;
+// a cancelled call still queued is dropped, and only it
+Deno.test({
+  name:
+    "agent_mcp: a cancelled step stops between tics, and a queued one is dropped",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const c = await mcp_client();
+    try {
+      const s = await c.open();
+      await c.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
+      const tic0 = tic_of(await c.call("observe", { session: s, ents: 0 }));
+      const step = (tics, id) =>
+        c.request("tools/call", {
+          name: "step",
+          arguments: { session: s, tics, ents: 0 },
+        }, id);
+
+      // Running: a minute of tics, cancelled after a moment
+      step(72 * 60, 9001); // no reply: the SDK sends none for a cancelled call
+      const after = c.call("observe", { session: s, ents: 0 });
+      await new Promise((r) => setTimeout(r, 300));
+      const t0 = performance.now();
+      c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+      const tic1 = tic_of(await after);
+      const ms = performance.now() - t0;
+      assert(ms < 1500, "the step ran on for " + Math.round(ms) + " ms");
+      assert(tic1 > tic0 && tic1 < tic0 + 72 * 60, tic0 + " -> " + tic1);
+      const next = await c.call("step", { session: s, tics: 1, ents: 0 });
+      assert(tic_of(next) === tic1 + 1, "the session runs on: " + next);
+
+      // Queued: dropped, while the calls on either side run
+      const first = step(72, 9002);
+      step(720, 9003);
+      const last = c.call("observe", { session: s, ents: 0 });
+      c.notify("notifications/cancelled", { requestId: 9003, reason: "test" });
+      const r = await first;
+      assert(r.result.isError !== true, JSON.stringify(r));
+      assert(tic_of(r.result.content[0].text) === tic1 + 1 + 72, "first");
+      assert(tic_of(await last) === tic1 + 1 + 72, "the queued step ran");
+      assert(c.unmatched.length === 0, JSON.stringify(c.unmatched));
+    } finally {
+      await c.close();
+    }
+  },
+});
+
+// A cancelled call that doesn't stop ends its session with its process
+Deno.test("agent_mcp: a cancelled call that doesn't stop ends its session", async () => {
+  const c = await mcp_client({
+    open: stand_in_open("hang-after-open"),
+    cancel_grace: 200,
+  });
+  try {
+    const s = await c.open();
+    c.request("tools/call", {
+      name: "cmd",
+      arguments: { session: s, text: "x" },
+    }, 9001);
+    const after = c.raw("observe", { session: s });
+    await new Promise((r) => setTimeout(r, 50));
+    c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+    const text = (await after).content[0].text;
+    assert(
+      text.startsWith(
+        "error: session s1 has ended: the call was cancelled and didn't stop within 200 ms",
+      ),
+      text,
+    );
+  } finally {
+    await c.close();
+  }
+});
+
+// A stub session: no process
+const stub = (fails = false) => (_content, signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () =>
+        fails ? reject(new Error("no such content")) : resolve({
+          ended: null,
+          request: () => Promise.resolve({ text: "ok", tic: 0, hash: "" }),
+          close: () => Promise.resolve(),
+          kill: () => {},
+          cancel: () => {},
+        }),
+      20,
+    );
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new Error("aborted"));
+    });
+  });
+
+// Closing the connection waits for a session that is still closing
+Deno.test("agent_mcp: the server's end waits for a closing session", async () => {
+  let release = () => {};
+  let closing = false;
+  const c = await mcp_client({
+    open: () =>
+      Promise.resolve({
+        ended: null,
+        request: () => Promise.resolve({ text: "ok", tic: 0, hash: "" }),
+        close: () => {
+          closing = true;
+          return new Promise((r) => release = r);
+        },
+        kill: () => {},
+        cancel: () => {},
+      }),
+  });
+  const s = await c.open();
+  c.raw("close", { session: s }); // its reply never comes: the connection goes
+  while (closing === false) await new Promise((r) => setTimeout(r, 1));
+  let ended = false;
+  const end = c.close().then(() => ended = true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert(ended === false, "the server ended before its session closed");
+  release();
+  await end;
+});
+
+Deno.test("agent_mcp: open refuses past the cap, and close behind a failing open succeeds", async () => {
+  const c = await mcp_client({ open: stub(), max_sessions: 2 });
+  try {
+    const [a, b] = [await c.open(), await c.open()];
+    const over = await c.raw("open");
+    assert(
+      over.isError === true &&
+        over.content[0].text ===
+          "error: open: 2 sessions are open (" + a + ", " + b +
+            "): close one first",
+      JSON.stringify(over),
+    );
+    await c.call("close", { session: a });
+    await c.open();
+  } finally {
+    await c.close();
+  }
+
+  const d = await mcp_client({ open: stub(true) });
+  try {
+    const [opened, closed] = await Promise.all([
+      d.raw("open"),
+      d.raw("close", { session: "s1" }),
+    ]);
+    assert(opened.isError === true, JSON.stringify(opened));
+    assert(
+      closed.isError !== true &&
+        closed.content[0].text === "session s1 is closed",
+      JSON.stringify(closed),
+    );
+  } finally {
+    await d.close();
+  }
+});
+
+// close (and the server's end) stops an open that hasn't finished
+// A cancelled open stops its child and leaves no session
+Deno.test("agent_mcp: a cancelled open leaves no session", async () => {
+  const c = await mcp_client({
+    open: (_content, signal) =>
+      new Promise((_resolve, reject) =>
+        signal.addEventListener("abort", () => reject(new Error("aborted")))
+      ),
+  });
+  try {
+    c.request("tools/call", { name: "open", arguments: {} }, 9001); // no reply
+    const queued = c.raw("observe", { session: "s1" });
+    await new Promise((r) => setTimeout(r, 10));
+    c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+    const q = (await queued).content[0].text;
+    assert(q.startsWith("error: session s1 did not open: "), q);
+    const after = (await c.raw("observe", { session: "s1" })).content[0].text;
+    assert(after.includes('no session "s1"'), after);
+  } finally {
+    await c.close();
+  }
+});
+
+// THIS PROCESS'S ENGINE
+
+// Unseeded, both hooks are off again
+Deno.test({
+  name:
+    "agent_mcp: an unseeded start turns the seeded clock and randomness off",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const local = await mcp_session({ open: local_open });
+    await local.call("start", { map: GD_MAPS.level, skill: 1, seed: 5 });
+    await local.call("start", { map: GD_MAPS.level, skill: 1 });
+    // The virtual clock only moves with tics; the wall clock moves while we wait
+    const c0 = sysFloatTime();
+    await new Promise((r) => setTimeout(r, 20));
+    assert(sysFloatTime() - c0 > 0.01, "the virtual clock is still on");
+    const realRandom = Math.random;
+    Math.random = () => 0.125;
+    try {
+      assert(sysRandom() === 0.125, "Sys_Random is still seeded");
+    } finally {
+      Math.random = realRandom;
+    }
+  },
+});
+
+Deno.test({
+  name: "agent_mcp: a realtime observe asks the Worker for its edicts",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const { agent } = await local_engine();
+    agent.agentServerLink(agent.agentServerWorker()); // drops the records
+    agent.agentAttach("realtime");
+    try {
+      assert(agentEdictCount() === 0, "records left over");
+      agent.agentObserve();
+      for (let i = 0; i < 100 && agentEdictCount() === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert(agentEdictCount() > 0, "no edicts after an observe");
+    } finally {
+      agent.agentAttach("lockstep");
+    }
+  },
+});
+
+// The Worker runs a forwarded `map` only when ticked: waiting for the load
+// without a tic sat out the 2 s timeout
+Deno.test({
+  name: "agent_mcp: a load after a disconnect doesn't wait out its timeout",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const { agent } = await local_engine();
+    await agent.agentNewGame("lq_e1m1", 1);
+    const start = performance.now();
+    await agent.agentNewGame("lq_e1m1", 1);
+    const ms = performance.now() - start;
+    assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
   },
 });

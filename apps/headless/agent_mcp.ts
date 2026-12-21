@@ -2,22 +2,44 @@
 //
 // MCP server for agents: plays Quake headless (apps/headless/host.ts) and
 // exposes the agent API of apps/headless/agent/api.ts (window.icaro in the
-// browser) as MCP
-// tools, so Claude Code and other MCP clients can play without a browser.
-// Web-only addition: no C counterpart. How agents play is
+// browser) as MCP tools, so Claude Code and other MCP clients can play
+// without a browser. Web-only addition: no C counterpart. How agents play is
 // on docs/wiki/agent.md.
 //
 //   deno task agent-mcp
-//   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts
+//   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno apps/headless/agent_mcp.ts
 //
-// Both run from the repository root. They read the game data folder
-// (src/platform/deno/data_dir.ts: $ICARO_DATA, else ~/.quake), wherever it is, hence the
-// unscoped --allow-read (a task can't name a folder resolved at run time).
-// With no arguments the repository's data (src/platform/deno/game_data.ts) is mounted.
-// Arguments after the command choose other content in that folder (see
-// agent_mcp_parse_args in mcp/content.ts). They are arguments of the process, not of the start
-// tool, because content mounts before hostInit, which runs once. The SDK
-// and zod are npm packages mapped in the root deno.json and pinned in the
+// Both run from the repository root, and take no arguments.
+//
+// Sessions: open starts a session, a child process of its own that runs one
+// headless game (mcp/session_child.ts, started by mcp/sessions.ts
+// play_open), because sv, cl and qcvm are module globals and headlessInit
+// runs once a process. open fixes the session's content (mcp/content.ts: the
+// repository's data, or a base and game directories of the game data folder)
+// and returns its id, which every other tool takes; a connection has at most
+// AGENT_MCP_MAX_SESSIONS open. close is queued like any call: it ends the
+// session and its process after the calls sent before it, and the calls sent
+// after it fail.
+//
+// Cancellation (notifications/cancelled): a cancelled call still queued is
+// dropped. One running is asked to stop (mcp/session_child.ts cancel): step,
+// goto and attack stop at their next tic and the session runs on, where that
+// tic left it, so a run with a cancelled call no longer replays. A call that
+// hasn't stopped within AGENT_MCP_CANCEL_GRACE (start, cmd) is ended with its
+// process, and the session with it. The SDK sends no reply to a cancelled
+// call.
+// This process runs no game: it holds the tools, the sessions and their queues,
+// and of the engine imports only src/platform/sys.ts, for open's name check
+// (comGameDirIsValid, through mcp/content.ts).
+//
+// Grants: this process reads the game data folder (src/platform/deno/data_dir.ts:
+// $ICARO_DATA, else ~/.quake), wherever it is, hence the unscoped --allow-read
+// (a task can't name a folder resolved at run time), and runs deno for the
+// children. --allow-run=deno could start anything, so no network rests on the
+// children's flags: sessions.ts PLAY_BACKENDS's fixed read and env, with no
+// network and no write. No client string reaches a child's argv; the content
+// goes in its open request, checked here and again in the child. The SDK and
+// zod are npm packages mapped in the root deno.json and pinned in the
 // workspace deno.lock. apps/room-server/deno.json inherits that import map.
 //
 // Protocol: the official MCP TypeScript SDK (@modelcontextprotocol/server)
@@ -27,40 +49,50 @@
 // zod schemas below before a handler runs. A bad argument comes back as a
 // tool result with isError, and so does an error a handler throws.
 //
-// The game runs in lockstep: it advances only inside start, step, goto
-// and attack, one tic (1/72 s) at a time, so thinking time costs
-// nothing. The SDK runs requests concurrently, so tool calls are queued here
-// and run one at a time, in arrival order.
+// Each game runs in lockstep: it advances only inside start, step, goto, attack
+// and cmd, one tic (1/72 s) at a time, so thinking time costs nothing. The SDK
+// runs requests concurrently, so each session's calls are queued here and run
+// one at a time, in arrival order, from open (a call to a session still
+// opening waits for it). Sessions run independently, each in its own process.
 //
-// Determinism and fair play: the play operations, the seeded start, the
-// state hash and the fair-play check are mcp/session_child.ts's. This server
-// runs them in its own process, through session_child_open and
-// session_child_run, and adds "tic=N hash=H" to each result.
+// Determinism and fair play: the seeded start, the state hash and the
+// fair-play check are mcp/session_child.ts's, so they hold in every session.
+// This server adds "tic=N hash=H" to each result.
 //
-// The engine prints to console.log, and stdout belongs to the protocol, so
-// the stdio entry point sends console output to stderr before it loads the
-// engine. Engine modules are loaded on the first tool call.
+// A child that ends (a crash, or a call with no reply in sessions.ts's
+// timeout, after which it is killed) fails that call and every later one with
+// an error that names the session. The child's stderr isn't shown: its stack
+// traces name local paths. No error names one (agent_mcp_scrub): the data
+// folder becomes <data>, the checkout ".", the home folder "~".
+//
+// At the end of stdin the server answers the calls already queued, then ends
+// every session; on SIGINT or SIGTERM it ends them at once, without answering
+// what is queued (close_all), and on a second signal it exits without waiting.
+// A child also exits when its stdin ends, so none outlives a server that is
+// killed.
+//
+// stdout belongs to the protocol, so the stdio entry point sends console output
+// to stderr.
 //
 // No bot joins a public room: headlessInit registers no remote transports, and
-// the task allows no network.
+// a session's child has no network.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
   serveStdio,
   StdioServerTransport,
 } from "@modelcontextprotocol/server/stdio";
-import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import * as z from "zod";
-import { GD_MAPS } from "../../src/platform/deno/game_data.ts";
 import {
+  AGENT_MCP_BASES,
   agent_mcp_content_names,
   agent_mcp_parse_args,
-  AGENT_MCP_USAGE,
   type AgentMcpContent,
+  MISSION_PACK_FLAGS,
 } from "./mcp/content.ts";
-// A leaf module with no engine state: the schemas need the limits before the
-// engine loads
+// A leaf module with no engine state: the schemas need the limits
 import {
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
@@ -68,38 +100,25 @@ import {
   GOTO_MAX_TICS,
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
+// Its engine loads only in a child (session_child_open)
 import {
-  session_child_open,
-  session_child_run,
-  type SessionEngine,
+  SESSION_PROTOCOL,
   type SessionOp,
+  type SessionResult,
 } from "./mcp/session_child.ts";
+import { play_open } from "./mcp/sessions.ts";
+import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
 
-export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
+export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
 
-// CONTENT
-
-const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
-
-let content: AgentMcpContent = DEFAULT_CONTENT;
-
-/**
- * Chooses what the engine mounts. The process has one host, so it throws once
- * the engine has started to load.
- */
-export function agent_mcp_set_content(chosen: AgentMcpContent): void {
-  if (engine !== null) {
-    throw new Error("agent_mcp_set_content: the engine is already loaded");
-  }
-  content = chosen;
-}
-
-// The client reads this, and the tools' descriptions, before the paks are
-// mounted, and they choose the game module (icaro-module.txt). So it has to be
-// true of every module.
-const instructions = (names: ReturnType<typeof agent_mcp_content_names>) =>
-  `Plays Quake (${names.title}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
-Start with start {map: "${names.level}", skill: 1}. Each result is an observation:
+// The client reads this, and the tools' descriptions, before any session has
+// content, and a session's content chooses its game module
+// (icaro-module.txt). So it has to be true of every module; open's result
+// names the session's maps.
+const INSTRUCTIONS =
+  `Plays Quake headless, in sessions. Call open first: it returns a session id, which every other tool takes, and the session's start map; open's base and game choose other content. close ends a session.
+Each session is a game of its own, frozen between calls: it advances only in start, step, goto, attack and cmd (72 tics = 1 s of game time). Calls to one session run one at a time, in the order they arrive. A long call can be cancelled (notifications/cancelled): step, goto and attack stop at their next tic and the session runs on; a cancelled call that doesn't stop within 2 s (start, cmd) ends its session. A cancelled call still queued is dropped.
+Then start {session, map: <its start map>, skill: 1}. Each result is an observation:
 - a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);
 - entity lines "#id kind distance yawN [pitchN] [hidden] [hpN]": step with {yaw: N} to face one;
 - events since the last call (pickups, damage, messages, level changes);
@@ -110,7 +129,7 @@ Walk into buttons and doors to use them; shoot some buttons. "exit" entities are
 goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
 turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
 goto and attack also stop when a monster comes into sight ("new enemy #id kind ..."): attack it, or call again with stop_on_enemy: false. Each monster stops only one call.
-cmd runs console commands (god, give, map ${names.next}, ...). key and menu drive the menus.
+cmd runs console commands (god, give, map <name>, ...). key and menu drive the menus.
 screenshot has no pixels here (no renderer headless): it says so. Read the observation's text instead.`;
 
 const BUTTONS_DESC =
@@ -129,21 +148,40 @@ const map = int(0, MAP_MAX_SIZE).optional().describe(
 
 // Tool argument schemas. Strict: an unknown argument is an error.
 
+const SESSION = z.string().max(32).describe(
+  "The session id that open returned",
+);
+
+// Game directory names; mcp/content.ts agent_mcp_parse_args checks them
+const NAMES = z.array(z.string().max(64)).max(16);
+
+const OPEN_ARGS = z.strictObject({
+  base: z.enum(AGENT_MCP_BASES).optional().describe(
+    "The data, as the browser's ?base=: id1 is id's own, the game data folder's id1/; rerelease, librequake and icaro are its <name>/ (icaro: deno task base-build). Left out, the repository's data",
+  ),
+  game: NAMES.optional().describe(
+    "Game directories of the base, as -game: rogue, hipnotic and quoth are the mission packs, with their flags",
+  ),
+  gamedir: NAMES.optional().describe(
+    "Directories of the game data folder mounted over those, as -gamedir",
+  ),
+});
+
+const CLOSE_ARGS = z.strictObject({ session: SESSION });
+
 // The screen tier needs WebGL, which the headless host doesn't have
 const SCREENSHOT_HEADLESS =
   "screenshot: not available headless: this server has no renderer, so no pixels. Play in a browser (?agent=lockstep) for icaro.screenshot(width), a JPEG data URL, and icaro.screen_rgba(width, height), RGBA bytes; here, the observation's text, entity lines and map describe the view.";
 
 const SCREENSHOT_ARGS = z.strictObject({
+  session: SESSION,
   width: int(32, 1920).optional().describe("Image width in pixels"),
 });
-const MAP_NAME = z.string().regex(/^[A-Za-z0-9_]+$/).optional();
-const start_map = (level: string) =>
-  MAP_NAME.describe(
-    "Map name, e.g. " + level + " (default)" +
-      (level !== GD_MAPS.hub ? " or " + GD_MAPS.hub : ""),
-  );
 const START_ARGS = z.strictObject({
-  map: start_map(GD_MAPS.level),
+  session: SESSION,
+  map: z.string().regex(/^[A-Za-z0-9_]+$/).optional().describe(
+    "Map name (default: the session's start map, which open names)",
+  ),
   skill: int(0, 3).optional().describe(
     "0 easy, 1 normal (default), 2 hard, 3 nightmare",
   ),
@@ -153,6 +191,7 @@ const START_ARGS = z.strictObject({
 });
 
 const STEP_ARGS = z.strictObject({
+  session: SESSION,
   buttons: z.string().optional().describe(BUTTONS_DESC),
   yaw: z.number().optional().describe(
     "Turn by this many degrees first; + turns left",
@@ -175,6 +214,7 @@ const STEP_ARGS = z.strictObject({
 });
 
 const GOTO_ARGS = z.strictObject({
+  session: SESSION,
   id: int(1, 65535).optional().describe(
     "Entity number, as #id in the observation",
   ),
@@ -194,6 +234,7 @@ const GOTO_ARGS = z.strictObject({
 });
 
 const TURN_TO_ARGS = z.strictObject({
+  session: SESSION,
   id: int(1, 65535).optional().describe(
     "Entity number to face, as #id in the observation",
   ),
@@ -203,6 +244,7 @@ const TURN_TO_ARGS = z.strictObject({
 });
 
 const ATTACK_ARGS = z.strictObject({
+  session: SESSION,
   id: int(1, 65535).describe("Entity number, as #id in the observation"),
   max_tics: int(1, ATTACK_MAX_TICS).optional().describe(
     "Give up after this many tics (default " + ATTACK_DEFAULT_TICS +
@@ -214,6 +256,7 @@ const ATTACK_ARGS = z.strictObject({
 });
 
 const OBSERVE_ARGS = z.strictObject({
+  session: SESSION,
   ents,
   truth: z.boolean().optional().describe(
     "Add server-side facts (monster hp, doors, exits). Default true",
@@ -221,23 +264,88 @@ const OBSERVE_ARGS = z.strictObject({
   map,
 });
 
-const CMD_ARGS = z.strictObject({ text: z.string() });
+const CMD_ARGS = z.strictObject({ session: SESSION, text: z.string() });
 
 const KEY_ARGS = z.strictObject({
+  session: SESSION,
   name: z.string(),
   count: int(1, 64).optional().describe("Presses (default 1)"),
 });
 
-const MENU_ARGS = z.strictObject({ label: z.string() });
+const MENU_ARGS = z.strictObject({ session: SESSION, label: z.string() });
 
-// ENGINE
+// SESSIONS
 
-let engine: Promise<SessionEngine> | null = null;
+/** A session as this server drives it: a mcp/sessions.ts DevSession, or a test's */
+export type AgentMcpSession = {
+  request(op: string, ...args: unknown[]): Promise<unknown>;
+  close(): Promise<void>; // resolves once its process has ended
+  // ends its process now, and a call in flight with it; why, if given, is
+  // then its ended
+  kill(why?: string): void;
+  // asks the call in flight to stop at its next tic (mcp/session_child.ts)
+  cancel(): void;
+  // Why no more calls can run (its first line names no local path), or null
+  readonly ended: string | null;
+};
 
-// Loads the engine and starts the headless host in lockstep (once)
-export function agent_mcp_engine(): Promise<SessionEngine> {
-  if (engine === null) engine = session_child_open({ content });
-  return engine;
+/** Starts a session on content. An abort ends the process it is starting. */
+export type AgentMcpOpener = (
+  content: AgentMcpContent,
+  signal: AbortSignal,
+) => Promise<AgentMcpSession>;
+
+/** How many sessions a connection may have open at once, by default */
+export const AGENT_MCP_MAX_SESSIONS = 8;
+
+/**
+ * How long a cancelled call has to stop, by default, before its session's
+ * process is killed: step, goto and attack stop at their next tic; start,
+ * cmd and the others don't stop
+ */
+export const AGENT_MCP_CANCEL_GRACE = 2000;
+
+/** The opener agent_mcp_serve uses by default: a session child of its own */
+export async function agent_mcp_open_child(
+  content: AgentMcpContent,
+  signal?: AbortSignal,
+): Promise<AgentMcpSession> {
+  const { session, opened } = await play_open(content, { signal });
+  if (
+    (opened as { protocol?: unknown } | null)?.protocol !== SESSION_PROTOCOL
+  ) {
+    await session.close();
+    throw new Error("open: the session child speaks another protocol");
+  }
+  return session;
+}
+
+/** open's arguments as the content they name, checked as a command line is */
+async function open_content(
+  args: z.infer<typeof OPEN_ARGS>,
+): Promise<AgentMcpContent> {
+  const argv = [
+    ...(args.base !== undefined ? ["-base", args.base] : []),
+    // the mission packs' own flags also set how the engine plays them
+    ...(args.game ?? []).flatMap((name) =>
+      MISSION_PACK_FLAGS.includes("-" + name) ? ["-" + name] : ["-game", name]
+    ),
+    ...(args.gamedir ?? []).flatMap((name) => ["-gamedir", name]),
+  ];
+  try {
+    return await agent_mcp_parse_args(argv);
+  } catch (err) {
+    throw new Error("open: " + (err instanceof Error ? err.message : err));
+  }
+}
+
+// open's result: the session's id and the maps its content starts on
+function open_text(id: string, content: AgentMcpContent): string {
+  const names = agent_mcp_content_names(content);
+  return "session " + id + ": Quake (" + names.title + "), start map " +
+    names.level + (names.next !== names.level ? ", then " + names.next : "") +
+    '. Begin with start {session: "' + id + '", map: "' + names.level +
+    '", skill: 1}.';
 }
 
 // The browser hints in api.ts's text name window.icaro calls
@@ -246,95 +354,373 @@ function mcp_text(text: string): string {
     .replaceAll("icaro.cmd", "the cmd tool");
 }
 
-// TOOLS
+type Reply = {
+  content: { type: "text"; text: string }[];
+  isError?: boolean;
+};
 
-// Calls run one at a time, in arrival order
-let call_queue: Promise<unknown> = Promise.resolve();
-
-// A tool's reply, with isError for an error
-function reply(text: string, isError = false) {
-  const content = [{ type: "text" as const, text: mcp_text(text) }];
-  return isError === true ? { content, isError } : { content };
+// A tool's reply
+function reply(text: string): Reply {
+  return { content: [{ type: "text", text: mcp_text(text) }] };
 }
 
-// Queues a tool body: calls run one at a time, in arrival order. A throw is
-// the tool's error.
-function queued(body: () => Promise<string> | string) {
-  const run = call_queue.then(async () => {
-    try {
-      return reply(await body());
-    } catch (err) {
-      return reply(
-        "error: " + (err instanceof Error ? err.message : String(err)),
-        true,
+// The local paths an error may name, and what they become: a child's errors
+// name folders (headless_init's "<folder> not found"), and errors carry no
+// local paths. Each is matched with either separator after it, and bare.
+const CHECKOUT = new URL("../../", import.meta.url);
+const HOME = Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
+
+function local_path(path: string, name: string): [string, string][] {
+  const bare = path.replace(/[\\/]+$/, "");
+  if (bare === "") return [];
+  const spellings = bare.includes("\\") ?
+    [bare, bare.replaceAll("\\", "/")] :
+    [bare];
+  return spellings.flatMap((p): [string, string][] => [
+    [p + "/", name + "/"],
+    [p + "\\", name + "\\"],
+    [p, name],
+  ]);
+}
+
+// Longest first, so a folder inside another becomes its own name
+const LOCAL_PATHS: [string, string][] = [
+  ...local_path(CHECKOUT.href, "."),
+  ...local_path(fileURLToPath(CHECKOUT), "."),
+  ...local_path(GD_DATA_DIR, "<data>"),
+  ...(HOME !== undefined ? local_path(HOME, "~") : []),
+].sort((a, b) => b[0].length - a[0].length);
+
+/** text without the local paths it names */
+export function agent_mcp_scrub(text: string): string {
+  for (const [path, name] of LOCAL_PATHS) text = text.replaceAll(path, name);
+  return text;
+}
+
+// A tool's error reply
+function reply_error(err: unknown): Reply {
+  const text = "error: " + (err instanceof Error ? err.message : String(err));
+  return {
+    content: [{ type: "text", text: mcp_text(agent_mcp_scrub(text)) }],
+    isError: true,
+  };
+}
+
+type Entry = {
+  id: string;
+  abort: AbortController; // ends a child still opening
+  opening: Promise<AgentMcpSession>; // settles once open has
+  queue: Promise<unknown>; // the session's last call; never rejects
+  busy: boolean; // a call is running in it
+  close_reply: Promise<Reply> | null; // close's, queued
+  closed: Promise<void> | null; // once ending: settles when its process has ended
+};
+
+/**
+ * The sessions of one connection, and their queues: each session's calls run
+ * one at a time, in arrival order, and sessions run independently. It lives
+ * outside the McpServer instance.
+ */
+export class AgentMcpSessions {
+  #open: AgentMcpOpener;
+  #max: number;
+  #entries = new Map<string, Entry>(); // open or opening
+  #closing = new Map<string, Entry>(); // until its process has ended
+  #closed = new Set<string>(); // ids closed, so that their calls say so
+  #next = 1;
+  #pending = new Set<Promise<Reply>>(); // calls not yet answered
+  #grace: number;
+
+  constructor(
+    open: AgentMcpOpener,
+    max = AGENT_MCP_MAX_SESSIONS,
+    grace = AGENT_MCP_CANCEL_GRACE,
+  ) {
+    this.#open = open;
+    this.#max = max;
+    this.#grace = grace;
+  }
+
+  // Counts a call until it is answered
+  #track(run: Promise<Reply>): Promise<Reply> {
+    this.#pending.add(run);
+    run.finally(() => this.#pending.delete(run));
+    return run;
+  }
+
+  // Runs body after the session's earlier calls, unless it has closed or the
+  // call was cancelled. A cancel while it runs asks the child to stop it
+  // (AgentMcpSession.cancel), and kills the child if it hasn't within #grace.
+  // A cancelled call's reply isn't sent: the SDK drops it.
+  #queue(
+    entry: Entry,
+    body: (s: AgentMcpSession) => Promise<string> | string,
+    signal?: AbortSignal,
+  ): Promise<Reply> {
+    const { id } = entry;
+    const closed = () => reply_error("session " + id + " is closed");
+    const cancelled = () => reply_error("cancelled");
+    const aborted = () => signal !== undefined && signal.aborted;
+    const run = entry.queue.then(async () => {
+      if (entry.closed !== null) return closed();
+      if (aborted()) return cancelled();
+      let s: AgentMcpSession;
+      try {
+        s = await entry.opening;
+      } catch (err) {
+        if (entry.closed !== null) return closed();
+        return reply_error(
+          "session " + id + " did not open: " +
+            (err instanceof Error ? err.message : String(err)),
+        );
+      }
+      if (aborted()) return cancelled();
+      entry.busy = true;
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      const on_cancel = () => {
+        s.cancel();
+        grace = setTimeout(() =>
+          s.kill(
+            "the call was cancelled and didn't stop within " + this.#grace +
+              " ms",
+          ), this.#grace);
+      };
+      signal?.addEventListener("abort", on_cancel, { once: true });
+      try {
+        return reply(await body(s));
+      } catch (err) {
+        if (entry.closed !== null) return closed();
+        if (s.ended === null) return reply_error(err);
+        return reply_error(
+          "session " + id + " has ended: " + s.ended.split("\n")[0] +
+            ". Close it and open a new one.",
+        );
+      } finally {
+        entry.busy = false;
+        signal?.removeEventListener("abort", on_cancel);
+        clearTimeout(grace);
+      }
+    });
+    entry.queue = run;
+    return this.#track(run);
+  }
+
+  // Why a call names a session that isn't open
+  #missing(id: string): Error {
+    if (this.#closed.has(id)) {
+      return new Error("session " + id + " is closed: open a new one");
+    }
+    return new Error(
+      "no session " + JSON.stringify(id) + " (open: " +
+        ([...this.#entries.keys()].join(", ") || "none") + ")",
+    );
+  }
+
+  // Ends a session: a queued close, once the calls before it have run, or
+  // close_all at once, when queued calls fail and a call in flight (or an
+  // open) ends with its process. Resolves once that has ended.
+  #end(entry: Entry): Promise<void> {
+    if (entry.closed === null) {
+      this.#entries.delete(entry.id);
+      this.#closing.set(entry.id, entry);
+      this.#closed.add(entry.id);
+      entry.abort.abort();
+      entry.closed = (async () => {
+        try {
+          const s = await entry.opening.catch(() => null);
+          if (s === null) return;
+          if (entry.busy === true) s.kill();
+          await s.close();
+        } catch {
+          // closed as far as it can be
+        } finally {
+          this.#closing.delete(entry.id);
+        }
+      })();
+    }
+    return entry.closed;
+  }
+
+  /**
+   * open: makes the id at once, so calls to it queue behind the open. A
+   * failed or cancelled open leaves no session.
+   */
+  open(args: z.infer<typeof OPEN_ARGS>, signal?: AbortSignal): Promise<Reply> {
+    if (this.#entries.size >= this.#max) {
+      return this.#track(Promise.resolve(reply_error(
+        "open: " + this.#max + " sessions are open (" +
+          [...this.#entries.keys()].join(", ") + "): close one first",
+      )));
+    }
+    const id = "s" + this.#next++;
+    const abort = new AbortController();
+    const content = open_content(args);
+    signal?.addEventListener("abort", () => abort.abort(), { once: true });
+    const opening = content.then((c) => this.#open(c, abort.signal));
+    const entry: Entry = {
+      id,
+      abort,
+      opening,
+      queue: opening.catch(() => {}),
+      busy: false,
+      close_reply: null,
+      closed: null,
+    };
+    this.#entries.set(id, entry);
+    opening.catch(() => {
+      if (this.#entries.get(id) === entry) this.#entries.delete(id);
+    });
+    return this.#track((async () => {
+      try {
+        await opening;
+        return reply(open_text(id, await content));
+      } catch (err) {
+        if (abort.signal.aborted === false) return reply_error(err);
+        return reply_error("session " + id + " was closed while it opened");
+      }
+    })());
+  }
+
+  /** A call to a session */
+  call(
+    id: string,
+    body: (s: AgentMcpSession) => Promise<string> | string,
+    signal?: AbortSignal,
+  ): Promise<Reply> {
+    const entry = this.#entries.get(id);
+    if (entry === undefined) {
+      return this.#track(Promise.resolve(reply_error(this.#missing(id))));
+    }
+    return this.#queue(entry, body, signal);
+  }
+
+  /**
+   * close: queued like any call, so it ends the session and its process after
+   * the calls sent before it, and resolves once the process has ended. Calls
+   * sent after it say the session is closed; closing it again waits for the
+   * first close.
+   */
+  close(id: string): Promise<Reply> {
+    const text = "session " + id + " is closed";
+    const entry = this.#entries.get(id);
+    if (entry !== undefined) {
+      this.#entries.delete(id);
+      this.#closing.set(id, entry);
+      this.#closed.add(id);
+      const run = entry.queue.then(() => this.#end(entry)).then(() =>
+        reply(text)
+      );
+      entry.queue = entry.close_reply = run;
+      return this.#track(run);
+    }
+    const closing = this.#closing.get(id);
+    if (closing !== undefined) {
+      return this.#track(
+        closing.close_reply ?? closing.closed!.then(() => reply(text)), // one of them is set while closing
       );
     }
-  });
-  call_queue = run.catch(() => {});
-  return run;
+    return this.#track(Promise.resolve(
+      this.#closed.has(id) ? reply(text) : reply_error(this.#missing(id)),
+    ));
+  }
+
+  /**
+   * Resolves once every call has been answered and its reply has had a turn
+   * to be written, including calls that arrived meanwhile
+   */
+  async drain(): Promise<void> {
+    do {
+      await Promise.all(this.#pending);
+      await new Promise((r) => setTimeout(r, 0));
+    } while (this.#pending.size > 0);
+  }
+
+  /**
+   * Ends every session at once, those still opening or closing too: calls
+   * still queued fail, and a call in flight ends with its process. Resolves
+   * once all the processes have ended.
+   */
+  close_all(): Promise<void> {
+    const entries = [...this.#entries.values(), ...this.#closing.values()];
+    return Promise.all(entries.map((e) => this.#end(e))).then(() => {});
+  }
 }
 
-// Runs a play op after loading the engine, through session_child_run (the
-// fair-play gate), with the footer
-function tool(op: SessionOp) {
-  return (args: unknown) =>
-    queued(async () => {
-      const e = await agent_mcp_engine();
-      const r = await session_child_run(e, op, args);
+// TOOLS
+
+// Runs a play op in the session's child, with the footer
+function tool(sessions: AgentMcpSessions, op: SessionOp) {
+  return ({ session, ...args }: { session: string }, ctx: ToolContext) =>
+    sessions.call(session, async (s) => {
+      const r = await s.request(op, args) as SessionResult;
       return r.text + "\ntic=" + r.tic +
         (r.hash !== "" ? " hash=" + r.hash : "");
-    });
+    }, ctx.mcpReq.signal);
 }
 
-// Resolves once every queued call has finished and its reply has had a turn
-// to be written
-export async function agent_mcp_drain(): Promise<void> {
-  let q;
-  do {
-    q = call_queue;
-    await q;
-    await new Promise((r) => setTimeout(r, 0));
-  } while (q !== call_queue);
-}
+// What a tool handler is given besides its arguments: the request's signal
+// aborts on notifications/cancelled
+type ToolContext = { mcpReq: { signal: AbortSignal } };
 
 const LOCAL = { destructiveHint: false, openWorldHint: false };
 
 /**
- * Builds the server with the tools. serveStdio calls it once per connection.
+ * Builds the server with the tools, over a connection's sessions. serveStdio
+ * calls it once per connection.
  */
-export function agent_mcp_server(): McpServer {
-  const names = agent_mcp_content_names(content);
-  const server = new McpServer(SERVER_INFO, {
-    instructions: instructions(names),
-  });
+export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
+  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+
+  server.registerTool(
+    "open",
+    {
+      description:
+        "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
+      inputSchema: OPEN_ARGS,
+      annotations: { ...LOCAL, idempotentHint: false },
+    },
+    (args: z.infer<typeof OPEN_ARGS>, ctx: ToolContext) =>
+      sessions.open(args, ctx.mcpReq.signal),
+  );
+
+  server.registerTool("close", {
+    description:
+      "Ends a session and its process, after the calls sent to it before.",
+    inputSchema: CLOSE_ARGS,
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  }, ({ session }: { session: string }) => sessions.close(session));
 
   server.registerTool("start", {
     description:
       "Starts a new single-player game and returns the first observation. A seed makes the run reproducible.",
-    inputSchema: START_ARGS.extend({ map: start_map(names.level) }),
+    inputSchema: START_ARGS,
     annotations: { ...LOCAL, idempotentHint: false },
-  }, tool("start"));
+  }, tool(sessions, "start"));
 
   server.registerTool(
     "step",
     {
       description:
-        "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation.",
+        "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. A cancel stops it at its next tic.",
       inputSchema: STEP_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool("step"),
+    tool(sessions, "step"),
   );
 
   server.registerTool(
     "goto",
     {
       description:
-        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout.",
+        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. A cancel stops it at its next tic.",
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool("goto"),
+    tool(sessions, "goto"),
   );
 
   server.registerTool(
@@ -345,18 +731,18 @@ export function agent_mcp_server(): McpServer {
       inputSchema: TURN_TO_ARGS,
       annotations: { ...LOCAL, idempotentHint: true },
     },
-    tool("turn_to"),
+    tool(sessions, "turn_to"),
   );
 
   server.registerTool(
     "attack",
     {
       description:
-        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout.",
+        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. A cancel stops it at its next tic.",
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool("attack"),
+    tool(sessions, "attack"),
   );
 
   server.registerTool(
@@ -367,19 +753,19 @@ export function agent_mcp_server(): McpServer {
       inputSchema: OBSERVE_ARGS,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    tool("observe"),
+    tool(sessions, "observe"),
   );
 
   server.registerTool(
     "cmd",
     {
       description:
-        `Runs Quake console text (e.g. "god", "give s 50", "map ${names.next}") and returns what it printed. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
+        `Runs Quake console text (e.g. "god", "give s 50", "map <name>") and returns what it printed. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
       inputSchema: CMD_ARGS,
       // quit and map end the game
       annotations: { ...LOCAL, destructiveHint: true },
     },
-    tool("cmd"),
+    tool(sessions, "cmd"),
   );
 
   server.registerTool(
@@ -390,7 +776,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: KEY_ARGS,
       annotations: LOCAL,
     },
-    tool("key"),
+    tool(sessions, "key"),
   );
 
   server.registerTool(
@@ -401,7 +787,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: MENU_ARGS,
       annotations: LOCAL,
     },
-    tool("menu"),
+    tool(sessions, "menu"),
   );
 
   server.registerTool(
@@ -412,9 +798,9 @@ export function agent_mcp_server(): McpServer {
       inputSchema: SCREENSHOT_ARGS,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    // No engine: screenshot has nothing to check or advance
-    () =>
-      queued(() => {
+    // No op: screenshot has nothing to check or advance in the child
+    ({ session }: { session: string }) =>
+      sessions.call(session, () => {
         throw new Error(SCREENSHOT_HEADLESS);
       }),
   );
@@ -422,57 +808,91 @@ export function agent_mcp_server(): McpServer {
   return server;
 }
 
+/** agent_mcp_serve's options */
+export type AgentMcpServeOptions = {
+  open?: AgentMcpOpener; // how a session starts (default: a child of its own)
+  max_sessions?: number; // open at once (default AGENT_MCP_MAX_SESSIONS)
+  cancel_grace?: number; // ms (default AGENT_MCP_CANCEL_GRACE)
+  onclose?: () => void; // after the connection has closed
+};
+
 /**
  * Serves MCP over a pair of streams (the process's stdin and stdout, or a
- * test's), one JSON-RPC message per line.
+ * test's), one JSON-RPC message per line. Closing the connection, or the
+ * handle, ends its sessions.
  */
 export function agent_mcp_serve(
   input: Readable,
   output: Writable,
-  onclose?: () => void,
-): StdioServerHandle {
-  return serveStdio(() => {
-    const server = agent_mcp_server();
-    if (onclose !== undefined) server.server.onclose = onclose;
+  options: AgentMcpServeOptions = {},
+): { close(): Promise<void>; sessions: AgentMcpSessions } {
+  const sessions = new AgentMcpSessions(
+    options.open ?? agent_mcp_open_child,
+    options.max_sessions,
+    options.cancel_grace,
+  );
+  const handle = serveStdio(() => {
+    const server = agent_mcp_server(sessions);
+    server.server.onclose = () => {
+      sessions.close_all().finally(() => options.onclose?.());
+    };
     return server;
   }, {
     transport: new StdioServerTransport(input, output),
     onerror: (err: Error) => console.error("agent_mcp: " + err.message),
   });
+  return {
+    sessions,
+    async close() {
+      await handle.close();
+      await sessions.close_all();
+    },
+  };
 }
 
 if (import.meta.main) {
-  // stdout carries only protocol messages: engine output goes to stderr
+  // stdout carries only protocol messages
   console.log = console.error;
   console.info = console.error;
   console.debug = console.error;
-  try {
-    agent_mcp_set_content(await agent_mcp_parse_args(Deno.args));
-  } catch (err) {
+  if (Deno.args.length > 0) {
     console.error(
-      "agent_mcp: " + (err instanceof Error ? err.message : String(err)),
+      "agent_mcp: takes no arguments: open chooses each session's content (base, game, gamedir)",
     );
-    console.error(AGENT_MCP_USAGE);
     Deno.exit(2);
   }
   await serve_process_stdio();
 }
 
-// The stdio entry point: serves until stdin ends
+// The stdio entry point: serves until stdin ends or a signal
 async function serve_process_stdio(): Promise<void> {
   const process = (await import("node:process")).default;
   const { PassThrough } = await import("node:stream");
+  let served: { sessions: AgentMcpSessions } | null = null;
+  let exiting = false;
+  const exit = () => {
+    if (exiting === true) return;
+    exiting = true;
+    (served?.sessions.close_all() ?? Promise.resolve()).finally(() => {
+      process.stdout.write("", () => Deno.exit(0));
+    });
+  };
+  // A second signal doesn't wait for the children: they see stdin end
+  const signalled = () => exiting === true ? Deno.exit(1) : exit();
+  Deno.addSignalListener("SIGINT", signalled);
+  if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", signalled);
+
   // At end of input the SDK closes the connection and drops replies still
   // owed, so input ends here only after the queued calls have answered
-  // (a client may pipe a script of calls and close stdin).
+  // (a client may pipe a script of calls and close stdin). exit runs from
+  // here too, as a client that never spoke leaves no connection to close.
   const input = new PassThrough();
   process.stdin.pipe(input, { end: false });
   process.stdin.on("end", () => {
-    agent_mcp_drain().then(() => input.end());
+    served?.sessions.drain().then(() => {
+      input.end();
+      exit();
+    });
   });
-  // clock.ts's MessageChannel keeps the event loop alive: exit once the
-  // connection is closed and stdout has flushed
-  agent_mcp_serve(input, process.stdout, () => {
-    process.stdout.write("", () => Deno.exit(0));
-  });
+  served = agent_mcp_serve(input, process.stdout, { onclose: exit });
 }

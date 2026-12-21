@@ -12,7 +12,7 @@ import {
 } from "../dev/dev_mcp.ts";
 import { dev_root } from "../../apps/headless/mcp/sessions.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
-import { mcp_session } from "../../tests/support/agent_mcp_client.ts";
+import { mcp_client } from "../../tests/support/agent_mcp_client.ts";
 import { assert, assertJson } from "../../tests/support/assert.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -349,17 +349,19 @@ Deno.test("dev-mcp: dev refuses what its description doesn't list", async () => 
 Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
   // A new play tool goes in this list; one that writes engine state (as eval
   // or the dev modules do) belongs in dev_mcp.ts instead
-  const agent = await mcp_session();
+  const agent = await mcp_client();
   try {
     assertJson(
       names(await agent.request("tools/list", {})),
       [
         "attack",
+        "close",
         "cmd",
         "goto",
         "key",
         "menu",
         "observe",
+        "open",
         "screenshot",
         "start",
         "step",

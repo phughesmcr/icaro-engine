@@ -10,8 +10,8 @@ import { svQcvm } from "../../../src/vm/progs.ts";
 import { agentHashState } from "./state_hash.ts";
 import { agentServerEdicts, agentServerUseTrace } from "./server_truth.ts";
 
-// Under Deno a Worker's console.log is the process's stdout, which carries the
-// MCP server's replies (agent_mcp.ts). A page keeps its console.
+// Under Deno a Worker's console.log is the process's stdout, which carries a
+// session child's replies (mcp/session_child.ts). A page keeps its console.
 if ("Deno" in globalThis) {
   console.log = console.error;
   console.info = console.error;

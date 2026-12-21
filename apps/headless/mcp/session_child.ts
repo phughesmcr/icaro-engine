@@ -23,9 +23,16 @@
 // reply the child exits. It also exits when its stdin ends. Only replies go to
 // stdout; everything the engine prints goes to stderr.
 //
+// {"op": "cancel", "args": [id]} has no reply: it stops request id, if it is
+// still running, at its next tic (step, goto, attack), and the request then
+// fails with "cancelled". start, cmd and the other ops don't stop: the
+// parent kills a child that doesn't answer soon after (agent_mcp.ts).
+//
 // The arguments are the MCP tools' (agent_mcp.ts checks them against its
-// schemas). agent_mcp.ts also runs these ops in its own process, through
-// session_child_open and session_child_run, until it runs a child per session.
+// schemas and starts a child per session, through sessions.ts play_open, with
+// PLAY_BACKENDS's flags). session_child_open and session_child_run also run
+// the ops in a test's own process (tests/support/agent_mcp_client.ts
+// local_open).
 //
 // Determinism: start with a seed seeds the server's gameplay randomness
 // (sysSetRandomSeed, and the server Worker's own generator) and replaces the
@@ -338,11 +345,11 @@ async function serve(): Promise<void> {
     }
   };
 
-  let e: SessionEngine | null = null;
-  const lines = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
-    .pipeThrough(new TextLineStream());
-  for await (const line of lines) {
-    if (line === "") continue;
+  // Requests run one at a time, in order, but stdin is read meanwhile: a
+  // cancel stops the request running at its next tic, so it isn't queued
+  let e = null as SessionEngine | null; // set by run, read by the reader
+  let running: unknown = null; // the id of the request running, or null
+  const run = async (line: string) => {
     let id: unknown = null;
     try {
       const request = JSON.parse(line) as {
@@ -354,23 +361,56 @@ async function serve(): Promise<void> {
       const { op, args = [] } = request;
       if (op === "close") {
         reply(id, { ok: true, result: null });
-        break;
+        Deno.exit(0);
       }
       if (op === "open") {
         const content = await session_content(args[0]);
         e = await session_child_open({ content });
         reply(id, { ok: true, result: { protocol: SESSION_PROTOCOL } });
-        continue;
+        return;
       }
       if (e === null) throw new Error(op + ": open the session first");
-      reply(id, { ok: true, result: await session_child_run(e, op, args[0]) });
+      e.agent.agentCancel(false);
+      running = id;
+      try {
+        reply(id, {
+          ok: true,
+          result: await session_child_run(e, op, args[0]),
+        });
+      } finally {
+        running = null;
+        e.agent.agentCancel(false);
+      }
     } catch (err) {
       reply(id, {
         ok: false,
         error: err instanceof Error ? err.message : String(err),
       });
     }
+  };
+  let queue = Promise.resolve();
+  const lines = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
+    .pipeThrough(new TextLineStream());
+  for await (const line of lines) {
+    if (line === "") continue;
+    // {"op": "cancel", "args": [id]}: no reply; a request no longer running
+    // (it answered before the cancel came) is left alone
+    let request: { op?: unknown; args?: unknown[] } | null = null;
+    try {
+      request = JSON.parse(line);
+    } catch {
+      // run replies with the error
+    }
+    if (request !== null && request.op === "cancel") {
+      const target = request.args?.[0];
+      if (e !== null && running !== null && target === running) {
+        e.agent.agentCancel();
+      }
+      continue;
+    }
+    queue = queue.then(() => run(line));
   }
+  await queue;
   // clock.ts's MessageChannel would keep the event loop alive
   Deno.exit(0);
 }

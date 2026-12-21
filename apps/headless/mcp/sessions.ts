@@ -1,8 +1,9 @@
 /**
- * A developer-tool session: the engine in a child process of its own, driven by
- * one JSON object per line on the child's pipes. The only thing that listens
- * on the network is the browser backend's Vite server, on 127.0.0.1. Web-only:
- * no C counterpart.
+ * A session: the engine in a child process of its own, driven by one JSON
+ * object per line on the child's pipes. The developer tools' sessions start a
+ * DEV_BACKENDS child, apps/headless/agent_mcp.ts's a PLAY_BACKENDS child
+ * (mcp/session_child.ts). The only thing that listens on the network is the
+ * browser dev backend's Vite server, on 127.0.0.1. Web-only: no C counterpart.
  *
  * The protocol, which every backend's child speaks:
  *
@@ -16,7 +17,7 @@
  * The child also exits when its stdin ends. Only replies go to its stdout.
  *
  * This module imports nothing from src/ or apps/: a backend is a command to
- * spawn (DEV_BACKENDS).
+ * spawn (DEV_BACKENDS, PLAY_BACKENDS).
  */
 
 import { isAbsolute, join, resolve, sep } from "node:path";
@@ -63,23 +64,28 @@ export type DevOpenOptions = {
 
 const REPO_ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
+// A play call may walk 8640 tics (GOTO_MAX_TICS), about 13 s here and far
+// longer on a slow machine
+const PLAY_TIMEOUT = 600_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
 
-type Backend = (
-  dir: string,
-  root: URL,
-) => { command: string; args: string[] };
+/** A child to start: a command and its arguments */
+export type Spawn = { command: string; args: string[] };
+type Backend = (dir: string, root: URL) => Spawn;
 
 /**
  * How each backend's child is started. dir is a temporary folder of the
- * session's own, removed on close.
+ * session's own, removed on close. Each command is deno by name, as the
+ * servers' --allow-run=deno grants it: a version manager's shim on PATH is
+ * then what both name, where Deno.execPath() is the binary behind it, which
+ * the grant doesn't cover.
  */
 const DEV_BACKENDS: Record<string, Backend> = {
   // No --allow-net: nothing in it can listen or connect. It writes only in dir.
   headless: (dir, root) => ({
-    command: Deno.execPath(),
+    command: "deno",
     args: [
       "run",
       "--no-prompt",
@@ -93,7 +99,7 @@ const DEV_BACKENDS: Record<string, Backend> = {
   }),
   // Deno: startServer spawns process.execPath as `run -A` for Vite.
   browser: (dir, root) => ({
-    command: Deno.execPath(),
+    command: "deno",
     args: [
       "run",
       "-A",
@@ -102,6 +108,34 @@ const DEV_BACKENDS: Record<string, Backend> = {
     ],
   }),
 };
+
+/**
+ * How each play backend's child is started: read and env, no network and no
+ * write. The flags are fixed here and take no client string; the content goes
+ * in the child's open request, which the child checks. A child also ends when
+ * its stdin does, so it can't outlive the server that started it.
+ */
+const PLAY_BACKENDS: Record<string, (root: URL) => Spawn> = {
+  headless: (root) => ({
+    command: "deno",
+    args: [
+      "run",
+      "--no-prompt",
+      "--allow-read",
+      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+      "--config=" + fileURLToPath(new URL("deno.json", root)),
+      fileURLToPath(new URL("apps/headless/mcp/session_child.ts", root)),
+    ],
+  }),
+};
+
+/** How a play session starts this backend's child. */
+export function play_backend(name: string, root = REPO_ROOT): Spawn {
+  if (Object.hasOwn(PLAY_BACKENDS, name) === false) {
+    throw new Error("open: no play backend " + JSON.stringify(name));
+  }
+  return PLAY_BACKENDS[name](root);
+}
 
 /** The starter for this backend, or an error naming the ones there are. */
 function require_backend(name: string): Backend {
@@ -207,7 +241,7 @@ type Waiting = {
 export class DevSession {
   #child: Deno.ChildProcess;
   #stdin: WritableStreamDefaultWriter<Uint8Array>;
-  #dir: string;
+  #dir: string | null; // a dev session's folder; a play session has none
   #timeout: number;
   #next_id = 1;
   #waiting = new Map<number, Waiting>();
@@ -216,8 +250,9 @@ export class DevSession {
   #ended: string | null = null; // why no more requests can run
   #done: Promise<void>; // the child exited and its pipes are drained
   #closing: Promise<void> | null = null;
+  #inflight: number | null = null; // the request sent and not yet answered
 
-  constructor(child: Deno.ChildProcess, dir: string, timeout: number) {
+  constructor(child: Deno.ChildProcess, dir: string | null, timeout: number) {
     this.#child = child;
     this.#dir = dir;
     this.#timeout = timeout;
@@ -267,6 +302,34 @@ export class DevSession {
     this.#waiting.clear();
   }
 
+  /**
+   * Why no more requests can run: the child ended or a request timed out, or
+   * null while it runs. The first line names no local path; the lines after
+   * it are the child's last stderr.
+   */
+  get ended(): string | null {
+    return this.#ended;
+  }
+
+  /**
+   * Ends the child now, as a crash would. The waiting requests then fail
+   * with why it ended: why, if given, else the child's exit.
+   */
+  kill(why?: string): void {
+    if (why !== undefined) this.#end(why);
+    this.#signal("SIGKILL");
+  }
+
+  /**
+   * Asks the child to stop the request it is running, outside the queue. A
+   * play child stops step, goto and attack at their next tic, and the request
+   * fails; one that has already answered is left alone.
+   */
+  cancel(): void {
+    if (this.#inflight === null || this.#ended !== null) return;
+    this.#send({ id: 0, op: "cancel", args: [this.#inflight] }).catch(() => {});
+  }
+
   // SIGTERM first: the browser child has a server of its own to stop
   #kill() {
     this.#signal("SIGTERM");
@@ -304,9 +367,11 @@ export class DevSession {
       }, this.#timeout);
       try {
         // a write to a child that died fails; reply then says why it died
+        this.#inflight = id;
         await this.#send({ id, op, args }).catch(() => {});
         return await reply;
       } finally {
+        this.#inflight = null;
         clearTimeout(timer);
       }
     });
@@ -431,7 +496,9 @@ export class DevSession {
         await this.#done;
       } finally {
         clearTimeout(timer);
-        await Deno.remove(this.#dir, { recursive: true });
+        if (this.#dir !== null) {
+          await Deno.remove(this.#dir, { recursive: true });
+        }
       }
     })();
     return this.#closing;
@@ -450,15 +517,7 @@ export async function dev_open(
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-" });
   let session: DevSession;
   try {
-    const { command, args } = backend(dir, root);
-    const child = new Deno.Command(command, {
-      args,
-      cwd: fileURLToPath(root),
-      stdin: "piped",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    session = new DevSession(child, dir, timeout);
+    session = spawn(backend(dir, root), root, dir, timeout);
   } catch (err) {
     await Deno.remove(dir, { recursive: true });
     throw err;
@@ -471,4 +530,74 @@ export async function dev_open(
     throw err;
   }
   return session;
+}
+
+/**
+ * Starts a play session: a PLAY_BACKENDS child, then open with the content,
+ * and resolves with the session and open's result, for the caller to check.
+ */
+export function play_open(
+  content: unknown,
+  options: { backend?: string; timeout?: number; signal?: AbortSignal } = {},
+): Promise<{ session: DevSession; opened: unknown }> {
+  const { backend = "headless", ...rest } = options;
+  return play_spawn(play_backend(backend), content, rest);
+}
+
+/**
+ * play_open on a command of the caller's (a test's stand-in child). An abort
+ * kills the child, and open then fails.
+ */
+export async function play_spawn(
+  command: Spawn,
+  content: unknown,
+  options: { timeout?: number; signal?: AbortSignal } = {},
+): Promise<{ session: DevSession; opened: unknown }> {
+  const { timeout = PLAY_TIMEOUT, signal } = options;
+  signal?.throwIfAborted();
+  const session = spawn(command, REPO_ROOT, null, timeout);
+  const kill = () => session.kill();
+  signal?.addEventListener("abort", kill);
+  try {
+    return { session, opened: await session.request("open", content) };
+  } catch (err) {
+    // A child that died: the first line, without its stderr's stack traces
+    const ended = session.ended;
+    await session.close();
+    throw ended !== null ? new Error(ended.split("\n")[0]) : err;
+  } finally {
+    signal?.removeEventListener("abort", kill);
+  }
+}
+
+// Starts a backend's child, run from root
+function spawn(
+  { command, args }: Spawn,
+  root: URL,
+  dir: string | null,
+  timeout: number,
+): DevSession {
+  let child: Deno.ChildProcess;
+  try {
+    child = new Deno.Command(command, {
+      args,
+      cwd: fileURLToPath(root),
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+  } catch (err) {
+    if (
+      err instanceof Deno.errors.PermissionDenied ||
+      err instanceof Deno.errors.NotCapable
+    ) {
+      throw new Error(
+        "open: this server may not start " + command +
+          ": it needs --allow-run=" + command + ", and " + command +
+          " on PATH",
+      );
+    }
+    throw err;
+  }
+  return new DevSession(child, dir, timeout);
 }
