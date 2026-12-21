@@ -48,7 +48,7 @@ Deno.test("dev view: the player is put at an exact view", async () => {
       "a freeze before a map",
     );
     await s.map(GD_BASE_MAPS.hub);
-    await s.step(8);
+    await s.step({ tics: 8 });
     for (
       const [arg, error] of [
         [{}, /view set wants/],
@@ -79,7 +79,7 @@ Deno.test("dev view: the player is put at an exact view", async () => {
     assertJson(at.eye[2] - at.origin[2], 22, "the eye above the origin");
 
     // noclip with no velocity: it stays
-    await s.step(72);
+    await s.step({ tics: 72 });
     assertJson((await view(s, "set", { fov: 100 })).origin, at.origin, "stays");
     assertJson(
       await view(s, "draw"),
@@ -98,7 +98,7 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
   try {
     await a.map(GD_BASE_MAPS.hub);
     await b.map(GD_BASE_MAPS.hub);
-    await b.step(30); // as a slower load would leave it
+    await b.step({ tics: 30 }); // as a slower load would leave it
     const before = await state(a);
 
     await assertRejects(
@@ -126,7 +126,7 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
     await view(a, "draw");
     assertJson(await state(a), frozen, "a frozen draw puts everything back");
 
-    await a.step(8);
+    await a.step({ tics: 8 });
     assert((await state(a)).time > one.time, "the game still runs");
 
     await view(a, "thaw");

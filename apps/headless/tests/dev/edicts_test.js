@@ -48,7 +48,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     );
 
     await s.map(GD_BASE_MAPS.next);
-    await s.step(8);
+    await s.step({ tics: 8 });
 
     // finding: by classname, by field, by value
     const all = await find();
@@ -138,7 +138,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     const at = player.fields.origin.value;
     const up = [at[0], at[1], Math.round(at[2]) + 40];
     await set(1, { movetype: 8, velocity: "0 0 0", origin: up });
-    await s.step(2);
+    await s.step({ tics: 2 });
     assertJson(
       (await get(1)).client.msg_origins[0],
       up,
@@ -226,7 +226,7 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
   const { find, get, set } = edicts(s);
   try {
     await s.map(GD_MAPS.level);
-    await s.step(36); // items drop to the floor
+    await s.step({ tics: 36 }); // items drop to the floor
 
     const [item] = (await find({ classname: "item_health", limit: 1 })).edicts;
     const before = await get(item.num, BOX);

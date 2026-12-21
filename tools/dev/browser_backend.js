@@ -24,6 +24,7 @@ import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng } from "./diff.js";
 import { Dev_SessionOps } from "./session_ops.js";
+import { SESSION_PROTOCOL } from "../../apps/headless/mcp/sessions.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SHOT_DIR = join(ROOT, "tools", "dev", "out");
@@ -444,20 +445,34 @@ async function map(name) {
   }
 }
 
-async function dev([module, fn, ...rest]) {
-  const json = await page.evaluate(
+// A dev or eval call's result, as the page made its JSON
+async function dev({ module, fn, args = [] }) {
+  if (Array.isArray(args) === false) throw new Error("dev: args is a list");
+  return await page.evaluate(
     ({ module, fn, rest }) => globalThis.__icaroDev.dev(module, fn, rest),
-    { module, fn, rest },
+    { module, fn, rest: args },
   );
-  return JSON.parse(json);
 }
 
-async function evaluate(op, [source, ...rest]) {
-  const json = await page.evaluate(
+async function evaluate(op, a) {
+  return await page.evaluate(
     ({ op, source, rest }) => globalThis.__icaroDev[op](source, rest),
-    { op, source, rest: rest.slice(0, 1) },
+    { op, source: a.source, rest: "arg" in a ? [a.arg] : [] },
   );
-  return JSON.parse(json);
+}
+
+// step's action, from its arguments (session_child.ts session_step_action)
+const ACTION = ["buttons", "yaw", "pitch", "face", "impulse", "hold"];
+
+async function step(a) {
+  const action = {};
+  for (const name of ACTION) if (a[name] !== undefined) action[name] = a[name];
+  const { format, ents, map } = a;
+  const obs = await page.evaluate(
+    ({ action, tics, opts }) => globalThis.__icaroDev.step(action, tics, opts),
+    { action, tics: a.tics ?? 1, opts: { format, ents, map } },
+  );
+  return format === "json" ? JSON.stringify(obs) : obs;
 }
 
 // Draws the screen as it stands now, without a tic, through view.ts so that a
@@ -513,49 +528,71 @@ async function stats(file) {
   return { width, height, luminance: sum / (width * height) };
 }
 
+// a write since the last map: the results' hash is then no replay's
+let written = false;
+
+// The ops, each with one object, and the text each answers
+async function op_text(op, a) {
+  switch (op) {
+    case "map":
+      await map(a.name);
+      written = false;
+      return "ok";
+    case "cmd":
+      return await page.evaluate(
+        (text) => globalThis.__icaroDev.cmd(text),
+        a.text,
+      );
+    case "step":
+      return await step(a);
+    case "dev":
+      written = true;
+      return await dev(a);
+    case "eval":
+    case "serverEval":
+      written = true;
+      return await evaluate(op, a);
+    case "shot":
+      return await shot(a.file);
+    case "log": {
+      await flush();
+      const since = a.since ?? 0;
+      if (Number.isInteger(since) === false || since < 0) {
+        throw new Error("log: since is a whole number from 0");
+      }
+      return JSON.stringify({ next: log.length, entries: log.slice(since) });
+    }
+    default:
+      throw new Error("unknown op " + JSON.stringify(op));
+  }
+}
+
+// An op's result (sessions.ts DevResult), with the page's tics and hash
 async function run(op, args, dir) {
-  if (op === "open") return await open(args[0] ?? {}, dir);
+  if (op === "open") {
+    await open(args[0] ?? {}, dir);
+    return { protocol: SESSION_PROTOCOL, profile: "dev", next: log.length };
+  }
   if (page === null) throw new Error(op + ": open the session first");
+  const a = args[0] ?? {};
+  if (typeof a !== "object" || a === null || Array.isArray(a)) {
+    throw new Error(op + ": the arguments are one object");
+  }
   // reads the file, so it outlives a reloaded page
-  if (op === "stats") return await stats(args[0]);
+  if (op === "stats") {
+    return { text: JSON.stringify(await stats(a.file)), tic: 0, hash: "" };
+  }
   const alive = await page.evaluate(() => {
     globalThis.__icaroDev?.hook();
+    globalThis.__icaroDev?.cancel(false);
     return globalThis.__icaroDev !== undefined;
   });
   if (alive === false) {
     throw new Error(op + ": the page has reloaded; open a new session");
   }
-
-  switch (op) {
-    case "map":
-      return await map(args[0]);
-    case "cmd":
-      return await page.evaluate(
-        (text) => globalThis.__icaroDev.cmd(text),
-        args[0],
-      );
-    case "step":
-      return await page.evaluate(
-        ({ action, tics, opts }) =>
-          globalThis.__icaroDev.step(action, tics, opts),
-        { action: args[1] ?? {}, tics: args[0], opts: args[2] ?? {} },
-      );
-    case "dev":
-      return await dev(args);
-    case "eval":
-    case "serverEval":
-      return await evaluate(op, args);
-    case "shot":
-      return await shot(args[0]);
-    case "mark":
-      await flush();
-      return log.length;
-    case "log":
-      await flush();
-      return log.slice(args[0] ?? 0);
-    default:
-      throw new Error("unknown op " + JSON.stringify(op));
-  }
+  const text = await op_text(op, a);
+  const stamp = await page.evaluate(() => globalThis.__icaroDev.stamp());
+  return { text, ...stamp, ...(written === true ? { written } : {}) };
 }
 
 // THE PROTOCOL
@@ -633,21 +670,32 @@ function main() {
   process.on("SIGINT", () => shutdown());
 
   let queue = Promise.resolve();
+  let running = null; // the id of the request running
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line === "") return;
-    const { id, op, args } = JSON.parse(line);
+    const { id, op, args = [] } = JSON.parse(line);
     // not queued: a request that hangs must not keep this process alive
     if (op === "close") {
       void shutdown(id);
       return;
     }
+    // not queued either, and no reply: stops a running step at its next tic
+    if (op === "cancel") {
+      if (page !== null && running !== null && args[0] === running) {
+        page.evaluate(() => globalThis.__icaroDev?.cancel()).catch(() => {});
+      }
+      return;
+    }
     queue = queue.then(async () => {
+      running = id;
       try {
         const result = await run(op, args, dir);
         await reply(id, { ok: true, result: result ?? null });
       } catch (err) {
         await reply(id, { ok: false, error: message(err) });
+      } finally {
+        running = null;
       }
     });
   });

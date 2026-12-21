@@ -111,10 +111,26 @@ export async function Dev_SessionOps(src, repo, line) {
       said = [];
       try {
         await agent.agentCommand(text);
-        return said.join("\n");
+        // as the headless child's cmd answers (session_child.ts)
+        return said.length > 0 ? said.join("\n") : "(no output)";
       } finally {
         said = null;
       }
+    },
+    /**
+     * A result's tics and state hash (sessions.ts DevResult): the tics since
+     * the page attached, and "" with no server Worker to hash, as in an
+     * older checkout (ref)
+     */
+    async stamp() {
+      return {
+        tic: agent.agentTics?.() ?? 0,
+        hash: (await agent.agentStateHashNow?.()) ?? "",
+      };
+    },
+    /** Stops a running step at its next tic; false clears the request */
+    cancel(on) {
+      agent.agentCancel?.(on);
     },
     /** The observation text, or with format "json" its object */
     async step(action, tics, opts) {

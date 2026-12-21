@@ -170,7 +170,7 @@ export async function dev_tour(
     // a full turn in four steps, so more than the spawn's view is drawn
     for (let i = 0; i < 4; i++) {
       const n = Math.floor(tics * (i + 1) / 4) - Math.floor(tics * i / 4);
-      await s.step(n, { yaw: 90 });
+      await s.step({ tics: n, yaw: 90 });
       if (backend === "browser") await s.shot(shot);
     }
   };
@@ -184,7 +184,7 @@ export async function dev_tour(
   ) => {
     await s.map(from);
     await s.cmd("changelevel " + to);
-    await s.step(tics);
+    await s.step({ tics });
     const on = await s.serverEval(async (load) =>
       (await load("src/server/state.ts")).sv.name
     );

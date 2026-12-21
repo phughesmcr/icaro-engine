@@ -75,9 +75,10 @@ import {
   agent_mcp_parse_args,
   type AgentMcpContent,
 } from "./content.ts";
+import { SESSION_PROTOCOL } from "./sessions.ts";
 
-/** open's result; a parent refuses a child that answers another */
-export const SESSION_PROTOCOL = 1;
+// open's result names it; a parent refuses a child that answers another
+export { SESSION_PROTOCOL };
 
 /** The rules a child plays by: play's, or benchmark's stricter ones */
 export type SessionProfile = "play" | "benchmark";
@@ -125,6 +126,9 @@ export type SessionResult = {
   tic: number;
   hash: string;
   record?: SessionRecord[];
+  // a dev session's, once a write (dev_write, eval) has changed the game
+  // since its start: the hash is then no replay's
+  written?: boolean;
 };
 
 /** A record entry as the MCP server's footer shows it, one line each */
@@ -142,6 +146,11 @@ export type SessionOpenOptions = {
   // The server Worker's entry; the dev child passes its own
   serverWorkerEntry?: URL;
   profile?: SessionProfile; // default play
+  // The dev child's own: headlessInit's content options in place of the
+  // content's (its icaro base is a pak built from this checkout), and host
+  // frames to run before lockstep, in which quake.rc's and +args' commands run
+  headless?: ReturnType<typeof agent_mcp_headless_options>;
+  frames?: number;
 };
 
 // Virtual clock origin, seconds (any constant works; it only has to be the
@@ -166,7 +175,7 @@ export async function session_child_open(
   );
   const { joinMenuPorts } = await import("../../../src/ui/menu/join.ts");
   await headless.headlessInit(contentGame, {
-    ...agent_mcp_headless_options(options.content),
+    ...(options.headless ?? agent_mcp_headless_options(options.content)),
     menuPorts: joinMenuPorts,
     serverWorker: true,
     serverWorkerEntry: options.serverWorkerEntry ??
@@ -190,6 +199,10 @@ export async function session_child_open(
     profile: options.profile ?? "play",
   };
   e.agent.agentServerLink(headless.headlessServerWorker());
+  for (let i = 0; i < (options.frames ?? 0); i++) {
+    headless.headlessFrame();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
   e.agent.agentAttach("lockstep");
   if (e.profile === "benchmark") benchmark_commands(e);
   return e;
@@ -206,7 +219,8 @@ const facts = (e: SessionEngine, args: { truth?: boolean }) => ({
   truth: args.truth === true,
   seen: e.profile === "benchmark",
 });
-const view = (e: SessionEngine, args: View) => ({
+/** An observation's options from an op's arguments (the dev child's step too) */
+export const session_view = (e: SessionEngine, args: View) => ({
   ents: args.ents ?? 10,
   map: args.map ?? 0,
   ...facts(e, args),
@@ -251,7 +265,8 @@ async function start(
   );
 }
 
-function step(e: SessionEngine, args: AgentAction & View & { tics?: number }) {
+/** step's action from its arguments (the dev child's step too) */
+export function session_step_action(args: AgentAction): AgentAction {
   const action: AgentAction = {};
   if (args.buttons !== undefined) action.buttons = args.buttons;
   if (args.yaw !== undefined) action.yaw = args.yaw;
@@ -259,7 +274,15 @@ function step(e: SessionEngine, args: AgentAction & View & { tics?: number }) {
   if (args.face !== undefined) action.face = args.face;
   if (args.impulse !== undefined) action.impulse = args.impulse;
   if (args.hold !== undefined) action.hold = args.hold;
-  return e.agent.agentStep(action, args.tics ?? 1, view(e, args));
+  return action;
+}
+
+function step(e: SessionEngine, args: AgentAction & View & { tics?: number }) {
+  return e.agent.agentStep(
+    session_step_action(args),
+    args.tics ?? 1,
+    session_view(e, args),
+  );
 }
 
 function goto(
@@ -283,7 +306,7 @@ function goto(
     max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
     stop_on_damage: args.stop_on_damage !== false,
     stop_on_enemy: args.stop_on_enemy !== false,
-    ...view(e, args),
+    ...session_view(e, args),
   });
 }
 
@@ -296,7 +319,7 @@ function turn_to(e: SessionEngine, args: View & { id?: number; yaw?: number }) {
   ) {
     throw new Error("turn_to takes id or yaw (one of them)");
   }
-  return e.agent.agentTurnTo(target, view(e, args));
+  return e.agent.agentTurnTo(target, session_view(e, args));
 }
 
 function attack(
@@ -306,12 +329,12 @@ function attack(
   return e.agent.agentAttack(args.id, {
     max_tics: args.max_tics ?? ATTACK_DEFAULT_TICS,
     stop_on_enemy: args.stop_on_enemy !== false,
-    ...view(e, args),
+    ...session_view(e, args),
   });
 }
 
 function observe(e: SessionEngine, args: View) {
-  return e.agent.agentObserve(view(e, args));
+  return e.agent.agentObserve(session_view(e, args));
 }
 
 async function cmd(e: SessionEngine, args: { text: string }) {

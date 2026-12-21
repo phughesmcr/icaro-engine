@@ -8,13 +8,18 @@
  * The protocol, which every backend's child speaks:
  *
  *   parent: {"id": 1, "op": "open", "args": [options]}
- *   child:  {"id": 1, "ok": true, "result": null}
- *           {"id": 2, "ok": false, "error": "message"}
+ *   child:  {"id": 1, "ok": true, "result": {"protocol": 1, ...}}
+ *   parent: {"id": 2, "op": "step", "args": [{"tics": 10}]}
+ *   child:  {"id": 2, "ok": true, "result": {"text": "...", "tic": 10, "hash": "..."}}
+ *           {"id": 3, "ok": false, "error": "message"}
  *
- * open comes first, once. Then the ops are the session's methods (map, cmd,
- * step, dev, eval, serverEval, mark, log, and in a browser shot and stats), and close,
- * after whose reply the child exits.
- * The child also exits when its stdin ends. Only replies go to its stdout.
+ * open comes first, once, and answers SESSION_PROTOCOL. Then each op takes
+ * one object and answers a DevResult. A dev child's ops are the play child's
+ * (session_child.ts SESSION_OPS) and the session's methods here (map, dev,
+ * eval, serverEval, log, and in a browser shot and stats); a browser child
+ * runs the ones the page can. close comes last, after whose reply the child
+ * exits. The child also exits when its stdin ends. Only replies go to its
+ * stdout.
  *
  * This module imports nothing from src/ or apps/: a backend is a command to
  * spawn (DEV_BACKENDS, PLAY_BACKENDS).
@@ -39,12 +44,38 @@ export type DevReply =
  */
 export type DevLogEntry = { seq: number; kind: string; text: string };
 
-/** step's observation options, as agentStep takes them */
-export type DevStepOpts = {
+/** The log op's result: the entries from since on, and the cursor after them */
+export type DevLog = { next: number; entries: DevLogEntry[] };
+
+/**
+ * An op's result, from every child: its text (JSON for a value), the tics
+ * since the game's start, the state hash ("" with no server to hash), and
+ * whether a write has changed the game since its start
+ * (session_child.ts SessionResult)
+ */
+export type DevResult = {
+  text: string;
+  tic: number;
+  hash: string;
+  written?: boolean;
+};
+
+/** step's arguments: the play step tool's (session_child.ts), and format */
+export type DevStep = {
+  tics?: number; // default 1
+  buttons?: string | string[];
+  yaw?: number;
+  pitch?: number;
+  face?: number;
+  impulse?: number;
+  hold?: boolean;
   format?: "text" | "json"; // "text" (default) or "json", an object
   ents?: number; // entities listed (default 10)
   map?: number; // an ASCII map this many cells across (default 0, none)
 };
+
+/** What every child's open answers: a parent refuses another protocol */
+export const SESSION_PROTOCOL = 1;
 
 /** open's options. A backend refuses one it doesn't know. */
 export type DevOpenOptions = {
@@ -399,49 +430,37 @@ export class DevSession {
     return run;
   }
 
-  /** Starts a new game on a map and resolves once the client has signed on */
-  async map(name: string): Promise<void> {
-    await this.request("map", name);
+  // An op's result (every child answers one)
+  async #run(op: string, args: Record<string, unknown>): Promise<DevResult> {
+    return await this.request(op, args) as DevResult;
   }
 
-  /** Runs console text and resolves with the console lines it printed */
-  cmd(text: string): Promise<string> {
-    return this.request("cmd", text) as Promise<string>;
+  /** Starts a new game on a map and resolves once the client has signed on */
+  async map(name: string): Promise<void> {
+    await this.#run("map", { name });
+  }
+
+  /** Runs console text and resolves with what it printed, or "(no output)" */
+  async cmd(text: string): Promise<string> {
+    return (await this.#run("cmd", { text })).text;
   }
 
   /**
    * Runs lockstep tics (1/72 s each) with agentStep's action held, and
    * resolves with the observation: its text, or with format "json" its object
    */
-  step(
-    tics?: number,
-    action?: Record<string, unknown>,
-    opts?: DevStepOpts & { format?: "text" },
-  ): Promise<string>;
-  step(
-    tics: number | undefined,
-    action: Record<string, unknown> | undefined,
-    opts: DevStepOpts & { format: "json" },
-  ): Promise<Record<string, unknown>>;
-  step(
-    tics?: number,
-    action?: Record<string, unknown>,
-    opts?: DevStepOpts,
-  ): Promise<string | Record<string, unknown>>;
-  step(
-    tics = 1,
-    action: Record<string, unknown> = {},
-    opts: DevStepOpts = {},
-  ): Promise<string | Record<string, unknown>> {
-    return this.request("step", tics, action, opts) as Promise<
-      string | Record<string, unknown>
-    >;
+  step(args?: DevStep & { format?: "text" }): Promise<string>;
+  step(args: DevStep & { format: "json" }): Promise<Record<string, unknown>>;
+  step(args?: DevStep): Promise<string | Record<string, unknown>>;
+  async step(args: DevStep = {}): Promise<string | Record<string, unknown>> {
+    const { text } = await this.#run("step", args);
+    return args.format === "json" ? JSON.parse(text) : text;
   }
 
   /** Calls an export of apps/headless/dev/<module>.ts in the engine */
   // deno-lint-ignore no-explicit-any -- each dev function's own JSON result
-  dev(module: string, fn: string, ...args: unknown[]): Promise<any> {
-    return this.request("dev", module, fn, ...args);
+  async dev(module: string, fn: string, ...args: unknown[]): Promise<any> {
+    return JSON.parse((await this.#run("dev", { module, fn, args })).text);
   }
 
   /**
@@ -456,9 +475,7 @@ export class DevSession {
     arg?: unknown,
     // deno-lint-ignore no-explicit-any
   ): Promise<any> {
-    // left out, not null, so that a default parameter of fn's applies
-    const rest = arg === undefined ? [] : [arg];
-    return this.request("eval", String(fn), ...rest);
+    return this.#eval("eval", fn, arg);
   }
 
   /**
@@ -471,35 +488,45 @@ export class DevSession {
     arg?: unknown,
     // deno-lint-ignore no-explicit-any
   ): Promise<any> {
-    const rest = arg === undefined ? [] : [arg];
-    return this.request("serverEval", String(fn), ...rest);
+    return this.#eval("serverEval", fn, arg);
+  }
+
+  // deno-lint-ignore no-explicit-any
+  async #eval(op: string, fn: unknown, arg: unknown): Promise<any> {
+    // left out, not null, so that a default parameter of fn's applies
+    const sent = arg === undefined ?
+      { source: String(fn) } :
+      { source: String(fn), arg };
+    return JSON.parse((await this.#run(op, sent)).text);
   }
 
   /**
    * Browser only: writes a PNG of the view and overlay and resolves with its
    * path. A relative name goes under tools/dev/out/.
    */
-  shot(file: string): Promise<string> {
-    return this.request("shot", file) as Promise<string>;
+  async shot(file: string): Promise<string> {
+    return (await this.#run("shot", { file })).text;
   }
 
   /** Browser only: the size and mean luminance (0 to 255) of a shot */
-  stats(
+  async stats(
     file: string,
   ): Promise<{ width: number; height: number; luminance: number }> {
-    return this.request("stats", file) as Promise<
-      { width: number; height: number; luminance: number }
-    >;
+    return JSON.parse((await this.#run("stats", { file })).text);
   }
 
   /** The log's position now, for log(since) */
-  mark(): Promise<number> {
-    return this.request("mark") as Promise<number>;
+  async mark(): Promise<number> {
+    return (await this.#log(Number.MAX_SAFE_INTEGER)).next;
   }
 
   /** The log from a mark on (all of it by default) */
-  log(since = 0): Promise<DevLogEntry[]> {
-    return this.request("log", since) as Promise<DevLogEntry[]>;
+  async log(since = 0): Promise<DevLogEntry[]> {
+    return (await this.#log(since)).entries;
+  }
+
+  async #log(since: number): Promise<DevLog> {
+    return JSON.parse((await this.#run("log", { since })).text);
   }
 
   /** Ends the child and removes its folder. Safe to call twice. */
@@ -544,7 +571,16 @@ export async function dev_open(
   }
 
   try {
-    await session.request("open", sent);
+    const opened = await session.request("open", sent) as {
+      protocol?: unknown;
+    } | null;
+    // a checkout from before the dev children spoke this one
+    if (opened?.protocol !== SESSION_PROTOCOL) {
+      throw new Error(
+        "open: the session's checkout speaks an older protocol: merge " +
+          "origin/dev into it",
+      );
+    }
   } catch (err) {
     await session.close();
     throw err;

@@ -316,7 +316,7 @@ export function dev_mcp_server(): McpServer {
     },
     tool((
       { session, tics, action, format, ents, map }: z.infer<typeof STEP_ARGS>,
-    ) => session_of(session).step(tics, action, { format, ents, map })),
+    ) => session_of(session).step({ tics, ...action, format, ents, map })),
   );
 
   const DEV_ARGS = z.strictObject({
