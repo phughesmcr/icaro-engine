@@ -28,7 +28,10 @@ import {
 } from "../../../src/sim/limits.ts";
 import { type Entity } from "../../../src/sim/entity_types.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
-import { localServerLink } from "../../../src/host/local_server.ts";
+import {
+  localServer,
+  localServerLink,
+} from "../../../src/host/local_server.ts";
 import {
   cbufAddText,
   cbufExecute,
@@ -1366,21 +1369,27 @@ function agentForwarding() {
 // replies in the frame after the one that sends it; the client reads the
 // reply at the end of that frame. The server runs a move as it reads it
 // (client_move.ts svRunCmd), so the player's QuakeC (PlayerPostThink's weapon
-// switch, say) sees the command with the next move: one more frame. Lockstep
-// runs the frames; realtime waits for them. False if the server never
-// answered.
+// switch, say) sees the command with the next move: one more frame. A server
+// the agent has no link to gets two more, for its ack. Lockstep runs the
+// frames; realtime waits for them. False if the server never answered.
 async function agentWaitReply(): Promise<boolean> {
   if (!await agentWaitFor(() => agentForwarding() === false)) return false;
-  if (!agentServerActive()) return await agentWaitRemote();
+  if (!localServer().active) return await agentWaitRemote();
+  const frames = agentServerActive() ? 1 : 3;
   const frame = hostTiming.hostFramecount;
-  await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
+  await agentWaitFor(
+    () => hostTiming.hostFramecount - frame >= frames,
+    1000,
+  );
   return true;
 }
 
 // A remote server is any time away, but says which move it read last
-// (svc_moveack). One that acknowledges a move sent after the command has run
-// it. Its print is sent behind that frame's update, and over WebRTC can
-// arrive after a later one, so wait for a second round trip.
+// (svc_moveack). Over WebSocket, which keeps order, one that acknowledges a
+// move sent after the command has run it; its print is sent behind that
+// frame's update, so wait for a second round trip. WebRTC sends moves on a
+// channel of their own, which can overtake the command: a likely wait there,
+// not a certain one.
 async function agentWaitRemote(): Promise<boolean> {
   for (let trip = 0; trip < 2; trip++) {
     const mark = clGetOutgoingSequence(); // the next move to be sent
