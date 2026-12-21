@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   agent_mcp_headless_options,
   agent_mcp_parse_args,
-} from "../../../apps/headless/agent_mcp.ts";
+} from "../../../apps/headless/mcp/content.ts";
 import { DataDir_Candidates } from "../../../src/platform/deno/data_files.ts";
 import {
   GD_BASE_MAPS,

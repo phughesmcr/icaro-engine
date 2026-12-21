@@ -1,34 +1,35 @@
-// apps/headless/agent_mcp.ts's content arguments: parsing, the names they refuse, the
-// headless_init options they give, the tool texts that follow them, and a
-// host started on LibreQuake through them. The commercial layouts are checked
-// as paths only (headless_search_paths touches no file).
+// apps/headless/mcp/content.ts: parsing agent_mcp.ts's content arguments, the
+// names they refuse, the headless_init options they give, and, through
+// agent_mcp.ts, the tool texts that follow them and a host started on
+// LibreQuake. The commercial layouts are checked as paths only
+// (headless_search_paths touches no file).
 
 import {
   assert,
   assertRejects,
   assertThrows,
-} from "../../../tests/support/assert.ts";
+} from "../../../../tests/support/assert.ts";
 import {
   AGENT_MCP_BASES,
   agent_mcp_headless_options,
   agent_mcp_parse_args,
-  agent_mcp_set_content,
-} from "../agent_mcp.ts";
-import { headlessSearchPaths } from "../host.ts";
-import { comSetContent } from "../../../src/console/args.ts";
-import { quakeContent } from "../../../src/games/quake/content.ts";
-import { quakeProducts } from "../../../src/games/quake/products.ts";
-import { URLCFG_BASE_DIRS } from "../../../src/platform/browser/url_config.ts";
-import { comGetLooseFileBasePaths } from "../../../src/fs/game_files.ts";
+} from "../../mcp/content.ts";
+import { agent_mcp_set_content } from "../../agent_mcp.ts";
+import { headlessSearchPaths } from "../../host.ts";
+import { comSetContent } from "../../../../src/console/args.ts";
+import { quakeContent } from "../../../../src/games/quake/content.ts";
+import { quakeProducts } from "../../../../src/games/quake/products.ts";
+import { URLCFG_BASE_DIRS } from "../../../../src/platform/browser/url_config.ts";
+import { comGetLooseFileBasePaths } from "../../../../src/fs/game_files.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,
   GD_MAPS,
-} from "../../../src/platform/deno/game_data.ts";
+} from "../../../../src/platform/deno/game_data.ts";
 import {
   mcp_connect,
   mcp_session,
-} from "../../../tests/support/agent_mcp_client.ts";
+} from "../../../../tests/support/agent_mcp_client.ts";
 
 comSetContent(quakeContent);
 

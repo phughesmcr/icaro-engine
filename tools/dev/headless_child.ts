@@ -114,15 +114,15 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
     );
   }
 
-  const mcp = await import("../../apps/headless/agent_mcp.ts");
+  const content = await import("../../apps/headless/mcp/content.ts");
   const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
 
   const chosen = base === undefined ?
     null :
-    mcp.AGENT_MCP_BASES.find((b) => b === base);
+    content.AGENT_MCP_BASES.find((b) => b === base);
   if (chosen === undefined) {
     throw new Error(
-      "open: base is one of " + mcp.AGENT_MCP_BASES.join(", ") + ", not " +
+      "open: base is one of " + content.AGENT_MCP_BASES.join(", ") + ", not " +
         JSON.stringify(base),
     );
   }
@@ -134,7 +134,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
       throw new Error("open: bad game directory " + JSON.stringify(name));
     }
     // the mission packs' own flags also set how the engine plays them
-    if (name === "rogue" || name === "hipnotic" || name === "quoth") {
+    if (content.MISSION_PACK_FLAGS.includes("-" + name)) {
       argv.push("-" + name);
     } else {
       argv.push("-game", name);
@@ -161,7 +161,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
     );
     return { pak, pakSequence: true, base: GD_ICARO_DIR, argv };
   }
-  return mcp.agent_mcp_headless_options({
+  return content.agent_mcp_headless_options({
     base: chosen,
     argv,
     gamedirs: [],
