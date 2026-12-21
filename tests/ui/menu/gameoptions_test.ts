@@ -23,11 +23,13 @@ const settings = {
   players: { default: 3, max: 5 },
   rooms: { type: "coop", hide: ["teamplay", "timelimit"] },
 };
-const pak = Pak_Write([{
-  name: "icaro.json",
-  data: new TextEncoder().encode(JSON.stringify(settings)),
-}]);
-comAddPack(comLoadPackFile("pak0.pak", pak.buffer));
+/** Mounts `value` as the game's icaro.json, over any mounted before. */
+function mount(value: unknown): void {
+  const data = new TextEncoder().encode(JSON.stringify(value));
+  const pak = Pak_Write([{ name: "icaro.json", data }]);
+  comAddPack(comLoadPackFile("pak0.pak", pak.buffer));
+}
+mount(settings);
 
 const rows = () => dispatch.mAgentState().rows!;
 const row = (id: string) => rows().find((r) => r.id === "gameoptions." + id);
@@ -43,6 +45,13 @@ Deno.test("Game Options begins with the game's type, set only then", () => {
   press(keyCodes.K_ENTER);
   assertEqual(coop.value, 1, "beginning does");
   coop.value = 0;
+});
+
+Deno.test("Game Options opens a game for one player at two", () => {
+  mount({ players: { default: 1 } });
+  cmd.cmdExecuteString("menu_gameoptions");
+  assertEqual(row("maxplayers")!.value, "2", "a room has at least two");
+  mount(settings);
 });
 
 Deno.test("Game Options takes its first choices and rows from icaro.json", () => {

@@ -12,6 +12,7 @@ import { hostDedicated } from "./local_view.ts";
 export function hostStartdemosF() {
   if (hostDedicated()) {
     if (!localServer().active) {
+      // Deviation: C runs "map start"; a game's icaro.json may name another
       cbufAddText("map " + comFirstMap() + "\n");
     }
     return;

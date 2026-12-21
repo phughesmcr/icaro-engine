@@ -127,7 +127,7 @@ function mApplyGameSettings(): void {
   // a room has at least two, as the menu always offered
   mMaxPlayersLimit = Math.max(2, players.max ?? MAX_SERVER_CLIENTS);
   if (mMaxPlayersChosen === false && players.default !== null) {
-    maxplayers = players.default;
+    maxplayers = Math.max(2, players.default);
   }
   maxplayers = Math.min(maxplayers, mMaxPlayersLimit);
   mFirstGameType = rooms.type;
