@@ -397,7 +397,6 @@ Deno.test({
         await quit();
         const ms = performance.now() - t0;
         assert(ms < 2000, route + ": took " + Math.round(ms) + " ms");
-        keyState.keyDest = key_game;
 
         const r = await raw("goto", { pos: [0, 0, 0] });
         const text = r.content[0].text;
@@ -409,6 +408,7 @@ Deno.test({
         await call("start", { map: GD_MAPS.level, skill: 1 });
         const truth = await call("observe", { ents: 1, truth: true });
         assert(truth.startsWith(GD_MAPS.level + " "), route + ": " + truth);
+        keyState.keyDest = key_game; // the menu or console the route opened
       }
     } finally {
       keyState.keyDest = key_game;
