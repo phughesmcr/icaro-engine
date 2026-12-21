@@ -4,6 +4,9 @@
 
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { clGetPredictedPlayer } from "../../../src/client/predict/prediction.ts";
+import { PF_NOCLIP } from "../../../src/net/protocol/protocol_defs.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientMenuState } from "../../../src/game-api/game_module.ts";
 import {
@@ -33,6 +36,7 @@ import {
   agentEdict,
   agentEdictCount,
   agentServerActive,
+  type AgentServerEdict,
 } from "./server_link.ts";
 import {
   agentBrushKind,
@@ -145,6 +149,15 @@ export function agentLevel(): AgentLevel | null {
   };
 }
 
+// Noclip keeps FL_ONGROUND, so the client's onground is stale in the air. The
+// server's edict says where there is one; else what view.ts's vInNoclip reads
+function agentNoclips(ed: AgentServerEdict | null): boolean {
+  if (ed !== null) return ed.v.movetype === MOVETYPE_NOCLIP;
+  if (hostState.noclipAnglehack) return true;
+  const predicted = clGetPredictedPlayer(cl.playerentity - 1);
+  return predicted !== null && (predicted.flags & PF_NOCLIP) !== 0;
+}
+
 /**
  * The status line's player facts, as fields, not rounded; null until a game.
  * With truth and a local server, impulse is the one the game hasn't acted on.
@@ -169,7 +182,7 @@ export function agentPlayer(truth = true): AgentPlayer | null {
     vx: cl.velocity[0],
     vy: cl.velocity[1],
     vz: cl.velocity[2],
-    ground: cl.onground,
+    ground: cl.onground && agentNoclips(ed) === false,
     water: cl.inwater,
     dead: st[STAT_HEALTH] <= 0,
     hp: st[STAT_HEALTH],
@@ -219,13 +232,13 @@ export function agentStatusText(truth = true): string {
   }
   s += " yaw=" + Math.round(cl.viewangles[YAW]) + " pitch=" +
     Math.round(cl.viewangles[PITCH]);
-  s += cl.onground ? " ground" : " air";
+  // setpos leaves noclip on
+  const noclip = agentNoclips(
+    truth === true && agentServerActive() ? agentEdict(cl.playerentity) : null,
+  );
+  s += cl.onground && noclip === false ? " ground" : " air";
   if (cl.inwater) s += " water";
-  // setpos leaves it on, and nothing on the client says so
-  const ed = truth === true && agentServerActive() ?
-    agentEdict(cl.playerentity) :
-    null;
-  if (ed !== null && ed.v.movetype === MOVETYPE_NOCLIP) s += " noclip";
+  if (noclip) s += " noclip";
   return s;
 }
 

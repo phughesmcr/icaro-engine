@@ -5,6 +5,7 @@
 
 import { hostServerCmdsInstall } from "../host/commands/deps.ts";
 import { hostError } from "../host/abort.ts";
+import { localServerCommand } from "../host/local_server.ts";
 import { forwardF, pageServer, pageServerCmds } from "../host/page_server.ts";
 import { hostServerState } from "../host/server_port.ts";
 import { svUnlinkEdict } from "../sim/world_link.ts";
@@ -23,7 +24,7 @@ export function wirePagePorts(client: ClientPorts): void {
   edictInstall({
     ...edictDeps,
     svUnlinkEdict,
-    localServerCommand: () => forwardF,
+    localServerCommand: () => localServerCommand(forwardF),
   });
   hostServerState.server = pageServer;
   hostServerCmdsInstall(pageServerCmds);
