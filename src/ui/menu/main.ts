@@ -7,6 +7,7 @@ import { clNextDemo } from "../../client/connection.ts";
 import { cls } from "../../client/session.ts";
 import { scrModalMessage } from "../screen/modal.ts";
 import { cbufAddText } from "../../console/cmd.ts";
+import { comFirstMap } from "../../fs/game_settings.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
 import { touchExitFullscreen } from "../../platform/ports/input_port.ts";
@@ -62,7 +63,9 @@ function mStartNewGame() {
   // a coop or deathmatch game is single-player again
   cbufAddText("deathmatch 0\n");
   cbufAddText("coop 0\n");
-  cbufAddText("map start\n");
+  // Deviation: M_SinglePlayer_Key runs "map start"; a game's icaro.json may
+  // name another first map
+  cbufAddText("map " + comFirstMap() + "\n");
 }
 
 /** What a tap on New Game asks (mTapConfirm) where mNewGame itself doesn't */

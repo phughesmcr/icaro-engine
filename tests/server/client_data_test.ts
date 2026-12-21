@@ -31,8 +31,10 @@ import { sv, svUser } from "../../src/server/state.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
+import { msgWriteByte } from "../../src/net/msg_write.ts";
 import { serverState } from "../support/server_state.ts";
 await import("../support/server_calls.ts");
+const { quakeGame } = await import("../../src/games/quake/game.ts");
 
 function writeAndReadItems(ent) {
   const msg = new SizeBuf();
@@ -117,6 +119,27 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     svUser.svPlayer = oldPlayer;
   }
   assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
+});
+
+Deno.test("SV_WriteClientdataToMessage writes the game module's svc_clientdata", () => {
+  const oldGame = serverState.game;
+  const oldPlayer = svUser.svPlayer;
+  const ent = new Edict(1, 105);
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
+  try {
+    serverState.game = {
+      ...quakeGame,
+      writeClientdata: (_ent, out) => msgWriteByte(out, 0x5a),
+    };
+    svUser.svPlayer = ent;
+    svWriteClientdataToMessage(ent, msg);
+    assertEqual(msg.cursize, 1, "only the module's writer");
+    assertEqual(msg.data[0], 0x5a, "the module's byte");
+  } finally {
+    serverState.game = oldGame;
+    svUser.svPlayer = oldPlayer;
+  }
 });
 
 // Reads the svc_clientdata of an entity with no view height, punch or velocity

@@ -123,8 +123,14 @@ function fakeDocument() {
   // index.html's viewport, which the launcher changes while it is up
   doc.viewport = new FakeElement(doc, "meta");
   doc.viewport.setAttribute("content", GAME_VIEWPORT);
-  doc.querySelector = (selector) =>
-    selector === 'meta[name="viewport"]' ? doc.viewport : null;
+  // the page's other <meta> tags, by name: what a game's build writes
+  doc.metas = {};
+  doc.querySelector = (selector) => {
+    if (selector === 'meta[name="viewport"]') return doc.viewport;
+    const name = /^meta\[name="([^"]+)"\]$/.exec(selector)?.[1];
+    if (name === undefined || !Object.hasOwn(doc.metas, name)) return null;
+    return { getAttribute: () => doc.metas[name] };
+  };
   doc.getElementById = (id) => {
     for (const root of [doc.head, doc.body]) {
       for (const el of root.walk()) if (el.id === id) return el;
@@ -549,6 +555,32 @@ Deno.test("Intro_Gate: ?launcher=1 shows the launcher on the last pick", async (
   env.document.button(/^Play$/).click();
   assert(await gate.done === "icaro", "the base can be picked");
   assert(env.local.get(UD_CHOICE_KEY) === "icaro", "and is remembered");
+});
+
+Deno.test("Intro_Gate: a game's page goes by its own name and words", async () => {
+  const env = fakeEnv();
+  env.document.metas = {
+    "icaro-name": "Swarm <& friends>",
+    description: "Hold out <b>together</b>",
+    "icaro-game": "swarm",
+  };
+  await open("?base=icaro&game=swarm", env);
+  // text, not markup: the fake document has no parser, so it reads back whole
+  assert(
+    env.document.getElementById("intro-title").textContent ===
+      "Swarm <& friends>",
+    "heading",
+  );
+  assert(
+    env.document.getElementById("intro-about").textContent ===
+      "Hold out <b>together</b>",
+    "description",
+  );
+  assert(
+    headings(env).join("|") === "Swarm <& friends>",
+    headings(env).join("|"),
+  );
+  assert(!env.document.text().includes("LibreQuake"), "Icaro's footer");
 });
 
 Deno.test("Intro_Gate: a link shows only what can start it", async () => {

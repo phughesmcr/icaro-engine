@@ -266,6 +266,15 @@ async function initClient() {
   msgState.netMessage = msg;
   // a particle or a centerprint in the stream calls up through these
   (await import("../../src/wire/client_calls.ts")).wireClientCalls();
+  // the Quake profile, as src/wire/client_setup.ts installs a game's
+  const { gameClientState } = await import("../../src/host/game_client.ts");
+  const { clParseSvcClientdataIcaro } = await import(
+    "../../src/client/net/parse/svc.ts"
+  );
+  gameClientState.svcs = [[
+    C.protocol.svc_clientdata,
+    clParseSvcClientdataIcaro,
+  ]];
   C.pred.clInitPrediction(); // cvars and the pmove box hull
 }
 
