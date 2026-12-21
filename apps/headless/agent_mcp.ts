@@ -122,8 +122,8 @@ import {
 // Its engine loads only in a child (session_child_open)
 import {
   SESSION_PROTOCOL,
-  type SessionOp,
   session_record_line,
+  type SessionOp,
   type SessionResult,
 } from "./mcp/session_child.ts";
 import { play_open, type PlayProfile } from "./mcp/sessions.ts";
