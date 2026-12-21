@@ -350,7 +350,8 @@ day, the certificate expires and the player gets back in.
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
   the client acknowledged, as entities already are.
 - Planned: baselines sent as changes from nothing, step 5 of
-  [protocol-design](../design/protocol-design.md#migration-plan).
+  [protocol-design](../design/protocol-design.md#migration-plan). Step 6, a
+  Hexen II profile, is not planned ([games](games.md#decisions)).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
@@ -536,7 +537,6 @@ Not decided:
 - whether a demo should skip the rerelease's messages instead of ending on them;
 - whether to publish the protocol, and whether to reuse message numbers 128 to 255
   (advice: not now);
-- whether Hexen II's protocol is passed through or translated, and its demos read;
 - whether the harness should add lag with `net_fakelag` instead of at the socket.
 
 ## Design notes

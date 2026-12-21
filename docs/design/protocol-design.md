@@ -181,6 +181,9 @@ without the profile refuses with "This client can't play <game>".
 
 ### Worked example: Hexen II
 
+The Hexen II profile is cut ([games](../wiki/games.md#decisions)); this stays as an
+illustration of a game profile.
+
 Everything below about Hexen II is as FTE defines it. Raven's source and uHexen2
 were not read.
 

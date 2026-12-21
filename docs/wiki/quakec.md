@@ -176,8 +176,8 @@ Also missing from the server:
 - `WritePicture`, the `SV_PausedTic` hook, `argv_start_index` and `argv_end_index`.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
-MenuQC, where a mod writes its own menus (QSS, FTE), is **missing** and would follow
-client QuakeC.
+MenuQC, where a mod writes its own menus in `menu.dat` (QSS, FTE), is **not planned**:
+it doesn't serve link-shared multiplayer web games (owner, 21 December 2026).
 
 `checkextension` says yes only to a name whose every promise Icaro keeps, so it says no
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names
