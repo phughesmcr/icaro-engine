@@ -1,13 +1,13 @@
 // Origin: Icaro
 /**
  * The one place the renderer touches `THREE.BatchedMesh`'s private members.
- * Written against three.js 0.187.0 (`REVISION` "187"): its
+ * Written against three.js 0.188.0 (`REVISION` "188"): its
  * `src/objects/BatchedMesh.js` `_updateDrawParameters`, which
  * `nodes/accessors/Batch.js` calls each frame under `WebGPURenderer` (both its
  * WebGPU and WebGL2 backends; `onBeforeRender` calls it only for the classic
  * `WebGLRenderer`), and the fields it writes, which `WebGPUBackend.draw` and
- * `WebGLBackend._draw` read. r188 adds a fifth argument, the indirect texture
- * of the render's call depth, which the replacement already takes.
+ * `WebGLBackend._draw` read. Its fifth argument, new in r188, is the indirect
+ * texture of the render's call depth.
  *
  * rClearBatchUpdateRanges lets go of what a built batch keeps for each of its
  * geometries.
@@ -308,7 +308,7 @@ export function rCheckBatchInternals(): boolean {
     if (problem !== null) {
       console.warn(
         `three.js r${THREE.REVISION}: BatchedMesh internals differ from ` +
-          `r187 (${problem}); liquid batches draw unmerged ` +
+          `r188 (${problem}); liquid batches draw unmerged ` +
           "(src/render/batched_mesh.ts)",
       );
     }

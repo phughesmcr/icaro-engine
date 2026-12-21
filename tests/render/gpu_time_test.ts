@@ -17,18 +17,37 @@ import {
 import { rState } from "../../src/render/render_state.ts";
 import { scrFormatGPU } from "../../src/ui/screen/overlays.ts";
 
+// three r188's GPUTimer calls backend.beginTimer and endTimer; the stub's
+// measurement settles when the test calls log.settle (the read-back)
 function stub({ supported }) {
-  const log = { resolves: 0, trackAtResolve: null };
+  const log = {
+    begins: 0,
+    ends: 0,
+    resolves: 0,
+    active: false,
+    settle: null,
+    result: { start: 0, end: 2.5, delta: 2.5 },
+  };
   const renderer = {
-    backend: { trackTimestamp: false },
-    hasFeature: (name) => supported && name === "timestamp-query",
-    resolveTimestampsAsync(type) {
-      assertEqual(type, "render", "resolves the render passes");
-      log.resolves++;
-      // three checks the flag before its first await
-      log.trackAtResolve = renderer.backend.trackTimestamp;
-      return Promise.resolve(2.5);
+    _initialized: true,
+    backend: {
+      beginTimer() {
+        log.begins++;
+        log.active = true;
+        return {};
+      },
+      endTimer() {
+        log.ends++;
+        log.active = false;
+        return new Promise((resolve, reject) =>
+          log.settle = (err) => err ? reject(err) : resolve(log.result)
+        );
+      },
+      resolveTimestamps() {
+        log.resolves++;
+      },
     },
+    hasFeature: (name) => supported && name === "timestamp-query",
   };
   return { renderer, log };
 }
@@ -48,64 +67,126 @@ async function withStub(opts, fn) {
 }
 
 Deno.test("r_gputime 0 never touches the renderer", async () => {
-  await withStub({ supported: true }, (renderer, log) => {
+  await withStub({ supported: true }, (_renderer, log) => {
     const frames = rState.viewPasses;
     rGPUTimeBeginFrame();
     rState.viewPasses++;
     rGPUTimeEndFrame();
     rState.viewPasses = frames;
-    assertEqual(renderer.backend.trackTimestamp, false, "tracking stays off");
-    assertEqual(log.resolves, 0, "nothing is resolved");
+    assertEqual(log.begins, 0, "no timer");
+    assertEqual(log.resolves, 0, "nothing is read back");
     assertEqual(gputime.status, GPU_OFF, "status is off");
   });
 });
 
 Deno.test("r_gputime 1 times one frame and records the value", async () => {
-  await withStub({ supported: true }, async (renderer, log) => {
+  await withStub({ supported: true }, async (_renderer, log) => {
     const frames = rState.viewPasses;
     const samples = gputime.samples;
     const total = gputime.total_ms;
     r_gputime.value = 1;
     rGPUTimeBeginFrame();
     assertEqual(gputime.status, GPU_TIMING, "timing");
-    assertEqual(renderer.backend.trackTimestamp, true, "on for the frame");
+    assertEqual(log.active, true, "on for the frame");
     rState.viewPasses++; // a 3D frame drew
     rGPUTimeEndFrame();
-    assertEqual(log.resolves, 1, "resolved once");
-    assertEqual(log.trackAtResolve, true, "tracking was on at the call");
-    assertEqual(renderer.backend.trackTimestamp, false, "off again");
+    assertEqual(log.ends, 1, "ended once");
+    assertEqual(log.active, false, "off again");
+    assertEqual(log.resolves, 1, "the read-back starts at once");
 
-    // the read-back is out: the next frame isn't timed
+    // the read-back is out: the next frame isn't timed, but asks for it
     rGPUTimeBeginFrame();
-    assertEqual(renderer.backend.trackTimestamp, false, "no second query");
+    assertEqual(log.begins, 1, "no second timer");
+    assertEqual(log.resolves, 2, "the read-back is driven");
     rState.viewPasses++;
     rGPUTimeEndFrame();
-    assertEqual(log.resolves, 1, "still one resolve");
+    assertEqual(log.ends, 1, "still one measurement");
 
-    await Promise.resolve(); // the value arrives
+    log.settle(); // the value arrives
+    await Promise.resolve();
+    await Promise.resolve();
     assertEqual(gputime.samples, samples + 1, "one sample");
     assertEqual(gputime.total_ms, total + 2.5, "its time");
     assertEqual(gputime.last_ms, 2.5, "the latest");
 
     rGPUTimeBeginFrame();
-    assertEqual(renderer.backend.trackTimestamp, true, "next frame is timed");
-    rGPUTimeEndFrame(); // no 3D frame drew: nothing to resolve
-    assertEqual(log.resolves, 1, "an undrawn frame isn't resolved");
-    assertEqual(renderer.backend.trackTimestamp, false, "off again");
+    assertEqual(log.begins, 2, "next frame is timed");
+    rGPUTimeEndFrame(); // no 3D frame drew: it doesn't count
+    log.settle();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(
+      gputime.samples,
+      samples + 1,
+      "an undrawn frame isn't a sample",
+    );
+    rGPUTimeBeginFrame();
+    assertEqual(log.begins, 3, "and holds nothing up");
+    rGPUTimeEndFrame();
+    rState.viewPasses = frames;
+  });
+});
+
+Deno.test("r_gputime 1 drops a lost or empty measurement", async () => {
+  await withStub({ supported: true }, async (_renderer, log) => {
+    const frames = rState.viewPasses;
+    const samples = gputime.samples;
+    r_gputime.value = 1;
+    for (const result of [null, { start: null, end: null, delta: 0 }]) {
+      log.result = result;
+      rGPUTimeBeginFrame();
+      rState.viewPasses++;
+      rGPUTimeEndFrame();
+      log.settle();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    assertEqual(gputime.samples, samples, "no sample");
+    assertEqual(gputime.status, GPU_TIMING, "still timing");
+    rGPUTimeBeginFrame();
+    assertEqual(log.begins, 3, "the next frame is timed");
+    rGPUTimeEndFrame();
+    rState.viewPasses = frames;
+  });
+});
+
+Deno.test("r_gputime 1 recovers from a frame that never ended", async () => {
+  await withStub({ supported: true }, async (_renderer, log) => {
+    const frames = rState.viewPasses;
+    const samples = gputime.samples;
+    r_gputime.value = 1;
+    rGPUTimeBeginFrame();
+    rState.viewPasses++;
+    // the frame threw: no rGPUTimeEndFrame
+    rGPUTimeBeginFrame();
+    assertEqual(log.ends, 1, "the stale timer is ended");
+    assertEqual(log.begins, 1, "and no timer begun over it");
+    log.settle();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(gputime.samples, samples, "its time is dropped");
+    rGPUTimeBeginFrame();
+    assertEqual(log.begins, 2, "timing goes on");
+    rState.viewPasses++;
+    rGPUTimeEndFrame();
+    log.settle();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(gputime.samples, samples + 1, "with a sample");
     rState.viewPasses = frames;
   });
 });
 
 Deno.test("r_gputime 1 on a device with no timer queries asks nothing", async () => {
-  await withStub({ supported: false }, (renderer, log) => {
+  await withStub({ supported: false }, (_renderer, log) => {
     r_gputime.value = 1;
     rGPUTimeBeginFrame();
     rState.viewPasses++;
     rGPUTimeEndFrame();
     rState.viewPasses--;
     assertEqual(gputime.status, GPU_UNAVAILABLE, "unavailable");
-    assertEqual(renderer.backend.trackTimestamp, false, "tracking stays off");
-    assertEqual(log.resolves, 0, "three is never asked to resolve");
+    assertEqual(log.begins, 0, "no timer");
+    assertEqual(log.resolves, 0, "nothing is read back");
   });
 });
 
@@ -117,12 +198,9 @@ Deno.test("SCR_FormatGPU", () => {
 });
 
 Deno.test("r_gputime starts over on a replaced renderer", async () => {
-  await withStub({ supported: true }, async (renderer) => {
+  await withStub({ supported: true }, async (_renderer, log) => {
     const frames = rState.viewPasses;
     const samples = gputime.samples;
-    let settle;
-    renderer.resolveTimestampsAsync = () =>
-      new Promise((_, reject) => settle = reject);
     r_gputime.value = 1;
     rGPUTimeBeginFrame();
     rState.viewPasses++;
@@ -131,7 +209,8 @@ Deno.test("r_gputime starts over on a replaced renderer", async () => {
     // replaced with the read-back still out, which then fails
     const next = stub({ supported: true });
     vidState.renderer = next.renderer;
-    settle(new Error("device lost"));
+    log.settle(new Error("device lost"));
+    await Promise.resolve();
     await Promise.resolve();
     assertEqual(
       gputime.status,
@@ -140,9 +219,11 @@ Deno.test("r_gputime starts over on a replaced renderer", async () => {
     );
 
     rGPUTimeBeginFrame();
-    assertEqual(next.renderer.backend.trackTimestamp, true, "timing again");
+    assertEqual(next.log.active, true, "timing again");
     rState.viewPasses++;
     rGPUTimeEndFrame();
+    next.log.settle();
+    await Promise.resolve();
     await Promise.resolve();
     assertEqual(gputime.samples, samples + 1, "the new renderer's sample");
     rState.viewPasses = frames;
