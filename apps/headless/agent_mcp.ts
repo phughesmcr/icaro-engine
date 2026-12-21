@@ -67,6 +67,7 @@ import {
   StdioServerTransport,
 } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import * as z from "zod";
 import {
   AGENT_MCP_BASES,
@@ -90,6 +91,7 @@ import {
   type SessionResult,
 } from "./mcp/session_child.ts";
 import { play_open } from "./mcp/sessions.ts";
+import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
 
@@ -329,9 +331,22 @@ function reply(text: string): Reply {
   return { content: [{ type: "text", text: mcp_text(text) }] };
 }
 
+// The local paths an error may name, longest first, and what they become: a
+// child's errors name folders (headless_init's "<folder> not found"), and
+// errors carry no local paths
+const ROOT = new URL("../../", import.meta.url);
+const HOME = Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
+const LOCAL_PATHS: [string, string][] = ([
+  [ROOT.href, ""],
+  [fileURLToPath(ROOT), ""],
+  [GD_DATA_DIR, "<data>/"],
+  ...(HOME !== undefined && HOME !== "" ? [[HOME + "/", "~/"]] : []),
+] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
+
 // A tool's error reply
 function reply_error(err: unknown): Reply {
-  const text = "error: " + (err instanceof Error ? err.message : String(err));
+  let text = "error: " + (err instanceof Error ? err.message : String(err));
+  for (const [path, name] of LOCAL_PATHS) text = text.replaceAll(path, name);
   return { content: [{ type: "text", text: mcp_text(text) }], isError: true };
 }
 

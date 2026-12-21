@@ -64,6 +64,9 @@ export type DevOpenOptions = {
 
 const REPO_ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
+// A play call may walk 8640 tics (GOTO_MAX_TICS), about 13 s here and far
+// longer on a slow machine
+const PLAY_TIMEOUT = 600_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
@@ -519,13 +522,15 @@ export async function play_open(
   content: unknown,
   options: { backend?: string; timeout?: number } = {},
 ): Promise<{ session: DevSession; opened: unknown }> {
-  const { backend = "headless", timeout = DEFAULT_TIMEOUT } = options;
+  const { backend = "headless", timeout = PLAY_TIMEOUT } = options;
   const session = spawn(play_backend(backend), REPO_ROOT, null, timeout);
   try {
     return { session, opened: await session.request("open", content) };
   } catch (err) {
+    // A child that died: the first line, without its stderr's stack traces
+    const ended = session.ended;
     await session.close();
-    throw err;
+    throw ended !== null ? new Error(ended.split("\n")[0]) : err;
   }
 }
 

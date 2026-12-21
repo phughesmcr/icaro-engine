@@ -628,8 +628,12 @@ Deno.test({
       const [s1, s2] = [await c.open(), await c.open()];
       await c.call("start", { session: s1, map: GD_MAPS.level, skill: 1 });
       await c.call("start", { session: s2, map: GD_MAPS.level, skill: 1 });
-      const inflight = c.raw("step", { session: s1, tics: 72 * 60 });
-      await new Promise((r) => setTimeout(r, 20));
+      // s1's long step (seconds) doesn't hold up s2
+      let stepped = false;
+      const inflight = c.raw("step", { session: s1, tics: 72 * 60 })
+        .finally(() => stepped = true);
+      await c.call("observe", { session: s2, ents: 0 });
+      assert(stepped === false, "s2 waited for s1's step");
       children[0].kill();
       const replies = [
         await inflight,
@@ -658,6 +662,26 @@ Deno.test({
       assert(
         gone.content[0].text.includes("s1 is closed"),
         JSON.stringify(gone),
+      );
+
+      // A child's own error names no path either: headless_init names the
+      // folder it didn't find. A call queued behind the open says so too.
+      const [bad, queued] = await Promise.all([
+        c.raw("open", { gamedir: ["nosuchdir"] }),
+        c.raw("observe", { session: "s3" }),
+      ]);
+      for (const r of [bad, queued]) {
+        const text = r.content[0].text;
+        assert(r.isError === true && text.includes("nosuchdir"), text);
+        for (
+          const path of [fileURLToPath(ROOT), "file:", Deno.env.get("HOME")]
+        ) {
+          assert(text.includes(path) === false, "names " + path + ": " + text);
+        }
+      }
+      assert(
+        queued.content[0].text.startsWith("error: session s3 did not open: "),
+        queued.content[0].text,
       );
     } finally {
       await c.close();
