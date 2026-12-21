@@ -679,7 +679,11 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
     players: { default: 4, max: 8 },
     rooms: { type: "coop", hide: ["teamplay", "fraglimit", "timelimit"] },
     lobby: "wss://swarm.example/mp/lobby",
-    touch: [{ label: "BUILD", impulse: 21 }],
+    touch: [{ label: "BUILD", impulse: 21 }, {
+      label: "USE",
+      impulse: 30,
+      stat: 69,
+    }],
   });
   assert(all.url === "https://swarm.example/play/", "url " + all.url);
 
@@ -714,6 +718,14 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ players: { default: 8, max: 4 } }, "over max"],
       [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
       [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
+      [{ touch: [{ label: "GADGETS", impulse: 40 }] }, "at most 6 characters"],
+      [{ touch: [{ label: "USE", impulse: 256 }] }, "impulse"],
+      [{ touch: [{ label: "USE", impulse: 30, stat: 256 }] }, "stat"],
+      [{ touch: [{ label: "USE", impulse: 30, stat: 1.5 }] }, "stat"],
+      [
+        { touch: [{ label: "USE", impulse: 30, command: "quit" }] },
+        "command isn't a setting",
+      ],
       [{ firstMap: "../start" }, "firstMap"],
       [{ firstMap: "horde-1" }, "firstMap"],
       [{ name: "two\nlines" }, "name"],

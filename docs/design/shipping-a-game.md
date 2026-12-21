@@ -193,7 +193,7 @@ writes from it), `GameManifest` (code) or `icaro-module.txt` (which names a game
 | `players` | engine | the room menu; `max` is at most 16, the engine's limit |
 | `rooms` | engine | the room menu's first choices, and the rows to leave out |
 | `lobby` | build, engine | where rooms are found. Left out: `/mp/lobby` on the page's own host, as now |
-| `touch` | engine | up to 8 more buttons, the number a player's own layout may add. Each sends an impulse, not a console command |
+| `touch` | engine | up to 8 more buttons, the number a player's own layout may add. Each sends an impulse, not a console command, and may show only while a stat is nonzero |
 
 `id`, `name`, `description` and `url` are required. An unknown setting is an error, so
 that a typing mistake shows. Until there is an `icaro` command, `client-build-game`
@@ -349,7 +349,8 @@ Each is useful to forks and to Icaro's own site, even if the package is never pu
 3. **Saves kept by game**, before 1.0 promises that saves last.
 4. **A lobby a maker can deploy** without this repository, with its relay, and with a
    limit the maker can raise on how many join from one address.
-5. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
+5. **Taps for client QuakeC**, a design of their own; the touch buttons from settings
+   are built ([mobile](../wiki/mobile.md#a-games-buttons)).
 6. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
 7. **A queue for joining from one address**, before 1.0. The lobby lets two people from one

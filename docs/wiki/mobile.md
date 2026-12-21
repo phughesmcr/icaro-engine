@@ -47,6 +47,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
 | A second FIRE above the stick | done | starts hidden; the layout editor brings it back |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
+| Up to 8 buttons of a game's own, from its `icaro.json` | done | each sends an impulse, and may show only while a stat is nonzero; see [A game's buttons](#a-games-buttons); tried only on emulated phones (unchecked) |
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
@@ -141,6 +142,36 @@ rim. Ring and row shrink to fit the screen.
 FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 `touch_gyro 3` aims while it is held.
 
+## A game's buttons
+
+A game lists its own buttons in `icaro.json`'s `touch`, up to 8 in order
+(`src/platform/game_settings.ts`; the build checks the file first):
+
+```json
+"touch": [
+  { "label": "USE", "impulse": 30, "stat": 69 },
+  { "label": "GADGET", "impulse": 40 }
+]
+```
+
+- `label`: at most 6 characters.
+- `impulse`: 1 to 255. A tap sends `impulse <n>`, as `◀` sends `impulse 12`. A button
+  sends nothing else: the file comes in a pak, so it names no command.
+- `stat`, if given (0 to 255): the button shows only while that client stat is nonzero.
+  The server sets it with `clientstat` (#232) on a field of the player, so a button can
+  come and go with what the player stands by or carries. Without `stat`, the button
+  always shows.
+
+The engine reads the list on each layout and again when a map loads, never per frame;
+the stats are checked each frame. The layout editor offers every button the game has, shown
+now or not, and moves, resizes and hides it as a built-in one (`touch-game-1` to
+`touch-game-8`, `touch_layout.ts` `TL_GAME`). A profile keeps those places by number, so
+another game's buttons on the same site take them. On a screen on its side, the first two sit inward of `WPN▶` and
+`◀`; the next two start where the player's own buttons do, so one there needs dragging
+away. Upright, they go two abreast above the first two of the player's buttons. All stay
+as low as `WPN▶`, so the lift off the status bar keeps its room. Origin: Icaro. FTEQW
+has no on-screen buttons: there a game draws its own and reads taps in client QuakeC.
+
 ## Menus by touch
 
 One tap on a row acts. A list that doesn't fit has a "More" button under it, or in Levels
@@ -233,6 +264,11 @@ there is no button, and the browser console says why.
 - With `touch_size 2` on a phone on its side, in a game over Icaro's base that has
   weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
+- Taps don't reach client QuakeC (`CSQC_InputEvent`), so a game can't make a menu of
+  its own that the player taps, such as a shop. FTEQW passes a finger to it as the
+  mouse (`CSIE_MOUSEABS` and `K_MOUSE1`), one device per finger.
+- A gamepad can't press a game's own buttons; the game binds a key or button to the
+  impulse instead.
 
 Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (unchecked):
 

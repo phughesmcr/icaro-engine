@@ -8,10 +8,15 @@
 
 import { Client_ReplaceOnce } from "./bundle.js";
 import {
+  GAME_SETTINGS_IMPULSE_MAX,
   GAME_SETTINGS_MAX_PLAYERS,
   GAME_SETTINGS_ROOM_ROWS,
   GAME_SETTINGS_ROOM_TYPES,
+  GAME_SETTINGS_STAT_MAX,
+  GAME_SETTINGS_TOUCH_BUTTONS,
+  GAME_SETTINGS_TOUCH_LABEL,
   gameSettingsIsMapName,
+  gameSettingsIsTouchLabel,
 } from "../../src/platform/game_settings.ts";
 import {
   PAGE_LOBBY_META,
@@ -25,7 +30,6 @@ export const CLIENT_SETTINGS_FILE = "icaro.json";
 /** Settings that are checked but that nothing reads yet. */
 export const CLIENT_SETTINGS_UNUSED = Object.freeze([
   "source",
-  "touch",
 ]);
 
 /** Where the game's icon and share picture go in a built client. */
@@ -41,7 +45,6 @@ export const CLIENT_ICARO_ICONS = Object.freeze([
 ]);
 
 const ICON_SIZE = 512;
-const MAX_TOUCH_BUTTONS = 8;
 
 const isObject = (v) =>
   v !== null && typeof v === "object" && Array.isArray(v) === false;
@@ -200,10 +203,28 @@ const CHECKS = {
     }),
   lobby,
   touch: (v) =>
-    list(v, MAX_TOUCH_BUTTONS, (button) =>
+    list(v, GAME_SETTINGS_TOUCH_BUTTONS, (button) =>
       fields(button, {
-        label: text,
-        impulse: (n) => count(n, 255),
+        label: (t) => {
+          if (gameSettingsIsTouchLabel(t) === false) {
+            throw new Error(
+              "must be a line of text of at most " +
+                GAME_SETTINGS_TOUCH_LABEL + " characters",
+            );
+          }
+          return t;
+        },
+        impulse: (n) => count(n, GAME_SETTINGS_IMPULSE_MAX),
+        stat: (n) => {
+          if (
+            Number.isInteger(n) === false || n < 0 || n > GAME_SETTINGS_STAT_MAX
+          ) {
+            throw new Error(
+              "must be a whole number from 0 to " + GAME_SETTINGS_STAT_MAX,
+            );
+          }
+          return n;
+        },
       }, ["label", "impulse"])),
 };
 

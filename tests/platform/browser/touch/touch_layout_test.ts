@@ -27,7 +27,7 @@ const editor = await import(
 );
 import { sbarState } from "../../../../src/games/quake/status_bar_state.ts";
 const sbar = await import("../../../../src/games/quake/status_bar.ts");
-const { touchSetFootprint } = await import(
+const { touchPort, touchSetFootprint } = await import(
   "../../../../src/platform/ports/touch_port.ts"
 );
 // as sbarInit does
@@ -921,10 +921,21 @@ const INSETS = [
   { side: 59, bottom: 21 },
 ];
 
+// A game's own buttons (icaro.json "touch"), as many as GAME_SHOWN of them
+const GAME_SHOWN = 4;
+const gameList = (n) =>
+  Array.from({ length: n }, (_, i) => ({
+    label: "G" + (i + 1),
+    impulse: 30 + i,
+    stat: null,
+  }));
+
 Deno.test("default buttons overlap neither each other nor the HUD, on phones and tablets", () => {
-  // The default buttons never overlap each other (the lift moves them as one)
-  for (const a of tl.TL_MOVABLE) {
-    for (const b of tl.TL_MOVABLE) {
+  // The default buttons never overlap each other (the lift moves them as one),
+  // a game's among them
+  const defaults = [...tl.TL_MOVABLE, ...tl.TL_GAME];
+  for (const a of defaults) {
+    for (const b of defaults) {
       // (buttons on opposite sides of the screen are placed from their own edge)
       if (a === b || a.stickSide !== b.stickSide) continue;
       const gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) - (a.size + b.size) / 2;
@@ -956,6 +967,9 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       paddingBottom: inset.bottom + "px",
     });
     const lifts = [];
+    const { gameButtons } = touchPort;
+    touchPort.gameButtons = () => gameList(GAME_SHOWN);
+    const shown = [...tl.TL_MOVABLE, ...tl.TL_GAME.slice(0, GAME_SHOWN)];
     try {
       touch.touchEnable();
       sbarState.sbLines = 48;
@@ -980,7 +994,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                   }
                 }
                 let lowest = Infinity;
-                for (const d of tl.TL_MOVABLE) {
+                for (const d of shown) {
                   const b = shownButton(d.id, side, inset);
                   lowest = Math.min(lowest, b.y - b.size / 2);
                   for (const e of hud) {
@@ -1020,6 +1034,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
         }
       }
     } finally {
+      touchPort.gameButtons = gameButtons;
       delete globalThis.getComputedStyle;
       cvar.cvarSet("hudstyle", oldStyle);
       cvar.cvarSet("touch_lefthanded", oldMirror);
