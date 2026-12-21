@@ -96,8 +96,9 @@ ammo, keys or a score.
 1. Copy `content/base/csqc/` and change it. `progs.src` names the output and
    the files; `defs.qc` declares the few globals and builtins the program uses.
 2. Compile it in that folder with [FTEQCC](https://www.fteqcc.org/):
-   `fteqcc -Tid -O1`. Its warning Q208 ("system defs not recognised") is
-   expected, because `defs.qc` leaves out the server's globals.
+   `fteqcc -Tid -O1`. The first line of `defs.qc` turns off its warning Q208
+   ("system defs not recognised"): a client program declares only the globals it
+   uses, so the compiler's CRC check of the system defs never matches.
 3. Put `csprogs.dat` in your game's folder or its pak, beside `progs.dat`. It
    is read when a level loads. A guest who has none, or another one, gets the
    host's over the connection.
