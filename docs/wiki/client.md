@@ -84,7 +84,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   Ironwail doesn't. Whether to ignore it or show a scoreboard is undecided.
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
-- Playing a demo recorded in a browser hasn't been tried. (unchecked)
 - Drawing entities:
   - During an intermission on a remote server, with the chase camera on and a
     mod that leaves the player's modelindex set, the camera uses the frozen
@@ -97,7 +96,8 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 - The quad, suit and ring tints stay on the screen at the end of a level, as id's
   did; QuakeSpasm and Ironwail drop them.
 - A connection lost while you type a chat line leaves the keys going to it until
-  Escape. (unchecked)
+  Escape, or until a reconnect gives up and opens the menu (headless, 21 December
+  2026).
 - Most of the comparison with the C was read side by side, not run.
 
 ## Decisions

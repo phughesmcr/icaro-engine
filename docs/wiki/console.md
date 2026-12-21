@@ -109,8 +109,6 @@ register.
   network run apart, so several frames can pass between moves sent, and
   `impulse 7; wait; impulse 2` can lose the first impulse. IW ties `wait` to the
   move it sends (`Cbuf_Waited`).
-- The rows of the Maps and Mods menus are small to tap when a phone is upright,
-  about 16 to 20 pixels high. (unchecked)
 
 ## Decisions
 

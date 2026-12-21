@@ -558,7 +558,7 @@ export interface GameRegistry {
   findGame(name: string): RegisteredGame | null;
 }
 
-/** How a host with a client gets its game. */
+/** How a host gets its game, from whoever starts it. */
 export interface GameChoice {
   /** Null for content with no mission packs and no registered version */
   readonly content: GameContent | null;
