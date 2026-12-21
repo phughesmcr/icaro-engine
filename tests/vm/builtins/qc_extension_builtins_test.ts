@@ -1186,6 +1186,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
   "DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE DP_REGISTERCVAR " +
+  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1765,6 +1766,36 @@ Deno.test("the server's utility builtins are at the reference numbers, registerc
     assertEqual(retF(), 16, "bitshift");
     call(494, 0, "123456789");
     assertEqual(retF(), 0x29b1, "crc16");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("the server writes, renames and removes its data files", () => {
+  const restore = setup();
+
+  try {
+    const slot = (name) =>
+      qcvm.prBuiltins.indexOf(
+        prExtbuiltins.find(([n]) => n === name)[1],
+      );
+    call(110, "svfiles_a.txt", 2);
+    const file = retF();
+    call(113, file, "text");
+    call(111, file);
+    call(653, "svfiles_a.txt");
+    assertEqual(retF(), 1, "fexists");
+    call(651, "svfiles_a.txt", "svfiles_b.txt");
+    call(653, "svfiles_b.txt");
+    assertEqual(retF(), 1, "frename");
+    call(110, "svfiles_b.txt", 0);
+    const read = retF();
+    call(slot("fsize"), read);
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 4, "fsize");
+    call(111, read);
+    call(652, "svfiles_b.txt");
+    call(653, "svfiles_b.txt");
+    assertEqual(retF(), 0, "fremove");
   } finally {
     restore();
   }
