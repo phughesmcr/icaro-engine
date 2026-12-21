@@ -44,11 +44,22 @@ says to use `step`. The measure assumes Quake's ground acceleration.
 collision until `noclip 0`. The status line then says `air noclip`: the ground
 flag stays as it was, so neither the line nor the observation reports ground.
 
-`cmd` waits for the server to run the command: a server Worker says it has, and
-a remote server is waited for until it acknowledges a later move, twice over,
-so the print is in. If neither happens in time, `cmd` says so, and the reply may
-come with the next call. `edict`, `edicts`, `edictcount` and `profile` read the
-local server; without one, `cmd` adds `needs a local server`.
+`cmd` waits for the server to run the command: a server Worker says it has. A
+remote server is sent `rate` on the reliable channel behind the command, and
+`cmd` waits for the answer, then for the server to acknowledge a later move, so
+the game state has the command's effect. A move's acknowledgement alone would
+not do: over WebRTC, moves and their acknowledgements can pass reliable
+messages. If no answer comes in time, `cmd` says so, and the reply may come with
+the next call. `edict`, `edicts`, `edictcount` and `profile` read the local
+server; without one, `cmd` adds `needs a local server`.
+
+Asking `rate` has two costs. Its `Current rate is N` reply shows in the player's
+console (`cmd` keeps it out of what it returns, and out of the events, unless
+the level changes while it is on its way). A mod's
+`SV_ParseClientCommand` can swallow `rate`, and then each forwarded command
+waits the full 15 seconds and says it got no answer. If a mod swallows
+only one, every later forwarded command waits and says the same until the next
+level or connection.
 
 ## Features
 
@@ -88,8 +99,8 @@ local server; without one, `cmd` adds `needs a local server`.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
-- Over WebRTC, moves can overtake a command sent before them, so `cmd` can still
-  return before a remote room's reply. (unchecked)
+- `cmd`'s wait in a WebRTC room has only been tried over WebSocket, with the
+  reliable messages held back. (unchecked)
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).

@@ -40,6 +40,8 @@ import {
 } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { netCanSendMessage } from "../../../src/net/driver.ts";
+import { msgWriteByte, msgWriteString } from "../../../src/net/msg_write.ts";
+import { clc_stringcmd } from "../../../src/net/protocol/protocol_defs.ts";
 import {
   clGetIncomingSequence,
   clGetOutgoingSequence,
@@ -76,6 +78,7 @@ import {
   type AgentGotoOpts,
   agentMapName,
   type AgentObserveOpts,
+  agentRateAsked,
   agentStore,
   type AgentXYZ,
   BRUSH_KINDS,
@@ -1482,10 +1485,12 @@ async function agentCommandNow(input: unknown) {
   const text = String(input);
   if (agentStore.mode === "lockstep") agentCheckRemote();
   localServerOnlyRan.clear();
+  const unsent = cls.message.cursize; // what was queued before this command
   cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
   cbufExecute();
+  agentNoteOwnRate(unsent);
   const worker = localServerLink();
   // lockstep: asked ahead of the tic, which then brings the answer
   const ran = agentStore.mode === "lockstep" ? worker?.ran() : undefined;
@@ -1533,6 +1538,31 @@ async function agentCommandNow(input: unknown) {
     }
   }
   return lines.join("\n");
+}
+
+// The connection agentRateAsked's questions went over
+let rateConnection: typeof cls.netcon = null;
+
+// A `rate` with no argument as cls.message carries it, which the server answers
+// with its rate
+const AGENT_ASKS_RATE = new RegExp(
+  String.fromCharCode(clc_stringcmd) + '"?rate"?\\s*\\0',
+  "gi",
+);
+const _latin1 = new TextDecoder("latin1");
+
+// The command's own `rate` (cmd rate) is answered ahead of cmd's question,
+// maybe before cmd gets to ask that: note it as soon as it is queued
+function agentNoteOwnRate(from: number) {
+  // the questions of an earlier connection get no answer
+  if (cls.netcon !== rateConnection) agentRateAsked.length = 0;
+  rateConnection = cls.netcon;
+  if (localServer().active || agentReady() === false) return;
+  const queued = _latin1.decode(
+    cls.message.data.subarray(from, cls.message.cursize),
+  );
+  const own = queued.match(AGENT_ASKS_RATE)?.length ?? 0;
+  for (let i = 0; i < own; i++) agentRateAsked.push(false);
 }
 
 const AGENT_NO_REPLY =
@@ -1583,23 +1613,29 @@ async function agentWaitReply(): Promise<boolean> {
   return true;
 }
 
-// A remote server is any time away, but says which move it read last
-// (svc_moveack). Over WebSocket, which keeps order, one that acknowledges a
-// move sent after the command has run it; its print is sent behind that
-// frame's update, so wait for a second round trip. WebRTC sends moves on a
-// channel of their own, which can overtake the command: a likely wait there,
-// not a certain one.
+// A remote server is any time away, and over WebRTC moves and their
+// acknowledgements (svc_moveack) go unordered, so they can pass a command or
+// its print. So send `rate` after the command on the reliable channel: the
+// server answers there, behind the command's print. Its `Current rate is N`
+// shows in the player's console, and a mod's SV_ParseClientCommand can swallow
+// it. Then wait for the server to acknowledge a move sent after that, so that
+// the game state has the command's effect too.
 async function agentWaitRemote(): Promise<boolean> {
-  for (let trip = 0; trip < 2; trip++) {
-    const mark = clGetOutgoingSequence(); // the next move to be sent
-    const ok = await agentWaitFor(() =>
-      clGetIncomingSequence() >= mark ||
-      // a new level or connection starts the numbers again
-      clGetOutgoingSequence() < mark || agentReady() === false
-    );
-    if (ok === false) return false;
-  }
-  return true;
+  if (agentReady() === false) return true;
+  agentRateAsked.push(true);
+  msgWriteByte(cls.message, clc_stringcmd);
+  msgWriteString(cls.message, "rate");
+  const sent = clGetOutgoingSequence();
+  // a new level or connection starts the moves again
+  const gone = () => clGetOutgoingSequence() < sent || agentReady() === false;
+  // Answers come in order, so those a call gave up on come first: they stay
+  // asked until they are in, or a new level or connection drops them
+  const replied = await agentWaitFor(() =>
+    gone() || agentRateAsked.length === 0
+  );
+  if (replied === false) return false;
+  const mark = clGetOutgoingSequence(); // the next move to be sent
+  return await agentWaitFor(() => gone() || clGetIncomingSequence() >= mark);
 }
 
 /**

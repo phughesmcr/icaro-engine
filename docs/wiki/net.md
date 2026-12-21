@@ -252,5 +252,9 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - Playing on other engines' servers isn't a goal. A server that names any
   protocol but Icaro's is refused. `sv_protocol` takes QuakeSpasm's values and
   changes nothing.
+- No message says a client's command has run, and `svc_moveack` can't: over
+  WebRTC moves and snapshots are unordered with the reliable channel. The
+  [agent](agent.md)'s `cmd` asks the server its `rate` behind the command
+  instead, which needs no new message (owner, 21 December 2026).
 - `net_messagetimeout` is 65 seconds, as in QuakeWorld; id and QuakeSpasm wait
   300.

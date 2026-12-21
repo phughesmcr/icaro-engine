@@ -25,6 +25,7 @@ import {
 } from "../../../src/host/local_server.ts";
 import { netIsLocalClientSocket } from "../../../src/net/transports.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
+import { clSetAgentPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
@@ -41,6 +42,8 @@ import {
   agentMapName,
   type AgentMode,
   agentPushEvent,
+  agentRateAsked,
+  agentServerPrintHook,
   agentStore,
   setConPartial,
 } from "./types.ts";
@@ -134,6 +137,7 @@ export function agentAttach(mode: string = "realtime"): AgentMode {
 
   if (mode === "lockstep") agentCheckRemote();
   conSetAgentHook(agentConsoleHook);
+  clSetAgentPrintHook(agentServerPrintHook);
   scrSetAgentHook(agentCenterHook);
 
   if (mode === "lockstep" && agentStore.mode !== "lockstep") {
@@ -170,6 +174,8 @@ export function agentDetach(): void {
   agentReleaseButtons();
   if (agentStore.mode === "lockstep") agentRestoreCvars();
   conSetAgentHook(null);
+  clSetAgentPrintHook(null);
+  agentRateAsked.length = 0;
   scrSetAgentHook(null);
   agentStore.mode = "off";
   inSetAgentDriven(false);
