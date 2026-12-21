@@ -107,11 +107,35 @@ import {
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
 import {
+  pfBufLoadfile,
+  pfBufWritefile,
   pfFclose,
+  pfFcopy,
+  pfFexists,
   pfFgets,
   pfFopen,
   pfFputs,
+  pfFread,
+  pfFremove,
+  pfFrename,
+  pfFseek,
+  pfFseek64,
+  pfFsize,
+  pfFsize64,
+  pfFwrite,
+  pfRmtree,
 } from "../../vm/builtins/files.ts";
+import {
+  pfSearchBegin,
+  pfSearchEnd,
+  pfSearchFopen,
+  pfSearchGetfilemtime,
+  pfSearchGetfilename,
+  pfSearchGetfilesize,
+  pfSearchGetpackagename,
+  pfSearchGetsize,
+  pfWhichpack,
+} from "../../vm/builtins/search.ts";
 import {
   pfGetsurfaceclippedpoint,
   pfGetsurfacenearpoint,
@@ -493,6 +517,18 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["isfunction", pc.pfIsfunction, 607, null], // float(string s)
   ["digest_hex", pc.pfDigestHex, 639, null], // string(string digest, string data, ...)
   ["builtin_find", pfBuiltinFind, 100, null], // float(string name)
+  ["search_begin", pfSearchBegin, 444, null], // float(string pattern, float flags, float quiet, ...)
+  ["search_end", pfSearchEnd, 445, null], // void(float handle)
+  ["search_getsize", pfSearchGetsize, 446, null], // float(float handle)
+  ["search_getfilename", pfSearchGetfilename, 447, null], // string(float handle, float num)
+  ["whichpack", pfWhichpack, 503, null], // string(string filename, float makereferenced)
+  ["buf_loadfile", pfBufLoadfile, 535, null], // float(string filename, float buf)
+  ["buf_writefile", pfBufWritefile, 536, null], // float(float fhandle, float buf, ...)
+  ["fcopy", pfFcopy, 650, null], // float(string from, string to)
+  ["frename", pfFrename, 651, null], // float(string from, string to)
+  ["fremove", pfFremove, 652, null], // float(string name)
+  ["fexists", pfFexists, 653, null], // float(string name)
+  ["rmtree", pfRmtree, 654, null], // float(string path)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -617,6 +653,18 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["ftou", pc.pfFtou, 0, null],
   ["utof", pc.pfUtof, 0, null],
   ["tokenize_menuqc", pfTokenize, 0, null],
+  // files and searches, numberless
+  ["fseek", pfFseek, 0, null],
+  ["fseek64", pfFseek64, 0, null],
+  ["fsize", pfFsize, 0, null],
+  ["fsize64", pfFsize64, 0, null],
+  ["fread", pfFread, 0, null],
+  ["fwrite", pfFwrite, 0, null],
+  ["search_packfile_begin", pfSearchBegin, 0, null],
+  ["search_getfilesize", pfSearchGetfilesize, 0, null],
+  ["search_getfilemtime", pfSearchGetfilemtime, 0, null],
+  ["search_getpackagename", pfSearchGetpackagename, 0, null],
+  ["search_fopen", pfSearchFopen, 0, null],
 ];
 
 /**

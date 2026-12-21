@@ -1031,6 +1031,18 @@ Deno.test("files open together share a program's quota, however many there are",
   }
 });
 
+Deno.test("fcopy refuses a file past the size cap, with or without a folder", () => {
+  const restore = setup();
+  comAddVirtualFile("data/huge.bin", new Uint8Array(PR_FILES_QUOTA + 1));
+
+  try {
+    assertEqual(call(pfFcopy, "huge.bin", "copy.bin"), -2);
+    assertEqual(localStorage.getItem(USER_FILE_PREFIX + "data/copy.bin"), null);
+  } finally {
+    restore();
+  }
+});
+
 Deno.test("a program can't pad a file past the size cap, with or without a folder", () => {
   const restore = setup();
 

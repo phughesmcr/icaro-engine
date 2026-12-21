@@ -54,6 +54,8 @@ much less than those engines do.
   a server shutdown all call it, so a caller keeps no list of things to clear. The
   server's `Qcvm` is not replaced, since its builtin table and `prExtfields` are
   held once; it is reset in place.
+- **Files on the server.** A server program has no folder of its own: each file it
+  writes is held to 4 MiB, but its files have no total cap.
 - **Entities.** All of a map's entities are in one flat block of memory
   ([perf](perf.md)).
 - **Full and HUD-only programs.** A client program that is the very file the server
@@ -147,12 +149,12 @@ empty cell means that it doesn't apply there.
 | Scripted particles, rain and snow | QSS, FTE | done | done |
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity`; the server's `tracebox` isn't lag compensated, unlike `traceline`, so a mod that uses it for hitscan or melee registers hits online differently (owner, 21 December 2026, to match QSS) | QSS, FTE | done | done |
 | String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
-| `whichpack`, `search_*` | QSS, FTE | missing | done |
+| `whichpack`, `search_*`; renaming, copying and removing files | QSS, FTE | done | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
-| `checkpvs`, `getmodelindex`, `stopsound`; renaming, copying and removing files | QSS, FTE | missing | done |
+| `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | missing | done |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
 | `forceinfokey`, `findradius_list`, `isbackbuffered` | QSS, FTE | missing | missing |

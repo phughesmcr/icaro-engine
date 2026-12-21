@@ -107,6 +107,8 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_FINDCHAINFLOAT", [403]),
   qcExtension("DP_QC_FINDFLAGS", [449]),
   qcExtension("DP_QC_FINDFLOAT", [98], 1),
+  qcExtension("DP_QC_FS_SEARCH", [444, 445, 446, 447]),
+  qcExtension("DP_QC_FS_SEARCH_PACKFILE", [444, 445, 446, 447]),
   qcExtension("DP_QC_GETSURFACE", [434, 435, 436, 437, 438, 439]),
   qcExtension("DP_QC_MINMAXBOUND", [94, 95, 96], 1),
   qcExtension("DP_QC_MULTIPLETEMPSTRINGS", []),
@@ -136,6 +138,7 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_VECTOANGLES_WITH_ROLL", [51]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
   qcExtension("DP_REGISTERCVAR", [93], 1),
+  qcExtension("DP_QC_WHICHPACK", [503]),
   qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
   qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
@@ -188,10 +191,6 @@ export const prClientQcextensions: readonly QcExtension[] = [
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
   // the client's common builtins (shared.ts)
-  // the client's file builtins (files.ts)
-  qcExtension("DP_QC_FS_SEARCH", [444, 445, 446, 447]),
-  qcExtension("DP_QC_FS_SEARCH_PACKFILE", [444, 445, 446, 447]),
-  qcExtension("DP_QC_WHICHPACK", [503]),
   // the server list (host_cache.ts)
   qcExtension(
     "FTE_CSQC_SERVERBROWSER",
