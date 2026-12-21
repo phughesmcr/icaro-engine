@@ -37,6 +37,10 @@ layers` enforces the split, so another backend could replace Three.js.
   changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
   The graphics card combines the light styles. The liquids' batches
   (`water.ts`) are the same, one a texture and lit lightmap block.
+- `src/render/sky_chain.ts`: the sky. The world's is one mesh a layer over one
+  geometry, whose index holds the sky surfaces in the walk's list, rewritten
+  when the list changes, so it is a draw a layer. A brush entity's sky faces
+  are a mesh each.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
@@ -168,8 +172,7 @@ otherwise, where there is one.
   - Scripted particles are a draw for each texture and blend (18 to 46 a view on
     `ad_sepulcher`); id's are one.
   - Sprites, coronas (`gl_flashblend 1`) and a brush entity's liquids are a draw
-    each, the sky two a surface (up to 24 a view on `lq_e1m1`, counted before
-    sky surfaces were batched).
+    each, and its sky faces a draw each a layer.
   - The default dynamic lights (`r_dlightpixel 0`) are added to the light maps
     on the CPU.
 - Planned after 1.0: normal and gloss maps, with the light's direction from a `.lux`

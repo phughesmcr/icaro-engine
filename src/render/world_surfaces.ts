@@ -108,7 +108,7 @@ export function rCleanupSkyMeshes(): void {
 // have, so warmup.ts can compile their programs behind the loading
 // plaque. The meshes are never added to the scene. The water materials are
 // the ones drawGLWaterPoly will use (cached by texture); the sky ones are
-// the ones rDrawSkySurfaces will use.
+// the ones rDrawWorldSky and rDrawSkySurfaces will use.
 
 let _warmWaterGeometry: THREE.BufferGeometry | null = null;
 let _warmWaterBatchGeometry: THREE.BufferGeometry | null = null;
