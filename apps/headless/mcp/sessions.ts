@@ -61,7 +61,7 @@ export type DevOpenOptions = {
   timeout?: number; // ms a request may take (default 120000); not sent on
 };
 
-const ROOT = new URL("../../../", import.meta.url);
+const REPO_ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
@@ -153,9 +153,9 @@ async function common_dir(root: string): Promise<string> {
  */
 export async function dev_root(
   root: string | undefined,
-  here = fileURLToPath(ROOT),
+  here = fileURLToPath(REPO_ROOT),
 ): Promise<URL> {
-  if (root === undefined) return ROOT;
+  if (root === undefined) return REPO_ROOT;
   if (isAbsolute(root) === false) {
     throw new Error("open: root is an absolute path");
   }

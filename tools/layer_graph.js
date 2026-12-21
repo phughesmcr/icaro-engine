@@ -613,15 +613,6 @@ export const DUPLICATE_GLOBALS = [
     names: ["losStart"],
     files: ["apps/headless/agent/text.ts", "apps/headless/agent/walk_grid.ts"],
   },
-  {
-    why: "each file's own repository root: sessions.ts imports nothing from " +
-      "apps/, and the Worker entry can't take node: modules",
-    names: ["ROOT"],
-    files: [
-      "apps/headless/dev/server_worker_entry.ts",
-      "apps/headless/mcp/sessions.ts",
-    ],
-  },
 ];
 
 const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;
