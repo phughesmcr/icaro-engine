@@ -10,6 +10,7 @@ import {
 } from "../../vm/opcodes.ts";
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { edAlloc, edFree } from "../../vm/edict.ts";
+import { edCopyentity } from "../../vm/builtins/entities.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { modForName } from "../../sim/model/load.ts";
 import { mod_brush } from "../../sim/model/types.ts";
@@ -202,6 +203,16 @@ export function pfFindradius(): void {
   }
 
   prReturnEdict(chain);
+}
+
+/**
+ * copyentity #400, linked
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_copyentity
+ */
+export function pfCopyentity(): void {
+  const dst = edCopyentity();
+  svLinkEdict(svServer().world, dst, false);
+  prReturnEdict(dst);
 }
 
 /**

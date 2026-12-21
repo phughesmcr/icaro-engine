@@ -145,7 +145,7 @@ empty cell means that it doesn't apply there.
 | `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
-| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | missing | done |
+| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | done | done |
 | `bitshift`, `whichpack`, `search_*`, string buffers (`buf_*`) | QSS, FTE | missing | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | missing | done |

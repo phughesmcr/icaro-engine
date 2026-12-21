@@ -112,6 +112,13 @@ import {
   pfGetsurfacetexture,
 } from "./surfaces.ts";
 import {
+  pfFindchain,
+  pfFindchainflags,
+  pfFindchainfloat,
+  pfFindflags,
+  pfFindfloat,
+} from "../../vm/builtins/entities.ts";
+import {
   pfMemalloc,
   pfMemcpy,
   pfMemfill8,
@@ -143,6 +150,7 @@ import {
   pfAim,
   pfMakevectors,
   pfPointcontents,
+  pfTracebox,
   pfTraceline,
   pfTracetoss,
   svClearTraceScratch,
@@ -156,6 +164,7 @@ import {
   pfSetspawnparms,
 } from "./level.ts";
 import {
+  pfCopyentity,
   pfFind,
   pfFindradius,
   pfNextent,
@@ -427,6 +436,13 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["bound", pfBound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
   ["pow", pfPow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
   ["checkextension", pfCheckextension, 99, null], // float(string extname)
+  ["tracebox", pfTracebox, 90, null], // void(vector v1, vector mins, vector maxs, vector v2, float nomonsters, entity ignore)
+  ["findfloat", pfFindfloat, 98, null], // entity(entity start, .float fld, float match)
+  ["copyentity", pfCopyentity, 400, null], // entity(entity from, optional entity to)
+  ["findchain", pfFindchain, 402, null], // entity(.string fld, string match, optional .entity chain)
+  ["findchainfloat", pfFindchainfloat, 403, null], // entity(.float fld, float match, optional .entity chain)
+  ["findflags", pfFindflags, 449, null], // entity(entity start, .float fld, float match)
+  ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
   ["fgets", pfFgets, 112, "FRIK_FILE"], // string(float fhandle)
