@@ -109,32 +109,52 @@ const DEV_BACKENDS: Record<string, Backend> = {
   }),
 };
 
-/**
- * How each play backend's child is started: read and env, no network and no
- * write. The flags are fixed here and take no client string; the content goes
- * in the child's open request, which the child checks. A child also ends when
- * its stdin does, so it can't outlive the server that started it.
- */
-const PLAY_BACKENDS: Record<string, (root: URL) => Spawn> = {
-  headless: (root) => ({
-    command: "deno",
-    args: [
-      "run",
-      "--no-prompt",
-      "--allow-read",
-      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-      "--config=" + fileURLToPath(new URL("deno.json", root)),
-      fileURLToPath(new URL("apps/headless/mcp/session_child.ts", root)),
-    ],
-  }),
-};
+/** The agent MCP server's profiles that start play children */
+export type PlayProfile = "play" | "benchmark";
 
-/** How a play session starts this backend's child. */
-export function play_backend(name: string, root = REPO_ROOT): Spawn {
-  if (Object.hasOwn(PLAY_BACKENDS, name) === false) {
+// The play child, headless: read and env, no network and no write
+const play_headless = (root: URL): Spawn => ({
+  command: "deno",
+  args: [
+    "run",
+    "--no-prompt",
+    "--allow-read",
+    "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+    "--config=" + fileURLToPath(new URL("deno.json", root)),
+    fileURLToPath(new URL("apps/headless/mcp/session_child.ts", root)),
+  ],
+});
+
+/**
+ * How each profile's play children are started, by backend. The flags are
+ * fixed here and take no client string; the content goes in the child's open
+ * request, which the child checks. A benchmark child has a play child's flags
+ * and session_child.ts's BENCHMARK_FLAG, which puts it in benchmark mode for
+ * its life. A child also ends when its stdin does, so it can't outlive the
+ * server that started it.
+ */
+const PLAY_BACKENDS: Record<PlayProfile, Record<string, (root: URL) => Spawn>> =
+  {
+    play: { headless: play_headless },
+    benchmark: {
+      headless: (root) => {
+        const { command, args } = play_headless(root);
+        return { command, args: [...args, "--benchmark"] };
+      },
+    },
+  };
+
+/** How a session of a profile starts this backend's child. */
+export function play_backend(
+  name: string,
+  root = REPO_ROOT,
+  profile: PlayProfile = "play",
+): Spawn {
+  const backends = PLAY_BACKENDS[profile];
+  if (Object.hasOwn(backends, name) === false) {
     throw new Error("open: no play backend " + JSON.stringify(name));
   }
-  return PLAY_BACKENDS[name](root);
+  return backends[name](root);
 }
 
 /** The starter for this backend, or an error naming the ones there are. */
@@ -538,10 +558,15 @@ export async function dev_open(
  */
 export function play_open(
   content: unknown,
-  options: { backend?: string; timeout?: number; signal?: AbortSignal } = {},
+  options: {
+    backend?: string;
+    profile?: PlayProfile;
+    timeout?: number;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<{ session: DevSession; opened: unknown }> {
-  const { backend = "headless", ...rest } = options;
-  return play_spawn(play_backend(backend), content, rest);
+  const { backend = "headless", profile = "play", ...rest } = options;
+  return play_spawn(play_backend(backend, REPO_ROOT, profile), content, rest);
 }
 
 /**

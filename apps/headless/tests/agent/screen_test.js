@@ -1,7 +1,6 @@
 // apps/headless/agent/screen.ts screen tier: agentScreenshot and
 // agentScreenRGBA against
-// stub canvases (the headless host has no renderer), and the MCP screenshot
-// tool, which says it has no pixels headless.
+// stub canvases (the headless host has no renderer).
 
 import { assert } from "../../../../tests/support/assert.ts";
 import {
@@ -136,22 +135,6 @@ Deno.test({
     agentScreenshot(page.gl, 8);
     const small = log.filter((l) => l[0] === "toDataURL").at(-1);
     assert(small[3] === 32 && small[1] === "image/jpeg", "min 32, JPEG");
-  },
-});
-
-Deno.test({
-  name:
-    "agent screen: the MCP screenshot tool refuses headless and points to screen_rgba",
-  ...ENGINE_TEST,
-  fn: async () => {
-    const session = await mcp_session({ open: local_open });
-    await session.raw("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
-    const r = await session.raw("screenshot", { width: 320 });
-    assert(r.isError === true, "screenshot succeeded headless");
-    const text = r.content[0].text;
-    assert(text.includes("screen_rgba"), text);
-    const bad = await session.raw("screenshot", { width: 1 });
-    assert(bad.isError === true, "width 1 accepted");
   },
 });
 

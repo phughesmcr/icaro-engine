@@ -38,7 +38,32 @@ tool takes that id, and `close` ends the session and its process. At most 8
 sessions are open at a time. Each session's calls run one at a time, in the
 order they arrive, `close` included; sessions run side by side, so two with the
 same seed and calls reach the same state hash. A session whose process dies
-says so on every later call. The server takes no arguments.
+says so on every later call.
+
+The task that starts the server picks its profile; no client can change it.
+`deno task agent-mcp` is **play**: `open`, `close`, `start`, `step`, `goto`,
+`turn_to`, `attack`, `observe`, `cmd`, `key` and `menu`. `deno task
+agent-mcp-bench` is **benchmark**: `open`, `close`, `start`, `step`, `observe`,
+`key` and `menu`, with what a player could see and nothing else. At start the
+server checks its own grants against its profile's and exits, naming each one
+that differs, if they don't match. No profile lists `screenshot`, since the
+headless host has no pixels.
+
+In play, `truth: true` adds what only the game's server knows: monster health,
+doors, buttons, lifts, exits and teleporters. Every tool that returns an
+observation takes it, and it is off unless asked for. Off, the entity list still
+has what is in the latest update but behind a wall, marked `hidden`.
+
+A benchmark session's child enforces its rules, so they hold for a caller that
+writes to its pipes directly. It runs no `goto`, `turn_to`, `attack` or `cmd`,
+refuses `truth: true` and the map tier, and lists only the entities in the
+player's line of sight. `key` refuses the console's keys, a key bound to
+`toggleconsole`, and every key but escape while the console takes the keys (as
+it does with no game). `key` and `menu` refuse the Options menu's "Go to
+console". An observation keeps the status line (map, time, health, armor,
+weapon, ammo, keys, kills, secrets, position, yaw, pitch, ground, water), the
+menu or console focus, the events (level, damage, death, kills, secrets, keys,
+intermission, console and centre prints) and the tic and state hash.
 
 A long call can be cancelled (`notifications/cancelled`). A queued one is
 dropped. A running `step`, `goto` or `attack` stops at its next tic and the
@@ -94,8 +119,8 @@ level or connection.
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
-| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; the headless host only, so its `screenshot` always returns an error |
-| A fair-play profile for benchmarks | missing | `attack` aims for the agent. Planned: a `benchmark` profile, where `attack` fires only straight ahead and server-only fields are hidden; scores compare only within one profile |
+| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play` and `benchmark` profiles, picked by the task; no `screenshot` headless |
+| A fair-play profile for benchmarks | partial | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth` or map tier, enforced in the child. A QuakeC cheat sent as `step`'s impulse (id's `impulse 9`) and a save loaded from the menu are not refused. Scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
@@ -103,10 +128,10 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools, with
-  `play`, `benchmark` and `dev` profiles, an `exec` tool, and Tasks and Events
-  for long actions ([agent-mcp](../design/agent-mcp.md)). It replaces the
-  planned `act` tool.
+- Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools in a
+  `dev` profile beside `play` and `benchmark`, with an `exec` tool, and Tasks
+  and Events for long actions ([agent-mcp](../design/agent-mcp.md)). It
+  replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -144,9 +169,16 @@ level or connection.
   are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
   write), and no client string reaches its command line. The server's own
   `--allow-run=deno` could start anything, so its flags prove nothing.
-- On someone else's server, the map tier and `truth: true` would show what a
-  player can't see, so the play session child refuses them without a local
-  server (`sv.active`), for every operation.
+- The `deno task` that starts the MCP server picks its profile, never a
+  client, and the server exits if its grants aren't its profile's.
+- `truth` and the map tier show what a player can't see. `truth` is off unless
+  a call asks for it, and on someone else's server the session child refuses
+  both (`sv.active`), for every operation.
+- Benchmark is strict: raw input, the menus and what is in the player's line of
+  sight, with no macros, console or server-only facts, so scores measure the
+  model, not our macros. Its child enforces this; the server only hides the
+  tools. Entities in sight but behind the player are still listed, as one turn
+  shows them.
 - Actions go through the client's own input (`+forward` and the rest, with a
   reserved key number, and `cl.viewangles`), so the server sees an ordinary
   move and Quake's physics are untouched. A macro stops early on damage or a new

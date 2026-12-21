@@ -322,7 +322,10 @@ Deno.test({
     await start(1, true, GRUNT_MAP);
     const NEW =
       /^goto -480,-96,-192: new enemy #(\d+) grunt \d+u .*hp\d+, stopped/;
-    const met = first(await call("goto", { pos: HEALTH, ents: 0 }));
+    // truth names its hp (off unless asked for)
+    const met = first(
+      await call("goto", { pos: HEALTH, ents: 0, truth: true }),
+    );
     const m = met.match(NEW);
     assert(m !== null, met);
     const id = Number(m[1]);
@@ -335,7 +338,9 @@ Deno.test({
 
     // A new game forgets it
     await start(1, true, GRUNT_MAP);
-    const again = first(await call("goto", { pos: HEALTH, ents: 0 }));
+    const again = first(
+      await call("goto", { pos: HEALTH, ents: 0, truth: true }),
+    );
     assert(again === met, again + " != " + met);
 
     // Opted out, the same walk doesn't stop for it

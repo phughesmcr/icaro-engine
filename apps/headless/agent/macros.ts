@@ -1646,23 +1646,30 @@ async function agentWaitRemote(): Promise<boolean> {
  * Starts a single-player map at a skill (0 easy to 3 nightmare). hostMapF
  * closes the console and menu, as in C. With listen (?listen beside ?map=)
  * the game keeps the maxplayers, deathmatch and coop it has, as
- * `-listen <n> +map` does.
+ * `-listen <n> +map` does. observe is the options of the observation it
+ * returns (agentObserve's).
  */
 export function agentNewGame(
   map = "start",
   skill = 1,
   listen = false,
+  observe: AgentObserveOpts & { format?: "text" } = {},
 ): Promise<string> {
-  return agentSerial(() => agentNewGameNow(map, skill, listen));
+  return agentSerial(() => agentNewGameNow(map, skill, listen, observe));
 }
-async function agentNewGameNow(map: string, skill: number, listen: boolean) {
+async function agentNewGameNow(
+  map: string,
+  skill: number,
+  listen: boolean,
+  observe: AgentObserveOpts & { format?: "text" },
+) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
   if (agentStore.mode === "off") agentAttach("realtime");
   // A missing map leaves the running game alone (and fails at once, not
   // after the load timeout)
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
-    return 'no map "' + map + '"\n' + agentObserve();
+    return 'no map "' + map + '"\n' + agentObserve(observe);
   }
   agentReleaseButtons(); // a held step's buttons don't carry into the new game
   const first = Math.min(agentStore.eventSeq, agentStore.eventRead);
@@ -1675,8 +1682,10 @@ async function agentNewGameNow(map: string, skill: number, listen: boolean) {
     agentReady() && agentMapName() === map.toLowerCase()
   );
   agentStore.eventRead = first; // the load's events (level, intro text) come with the observation
-  if (ok === false) return "failed to load " + map + "\n" + agentObserve();
-  return agentObserve();
+  if (ok === false) {
+    return "failed to load " + map + "\n" + agentObserve(observe);
+  }
+  return agentObserve(observe);
 }
 
 /**

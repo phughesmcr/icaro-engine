@@ -263,9 +263,14 @@ export function agentModelKind(ent: Entity): string | null {
  * The nearest entities the client knows about, with the yaw and pitch change
  * that would face each one (so `yaw` can be passed straight to agentStep).
  * With a local server, `truth` adds monster health, brush entity kinds and
- * the level's exits and teleporters.
+ * the level's exits and teleporters. With seen, only those in the player's
+ * line of sight are listed and counted (none of the hidden ones).
  */
-export function agentEntities(max = 10, truth = true): AgentEntities {
+export function agentEntities(
+  max = 10,
+  truth = true,
+  seen = false,
+): AgentEntities {
   if (agentReady() === false) return [];
   const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return [];
@@ -308,7 +313,9 @@ export function agentEntities(max = 10, truth = true): AgentEntities {
       }
     }
 
-    list.push(agentDescribe(i, kind, losEnd, hp, true, facing));
+    const d = agentDescribe(i, kind, losEnd, hp, true, facing);
+    if (seen && d.visible === false) continue;
+    list.push(d);
   }
 
   if (useTruth) {
