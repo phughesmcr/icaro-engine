@@ -21,6 +21,7 @@ import {
   CLIENT_SETTINGS_FILE,
 } from "./game_settings.js";
 import { quakeProducts } from "../../src/games/quake/products.ts";
+import { MAX_FILES_IN_PACK } from "../../src/fs/pak_format.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
 
@@ -171,6 +172,46 @@ export function Client_PakEntries(bytes) {
     bytes.subarray(dirofs, dirofs + dirlen),
     bytes.byteLength,
   ).entries;
+}
+
+/**
+ * The pak bytes with data added as name, in place of any file of that name.
+ * The files keep their bytes and order: only the directory is written anew.
+ */
+export function Client_PakAdd(bytes, name, data) {
+  const { dirofs, dirlen } = Client_PakDirectory(bytes, null, bytes.byteLength);
+  const entries = Client_PakDirectory(
+    bytes,
+    bytes.subarray(dirofs, dirofs + dirlen),
+    bytes.byteLength,
+  ).entries;
+  const kept = [];
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i].name.toLowerCase() === name.toLowerCase()) continue;
+    const at = dirofs + i * PAK_ENTRY_BYTES;
+    kept.push(bytes.subarray(at, at + PAK_ENTRY_BYTES));
+  }
+  // the engine refuses to mount a pak of more
+  if (kept.length >= MAX_FILES_IN_PACK) {
+    throw new Error(
+      "the pak already holds " + kept.length + " files, with no room for " +
+        name + ": split it into more paks",
+    );
+  }
+  const newDirofs = bytes.byteLength + data.byteLength;
+  const newDirlen = (kept.length + 1) * PAK_ENTRY_BYTES;
+  const out = new Uint8Array(newDirofs + newDirlen);
+  out.set(bytes);
+  out.set(data, bytes.byteLength);
+  kept.forEach((record, i) => out.set(record, newDirofs + i * PAK_ENTRY_BYTES));
+  const added = newDirofs + kept.length * PAK_ENTRY_BYTES;
+  for (let i = 0; i < name.length; i++) out[added + i] = name.charCodeAt(i);
+  const view = new DataView(out.buffer);
+  view.setInt32(added + PAK_NAME_BYTES, bytes.byteLength, true);
+  view.setInt32(added + PAK_NAME_BYTES + 4, data.byteLength, true);
+  view.setInt32(4, newDirofs, true);
+  view.setInt32(8, newDirlen, true);
+  return out;
 }
 
 /**
@@ -409,6 +450,7 @@ async function readSettings(gameDir, game) {
   };
   return {
     settings,
+    file: bytes,
     icon: await image(settings.icon, Client_CheckIcon),
     shareImage: await image(settings.shareImage, Client_PngSize),
   };
@@ -497,6 +539,37 @@ export async function Client_ReadGame(dataDir, game, own) {
     }
   } finally {
     for (const pak of commercial) pak.file.close();
+  }
+  const firstMap = page?.settings.firstMap;
+  if (firstMap !== undefined) {
+    // the engine finds files whatever their case
+    const bsp = ("maps/" + firstMap + ".bsp").toLowerCase();
+    const found = [...paks.map((p) => p.bytes), ...own].some((bytes) =>
+      Client_PakEntries(bytes).some((e) => e.name.toLowerCase() === bsp)
+    );
+    if (found === false) {
+      throw new Error(
+        gameDir + "/" + CLIENT_SETTINGS_FILE + ": firstMap " +
+          JSON.stringify(firstMap) + " has no " + bsp +
+          " in the game's paks or Icaro's",
+      );
+    }
+  }
+  // the engine reads the settings from the game's last pak, which wins over
+  // the others
+  const last = paks.at(-1);
+  if (page !== null && last !== undefined) {
+    try {
+      last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
+    } catch (e) {
+      throw new Error(last.from + ": " + e.message);
+    }
+    if (last.bytes.byteLength > CLIENT_MAX_FILE_BYTES) {
+      throw new Error(
+        last.from + " with " + CLIENT_SETTINGS_FILE +
+          " is over the 25 MiB asset limit: split it into more paks",
+      );
+    }
   }
   return {
     paks,

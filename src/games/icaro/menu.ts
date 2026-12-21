@@ -15,6 +15,7 @@ import {
 import { SERVER_OK } from "../../platform/trust.ts";
 import { ICARO_SOURCE_URL } from "../../platform/source_url.ts";
 import { comFindFile, comListMaps } from "../../fs/game_files.ts";
+import { comFirstMap } from "../../fs/game_settings.ts";
 import { localServer } from "../../host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
 import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";
@@ -325,13 +326,14 @@ const episode: MenuEpisode = {
 const episodes: readonly MenuEpisode[] = [episode];
 const teamplayNames = ["Off", "No Friendly Fire", "Friendly Fire"];
 
-/** A new game's map is first, then the rest by name. */
+/** A new game's map (icaro.json's firstMap) is first, then the rest by name. */
 function mRoomsListLevels() {
   // 0: the base's maps are smaller than Quake's item models, which the default
   // size leaves out, so those go by their names here
+  const first = comFirstMap();
   const names = comListMaps(0).map((map) => map.name)
-    .filter((name) => name !== "start" && /^(?!b_)[\w-]+$/i.test(name));
-  levels = ["start", ...names].map((name) => ({ name, description: "" }));
+    .filter((name) => name !== first && /^(?!b_)[\w-]+$/i.test(name));
+  levels = [first, ...names].map((name) => ({ name, description: "" }));
   episode.levels = levels.length;
 }
 

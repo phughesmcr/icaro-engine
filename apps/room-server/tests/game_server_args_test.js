@@ -12,6 +12,7 @@ const {
   gameArgv,
   Room_RegisterRuleCvars,
   parseArgs,
+  Room_ApplyGameSettings,
   gameDirectories,
   configError,
 } = await import("../game_server.ts");
@@ -484,4 +485,51 @@ Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
   assertEqual(max(["-dedicated", "-port", "5000"]), 8, "a flag is no count");
   const config = parseArgs(["-dedicated", "-port", "5000"], createConfig());
   assertEqual(config.port, 5000, "the next flag is still parsed");
+});
+
+Deno.test("the game's icaro.json names the map when -map doesn't", () => {
+  const applied = (firstMap, ...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, {
+      firstMap,
+      players: { default: null, max: null },
+      rooms: { type: null, hide: [] },
+    });
+    return config.maps.join();
+  };
+  assertEqual(applied("arena"), "arena");
+  assertEqual(applied(null), "start");
+  assertEqual(applied("arena", "-map", "start"), "start");
+});
+
+Deno.test("the game's icaro.json sets the player count and co-op no flag did", () => {
+  const applied = (...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, {
+      firstMap: null,
+      players: { default: 6, max: 8 },
+      rooms: { type: "coop", hide: [] },
+    });
+    return config.maxClients + " " + config.gameOptions.coop;
+  };
+  assertEqual(applied(), "6 1");
+  assertEqual(applied("-dedicated"), "6 1");
+  assertEqual(applied("-dedicated", "2"), "2 1");
+  assertEqual(applied("-maxclients", "12", "-coop", "0"), "12 0");
+  assertEqual(applied("-map", "dm1,dm2"), "6 undefined");
+});
+
+Deno.test("a game's players.max caps a server no flag gave a count", () => {
+  const applied = (max, ...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, {
+      firstMap: null,
+      players: { default: null, max },
+      rooms: { type: null, hide: [] },
+    });
+    return config.maxClients;
+  };
+  assertEqual(applied(2), 2);
+  assertEqual(applied(8), 4, "the server's own count");
+  assertEqual(applied(2, "-maxclients", "6"), 6);
 });

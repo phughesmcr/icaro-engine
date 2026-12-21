@@ -111,9 +111,9 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A game chosen by its content | Icaro | done | |
 | The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, players passing through, predicted at any ping, and the far side drawn through each, are done; objects don't pass, and there are no sounds, no crosshair and no touch or gamepad input for the second portal; see Open issues |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
-| A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
+| A game's own title, description, address, share card, icons, contact, lobby, first map, player counts and room menu, and its name on the launcher, from `icaro.json` | Icaro | done | `source` and `touch` are checked but not read ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's text is Icaro's |
+| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's LibreQuake wording is Icaro's |
 
 ### The 2021 rerelease
 
@@ -178,7 +178,7 @@ Still Quake's, whichever module runs:
 - The room menu wants episodes, so Icaro's module has one, "All levels".
 - `maps` leaves out maps of 32 KB or less, as QuakeSpasm does, so a game's small
   maps are missed.
-- A fork must edit the launcher's wording and the LibreQuake installer.
+- A fork must edit the launcher's LibreQuake wording and installer.
 
 The portal game:
 
@@ -207,8 +207,10 @@ Not tested:
 ## Decisions
 
 - A game stays in Quake's formats: QuakeC, BSP maps and Quake's fields. A
-  Hexen II profile is planned, and needs its own design first
-  ([protocol-design](../design/protocol-design.md#worked-example-hexen-ii)).
+  Hexen II profile is not planned: it doesn't serve link-shared multiplayer web
+  games (owner, 21 December 2026).
+  [protocol-design](../design/protocol-design.md#worked-example-hexen-ii) keeps it
+  as an example of a game profile.
 - Games are written in QuakeC. A TypeScript game API was built and removed in
   December 2026.
 - A game module is part of the engine's build, not loaded from a pak.

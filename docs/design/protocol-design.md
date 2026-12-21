@@ -1,7 +1,7 @@
 # Icaro protocol design
 
-Steps 1 to 3 of the migration are built, and steps 4 to 6 are design only. This
-keeps the wire rules that code cites and what steps 4 to 6 need; status and open
+Steps 1 to 4 of the migration are built, step 5 is design only and step 6 is cut.
+This keeps the wire rules that code cites and what step 5 needs; status and open
 work are on [netplay](../wiki/netplay.md#the-protocol). The revision history is in
 `src/net/protocol/protocol_defs.ts`; the full text, with the built entity
 extensions, is at `git show 309e0a6:docs/design/protocol-design.md`, and with
@@ -94,7 +94,7 @@ byte    11            svc_serverinfo
 long    1015          PROTOCOL_ICARO
 byte    0             hello marker (legacy 1015 sent maxclients >= 1 here)
 short   revision      `ICARO_REVISION`, the same number as the transport handshake carries
-string  game          game profile id: "quake"; later "hexen2"
+string  game          game profile id: "quake"
 long    csprogs_hash  the server's csprogs.dat, Com_BlockChecksum (MD4 folded to 32 bits), 0 for none
 long    csprogs_size  its size in bytes, 0 for none
 byte    maxclients    from here on, the body as in 1015 today
@@ -180,6 +180,9 @@ profile. The server picks the profile from the game it is running. A client
 without the profile refuses with "This client can't play <game>".
 
 ### Worked example: Hexen II
+
+The Hexen II profile is cut ([games](../wiki/games.md#decisions)); this stays as an
+illustration of a game profile.
 
 Everything below about Hexen II is as FTE defines it. Raven's source and uHexen2
 were not read.
@@ -335,16 +338,9 @@ the PR can't play together, and a demo recorded before it may stop playing.
 Steps 1 to 3 (table-driven client dispatch, the 666 and 999 demo readers, and the
 versioned hello with the renumber) are built.
 
-4. **Game profile registry.** No wire break.
-   - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
-     behind a `"quake"` profile object that the reader and the server both look
-     up. Part of it is built: the module's `protocol.id` and `tempEntities`
-     (`src/game-api/game_module.ts`), the server's `protocolId` in the hello
-     (`src/server/signon.ts`), and the client's refusal of a profile it can't
-     play (`src/client/net/parse/signon.ts`). The svc, stats and clientdata
-     tables are still one reader's.
-   - Files: a new `src/game_profile.ts`, `src/client/net/parse/`,
-     `src/games/shared/temp_entities.ts`, `src/server/signon.ts`.
+4. **Game profile registry.** No wire break. Built: a profile is
+   `ClientGame.protocol` and `GameModule.writeClientdata`
+   ([netplay](../wiki/netplay.md#the-protocol)). Stats stay the engine's.
 5. **A later revision: delta baselines and more entity extras.** Wire break.
    - `svc_icaro_baseline` (100) and `svc_icaro_static` (101) send an entity as a
      packet-entity delta from a null state, the way `SVFTE_EmitBaseline` does
@@ -359,9 +355,5 @@ versioned hello with the renumber) are built.
      (`svWriteEntitiesToClient`, `svWritePlayersToClient`),
      `src/client/net/parse/`, `tests/server/sv_packetentities_test.ts`,
      `tests/server/sv_signon_test.ts`, `tools/bench/net_bench.js` (checksum).
-6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
-   `"hexen2"` profile:
-   - its table, TE table, stats, clientdata and the two entity fields;
-   - built on steps 3 to 5.
-   - The game itself (progs, BSP, models, physics, HUD) is far larger, and needs
-     its own design.
+6. **Hexen II profile.** Cut by the owner (21 December 2026). The worked example
+   above shows what a second profile would take.
