@@ -12,6 +12,7 @@ const {
   gameArgv,
   Room_RegisterRuleCvars,
   parseArgs,
+  Room_ApplyGameSettings,
   gameDirectories,
   configError,
 } = await import("../game_server.ts");
@@ -484,4 +485,15 @@ Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
   assertEqual(max(["-dedicated", "-port", "5000"]), 8, "a flag is no count");
   const config = parseArgs(["-dedicated", "-port", "5000"], createConfig());
   assertEqual(config.port, 5000, "the next flag is still parsed");
+});
+
+Deno.test("the game's icaro.json names the map when -map doesn't", () => {
+  const applied = (firstMap, ...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, { firstMap });
+    return config.maps.join();
+  };
+  assertEqual(applied("arena"), "arena");
+  assertEqual(applied(null), "start");
+  assertEqual(applied("arena", "-map", "start"), "start");
 });

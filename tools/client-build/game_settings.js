@@ -1,11 +1,13 @@
 // A game's settings, icaro.json (docs/design/shipping-a-game.md): checked
 // whole, and the page's half applied to the files of a built client, which
 // join.js writes. The page also carries name and lobby for the engine
-// (src/platform/page_settings.ts). Some settings are checked so that a typing
+// (src/platform/page_settings.ts), and the file goes into the game's last pak
+// for the rest (src/platform/game_settings.ts). Some settings are checked so that a typing
 // mistake shows, but nothing reads them yet (CLIENT_SETTINGS_UNUSED). Every value is
 // untrusted: only the functions here put one into a page. All are pure.
 
 import { Client_ReplaceOnce } from "./bundle.js";
+import { gameSettingsIsMapName } from "../../src/platform/game_settings.ts";
 import {
   PAGE_LOBBY_META,
   PAGE_NAME_META,
@@ -18,7 +20,6 @@ export const CLIENT_SETTINGS_FILE = "icaro.json";
 /** Settings that are checked but that nothing reads yet. */
 export const CLIENT_SETTINGS_UNUSED = Object.freeze([
   "source",
-  "firstMap",
   "players",
   "rooms",
   "touch",
@@ -169,8 +170,11 @@ const CHECKS = {
   icon: fileName,
   shareImage: fileName,
   firstMap: (v) => {
-    if (/^[A-Za-z0-9_-]+$/.test(text(v)) === false) {
-      throw new Error("must be a map's name, without maps/ or .bsp");
+    if (gameSettingsIsMapName(v) === false) {
+      throw new Error(
+        "must be a map's name of letters, digits and _, at most 32, without " +
+          "maps/ or .bsp",
+      );
     }
     return v;
   },
