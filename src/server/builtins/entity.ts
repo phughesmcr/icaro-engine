@@ -10,7 +10,7 @@ import {
 } from "../../vm/opcodes.ts";
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { edAlloc, edFree } from "../../vm/edict.ts";
-import { edCopyentity } from "../../vm/builtins/entities.ts";
+import { edCopyentity, prCheckpvs } from "../../vm/builtins/entities.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { modForName } from "../../sim/model/load.ts";
 import { mod_brush } from "../../sim/model/types.ts";
@@ -26,7 +26,9 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalVector,
+  prSetGlobalFloat,
   prSetGlobalInt,
+  qcvm,
 } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
@@ -288,31 +290,62 @@ export function pfPrecacheSound(): void {
   }
 }
 
+// Precaches the model, or finds it, and gives its index
+function svPrecacheModel(s: string): number {
+  const precache = svServer().modelPrecache;
+  prCheckLatePrecache(precache, s);
+  if (precache === null || precache === undefined) return 0;
+  for (let i = 0; i < MAX_MODELS; i++) {
+    if (precache[i] === null || precache[i] === undefined) {
+      precache[i] = s;
+      // Quakespasm-Spiked: only the world (model 1) has to load
+      svServer().models[i] = modForName(s, i === 1);
+      if (svServer().models[i] === null) {
+        conWarning("Mod_LoadModel: " + s + " not found\n");
+      }
+      return i;
+    }
+    if (precache[i] === s) return i;
+  }
+  prRunError("PF_precache_model: overflow");
+}
+
 /** @see WinQuake/pr_cmds.c PF_precache_model */
 export function pfPrecacheModel(): void {
   const s = prGlobalString(OFS_PARM0);
   prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
   prCheckEmptyString(s);
+  svPrecacheModel(s);
+}
 
-  prCheckLatePrecache(svServer().modelPrecache, s);
-
-  if (svServer().modelPrecache) {
-    for (let i = 0; i < MAX_MODELS; i++) {
-      if (svServer().modelPrecache[i] == null) {
-        svServer().modelPrecache[i] = s;
-        // Quakespasm-Spiked: only the world (model 1) has to load
-        svServer().models[i] = modForName(s, i === 1);
-        if (svServer().models[i] === null) {
-          conWarning("Mod_LoadModel: " + s + " not found\n");
-        }
-        return;
+/**
+ * float(string name, optional float queryonly) getmodelindex = #200:
+ * precache_model, but returns the index; with queryonly it precaches nothing
+ * and gives 0 for a model that isn't precached. A name that starts with a
+ * space or a control character gives 0.
+ * @see FTEQW engine/server/pr_cmds.c PF_getmodelindex
+ */
+export function pfGetmodelindex(): void {
+  const s = prGlobalString(OFS_PARM0);
+  const queryonly = qcvm.prArgc > 1 && prGlobalFloat(OFS_PARM1) !== 0;
+  let index = 0;
+  if (s.length > 0 && s.charCodeAt(0) > 32) {
+    if (queryonly) {
+      const precache = svServer().modelPrecache;
+      if (precache !== null && precache !== undefined) {
+        index = Math.max(0, precache.indexOf(s));
       }
-
-      if (svServer().modelPrecache[i] === s) {
-        return;
-      }
+    } else {
+      index = svPrecacheModel(s);
     }
-
-    prRunError("PF_precache_model: overflow");
   }
+  prSetGlobalFloat(OFS_RETURN, index);
+}
+
+/**
+ * float(vector viewpos, entity viewee) checkpvs = #240
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkpvs
+ */
+export function pfCheckpvs(): void {
+  prCheckpvs(svServer().worldmodel);
 }

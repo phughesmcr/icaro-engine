@@ -46,6 +46,8 @@ import {
   OP_CALL3,
   OP_DONE,
 } from "../../../src/vm/opcodes.ts";
+import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import {
@@ -1798,6 +1800,57 @@ Deno.test("the server writes, renames and removes its data files", () => {
     call(653, "svfiles_b.txt");
     assertEqual(retF(), 0, "fremove");
   } finally {
+    restore();
+  }
+});
+
+Deno.test("the server's getmodelindex and stopsound", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldPrecache = sv.modelPrecache;
+  const oldDatagram = sv.reliableDatagram;
+  const oldState = serverState.sv;
+  const { edicts: oldEdicts, numEdicts, maxEdicts } = sv;
+
+  try {
+    serverState.sv = sv;
+    sv.modelPrecache = ["", "progs/a.mdl", null];
+    call(200, "progs/a.mdl", 1);
+    assertEqual(retF(), 1, "a precached model");
+    call(200, "progs/b.mdl", 1);
+    assertEqual(retF(), 0, "one that isn't, queried");
+    call(200, " progs/a.mdl");
+    assertEqual(retF(), 0, "a name that starts with a space");
+
+    sv.edicts = prAllocEdicts(3, 105);
+    sv.numEdicts = sv.maxEdicts = 3;
+    sv.reliableDatagram = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(sv.reliableDatagram, 16);
+    const stop = prExtbuiltins.find(([n]) => n === "stopsound")[1];
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      3,
+    );
+    assertEqual(
+      Array.from(sv.reliableDatagram.data.subarray(0, 3)).join(),
+      "16,19,0",
+      "svc_stopsound",
+    );
+    const sent = sv.reliableDatagram.cursize;
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      9,
+    );
+    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 9");
+  } finally {
+    sv.modelPrecache = oldPrecache;
+    sv.reliableDatagram = oldDatagram;
+    sv.edicts = oldEdicts;
+    sv.numEdicts = numEdicts;
+    sv.maxEdicts = maxEdicts;
+    serverState.sv = oldState;
     restore();
   }
 });

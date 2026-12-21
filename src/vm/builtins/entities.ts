@@ -8,18 +8,28 @@
  */
 
 import { conWarning } from "../../console/print.ts";
+import { modLeafPVS } from "../../sim/model/known.ts";
+import { modPointInLeaf } from "../../sim/model/load.ts";
+import type { Model } from "../../sim/model/types.ts";
 import { edAlloc } from "../edict.ts";
 import { edFindFlags, edFindFloat, edFindString } from "../edict_find.ts";
 import {
   type Edict,
+  MAX_ENT_LEAFS,
   prEdictNum,
   prEdicts,
   prEdictToProg,
   prGlobalEdict,
   prReturnEdict,
 } from "../edict_mem.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_PARM2 } from "../opcodes.ts";
-import { prGlobalFloat, prGlobalInt, qcvm } from "../progs.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "../opcodes.ts";
+import {
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalVector,
+  prSetGlobalFloat,
+  qcvm,
+} from "../progs.ts";
 
 // the edict a search found, or the world for -1
 function returnFound(e: number): void {
@@ -115,4 +125,34 @@ export function edCopyentity(): Edict {
   dst.alpha = src.alpha;
   dst.sendinterval = src.sendinterval;
   return dst;
+}
+
+/**
+ * checkpvs #240 (viewpos, viewee): whether the entity is in a leaf the
+ * position sees, in `worldmodel`. An entity that is not linked, or has no
+ * model, is never.
+ * Deviation: an entity in MAX_ENT_LEAFS leaves or more is always true, where
+ * Quakespasm-Spiked tests only the leaves it holds.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkpvs
+ */
+export function prCheckpvs(worldmodel: Model | null): void {
+  const viewee = prGlobalEdict(OFS_PARM1);
+  prSetGlobalFloat(OFS_RETURN, 0);
+  if (worldmodel === null || viewee.numLeafs === 0) return;
+  // as many leaves as an entity holds is "everywhere" (svFindTouchedLeafs)
+  if (viewee.numLeafs >= MAX_ENT_LEAFS) {
+    prSetGlobalFloat(OFS_RETURN, 1);
+    return;
+  }
+  const pvs = modLeafPVS(
+    modPointInLeaf(prGlobalVector(OFS_PARM0), worldmodel),
+    worldmodel,
+  );
+  for (let i = 0; i < viewee.numLeafs; i++) {
+    const leaf = viewee.leafnums[i];
+    if ((pvs[leaf >> 3] & (1 << (leaf & 7))) !== 0) {
+      prSetGlobalFloat(OFS_RETURN, 1);
+      return;
+    }
+  }
 }

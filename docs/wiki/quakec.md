@@ -154,7 +154,7 @@ empty cell means that it doesn't apply there.
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
-| `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | missing | done |
+| `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
 | `forceinfokey`, `findradius_list`, `isbackbuffered` | QSS, FTE | missing | missing |
