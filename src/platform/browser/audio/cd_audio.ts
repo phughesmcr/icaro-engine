@@ -803,6 +803,7 @@ export function cdAudioPlay(track: number, looping: boolean): void {
   const urls = getTrackURLs !== null ? getTrackURLs(track) : [];
   if (urls.length === 0) {
     conDPrintf("Couldn't find a cdrip for track %d\n", track);
+    bgmStop(); // a paused track too, which cdAudioResume would bring back
     return;
   }
 

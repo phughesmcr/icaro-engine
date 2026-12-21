@@ -66,7 +66,8 @@ Without a listing, a file is looked for by name, and a reply that is empty, type
 listing, the disk or the player's storage names are not checked this way.
 A listed game directory is asked for no music it doesn't name (stored tracks
 play all the same), so music added by hand beside a built client goes in its
-listing.
+listing. The development server's lists no links, so a linked track or
+`music/` folder isn't played.
 
 `src/fs/byte_source.ts` is the one place that tells the player's storage, the disk and
 HTTP apart: reads, the top-level names of a disk folder, and stat. `virtual_fs.ts`

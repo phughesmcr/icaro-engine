@@ -173,6 +173,14 @@ Deno.test("a track with no URL stops the current music", async () => {
     );
     cd_audio.cdAudioPlay(3, false);
     assertEqual(resumes(el), false, "stopped");
+
+    // nor does a paused one come back
+    cd_audio.cdAudioPlay(2, true);
+    cd_audio.cdAudioPause();
+    const plays = el.plays.length;
+    cd_audio.cdAudioPlay(3, false);
+    cd_audio.cdAudioResume();
+    assertEqual(el.plays.length, plays, "stopped while paused");
   });
 });
 
