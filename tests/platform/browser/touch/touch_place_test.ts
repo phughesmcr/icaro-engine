@@ -87,8 +87,10 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
           const { window, tl, touch } = page;
           const oldW = window.innerWidth;
           const oldH = window.innerHeight;
-          const { gameButtons } = touchPort;
+          const { gameButtons, cl } = touchPort;
           try {
+            // a map, so the controls read the game's buttons
+            touchPort.cl = Object.create(cl, { worldmodel: { value: {} } });
             touchPort.gameButtons = () =>
               ["USE", "GADGET", "BUILD", "SHOP"].map((label, i) => ({
                 label,
@@ -156,6 +158,7 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
             );
           } finally {
             touchPort.gameButtons = gameButtons;
+            touchPort.cl = cl;
             window.innerWidth = oldW;
             window.innerHeight = oldH;
           }

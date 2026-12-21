@@ -162,8 +162,8 @@ A game lists its own buttons in `icaro.json`'s `touch`, up to 8 in order
   come and go with what the player stands by or carries. Without `stat`, the button
   always shows.
 
-The engine reads the list on each layout and again when a map loads, never per frame;
-the stats are checked each frame. The layout editor offers every button the game has, shown
+The engine reads the list when a map loads, never per frame; the stats are checked each
+frame. The layout editor offers every button the game has, shown
 now or not, and moves, resizes and hides it as a built-in one (`touch-game-1` to
 `touch-game-8`, `touch_layout.ts` `TL_GAME`). A profile keeps those places by number, so
 another game's buttons on the same site take them. On a screen on its side, the first two sit inward of `WPN▶` and

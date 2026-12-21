@@ -967,8 +967,10 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       paddingBottom: inset.bottom + "px",
     });
     const lifts = [];
-    const { gameButtons } = touchPort;
+    const { gameButtons, cl: portCl } = touchPort;
     touchPort.gameButtons = () => gameList(GAME_SHOWN);
+    // a map, so the controls read the game's buttons
+    touchPort.cl = Object.create(portCl, { worldmodel: { value: {} } });
     const shown = [...tl.TL_MOVABLE, ...tl.TL_GAME.slice(0, GAME_SHOWN)];
     try {
       touch.touchEnable();
@@ -1035,6 +1037,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       }
     } finally {
       touchPort.gameButtons = gameButtons;
+      touchPort.cl = portCl;
       delete globalThis.getComputedStyle;
       cvar.cvarSet("hudstyle", oldStyle);
       cvar.cvarSet("touch_lefthanded", oldMirror);

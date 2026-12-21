@@ -349,8 +349,7 @@ Each is useful to forks and to Icaro's own site, even if the package is never pu
 3. **Saves kept by game**, before 1.0 promises that saves last.
 4. **A lobby a maker can deploy** without this repository, with its relay, and with a
    limit the maker can raise on how many join from one address.
-5. **Taps for client QuakeC**, a design of their own; the touch buttons from settings
-   are built ([mobile](../wiki/mobile.md#a-games-buttons)).
+5. **Taps for client QuakeC**, a design of their own.
 6. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
 7. **A queue for joining from one address**, before 1.0. The lobby lets two people from one

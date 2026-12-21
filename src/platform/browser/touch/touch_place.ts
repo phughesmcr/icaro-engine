@@ -78,9 +78,10 @@ const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
 
 // Which game buttons the last layout showed (touchGameShown)
 let gameShown = 0;
-// The map the last layout saw: a new one reads the game's buttons again, as
-// its paks are mounted by then
-let layoutWorld: unknown = null;
+// The map the game's buttons were last read for: a new one reads them again
+// (its paks are mounted by then). Not null, so the first layout reads them.
+const NO_WORLD = {};
+let layoutWorld: unknown = NO_WORLD;
 
 // Whether the last layout showed DOWN (touchPort.canDescend)
 let downShown = true;
@@ -148,11 +149,14 @@ export function touchLayout() {
   let highest = 0; // the top of the highest default button
   weaponsShown = touchPort.hasWeapons();
   downShown = touchPort.canDescend();
-  // The game's buttons, read again on each layout (never per frame); every
-  // one it has lifts with the rest, shown now or not, so none jumps when its
-  // stat changes
-  touchSyncGame(touchPort.gameButtons());
-  layoutWorld = touchPort.cl?.worldmodel ?? null;
+  // The game's buttons, read when the map changes (icaro.json, never per
+  // frame or per layout); every one it has lifts with the rest, shown now or
+  // not, so none jumps when its stat changes
+  const world = touchPort.cl?.worldmodel ?? null;
+  if (world !== layoutWorld) {
+    layoutWorld = world;
+    touchSyncGame(touchPort.gameButtons());
+  }
   for (const d of TL_MOVABLE) {
     if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     if (d.stickSide) continue; // the HUD lift is the action side's
