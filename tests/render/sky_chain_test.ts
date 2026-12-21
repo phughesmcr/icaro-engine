@@ -1,6 +1,6 @@
-// The sky pass's geometry (src/render/sky_chain.ts): what rBuildWorldSky
-// builds at load from the world descriptor is EmitSkyPolys's
-// triangles of the polygons.
+// The sky pass (src/render/sky_chain.ts): what rBuildWorldSky builds at load
+// from the world descriptor is EmitSkyPolys's triangles of the polygons, in
+// one batch a draw a layer, and the sky's materials.
 
 import { assertEquals, assertStrictEquals } from "@std/assert";
 import * as THREE from "three";
@@ -26,7 +26,19 @@ function skySurface(verts: number[][], flags = SURF_DRAWSKY) {
   return { flags, verts, texinfo: { texture }, lightmaptexturenum: -1 };
 }
 
-Deno.test("a world sky's geometry from the WorldDesc has its polygons' triangles", () => {
+/** A 1x1 sky layer's handle. */
+function skyLayer(): number {
+  return threeResources.createTexture({
+    name: "",
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array(4),
+    mipmap: false,
+    filter: "linear",
+  });
+}
+
+Deno.test("a world sky's batch from the WorldDesc has its polygons' triangles", () => {
   const surfaces = [
     skySurface([...square(200), [100, -50, 0]]),
     skySurface(square(16, 90)),
@@ -41,42 +53,92 @@ Deno.test("a world sky's geometry from the WorldDesc has its polygons' triangles
     }],
   });
   sky.rBuildWorldSky(worldDescBuild(worldmodel));
-
-  for (let k = 0; k < 2; k++) {
-    // deno-lint-ignore no-explicit-any
-    const built = sky.worldSky[k] as any;
-    for (const layer of [0, 1]) {
-      const cache = layer === 0 ? built._skyGeoCache : built._skyGeoCache2;
+  try {
+    const geometry = sky.rWorldSkyGeometry()!;
+    const position = geometry.attributes.position.array;
+    for (let k = 0; k < 2; k++) {
+      const slot = sky.worldSkySlot[k];
+      const first = sky.worldSkyFirst[slot] * 3;
+      const end = sky.worldSkyFirst[slot + 1] * 3;
       const want = skyPolyTriangles(glPolyForUnlitSurface(worldmodel, k));
       assertEquals(
-        Array.from(cache.geometry.attributes.position.array),
+        Array.from(position.slice(first, end)),
         want,
-        `surface ${k} layer ${layer}`,
+        `surface ${k}`,
       );
       assertEquals(want.length, [27, 18][k]);
-      assertEquals(cache.geometry.attributes.uv.count, want.length / 3);
     }
-    assertEquals(
-      built._skyGeoCache.geometry !== built._skyGeoCache2.geometry,
-      true,
-      "a geometry each layer",
-    );
+    assertEquals(position.length, 27 + 18);
+    assertEquals(geometry.attributes.uv.count, (27 + 18) / 3);
+    assertEquals(sky.worldSkySlot[2], -1, "in no leaf: its entities' to draw");
+    assertEquals(sky.worldSkySlot[3], -1, "not a sky");
+    assertEquals(geometry.drawRange.count, 0, "nothing listed yet");
+  } finally {
+    sky.rDisposeSkyMaterials();
   }
-  assertEquals(sky.worldSky[2], undefined, "in no leaf: its entities' to draw");
-  assertEquals(sky.worldSky[3], undefined, "not a sky");
 });
 
-/** A 1x1 sky layer's handle. */
-function skyLayer(): number {
-  return threeResources.createTexture({
-    name: "",
-    width: 1,
-    height: 1,
-    pixels: new Uint8Array(4),
-    mipmap: false,
-    filter: "linear",
+// QuakeSpasm R_BatchSurface: one draw a layer holds the listed surfaces
+Deno.test("the world's sky is a mesh a layer whose index holds the listed surfaces", () => {
+  const surfaces = [0, 30, 60].map((z) => skySurface(square(16, z)));
+  const worldmodel = makeBrushModel({
+    surfaces,
+    leafs: [null, { contents: -1, surfaces }],
   });
-}
+  const [solid, alpha] = [skyLayer(), skyLayer()];
+  const group = rEnsureWorldGroup();
+  group.clear();
+  sky.rBuildWorldSky(worldDescBuild(worldmodel));
+  const geometry = sky.rWorldSkyGeometry()!;
+  const index = geometry.index!;
+  /** The vertices of `k` in the batch. */
+  const verts = (k: number) => {
+    const slot = sky.worldSkySlot[k];
+    const out = [];
+    for (
+      let v = sky.worldSkyFirst[slot];
+      v < sky.worldSkyFirst[slot + 1];
+      v++
+    ) {
+      out.push(v);
+    }
+    return out;
+  };
+  const drawn = () =>
+    Array.from(index.array.slice(0, geometry.drawRange.count));
+  try {
+    threeResources.setSkyLayers(solid, alpha, [0, 0, 0]);
+    const list = { index: Int32Array.of(2, 0, 1), count: 2 };
+    sky.rDrawWorldSky(list);
+    assertEquals(drawn(), [...verts(2), ...verts(0)], "past the list's count");
+    const meshes = group.children as THREE.Mesh[];
+    assertEquals(meshes.length, 2, "a mesh a layer");
+    assertStrictEquals(meshes[0].geometry, meshes[1].geometry);
+    assertEquals(
+      meshes.map((m) => m.material),
+      [sky.solidSkyMaterial, sky.alphaSkyMaterial],
+    );
+
+    // the same list again uploads nothing
+    const version = index.version;
+    sky.rDrawWorldSky(list);
+    assertEquals(index.version, version, "the same list rewrote the index");
+    list.index[0] = 1;
+    sky.rDrawWorldSky(list);
+    assertEquals(drawn(), [...verts(1), ...verts(0)]);
+    assertEquals(index.version, version + 1);
+
+    // a list with no sky leaves the batch out of this frame's
+    list.count = 0;
+    sky.rDrawWorldSky(list);
+    assertEquals(geometry.drawRange.count, 0);
+  } finally {
+    threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
+    sky.rDisposeSkyMaterials();
+    assertEquals(group.children.length, 0, "the batch left the world");
+    for (const h of [solid, alpha]) rTextureDispose(h);
+  }
+});
 
 Deno.test("a box's cube has its faces in order, a null one black, mipmapped and linear", () => {
   const faces = Array.from(
