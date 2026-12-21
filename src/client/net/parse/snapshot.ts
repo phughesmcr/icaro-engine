@@ -10,7 +10,10 @@ import { PE_UPDATE_BACKUP } from "../../../net/protocol/protocol_defs.ts";
 import { SnapshotPlayers } from "../../../net/protocol/snapshot_state.ts";
 import {
   clGetEntityFrame,
+  clGetPredictedPlayer,
+  clGetServerSequence,
   clSetServerSequence,
+  MAX_CLIENTS,
 } from "../../predict/prediction.ts";
 
 /** No svc_serversequence in this message: the reliable stream */
@@ -48,6 +51,7 @@ export function clSnapshotReset(): void {
 export function clParseSvcServersequence(_cmd: number): void {
   const seq = msgReadLong();
   const age = msgReadByte();
+  const last = clGetServerSequence();
   clSetServerSequence(seq);
   snap.sequence = seq;
   snap.base = -1;
@@ -64,7 +68,18 @@ export function clParseSvcServersequence(_cmd: number): void {
       snap.base = base;
     }
   }
-  if (snap.state === SNAP_ACCEPTED) clGetEntityFrame(seq).players.present = 0;
+  if (snap.state === SNAP_ACCEPTED) {
+    clGetEntityFrame(seq).players.present = 0;
+  } else {
+    // Deviation: in QW a lost entity packet still applies svc_playerinfo,
+    // which is never a delta. A refused one applies none, so keep the players
+    // of the last snapshot present (and solid to prediction) as they were,
+    // until a full snapshot comes.
+    for (let j = 0; j < MAX_CLIENTS; j++) {
+      const p = clGetPredictedPlayer(j);
+      if (p !== null && p.serverSequence === last) p.serverSequence = seq;
+    }
+  }
 }
 
 /** Whether this message's state is to be applied: false in a refused snapshot */

@@ -37,6 +37,7 @@ const { STAT_HEALTH, STAT_SHELLS } = await import(
 );
 const {
   clGetPredictedPlayer,
+  clGetServerSequence,
   clGetValidSequence,
   clResetPrediction,
 } = await import("../../../../src/client/predict/prediction.ts");
@@ -275,6 +276,21 @@ Deno.test("a snapshot whose base the client never got is read, not applied, and 
       "the player is left as it was",
     );
     assertEqual(cl.stats[STAT_HEALTH], 100, "the client data is left too");
+    // and every player stays present (and solid) to prediction
+    for (let i = 0; i < PLAYERS; i++) {
+      assertEqual(
+        clGetPredictedPlayer(i).serverSequence,
+        clGetServerSequence(),
+        `player ${i} is still in the current snapshot`,
+      );
+    }
+    // a second refusal in a row too
+    deliver(send());
+    assertEqual(
+      clGetPredictedPlayer(1).serverSequence,
+      clGetServerSequence(),
+      "still there after two",
+    );
 
     // clc_move asks for a full update (validsequence 0)
     viewer.deltaSequence = -1;
@@ -331,5 +347,61 @@ Deno.test("an overflow partway through the players leaves the rest out of the ba
     assertEqual(next.age, 1, "from the short snapshot");
     deliver(next);
     for (let i = 0; i < PLAYERS; i++) assertPlayer(edicts, i, "after it");
+  });
+});
+
+Deno.test("hundreds of snapshots over a lossy link, with a stretch of no acks, stay right as ring slots are reused", () => {
+  withGame(({ edicts, viewer, send, deliver, ack }) => {
+    // mulberry32: the same run each time
+    let seed = 1015;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (n) => Math.floor(random() * n);
+    let checked = 0;
+    let refused = 0;
+    for (let i = 0; i < 900; i++) {
+      for (let slot = 0; slot < PLAYERS; slot++) {
+        const e = edicts[slot + 1];
+        if (random() < 0.3) e.v.origin[pick(3)] = (pick(8000) - 4000) / 8;
+        if (random() < 0.2) e.v.velocity[pick(3)] = pick(1200) - 600;
+        if (random() < 0.2) e.v.frame = pick(20);
+        if (random() < 0.1) e.v.skin = pick(4);
+        // the others go out of sight and come back
+        if (slot !== 0 && random() < 0.1) {
+          e.leafnums[0] = e.leafnums[0] === 0 ? 5 : 0;
+        }
+      }
+      if (random() < 0.2) edicts[1].v.health = 1 + pick(200);
+      const d = send();
+      if (random() < 0.25) {
+        // lost; now and then a clc_delta claims it, so the next is refused
+        if (random() < 0.05) ack(d);
+        continue;
+      }
+      deliver(d);
+      if (clGetValidSequence() !== d.seq) {
+        refused++;
+        viewer.deltaSequence = -1; // clc_move asks for a full update
+        continue;
+      }
+      for (let slot = 0; slot < PLAYERS; slot++) {
+        if (edicts[slot + 1].leafnums[0] === 0) {
+          assertPlayer(edicts, slot, `snapshot ${d.seq}`);
+        }
+      }
+      assertEqual(
+        cl.stats[STAT_HEALTH],
+        edicts[1].v.health,
+        `snapshot ${d.seq}: health`,
+      );
+      checked++;
+      if (i < 300 || i >= 650) ack(d);
+    }
+    assert(checked > 500, `checked ${checked} snapshots`);
+    assert(refused > 0, "some snapshots were refused");
   });
 });
