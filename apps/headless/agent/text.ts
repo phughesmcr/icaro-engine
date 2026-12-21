@@ -21,7 +21,10 @@ import {
   key_menu,
   key_message,
 } from "../../../src/platform/key_codes.ts";
-import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
+import {
+  FL_MONSTER,
+  MOVETYPE_NOCLIP,
+} from "../../../src/sim/edict_constants.ts";
 import { svRecursiveHullCheck } from "../../../src/sim/world_hull.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
@@ -190,7 +193,7 @@ export function agentPlayer(truth = true): AgentPlayer | null {
 }
 
 // Status line: one line of numbers that matter every turn
-export function agentStatusText(): string {
+export function agentStatusText(truth = true): string {
   if (cls.demoplayback) {
     return 'state=demo (start a game: icaro.new_game("lq_e1m1", 1))';
   }
@@ -218,6 +221,11 @@ export function agentStatusText(): string {
     Math.round(cl.viewangles[PITCH]);
   s += cl.onground ? " ground" : " air";
   if (cl.inwater) s += " water";
+  // setpos leaves it on, and nothing on the client says so
+  const ed = truth === true && agentServerActive() ?
+    agentEdict(cl.playerentity) :
+    null;
+  if (ed !== null && ed.v.movetype === MOVETYPE_NOCLIP) s += " noclip";
   return s;
 }
 

@@ -23,6 +23,7 @@ import {
   localServer,
   localServerLink,
 } from "../../../src/host/local_server.ts";
+import { netIsLocalClientSocket } from "../../../src/net/transports.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
@@ -131,6 +132,7 @@ export function agentAttach(mode: string = "realtime"): AgentMode {
     throw new Error('mode must be "realtime" or "lockstep"');
   }
 
+  if (mode === "lockstep") agentCheckRemote();
   conSetAgentHook(agentConsoleHook);
   scrSetAgentHook(agentCenterHook);
 
@@ -207,10 +209,22 @@ function agentCheckUnlinkedWorker(): void {
   }
 }
 
+export const AGENT_REMOTE_SERVER =
+  "lockstep needs a local game: a server joined over the network keeps its " +
+  'own clock, so tics run past before it answers. Use attach("realtime").';
+// Joined over the network: with a linked Worker or without
+export function agentCheckRemote(): void {
+  if (
+    cls.state === ca_connected && cls.demoplayback === false &&
+    cls.netcon !== null && netIsLocalClientSocket(cls.netcon) === false
+  ) throw new Error(AGENT_REMOTE_SERVER);
+}
+
 // One lockstep tic. The extra microsecond keeps the frame above
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
 export async function agentTic(): Promise<void> {
+  agentCheckRemote(); // a connect made in lockstep
   const server = agentServerWorker();
   if (server === null) {
     agentCheckUnlinkedWorker();

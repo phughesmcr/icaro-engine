@@ -27,7 +27,17 @@ There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In
 **realtime** it runs as for a player. A page runs its server in a Worker, so it
 needs `?agent=lockstep` or `?agent=realtime` to give the agent a link to it;
-without one, a lockstep step throws.
+without one, a lockstep step throws. A server joined over the network keeps its
+own clock, so lockstep and the calls that need it throw there too: use realtime.
+The headless host and the MCP server register no remote transports.
+
+`goto` steers by turning the view and holding forward. A game that turns the
+keys into movement its own way (relative to its camera, say) sends it off
+course: after 54 tics of that, or when it gets stuck or times out having mostly
+gone that way, it stops and says to use `step`.
+
+`setpos` turns noclip on, as QuakeSpasm's does, so the player has no gravity or
+collision until `noclip 0`. With a local server, the status line says `noclip`.
 
 ## Features
 
@@ -56,6 +66,8 @@ without one, a lockstep step throws.
 - `goto` stops short on id1's `e1m1` at a secret door that opens when shot, and at
   a door opened by a trigger that the walk graph doesn't list; its message names
   the door (21 December 2026).
+- `goto` doesn't correct its aim from the direction the player really moves, so
+  it can't walk in a game that remaps movement.
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
