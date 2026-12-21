@@ -135,7 +135,9 @@ URL parameters:
 The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
 (8788, the built site) and `lobby` (4433). The launcher's art is drawn by
 `content/base/gen/launcher_art.js` and never committed; restart the dev server
-after changing its sources.
+after changing its sources. The Vite dev server's page registers no service
+worker (offline play is tried on the built site); `?sw=off` removes one
+registered before.
 
 ## Features
 

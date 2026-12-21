@@ -30,7 +30,9 @@ export const GAME_MODULE_FILE = "icaro-module.txt";
  * server answers at `<dir>/icaro-files.json`, as `{"files": [[name, size],
  * ...]}` with names relative to the directory: HTTP can't list a folder, and
  * without it a loose file that should replace a pak's would cost a request per
- * file. `src/platform/deno/serve_files.ts` `SERVE_LOOSE_LISTING` is the dev server's
+ * file. With `"allPaks": true` it also names every pak at the top of the
+ * directory, and no other `pakN.pak` is asked for.
+ * `src/platform/deno/serve_files.ts` `SERVE_LOOSE_LISTING` is the dev server's
  * copy.
  */
 export const LOOSE_LISTING_FILE = "icaro-files.json";
