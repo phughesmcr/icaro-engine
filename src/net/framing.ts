@@ -259,12 +259,12 @@ export const NET_PACKET_HEADER_BYTES = 9; // [magic:u8][sequence:u32][acknowledg
 export const NET_MAX_PACKET_BYTES = NET_MAXMESSAGE + NET_PACKET_HEADER_BYTES;
 
 /**
- * Icaro's wire revision (docs/design/protocol-design.md, "Versioning rules"):
+ * Icaro's wire revision (docs/wiki/net.md, "Versioning rules"):
  * the one number a client and a server compare, in this handshake and in
  * svc_serverinfo. It is declared here, in the platform layer, because the
  * handshake is; protocol_defs.ts re-exports it with the history of each bump.
  */
-export const ICARO_REVISION = 19;
+export const ICARO_REVISION = 20;
 
 export const HANDSHAKE_ACCEPT = 0;
 export const HANDSHAKE_REJECT = 1;

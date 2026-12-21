@@ -357,6 +357,16 @@ export function glGetTurbTime(): number {
   return _uTurbTime.value;
 }
 
+// r_oldwater 1's wave, in radians per texel, and whether it is on
+const _uOldWaterWave: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uOldWater: FloatUniform = uniform(0).setGroup(renderGroup);
+
+/** `wave` is ViewRecord.oldWaterWave; 0 warps per pixel. */
+export function glSetOldWater(wave: number): void {
+  _uOldWaterWave.value = wave;
+  _uOldWater.value = wave > 0 ? 1 : 0;
+}
+
 export function glSetSkyOrigin(x: number, y: number, z: number): void {
   _uSkyOrigin.value.set(x, y, z);
 }
@@ -1278,20 +1288,30 @@ export function glCreateTurbMaterial(
   });
   material.lights = false;
 
-  // Vertex-evaluated turbulence matching gl_warp.c EmitWaterPolys (256-step
-  // quantized sine table):
-  //   warped = (uv + 8 * sin(trunc((uv.yx * 0.125 + time) * (128 / PI)) * (PI / 128))) / 64
+  // Two warps of s and t (texels), mixed by r_oldwater.
+  // 1: at the vertices, matching gl_warp.c EmitWaterPolys (256-step quantized
+  // sine table):
+  //   warped = (uv + 8 * sin(trunc((uv.yx * wave + time) * (128 / PI)) * (PI / 128))) / 64
+  // 0: per pixel, the wave QuakeSpasm renders into its warp image (WARPCALC),
+  // as Ironwail's world shader writes it. QuakeSpasm's image is a grid of
+  // r_waterquality cells; there is none here.
   const baseUv = uv();
   const turbIdx = trunc(
     vec2(baseUv.y, baseUv.x)
-      .mul(0.125)
+      .mul(_uOldWaterWave)
       .add(_uTurbTime)
       .mul(float(128.0).div(PI)),
   );
-  const turbUv = varying(
+  const oldRipple = varying(sin(turbIdx.mul(PI.div(128.0))), "vRipple");
+  const oldUv = varying(
     baseUv.add(sin(turbIdx.mul(PI.div(128.0))).mul(8.0)).mul(1.0 / 64.0),
     "vTurbUv",
   );
+  const newRipple = sin(
+    vec2(baseUv.y, baseUv.x).mul(PI.div(64.0)).add(_uTurbTime),
+  );
+  const newUv = baseUv.add(newRipple.mul(8.0)).mul(1.0 / 64.0);
+  const turbUv = mix(newUv, oldUv, _uOldWater);
 
   const fallbackColorNode = color(fallbackHex);
   const baseColorNode: Vec3Node = diffuseMap !== null ?
@@ -1312,7 +1332,11 @@ export function glCreateTurbMaterial(
   }
 
   if (options.refract === true) {
-    _refractTurb(material, turbIdx, material.colorNode as Vec4Node);
+    _refractTurb(
+      material,
+      mix(newRipple, oldRipple, _uOldWater),
+      material.colorNode as Vec4Node,
+    );
   }
 
   material.userData = {
@@ -1352,10 +1376,9 @@ const _fragmentDepth = Fn(
  */
 function _refractTurb(
   material: MeshBasicNodeMaterial,
-  turbIdx: Node<"vec2">,
+  ripple: Node<"vec2">,
   water: Vec4Node,
 ): void {
-  const ripple = varying(sin(turbIdx.mul(PI.div(128.0))), "vRipple");
   const moved = screenUV.add(ripple.mul(_REFRACT_SCALE));
   const nearer = viewDepthCopy(moved).r.lessThan(_fragmentDepth());
   const behind = viewColourCopy(select(nearer, screenUV, moved)).rgb;

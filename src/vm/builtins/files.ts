@@ -865,6 +865,7 @@ export function pfFcopy(): void {
   const to = prWriteKey(qcvm, pair[1]);
   const folder = qcvm.builtinState.files.folder;
   if (
+    text.length > PR_FILE_MAX ||
     (folder !== null && !prFits(folder, to, text.length)) ||
     storageSetSetting(to, text) === false
   ) {

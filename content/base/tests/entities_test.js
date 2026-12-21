@@ -25,9 +25,10 @@ import { prGetString } from "../../../src/vm/progs_strings.ts";
 import { qcvm } from "../../../src/vm/progs.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
-  ICARO_BASELINE_BITS,
+  PE_MODEL,
+  PE_MOREBITS,
+  svc_icaro_static,
   svc_lightstyle,
-  svc_spawnstatic2,
   svc_spawnstaticsound2,
   svc_temp_entity,
   TEDP_PARTICLERAIN,
@@ -824,7 +825,7 @@ Deno.test("base entities: a func_illusionary is part of the level and is walked 
     .findIndex((e) => e.keys.classname === "func_illusionary");
   const model = sv.modelPrecache.indexOf("*" + (box + 1));
   assert(
-    signonHas([svc_spawnstatic2, ICARO_BASELINE_BITS, model, 0]),
+    signonHas([svc_icaro_static, PE_MOREBITS, PE_MODEL >> 8, model, 0]),
     "clients are sent it",
   );
   guestPlace(0, 150, 452, FLOOR);

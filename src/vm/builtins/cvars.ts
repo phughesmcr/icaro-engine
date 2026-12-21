@@ -10,9 +10,19 @@
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { comBaseGameDirName, comModDirs } from "../../fs/game_files.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../opcodes.ts";
-import { prGlobalInt, prSetGlobalFloat, prSetGlobalInt } from "../progs.ts";
+import {
+  prGlobalInt,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  qcvm,
+} from "../progs.ts";
 import { prGlobalString, prSetTempString } from "../progs_strings.ts";
-import { cvarFindVar, cvarSet, cvarVariableValue } from "../../console/cvar.ts";
+import {
+  cvarCreate,
+  cvarFindVar,
+  cvarSet,
+  cvarVariableValue,
+} from "../../console/cvar.ts";
 import { pfVarString } from "./core.ts";
 import { MAXSTRINGLENGTH } from "./strings.ts";
 
@@ -156,4 +166,22 @@ export function pfCvarType(): void {
     if (variable.userdefined !== true) type |= 8;
   }
   prSetGlobalFloat(OFS_RETURN, type);
+}
+
+/**
+ * float(string name, string value) registercvar = #93: 1 for a new cvar, 0
+ * for one that exists (left as it is) or a name that can't be one.
+ * Deviation: the DarkPlaces flags are ignored (no cvar a program makes is
+ * saved or sent); Quakespasm-Spiked reads the value from the name's argument
+ * and returns nothing.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_registercvar
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_registercvar
+ */
+export function pfRegistercvar(): void {
+  const name = prGlobalString(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, 0);
+  if (name === "" || /[\s";]/.test(name)) return;
+  if (cvarFindVar(name) !== null) return;
+  const value = qcvm.prArgc > 1 ? prGlobalString(OFS_PARM1) : "";
+  if (cvarCreate(name, value) !== null) prSetGlobalFloat(OFS_RETURN, 1);
 }

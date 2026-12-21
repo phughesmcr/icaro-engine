@@ -139,6 +139,7 @@ export function newViewRecord(): ViewRecord {
     fastSky: false,
     skyAlpha: 1,
     skyWind: new Float32Array(4),
+    oldWaterWave: 0,
   };
 }
 

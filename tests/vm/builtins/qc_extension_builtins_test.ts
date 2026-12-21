@@ -46,6 +46,9 @@ import {
   OP_CALL3,
   OP_DONE,
 } from "../../../src/vm/opcodes.ts";
+import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { prPtrGetInt } from "../../../src/vm/pointer.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import {
@@ -1185,7 +1188,8 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
-  "DP_QC_STRINGBUFFERS " +
+  "DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE DP_REGISTERCVAR " +
+  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK DP_TE_STANDARDEFFECTBUILTINS " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1193,7 +1197,8 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
   "DP_SV_CUSTOMIZEENTITYFORCLIENT DP_SV_DRAWONLYTOCLIENT " +
   "DP_SV_NODRAWTOCLIENT DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
-  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_CSQC EXT_CSQC_1 FRIK_FILE " +
+  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_BITSHIFT EXT_CSQC EXT_CSQC_1 " +
+  "FRIK_FILE " +
   "FTE_MEMALLOC FTE_MULTITHREADED " +
   "FTE_PART_NAMESPACES FTE_PART_NAMESPACE_EFFECTINFO " +
   "FTE_QC_CHECKCOMMAND FTE_QC_CROSSPRODUCT FTE_QC_INFOKEY " +
@@ -1742,6 +1747,220 @@ Deno.test("the server has string buffers, hash tables and JSON at the reference 
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 3, "json_get_integer");
     call(slot("json_free"), { int: handle });
   } finally {
+    restore();
+  }
+});
+
+Deno.test("the server's utility builtins are at the reference numbers, registercvar and builtin_find among them", () => {
+  const restore = setup();
+
+  try {
+    call(93, "sv_utiltest_cvar", "5");
+    assertEqual(retF(), 1, "registercvar of a new cvar");
+    call(93, "sv_utiltest_cvar", "6");
+    assertEqual(retF(), 0, "of one that exists");
+    assertEqual(cvarFindVar("sv_utiltest_cvar").string, "5", "left as it is");
+    call(100, "crc16");
+    assertEqual(retF(), 494, "builtin_find");
+    call(100, "nothing");
+    assertEqual(retF(), 0, "builtin_find of none");
+    call(510, "a b");
+    assertEqual(retS(), "a%20b", "uri_escape");
+    call(218, 1, 4);
+    assertEqual(retF(), 16, "bitshift");
+    call(494, 0, "123456789");
+    assertEqual(retF(), 0x29b1, "crc16");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("the server writes, renames and removes its data files", () => {
+  const restore = setup();
+
+  try {
+    const slot = (name) =>
+      qcvm.prBuiltins.indexOf(
+        prExtbuiltins.find(([n]) => n === name)[1],
+      );
+    call(110, "svfiles_a.txt", 2);
+    const file = retF();
+    call(113, file, "text");
+    call(111, file);
+    call(653, "svfiles_a.txt");
+    assertEqual(retF(), 1, "fexists");
+    call(651, "svfiles_a.txt", "svfiles_b.txt");
+    call(653, "svfiles_b.txt");
+    assertEqual(retF(), 1, "frename");
+    call(110, "svfiles_b.txt", 0);
+    const read = retF();
+    call(slot("fsize"), read);
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 4, "fsize");
+    call(111, read);
+    call(652, "svfiles_b.txt");
+    call(653, "svfiles_b.txt");
+    assertEqual(retF(), 0, "fremove");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("the server's getmodelindex and stopsound", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldPrecache = sv.modelPrecache;
+  const oldDatagram = sv.reliableDatagram;
+  const oldState = serverState.sv;
+  const { edicts: oldEdicts, numEdicts, maxEdicts } = sv;
+
+  try {
+    serverState.sv = sv;
+    sv.modelPrecache = ["", "progs/a.mdl", null];
+    call(200, "progs/a.mdl", 1);
+    assertEqual(retF(), 1, "a precached model");
+    call(200, "progs/b.mdl", 1);
+    assertEqual(retF(), 0, "one that isn't, queried");
+    call(200, " progs/a.mdl");
+    assertEqual(retF(), 0, "a name that starts with a space");
+
+    sv.edicts = prAllocEdicts(3, 105);
+    sv.numEdicts = sv.maxEdicts = 3;
+    sv.reliableDatagram = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(sv.reliableDatagram, 16);
+    const stop = prExtbuiltins.find(([n]) => n === "stopsound")[1];
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      3,
+    );
+    assertEqual(
+      Array.from(sv.reliableDatagram.data.subarray(0, 3)).join(),
+      "16,19,0",
+      "svc_stopsound",
+    );
+    const sent = sv.reliableDatagram.cursize;
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      9,
+    );
+    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 9");
+  } finally {
+    sv.modelPrecache = oldPrecache;
+    sv.reliableDatagram = oldDatagram;
+    sv.edicts = oldEdicts;
+    sv.numEdicts = numEdicts;
+    sv.maxEdicts = maxEdicts;
+    serverState.sv = oldState;
+    restore();
+  }
+});
+
+Deno.test("the server's te_ builtins write the temp entity they name", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldDatagram = sv.datagram;
+  const oldState = serverState.sv;
+  const svs = server.svs;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldWorld = sv.worldmodel;
+
+  try {
+    serverState.sv = sv;
+    sv.protocolflags = 0;
+    sv.worldmodel = null;
+    // one player, whose datagram the PVS sends go to
+    const player = { active: true, edict: { v: {} } };
+    svs.clients = [player];
+    svs.maxclients = 1;
+    const sent = (n, ...parms) => {
+      sv.datagram = new sizebuf.SizeBuf();
+      sizebuf.szAlloc(sv.datagram, 64);
+      player.datagram = sv.datagram;
+      call(n, ...parms);
+      return Array.from(sv.datagram.data.subarray(0, sv.datagram.cursize));
+    };
+    assertEqual(
+      sent(421, [1, 0, 0]).join(),
+      "23,3,8,0,0,0,0,0,0,0,0,0,0,0",
+      "te_explosion",
+    );
+    assertEqual(
+      sent(427, [0, 0, 0], 5, 9).slice(-2).join(),
+      "5,9",
+      "te_explosion2 colours",
+    );
+    assertEqual(sent(411, [0, 0, 0], [1, -2, 300], 0).length, 0, "no sparks");
+    assertEqual(
+      sent(411, [0, 0, 0], [1, -2, 300], 7).slice(-4).join(),
+      "1,254,127,7",
+      "te_spark velocity and count",
+    );
+  } finally {
+    sv.datagram = oldDatagram;
+    serverState.sv = oldState;
+    sv.worldmodel = oldWorld;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    restore();
+  }
+});
+
+Deno.test("findradius_list lists what is in reach, and isbackbuffered a full client", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const svs = server.svs;
+  const saved = {
+    sv: serverState.sv,
+    edicts: sv.edicts,
+    numEdicts: sv.numEdicts,
+    maxEdicts: sv.maxEdicts,
+    clients: svs.clients,
+    maxclients: svs.maxclients,
+  };
+  const builtin = (name) =>
+    qcvm.prBuiltins.indexOf(prExtbuiltins.find(([n]) => n === name)[1]);
+
+  try {
+    serverState.sv = sv;
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = sv.maxEdicts = 4;
+    // near by its box, out of reach, and near but not solid
+    const [, near, far, ghost] = sv.edicts;
+    near.v.solid = far.v.solid = 1;
+    near.v.origin[0] = 100;
+    near.v.mins[0] = -50;
+    far.v.origin[0] = 100;
+    ghost.v.origin[0] = 10;
+
+    call(builtin("findradius_list"), [0, 0, 0], 60, 0);
+    const list = qcvm.prGlobalsInt[OFS_RETURN];
+    assertEqual(qcvm.prGlobalsInt[OFS_PARM2], 1, "count");
+    assertEqual(prPtrGetInt(list), prEdictToProg(near), "the near one");
+    assertEqual(prPtrGetInt(list + 4), 0, "ended by the world");
+    ghost.v.flags = 1 << 14; // FL_FINDABLE_NONSOLID
+    call(builtin("findradius_list"), [0, 0, 0], 60, 0);
+    assertEqual(qcvm.prGlobalsInt[OFS_PARM2], 2, "findable though not solid");
+
+    const player = { active: true, message: { cursize: 1400 } };
+    svs.clients = [player];
+    svs.maxclients = 1;
+    const clogged = (ed) => {
+      call(234, { int: prEdictToProg(ed) });
+      return retF();
+    };
+    assertEqual(clogged(near), 0, "room for more");
+    player.message.cursize = 1401;
+    assertEqual(clogged(near), 1, "too full");
+    assertEqual(clogged(far), 1, "not a client");
+  } finally {
+    serverState.sv = saved.sv;
+    sv.edicts = saved.edicts;
+    sv.numEdicts = saved.numEdicts;
+    sv.maxEdicts = saved.maxEdicts;
+    svs.clients = saved.clients;
+    svs.maxclients = saved.maxclients;
     restore();
   }
 });

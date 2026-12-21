@@ -71,7 +71,9 @@ import {
   svc_finale,
   svc_fog,
   svc_foundsecret,
+  svc_icaro_baseline,
   svc_icaro_ext,
+  svc_icaro_static,
   svc_icaro_teleport,
   svc_intermission,
   svc_killedmonster,
@@ -159,7 +161,9 @@ import {
   clParseSvcFinale,
   clParseSvcFog,
   clParseSvcFoundsecret,
+  clParseSvcIcaroBaseline,
   clParseSvcIcaroExt,
+  clParseSvcIcaroStatic,
   clParseSvcIcaroTeleport,
   clParseSvcIntermission,
   clParseSvcKilledmonster,
@@ -775,7 +779,7 @@ const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
  * them, FitzQuake's *2 messages for the wide fields, Icaro's own svcs in the
  * engine layer (96 to 127, with the svc_icaro_ext escape) and the particle
  * effect messages. The server never sends fast updates, so 128 to 255 are
- * illegible (docs/design/protocol-design.md, "Two layers"). What a game lays
+ * illegible (docs/wiki/net.md, "Two layers"). What a game lays
  * out its own way, such as svc_clientdata, is its profile's (clIcaroHandlers).
  */
 const clReaderIcaro: ClReader = {
@@ -799,6 +803,8 @@ const clReaderIcaro: ClReader = {
     [svc_chokecount, clParseSvcChokecount],
     [svc_icaro_teleport, clParseSvcIcaroTeleport],
     [svc_icaro_ext, clParseSvcIcaroExt],
+    [svc_icaro_baseline, clParseSvcIcaroBaseline],
+    [svc_icaro_static, clParseSvcIcaroStatic],
     [svcdp_csqcentities, clParseSvcdpCsqcentitiesSized],
     [svcfte_cgamepacket, clParseSvcfteCgamepacket],
     [svcdp_precache, clParseSvcdpPrecache],

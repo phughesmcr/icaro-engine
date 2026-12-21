@@ -56,9 +56,8 @@ import { svFindTouchedLeafs } from "../../../src/sim/world_link.ts";
 import { serverState } from "../../support/server_state.ts";
 import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
 import {
-  ICARO_BASELINE_BITS,
   PROTOCOL_ICARO,
-  svc_spawnstatic2,
+  svc_icaro_static,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
@@ -715,8 +714,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
 
     assertEqual(qcvm.prGlobalsFloat[total], 11, "spawn functions run");
     assertEqual(sv.modelPrecache.join(), "," + ROOM, "precached once");
-    assertEqual(signon.data[0], svc_spawnstatic2, "misc_model is static");
-    assertEqual(signon.data[1], ICARO_BASELINE_BITS, "wide indexes");
+    assertEqual(signon.data[0], svc_icaro_static, "misc_model is static");
 
     const left = sv.edicts.slice(2, sv.numEdicts).filter((e) => !e.free);
     const detail = left.filter((e) =>

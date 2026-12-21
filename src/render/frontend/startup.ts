@@ -62,6 +62,7 @@ import {
   r_noshadow_list,
   r_novis,
   r_oldskyleaf,
+  r_oldwater,
   r_shadows,
   r_skyalpha,
   r_skywind,
@@ -162,6 +163,7 @@ export function frontInit(): void {
   cvarRegisterVariable(r_dlightpixel); // Icaro: Ironwail-style clustered dlights
   cvarRegisterVariable(r_novis);
   cvarRegisterVariable(r_oldskyleaf);
+  cvarRegisterVariable(r_oldwater);
   cvarRegisterVariable(r_fastsky);
   cvarRegisterVariable(r_skyalpha);
   cvarRegisterVariable(r_skywind);

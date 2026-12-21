@@ -47,8 +47,7 @@ import {
   svPointContents,
 } from "../../sim/world.ts";
 import { svTouchLinks } from "../../sim/world_link.ts";
-import { modForName, modPointInLeaf } from "../../sim/model/load.ts";
-import { modLeafPVS } from "../../sim/model/known.ts";
+import { modForName } from "../../sim/model/load.ts";
 import { SkelFrameState } from "../../sim/model/skeleton.ts";
 import { mod_brush, type Model } from "../../sim/model/types.ts";
 import {
@@ -75,6 +74,7 @@ import {
   pfFindchainfloat,
   pfFindflags,
   pfFindfloat,
+  prCheckpvs,
 } from "../../vm/builtins/entities.ts";
 import {
   type Builtin,
@@ -740,34 +740,11 @@ function pfTouchtriggers(): void {
 }
 
 /**
- * checkpvs #240 (viewpos, viewee): whether the entity is in a leaf the
- * position sees. An entity that is not linked, or has no model, is never.
+ * checkpvs #240, against the client's world
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkpvs
  */
 function pfCheckpvs(): void {
-  const viewee = prGlobalEdict(OFS_PARM1);
-  const worldmodel = cl.worldmodel;
-  if (worldmodel === null || viewee.numLeafs === 0) {
-    prSetGlobalFloat(OFS_RETURN, 0);
-    return;
-  }
-  // as many leaves as an entity holds is "everywhere" (svFindTouchedLeafs)
-  if (viewee.numLeafs >= 16) {
-    prSetGlobalFloat(OFS_RETURN, 1);
-    return;
-  }
-  const pvs = modLeafPVS(
-    modPointInLeaf(prGlobalVector(OFS_PARM0), worldmodel),
-    worldmodel,
-  );
-  for (let i = 0; i < viewee.numLeafs; i++) {
-    const leaf = viewee.leafnums[i];
-    if ((pvs[leaf >> 3] & (1 << (leaf & 7))) !== 0) {
-      prSetGlobalFloat(OFS_RETURN, 1);
-      return;
-    }
-  }
-  prSetGlobalFloat(OFS_RETURN, 0);
+  prCheckpvs(cl.worldmodel);
 }
 
 // attachments

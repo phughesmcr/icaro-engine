@@ -210,9 +210,11 @@ Quake, its mods and Icaro are all `quake`. A profile is its temp entities and
 profile it doesn't have. Demos of 15, 666 and 999 keep their own tables.
 
 An entity's scale, think moment, particle effects and pusher stop are fields of
-its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
+its snapshot entry, and of `svc_playerinfo` and `svc_icaro_static`, so they cost
 nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
-`src/net/protocol/protocol_defs.ts`). A player's own are sent in every
+`src/net/protocol/protocol_defs.ts`). The baselines and static entities of a
+level's signon are snapshot entries too, changes from an empty one
+(`svc_icaro_baseline`, `svc_icaro_static`), so every field has a baseline. A player's own are sent in every
 snapshot while they aren't the default, as `svc_playerinfo` isn't a delta. Its
 origin is three floats (4 bytes each, as the 1/8 coordinates were) and its velocity
 whole units in shorts. `svc_clientdata` is FitzQuake's layout: ammo and armour
@@ -330,7 +332,7 @@ day, the certificate expires and the player gets back in.
 | Lifts and doors predicted to where they will stop | Icaro | done | |
 | Other players drawn between snapshots | id, IW | done | `cl_predict_players 1` guesses ahead, as QuakeWorld does |
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
-| Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws |
+| Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws; only `traceline` and `aim` are rewound, not `tracebox` (owner, 21 December 2026, as QSS) |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
 | A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js`; see Open issues |
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
@@ -351,9 +353,9 @@ day, the certificate expires and the player gets back in.
 
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
   the client acknowledged, as entities already are.
-- Planned: baselines sent as changes from nothing, step 5 of
-  [protocol-design](../design/protocol-design.md#migration-plan). Step 6, a
-  Hexen II profile, is not planned ([games](games.md#decisions)).
+- Planned: an entity's `colormod` on the wire, with the renderer drawing it
+  ([renderer](renderer.md)). It needs free `PE_*` and `PF_*` bits and a new
+  revision ([net](net.md#versioning-rules)).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
@@ -543,6 +545,6 @@ Not decided:
 
 ## Design notes
 
-[protocol-design](../design/protocol-design.md): the hello, the versioning rules
-and what a game profile may define. How netplay is measured: the harness's
+[net](net.md#the-wire-format): the layers of messages, the hello, the versioning
+rules and the game profiles. How netplay is measured: the harness's
 [README](../../tools/netplay/README.md).

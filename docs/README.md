@@ -19,8 +19,6 @@ other documents say why things are as they are.
 
 Code cites these.
 
-- [protocol-design.md](design/protocol-design.md): the versioned Icaro
-  protocol's wire rules, and the game profiles still to build.
 - [rerelease-bots-nav.md](design/rerelease-bots-nav.md): the rerelease's bots
   and `.nav` monster pathing.
 - [demo-recording.md](design/demo-recording.md): recording demos that other
@@ -58,7 +56,8 @@ browser-hosted rooms (`docs/design/agent-interface.md`,
 `docs/design/browser-hosted-rooms.md`), and the built parts of
 `docs/design/protocol-design.md`, are at 309e0a6, and their longer texts, with
 history, at fe7b366. What they left open is on the
-wiki.
+wiki. `docs/design/protocol-design.md` ended with its migration, and its wire
+rules are on [net](wiki/net.md#the-wire-format).
 
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"
 from `docs/archive/architecture-phases-2026-12.md`, and "step 9.M" and "10.M"

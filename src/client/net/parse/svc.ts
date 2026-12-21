@@ -136,7 +136,7 @@ export function clParseSvcClientdataIcaro(_cmd: number) {
 
 /**
  * svc_version under PROTOCOL_ICARO
- * (docs/design/protocol-design.md, "Versioning rules", rule 10): it must name 1015,
+ * (docs/wiki/net.md, "Versioning rules", rule 10): it must name 1015,
  * and doesn't change the game profile.
  */
 export function clParseSvcVersionIcaro(_cmd: number) {
@@ -419,6 +419,15 @@ export function clParseSvcSpawnbaseline2(_cmd: number) {
 
 export function clParseSvcSpawnstatic2(_cmd: number) {
   clParseStatic(VERSION_FITZ);
+}
+
+export function clParseSvcIcaroBaseline(_cmd: number) {
+  const i = msgReadShort();
+  clParseBaseline(clEntityNum(i), VERSION_ICARO);
+}
+
+export function clParseSvcIcaroStatic(_cmd: number) {
+  clParseStatic(VERSION_ICARO);
 }
 
 export function clParseSvcSpawnstaticsound2(_cmd: number) {

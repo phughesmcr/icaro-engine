@@ -4,8 +4,16 @@
 // state are in this folder, one file per job; the ones Ironwail shares with its
 // client VM are in src/vm/builtins/ (core.ts and its neighbours).
 
-import { type Builtin, qcvm } from "../../vm/progs.ts";
-import { prGetString } from "../../vm/progs_strings.ts";
+import {
+  type Builtin,
+  prGlobalFloat,
+  prSetGlobalFloat,
+  qcvm,
+} from "../../vm/progs.ts";
+import { prGetString, prGlobalString } from "../../vm/progs_strings.ts";
+import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
+import { sysFloatTime } from "../../platform/sys.ts";
 import {
   MAX_BUILTINS,
   pfBreak,
@@ -94,15 +102,40 @@ import {
   pfCvarType,
   pfInfoadd,
   pfInfoget,
+  pfRegistercvar,
 } from "../../vm/builtins/cvars.ts";
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
 import {
+  pfBufLoadfile,
+  pfBufWritefile,
   pfFclose,
+  pfFcopy,
+  pfFexists,
   pfFgets,
   pfFopen,
   pfFputs,
+  pfFread,
+  pfFremove,
+  pfFrename,
+  pfFseek,
+  pfFseek64,
+  pfFsize,
+  pfFsize64,
+  pfFwrite,
+  pfRmtree,
 } from "../../vm/builtins/files.ts";
+import {
+  pfSearchBegin,
+  pfSearchEnd,
+  pfSearchFopen,
+  pfSearchGetfilemtime,
+  pfSearchGetfilename,
+  pfSearchGetfilesize,
+  pfSearchGetpackagename,
+  pfSearchGetsize,
+  pfWhichpack,
+} from "../../vm/builtins/search.ts";
 import {
   pfGetsurfaceclippedpoint,
   pfGetsurfacenearpoint,
@@ -111,6 +144,8 @@ import {
   pfGetsurfacepoint,
   pfGetsurfacetexture,
 } from "./surfaces.ts";
+import * as te from "./tempents.ts";
+import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";
 import {
@@ -138,7 +173,7 @@ import {
   pfTrailparticles,
 } from "./particles.ts";
 import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
-import { svCustomstats } from "../state.ts";
+import { svCustomstats, svServer } from "../state.ts";
 import { svMoveToGoal } from "../monster_move.ts";
 import {
   pfChangeyaw,
@@ -166,9 +201,12 @@ import {
   pfSetspawnparms,
 } from "./level.ts";
 import {
+  pfCheckpvs,
   pfCopyentity,
   pfFind,
   pfFindradius,
+  pfFindradiusList,
+  pfGetmodelindex,
   pfNextent,
   pfPrecacheFile,
   pfPrecacheModel,
@@ -193,11 +231,12 @@ import {
   pfWriteShort,
   pfWriteString,
 } from "./write.ts";
-import { pfAmbientsound, pfLocalsound, pfSound } from "./sound.ts";
+import { pfAmbientsound, pfLocalsound, pfSound, pfStopsound } from "./sound.ts";
 import {
   pfClientcommand,
   pfInfokey,
   pfInfokeyf,
+  pfIsbackbuffered,
   pfSetcolors,
   pfStuffcmd,
 } from "./client.ts";
@@ -463,6 +502,69 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["bufstr_free", sb.pfBufstrFree, 469, null], // void(float buf, float index)
   ["buf_cvarlist", sb.pfBufCvarlist, 517, null], // void(float buf, string pattern, string antipattern)
   ["bufstr_find", sb.pfBufstrFind, 537, null], // float(float buf, string match, float rule, float start, float step)
+  ["registercvar", pfRegistercvar, 93, null], // float(string name, string value)
+  ["instr", pc.pfInstr, 206, null], // string(string s, string sub, ...)
+  ["bitshift", pc.pfBitshift, 218, null], // float(float n, float count)
+  ["strcmp", pfStrncmp, 228, null], // float(string s1, string s2, ...)
+  ["calltimeofday", pc.pfCalltimeofday, 231, null], // void()
+  ["rotatevectorsbyangle", pc.pfRotatevectorsbyangle, 235, null], // void(vector angles)
+  ["rotatevectorsbyvectors", pc.pfRotatevectorsbyvectors, 236, null], // void(vector fwd, vector right, vector up)
+  ["argescape", pc.pfArgescape, 295, null], // string(string s)
+  ["crc16", pc.pfCrc16, 494, null], // float(float caseinsensitive, string s, ...)
+  ["uri_escape", pc.pfUriEscape, 510, null], // string(string s)
+  ["uri_unescape", pc.pfUriUnescape, 511, null], // string(string s)
+  ["argv_start_index", pc.pfArgvStartIndex, 515, null], // float(float n)
+  ["argv_end_index", pc.pfArgvEndIndex, 516, null], // float(float n)
+  ["cvar_description", pc.pfCvarDescription, 518, null], // string(string cvarname)
+  ["gettime", pfGettime, 519, null], // float(optional float timetype)
+  ["log", pc.pfLogarithm, 532, null], // float(float v, optional float base)
+  ["callfunction", pc.pfCallfunction, 605, null], // void(..., string fname)
+  ["isfunction", pc.pfIsfunction, 607, null], // float(string s)
+  ["digest_hex", pc.pfDigestHex, 639, null], // string(string digest, string data, ...)
+  ["builtin_find", pfBuiltinFind, 100, null], // float(string name)
+  ["search_begin", pfSearchBegin, 444, null], // float(string pattern, float flags, float quiet, ...)
+  ["search_end", pfSearchEnd, 445, null], // void(float handle)
+  ["search_getsize", pfSearchGetsize, 446, null], // float(float handle)
+  ["search_getfilename", pfSearchGetfilename, 447, null], // string(float handle, float num)
+  ["whichpack", pfWhichpack, 503, null], // string(string filename, float makereferenced)
+  ["buf_loadfile", pfBufLoadfile, 535, null], // float(string filename, float buf)
+  ["buf_writefile", pfBufWritefile, 536, null], // float(float fhandle, float buf, ...)
+  ["fcopy", pfFcopy, 650, null], // float(string from, string to)
+  ["frename", pfFrename, 651, null], // float(string from, string to)
+  ["fremove", pfFremove, 652, null], // float(string name)
+  ["fexists", pfFexists, 653, null], // float(string name)
+  ["rmtree", pfRmtree, 654, null], // float(string path)
+  ["getmodelindex", pfGetmodelindex, 200, null], // float(string name, optional float queryonly)
+  ["checkpvs", pfCheckpvs, 240, null], // float(vector viewpos, entity viewee)
+  ["te_lightningblood", te.pfTeLightningblood, 219, null],
+  ["te_bloodqw", te.pfTeBloodqw, 239, null],
+  ["te_blood", te.pfTeBlood, 405, null],
+  ["te_bloodshower", te.pfTeBloodshower, 406, null],
+  ["te_explosionrgb", te.pfTeExplosionrgb, 407, null],
+  ["te_particlecube", te.pfTeParticlecube, 408, null],
+  ["te_spark", te.pfTeSpark, 411, null],
+  ["te_gunshotquad", te.pfTeGunshot, 412, null],
+  ["te_spikequad", te.pfTeSpike, 413, null],
+  ["te_superspikequad", te.pfTeSuperspike, 414, null],
+  ["te_explosionquad", te.pfTeExplosion, 415, null],
+  ["te_smallflash", te.pfTeSmallflash, 416, null],
+  ["te_customflash", te.pfTeCustomflash, 417, null],
+  ["te_gunshot", te.pfTeGunshot, 418, null],
+  ["te_spike", te.pfTeSpike, 419, null],
+  ["te_superspike", te.pfTeSuperspike, 420, null],
+  ["te_explosion", te.pfTeExplosion, 421, null],
+  ["te_tarexplosion", te.pfTeTarexplosion, 422, null],
+  ["te_wizspike", te.pfTeWizspike, 423, null],
+  ["te_knightspike", te.pfTeKnightspike, 424, null],
+  ["te_lavasplash", te.pfTeLavasplash, 425, null],
+  ["te_teleport", te.pfTeTeleport, 426, null],
+  ["te_explosion2", te.pfTeExplosion2, 427, null],
+  ["te_lightning1", te.pfTeLightning1, 428, null],
+  ["te_lightning2", te.pfTeLightning2, 429, null],
+  ["te_lightning3", te.pfTeLightning3, 430, null],
+  ["te_beam", te.pfTeBeam, 431, null],
+  ["te_plasmaburn", te.pfTeTarexplosion, 433, null],
+  ["isbackbuffered", pfIsbackbuffered, 234, null], // float(entity player)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -579,7 +681,62 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["json_get_length", pj.pfJsonGetLength, 0, null],
   ["json_get_child_at_index", pj.pfJsonGetChildAtIndex, 0, null],
   ["json_find_object_child", pj.pfJsonFindObjectChild, 0, null],
+  // more numberless ones
+  ["gettimef", pfGettime, 0, null],
+  ["logarithm", pc.pfLogarithm, 0, null],
+  ["strtrim", pc.pfStrtrim, 0, null],
+  ["checkbuiltin", pc.pfCheckbuiltin, 0, null],
+  ["ftou", pc.pfFtou, 0, null],
+  ["utof", pc.pfUtof, 0, null],
+  ["tokenize_menuqc", pfTokenize, 0, null],
+  // files and searches, numberless
+  ["fseek", pfFseek, 0, null],
+  ["fseek64", pfFseek64, 0, null],
+  ["fsize", pfFsize, 0, null],
+  ["fsize64", pfFsize64, 0, null],
+  ["fread", pfFread, 0, null],
+  ["fwrite", pfFwrite, 0, null],
+  ["search_packfile_begin", pfSearchBegin, 0, null],
+  ["search_getfilesize", pfSearchGetfilesize, 0, null],
+  ["search_getfilemtime", pfSearchGetfilemtime, 0, null],
+  ["search_getpackagename", pfSearchGetpackagename, 0, null],
+  ["search_fopen", pfSearchFopen, 0, null],
+  ["stopsound", pfStopsound, 0, null], // void(entity e, float channel)
+  ["te_muzzleflash", te.pfTeMuzzleflash, 0, null],
+  // entity*(vector org, float rad, __out int foundcount, int sort)
+  ["findradius_list", pfFindradiusList, 0, null],
 ];
+
+/**
+ * float(string name) builtin_find = #100: the number the builtin of that name
+ * has, or 0
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
+ */
+function pfBuiltinFind(): void {
+  prSetGlobalFloat(
+    OFS_RETURN,
+    prBuiltinNumbers.get(prGlobalString(OFS_PARM0)) ?? 0,
+  );
+}
+
+/**
+ * float(optional float timetype) gettime = #519: 0 the time at the frame's
+ * start, 1 the time now, 5 the level's time. Other types are 0's.
+ * Deviation: type 5. Quakespasm-Spiked and a dedicated FTEQW have no time for
+ * it and give 0's.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_gettimef
+ */
+function pfGettime(): void {
+  const type = qcvm.prArgc > 0 ? Math.trunc(prGlobalFloat(OFS_PARM0)) : 0;
+  prSetGlobalFloat(
+    OFS_RETURN,
+    type === 1 ?
+      sysFloatTime() :
+      type === 5 ?
+      svServer().time :
+      hostTiming.realtime,
+  );
+}
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is
 // ported), so an unported extension number is "unimplemented builtin" when

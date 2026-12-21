@@ -11,7 +11,13 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../platform/ports/view_port.ts";
-import { r_drawworld, r_fastsky, r_skyalpha } from "./refdef.ts";
+import {
+  gl_subdivide_size,
+  r_drawworld,
+  r_fastsky,
+  r_oldwater,
+  r_skyalpha,
+} from "./refdef.ts";
 import { skySetupFrame } from "./sky.ts";
 
 /**
@@ -30,6 +36,15 @@ export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
   view.fastSky = r_fastsky.value !== 0;
   view.skyAlpha = r_skyalpha.value;
   skySetupFrame(view.time, view.skyWind);
+  // QuakeSpasm DrawWaterPoly: the old warp's wave is GLQuake's on polygons
+  // over 48 units, and its corrected one on finer ones
+  // Deviation: it takes the size the map loaded with (load_subdivide_size);
+  // this reads the cvar now, so a change shows before the polygons follow
+  view.oldWaterWave = r_oldwater.value === 0 ?
+    0 :
+    gl_subdivide_size.value > 48 ?
+    1 / 8 :
+    Math.PI / 64;
 }
 
 /**

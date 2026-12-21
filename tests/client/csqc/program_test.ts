@@ -4310,11 +4310,6 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
     "EXT_CSQC_1",
     "DP_GFX_FONTS",
     "FTE_QC_CUSTOMSKINS",
-    "DP_QC_CRC16",
-    "DP_QC_URI_ESCAPE",
-    "DP_QC_FS_SEARCH",
-    "DP_QC_FS_SEARCH_PACKFILE",
-    "DP_QC_WHICHPACK",
     "FTE_CSQC_SERVERBROWSER",
     "FTE_CSQC_ALTCONSOLES",
   ];

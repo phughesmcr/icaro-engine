@@ -187,7 +187,7 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   if (i === clStaticEntities.length) clStaticEntities.push(new Entity());
   const ent = clStaticEntities[i];
   cl.numStatics++;
-  ent.emiteffectnum = 0; // an FTE baseline sets it
+  ent.emiteffectnum = 0; // an FTE or Icaro baseline sets it
   clParseBaseline(ent, version);
 
   // copy it to the current state
