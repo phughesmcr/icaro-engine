@@ -532,6 +532,21 @@ export async function Client_ReadGame(dataDir, game, own) {
   } finally {
     for (const pak of commercial) pak.file.close();
   }
+  const firstMap = page?.settings.firstMap;
+  if (firstMap !== undefined) {
+    // the engine finds files whatever their case
+    const bsp = ("maps/" + firstMap + ".bsp").toLowerCase();
+    const found = [...paks.map((p) => p.bytes), ...own].some((bytes) =>
+      Client_PakEntries(bytes).some((e) => e.name.toLowerCase() === bsp)
+    );
+    if (found === false) {
+      throw new Error(
+        gameDir + "/" + CLIENT_SETTINGS_FILE + ": firstMap " +
+          JSON.stringify(firstMap) + " has no " + bsp +
+          " in the game's paks or Icaro's",
+      );
+    }
+  }
   // the engine reads the settings from the game's last pak, which wins over
   // the others
   const last = paks.at(-1);

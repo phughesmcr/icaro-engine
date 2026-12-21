@@ -1434,7 +1434,9 @@ function introShow(
     }
 
     const foot = small(
-      "LibreQuake and your paks download when you press a button. ",
+      site === null ?
+        "LibreQuake and your paks download when you press a button. " :
+        "Nothing large downloads until you press a button. ",
       box,
     );
     introEl(doc, "a", "Privacy", foot).href = "privacy/";

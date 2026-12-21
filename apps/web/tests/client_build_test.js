@@ -1096,7 +1096,11 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
         data: new TextEncoder().encode("{}"),
       }]),
     });
-    const [first, last] = (await Client_ReadGame(two, "mygame", [])).paks;
+    // the first map may be Icaro's own, and the engine ignores its case
+    const own = [
+      Pak_Write([{ name: "maps/ARENA.bsp", data: new Uint8Array(1) }]),
+    ];
+    const [first, last] = (await Client_ReadGame(two, "mygame", own)).paks;
     assert(first.bytes.byteLength === pak.byteLength, "pak0 rewritten");
     assert(Client_PakEntries(last.bytes).length === 1, "two settings files");
     assert(
@@ -1108,6 +1112,14 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
       const [files, links, part] of [
         [{ "icaro.json": text({ nmae: 1 }) }, {}, "nmae isn't a setting"],
         [{ "icaro.json": text() }, {}, "which isn't there"],
+        [
+          {
+            "icaro.json": text({ firstMap: "arena" }),
+            "icon.png": pngOf(512, 512),
+          },
+          {},
+          "has no maps/arena.bsp",
+        ],
         [
           { "icaro.json": text(), "icon.png": pngOf(511, 512) },
           {},

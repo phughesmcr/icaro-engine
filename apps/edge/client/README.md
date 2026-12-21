@@ -126,7 +126,7 @@ Without one, the page keeps Icaro's title, address and share card. With
 | `contact` | the privacy page's Contact section (`https:` or `mailto:`); left out, the section goes |
 | `icon` | the page's, app's and loading screen's icon: a PNG, 512 pixels square. Left out, Icaro's mark stays |
 | `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
-| `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start` |
+| `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start`. The build stops unless the game's paks or Icaro's have `maps/<firstMap>.bsp` |
 | `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 16; the menu always offers at least 2. `default` is also a dedicated server's `-maxclients`, unless one is given |
 | `rooms` | the room menu's first Game Type (`type`: `coop` or `deathmatch`) and the rows it leaves out (`hide`: `teamplay`, `fraglimit`, `timelimit`), which it sets to 0. `coop` is also a dedicated server's `-coop 1` unless `-coop` is given or `-map` lists several |
 | `lobby` | where the page finds rooms: a `wss:` address ending in `/lobby`, with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
