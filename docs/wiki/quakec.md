@@ -166,7 +166,8 @@ solid boxes such as monsters, and the other players who are alive, where they ar
 One of the server's sets `trace_ent` to `world`, as in QSS, DarkPlaces and FTEQW, and
 `trace_networkentity`, if the program declares it, to its entity number (0 otherwise).
 `MOVE_NOMONSTERS` still stops at a brush entity but passes boxes and players. The local
-player is never hit, as in DarkPlaces, so a trace from the player's origin isn't solid.
+player is never hit, as in DarkPlaces, nor is the player being viewed, so a trace from
+their origin isn't solid.
 
 Also missing from the server:
 
