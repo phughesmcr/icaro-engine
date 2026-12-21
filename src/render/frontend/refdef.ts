@@ -246,6 +246,18 @@ export const r_novis: CvarDesc = {
 export const r_fastsky: CvarDesc = { name: "r_fastsky", string: "0", value: 0 };
 
 /**
+ * Scales the speed of a skybox's wind (the skywind commands, sky.ts); 0 stops
+ * it.
+ * @see Ironwail Quake/gl_sky.c r_skywind
+ */
+export const r_skywind: CvarDesc = {
+  name: "r_skywind",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/**
  * The cloud layer's opacity over the scrolling sky (not a skybox).
  * @see QuakeSpasm Quake/gl_sky.c Sky_DrawFaceQuad
  */

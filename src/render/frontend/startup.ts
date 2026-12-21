@@ -65,6 +65,7 @@ import {
   r_oldwater,
   r_shadows,
   r_skyalpha,
+  r_skywind,
   r_slimealpha,
   r_telealpha,
   r_wateralpha,
@@ -165,6 +166,7 @@ export function frontInit(): void {
   cvarRegisterVariable(r_oldwater);
   cvarRegisterVariable(r_fastsky);
   cvarRegisterVariable(r_skyalpha);
+  cvarRegisterVariable(r_skywind);
   cvarRegisterVariable(r_pos);
   cvarRegisterVariable(gl_texsort);
   cvarRegisterVariable(gl_flashblend);

@@ -18,6 +18,7 @@ import {
   glSetSkyAlpha,
   glSetSkyBoxCubemap,
   glSetSkyOrigin,
+  glSetSkyWind,
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./materials.ts";
@@ -100,18 +101,25 @@ export function rCreateCubeTexture(
   return rTextureAdd(asQuakeTexture(cubemap));
 }
 
+// The box standing still, and with wind: two materials, so a still sky pays for
+// one sample
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
+let windSkyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
 export function rSkyBoxMaterial(
   cubemap: THREE.CubeTexture,
+  wind = false,
 ): SkyBoxNodeMaterial {
-  if (skyBoxMaterial === null) {
-    skyBoxMaterial = glCreateSkyBoxMaterial(cubemap);
+  let material = wind ? windSkyBoxMaterial : skyBoxMaterial;
+  if (material === null) {
+    material = glCreateSkyBoxMaterial(cubemap, wind);
+    if (wind) windSkyBoxMaterial = material;
+    else skyBoxMaterial = material;
   } else {
-    glSetSkyBoxCubemap(skyBoxMaterial, cubemap);
+    glSetSkyBoxCubemap(material, cubemap);
   }
 
-  return skyBoxMaterial;
+  return material;
 }
 
 /**
@@ -270,10 +278,13 @@ export function rDrawSkySurfaces(
       glSetFastSkyColor(_flat[0], _flat[1], _flat[2]);
     }
   }
+  const wind = view.skyWind;
+  const windy = wind[0] !== 0 || wind[1] !== 0 || wind[2] !== 0;
+  if (windy) glSetSkyWind(wind);
   const solidMaterial = fastSky ?
     rFastSkyMaterial() :
     sky !== null ?
-    rSkyBoxMaterial(sky) :
+    rSkyBoxMaterial(sky, windy) :
     solidSkyMaterial!; // rEnsureSkyMaterials made it
 
   // Solid sky layer (background, speed = time*8)

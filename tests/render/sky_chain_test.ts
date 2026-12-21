@@ -222,3 +222,48 @@ Deno.test("the sky surfaces take the layers, a box, or r_fastsky's flat colour",
     for (const h of [solid, alpha, box]) rTextureDispose(h);
   }
 });
+
+Deno.test("a box with wind has a material of its own, whose samples all take the box", () => {
+  const boxes = [0, 1].map(() =>
+    threeResources.createCubeTexture(1, new Array(6).fill(null))
+  );
+  const view = threeTables.view;
+  const group = rEnsureWorldGroup();
+  const surface = {
+    _skyGeoCache: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
+  };
+  const drawn = () => {
+    group.clear();
+    // deno-lint-ignore no-explicit-any
+    sky.rDrawSkySurfaces([surface as any], 1);
+    // deno-lint-ignore no-explicit-any
+    return (group.children[0] as THREE.Mesh).material as any;
+  };
+  sky.rDisposeSkyMaterials();
+  try {
+    threeResources.setSkyBox(boxes[0]);
+    view.skyWind.fill(0);
+    const still = drawn();
+    assertEquals(still.userData.cubeTexNodes.length, 1);
+
+    view.skyWind.set([1, 0, 0, -0.25]);
+    const windy = drawn();
+    assertEquals(windy.userData.cubeTexNodes.length, 3);
+
+    threeResources.setSkyBox(boxes[1]);
+    const cube = sky.rSkyBox();
+    assertStrictEquals(drawn(), windy, "the same material");
+    for (const node of windy.userData.cubeTexNodes) {
+      assertStrictEquals(node.value, cube);
+    }
+
+    view.skyWind.fill(0);
+    assertStrictEquals(drawn(), still);
+  } finally {
+    view.skyWind.fill(0);
+    threeResources.setSkyBox(-1);
+    sky.rDisposeSkyMaterials();
+    group.clear();
+    for (const h of boxes) rTextureDispose(h);
+  }
+});

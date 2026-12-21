@@ -134,7 +134,7 @@ otherwise, where there is one.
 | Clean edges on see-through pictures | QS, IW | partial | not on `MF_HOLEY` skins, 8-bit sprites or replacement textures |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
 | `r_fastsky`, `r_skyalpha`, `r_oldskyleaf` | QS, IW | done | Ironwail registers the first two and never reads them |
-| `skywind`, `r_skywind` | IW | missing | |
+| `skywind`, `r_skywind` | IW | done | all but `skywind_save`: a wind file can't be written into the game directory |
 | `r_oldwater` | QS | done | 0, the default, warps each pixel, as Ironwail does; QuakeSpasm warps into an image on an `r_waterquality` grid |
 | `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |

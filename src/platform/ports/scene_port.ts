@@ -355,6 +355,8 @@ export interface ViewRecord {
   fastSky: boolean;
   /** r_skyalpha: the cloud layer's opacity. */
   skyAlpha: number;
+  /** 4: the skybox wind's direction and phase (skySetupFrame), all 0 if still */
+  readonly skyWind: Float32Array;
   /**
    * r_oldwater 1's wave, in radians per texel; 0 is r_oldwater 0's warp, per
    * pixel.

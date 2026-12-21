@@ -42,6 +42,7 @@ import {
   float,
   floor,
   Fn,
+  fract,
   fwidth,
   greaterThan,
   If,
@@ -1491,19 +1492,34 @@ export function glCreateSkyMaterial(
   return material;
 }
 
+// The box's wind (frontend/sky.ts skySetupFrame)
+const _uSkyWindDir: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 0))
+  .setGroup(renderGroup);
+const _uSkyWindPhase: FloatUniform = uniform(0).setGroup(renderGroup);
+
+/** view.skyWind. x is negated, as cubeTexture negates the direction's. */
+export function glSetSkyWind(wind: Float32Array): void {
+  _uSkyWindDir.value.set(-wind[0], wind[1], wind[2]);
+  _uSkyWindPhase.value = wind[3];
+}
+
 export type SkyBoxNodeMaterial = MeshBasicNodeMaterial & {
   userData: {
     quakeKind: "skybox";
-    cubeTexNode: CubeTexNode;
+    /** One sample of the box, or three with wind */
+    cubeTexNodes: CubeTexNode[];
   };
 };
 
 /**
  * Creates a TSL MeshBasicNodeMaterial for Ironwail's skybox cubemap surfaces
- * with flat r_skyfog blending.
+ * with flat r_skyfog blending. With `wind`, two samples scrolled along the
+ * wind cross-fade over the box by their alpha (Ironwail Quake/gl_shaders.h
+ * sky_cubemap_fragment_shader, ANIM).
  */
 export function glCreateSkyBoxMaterial(
   cubemap: THREE.CubeTexture,
+  wind = false,
 ): SkyBoxNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     side: THREE.DoubleSide,
@@ -1520,16 +1536,28 @@ export function glCreateSkyBoxMaterial(
     "vSkyBoxDir",
   );
   const cubeTexNode = cubeTexture(cubemap, skyDir);
-  const fogged = mix(
-    _toSRGB(cubeTexNode.rgb),
-    _uSkyFog.xyz,
-    _uSkyFog.w,
-  );
+  const cubeTexNodes = [cubeTexNode];
+  let sky = _toSRGB(cubeTexNode.rgb);
+  if (wind) {
+    const dir = normalize(skyDir);
+    const t1 = _uSkyWindPhase;
+    const t2 = fract(t1).sub(0.5);
+    const blend = abs(t1.mul(2.0));
+    const layer1 = cubeTexture(cubemap, dir.add(_uSkyWindDir.mul(t1)));
+    const layer2 = cubeTexture(cubemap, dir.add(_uSkyWindDir.mul(t2)));
+    cubeTexNodes.push(layer1, layer2);
+    const alpha1 = layer1.a.mul(float(1.0).sub(blend));
+    const alpha2 = layer2.a.mul(blend);
+    sky = sky.mul(float(1.0).sub(alpha1.add(alpha2)))
+      .add(_toSRGB(layer1.rgb).mul(alpha1))
+      .add(_toSRGB(layer2.rgb).mul(alpha2));
+  }
+  const fogged = mix(sky, _uSkyFog.xyz, _uSkyFog.w);
   material.colorNode = vec4(_fromSRGB(fogged), 1.0);
 
   material.userData = {
     quakeKind: "skybox",
-    cubeTexNode,
+    cubeTexNodes,
   };
 
   return material;
@@ -1539,7 +1567,8 @@ export function glSetSkyBoxCubemap(
   material: SkyBoxNodeMaterial,
   cubemap: THREE.CubeTexture,
 ): void {
-  material.userData.cubeTexNode.value = cubemap;
+  const nodes = material.userData.cubeTexNodes;
+  for (let i = 0; i < nodes.length; i++) nodes[i].value = cubemap;
 }
 
 // 4. Alias & MD5 Models (GPU Pose Lerp + GPU Directional Vertex Lighting)

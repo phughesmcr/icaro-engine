@@ -1524,6 +1524,14 @@ export class PakFileSystem {
   }
 
   /**
+   * Fetches `name`, an optional file that goes with `beside` (a skybox's wind
+   * file and one of its faces), as a map's `.lit` goes with its map.
+   */
+  ensureCompanion(name: string, beside: string): Promise<void> {
+    return this.#ensureCompanion(name, beside.toLowerCase());
+  }
+
+  /**
    * Fetches a map's companion `name` (`.lit`, `.nav`): a loose winner on disk
    * and a pak winner read synchronously are read when asked for, and anything
    * else is fetched. With no copy known, `probeBesideMap` (the map's name)
@@ -1534,7 +1542,7 @@ export class PakFileSystem {
     name: string,
     probeBesideMap: string | null,
   ): Promise<void> {
-    const found = this.#locate(name, name);
+    const found = this.#locate(name.toLowerCase(), name);
     if (found === null) {
       if (probeBesideMap !== null && !this.#isInPak(probeBesideMap)) {
         await this.#ensureOneFile(name);

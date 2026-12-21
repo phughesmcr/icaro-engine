@@ -233,6 +233,12 @@ export function rWarmupMeshes(level: WorldWarmup): THREE.Mesh[] {
         sky !== null ? rSkyBoxMaterial(sky) : solidSkyMaterial!,
       ),
     );
+    // the wind's variant too: its file may arrive after this
+    if (sky !== null) {
+      _warmMeshes.push(
+        rWarmupMesh(_warmSkyGeometry, rSkyBoxMaterial(sky, true)),
+      );
+    }
     if (sky === null && alphaSkyMaterial !== null) {
       _warmMeshes.push(rWarmupMesh(_warmSkyGeometry, alphaSkyMaterial));
     }
