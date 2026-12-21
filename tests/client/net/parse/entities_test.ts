@@ -73,13 +73,13 @@ Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", ()
  * Parses one datagram of packet entities, empty or with only the removal of
  * `remove`: from -1 is a full update
  */
-function parsePacket(seq, from, remove = -1) {
+function parsePacket(seq, from, remove = -1, age = (seq - from) & 255) {
   withServerBytes(PROTOCOL_ICARO, [], () => {
     const m = net_framing.netMessage;
     szClear(m);
     msgWriteByte(m, svc_serversequence);
     msgWriteLong(m, seq);
-    msgWriteByte(m, from === -1 ? 0 : (seq - from) & 255); // the base's age
+    msgWriteByte(m, from === -1 ? 0 : age); // the base's age
     if (from === -1) {
       msgWriteByte(m, svc_packetentities);
     } else {
@@ -146,6 +146,22 @@ Deno.test("a delta from a frame that never arrived or was flushed asks for a ful
     assertEqual(clGetValidSequence(), 100, "chain past the lost frame");
     parsePacket(101, 90);
     assertEqual(clGetValidSequence(), 0, "no delta from the lost frame 90");
+  });
+});
+
+Deno.test("a delta whose from byte disagrees with svc_serversequence's age is flushed", () => {
+  withPacketClient(() => {
+    parsePacket(1, -1);
+    parsePacket(2, 1);
+    assertEqual(clGetValidSequence(), 2, "a delta from 1");
+    // the age names 2, the packet entities 1: both were received
+    parsePacket(3, 1, -1, 1);
+    assertEqual(clGetValidSequence(), 0, "flushed");
+    assertEqual(clGetEntityFrame(3).invalid, true, "frame 3 flushed");
+    // and a full snapshot whose packet entities are a delta
+    parsePacket(4, -1);
+    parsePacket(5, 4, -1, 0);
+    assertEqual(clGetValidSequence(), 0, "flushed: no base named");
   });
 });
 
