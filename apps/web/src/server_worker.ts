@@ -475,8 +475,10 @@ const ranWaiting: number[] = [];
 
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
-  for (const id of ranWaiting) post({ t: "ran", id });
-  ranWaiting.length = 0;
+  if (ranWaiting.length > 0) {
+    for (const id of ranWaiting) post({ t: "ran", id });
+    ranWaiting.length = 0;
+  }
   sendStatus(false);
   sendBoxes();
   const pending = spawnPending;
