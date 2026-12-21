@@ -220,7 +220,7 @@ const EVENTS =
   `- events since the last call (pickups, damage, messages, level changes);`;
 const FOOTER =
   `- "tic=N hash=H": tics since start and a hash of the game state.`;
-const STEP_TEXT =
+const STEP_HELP =
   `step holds buttons for N tics, then releases them; with hold: true they stay down until a step names buttons (buttons: "" releases): buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw. impulse 1-8 selects a weapon in a game that has them.`;
 
 const PLAY_INSTRUCTIONS = `Plays Quake headless, in sessions. ${OPENING}
@@ -232,7 +232,7 @@ ${EVENTS}
 - with map: N (step, goto, turn_to, attack, observe), an N x N ASCII map of 32-unit cells around you, turned so you are "^" at the centre facing up (left is left): . floor at your height, + higher (a ledge or stairs up), - lower (a drop), # wall, ~ water, ! slime or lava, blank nothing to stand on or not in view; D door, L lift, B button, E exit, T teleporter, M monster, P player, w weapon, k key, i other item, x explosive box, * projectile;
 ${FOOTER}
 truth: true (start, step, goto, turn_to, attack, observe) adds what only the game's server knows: monster hp, doors, buttons, exits and teleporters. It is off unless asked for. It and the map need a local server: start one with start.
-${STEP_TEXT}
+${STEP_HELP}
 Walk into buttons and doors to use them; shoot some buttons. "exit" entities (with truth) are level exits: walk into them.
 goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
 turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
@@ -247,7 +247,7 @@ ${STATUS}
 - entity lines "#id kind distance yawN [pitchN]", for what is in your line of sight: step with {yaw: N} to face one;
 ${EVENTS}
 ${FOOTER}
-${STEP_TEXT}
+${STEP_HELP}
 Walk into buttons and doors to use them; shoot some buttons.
 key and menu drive the menus. The console isn't part of the benchmark: key refuses its keys, and menu its row.`;
 
