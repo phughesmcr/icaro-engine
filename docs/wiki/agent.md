@@ -39,6 +39,11 @@ gone that way, it stops and says to use `step`.
 `setpos` turns noclip on, as QuakeSpasm's does, so the player has no gravity or
 collision until `noclip 0`. With a local server, the status line says `noclip`.
 
+`cmd` waits for the server to run the command: a server Worker says it has, and
+a remote server is waited for until it acknowledges a later move, twice over,
+so the print is in. If neither happens in time, `cmd` says so, and the reply may
+come with the next call.
+
 ## Features
 
 | Feature | Status | Notes |
@@ -76,8 +81,8 @@ collision until `noclip 0`. With a local server, the status line says `noclip`.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
-- `cmd` guesses how long to wait for a remote server's reply, so a late one
-  comes back with the next call. (unchecked)
+- Over WebRTC, moves can overtake a command sent before them, so `cmd` can still
+  return before a remote room's reply. (unchecked)
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).
