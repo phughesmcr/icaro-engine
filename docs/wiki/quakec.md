@@ -86,6 +86,11 @@ The bindings that any program makes with `setkeybind` lie on top of the player's
 saved and go when the program does, and it can't take the keys for Escape, the console or
 the menu.
 
+In the game, `CSQC_InputEvent` sees an Escape press first, as in FTEQW, so a program can
+close a screen of its own with it; returning true keeps the menu shut. It never sees
+Shift+Escape, and a second Escape in a row, with no other key pressed between, always
+opens the menu, so a program can't keep a player on touch or a gamepad out of it.
+
 ## Making a HUD
 
 A program with `CSQC_DrawHud` and no `CSQC_UpdateView` draws over the engine's
