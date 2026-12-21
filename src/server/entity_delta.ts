@@ -50,6 +50,23 @@ import { MOVETYPE_STEP } from "../sim/edict_constants.ts";
 import { type Edict, prEdictNum } from "../vm/edict_mem.ts";
 import { physentSolid } from "../sim/pmove/physents.ts";
 
+/** The most bytes svWriteDeltaFields writes: every PE_* field */
+export const SV_DELTA_MAX_BYTES = 60;
+
+/**
+ * Writes `state` as a delta from an empty one, without its number: a baseline
+ * (svc_icaro_baseline) or a static (svc_icaro_static).
+ * @see FTEQW engine/server/sv_ents.c SVFTE_EmitBaseline
+ */
+export function svWriteDeltaFromNull(
+  state: EntityState,
+  msg: SizeBufLike,
+): void {
+  svWriteDeltaFields(state, svDeltaBits(_nullState, state), msg);
+}
+
+const _nullState = new EntityState();
+
 /**
  * Writes part of a packetentities message.
  * Can delta from either a baseline or a previous packet_entity.
@@ -62,6 +79,27 @@ function svWriteDelta(
   msg: SizeBufLike,
   force: boolean,
 ): void {
+  const bits = svDeltaBits(from, to);
+
+  // write the message
+  if (to.number === 0) {
+    sysError("SV_WriteDelta: unset entity number");
+  }
+  if (to.number > PE_ENT_MASK) {
+    sysError("SV_WriteDelta: entity number > " + PE_ENT_MASK);
+  }
+
+  if (bits === 0 && !force) {
+    return; // nothing to send!
+  }
+
+  // the entity number, then the bits (see PE_* in protocol.ts)
+  msgWriteShort(msg, to.number);
+  svWriteDeltaFields(to, bits, msg);
+}
+
+/** The PE_* bits of the fields of `to` that differ from `from` */
+function svDeltaBits(from: EntityState, to: EntityState): number {
   // send an update
   let bits = 0;
 
@@ -146,20 +184,15 @@ function svWriteDelta(
     bits |= PE_MOREBITS;
   }
 
-  // write the message
-  if (to.number === 0) {
-    sysError("SV_WriteDelta: unset entity number");
-  }
-  if (to.number > PE_ENT_MASK) {
-    sysError("SV_WriteDelta: entity number > " + PE_ENT_MASK);
-  }
+  return bits;
+}
 
-  if (bits === 0 && !force) {
-    return; // nothing to send!
-  }
-
-  // the entity number, then the bits (see PE_* in protocol.ts)
-  msgWriteShort(msg, to.number);
+/** The bits, then the fields they name (see PE_* in protocol.ts) */
+function svWriteDeltaFields(
+  to: EntityState,
+  bits: number,
+  msg: SizeBufLike,
+): void {
   msgWriteByte(msg, bits & 0xFF);
   if (bits & PE_MOREBITS) {
     msgWriteByte(msg, (bits >> 8) & 0xFF);

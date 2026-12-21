@@ -62,6 +62,8 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_fog,
+  svc_icaro_baseline,
+  svc_icaro_static,
   svc_packetentities,
   svc_playerinfo,
   svc_serverinfo,
@@ -422,7 +424,8 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
     case svc_playerinfo:
       if (src[start + 1] < REC_MAX_CLIENTS) playersSeen[src[start + 1]] = 1;
       break;
-    case svc_spawnbaseline: // Icaro's own baselines are always the wide kind
+    case svc_icaro_baseline: // recorded as FitzQuake's wide kind
+    case svc_spawnbaseline:
     case svc_spawnbaseline2: {
       const num = src[start + 1] | (src[start + 2] << 8);
       if (num < REC_MAX_ENTITIES) {
@@ -430,6 +433,7 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
       }
       break;
     }
+    case svc_icaro_static:
     case svc_spawnstatic:
     case svc_spawnstatic2:
       // both engines stop at more than MAX_STATIC_ENTITIES

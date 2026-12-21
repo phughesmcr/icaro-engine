@@ -375,7 +375,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
   }
 });
 
-// docs/design/protocol-design.md, "The hello": 1015, the 0 marker, the revision,
+// docs/wiki/net.md, "The hello": 1015, the 0 marker, the revision,
 // the game profile, then the csprogs identity and the body.
 Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedMaxclients = svs.maxclients;

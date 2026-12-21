@@ -29,7 +29,7 @@ export function clBuildHandlers(
   return handlers;
 }
 
-// A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
+// A protocol reader (docs/wiki/net.md, "Client dispatch"): the
 // protocol number, the function that sets the coordinate and angle modes
 // from the protocol flags, and the handler table. Not in C, where one switch
 // in clParseServerMessage tests cl.protocol inside the shared parsers.

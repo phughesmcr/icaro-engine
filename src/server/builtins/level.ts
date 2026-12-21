@@ -1,19 +1,13 @@
 // Origin: WinQuake/pr_cmds.c; Quakespasm-Spiked Quake/pr_cmds.c; FTEQW engine/server/pr_cmds.c; QuakeSpasm Quake/pr_cmds.c
 // Level builtins: lightstyle, static entities (and the spawn fallback), spawn parameters, changelevel and the finale.
 
+import { EntityState } from "../../sim/entity_types.ts";
+import { SV_DELTA_MAX_BYTES, svWriteDeltaFromNull } from "../entity_delta.ts";
 import {
-  B_EMITEFFECT,
-  B_SCALE,
-  ICARO_BASELINE_BITS,
+  svc_icaro_static,
   svc_lightstyle,
-  svc_spawnstatic2,
 } from "../../net/protocol/protocol_defs.ts";
-import {
-  ENTALPHA_ZERO,
-  ENTSCALE_DEFAULT,
-  MAX_LIGHTSTYLES,
-  SOLID_BSP,
-} from "../../sim/limits.ts";
+import { ENTALPHA_ZERO, MAX_LIGHTSTYLES, SOLID_BSP } from "../../sim/limits.ts";
 import {
   type Edict,
   prEdictToProg,
@@ -35,11 +29,8 @@ import { edFindFieldOffset, edFree } from "../../vm/edict.ts";
 import { modForName } from "../../sim/model/load.ts";
 import { mod_brush } from "../../sim/model/types.ts";
 import {
-  msgWriteAngle,
   msgWriteByte,
   msgWriteChar,
-  msgWriteCoord,
-  msgWriteShort,
   msgWriteString,
 } from "../../net/msg_write.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
@@ -90,6 +81,9 @@ export function pfLightstyle(): void {
   }
 }
 
+// makestatic's entity as the wire takes it (svc_icaro_static)
+const _static = new EntityState();
+
 /** @see WinQuake/pr_cmds.c PF_makestatic */
 export function pfMakestatic(): void {
   const ent = prGlobalEdict(OFS_PARM0);
@@ -101,32 +95,24 @@ export function pfMakestatic(): void {
   }
   //johnfitz
 
-  // svc_spawnstatic2 with a short model index, a short frame and an alpha
-  // byte (ICARO_BASELINE_BITS), PROTOCOL_ICARO's 4-byte coords, and when the
-  // entity has them QuakeSpasm's scale (B_SCALE) and an emit effect
-  // (B_EMITEFFECT), which come after the alpha
-  const scale = svEntScale(ent);
-  const emit = svEmitEffect(ent);
-  svReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1 + 1 + 2);
+  // svc_icaro_static: what the client draws, as a delta from nothing
+  const state = _static;
+  state.modelindex = ent.v.modelindex | 0;
+  state.frame = ent.v.frame | 0;
+  state.colormap = ent.v.colormap | 0;
+  state.skin = ent.v.skin | 0;
+  for (let i = 0; i < 3; i++) {
+    state.origin[i] = ent.v.origin[i];
+    state.angles[i] = ent.v.angles[i];
+  }
+  state.alpha = ent.alpha; //johnfitz -- alpha
+  state.scale = svEntScale(ent);
+  state.emitEffect = svEmitEffect(ent);
+  svReserveSignonSpace(1 + SV_DELTA_MAX_BYTES);
 
   const signon = pfSignon();
-  msgWriteByte(signon, svc_spawnstatic2);
-  msgWriteByte(
-    signon,
-    ICARO_BASELINE_BITS | (scale !== ENTSCALE_DEFAULT ? B_SCALE : 0) |
-      (emit !== 0 ? B_EMITEFFECT : 0),
-  );
-  msgWriteShort(signon, ent.v.modelindex | 0);
-  msgWriteShort(signon, ent.v.frame | 0);
-  msgWriteByte(signon, ent.v.colormap | 0);
-  msgWriteByte(signon, ent.v.skin | 0);
-  for (let i = 0; i < 3; i++) {
-    msgWriteCoord(signon, ent.v.origin[i]);
-    msgWriteAngle(signon, ent.v.angles[i]);
-  }
-  msgWriteByte(signon, ent.alpha); //johnfitz -- alpha
-  if (scale !== ENTSCALE_DEFAULT) msgWriteByte(signon, scale);
-  if (emit !== 0) msgWriteShort(signon, emit);
+  msgWriteByte(signon, svc_icaro_static);
+  svWriteDeltaFromNull(state, signon);
 
   // throw the entity away now
   edFree(ent);

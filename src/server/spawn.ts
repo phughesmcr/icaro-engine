@@ -1,13 +1,9 @@
 // Origin: WinQuake/sv_main.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; QW/server/sv_init.c
 // Spawning a new level.
 
+import { SV_DELTA_MAX_BYTES, svWriteDeltaFromNull } from "./entity_delta.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
-import {
-  msgWriteAngle,
-  msgWriteByte,
-  msgWriteCoord,
-  msgWriteShort,
-} from "../net/msg_write.ts";
+import { msgWriteByte, msgWriteShort } from "../net/msg_write.ts";
 import { cvarSet, cvarSetValue } from "../console/cvar.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -18,8 +14,7 @@ import {
 } from "../sim/limits.ts";
 import {
   CSPROGS_MAX_BYTES,
-  ICARO_BASELINE_BITS,
-  svc_spawnbaseline2,
+  svc_icaro_baseline,
 } from "../net/protocol/protocol_defs.ts";
 import { sv, svClearServer, svs } from "./state.ts";
 import { coop, deathmatch, skill } from "../sim/rules_cvars.ts";
@@ -105,24 +100,10 @@ function svCreateBaseline() {
 
     // add to the message
     //
-    // svc_spawnbaseline2 with a short model index, a short frame (Ironwail
-    // B_LARGEFRAME) and an alpha byte, and PROTOCOL_ICARO's 4-byte coords.
-    // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
-    // angles + alpha.
-    svReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    msgWriteByte(sv.signon!, svc_spawnbaseline2);
+    svReserveSignonSpace(1 + 2 + SV_DELTA_MAX_BYTES);
+    msgWriteByte(sv.signon!, svc_icaro_baseline);
     msgWriteShort(sv.signon!, entnum);
-    msgWriteByte(sv.signon!, ICARO_BASELINE_BITS);
-
-    msgWriteShort(sv.signon!, svent.baseline.modelindex);
-    msgWriteShort(sv.signon!, svent.baseline.frame);
-    msgWriteByte(sv.signon!, svent.baseline.colormap);
-    msgWriteByte(sv.signon!, svent.baseline.skin);
-    for (let i = 0; i < 3; i++) {
-      msgWriteCoord(sv.signon!, svent.baseline.origin[i]);
-      msgWriteAngle(sv.signon!, svent.baseline.angles[i]);
-    }
-    msgWriteByte(sv.signon!, svent.baseline.alpha);
+    svWriteDeltaFromNull(svent.baseline, sv.signon!);
   }
 }
 

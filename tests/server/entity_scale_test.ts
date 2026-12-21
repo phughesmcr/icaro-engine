@@ -1,7 +1,7 @@
 // Entity scale (QuakeSpasm's U_SCALE and B_SCALE): the ENTSCALE_* encoding,
 // field defaults, and PROTOCOL_ICARO's fields that carry it and the think
 // moment, particle effects and pusher stop (PE_SCALE and the rest, PF_EXTEND,
-// B_SCALE and B_EMITEFFECT in protocol.ts), written by the server and read
+// B_SCALE in protocol.ts), written by the server and read
 // back by the real client parser. The 666/999 U_SCALE and B_SCALE reads are in
 // protocol_icaro_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -579,7 +579,7 @@ Deno.test("a pusher that keeps moving through its think is uncapped, and a datag
   });
 });
 
-Deno.test("a static carries its scale and emit effect after the alpha", () => {
+Deno.test("a static carries its scale and emit effect", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(5, 105);
@@ -609,10 +609,11 @@ Deno.test("a static carries its scale and emit effect after the alpha", () => {
       }
     });
     qcvm.prGlobalsInt = globals;
-    // a plain static, then a byte for a scale, a short for an emit effect
-    assertEqual(sizes[1] - sizes[0], 1, "scale is a byte");
-    assertEqual(sizes[2] - sizes[0], 2, "an emit effect is a short");
-    assertEqual(sizes[3] - sizes[0], 3, "both");
+    // a plain static, then the third bits byte with a byte for a scale, a
+    // short for an emit effect
+    assertEqual(sizes[1] - sizes[0], 2, "scale is a byte");
+    assertEqual(sizes[2] - sizes[0], 3, "an emit effect is a short");
+    assertEqual(sizes[3] - sizes[0], 4, "both");
 
     clientParse((m) => copyInto(m, signon), () => {
       const n = cl.numStatics;
