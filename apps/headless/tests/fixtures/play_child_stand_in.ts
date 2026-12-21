@@ -6,6 +6,8 @@
 //   die-after-open: answers open, then dies on the next request the same way
 //   silent: never answers
 //   hang-after-open: answers open, then nothing
+//   answer-all: answers every request as done, as a child that checks
+//     nothing would (dev_tools_test.js)
 
 import { TextLineStream } from "@std/streams/text-line-stream";
 
@@ -43,8 +45,13 @@ const lines = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
   .pipeThrough(new TextLineStream());
 let answered = 0;
 for await (const line of lines) {
-  const { id } = JSON.parse(line);
+  const { id, op } = JSON.parse(line);
   if (mode === "silent") continue;
+  if (mode === "answer-all") {
+    const result = { text: "ran " + op, tic: 0, hash: "", protocol: 1 };
+    console.log(JSON.stringify({ id, ok: true, result }));
+    continue;
+  }
   if (mode === "hang-after-open") {
     if (answered++ === 0) {
       console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));

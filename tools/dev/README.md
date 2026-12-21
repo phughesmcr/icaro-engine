@@ -438,27 +438,55 @@ permissions.
 
 ## MCP server
 
-`tools/dev/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
-that would rather call tools than write a script. `.mcp.json` names it
-`icaro-dev`; by hand:
+`agent-mcp`'s `dev` profile (`apps/headless/agent_mcp.ts`,
+`apps/headless/mcp/dev_tools.ts`) serves these sessions as MCP tools over
+stdio, for a client that would rather call tools than write a script.
+`.mcp.json` names it `icaro`; by hand:
 
 ```bash
-deno task dev-mcp
+deno task agent-mcp-dev
 ```
 
-| Tool            | Arguments after `session`                                       |
-| --------------- | --------------------------------------------------------------- |
-| `open`          | no `session`; `open`'s options but `ref`, `timeout`; `checkout` |
-| `map`, `cmd`    | `name`; `text`                                                  |
-| `step`          | `tics`, `action`, `format`, `ents`, `map`                       |
-| `dev`           | `module`, `fn`, `args` (a list)                                 |
-| `mark`, `log`   | `log` takes `since`                                             |
-| `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
-| `close`         |                                                                 |
+It lists play's tools (`start`, `step`, `goto`, `turn_to`, `attack`,
+`observe`, `cmd`, `key`, `menu`; [agent](../../docs/wiki/agent.md)), on the
+play child's ops, and these:
+
+| Tool         | Arguments after `session`                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `open`       | no `session`; `backend`, `base`, `game`, `args`, `renderer`, `size`, `checkout`, `headed` |
+| `step`       | play's, and `format` (`text` or `json`)                                                   |
+| `screenshot` | `file`: a new `.png` name without folders, under `tools/dev/out/`; browser only           |
+| `log`        | `since`: a cursor, `open`'s or the last `log`'s `next`                                    |
+| `dev_read`   | `module`, `fn`, `args` (a list): only what `dev_read`'s description lists                 |
+| `dev_write`  | the same, for `dev_write`'s                                                               |
+| `close`      |                                                                                           |
+
+`map` is `start` (with `map`, `skill` and a `seed`, headless), `mark` is
+`open`'s and `log`'s cursor, and `shot` and `stats` are `screenshot`, which
+returns `{ path, width, height, luminance }`, so a black view shows in its
+reply. Every result ends `tic=N hash=H`, and ` written` after a `dev_write`
+until the next `start`. A browser session has `start` (no seed or truth),
+`step`, `observe`, `cmd` and the dev tools, not the macros, `key` or `menu`.
+
+`dev_read` and `dev_write` call only the functions of
+`apps/headless/mcp/dev_calls.ts`'s table, which writes their descriptions:
+the server checks each call against it, and so does the child before it
+imports a dev module (its code is the checkout's); another module or function
+is refused with the valid names. A `dev_write`
+also asks `devCheckWrite` first, where the server runs. A script's `dev` has
+no such list; it can `load` any module anyway. There is no `eval` tool: for
+that, write a script. Calls run one at a time, in arrival order. Every
+session's processes end with the server, however it ends: a child ends when
+its pipe from the server closes, and a browser child's Vite when its pipe from
+the child does. A killed server leaves the sessions' temporary folders. `deno task agent-mcp` and `agent-mcp-bench`, the
+profiles for playing, have none of these tools.
+
+`deno task dev-mcp` (`tools/dev/dev_mcp.ts`) serves the older tools, `map`,
+`dev`, `mark`, `shot` and `stats` among them, until it is removed.
 
 ### In a worktree
 
-Claude Code starts one `icaro-dev` server for each of its sessions, in the
+Claude Code starts one `icaro` server for each of its sessions, in the
 folder of the main checkout, also for a session working in
 `.claude/worktrees/<name>` (`.mcp.json` has no way to name the session's folder, and
 `CLAUDE_PROJECT_DIR` is the main checkout's too). The server runs that
@@ -473,23 +501,13 @@ own folder:
 `checkout` (`root` in `dev_open`) runs the session's process from that worktree: its `deno.json`,
 `tools/dev/` scripts and engine, for both backends. It must be an absolute path
 to a worktree of this repository (the main checkout included); any other folder
-is refused, since its scripts would run with this server's permissions. Without
-the MCP, `deno task dev-run` from the worktree runs that worktree. `ref` is
-for scripts only (`dev-run`, `dev-compare`), not an MCP option.
-
-`open` returns `{ session, mark }`: the id (`s1`, `s2`, ...) that the others
-take, and the log's position after start-up, for `log`'s `since`. `step`'s
-`action` takes `agentStep`'s fields by name (`buttons`, `yaw`, `pitch`,
-`face`, `impulse`, `hold`) and refuses others. `dev`'s description lists the
-functions of each module, `netplay`'s `read` among them, and `dev` calls only
-those (`DEV_READS` and `DEV_WRITES` in `dev_mcp.ts`): another module or
-function is refused with the valid names. A script's `dev` has no such list;
-it can `load` any module anyway. The `shot` tool
-returns `{ path, width, height, luminance }` (the session's `shot` and `stats`
-together), so a black view shows in its reply. Calls run one at a
-time, in arrival order, and every session ends with the server. There is no
-`eval` tool: for that, write a script. `apps/headless/agent_mcp.ts`, the server for
-playing, has none of these tools.
+is refused, since its scripts would run here: a headless child with its fixed
+flags, a browser child with `-A`. A `.git` that is a link, or a `.git` file
+that git's own entry for the worktree doesn't name back, is refused too. A
+worktree from before this protocol is refused with a note to merge `origin/dev`
+into it. Without the MCP, `deno task dev-run` from the worktree runs that
+worktree. `ref` is for scripts only (`dev-run`, `dev-compare`), not an MCP
+option.
 
 ## Writes
 
@@ -502,8 +520,11 @@ always does, in the engine or the page: it needs a map loaded, even to read. A
 ## Adding a tool
 
 A new tool is a new file, `apps/headless/dev/<name>.ts` (lowercase letters, digits and
-`_`), with no registry to edit. Its exports take and return JSON, and its writes
-call `devCheckWrite` first.
+`_`), which scripts reach with no registry to edit. Its exports take and return
+JSON, and its writes call `devCheckWrite` first. Over MCP it is called only once
+its functions are in `apps/headless/mcp/dev_calls.ts`, as reads or writes
+(`apps/headless/tests/mcp/dev_tools_test.js` checks the table against the
+modules' exports).
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
 messages; nothing `apps/web/src/main.ts`, `apps/room-server/game_server.ts` or `apps/headless/agent_mcp.ts`
@@ -517,4 +538,7 @@ reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they ar
 entry in `DEV_BACKENDS` that says what command to spawn, and its child answers
 `open` (with the options), the methods above and `close`. The one listener on
 the network is the browser backend's Vite server, on `127.0.0.1`; the headless
-child has no network permission.
+child has no network permission. The browser's context refuses HTTP and
+WebSocket off this machine (`Dev_BlockOffLoopback`, and `Dev_OffLoopbackProxy`
+for a Worker's WebSocket, which Playwright's routes don't see), so a page fails
+to reach a lobby, and the log says so.

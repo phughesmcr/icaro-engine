@@ -24,6 +24,7 @@ import {
   agent_mcp_open_child,
   AGENT_MCP_PROFILE_ARGS,
   agent_mcp_scrub,
+  AGENT_MCP_TASKS,
 } from "../agent_mcp.ts";
 import { play_backend, play_spawn } from "../mcp/sessions.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
@@ -310,6 +311,49 @@ Deno.test("agent_mcp: the benchmark profile lists only its tools, with no truth 
   }
 });
 
+// The dev tools (mcp/dev_tools.ts) are the dev profile's alone, and this
+// server imports their module only for it
+Deno.test("agent_mcp: only the dev profile lists the dev tools", async () => {
+  const DEV_ONLY = ["screenshot", "log", "dev_read", "dev_write"];
+  for (const profile of ["play", "benchmark"]) {
+    const c = mcp_connect({ profile });
+    try {
+      const names = (await c.request("tools/list", {})).result.tools.map((t) =>
+        t.name
+      );
+      assert(
+        names.every((n) => DEV_ONLY.includes(n) === false),
+        profile + " lists " + names,
+      );
+      const called = await c.request("tools/call", {
+        name: "dev_write",
+        arguments: { session: "s1", module: "view", fn: "thaw" },
+      });
+      assert(
+        called.error !== undefined || called.result.isError === true,
+        profile + "'s dev_write ran: " + JSON.stringify(called),
+      );
+    } finally {
+      await c.close();
+    }
+  }
+  const source = await Deno.readTextFile(
+    new URL("apps/headless/agent_mcp.ts", ROOT),
+  );
+  // a static import, or an import() but the dev profile's
+  const named = [
+    ...source.matchAll(/^.*(?:from |import\()"\.\/mcp\/dev_tools\.ts".*$/gm),
+  ].map((m) => m[0].trim());
+  assert(
+    named.length === 2 &&
+      named.every((line) =>
+        line.includes('typeof import("./mcp/dev_tools.ts")') ||
+        line.includes('profile === "dev" ? await import("./mcp/dev_tools.ts")')
+      ),
+    "agent_mcp.ts imports the dev tools: " + named.join("\n"),
+  );
+});
+
 Deno.test("agent_mcp: a benchmark result has its record's lines before the footer", async () => {
   const s = await mcp_session({ profile: "benchmark" });
   try {
@@ -375,7 +419,8 @@ Deno.test("agent_mcp: the server refuses to start with grants that don't match i
         [],
         "run=deno is not granted",
       ],
-      [PLAY, ["--profile=dev"], "takes no arguments"],
+      [PLAY, ["--profile=dev"], "write is not granted"],
+      [PLAY, ["--profile=other"], "takes no arguments"],
     ]
   ) {
     const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
@@ -430,18 +475,22 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
   const tasks = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", ROOT)),
   ).tasks;
-  for (
-    const [name, profile] of [["agent-mcp", "play"], [
-      "agent-mcp-bench",
-      "benchmark",
-    ]]
-  ) {
+  // dev also writes: its sessions' temporary folders (their browser children
+  // write the screenshots)
+  const GRANTS = {
+    play:
+      "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+    benchmark:
+      "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+    dev:
+      "--allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+  };
+  for (const [profile, name] of Object.entries(AGENT_MCP_TASKS)) {
     const task = tasks[name].command.split(" ");
     assert(task.slice(0, 2).join(" ") === "deno run", "task: " + task);
     const grants = task.filter((a) => a.startsWith("--allow-"));
     assert(
-      grants.join(" ") ===
-        "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+      grants.join(" ") === GRANTS[profile],
       name + "'s grants: " + grants,
     );
     // the grants the server checks for are the task's
@@ -456,7 +505,10 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
     ) =>
       d.name + (d.variable ?? d.command ? "=" + (d.variable ?? d.command) : "")
     );
-    assert(table.join() === flags.join(), name + ": " + table + " != " + flags);
+    assert(
+      table.sort().join() === flags.sort().join(),
+      name + ": " + table + " != " + flags,
+    );
     const entry = task.indexOf("apps/headless/agent_mcp.ts");
     assert(
       task.slice(entry + 1).join(" ") ===

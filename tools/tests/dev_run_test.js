@@ -462,7 +462,8 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
 // THE IMPORT GRAPH
 
 // What may never reach a dev tool: the page, the room server, the MCP
-// server a playing agent talks to, and its play session child
+// server agents talk to (with its dev profile's tool module, which names the
+// dev functions but runs them only in a dev child), and its play session child
 const ROOTS = [
   "apps/web/src/main.ts",
   "apps/room-server/game_server.ts",
@@ -502,6 +503,8 @@ Deno.test("dev tools: the game and the servers don't import apps/headless/dev/",
       "apps/web/src/engine_start.ts",
       "src/host/startup.ts",
       "src/server/spawn.ts",
+      "apps/headless/mcp/dev_tools.ts",
+      "apps/headless/mcp/dev_calls.ts",
     ]
   ) {
     assert(reached.has(file), "the walk misses " + file);

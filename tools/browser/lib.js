@@ -321,14 +321,21 @@ function hasBypassLock(root) {
     .includes("--bypass-lock");
 }
 
-/** Starts Vite with `dataDir` as its game data folder, keeping its output. */
+/** Starts Vite with `dataDir` as its game data folder, keeping its output.
+ * Its stdin is a pipe from this process, and it exits when that closes
+ * (vite.config.ts), so it ends with this process even when this is killed.
+ * Another checkout's Vite does so if its vite.config.ts does. */
 function spawnVite(args, dataDir, cwd = ROOT) {
   const vite = cwd === ROOT ? VITE_RUN : VITE_RUN_THERE;
   const child = {
     process: spawn(process.execPath, [...vite, ...args], {
       cwd,
-      env: { ...process.env, ICARO_DATA: dataDir },
-      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        ICARO_DATA: dataDir,
+        ICARO_VITE_EXIT_WITH_STDIN: "1",
+      },
+      stdio: ["pipe", "pipe", "pipe"],
     }),
     output: "",
   };

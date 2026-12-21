@@ -1,0 +1,447 @@
+// apps/headless/mcp/dev_tools.ts and dev_calls.ts: agent-mcp's dev profile
+// over the real protocol (tests/support/agent_mcp_client.ts), with headless
+// dev children on Icaro's base. Its tool list and annotations; that dev_read
+// and dev_write call only what the table lists, through the tool and through
+// a raw child request; that a write needs a local server; a written result's
+// footer; open's checkout and dev_root's check; and that the table matches
+// the dev modules' exports.
+
+import { assert, assertJson } from "../../../../tests/support/assert.ts";
+import { mcp_client } from "../../../../tests/support/agent_mcp_client.ts";
+import * as dev from "../../mcp/dev_tools.ts";
+import { dev_call_check, DEV_READS, DEV_WRITES } from "../../mcp/dev_calls.ts";
+import {
+  dev_open,
+  dev_root,
+  play_backend,
+  play_spawn,
+} from "../../mcp/sessions.ts";
+
+const ROOT = decodeURIComponent(
+  new URL("../../../../", import.meta.url).pathname,
+);
+
+// The dev profile's tools, in order, and their annotations (R read-only, D
+// destructive, I idempotent): play's, then the dev tools
+const DEV_TOOLS = [
+  ["open", ""],
+  ["close", "D I"],
+  ["start", ""],
+  ["step", ""],
+  ["goto", ""],
+  ["turn_to", "I"],
+  ["attack", ""],
+  ["observe", "R"],
+  ["cmd", "D"],
+  ["key", ""],
+  ["menu", ""],
+  ["screenshot", ""],
+  ["log", "R I"],
+  ["dev_read", "R I"],
+  ["dev_write", "D"],
+];
+
+function hints(a) {
+  return [
+    a.readOnlyHint === true ? "R" : "",
+    a.destructiveHint === true ? "D" : "",
+    a.idempotentHint === true ? "I" : "",
+  ].filter((h) => h !== "").join(" ");
+}
+
+const dev_client = () => mcp_client({ profile: "dev", dev });
+
+Deno.test("dev profile: its tools, with play's and step's format", async () => {
+  const c = await dev_client();
+  try {
+    const { tools } = (await c.request("tools/list", {})).result;
+    assertJson(
+      tools.map((t) => [t.name, hints(t.annotations)]),
+      DEV_TOOLS,
+      "the dev profile's tools",
+    );
+    for (const t of tools) {
+      assert(t.annotations.openWorldHint === false, t.name + " is local");
+      assert(t.inputSchema.additionalProperties === false, t.name + " schema");
+    }
+    const by = (name) => tools.find((t) => t.name === name);
+    assertJson(
+      Object.keys(by("open").inputSchema.properties).sort(),
+      [
+        "args",
+        "backend",
+        "base",
+        "checkout",
+        "game",
+        "headed",
+        "renderer",
+        "size",
+      ],
+      "open's arguments",
+    );
+    assert(
+      by("step").inputSchema.properties.format !== undefined,
+      "step takes a format",
+    );
+    // the table writes the descriptions
+    for (const [module, fns] of Object.entries(DEV_READS)) {
+      assert(
+        by("dev_read").description.includes(module + " " + fns.join(", ")),
+        "dev_read lists " + module,
+      );
+    }
+    for (const [module, fns] of Object.entries(DEV_WRITES)) {
+      assert(
+        by("dev_write").description.includes(module + " " + fns.join(", ")),
+        "dev_write lists " + module,
+      );
+    }
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev profile: dev_read and dev_write call only what the table lists, and a write needs a local server", async () => {
+  const c = await dev_client();
+  try {
+    const id = await c.open({ base: "icaro" });
+    const err = async (name, args) => {
+      const r = await c.raw(name, { session: id, ...args });
+      assert(r.isError === true, name + " ran: " + r.content[0].text);
+      const text = r.content[0].text;
+      assert(text.includes(ROOT) === false, "a local path: " + text);
+      return text;
+    };
+    const reads = Object.keys(DEV_READS).join(", ");
+    for (const module of ["guard", "remote", "nosuch", "constructor", "view"]) {
+      assertJson(
+        await err("dev_read", { module, fn: "get" }),
+        "error: dev_read: no module " + JSON.stringify(module) +
+          " (modules: " + reads + ")",
+        "dev_read " + module,
+      );
+    }
+    for (
+      const [tool, module, fn] of [
+        ["dev_read", "edicts", "set"],
+        ["dev_read", "edicts", "devClientEntity"],
+        ["dev_read", "cvars", "__proto__"],
+        ["dev_write", "view", "constructor"],
+        ["dev_write", "edicts", "get"],
+      ]
+    ) {
+      assert(
+        (await err(tool, { module, fn })).startsWith(
+          "error: " + tool + ": " + module + " has no function " +
+            JSON.stringify(fn),
+        ),
+        tool + " " + module + " " + fn,
+      );
+    }
+    // before a game there is no server: refused, and view thaw, which checks
+    // nothing itself, too
+    for (
+      const [module, fn, args] of [
+        ["edicts", "set", [1, { health: 1 }]],
+        ["view", "thaw", []],
+      ]
+    ) {
+      assert(
+        /^error: dev_write .* refused: this process runs no server/.test(
+          await err("dev_write", { module, fn, args }),
+        ),
+        "dev_write " + module + " " + fn + " before a game",
+      );
+    }
+    assert(
+      /headless session has no pixels: open one with backend browser/.test(
+        await err("screenshot", { file: "a.png" }),
+      ),
+      "screenshot headless",
+    );
+
+    const started = await c.call("start", { session: id, seed: 1 });
+    assert(/\ntic=\d+ hash=[0-9a-f]+$/.test(started), "start: " + started);
+    const read = await c.call("dev_read", {
+      session: id,
+      module: "edicts",
+      fn: "get",
+      args: [1, ["health"]],
+    });
+    assert(/"health":\{"type":"float","value":100\}/.test(read), read);
+    assert(/ hash=[0-9a-f]+$/.test(read), "a read isn't written: " + read);
+    const wrote = await c.call("dev_write", {
+      session: id,
+      module: "edicts",
+      fn: "set",
+      args: [1, { health: 50 }],
+    });
+    assert(/"value":50/.test(wrote), wrote);
+    assert(/ hash=[0-9a-f]+ written$/.test(wrote), "footer: " + wrote);
+    assert(
+      / written$/.test(await c.call("observe", { session: id })),
+      "written until the next start",
+    );
+    assert(
+      / written$/.test(await c.call("start", { session: id, seed: 1 })) ===
+        false,
+      "a start clears it",
+    );
+    const log = JSON.parse(
+      (await c.call("log", { session: id, since: 0 })).split("\ntic=")[0],
+    );
+    assert(log.next === log.entries.length && log.next > 0, "log's cursor");
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev profile: open's checkout is a worktree of this repository, or refused", async () => {
+  const c = await dev_client();
+  const tmp = await Deno.makeTempDir({ prefix: "icaro-dev-checkout-test-" });
+  try {
+    // this checkout, named, as a worktree session names its own folder
+    const id = await c.open({ base: "icaro", checkout: ROOT });
+    await c.call("close", { session: id });
+    for (
+      const [checkout, refusal] of [
+        [tmp, /is not a checkout of this repository/],
+        ["tools/dev", /is an absolute path/],
+      ]
+    ) {
+      const r = await c.raw("open", { base: "icaro", checkout });
+      assert(
+        r.isError === true && refusal.test(r.content[0].text),
+        checkout + ": " + r.content[0].text,
+      );
+    }
+  } finally {
+    await c.close();
+    await Deno.remove(tmp, { recursive: true });
+  }
+});
+
+async function refused(promise, pattern, what) {
+  try {
+    await promise;
+  } catch (err) {
+    assert(pattern.test(err.message), what + ": " + err.message);
+    return;
+  }
+  throw new Error(what + ": was not refused");
+}
+
+// dev_root on folders laid out as git lays them out, and forged ones: a
+// checkout's scripts run with this server's permissions (-A in a browser),
+// so only a folder that git made a checkout of this repository is one
+Deno.test("dev profile: dev_root accepts only a worktree of the same repository", async () => {
+  const tmp = await Deno.realPath(
+    await Deno.makeTempDir({ prefix: "icaro-dev-root-test-" }),
+  );
+  try {
+    const folder = async (name) => {
+      const dir = tmp + "/" + name;
+      await Deno.mkdir(dir + "/tools/dev", { recursive: true });
+      await Deno.writeTextFile(dir + "/tools/dev/headless_child.ts", "");
+      return dir;
+    };
+    const repo = async (name) => {
+      const dir = await folder(name);
+      await Deno.mkdir(dir + "/.git/worktrees", { recursive: true });
+      return dir;
+    };
+    // as git worktree add leaves it: the .git file and the entry naming it
+    const worktree = async (name, of) => {
+      const dir = await folder(name);
+      const gitdir = of + "/.git/worktrees/" + name;
+      await Deno.mkdir(gitdir, { recursive: true });
+      await Deno.writeTextFile(gitdir + "/commondir", "../..\n");
+      await Deno.writeTextFile(gitdir + "/gitdir", dir + "/.git\n");
+      await Deno.writeTextFile(dir + "/.git", "gitdir: " + gitdir + "\n");
+      return dir;
+    };
+    const main = await repo("main");
+    const wt = await worktree("wt", main);
+    const wt2 = await worktree("wt2", main);
+    const other = await repo("other");
+    const other_wt = await worktree("other_wt", other);
+
+    assert((await dev_root(wt, main)).pathname === wt + "/", "a worktree");
+    assert(
+      (await dev_root(main, wt)).pathname === main + "/",
+      "the main checkout, from a worktree",
+    );
+    assert(
+      (await dev_root(wt2, wt)).pathname === wt2 + "/",
+      "a sibling worktree, from a worktree",
+    );
+
+    const linked = await folder("linked");
+    await Deno.symlink(main + "/.git", linked + "/.git");
+    const named_main = await folder("named_main");
+    await Deno.writeTextFile(
+      named_main + "/.git",
+      "gitdir: " + main + "/.git\n",
+    );
+    const named_wt = await folder("named_wt");
+    await Deno.writeTextFile(
+      named_wt + "/.git",
+      "gitdir: " + main + "/.git/worktrees/wt\n",
+    );
+    for (
+      const [dir, what] of [
+        [other, "another repository"],
+        [other_wt, "another repository's worktree"],
+        [linked, "a folder whose .git links to this repository's"],
+        [named_main, "a .git file naming this repository's .git"],
+        [named_wt, "a .git file naming another worktree's entry"],
+        [tmp, "a folder with no .git"],
+      ]
+    ) {
+      await refused(
+        dev_root(dir, main),
+        /not a checkout of this repository/,
+        what,
+      );
+    }
+    await refused(dev_root(tmp + "/nowhere", main), /no folder/, "no folder");
+    await refused(dev_root("wt", main), /absolute path/, "a relative path");
+    await Deno.remove(wt + "/tools/dev/headless_child.ts");
+    await refused(
+      dev_root(wt, main),
+      /no tools\/dev\/headless_child\.ts/,
+      "an old checkout",
+    );
+    // and its errors name no folder of the server's
+    await refused(
+      dev_root(other).then(() => {}, (err) => {
+        if (err.message.includes(ROOT.replace(/\/$/, ""))) {
+          throw new Error("named " + ROOT);
+        }
+        throw err;
+      }),
+      /not a checkout of this repository/,
+      "this server's folder unnamed",
+    );
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
+});
+
+// The server checks a call against the table before it sends it on: a
+// checkout's child is that checkout's code, and might not
+Deno.test("dev profile: the server refuses a call off the table, whatever the child", async () => {
+  const { command, args } = play_backend("headless");
+  const stand_in = {
+    command,
+    args: [
+      ...args.slice(0, -1),
+      ROOT + "apps/headless/tests/fixtures/play_child_stand_in.ts",
+      "answer-all",
+    ],
+  };
+  const c = await mcp_client({
+    profile: "dev",
+    dev: {
+      ...dev,
+      dev_session_open: async (_args, signal) => ({
+        session: (await play_spawn(stand_in, {}, { signal })).session,
+        text: (id) => "session " + id,
+      }),
+    },
+  });
+  try {
+    await c.call("open", {});
+    const ran = await c.call("dev_read", {
+      session: "s1",
+      module: "cvars",
+      fn: "get",
+      args: ["skill"],
+    });
+    assert(ran.startsWith("ran dev_read"), "a listed call goes on: " + ran);
+    for (
+      const [tool, module, fn, refusal] of [
+        ["dev_read", "guard", "devCheckWrite", /no module "guard"/],
+        ["dev_read", "edicts", "set", /has no function "set"/],
+        ["dev_write", "../dev/edicts", "set", /no module/],
+        ["dev_write", "view", "constructor", /has no function/],
+      ]
+    ) {
+      const r = await c.raw(tool, { session: "s1", module, fn, args: [] });
+      const text = r.content[0].text;
+      assert(
+        r.isError === true && refusal.test(text),
+        tool + " " + module + " " + fn + ": " + text,
+      );
+    }
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev profile: the child refuses a call off the table, whoever sends it", async () => {
+  const s = await dev_open({ base: "icaro" });
+  try {
+    for (
+      const [op, args, refusal] of [
+        [
+          "dev_read",
+          { module: "guard", fn: "devCheckWrite", args: ["x"] },
+          /no module "guard"/,
+        ],
+        [
+          "dev_read",
+          { module: "edicts", fn: "set" },
+          /edicts has no function "set"/,
+        ],
+        ["dev_write", { module: "../dev/edicts", fn: "set" }, /no module/],
+        [
+          "dev_write",
+          { module: "view", fn: "thaw", args: {} },
+          /args is a list/,
+        ],
+      ]
+    ) {
+      let message = "";
+      try {
+        await s.request(op, args);
+      } catch (err) {
+        message = err.message;
+      }
+      assert(
+        refusal.test(message),
+        op + " " + JSON.stringify(args) + ": " + message,
+      );
+    }
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("dev profile: the table lists every function of the dev modules", async () => {
+  const listed = (table, module) =>
+    (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
+  for await (const entry of Deno.readDir(ROOT + "apps/headless/dev")) {
+    const module = entry.name.replace(/\.ts$/, "");
+    if (module === "guard" || module === entry.name) continue;
+    const source = await Deno.readTextFile(
+      ROOT + "apps/headless/dev/" + entry.name,
+    );
+    // dev* exports (devMatches) are helpers for the engine's own callers
+    const exported = [
+      ...source.matchAll(/^export (?:async )?function (\w+)/gm),
+    ].map((m) => m[1]).filter((name) => /^dev[A-Z]/.test(name) === false)
+      .sort();
+    const described = [
+      ...listed(DEV_READS, module),
+      ...listed(DEV_WRITES, module),
+    ].sort();
+    assertJson(described, exported, module + "'s functions");
+  }
+  // a read can't name a write, nor a write a read
+  assertJson(
+    dev_call_check("write", { module: "view", fn: "thaw" }),
+    { module: "view", fn: "thaw", args: [] },
+    "a listed write",
+  );
+});

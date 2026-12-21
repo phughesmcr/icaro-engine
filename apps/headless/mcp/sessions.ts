@@ -15,9 +15,11 @@
  *
  * open comes first, once, and answers SESSION_PROTOCOL. Then each op takes
  * one object and answers a DevResult. A dev child's ops are the play child's
- * (session_child.ts SESSION_OPS) and the session's methods here (map, dev,
- * eval, serverEval, log, and in a browser shot and stats); a browser child
- * runs the ones the page can. close comes last, after whose reply the child
+ * (session_child.ts SESSION_OPS), the session's methods here (map, dev,
+ * eval, serverEval, log, and in a browser shot and stats) and agent-mcp's dev
+ * tools (dev_read, dev_write, screenshot: mcp/dev_tools.ts); a browser child
+ * runs the ones the page can. A dev child's open also answers the log's
+ * cursor and the content's start map (DevOpened). close comes last, after whose reply the child
  * exits. The child also exits when its stdin ends. Only replies go to its
  * stdout.
  *
@@ -25,7 +27,7 @@
  * spawn (DEV_BACKENDS, PLAY_BACKENDS).
  */
 
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** A request line */
@@ -91,13 +93,22 @@ export type DevOpenOptions = {
   checkout?: string; // serve the checkout in this folder (absolute path)
   root?: string; // run the session from this worktree of this repository
   timeout?: number; // ms a request may take (default 120000); not sent on
+  signal?: AbortSignal; // ends the process while it opens; not sent on
+};
+
+/** What a dev child's open answers */
+export type DevOpened = {
+  protocol: number;
+  profile: "dev";
+  next: number; // the log's cursor after start-up
+  level: string; // the content's start map
 };
 
 const REPO_ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
 // A play call may walk 8640 tics (GOTO_MAX_TICS), about 13 s here and far
 // longer on a slow machine
-const PLAY_TIMEOUT = 600_000;
+export const PLAY_TIMEOUT = 600_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
@@ -209,20 +220,13 @@ export function dev_backend(
 }
 
 // The folder a checkout's git data is shared from: its .git folder, or for a
-// worktree the one its .git file's gitdir names through commondir
+// worktree the one its .git file's gitdir names through commondir. For this
+// server's own checkout, which it trusts.
 async function common_dir(root: string): Promise<string> {
   const dotgit = join(root, ".git");
-  let info: Deno.FileInfo;
-  try {
-    info = await Deno.stat(dotgit);
-  } catch {
-    throw new Error("open: " + root + " is not a git checkout");
-  }
+  const info = await Deno.stat(dotgit);
   if (info.isDirectory === true) return await Deno.realPath(dotgit);
-  const text = await Deno.readTextFile(dotgit);
-  const named = /^gitdir: *(.+)$/m.exec(text);
-  if (named === null) throw new Error("open: " + root + " has no gitdir");
-  const gitdir = resolve(root, named[1].trim());
+  const gitdir = resolve(root, gitdir_of(await Deno.readTextFile(dotgit)));
   try {
     const common = (await Deno.readTextFile(join(gitdir, "commondir"))).trim();
     return await Deno.realPath(resolve(gitdir, common));
@@ -231,10 +235,51 @@ async function common_dir(root: string): Promise<string> {
   }
 }
 
+function gitdir_of(text: string): string {
+  const named = /^gitdir: *(.+)$/m.exec(text);
+  if (named === null) throw new Error("no gitdir");
+  return named[1].trim();
+}
+
+async function real_or_null(path: string): Promise<string | null> {
+  return await Deno.realPath(path).catch(() => null);
+}
+
+// Whether real (a real path) is a checkout of the repository whose git data
+// is common: the main checkout, whose .git is that folder, or a worktree that
+// git made, whose .git file names common/worktrees/<id> and whose entry there
+// names this folder's .git back. A .git that is a link, or a .git file naming
+// anything else, is refused: either could be copied into any folder.
+async function checkout_of(real: string, common: string): Promise<boolean> {
+  const dotgit = join(real, ".git");
+  const info = await Deno.lstat(dotgit).catch(() => null);
+  if (info === null || info.isSymlink === true) return false;
+  if (info.isDirectory === true) {
+    return await real_or_null(dotgit) === common;
+  }
+  if (info.isFile !== true) return false;
+  let named: string;
+  try {
+    named = gitdir_of(await Deno.readTextFile(dotgit));
+  } catch {
+    return false;
+  }
+  const gitdir = await real_or_null(resolve(real, named));
+  if (gitdir === null || dirname(gitdir) !== join(common, "worktrees")) {
+    return false;
+  }
+  const back = await Deno.readTextFile(join(gitdir, "gitdir")).catch(() =>
+    null
+  );
+  if (back === null) return false;
+  return await real_or_null(resolve(gitdir, back.trim())) === dotgit;
+}
+
 /**
  * The checkout a session runs from, as a folder URL: this one, or the absolute
  * path of another worktree of the same repository (`git worktree add`). Any
- * other folder is refused, since its scripts would run here.
+ * other folder is refused, since its scripts would run here (a browser
+ * session's with -A).
  */
 export async function dev_root(
   root: string | undefined,
@@ -247,17 +292,20 @@ export async function dev_root(
   const real = await Deno.realPath(root).catch(() => {
     throw new Error("open: no folder " + JSON.stringify(root));
   });
-  if (await common_dir(real) !== await common_dir(here)) {
+  // The errors name only what the caller passed, not this server's folders
+  if (await checkout_of(real, await common_dir(here)) === false) {
     throw new Error(
       "open: " + JSON.stringify(root) +
-        " is not a checkout of this repository (a worktree of " + here + ")",
+        " is not a checkout of this repository (one that git worktree add made)",
     );
   }
   const url = pathToFileURL(real + sep);
   try {
     await Deno.stat(new URL("tools/dev/headless_child.ts", url));
   } catch {
-    throw new Error("open: " + root + " has no tools/dev/headless_child.ts");
+    throw new Error(
+      "open: " + JSON.stringify(root) + " has no tools/dev/headless_child.ts",
+    );
   }
   return url;
 }
@@ -364,11 +412,12 @@ export class DevSession {
 
   /**
    * Ends the child now, as a crash would. The waiting requests then fail
-   * with why it ended: why, if given, else the child's exit.
+   * with why it ended: why, if given, else the child's exit. SIGTERM first,
+   * then SIGKILL: a browser child stops its Vite and Chromium on SIGTERM.
    */
   kill(why?: string): void {
     if (why !== undefined) this.#end(why);
-    this.#signal("SIGKILL");
+    this.#kill();
   }
 
   /**
@@ -556,7 +605,15 @@ export class DevSession {
 export async function dev_open(
   options: DevOpenOptions = {},
 ): Promise<DevSession> {
-  const { timeout = DEFAULT_TIMEOUT, root: asked, ...sent } = options;
+  return (await dev_open_with(options)).session;
+}
+
+/** dev_open, with what open answered */
+export async function dev_open_with(
+  options: DevOpenOptions = {},
+): Promise<{ session: DevSession; opened: DevOpened }> {
+  const { timeout = DEFAULT_TIMEOUT, root: asked, signal, ...sent } = options;
+  signal?.throwIfAborted();
   const name = sent.backend ?? "headless";
   // Before the folder exists: an unknown backend must not leave one behind.
   const backend = require_backend(name);
@@ -570,6 +627,8 @@ export async function dev_open(
     throw err;
   }
 
+  const kill = () => session.kill();
+  signal?.addEventListener("abort", kill);
   try {
     const opened = await session.request("open", sent) as {
       protocol?: unknown;
@@ -581,11 +640,13 @@ export async function dev_open(
           "origin/dev into it",
       );
     }
+    return { session, opened: opened as DevOpened };
   } catch (err) {
     await session.close();
     throw err;
+  } finally {
+    signal?.removeEventListener("abort", kill);
   }
-  return session;
 }
 
 /**

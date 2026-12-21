@@ -1,4 +1,5 @@
 import { relative, resolve } from "node:path";
+import process from "node:process";
 import { defineConfig } from "vite";
 import {
   distAssetsDir,
@@ -13,6 +14,14 @@ import {
   icaroLicencesPlugin,
   rootDir,
 } from "./tools/vite/plugins.ts";
+
+// A Vite that a developer tool started (tools/browser/lib.js spawnVite) ends
+// with that tool: its stdin is the tool's pipe, which closes when the tool
+// does, however it ends, so a killed session leaves no server behind.
+if (process.env.ICARO_VITE_EXIT_WITH_STDIN === "1") {
+  process.stdin.on("end", () => process.exit(0));
+  process.stdin.resume();
+}
 
 export default defineConfig({
   // apps/web/ is what the site serves at its root (index.html, sw.js, the manifest
