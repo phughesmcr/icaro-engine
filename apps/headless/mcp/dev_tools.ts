@@ -30,21 +30,21 @@ A session runs this checkout, or with open's checkout another worktree of this r
 Calls to one session run one at a time, in the order they arrive. Each result ends "tic=N hash=H", and with " written" after a dev_write, until the next start: the hash is then no replay's.
 start {session, map, skill} starts a game (default: the start map). log {session, since} lists console lines, warnings and errors since a cursor; each log answers the next cursor. dev_read and dev_write call the dev functions their descriptions list. A write needs a game this session's process serves, with only loopback clients. See tools/dev/README.md.`;
 
-const SESSION = z.string().max(32).describe(
+const DEV_SESSION = z.string().max(32).describe(
   "The session id that open returned",
 );
 
 // Game directory names; the child checks them (sys.ts comGameDirIsValid)
-const NAMES = z.array(z.string().max(64)).max(16);
+const DEV_NAMES = z.array(z.string().max(64)).max(16);
 
-const OPEN_ARGS = z.strictObject({
+const DEV_OPEN_ARGS = z.strictObject({
   backend: z.enum(["headless", "browser"]).optional().describe(
     "headless (default), or browser to render",
   ),
   base: z.enum(AGENT_MCP_BASES).optional().describe(
     "The data, as the browser's ?base=: id1, rerelease, librequake or icaro (built from the checkout's content/base/). Left out: headless, the repository's data; browser, librequake",
   ),
-  game: NAMES.optional().describe(
+  game: DEV_NAMES.optional().describe(
     "Game directories, as -game (a browser session takes one)",
   ),
   args: z.array(z.string().max(256)).max(32).optional().describe(
@@ -67,7 +67,7 @@ const OPEN_ARGS = z.strictObject({
 export const DEV_OPEN = {
   description:
     "Starts a session: an engine in a process of its own, headless or in a browser, from this checkout or another worktree of this repository. Returns its id, which every other tool takes, its start map and the log's cursor.",
-  inputSchema: OPEN_ARGS,
+  inputSchema: DEV_OPEN_ARGS,
   annotations: {
     destructiveHint: false,
     idempotentHint: false,
@@ -80,7 +80,7 @@ export const DEV_OPEN = {
  * abort ends the process it is starting.
  */
 export async function dev_session_open(
-  args: z.infer<typeof OPEN_ARGS>,
+  args: z.infer<typeof DEV_OPEN_ARGS>,
   signal: AbortSignal,
 ): Promise<{ session: DevSession; text: (id: string) => string }> {
   const { checkout, ...rest } = args;
@@ -113,7 +113,7 @@ export const DEV_STEP_FORMAT = z.enum(["text", "json"]).optional().describe(
 );
 
 const SHOT_ARGS = z.strictObject({
-  session: SESSION,
+  session: DEV_SESSION,
   file: z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/).max(128)
     .describe(
       "A .png file name, without folders: it goes in tools/dev/out/, which git ignores",
@@ -121,7 +121,7 @@ const SHOT_ARGS = z.strictObject({
 });
 
 const LOG_ARGS = z.strictObject({
-  session: SESSION,
+  session: DEV_SESSION,
   since: z.number().int().min(0).optional().describe(
     "A cursor: open's, or the last log's next (default 0, the whole log)",
   ),
@@ -129,7 +129,7 @@ const LOG_ARGS = z.strictObject({
 
 const call_args = (modules: string) =>
   z.strictObject({
-    session: SESSION,
+    session: DEV_SESSION,
     module: z.string().max(32).describe(modules),
     fn: z.string().max(64).describe("One of the module's functions listed"),
     args: z.array(z.unknown()).max(8).optional().describe(
