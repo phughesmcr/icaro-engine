@@ -123,14 +123,14 @@ Without one, the page keeps Icaro's title, address and share card. With
 | `contact` | the privacy page's Contact section (`https:` or `mailto:`); left out, the section goes |
 | `icon` | the page's, app's and loading screen's icon: a PNG, 512 pixels square. Left out, Icaro's mark stays |
 | `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
-| `lobby` | where the page finds rooms: a `wss:` address with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
+| `lobby` | where the page finds rooms: a `wss:` address ending in `/lobby`, with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
 
 `icon` and `shareImage` name files beside `icaro.json`, not paths. Icaro's iOS
 launch images are left out, so an installed game has none. The launcher's engine
 source and licence links always stay.
 
 The build writes `name` and `lobby` into `<meta name="icaro-name">` and
-`<meta name="icaro-lobby">`, which the engine reads from the page only, never
+`<meta name="icaro-lobby">` (without its `/lobby`, as `?server=` takes it), which the engine reads from the page only, never
 from a pak (`src/platform/page_settings.ts`). The player isn't asked about the
 `lobby`; a `?server=` link that names another still is. The lobby is the maker's
 to run: Icaro's doesn't admit other sites.

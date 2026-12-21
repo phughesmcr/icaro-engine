@@ -85,13 +85,14 @@ function pageAddress(v) {
   return url.href;
 }
 
-// the lobby as the page will connect to it: a ?server= link to it isn't
-// asked about only when both read the same
+// The lobby's socket address. The engine names a lobby without the final
+// /lobby, as ?server= does, and adds it to connect (websocket.ts wsLobbyURL),
+// so an address without it couldn't be reached.
 function lobby(v) {
   const href = sysParseLobbyURL(address(v, ["wss:"]).href);
-  if (href === null) {
+  if (href === null || href.endsWith("/lobby") === false) {
     throw new Error(
-      "must have no user name, ? or #, and a plain host and path",
+      "must be a lobby's address ending in /lobby, with no user name, ? or #",
     );
   }
   return href;
@@ -294,7 +295,8 @@ export function Client_SettingsPage(page, settings, { icon, share }) {
   };
   const forEngine = [[PAGE_NAME_META, name]];
   if (settings.lobby !== undefined) {
-    forEngine.push([PAGE_LOBBY_META, settings.lobby]);
+    // as ?server= writes it, so a link to it isn't asked about
+    forEngine.push([PAGE_LOBBY_META, settings.lobby.replace(/\/lobby$/, "")]);
   }
   out = Client_ReplaceOnce(
     out,

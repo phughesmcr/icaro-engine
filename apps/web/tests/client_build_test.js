@@ -727,6 +727,7 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ contact: "tel:123" }, "contact"],
       [{ contact: "mailto:" }, "contact"],
       [{ lobby: "https://swarm.example/" }, "lobby"],
+      [{ lobby: "wss://swarm.example/mp" }, "lobby"],
       [{ lobby: "ws://swarm.example/mp" }, "lobby"],
       [{ lobby: "wss://me@swarm.example/mp" }, "lobby"],
       [{ lobby: "wss://swarm.example/mp?a=1" }, "lobby"],
@@ -813,7 +814,7 @@ Deno.test("client build: a game's settings replace Icaro's words, addresses and 
     assert(
       Client_SettingsPage(
         index,
-        settingsOf({ lobby: "wss://swarm.example/mp/" }),
+        settingsOf({ lobby: "wss://swarm.example/mp/lobby/" }),
         { icon: false, share: null },
       ).includes(part),
       "the page lacks " + part,

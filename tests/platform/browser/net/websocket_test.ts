@@ -1341,7 +1341,8 @@ Deno.test("WS: URL helpers", () => {
 Deno.test("NET: a page's own lobby is its default, and isn't asked about", () => {
   const savedLocation = globalThis.location;
   const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
-  let lobby: string | null = "wss://swarm.example/mp/lobby";
+  // as the build writes it: without the /lobby the socket adds
+  let lobby: string | null = "wss://swarm.example/mp";
   try {
     const host = "game.example";
     globalThis.location = {
@@ -1360,8 +1361,12 @@ Deno.test("NET: a page's own lobby is its default, and isn't asked about", () =>
       },
     });
 
-    assertEqual(client.wsDefaultServer(), "wss://swarm.example/mp/lobby");
-    assertEqual(netLobbyServer(), "wss://swarm.example/mp/lobby");
+    assertEqual(client.wsDefaultServer(), "wss://swarm.example/mp");
+    assertEqual(netLobbyServer(), "wss://swarm.example/mp");
+    assertEqual(
+      client.wsLobbyURL(netLobbyServer()!),
+      "wss://swarm.example/mp/lobby",
+    );
     assertEqual(netUnconfirmedLobby(), null, "the site chose it");
     // a link naming another is still asked about, this site's own /mp too
     globalThis.location.search = "?server=wss://game.example/mp";
