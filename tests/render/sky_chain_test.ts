@@ -115,7 +115,7 @@ Deno.test("the world's sky is a mesh a layer whose index holds the listed surfac
     assertEquals(meshes.length, 2, "a mesh a layer");
     assertStrictEquals(meshes[0].geometry, meshes[1].geometry);
     assertEquals(
-      meshes.map((m) => m.material),
+      meshes.map((m): unknown => m.material),
       [sky.solidSkyMaterial, sky.alphaSkyMaterial],
     );
 
