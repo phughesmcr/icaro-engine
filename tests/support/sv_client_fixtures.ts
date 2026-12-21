@@ -5,7 +5,7 @@
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
-import { sv, svs } from "../../src/server/state.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
 import { serverState } from "./server_state.ts";
 
 export function makeMsg(size) {
@@ -43,4 +43,14 @@ export function withStrings(fn) {
   } finally {
     prSetStringsData(oldData);
   }
+}
+
+// The snapshot fields of a client that has acknowledged none: its frames
+// ring, for a test's stand-in client that svWritePlayersToClient writes to
+export function snapshotFields() {
+  return {
+    frames: new Client().frames,
+    outgoingSequence: 0,
+    deltaSequence: -1,
+  };
 }

@@ -562,12 +562,6 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_setpause", byte(1)),
     svc("svc_killedmonster"),
     svc("svc_foundsecret"),
-    // bits 0: only the fields that are always sent
-    svc(
-      "svc_clientdata",
-      [short(0), long(1), short(100), byte(25)],
-      [byte(25), byte(0), byte(0), byte(0), byte(1)],
-    ),
     svc("svc_spawnbaseline", short(5), baseline),
     svc("svc_spawnstatic", baseline),
     svc("svc_spawnstaticsound", coord3, byte(1), byte(255), byte(64)),
@@ -604,12 +598,25 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   );
   if (icaro) {
     commands.push(
-      svc("svc_serversequence", long(9)),
+      // revision 21: the fields that differ from the defaults, in bit order
+      svc(
+        "svc_clientdata",
+        short(defs.SU_HEALTH | defs.SU_ITEMS),
+        short(100),
+        long(1),
+      ),
+      svc("svc_serversequence", long(9), byte(0)),
       svc("svc_packetentities", short(0)),
-      svc("svc_playerinfo", byte(0), short(0), coord3, short(0)),
+      svc("svc_playerinfo", byte(0), short(defs.PF_FRAME), short(3)),
       svc("svc_icaro_ext", short(0x7ff0), short(3), byte(1), byte(2), byte(3)),
     );
   } else {
+    // bits 0: only the fields that are always sent
+    commands.push(svc(
+      "svc_clientdata",
+      [short(0), long(1), short(100), byte(25)],
+      [byte(25), byte(0), byte(0), byte(0), byte(1)],
+    ));
     // fast updates: entity 2, then entity 3 with U_ORIGIN1 (bit 1)
     commands.push(command(byte(0x80), byte(2)));
     commands.push(command(byte(0x82), byte(3), coord));

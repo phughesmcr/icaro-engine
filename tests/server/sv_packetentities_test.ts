@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
+import { snapshotFields } from "../support/sv_client_fixtures.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import {
   DATAGRAM_MTU,
@@ -39,6 +40,8 @@ import {
   PE_SKIN,
   PE_SOLID,
   PE_TRAILEFFECT,
+  PF_EXTEND,
+  PF_EXTEND2,
   PF_MODEL,
   PF_TELEPORT,
   PS_BOX,
@@ -281,6 +284,14 @@ function checkDeltaInStep(size, peCursor) {
       );
     }
   });
+}
+
+// The flags of the svc_playerinfo at the start of msg, with their extra bytes
+function playerFlags(msg) {
+  let flags = msg.data[2] | (msg.data[3] << 8);
+  if ((flags & PF_EXTEND) !== 0) flags |= msg.data[4] << 16;
+  if ((flags & PF_EXTEND2) !== 0) flags |= msg.data[5] << 24;
+  return flags;
 }
 
 Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client", () => {
@@ -606,6 +617,7 @@ Deno.test("SV_WritePlayersToClient leaves out the model number of the game's pla
     ent.v.health = 100;
     ent.v.mins[2] = -24;
     svs.clients = [{
+      ...snapshotFields(),
       csqc: {},
       pmove: {},
       teleport: {},
@@ -620,7 +632,7 @@ Deno.test("SV_WritePlayersToClient leaves out the model number of the game's pla
       ent.v.modelindex = modelindex;
       const msg = makeMsg(200);
       svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
-      return ((msg.data[2] | (msg.data[3] << 8)) & PF_MODEL) !== 0;
+      return (playerFlags(msg) & PF_MODEL) !== 0;
     };
     assert(sendsModel(1) === false, "player.mdl is the default");
     assert(sendsModel(2) === true, "eyes.mdl is sent");
@@ -649,6 +661,7 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
     ent.v.health = 100;
     ent.v.mins[2] = -24;
     svs.clients = [{
+      ...snapshotFields(),
       csqc: {},
       pmove: {},
       teleport: {},
@@ -670,7 +683,7 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
     ent.v.teleport_time = 5.7;
     sv.time = 5.0125;
     let msg = write();
-    const flags = msg.data[2] | (msg.data[3] << 8);
+    const flags = playerFlags(msg);
     assert((flags & PF_TELEPORT) !== 0, "PF_TELEPORT set");
     assert(
       msg.data[msg.cursize - 1] === 69,
@@ -681,7 +694,7 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
     sv.time = 5.7;
     msg = write();
     assert(
-      ((msg.data[2] | (msg.data[3] << 8)) & PF_TELEPORT) === 0,
+      (playerFlags(msg) & PF_TELEPORT) === 0,
       "no PF_TELEPORT once it expires",
     );
 
@@ -722,6 +735,7 @@ Deno.test("SV_WritePlayersToClient leaves room for packet entities", () => {
       ent.v.mins[2] = -24;
       svs.clients.push({
         hold: {},
+        ...snapshotFields(),
         csqc: {},
         pmove: {},
         teleport: {},
@@ -956,6 +970,7 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     ent.v.mins.set([-16, -16, -24]);
     ent.v.maxs.set([16, 16, 32]);
     const client = {
+      ...snapshotFields(),
       csqc: {},
       pmove: {},
       teleport: {},

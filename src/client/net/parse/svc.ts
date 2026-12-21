@@ -49,10 +49,7 @@ import {
   comFileUnfetched,
   comReleaseFile,
 } from "../../../fs/game_files.ts";
-import {
-  clSetServerSequence,
-  clTeleportNote,
-} from "../../predict/prediction.ts";
+import { clTeleportNote } from "../../predict/prediction.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clientEffects } from "../../effect_calls.ts";
 import { clientScreen } from "../../screen_calls.ts";
@@ -77,7 +74,11 @@ import {
   VERSION_ICARO,
   VERSION_NETQUAKE,
 } from "./entities.ts";
-import { clParseClientdata, clParsePlayerInfo } from "./clientdata.ts";
+import {
+  clParseClientdata,
+  clParseClientdataIcaro,
+  clParsePlayerInfo,
+} from "./clientdata.ts";
 import {
   clParseLocalSound,
   clParseParticleEffect,
@@ -127,11 +128,12 @@ export function clParseSvcTime(_cmd: number) {
 }
 
 export function clParseSvcClientdata(_cmd: number) {
-  clParseClientdata(msgReadShort(), VERSION_NETQUAKE);
+  clParseClientdata(msgReadShort());
 }
 
+/** The quake profile's svc_clientdata under PROTOCOL_ICARO (revision 21) */
 export function clParseSvcClientdataIcaro(_cmd: number) {
-  clParseClientdata(msgReadShort(), VERSION_ICARO);
+  clParseClientdataIcaro();
 }
 
 /**
@@ -476,10 +478,6 @@ export function clParseSvcSellscreen(_cmd: number) {
 
 export function clParseSvcPlayerinfo(_cmd: number) {
   clParsePlayerInfo();
-}
-
-export function clParseSvcServersequence(_cmd: number) {
-  clSetServerSequence(msgReadLong());
 }
 
 /**

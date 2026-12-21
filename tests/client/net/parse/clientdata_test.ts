@@ -178,7 +178,7 @@ Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
   }
 });
 
-Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn't define", async () => {
+Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn't define", async () => {
   const { clientHostCalls } = await import(
     "../../../../src/client/host_calls.ts"
   );
@@ -188,7 +188,7 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn'
   const { clParsePlayerInfo } = await import(
     "../../../../src/client/net/parse/clientdata.ts"
   );
-  const { PROTOCOL_ICARO, PF_EXTEND } = protocol_defs;
+  const { PROTOCOL_ICARO, PF_EXTEND, PF_EXTEND2 } = protocol_defs;
   const saved = clientHostCalls.hostError;
   const errors = [];
   clientHostCalls.hostError = (text) => {
@@ -196,8 +196,8 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn'
     throw new Error(text);
   };
   try {
-    // the player, the flags with PF_EXTEND, and a byte of bit 21
-    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, 0x20];
+    // the player, the flags with both extend bytes, and bit 26
+    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x04];
     let thrown = null;
     try {
       withServerBytes(PROTOCOL_ICARO, bytes, () => {
@@ -209,9 +209,9 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn'
     }
     assertEqual(thrown !== null, true, "an unknown bit is a host error");
     assertEqual(
-      errors[0].includes("PF_EXTEND"),
+      errors[0].includes("unknown bits 0x4"),
       true,
-      "the error names PF_EXTEND",
+      "the error names the bits",
     );
   } finally {
     clientHostCalls.hostError = saved;
@@ -228,21 +228,27 @@ Deno.test("svc_playerinfo reads an origin as floats and a velocity as shorts", a
   const { clGetPredictedPlayer } = await import(
     "../../../../src/client/predict/prediction.ts"
   );
-  const { PROTOCOL_ICARO, PF_VELOCITY1, PF_VELOCITY3 } = protocol_defs;
+  const { clSnapshotReset } = await import(
+    "../../../../src/client/net/parse/snapshot.ts"
+  );
+  const { PROTOCOL_ICARO, PF_ORIGIN1, PF_ORIGIN2, PF_ORIGIN3 } = protocol_defs;
+  const { PF_VELOCITY1, PF_VELOCITY3 } = protocol_defs;
   const bytes = [];
   const float = (v) => {
     const d = new DataView(new ArrayBuffer(4));
     d.setFloat32(0, v, true);
     for (let i = 0; i < 4; i++) bytes.push(d.getUint8(i));
   };
-  const flags = PF_VELOCITY1 | PF_VELOCITY3;
+  // no svc_serversequence: from the defaults, as a reliable message
+  const flags = PF_ORIGIN1 | PF_ORIGIN2 | PF_ORIGIN3 | PF_VELOCITY1 |
+    PF_VELOCITY3;
   bytes.push(6, flags & 255, flags >> 8); // slot 6, no PF_EXTEND
   float(100.0625);
   float(-50.3);
   float(24.01);
-  bytes.push(0, 0); // frame
   bytes.push(319 & 255, 319 >> 8, -12 & 255, 255);
   withServerBytes(PROTOCOL_ICARO, bytes, () => {
+    clSnapshotReset();
     msg.msgBeginReading();
     clParsePlayerInfo();
     assertEqual(msgState.msgBadRead, false, "read to the end");
@@ -344,9 +350,8 @@ Deno.test("svc_playerinfo for a slot past the players leaves other entities' PF_
   );
   const { PROTOCOL_ICARO, PF_EXTEND, PF_SCALE } = protocol_defs;
   const { ENTSCALE_DEFAULT } = engine_defs;
-  // slot 200, PF_EXTEND with PF_SCALE, a zero origin and frame, then a scale
+  // slot 200, PF_EXTEND with PF_SCALE, then a scale
   const bytes = [200, PF_EXTEND & 255, PF_EXTEND >> 8, PF_SCALE >> 16];
-  for (let i = 0; i < 14; i++) bytes.push(0);
   bytes.push(ENTSCALE_DEFAULT + 32);
   withServerBytes(PROTOCOL_ICARO, bytes, () => {
     msg.msgBeginReading();
@@ -366,9 +371,8 @@ Deno.test("svc_playerinfo with a model index past MAX_MODELS is a host error", a
   );
   const { PROTOCOL_ICARO, PF_MODEL } = protocol_defs;
   const bad = engine_defs.MAX_MODELS + 904;
-  // slot 1, PF_MODEL, a zero origin and frame, then the model
+  // slot 1, PF_MODEL, then the model
   const bytes = [1, PF_MODEL & 255, PF_MODEL >> 8];
-  for (let i = 0; i < 14; i++) bytes.push(0);
   bytes.push(bad & 255, bad >> 8);
   expectHostError(() => {
     withServerBytes(PROTOCOL_ICARO, bytes, () => {

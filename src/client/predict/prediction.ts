@@ -49,6 +49,7 @@ import {
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
 import { PacketEntities } from "../../net/protocol/packet_entities.ts";
+import { SnapshotPlayers } from "../../net/protocol/snapshot_state.ts";
 import {
   applyTurns,
   quatThen,
@@ -357,9 +358,17 @@ class EntityFrame {
   declare packetEntities: PacketEntities;
   declare invalid: boolean;
   declare serverSequence: number;
+  /**
+   * Revision 21: the players and the client data the snapshot held, as the
+   * wire carries them, the base of a later delta (snapshot.ts)
+   */
+  declare players: SnapshotPlayers;
+  declare clientdata: Int32Array;
 
   constructor() {
     this.packetEntities = new PacketEntities();
+    this.players = new SnapshotPlayers();
+    this.clientdata = new Int32Array(0); // the profile's reader sizes it
     this.invalid = false; // set if parse error
     // server's outgoing sequence for this frame, -1 until one arrives
     // (FTEQW's frameid)
@@ -2627,6 +2636,7 @@ export function clResetPrediction(): void {
     entityFrames[i].packetEntities.numEntities = 0;
     entityFrames[i].invalid = false;
     entityFrames[i].serverSequence = -1;
+    entityFrames[i].players.present = 0;
   }
 
   // Players from the previous map must not match serverSequence 0
