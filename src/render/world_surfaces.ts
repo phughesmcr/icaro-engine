@@ -111,7 +111,7 @@ export function rCleanupSkyMeshes(): void {
 // the ones rDrawSkySurfaces will use.
 
 let _warmWaterGeometry: THREE.BufferGeometry | null = null;
-let _warmWaterBatch: THREE.BatchedMesh | null = null;
+let _warmWaterBatchGeometry: THREE.BufferGeometry | null = null;
 let _warmSkyGeometry: THREE.BufferGeometry | null = null;
 const _warmMeshes: THREE.Mesh[] = [];
 
@@ -197,29 +197,15 @@ export function rWarmupMeshes(level: WorldWarmup): THREE.Mesh[] {
     _warmMeshes.push(
       rWarmupMesh(_warmWaterGeometry, _getWaterMaterial(water, 0.5)),
     );
-    // the world's liquids are BatchedMeshes with a FrontSide material (a
-    // program of their own); the real batches cover the opaque variant
-    if (_warmWaterBatch === null) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(new Float32Array(9), 3),
-      );
-      // as rWorldWaterGeometry's: BatchedMesh's shader needs it
-      geometry.setAttribute(
-        "normal",
-        new THREE.BufferAttribute(new Float32Array(9), 3),
-      );
-      geometry.setAttribute(
-        "uv",
-        new THREE.BufferAttribute(new Float32Array(6), 2),
-      );
-      _warmWaterBatch = new THREE.BatchedMesh(1, 3, 0);
-      _warmWaterBatch.frustumCulled = false;
-      _warmWaterBatch.addInstance(_warmWaterBatch.addGeometry(geometry));
+    // the world's liquids are WorldBatches with a FrontSide material (a
+    // program of their own) and no normals; the real batches cover the
+    // opaque variant
+    if (_warmWaterBatchGeometry === null) {
+      _warmWaterBatchGeometry = rWarmupGeometry(false);
     }
-    _warmWaterBatch.material = _getWaterMaterial(water, 0.5, true);
-    _warmMeshes.push(_warmWaterBatch);
+    _warmMeshes.push(
+      rWarmupMesh(_warmWaterBatchGeometry, _getWaterMaterial(water, 0.5, true)),
+    );
   }
 
   if (hasSky === true) {

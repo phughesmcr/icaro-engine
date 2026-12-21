@@ -10,7 +10,7 @@ import type { SkySurface } from "./definitions.ts";
 import type { WorldBatch } from "./world_batch.ts";
 
 /** A batch whose surfaces the PVS shows: a world wall batch or a liquid's. */
-export type PvsBatch = WorldBatch | THREE.BatchedMesh;
+export type PvsBatch = WorldBatch;
 
 /** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
