@@ -33,6 +33,8 @@ export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
   view.skyAlpha = r_skyalpha.value;
   // QuakeSpasm DrawWaterPoly: the old warp's wave is GLQuake's on polygons
   // over 48 units, and its corrected one on finer ones
+  // Deviation: it takes the size the map loaded with (load_subdivide_size);
+  // this reads the cvar now, so a change shows before the polygons follow
   view.oldWaterWave = r_oldwater.value === 0 ?
     0 :
     gl_subdivide_size.value > 48 ?
