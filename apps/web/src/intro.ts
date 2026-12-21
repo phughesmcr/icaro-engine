@@ -1434,8 +1434,9 @@ function introShow(
       );
     }
 
+    // a game's page, with or without its own words (icaro.json)
     const foot = small(
-      site === null ?
+      pageSetting(PAGE_GAME_META, doc) === null && site === null ?
         "LibreQuake and your paks download when you press a button. " :
         "Nothing large downloads until you press a button. ",
       box,
