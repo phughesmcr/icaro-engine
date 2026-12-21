@@ -2961,7 +2961,7 @@ Deno.test("csqc info: cl_cmd is the program's GameCommand while it is loaded", (
 });
 
 Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the player could set", () => {
-  const saved = ["_cl_name", "_cl_color", "_cl_rate"].map((n) => [
+  const saved = ["_cl_name", "topcolor", "bottomcolor", "_cl_rate"].map((n) => [
     n,
     cvarVariableString(n),
   ]);
@@ -3008,7 +3008,8 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
     };
     change([set("NAME", "Zed"), set("topcolor", "9"), set("bottomcolor", "2")]);
     assertEqual(cvarVariableString("_cl_name"), "Zed", "case folded");
-    assertEqual(cvarVariableString("_cl_color"), "146", "colours");
+    assertEqual(cvarVariableString("topcolor"), "9", "top colour");
+    assertEqual(cvarVariableString("bottomcolor"), "2", "bottom colour");
 
     // a value that would carry a second command stays one name
     change([set("name", 'a"; quit; "b')]);
@@ -3027,12 +3028,12 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
     ]);
     assert(refused.includes("can't be set"), refused);
     assert(!cvarVariableString("_cl_name").includes("evil"), "name kept");
-    assertEqual(cvarVariableString("_cl_color"), "146", "colours kept");
+    assertEqual(cvarVariableString("topcolor"), "9", "colours kept");
 
     // a downloaded program may set nothing
     const before = [
       cvarVariableString("_cl_name"),
-      cvarVariableString("_cl_color"),
+      cvarVariableString("topcolor"),
     ];
     const denied = change(
       [set("name", "Hacked"), set("topcolor", "1"), set("rate", "1000")],
@@ -3040,7 +3041,7 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
     );
     assert(denied.includes("can't be set"), denied);
     assertJson(
-      [cvarVariableString("_cl_name"), cvarVariableString("_cl_color")],
+      [cvarVariableString("_cl_name"), cvarVariableString("topcolor")],
       before,
       "a downloaded program changed the player's info",
     );

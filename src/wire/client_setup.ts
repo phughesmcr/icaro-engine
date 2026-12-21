@@ -36,7 +36,11 @@ import {
 import { cl, cls } from "../client/session.ts";
 import { SIGNONS } from "../host/client_port.ts";
 import {
-  cl_color,
+  cl_bottomcolor,
+  cl_topcolor,
+  clQueuePlayerColors,
+} from "../client/player_colors.ts";
+import {
   cl_name,
   cl_rate,
   clCancelReconnect,
@@ -272,7 +276,9 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     cls,
     cl,
     cl_name,
-    cl_color,
+    cl_topcolor,
+    cl_bottomcolor,
+    sendColors: clQueuePlayerColors,
     cl_rate,
     autosave,
 

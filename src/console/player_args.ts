@@ -59,9 +59,18 @@ export function rateArg(): number {
  * 0 when there are no digits.
  * @see WinQuake/host_cmd.c Host_Color_f
  */
-function colorValue(text: string): number {
+export function colorValue(text: string): number {
   const value = parseInt(text, 10);
   return Number.isNaN(value) ? 0 : value;
+}
+
+/**
+ * A `topcolor` or `bottomcolor` value as one of the 16 colour rows; "" is 0.
+ * Deviation: decimal only. QSS's `0xRRGGBB` colours aren't ported.
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_PLColours_Parse
+ */
+export function colorCvarValue(text: string): number {
+  return colorValue(text) & 15;
 }
 
 /** The colours `color` asks for, as top * 16 + bottom. */

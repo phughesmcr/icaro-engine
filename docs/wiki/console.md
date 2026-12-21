@@ -75,6 +75,7 @@ A link's settings last for that page load and are never saved.
 | `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
 | `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
 | Keypad key names (`KP_*`) | QS, IW | done | QS's 16 names and IW's `KP_NUMLOCK` (written back as `NUMLOCK`); NumLock changes nothing. In the menus, the console and chat the keypad is the arrows, Enter, Ins, Del and `+ - * / 5`, as before; a menu binding a key gets the `KP_*` key. In game an unbound keypad key still sends its old key, so `default.cfg`'s arrow binds still move the player |
+| `topcolor`, `bottomcolor` | QSS | done | the player's saved colours, which replace `_cl_color`. `color` sets them and `_cl_color` is a command, so vanilla and LibreQuake configs set them. Not QSS's `0xRRGGBB` colours |
 | `if` | FTE | not planned | needs FTE's expression parser. LibreQuake uses it once, to ask whether the engine is FTE |
 
 ### Commands Icaro doesn't have

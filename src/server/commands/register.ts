@@ -68,8 +68,8 @@ export function svInitCommands(): void {
  * to. Here there is no client to forward it, and cmdForwardToServer says so,
  * as a dedicated server's console does in C (Cmd_ForwardToServer on
  * ca_dedicated). Deliberate deviations: the page's own settings (_cl_name,
- * _cl_color and _cl_rate, which `name`, `color` and `rate` print or set from the
- * console) and the demo pause aren't in this realm, so `name` and `color` with
+ * topcolor, bottomcolor and _cl_rate, which `name`, `color` and `rate` print or
+ * set from the console) and the demo pause aren't in this realm, so `name` and `color` with
  * no argument print nothing, and `name`, `color` and `rate` from the console
  * are forwarded like the rest.
  * @see WinQuake/host_cmd.c Host_InitCommands
