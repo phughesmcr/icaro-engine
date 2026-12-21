@@ -108,8 +108,11 @@ export interface ClientHost {
   readonly cl_name: { readonly string: string };
   /** The _cl_rate cvar (hostRateF) */
   cl_rate: { value: number };
-  /** cl_main.c's _cl_color cvar (Host_Color_f) */
-  readonly cl_color: { readonly value: number };
+  /** Quakespasm-Spiked cl_main.c's topcolor and bottomcolor (Host_Color_f) */
+  readonly cl_topcolor: { readonly string: string };
+  readonly cl_bottomcolor: { readonly string: string };
+  /** Sends topcolor and bottomcolor to the server before the next packet */
+  readonly sendColors: () => void;
   /** The page's autosave, or null for a host with none */
   readonly autosave: ClientAutosave | null;
 

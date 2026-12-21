@@ -1,7 +1,9 @@
 // Origin: WinQuake/menu.c
 // the player Setup menu: name and colours
 
-import { cl_color, cl_name } from "../../client/connection.ts";
+import { cl_name } from "../../client/connection.ts";
+import { cl_bottomcolor, cl_topcolor } from "../../client/player_colors.ts";
+import { colorCvarValue } from "../../console/player_args.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import {
@@ -76,8 +78,9 @@ export function mMenuSetupF(): void {
 
   // Initialize from current values
   setupMyname = cl_name.string;
-  setupTop = setupOldtop = (cl_color.value | 0) >> 4;
-  setupBottom = setupOldbottom = (cl_color.value | 0) & 15;
+  // Quakespasm-Spiked menu.c M_Menu_Setup_f
+  setupTop = setupOldtop = colorCvarValue(cl_topcolor.string);
+  setupBottom = setupOldbottom = colorCvarValue(cl_bottomcolor.string);
 }
 
 /** @see WinQuake/menu.c M_Setup_Draw */

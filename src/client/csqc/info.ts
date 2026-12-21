@@ -40,7 +40,12 @@ import { conPrintf } from "../../console/print.ts";
 import { PROTOCOL_ICARO } from "../../net/protocol/protocol_defs.ts";
 import { cmdAddCommand, cmdArgs, cmdRemoveCommand } from "../../console/cmd.ts";
 import { cmdExecuteString } from "../../console/cmd.ts";
-import { cvarVariableString, cvarVariableValue } from "../../console/cvar.ts";
+import {
+  cvarSet,
+  cvarVariableString,
+  cvarVariableValue,
+} from "../../console/cvar.ts";
+import { colorCvarValue } from "../../console/player_args.ts";
 import { shellPort } from "../../platform/ports/shell_port.ts";
 import {
   OFS_PARM0,
@@ -267,11 +272,11 @@ export function csqcLocalInfo(key: string): string {
     case "name":
       return cvarVariableString("_cl_name");
     case "topcolor":
-      return String((cvarVariableValue("_cl_color") | 0) >> 4);
+      return String(colorCvarValue(cvarVariableString("topcolor")));
     case "bottomcolor":
-      return String((cvarVariableValue("_cl_color") | 0) & 15);
+      return String(colorCvarValue(cvarVariableString("bottomcolor")));
     case "team":
-      return String(((cvarVariableValue("_cl_color") | 0) & 15) + 1);
+      return String(colorCvarValue(cvarVariableString("bottomcolor")) + 1);
     case "rate":
       return String(cvarVariableValue("_cl_rate") | 0);
     default:
@@ -341,7 +346,6 @@ export function csqcSetLocalInfo(rawKey: string, value: string): void {
     conPrintf('setlocaluserinfo: "%s" can\'t be set by the program\n', key);
     return;
   }
-  const color = cvarVariableValue("_cl_color") | 0;
   switch (key) {
     case "name": {
       const name = cleanName(value);
@@ -350,12 +354,12 @@ export function csqcSetLocalInfo(rawKey: string, value: string): void {
     }
     case "topcolor": {
       const n = cleanNumber(value);
-      if (n !== null) cmdExecuteString("color " + n + " " + (color & 15));
+      if (n !== null) cvarSet("topcolor", String(n));
       break;
     }
     case "bottomcolor": {
       const n = cleanNumber(value);
-      if (n !== null) cmdExecuteString("color " + (color >> 4) + " " + n);
+      if (n !== null) cvarSet("bottomcolor", String(n));
       break;
     }
     case "rate": {

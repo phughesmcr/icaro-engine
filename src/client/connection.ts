@@ -73,6 +73,14 @@ import {
 } from "./net/parse/message.ts";
 import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
+import { colorValue } from "../console/player_args.ts";
+import {
+  cl_bottomcolor,
+  cl_topcolor,
+  clClearPlayerColors,
+  clInitPlayerColors,
+  clSendPlayerColors,
+} from "./player_colors.ts";
 import {
   Beam,
   cl,
@@ -210,9 +218,8 @@ import { cfg_unbindall } from "../console/keys/keys.ts";
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
 
-// these two are not intended to be set directly
+// not intended to be set directly; the colours are player_colors.ts's
 export const cl_name = new Cvar("_cl_name", "player", true);
-export const cl_color = new Cvar("_cl_color", "0", true);
 // QW's rate, as NetQuake keeps name and color (host/commands/client.ts hostRateF)
 export const cl_rate = new Cvar("_cl_rate", String(SV_RATE_DEFAULT), true);
 
@@ -681,10 +688,14 @@ export function clSignonReply(): void {
       msgWriteString(cls.message, 'name "' + cl_name.string + '"\n');
 
       msgWriteByte(cls.message, clc_stringcmd);
+      // Quakespasm-Spiked sends (int) of topcolor's and bottomcolor's values.
+      // Deviation: they are read in decimal, as `color`, the menu and the
+      // server read them, where QSS's atof reads `0x5` as 5 here only.
+      clClearPlayerColors();
       msgWriteString(
         cls.message,
-        "color " + ((cl_color.value | 0) >> 4) + " " +
-          ((cl_color.value | 0) & 15) + "\n",
+        "color " + colorValue(cl_topcolor.string) + " " +
+          colorValue(cl_bottomcolor.string) + "\n",
       );
 
       // Not in C: QW sends rate in the userinfo. Only an Icaro server has the
@@ -1998,6 +2009,8 @@ export function clSendCmd(): void {
     return;
   }
 
+  clSendPlayerColors();
+
   if (cls.signon === SIGNONS) {
     // get basic movement from keyboard
     const cmd = _sendCmd;
@@ -2124,7 +2137,7 @@ export function clInit(): void {
 
   // register our commands
   cvarRegisterVariable(cl_name);
-  cvarRegisterVariable(cl_color);
+  clInitPlayerColors(); // topcolor, bottomcolor, _cl_color
   cvarRegisterVariable(cl_rate);
   cvarRegisterVariable(cl_nocsqc); // host.c's
   cvarRegisterVariable(cl_download_csprogs); // FTEQW's

@@ -20,16 +20,17 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import {
-  hostClColor,
+  hostClBottomColor,
   hostClientConnected,
   hostClName,
   hostClRate,
+  hostClTopColor,
   hostDedicated,
   hostDemoPlayback,
 } from "./local_view.ts";
 import { hostServerCmds } from "./deps.ts";
 import { localServer, localServerLink } from "../local_server.ts";
-import { colorArg, nameArg, rateArg } from "../../console/player_args.ts";
+import { colorCvarValue, nameArg, rateArg } from "../../console/player_args.ts";
 
 /** @see WinQuake/host_cmd.c Host_Status_f */
 export function hostStatusF(ctx: CmdExecutionContext) {
@@ -100,12 +101,18 @@ export function hostRateF(ctx: CmdExecutionContext) {
   }
 }
 
-/** @see WinQuake/host_cmd.c Host_Color_f */
+/**
+ * Quakespasm-Spiked's: the console's `color` sets the saved `topcolor` and
+ * `bottomcolor` cvars as typed; the server clamps them. While connected the
+ * client sends them, once (client/player_colors.ts), where QSS forwards the
+ * command and its cvar hook sends each cvar's change as well.
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_Color_f
+ */
 export function hostColorF(ctx: CmdExecutionContext) {
   if (cmdArgc() === 1) {
     conPrintf(
-      '"color" is "' + ((hostClColor().value | 0) >> 4) + " " +
-        ((hostClColor().value | 0) & 0x0f) + '"\n',
+      '"color" is "' + colorCvarValue(hostClTopColor().string) + " " +
+        colorCvarValue(hostClBottomColor().string) + '"\n',
     );
     conPrintf("color <0-13> [0-13]\n");
     return;
@@ -116,10 +123,11 @@ export function hostColorF(ctx: CmdExecutionContext) {
     return;
   }
 
-  cvarSetValue("_cl_color", colorArg());
-  if (hostClientConnected()) {
-    cmdForwardToServer();
-  }
+  const top = cmdArgv(1);
+  const bottom = cmdArgc() === 2 ? top : cmdArgv(2);
+  cvarSet("topcolor", top);
+  cvarSet("bottomcolor", bottom);
+  if (hostClientConnected()) clientHostState.host!.sendColors();
 }
 
 /**

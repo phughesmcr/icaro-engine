@@ -18,10 +18,10 @@ import { sysLeaveGameURL } from "../../platform/sys.ts";
 // dedicated server. The screen (the loading plaque, modal prompts) is the
 // game client's (gameClientState.client, null on a dedicated server).
 
-// _cl_name and _cl_color with no client
+// _cl_name, topcolor and bottomcolor with no client
 const noClName = { string: "player" };
 
-const noClColor = { value: 0 };
+const noClColor = { string: "" };
 
 const noClRate = { value: SV_RATE_DEFAULT };
 
@@ -49,10 +49,16 @@ export function hostClName() {
   return clhost !== null ? clhost.cl_name : noClName;
 }
 
-/** cl_color, the client's _cl_color cvar */
-export function hostClColor() {
+/** cl_topcolor, the client's topcolor cvar */
+export function hostClTopColor() {
   const clhost = clientHostState.host;
-  return clhost !== null ? clhost.cl_color : noClColor;
+  return clhost !== null ? clhost.cl_topcolor : noClColor;
+}
+
+/** cl_bottomcolor, the client's bottomcolor cvar */
+export function hostClBottomColor() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_bottomcolor : noClColor;
 }
 
 /** cl_rate, the client's _cl_rate cvar */

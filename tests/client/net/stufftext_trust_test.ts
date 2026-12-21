@@ -322,29 +322,45 @@ Deno.test("stufftext: allowed commands from a remote host still run", () => {
 });
 
 Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect", () => {
-  const color = cvarFindVar("_cl_color");
+  const top = cvarFindVar("topcolor");
+  const bottom = cvarFindVar("bottomcolor");
   const viewsize = cvarFindVar("viewsize");
   const skyfog = cvarFindVar("r_skyfog");
   cmdExecuteString("color 1 2", srcCommand); // the player's own
   cmdExecuteString("viewsize 100", srcCommand);
   cmdExecuteString("r_skyfog 0.5", srcCommand);
-  const storedColor = localStorage.getItem("quake_cvar__cl_color");
-  assert(storedColor === color.string, "the player's colour is saved");
+  assert(
+    localStorage.getItem("quake_cvar_topcolor") === "1" &&
+      localStorage.getItem("quake_cvar_bottomcolor") === "2",
+    "the player's colour is saved",
+  );
 
   asRemote(() => {
     clClearStuffText();
     stuff("color 4 5\n", "sizedown\n", "r_skyfog 0.1\n");
   });
-  assert(color.value === 4 * 16 + 5, "the host's colour is used");
+  assert(
+    top.string === "4" && bottom.string === "5",
+    "the host's colour is used",
+  );
   assert(viewsize.value === 90, "sizedown ran");
+  asRemote(() => {
+    clClearStuffText();
+    stuff("topcolor 9\n", "_cl_color 146\n");
+  });
+  assert(
+    top.string === "4" && bottom.string === "5",
+    "a remote host set the colour cvars or _cl_color",
+  );
   assert(skyfog.string === "0.1", "r_skyfog ran");
   assert(
-    localStorage.getItem("quake_cvar__cl_color") === storedColor,
+    localStorage.getItem("quake_cvar_topcolor") === "1" &&
+      localStorage.getItem("quake_cvar_bottomcolor") === "2",
     "the host's colour reached localStorage",
   );
   const vars = cvarWriteVariables();
   assert(
-    vars.includes('_cl_color "' + storedColor + '"'),
+    vars.includes('topcolor "1"') && vars.includes('bottomcolor "2"'),
     "Cvar_WriteVariables wrote the host's colour",
   );
   assert(
@@ -354,7 +370,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
   hostWriteConfiguration();
   const config = localStorage.getItem("quake_config");
   assert(
-    config.includes('_cl_color "' + storedColor + '"') &&
+    config.includes('topcolor "1"') && config.includes('bottomcolor "2"') &&
       config.includes('viewsize "100"'),
     "the saved config has the host's values",
   );
@@ -367,7 +383,10 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
   );
 
   clDisconnect();
-  assert(color.string === storedColor, "colour not restored on disconnect");
+  assert(
+    top.string === "1" && bottom.string === "2",
+    "colour not restored on disconnect",
+  );
   assert(viewsize.value === 110, "the player's own viewsize was undone");
   assert(skyfog.string === "0.5", "r_skyfog not restored on disconnect");
 });
