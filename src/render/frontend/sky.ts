@@ -370,6 +370,8 @@ export function skySetupFrame(time: number, out: Float32Array): void {
   const period = wind.period / speed;
   let phase = period !== 0 ? time * 0.5 / period : 0.5;
   phase -= Math.floor(phase) + 0.5;
+  // Hardening, not in C: a tiny period overflows, and NaN draws a black sky
+  if (!Number.isFinite(phase)) phase = 0;
 
   out[0] = dist * cp * Math.sin(yaw);
   out[1] = dist * Math.sin(pitch);

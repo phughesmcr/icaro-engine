@@ -984,6 +984,9 @@ Deno.test("skySetupFrame: the direction and a phase over half a period, still wi
     r_skywind.value = 2;
     skySetupFrame(5, out);
     assertEqual(out[3], 0, "twice as fast");
+    command("skywind 1 90 1e-320");
+    skySetupFrame(5, out);
+    assertEqual(out[3], 0, "a period that overflows");
     r_skywind.value = 0;
     skySetupFrame(5, out);
     assertEqual(out.join(), "0,0,0,0", "r_skywind 0");
