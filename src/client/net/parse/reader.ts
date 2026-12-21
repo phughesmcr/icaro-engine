@@ -6,9 +6,9 @@
  */
 
 import { clParseIllegible } from "./svc.ts";
+import type { SvcHandler } from "../../../game-api/game_module.ts";
 
-/** An svc handler; it takes the command byte */
-export type SvcHandler = (cmd: number) => void;
+export type { SvcHandler };
 
 /**
  * A reader's handler table: 256 entries, one per command byte. `entries` is

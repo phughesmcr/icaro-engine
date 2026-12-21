@@ -55,7 +55,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   in memory, so a reload starts a new room (except the reload after a lost graphics
   device). The ticket isn't tied to an address, and coming back has its own limit.
   Someone who knows only the code can join, but can't take, end or free it.
-- A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
+- A room holds up to 16 players, or a game's `players.max`: _Max players_ in
+  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
   with a [`trigger_invite`](trenchbroom.md). The link also names
@@ -200,6 +201,13 @@ another revision (or a hello of the wrong length) is refused at once, with a mes
 older, and again in the hello of `svc_serverinfo`, which loopback and demos have
 instead. There are no capability lists: a revision fixes every layout.
 
+The hello also names a game profile, what about the wire depends on the game;
+Quake, its mods and Icaro are all `quake`. A profile is its temp entities and
+`svc_clientdata`: the client's half is `ClientGame.protocol` (`tempEntities`, and
+`svcs` for the handlers it lays over the engine's table), the server's is
+`GameModule.writeClientdata` (`src/game-api/game_module.ts`). A client refuses a
+profile it doesn't have. Demos of 15, 666 and 999 keep their own tables.
+
 An entity's scale, think moment, particle effects and pusher stop are fields of
 its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
 nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
@@ -342,8 +350,9 @@ day, the certificate expires and the player gets back in.
 
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
   the client acknowledged, as entities already are.
-- Planned: a profile for each game, and baselines sent as changes from nothing, steps
-  4 to 6 of [protocol-design](../design/protocol-design.md#migration-plan).
+- Planned: baselines sent as changes from nothing, step 5 of
+  [protocol-design](../design/protocol-design.md#migration-plan). Step 6, a
+  Hexen II profile, is not planned ([games](games.md#decisions)).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
@@ -529,11 +538,10 @@ Not decided:
 - whether a demo should skip the rerelease's messages instead of ending on them;
 - whether to publish the protocol, and whether to reuse message numbers 128 to 255
   (advice: not now);
-- whether Hexen II's protocol is passed through or translated, and its demos read;
 - whether the harness should add lag with `net_fakelag` instead of at the socket.
 
 ## Design notes
 
 [protocol-design](../design/protocol-design.md): the hello, the versioning rules
-and the game profiles still to build. How netplay is measured: the harness's
+and what a game profile may define. How netplay is measured: the harness's
 [README](../../tools/netplay/README.md).

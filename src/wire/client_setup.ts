@@ -234,6 +234,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     game.protocol.tempEntities :
     null;
   gameClientState.protocolId = game !== null ? game.protocol.id : "";
+  gameClientState.svcs = game !== null ? game.protocol.svcs : [];
   gameClientState.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
   const agent = platform.agent ?? null;
   gameClientState.agent = agent !== null ? agent : NO_AGENT_GAME;

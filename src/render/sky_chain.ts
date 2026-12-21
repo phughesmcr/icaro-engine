@@ -184,7 +184,7 @@ export function rFastSkyMaterial(): MeshBasicNodeMaterial {
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
   const solid = rTexture(_solidLayer);
-  if (!solidSkyMaterial) _flat = _layersFlat;
+  if (solidSkyMaterial === null) _flat = _layersFlat;
   if (solid !== null && !solidSkyMaterial) {
     solidSkyMaterial = glCreateSkyMaterial({
       map: solid,
@@ -310,7 +310,9 @@ export function rDrawSkySurfaces(
   }
 
   // Alpha sky layer (overlay, speed = time*16)
-  if (alphaSkyMaterial && sky === null && !fastSky && !_skyMasking) {
+  if (
+    alphaSkyMaterial !== null && sky === null && !fastSky && !_skyMasking
+  ) {
     glSetSkyAlpha(view.skyAlpha);
     let alphaSpeed = time * 16;
     alphaSpeed -= (alphaSpeed | 0) & ~127;
@@ -338,6 +340,10 @@ export function rDrawSkySurfaces(
         _skyMeshesInScene.add(mesh);
       }
     }
+  } else {
+    // web-only: the scene is retained and rCleanupSkyMeshes runs after the
+    // render, so last frame's clouds would be drawn once more
+    for (let i = 0; i < count; i++) surfaces[i]._skyMesh2?.removeFromParent();
   }
 }
 

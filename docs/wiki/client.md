@@ -74,7 +74,8 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
 | Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
 | `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | missing | all but the first need more than the one byte that effects are sent in |
-| Menu QuakeC (`menu.dat`), and `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
+| Menu QuakeC (`menu.dat`) | QSS, FTE | not planned | it doesn't serve link-shared multiplayer web games (owner, 21 December 2026) |
+| `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
 | Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there and a server's QuakeC can use it; joining without a player, following one and being sent what they see are not |
 

@@ -1582,3 +1582,94 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     server.sv.soundPrecache = saved.precache;
   }
 });
+
+Deno.test("tracebox, findchain and copyentity work on the server's edicts", () => {
+  const qcGlobals = {
+    trace_endpos: new Float32Array(3),
+    trace_plane_normal: new Float32Array(3),
+  };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
+  const oldModels = sv.models;
+  const oldWorldmodel = sv.worldmodel;
+  const oldArgc = qcvm.prArgc;
+
+  const emptyHull = makeHull({
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clipMins: new Float32Array(3),
+  });
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  try {
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = 3;
+    sv.maxEdicts = 4;
+    sv.models = new Array(256).fill(null);
+    sv.models[1] = worldmodel;
+    sv.worldmodel = worldmodel;
+    serverState.sv = sv;
+    const [world, box, other] = sv.edicts;
+    world.v.solid = SOLID_BSP;
+    world.v.movetype = MOVETYPE_PUSH;
+    world.v.modelindex = 1;
+    svClearWorld(sv.world);
+    box.v.solid = SOLID_BBOX;
+    box.v.origin.set([50, 30, 0]);
+    box.v.mins.set([-8, -8, -8]);
+    box.v.maxs.set([8, 8, 8]);
+    svLinkEdict(sv.world, box, false);
+
+    const gf = qcvm.prGlobalsFloat;
+    const gi = qcvm.prGlobalsInt;
+
+    // a line misses the box, which a wide trace hits
+    gf.set([0, 0, 0], OFS_PARM0);
+    gf.set([-32, -32, -32], OFS_PARM1);
+    gf.set([32, 32, 32], OFS_PARM0 + 6);
+    gf.set([100, 0, 0], OFS_PARM0 + 9);
+    gf[OFS_PARM0 + 12] = 0;
+    gi[OFS_PARM0 + 15] = prEdictToProg(other); // world would skip box, its own
+    qcvm.prBuiltins[90]();
+    assert(qcGlobals.trace_fraction < 1, "hit");
+    assertEqual(qcGlobals.trace_ent, prEdictToProg(box), "trace_ent");
+
+    // findchainfloat through .chain, the last found at the head
+    const field = 100;
+    box._floatView[field] = 7;
+    other._floatView[field] = 7;
+    qcvm.prArgc = 2;
+    gi[OFS_PARM0] = field;
+    gf[OFS_PARM1] = 7;
+    qcvm.prBuiltins[403]();
+    assertEqual(gi[OFS_RETURN], prEdictToProg(other), "head");
+    assertEqual(other.v.chain, prEdictToProg(box), "next");
+    assertEqual(box.v.chain, prEdictToProg(world), "end");
+
+    // copyentity copies the fields and links the copy
+    qcvm.prArgc = 2;
+    gi[OFS_PARM0] = prEdictToProg(box);
+    gi[OFS_PARM1] = prEdictToProg(other);
+    qcvm.prBuiltins[400]();
+    assertEqual(Array.from(other.v.origin).join(), "50,30,0", "origin");
+    assertEqual(Array.from(other.v.absmin).join(), "41,21,-9", "linked");
+  } finally {
+    qcvm.prArgc = oldArgc;
+    sv.edicts = oldEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
+    sv.models = oldModels;
+    sv.worldmodel = oldWorldmodel;
+    svClearWorld(sv.world);
+    restore();
+  }
+});

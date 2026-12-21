@@ -64,7 +64,6 @@ import {
   svc_cdtrack,
   svc_centerprint,
   svc_chokecount,
-  svc_clientdata,
   svc_cutscene,
   svc_damage,
   svc_deltapacketentities,
@@ -148,7 +147,6 @@ import {
   clParseSvcCdtrack,
   clParseSvcCenterprint,
   clParseSvcChokecount,
-  clParseSvcClientdataIcaro,
   clParseSvcCutscene,
   clParseSvcDamage,
   clParseSvcDeltapacketentities,
@@ -777,7 +775,8 @@ const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
  * them, FitzQuake's *2 messages for the wide fields, Icaro's own svcs in the
  * engine layer (96 to 127, with the svc_icaro_ext escape) and the particle
  * effect messages. The server never sends fast updates, so 128 to 255 are
- * illegible (docs/design/protocol-design.md, "Two layers").
+ * illegible (docs/design/protocol-design.md, "Two layers"). What a game lays
+ * out its own way, such as svc_clientdata, is its profile's (clIcaroHandlers).
  */
 const clReaderIcaro: ClReader = {
   protocol: PROTOCOL_ICARO,
@@ -785,7 +784,6 @@ const clReaderIcaro: ClReader = {
   handlers: clBuildHandlers([
     ...clSharedHandlers(),
     [svc_updatestat, clParseSvcUpdatestatIcaro],
-    [svc_clientdata, clParseSvcClientdataIcaro],
     [svc_spawnbaseline, clParseSvcSpawnbaseline],
     [svc_spawnstatic, clParseSvcSpawnstatic],
     [svc_spawnstaticsound, clParseSvcSpawnstaticsound],
@@ -809,6 +807,16 @@ const clReaderIcaro: ClReader = {
     [svcdp_trailparticles, clParseSvcdpTrailparticles],
   ], clParseIllegible),
 };
+
+/**
+ * Icaro's table with the installed game profile's handlers over it. Built at
+ * each svc_serverinfo, not per message.
+ */
+function clIcaroHandlers(): SvcHandler[] {
+  const handlers = clReaderIcaro.handlers.slice();
+  for (const [svc, handler] of gameClientState.svcs) handlers[svc] = handler;
+  return handlers;
+}
 
 /**
  * What `playdemo` says of a recording of protocol 1015. Icaro recorded the
@@ -896,7 +904,8 @@ export function clSetProtocol(
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     return false;
   }
-  clHandlers = pext2 !== 0 ? reader.fteHandlers! : reader.handlers;
+  if (reader === clReaderIcaro) clHandlers = clIcaroHandlers();
+  else clHandlers = pext2 !== 0 ? reader.fteHandlers! : reader.handlers;
   cl.protocol = protocol;
   clProtocolflags = flags;
   reader.setmodes(flags);
