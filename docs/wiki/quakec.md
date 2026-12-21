@@ -165,7 +165,7 @@ Also missing from the server:
 - `traceline`'s extra flags and forms; it takes id's four arguments.
 - Loading a model or sound that the map didn't, during play. One already loaded works,
   and a new one ends the map.
-- `WritePicture`, the `SV_PausedTic` hook, `argv_start_index` and `argv_end_index`.
+- `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
 MenuQC, where a mod writes its own menus (QSS, FTE), is **missing** and would follow
