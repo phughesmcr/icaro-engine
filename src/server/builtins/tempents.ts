@@ -189,7 +189,10 @@ export function pfTeSpark(): void {
   svMulticast(prGlobalVector(OFS_PARM0), MULTICAST_PVS_U);
 }
 
-/** te_customflash (org, radius, lifetime, color) */
+/**
+ * te_customflash (org, radius, lifetime, color). The least radius byte is 1,
+ * as FTEQW bounds it; its NetQuake path allows 0.
+ */
 export function pfTeCustomflash(): void {
   const radius = prGlobalFloat(OFS_PARM1);
   const lifetime = prGlobalFloat(OFS_PARM2);
