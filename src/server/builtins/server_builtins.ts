@@ -4,8 +4,16 @@
 // state are in this folder, one file per job; the ones Ironwail shares with its
 // client VM are in src/vm/builtins/ (core.ts and its neighbours).
 
-import { type Builtin, qcvm } from "../../vm/progs.ts";
-import { prGetString } from "../../vm/progs_strings.ts";
+import {
+  type Builtin,
+  prGlobalFloat,
+  prSetGlobalFloat,
+  qcvm,
+} from "../../vm/progs.ts";
+import { prGetString, prGlobalString } from "../../vm/progs_strings.ts";
+import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
+import { sysFloatTime } from "../../platform/sys.ts";
 import {
   MAX_BUILTINS,
   pfBreak,
@@ -94,6 +102,7 @@ import {
   pfCvarType,
   pfInfoadd,
   pfInfoget,
+  pfRegistercvar,
 } from "../../vm/builtins/cvars.ts";
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
@@ -111,6 +120,7 @@ import {
   pfGetsurfacepoint,
   pfGetsurfacetexture,
 } from "./surfaces.ts";
+import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";
 import {
@@ -138,7 +148,7 @@ import {
   pfTrailparticles,
 } from "./particles.ts";
 import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
-import { svCustomstats } from "../state.ts";
+import { svCustomstats, svServer } from "../state.ts";
 import { svMoveToGoal } from "../monster_move.ts";
 import {
   pfChangeyaw,
@@ -463,6 +473,26 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["bufstr_free", sb.pfBufstrFree, 469, null], // void(float buf, float index)
   ["buf_cvarlist", sb.pfBufCvarlist, 517, null], // void(float buf, string pattern, string antipattern)
   ["bufstr_find", sb.pfBufstrFind, 537, null], // float(float buf, string match, float rule, float start, float step)
+  ["registercvar", pfRegistercvar, 93, null], // float(string name, string value)
+  ["instr", pc.pfInstr, 206, null], // string(string s, string sub, ...)
+  ["bitshift", pc.pfBitshift, 218, null], // float(float n, float count)
+  ["strcmp", pfStrncmp, 228, null], // float(string s1, string s2, ...)
+  ["calltimeofday", pc.pfCalltimeofday, 231, null], // void()
+  ["rotatevectorsbyangle", pc.pfRotatevectorsbyangle, 235, null], // void(vector angles)
+  ["rotatevectorsbyvectors", pc.pfRotatevectorsbyvectors, 236, null], // void(vector fwd, vector right, vector up)
+  ["argescape", pc.pfArgescape, 295, null], // string(string s)
+  ["crc16", pc.pfCrc16, 494, null], // float(float caseinsensitive, string s, ...)
+  ["uri_escape", pc.pfUriEscape, 510, null], // string(string s)
+  ["uri_unescape", pc.pfUriUnescape, 511, null], // string(string s)
+  ["argv_start_index", pc.pfArgvStartIndex, 515, null], // float(float n)
+  ["argv_end_index", pc.pfArgvEndIndex, 516, null], // float(float n)
+  ["cvar_description", pc.pfCvarDescription, 518, null], // string(string cvarname)
+  ["gettime", pfGettime, 519, null], // float(optional float timetype)
+  ["log", pc.pfLogarithm, 532, null], // float(float v, optional float base)
+  ["callfunction", pc.pfCallfunction, 605, null], // void(..., string fname)
+  ["isfunction", pc.pfIsfunction, 607, null], // float(string s)
+  ["digest_hex", pc.pfDigestHex, 639, null], // string(string digest, string data, ...)
+  ["builtin_find", pfBuiltinFind, 100, null], // float(string name)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -579,7 +609,44 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["json_get_length", pj.pfJsonGetLength, 0, null],
   ["json_get_child_at_index", pj.pfJsonGetChildAtIndex, 0, null],
   ["json_find_object_child", pj.pfJsonFindObjectChild, 0, null],
+  // more numberless ones
+  ["gettimef", pfGettime, 0, null],
+  ["logarithm", pc.pfLogarithm, 0, null],
+  ["strtrim", pc.pfStrtrim, 0, null],
+  ["checkbuiltin", pc.pfCheckbuiltin, 0, null],
+  ["ftou", pc.pfFtou, 0, null],
+  ["utof", pc.pfUtof, 0, null],
+  ["tokenize_menuqc", pfTokenize, 0, null],
 ];
+
+/**
+ * float(string name) builtin_find = #100: the number the builtin of that name
+ * has, or 0
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
+ */
+function pfBuiltinFind(): void {
+  prSetGlobalFloat(
+    OFS_RETURN,
+    prBuiltinNumbers.get(prGlobalString(OFS_PARM0)) ?? 0,
+  );
+}
+
+/**
+ * float(optional float timetype) gettime = #519: 0 the time at the frame's
+ * start, 1 the time now, 5 the level's time. Other types are 0's.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_gettimef
+ */
+function pfGettime(): void {
+  const type = qcvm.prArgc > 0 ? Math.trunc(prGlobalFloat(OFS_PARM0)) : 0;
+  prSetGlobalFloat(
+    OFS_RETURN,
+    type === 1 ?
+      sysFloatTime() :
+      type === 5 ?
+      svServer().time :
+      hostTiming.realtime,
+  );
+}
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is
 // ported), so an unported extension number is "unimplemented builtin" when

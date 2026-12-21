@@ -96,6 +96,7 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_AUTOCVARS", []),
   qcExtension("DP_QC_ASINACOSATANATAN2TAN", [471, 472, 473, 474, 475]),
   qcExtension("DP_QC_COPYENTITY", [400]),
+  qcExtension("DP_QC_CRC16", [494]),
   qcExtension("DP_QC_CVAR_DEFSTRING", [482]),
   qcExtension("DP_QC_CVAR_STRING", [448]),
   qcExtension("DP_QC_CVAR_TYPE", [495]),
@@ -130,8 +131,10 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_TOKENIZEBYSEPARATOR", [479]),
   qcExtension("DP_QC_TRACEBOX", [90], 1),
   qcExtension("DP_QC_TRACETOSS", [64]),
+  qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
   qcExtension("DP_QC_VECTOANGLES_WITH_ROLL", [51]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("DP_REGISTERCVAR", [93], 1),
   qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
   qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
@@ -183,8 +186,6 @@ export const prClientQcextensions: readonly QcExtension[] = [
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
   // the client's common builtins (shared.ts)
-  qcExtension("DP_QC_CRC16", [494]),
-  qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
   // the client's file builtins (files.ts)
   qcExtension("DP_QC_FS_SEARCH", [444, 445, 446, 447]),
   qcExtension("DP_QC_FS_SEARCH_PACKFILE", [444, 445, 446, 447]),

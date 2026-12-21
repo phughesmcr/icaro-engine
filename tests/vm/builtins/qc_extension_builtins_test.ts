@@ -1185,7 +1185,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
-  "DP_QC_STRINGBUFFERS " +
+  "DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE DP_REGISTERCVAR " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1741,6 +1741,30 @@ Deno.test("the server has string buffers, hash tables and JSON at the reference 
     call(slot("json_get_integer"), { int: child });
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 3, "json_get_integer");
     call(slot("json_free"), { int: handle });
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("the server's utility builtins are at the reference numbers, registercvar and builtin_find among them", () => {
+  const restore = setup();
+
+  try {
+    call(93, "sv_utiltest_cvar", "5");
+    assertEqual(retF(), 1, "registercvar of a new cvar");
+    call(93, "sv_utiltest_cvar", "6");
+    assertEqual(retF(), 0, "of one that exists");
+    assertEqual(cvarFindVar("sv_utiltest_cvar").string, "5", "left as it is");
+    call(100, "crc16");
+    assertEqual(retF(), 494, "builtin_find");
+    call(100, "nothing");
+    assertEqual(retF(), 0, "builtin_find of none");
+    call(510, "a b");
+    assertEqual(retS(), "a%20b", "uri_escape");
+    call(218, 1, 4);
+    assertEqual(retF(), 16, "bitshift");
+    call(494, 0, "123456789");
+    assertEqual(retF(), 0x29b1, "crc16");
   } finally {
     restore();
   }

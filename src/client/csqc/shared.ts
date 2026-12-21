@@ -18,11 +18,11 @@
  */
 
 import { conDPrintf } from "../../console/print.ts";
-import { cvarCreate, cvarFindVar } from "../../console/cvar.ts";
+import { cvarFindVar } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { sysFloatTime } from "../../platform/sys.ts";
 import { vid } from "../../platform/vid_state.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
+import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
 import * as pfCvars from "../../vm/builtins/cvars.ts";
 import * as pfMath from "../../vm/builtins/math.ts";
 import * as pfStrings from "../../vm/builtins/strings.ts";
@@ -55,28 +55,18 @@ export function clCSQCCommonClear(): void {
 }
 
 /**
- * float(string name, string value) registercvar = #93: 1 for a new cvar, 0
- * for one that exists (left as it is) or a name that can't be one.
- * Deviation: capped, and the DarkPlaces flags are ignored (no cvar a program
- * makes is saved or sent); Quakespasm-Spiked reads the value from the name's
- * argument and returns nothing.
- * @see FTEQW engine/common/pr_bgcmd.c PF_registercvar
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_registercvar
+ * registercvar #93, capped. Deviation: Quakespasm-Spiked has no cap; the
+ * server's progs, from the player's own files, has none here either.
  */
 function pfClRegistercvar(): void {
   const name = prGlobalString(OFS_PARM0);
-  prSetGlobalFloat(OFS_RETURN, 0);
-  if (name === "" || /[\s";]/.test(name)) return;
-  if (cvarFindVar(name) !== null) return;
-  if (registered >= MAX_CSQC_CVARS) {
+  if (registered >= MAX_CSQC_CVARS && cvarFindVar(name) === null) {
     conDPrintf("CSQC: can't register cvar %s\n", name);
+    prSetGlobalFloat(OFS_RETURN, 0);
     return;
   }
-  const value = qcvm.prArgc > 1 ? prGlobalString(OFS_PARM1) : "";
-  if (cvarCreate(name, value) !== null) {
-    registered++;
-    prSetGlobalFloat(OFS_RETURN, 1);
-  }
+  pfCvars.pfRegistercvar();
+  if (prGlobalFloat(OFS_RETURN) !== 0) registered++;
 }
 
 /**
