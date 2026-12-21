@@ -8,13 +8,12 @@
 import { Cvar } from "../console/cvar_registry.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
+import { type Model, surfaceVertex } from "../sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-  surfaceVertex,
-} from "../sim/model/types.ts";
+} from "../sim/model/types_brush.ts";
 import {
   addColourVariation,
   applyRamp,

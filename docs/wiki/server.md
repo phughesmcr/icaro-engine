@@ -43,10 +43,15 @@ developer tools.
   - Its life: `server_init.ts`, `spawn.ts` (a new level), `signon.ts` (a client
     joining) and `client_drop.ts` (one leaving).
   - A room's fixed tick: `room_clock.ts`.
-- `src/sim/world.ts`: collision. Tests stub its four exported calls
-  (`svMoveInto`, `svLinkEdict`, `svPointContents`, `svTestEntityPosition`)
-  with `svWorldTestHooks`; calls inside the file go direct. It and the movement code are in `src/sim/`
-  because the client and client QuakeC run them too.
+- `src/sim/world.ts` and `world_*.ts`: collision. `world.ts` has `svClearWorld`
+  and the four calls other modules make (`svMoveInto`, `svLinkEdict`,
+  `svPointContents`, `svTestEntityPosition`), which tests stub with
+  `svWorldTestHooks`; calls between the world files go direct. `world_clip.ts`
+  is SV_Move, `world_link.ts` the area nodes, linking and trigger touches,
+  `world_contents.ts` point contents, `world_hull.ts` the hulls, and
+  `world_deps.ts` the VM record and the EntVars slots they share. It and the
+  movement code are in `src/sim/` because the client and client QuakeC run them
+  too.
 - `src/host/frame.ts`: the frame. `src/host/commands/` and `src/server/commands/`
   are the host's commands; one with a part on both sides is registered by the
   page's half, which passes the rest to the server.
@@ -241,7 +246,7 @@ solid therefore starts from the rounded position, as Quakespasm-Spiked's
 freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
 the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they
-walked along it. The comments in `src/sim/pmove/pmove.ts` have the cases.
+walked along it. The comments in `src/sim/pmove/pmove_position.ts` have the cases.
 
 Other differences:
 

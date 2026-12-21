@@ -24,7 +24,7 @@ import {
 } from "../../fs/game_files.ts";
 import { comEntFileCRCName } from "../../fs/pak_format.ts";
 import type { CvarDesc } from "../../platform/cvar_desc.ts";
-import type { Texture } from "./types.ts";
+import type { Texture } from "./types_brush.ts";
 import { modLoadClientAssets, modLoadExternalTextureHook } from "./known.ts";
 import { readString } from "./cache.ts";
 import { parseLightGrid } from "./bsp_lightgrid.ts";

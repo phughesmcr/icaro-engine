@@ -36,7 +36,7 @@ const { INSTANCE_BRUSH, INSTANCE_HOLEY } = await import(
 );
 const { rTextureAdd } = await import("../../src/render/texture_handles.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
-const { AliasHdr } = await import("../../src/sim/model/types.ts");
+const { AliasHdr } = await import("../../src/sim/model/types_alias.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 

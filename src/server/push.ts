@@ -40,11 +40,8 @@ import {
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
 import { DIST_EPSILON } from "../sim/hull.ts";
-import {
-  svClipMoveToEntity,
-  svLinkEdict,
-  svTestEntityPosition,
-} from "../sim/world.ts";
+import { svClipMoveToEntity } from "../sim/world_clip.ts";
+import { svLinkEdict, svTestEntityPosition } from "../sim/world.ts";
 import { Trace } from "../sim/trace.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { sv_gameplayfix_elevators } from "../sim/server_cvars.ts";

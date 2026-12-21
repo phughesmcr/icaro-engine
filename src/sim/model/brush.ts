@@ -48,13 +48,12 @@ import { conDPrintf } from "../../console/print.ts";
 import { vectorCopy, vectorLength } from "../mathlib.ts";
 import {
   HullTree,
-  mod_brush,
-  type Model,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
-} from "./types.ts";
+} from "./types_brush.ts";
+import { mod_brush, type Model } from "./types.ts";
 import { modDecompressVis, modFindName, modGetNoVis } from "./known.ts";
 import { modelState } from "./model_state.ts";
 import {

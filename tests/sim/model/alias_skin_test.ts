@@ -7,7 +7,11 @@ import { handPack } from "../../support/hand_pack.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const THREE = await import("three");
-const types_mod = await import("../../../src/sim/model/types.ts");
+const types_mod = {
+  ...await import("../../../src/sim/model/types.ts"),
+  ...await import("../../../src/sim/model/types_alias.ts"),
+  ...await import("../../../src/sim/model/types_sprite.ts"),
+};
 const shared_mod = await import("../../../src/sim/model/known.ts");
 const alias_mod = await import("../../../src/sim/model/alias.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");

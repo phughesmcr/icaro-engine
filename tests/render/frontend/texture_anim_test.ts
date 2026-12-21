@@ -4,7 +4,7 @@ import {
   textureAnimation,
   textureAnimationTenths,
 } from "../../../src/render/frontend/texture_anim.ts";
-import type { Texture } from "../../../src/sim/model/types.ts";
+import type { Texture } from "../../../src/sim/model/types_brush.ts";
 
 /** A `+` cycle of `n` frames, handles from `first` on; [frames]. */
 function cycle(name: string, n: number, first: number): Texture[] {

@@ -10,7 +10,10 @@ import {
   r_part_maxdecals,
 } from "../../src/fx/decal.ts";
 import { ParticleType } from "../../src/fx/particle_type.ts";
-import { SURF_DRAWTURB, SURF_PLANEBACK } from "../../src/sim/model/types.ts";
+import {
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+} from "../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
 const UP = { normal: [0, 0, 1] };

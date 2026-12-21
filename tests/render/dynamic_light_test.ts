@@ -14,7 +14,7 @@ const { gl_flashblend, r_novis } = await import(
   "../../src/render/frontend/refdef.ts"
 );
 await import("../../src/render/scene_passes.ts");
-const mod_types = await import("../../src/sim/model/types.ts");
+const mod_types = await import("../../src/sim/model/types_brush.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const gl_rlight_fe = await import(
   "../../src/render/frontend/dynamic_light.ts"

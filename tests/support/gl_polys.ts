@@ -3,11 +3,8 @@
 // sky's fan. The render tests check the descriptor's geometry against them.
 
 import * as THREE from "three";
-import {
-  type GLPoly,
-  type Model,
-  VERTEXSIZE,
-} from "../../src/sim/model/types.ts";
+import { type GLPoly, VERTEXSIZE } from "../../src/sim/model/types_brush.ts";
+import { type Model } from "../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../src/sim/mathlib.ts";
 import {
   rFillLightStyles,

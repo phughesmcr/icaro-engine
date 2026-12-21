@@ -51,7 +51,7 @@ import { svDropClient } from "../server/client_drop.ts";
 import { svMainInstall } from "../server/server_init.ts";
 import { svHoldsPlace } from "../server/signon.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
-import { svUnlinkEdict } from "../sim/world.ts";
+import { svUnlinkEdict } from "../sim/world_link.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall, svQcvm } from "../vm/progs.ts";
 

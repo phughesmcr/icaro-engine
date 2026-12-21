@@ -18,7 +18,7 @@ import {
 import { threeTables } from "../../src/render/scene_tables.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
-import type { Texture } from "../../src/sim/model/types.ts";
+import type { Texture } from "../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
 Deno.test("loadWorld sizes the world's surfaces and keeps the warm-up's textures until clearWorld", () => {

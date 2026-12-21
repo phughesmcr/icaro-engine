@@ -33,8 +33,8 @@ import {
 import { svInit } from "../../../src/server/server_init.ts";
 import { svSpawnServer } from "../../../src/server/spawn.ts";
 import { svPhysics } from "../../../src/server/physics.ts";
+import { svHullPointContents } from "../../../src/sim/world_hull.ts";
 import {
-  svHullPointContents,
   svLinkEdict,
   svPointContents,
   svTestEntityPosition,
@@ -80,7 +80,8 @@ import {
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
-import { SURF_PLANEBACK, surfaceVertex } from "../../../src/sim/model/types.ts";
+import { SURF_PLANEBACK } from "../../../src/sim/model/types_brush.ts";
+import { surfaceVertex } from "../../../src/sim/model/types.ts";
 import { Base_Build } from "../gen/build.js";
 import {
   BASE_COMPILED_MAP,

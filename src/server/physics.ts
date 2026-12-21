@@ -30,7 +30,8 @@ import { prExtfuncs } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { type Client, sv, svClientPlays, svs } from "./state.ts";
-import { BUTTON_JUMP, playerMove } from "../sim/pmove/pmove.ts";
+import { BUTTON_JUMP } from "../sim/pmove/pmove_state.ts";
+import { playerMove } from "../sim/pmove/pmove.ts";
 import {
   svBuildPhysents,
   svMovevars,
@@ -66,9 +67,8 @@ import {
   MOVETYPE_WALK,
   svMoveType,
 } from "../sim/edict_constants.ts";
+import { inLadder, svEntityContents } from "../sim/world_contents.ts";
 import {
-  inLadder,
-  svEntityContents,
   svLinkEdict,
   svMoveInto,
   svPointContents,

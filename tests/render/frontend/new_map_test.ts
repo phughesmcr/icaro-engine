@@ -24,7 +24,8 @@ import type {
   RenderWorld,
 } from "../../../src/platform/ports/view_port.ts";
 import { stainChangedSurfaces, stainMaps } from "../../../src/fx/stain.ts";
-import type { Model, Texture } from "../../../src/sim/model/types.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import type { Texture } from "../../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 
 /** A scene that records what it is asked. */

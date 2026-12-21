@@ -15,14 +15,14 @@ import {
   PLANE_Z,
 } from "../../sim/model/bspfile.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
+import { type Model } from "../../sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
   type Texture,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
 import type {
   SurfaceList,
   WorldVisibility,

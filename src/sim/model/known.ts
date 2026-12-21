@@ -10,7 +10,9 @@
  * @module
  */
 
-import type { AliasHdr, Model, Texture } from "./types.ts";
+import type { AliasHdr } from "./types_alias.ts";
+import type { Model } from "./types.ts";
+import type { Texture } from "./types_brush.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";

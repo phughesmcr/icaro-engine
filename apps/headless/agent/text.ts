@@ -22,7 +22,7 @@ import {
   key_message,
 } from "../../../src/platform/key_codes.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { svRecursiveHullCheck } from "../../../src/sim/world.ts";
+import { svRecursiveHullCheck } from "../../../src/sim/world_hull.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";

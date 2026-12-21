@@ -7,7 +7,7 @@ import { hostServerCmdsInstall } from "../host/commands/deps.ts";
 import { hostError } from "../host/abort.ts";
 import { forwardF, pageServer, pageServerCmds } from "../host/page_server.ts";
 import { hostServerState } from "../host/server_port.ts";
-import { svUnlinkEdict } from "../sim/world.ts";
+import { svUnlinkEdict } from "../sim/world_link.ts";
 import { edictDeps, edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
 import { type ClientPorts, wireHostCalls, wireHostPorts } from "./host.ts";

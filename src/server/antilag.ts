@@ -29,7 +29,8 @@ import {
 import type { Vec3Read } from "../sim/mathlib.ts";
 import type { Edict } from "../vm/edict_mem.ts";
 import { type Client, sv, svs } from "./state.ts";
-import { svMoveInto, svMoveLaggedInto } from "../sim/world.ts";
+import { svMoveInto } from "../sim/world.ts";
+import { svMoveLaggedInto } from "../sim/world_clip.ts";
 import { MOVE_NOMONSTERS, type Trace } from "../sim/trace.ts";
 import { sv_antilag } from "../sim/server_cvars.ts";
 

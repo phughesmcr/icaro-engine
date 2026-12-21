@@ -41,9 +41,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 const { STAT_HEALTH, STAT_WEAPON } = await import(
   "../../src/sim/limits.ts"
 );
-const { mod_alias, mod_brush } = await import(
-  "../../src/sim/model/types.ts"
-);
+const { mod_alias, mod_brush } = await import("../../src/sim/model/types.ts");
 
 /** A model whose space past x = `wall` is solid */
 export function brushModel(wall: number, contents = CONTENTS_EMPTY) {

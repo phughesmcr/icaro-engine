@@ -42,11 +42,8 @@ import {
   parseLightGrid,
 } from "../../../src/sim/model/bsp_lightgrid.ts";
 import { vectorLength, vectorSubtract } from "../../../src/sim/mathlib.ts";
-import {
-  AliasHdr,
-  mod_alias,
-  type Model,
-} from "../../../src/sim/model/types.ts";
+import { AliasHdr } from "../../../src/sim/model/types_alias.ts";
+import { mod_alias, type Model } from "../../../src/sim/model/types.ts";
 
 // R_AliasLightPoint: Ironwail's retry from half the model's height when the
 // first rLightPoint trace from an alias model's origin is pitch black.

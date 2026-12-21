@@ -44,7 +44,7 @@ Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () =>
 // box physent's trace would never reach a leaf (#1258's Worker hang)
 Deno.test("svInit builds pmove's box hull", async () => {
   const { svInit } = await import("../../src/server/server_init.ts");
-  const { pmHullForBox } = await import("../../src/sim/pmove/pmove.ts");
+  const { pmHullForBox } = await import("../../src/sim/pmove/pmove_hull.ts");
   const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
     "../../src/sim/model/bspfile.ts"
   );

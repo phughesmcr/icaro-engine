@@ -12,7 +12,8 @@
 
 import type { ModelLoaders } from "./cache.ts";
 import { gl_texture_anisotropy } from "../../platform/vid_state.ts";
-import type { Model, ModelCacheData, Texture } from "./types.ts";
+import type { Model, ModelCacheData } from "./types.ts";
+import type { Texture } from "./types_brush.ts";
 import { comLoadFile, comTakeFile } from "../../fs/game_files.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { modLoadBrushModel } from "./brush.ts";

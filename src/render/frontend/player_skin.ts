@@ -31,7 +31,8 @@ import type {
 } from "../../platform/ports/scene_port.ts";
 import type { Entity, EntityCustomSkin } from "../../sim/entity_types.ts";
 import { MAX_SCOREBOARD } from "../../sim/limits.ts";
-import { type AliasHdr, mod_alias } from "../../sim/model/types.ts";
+import { type AliasHdr } from "../../sim/model/types_alias.ts";
+import { mod_alias } from "../../sim/model/types.ts";
 import { modEnhancedAliasHeader } from "../../sim/model/alias.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import {

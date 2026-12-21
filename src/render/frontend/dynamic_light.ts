@@ -14,10 +14,10 @@ import { modLeafPVS } from "../../sim/model/known.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import {
   DLIGHT_WORDS,
-  type Model,
   type NodeTable,
   SURF_DRAWTILED,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
+import { type Model } from "../../sim/model/types.ts";
 import { type Vec3Read, vectorCopy } from "../../sim/mathlib.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import { DLight } from "../../sim/entity_types.ts";

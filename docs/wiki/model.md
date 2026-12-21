@@ -21,7 +21,9 @@ textures and meshes.
 
 - `src/sim/model/`: `cache.ts` (the cache, and which loader a file gets),
   `brush.ts` and the `bsp_*.ts` files, `alias.ts`, `sprite.ts`, `iqm.ts` and
-  `skeleton.ts`.
+  `skeleton.ts`. `types.ts` has the `Model` record and the constants of
+  `gl_model.h`; `types_brush.ts`, `types_alias.ts` and `types_sprite.ts` have
+  the structures and constants of each kind.
 - `src/render/frontend/model_upload.ts`: the uploader. `alias_mesh.ts` and
   `md5_mesh.ts` beside it make the meshes.
 - `src/render/model_upload.ts` and `skeleton_draw.ts`: the Three.js side.

@@ -69,7 +69,7 @@ import {
   pmGetOnGround,
   pmGetOnLadder,
   type PmUsercmd,
-} from "../../sim/pmove/pmove.ts";
+} from "../../sim/pmove/pmove_state.ts";
 import { pmAddWorldPhysents } from "../../sim/pmove/physents.ts";
 import { csqcWorld } from "./entities.ts";
 

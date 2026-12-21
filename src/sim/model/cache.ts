@@ -13,18 +13,17 @@
 
 import { MIPLEVELS } from "./bspfile.ts";
 import type { ModelUploader } from "../../platform/ports/view_port.ts";
+import { type AliasHdr, IDPOLYHEADER } from "./types_alias.ts";
+import { IDSPRITEHEADER } from "./types_sprite.ts";
 import {
-  type AliasHdr,
-  IDPOLYHEADER,
-  IDSPRITEHEADER,
   mod_alias,
   mod_brush,
   mod_ext_invalid,
   mod_sprite,
   Model,
   type ModelCacheData,
-  Texture,
 } from "./types.ts";
+import { Texture } from "./types_brush.ts";
 import { createModelState, type ModelState } from "./model_state.ts";
 
 // Model formats Quakespasm-Spiked knows and this engine doesn't load, by

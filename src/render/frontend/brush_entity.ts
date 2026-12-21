@@ -8,12 +8,12 @@ import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import { entScaleDecode, MAX_DLIGHTS } from "../../sim/limits.ts";
 import { angleVectors, dotProduct, vectorMA } from "../../sim/mathlib.ts";
+import { type Model } from "../../sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
 import {
   rDlightBoxLeafBit,
   rDlightSeesLeaf,

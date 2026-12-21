@@ -22,9 +22,7 @@ const { frontState } = await import("../../../src/render/frontend/state.ts");
 const { rTextureAdd, rTextureDispose } = await import(
   "../../../src/render/texture_handles.ts"
 );
-const { mod_sprite } = await import(
-  "../../../src/sim/model/types.ts"
-);
+const { mod_sprite } = await import("../../../src/sim/model/types.ts");
 const { rCreateBrowserRenderer } = await import(
   "../../../apps/web/src/render_browser.ts"
 );
@@ -38,9 +36,7 @@ const { Entity } = await import("../../../src/sim/entity_types.ts");
 const { cl, clVisedicts } = await import(
   "../../../src/client/session.ts"
 );
-const { SPR_SINGLE } = await import(
-  "../../../src/sim/model/types.ts"
-);
+const { SPR_SINGLE } = await import("../../../src/sim/model/types_sprite.ts");
 const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_NewMap } =
   await import(
     "../../support/render_bind.ts"

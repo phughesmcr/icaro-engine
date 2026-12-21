@@ -1,7 +1,8 @@
 // Origin: WinQuake/pr_cmds.c
 // checkclient: the client a monster may see, found through the PVS and remembered for a while.
 
-import { type Model, type NodeTable } from "../../sim/model/types.ts";
+import { type Model } from "../../sim/model/types.ts";
+import { type NodeTable } from "../../sim/model/types_brush.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import {

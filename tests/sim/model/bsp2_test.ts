@@ -16,7 +16,10 @@ await import("../../../src/render/world_surfaces.ts");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 TR_BindClient();
 
-const types_mod = await import("../../../src/sim/model/types.ts");
+const types_mod = {
+  ...await import("../../../src/sim/model/types.ts"),
+  ...await import("../../../src/sim/model/types_brush.ts"),
+};
 
 const model_mod = await import("../../../src/sim/model/load.ts");
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
@@ -24,11 +27,12 @@ const { writeMap, smallMap, buildBsp } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
-const { svHullPointContents, svFindTouchedLeafs } = await import(
-  "../../../src/sim/world.ts"
+const { svHullPointContents } = await import(
+  "../../../src/sim/world_hull.ts"
 );
+const { svFindTouchedLeafs } = await import("../../../src/sim/world_link.ts");
 const { pmHullPointContents } = await import(
-  "../../../src/sim/pmove/pmove.ts"
+  "../../../src/sim/pmove/pmove_hull.ts"
 );
 const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const sky = await import("../../../src/render/sky_chain.ts");

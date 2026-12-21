@@ -8,7 +8,7 @@ import {
   type InstanceTable,
 } from "../../src/platform/ports/scene_port.ts";
 import type { Entity } from "../../src/sim/entity_types.ts";
-import type { AliasHdr } from "../../src/sim/model/types.ts";
+import type { AliasHdr } from "../../src/sim/model/types_alias.ts";
 import {
   aliasSetupFrame,
   instanceModelSkin,

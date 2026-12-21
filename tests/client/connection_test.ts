@@ -22,9 +22,7 @@ const {
   clDisconnect,
 } = await import("../../src/client/connection.ts");
 await import("../support/client_calls.ts");
-const { mod_brush, mod_alias } = await import(
-  "../../src/sim/model/types.ts"
-);
+const { mod_brush, mod_alias } = await import("../../src/sim/model/types.ts");
 const { modFindName } = await import(
   "../../src/sim/model/known.ts"
 );

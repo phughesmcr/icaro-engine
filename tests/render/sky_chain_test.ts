@@ -4,7 +4,7 @@
 
 import { assertEquals, assertStrictEquals } from "@std/assert";
 import * as THREE from "three";
-import { SURF_DRAWSKY } from "../../src/sim/model/types.ts";
+import { SURF_DRAWSKY } from "../../src/sim/model/types_brush.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
 import { glPolyForUnlitSurface } from "../../src/render/frontend/warp.ts";
 import { makeBrushModel, square } from "../support/brush_model.ts";
