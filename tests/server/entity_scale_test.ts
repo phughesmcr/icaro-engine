@@ -1,7 +1,7 @@
 // Entity scale (QuakeSpasm's U_SCALE and B_SCALE): the ENTSCALE_* encoding,
 // field defaults, and PROTOCOL_ICARO's fields that carry it and the think
 // moment, particle effects and pusher stop (PE_SCALE and the rest, PF_EXTEND,
-// B_SCALE and B_EMITEFFECT in protocol.ts), written by the server and read
+// B_SCALE in protocol.ts), written by the server and read
 // back by the real client parser. The 666/999 U_SCALE and B_SCALE reads are in
 // protocol_icaro_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet

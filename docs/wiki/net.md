@@ -54,8 +54,8 @@ so that old recordings still play.
 
 The game layer's numbers and payloads follow NetQuake, with the rerelease's 52
 and 56 and FitzQuake's 37, 40 and 41, and Icaro's wider coordinates and model
-and sound numbers. An engine message has no length, so a client must know every
-one its revision sends. Clients' `clc` numbers split the same way.
+and sound numbers. Engine messages 96 to 126 have no length, so a client must know
+every one its revision sends. Clients' `clc` numbers split the same way.
 
 ### The hello
 

@@ -203,8 +203,6 @@ export const B_LARGEMODEL = 1 << 0; // modelindex is short instead of byte
 export const B_LARGEFRAME = 1 << 1; // frame is short instead of byte
 export const B_ALPHA = 1 << 2; // 1 byte, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
 export const B_SCALE = 1 << 3; // 1 byte, ENTSCALE_* (PROTOCOL_RMQ)
-// Icaro's own: [short] a static entity's emit effect (the number
-// svcdp_precache names), after the scale. 15, 666 and 999 never set it.
 
 // defaults for clientinfo messages
 export const DEFAULT_VIEWHEIGHT = 22;
@@ -276,8 +274,8 @@ export const svcdp_pointparticles1 = 62;
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)
-// 42 and 43 the server read only, for demos and QuakeC that writes them; 44 is
-// what it sends for a static sound
+// The server sends 44, for a static sound. 42 and 43 the client only reads, in
+// demos and from QuakeC that writes them.
 export const svc_spawnbaseline2 = 42; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstatic2 = 43; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstaticsound2 = 44; // [coord3] [short] samp [byte] vol [byte] aten

@@ -208,7 +208,7 @@ Quake, its mods and Icaro are all `quake`. A profile is its temp entities and
 profile it doesn't have. Demos of 15, 666 and 999 keep their own tables.
 
 An entity's scale, think moment, particle effects and pusher stop are fields of
-its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
+its snapshot entry, and of `svc_playerinfo` and `svc_icaro_static`, so they cost
 nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
 `src/net/protocol/protocol_defs.ts`). The baselines and static entities of a
 level's signon are snapshot entries too, changes from an empty one
@@ -536,7 +536,6 @@ Not decided:
 - whether a demo should skip the rerelease's messages instead of ending on them;
 - whether to publish the protocol, and whether to reuse message numbers 128 to 255
   (advice: not now);
-- whether Hexen II's protocol is passed through or translated, and its demos read;
 - whether the harness should add lag with `net_fakelag` instead of at the socket.
 
 ## Design notes
