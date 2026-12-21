@@ -365,11 +365,12 @@ day, the certificate expires and the player gets back in.
   because moves are repeated. One target is narrowly missed: at 20 Hz without loss,
   other players' steps between frames reach 7.2 units for 95 frames in 100, against a
   target of 7 (13 to 18 before). That was revision 14; the whole matrix hasn't been run
-  since. Parts of it were run for revisions 20 (#1661) and 21 (#1670): prediction errors
-  stayed the same, upload too (6.2 to 6.7 KB/s), and 21 sends 28 to 30% fewer bytes down.
-- The harness's loss drops whole frames, as WebRTC does. An official server's
-  WebSocket loses none but holds back what follows a lost segment, and nothing
-  measures play on one over a lossy network.
+  since. Part of it was run for revision 20 (#1661), with the same prediction errors,
+  and #1670 ran a smaller matrix of its own on `lqdm1` for revision 21: the same errors
+  and upload (6.2 to 6.7 KB/s), and 27 to 30% fewer bytes down.
+- The harness's loss drops unreliable frames, as WebRTC's unreliable channel does.
+  An official server's WebSocket loses none but holds back what follows a lost
+  segment, and nothing measures play on one over a lossy network.
 
 Connecting:
 
@@ -385,12 +386,13 @@ Connecting:
   still loads the wrong map.
 - A link to a mission pack or a mod stops with a "not found" error for a player who has
   id's data but not that pack. The launcher asks only for the base data that is missing.
-- Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
-  a minute from an address, 8 joining at once (2 of them to one room), and 16
-  connections; Cloudflare's filter in front of it takes 30 connections a minute, and
-  past 10 relay credentials a minute it gives STUN only. The rest go back to the menu.
-  An [official server](#official-servers) doesn't use the lobby; its `-maxperip` is the
-  answer for a venue.
+- Players behind one address can't fill a 16-player room at once. The lobby takes 10
+  joins a minute from an address, 8 joining at once (2 of them to one room), and 16
+  connections, of which only 4 may be neither hosting nor joining, as a player looking
+  at the room list is. Cloudflare's filter in front of it takes 30 connections a
+  minute, and past 10 relay credentials a minute gives STUN only. The rest go back to
+  the menu. An [official server](#official-servers) doesn't use the lobby; its
+  `-maxperip` is the answer for a venue.
 - No official server is set up and no event has been run: the link and 16 players from one
   address were tried only on one machine.
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
@@ -414,7 +416,7 @@ Connecting:
   its room lives, within the limit for its address.
 - The lobby's first filter counts in each Cloudflare location on its own. Its
   limit on messages is kept only in memory, so it starts again when the lobby wakes
-  from sleep; its other limits are stored, but past the free plan's daily quota of
+  from sleep; its other rate limits are stored, but past the free plan's daily quota of
   writes only in memory. A firewall rule in
   Cloudflare's dashboard would be an optional extra. (unchecked)
 
@@ -501,8 +503,9 @@ Safety:
   modified client.
 - A name the file system probes or fetches for is refused if it has a `..` part,
   starts with a slash or has a colon (#1605). A map a server names has the stricter
-  check of `urlCfgMapPathIsSafe`, and a sky or an alias model that of
-  `urlCfgAssetPathIsSafe`. The rest, such as sounds, are fetched as
+  check of `urlCfgMapPathIsSafe`, and a sky or an alias model's MD5 replacement that
+  of `urlCfgAssetPathIsSafe`. The rest, such as sounds and the `.mdl` itself, are
+  fetched as
   `basePath + name` from a game directory that has no listing, so a `%2e%2e`, `?`,
   `#` or control character in a name still reaches the URL parser: at worst another
   file on the page's own site.
