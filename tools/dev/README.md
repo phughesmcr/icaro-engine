@@ -472,7 +472,10 @@ for scripts only (`dev-run`, `dev-compare`), not an MCP option.
 take, and the log's position after start-up, for `log`'s `since`. `step`'s
 `action` takes `agentStep`'s fields by name (`buttons`, `yaw`, `pitch`,
 `face`, `impulse`, `hold`) and refuses others. `dev`'s description lists the
-functions of each module, `netplay`'s `read` among them. The `shot` tool
+functions of each module, `netplay`'s `read` among them, and `dev` calls only
+those (`DEV_READS` and `DEV_WRITES` in `dev_mcp.ts`): another module or
+function is refused with the valid names. A script's `dev` has no such list;
+it can `load` any module anyway. The `shot` tool
 returns `{ path, width, height, luminance }` (the session's `shot` and `stats`
 together), so a black view shows in its reply. Calls run one at a
 time, in arrival order, and every session ends with the server. There is no
