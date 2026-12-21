@@ -88,6 +88,7 @@ function withSnapshot(entities, fn) {
     model: cl.modelPrecache[1],
     maxclients: cl.maxclients,
     playerentity: cl.playerentity,
+    viewentity: cl.viewentity,
     seq: clGetValidSequence(),
   };
   try {
@@ -95,6 +96,7 @@ function withSnapshot(entities, fn) {
     cl.modelPrecache[3] = hulled;
     cl.maxclients = 3;
     cl.playerentity = 1;
+    cl.viewentity = 1;
     clSetValidSequence(1);
     const frame = clGetEntityFrame(1);
     frame.invalid = false;
@@ -121,6 +123,7 @@ function withSnapshot(entities, fn) {
     cl.modelPrecache[3] = null;
     cl.maxclients = old.maxclients;
     cl.playerentity = old.playerentity;
+    cl.viewentity = old.viewentity;
     clSetValidSequence(old.seq);
   }
 }
@@ -218,7 +221,7 @@ Deno.test("csqc network clip: a box entity, unless the move is nomonsters", () =
     assertEqual(t.fraction, 1, "nomonsters passes it");
   }));
 
-Deno.test("csqc network clip: the other players who are alive, never the local one", () =>
+Deno.test("csqc network clip: the other players who are alive, never the local or viewed one", () =>
   withSnapshot([], () => {
     const place = (j, x, flags) => {
       clSetPlayerInfo(j, v(x), point, 0, flags, 0, 0, 0, 0, null, 1, 0);
@@ -254,6 +257,14 @@ Deno.test("csqc network clip: the other players who are alive, never the local o
       // a trace from inside the local player is not started solid
       t = open(v(-40));
       csqcClipToNetwork(v(-60), point, point, v(-40), 0, world, t);
+      assertEqual(t.startsolid, false);
+      // nor from inside the player a spectator views
+      cl.viewentity = 2;
+      t = open(v(100));
+      assertEqual(
+        csqcClipToNetwork(v(0), point, point, v(100), 0, world, t),
+        0,
+      );
       assertEqual(t.startsolid, false);
     } finally {
       for (let j = 0; j < 3; j++) clGetPredictedPlayer(j).active = false;
@@ -337,4 +348,26 @@ Deno.test("csqc network clip: a trace started in a box keeps the wall it meets",
     );
     assertEqual(u.startsolid, true);
     assertEqual(u.ent, world);
+  }));
+
+Deno.test("csqc network clip: no entity's whole state is loaded", () =>
+  withSnapshot([
+    { number: 20, solid: PS_BSP, x: 0 },
+    { number: 21, solid: PS_BSP, x: 0, y: 500 }, // culled
+    { number: 30, solid: PS_BOX, x: -50, box: true },
+    { number: 31, solid: PS_BOX, x: 0, y: 500, box: true }, // culled
+  ], () => {
+    const pak = clGetEntityFrame(1).packetEntities;
+    pak.load = () => {
+      throw new Error("loaded");
+    };
+    try {
+      const t = open(v(100));
+      assertEqual(
+        csqcClipToNetwork(v(-100), point, point, v(100), 0, world, t),
+        30,
+      );
+    } finally {
+      delete pak.load;
+    }
   }));
