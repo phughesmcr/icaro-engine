@@ -212,6 +212,40 @@ export function rGetAliasMaterial(
   return material;
 }
 
+/**
+ * The material a batch of the model's entities drawn with the skin of row
+ * `row` is drawn with (alias_batch.ts): one a skin texture, the third of the
+ * model's materials for it, made when first drawn. Each entity's light and
+ * pose blend are its instance's, so the batch takes only the skin from it.
+ * A player's or a program's skin isn't batched.
+ */
+export function rGetAliasBatchMaterial(
+  mesh: AliasMeshData,
+  t: InstanceTable,
+  row: number,
+): AliasMaterial {
+  const texture = rTexture(t.modelSkin[row]) ?? rTexture(t.modelSkinFirst[row]);
+  let pair = mesh.materials.get(texture);
+  if (pair === undefined) {
+    pair = [null, null]; // [ unlit, lit ], then the batch's
+    mesh.materials.set(texture, pair);
+  }
+  const cached = pair[2] ?? null;
+  if (cached !== null) return cached;
+
+  const material = texture !== null ?
+    glCreateAliasMaterial({
+      map: texture,
+      fullbrightMap: _skinFullbright(texture),
+      alphaTest: (t.flags[row] & INSTANCE_HOLEY) !== 0 ? HOLEY_ALPHATEST : 0,
+      instanced: true,
+    }) :
+    glCreateAliasMaterial({ color: 0xcccccc, instanced: true });
+  glRegisterCullMaterial(material);
+  pair[2] = material;
+  return material;
+}
+
 /** An entity's lerp material and the base material it was last synced to. */
 type LerpMaterial = AliasMaterial & { _lerpbase?: AliasMaterial | null };
 
@@ -319,6 +353,76 @@ export function rGunOffset(
   position.z += x * right[2] + y * up[2] + z * forward[2];
 }
 const _DEG2RAD = Math.PI / 180;
+
+/**
+ * Row `row`'s transform, as rDrawAliasModel draws its mesh: the origin and
+ * angles, the entity's scale, the doubled eyes and the gun's fov scale and
+ * cl_gun offset. A batch (alias_batch.ts) composes it into an instance's.
+ * @see QuakeSpasm Quake/r_alias.c R_DrawAliasModel
+ */
+export function rAliasRowTransform(
+  t: InstanceTable,
+  row: number,
+  data: AliasMeshData,
+  position: THREE.Vector3,
+  quaternion: THREE.Quaternion,
+  scale: THREE.Vector3,
+): void {
+  const o3 = row * 3;
+  // Apply entity transform — R_RotateForEntity equivalent
+  // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles ), the row's
+  position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
+
+  {
+    const yaw = t.angles[o3 + 1] * _DEG2RAD;
+    const pitch = -t.angles[o3] * _DEG2RAD;
+    const roll = t.angles[o3 + 2] * _DEG2RAD;
+
+    _aliasMat.identity();
+    _aliasRZ.makeRotationZ(yaw);
+    _aliasRY.makeRotationY(pitch);
+    _aliasRX.makeRotationX(roll);
+    _aliasMat.multiply(_aliasRZ).multiply(_aliasRY).multiply(_aliasRX);
+    quaternion.setFromRotationMatrix(_aliasMat);
+  }
+
+  // gl_rmain.c R_DrawAliasModel: eyes are drawn at double size, moved
+  // down 30 units ("they are really hard to see in gl"). C translates to
+  // scale_origin - ( 0, 0, 30 ) and scales by scale * 2. The template
+  // already holds scale * v + scaleOrigin, so scale it by 2 and move
+  // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
+  // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
+  // scale after the rotation, so the eyes offset below scales with it.
+  const entscale = t.scale[row];
+  if (
+    gl_doubleeyes.value !== 0 &&
+    (t.flags[row] & INSTANCE_DOUBLESIZE) !== 0
+  ) {
+    const scaleOrigin = data.mdl !== null ?
+      data.mdl.scaleOrigin :
+      SKEL_SCALE_ORIGIN;
+    scale.setScalar(2 * entscale);
+    _eyesOffset.set(
+      -scaleOrigin[0],
+      -scaleOrigin[1],
+      -scaleOrigin[2] - (22 + 8),
+    ).multiplyScalar(entscale).applyQuaternion(quaternion);
+    position.add(_eyesOffset);
+  } else if ((t.flags[row] & INSTANCE_GUN) !== 0) {
+    // Ironwail scales the model's y and z, and scale_origin's,
+    // by fovscale. The template holds scale * v + scaleOrigin,
+    // so scaling the mesh's local y and z does both.
+    const fovscale = rGunFovScale();
+    scale.set(entscale, fovscale * entscale, fovscale * entscale);
+    rGunOffset(
+      position,
+      data.mdl !== null ? data.mdl.scale : SKEL_SCALE,
+      fovscale,
+    );
+  } else {
+    scale.setScalar(entscale);
+  }
+}
 
 /** The mesh rDrawAliasModel builds for an entity. */
 type AliasMesh = QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>;
@@ -499,59 +603,7 @@ export function rDrawAliasModel(
   // a program's pose can leave the sphere that holds the model's poses
   mesh.frustumCulled = programBones === null;
 
-  // Apply entity transform — R_RotateForEntity equivalent
-  // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles ), the row's
-  mesh.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
-
-  {
-    const yaw = t.angles[o3 + 1] * _DEG2RAD;
-    const pitch = -t.angles[o3] * _DEG2RAD;
-    const roll = t.angles[o3 + 2] * _DEG2RAD;
-
-    _aliasMat.identity();
-    _aliasRZ.makeRotationZ(yaw);
-    _aliasRY.makeRotationY(pitch);
-    _aliasRX.makeRotationX(roll);
-    _aliasMat.multiply(_aliasRZ).multiply(_aliasRY).multiply(_aliasRX);
-    mesh.setRotationFromMatrix(_aliasMat);
-  }
-
-  // gl_rmain.c R_DrawAliasModel: eyes are drawn at double size, moved
-  // down 30 units ("they are really hard to see in gl"). C translates to
-  // scale_origin - ( 0, 0, 30 ) and scales by scale * 2. The template
-  // already holds scale * v + scaleOrigin, so scale it by 2 and move
-  // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
-  // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
-  // scale after the rotation, so the eyes offset below scales with it.
-  const entscale = t.scale[row];
-  if (
-    gl_doubleeyes.value !== 0 &&
-    (t.flags[row] & INSTANCE_DOUBLESIZE) !== 0
-  ) {
-    const scaleOrigin = data.mdl !== null ?
-      data.mdl.scaleOrigin :
-      SKEL_SCALE_ORIGIN;
-    mesh.scale.setScalar(2 * entscale);
-    _eyesOffset.set(
-      -scaleOrigin[0],
-      -scaleOrigin[1],
-      -scaleOrigin[2] - (22 + 8),
-    ).multiplyScalar(entscale).applyQuaternion(mesh.quaternion);
-    mesh.position.add(_eyesOffset);
-  } else if ((t.flags[row] & INSTANCE_GUN) !== 0) {
-    // Ironwail scales the model's y and z, and scale_origin's,
-    // by fovscale. The template holds scale * v + scaleOrigin,
-    // so scaling the mesh's local y and z does both.
-    const fovscale = rGunFovScale();
-    mesh.scale.set(entscale, fovscale * entscale, fovscale * entscale);
-    rGunOffset(
-      mesh.position,
-      data.mdl !== null ? data.mdl.scale : SKEL_SCALE,
-      fovscale,
-    );
-  } else {
-    mesh.scale.setScalar(entscale);
-  }
+  rAliasRowTransform(t, row, data, mesh.position, mesh.quaternion, mesh.scale);
 
   // Reset render overrides (viewmodel sets these)
   mesh.renderOrder = 0;

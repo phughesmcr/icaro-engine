@@ -43,6 +43,13 @@ layers` enforces the split, so another backend could replace Three.js.
   geometry, whose index holds the sky surfaces in the walk's list, rewritten
   when the list changes, so it is a draw a layer. A brush entity's sky faces
   are a mesh each.
+- `src/render/alias_batch.ts`: entities of one `.mdl`, skin and pair of poses are
+  one instanced draw, each with its own transform, light, pose blend and label (as
+  Ironwail's `R_DrawAliasModel`, whose batches don't split by pose). Alpha, a
+  player's or a program's skin, MD5 and IQM models, the weapon and a batch of one
+  are still drawn one mesh an entity (`mesh.ts`). Three.js culls a batch as a
+  whole, so a few instances out of view are still drawn. `r_shadows` stays one mesh
+  an entity, on the CPU.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
