@@ -323,7 +323,7 @@ Deno.test("dev-mcp: dev refuses what its description doesn't list", async () => 
     }
     for (
       const [module, fn] of [
-        ["edicts", "devMatches"],
+        ["edicts", "devClientEntity"],
         ["edicts", "constructor"],
         ["view", "__proto__"],
         ["cvars", "set"],
