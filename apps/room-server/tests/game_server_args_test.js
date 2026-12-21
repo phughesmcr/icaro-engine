@@ -530,6 +530,7 @@ Deno.test("a game's players.max caps a server no flag gave a count", () => {
     return config.maxClients;
   };
   assertEqual(applied(2), 2);
+  assertEqual(applied(2, "-dedicated"), 2, "a bare -dedicated gives no count");
   assertEqual(applied(8), 4, "the server's own count");
   assertEqual(applied(2, "-maxclients", "6"), 6);
 });

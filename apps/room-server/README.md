@@ -38,7 +38,7 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-ip <addr>` | `127.0.0.1` | The address to listen on, as WinQuake's `-ip` (`net_wins.c`): `0.0.0.0` opens it to other machines. A missing or invalid address stops the server |
 | `-wstls` | off | Serve `wss://` with `-cert` and `-key` |
 | `-cert <path>`, `-key <path>` | `cert.pem`, `key.pem` | The TLS certificate and key. `.gitignore` excludes `*.pem` |
-| `-maxclients <n>` | the game's `players.default` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `4` | Most players, 1 to 16 |
+| `-maxclients <n>` | the game's `players.default` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `4`; either way at most its `players.max` | Most players, 1 to 16 |
 | `-maxperip <n>` | `8` | Most connections open from one address, 1 to 999. Raise it for players who share one. Any other value stops the server |
 | `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
 | `-map <name>[,<name>...]` | the game's `firstMap` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `start` | The map. With several, a deathmatch room plays them in turn. The server stops at once if one is missing |
