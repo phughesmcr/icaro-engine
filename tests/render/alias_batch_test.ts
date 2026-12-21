@@ -7,14 +7,9 @@ import { assert, assertEqual, assertNear } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const {
-  aliasBatchBegin,
-  aliasBatchCount,
-  aliasBatchEnd,
-  aliasBatchesClear,
-  aliasBatchGroup,
-  aliasBatchWrite,
-} = await import("../../src/render/alias_batch.ts");
+const { aliasBatchDraw, aliasBatchesClear, aliasBatchGroup } = await import(
+  "../../src/render/alias_batch.ts"
+);
 const {
   ALIAS_INSTANCE_LABEL,
   ALIAS_INSTANCE_LERP,
@@ -27,6 +22,7 @@ const { INSTANCE_ALIAS, INSTANCE_GUN } = await import(
 const { newInstanceTable } = await import("../../src/render/shared/tables.ts");
 const { withMdlMesh } = await import("../support/alias_mesh.ts");
 const { rTextureAdd } = await import("../../src/render/texture_handles.ts");
+const { rMesh } = await import("../../src/render/mesh_handles.ts");
 
 function floatBits(f: number): number {
   const b = new DataView(new ArrayBuffer(4));
@@ -74,38 +70,34 @@ function table(rows: number) {
   return t;
 }
 
-// what rDrawEntitiesOnList does with the rows: count every row, then write
-// the rows of a batch of two or more
+// the rows the batches draw, and the batches shown
 function pass(t) {
-  aliasBatchBegin(null);
-  const batches = [];
-  for (let row = 0; row < t.count; row++) batches.push(aliasBatchCount(t, row));
-  for (let row = 0; row < t.count; row++) {
-    const batch = batches[row];
-    if (batch !== null && batch.pending > 1) aliasBatchWrite(batch, t, row);
-  }
-  aliasBatchEnd();
-  return batches;
+  const batched = new Uint8Array(t.count);
+  aliasBatchDraw(t, batched, null);
+  const group = aliasBatchGroup();
+  const shown = group === null ? [] : group.children.filter((m) => m.visible);
+  return { batched: [...batched], shown };
 }
+
+// a batch's instances
+const instances = (mesh) => mesh.geometry.getAttribute("aliasLabel").data.array;
 
 Deno.test("alias batch: rows of one model, skin and poses are one draw, each row an instance", () => {
   aliasBatchesClear();
   const t = table(3);
-  const batches = pass(t);
-  const batch = batches[0];
-  assert(batch !== null, "batched");
-  assert(batches[1] === batch && batches[2] === batch, "one batch");
-  assertEqual(batch.mesh.count, 3, "three instances");
-  assertEqual(batch.mesh.visible, true, "shown");
-  assert(batch.mesh.parent === aliasBatchGroup(), "in the batches' group");
-  assertEqual(batch.mesh.frustumCulled, false, "no cull sphere: not culled");
+  const { batched, shown } = pass(t);
+  assertEqual(batched.join(), "1,1,1", "all batched");
+  assertEqual(shown.length, 1, "one draw");
+  const batch = shown[0];
+  assertEqual(batch.count, 3, "three instances");
+  assertEqual(batch.frustumCulled, false, "no cull sphere: not culled");
 
+  const a = instances(batch);
   for (let row = 0; row < 3; row++) {
     // the transform the entity's own mesh draws with
     const mesh = gl_mesh.rDrawAliasModel(t, row);
     mesh.updateMatrix();
     const m = mesh.matrix.elements;
-    const a = batch.array;
     const o = row * ALIAS_INSTANCE_STRIDE;
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 4; c++) {
@@ -124,76 +116,92 @@ Deno.test("alias batch: an unlit row is white, as setLighting draws it", () => {
   aliasBatchesClear();
   const t = table(2);
   t.shadedots[1] = -1;
-  const batch = pass(t)[1];
+  const a = instances(pass(t).shown[0]);
   const o = ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_SHADE;
-  assertEqual([...batch.array.subarray(o, o + 4)].join(), "1,1,1,0", "unlit");
+  assertEqual([...a.subarray(o, o + 4)].join(), "1,1,1,0", "unlit");
 });
 
 Deno.test("alias batch: alpha, the gun and an entity's own skin are drawn on their own", () => {
   aliasBatchesClear();
-  const t = table(4);
-  t.alpha[0] = 128;
-  t.flags[1] |= INSTANCE_GUN;
-  t.skin[2] = rTextureAdd(new THREE.Texture()); // a player's colours
-  t.skinImage[3] = "gfx/a_skin.png";
-  for (let row = 0; row < 4; row++) {
-    assertEqual(aliasBatchCount(t, row), null, `row ${row}`);
-  }
-  aliasBatchEnd();
+  const t = table(8);
+  t.alpha[0] = t.alpha[1] = 128;
+  t.flags[2] |= INSTANCE_GUN;
+  t.flags[3] |= INSTANCE_GUN;
+  t.skin[4] = t.skin[5] = rTextureAdd(new THREE.Texture()); // a player's colours
+  t.skinImage[6] = t.skinImage[7] = "gfx/a_skin.png";
+  const { batched, shown } = pass(t);
+  assertEqual(batched.join(), "0,0,0,0,0,0,0,0", "none batched");
+  assertEqual(shown.length, 0, "no batch");
 });
 
 Deno.test("alias batch: other poses are another batch, and a batch of one isn't drawn", () => {
   aliasBatchesClear();
-  const t = table(3);
-  t.pose1[2] = 1;
-  t.pose2[2] = 1;
-  const batches = pass(t);
-  assert(batches[0] === batches[1], "same poses");
-  assert(batches[2] !== batches[0], "other poses");
-  assertEqual(batches[0].mesh.count, 2, "two instances");
-  assertEqual(batches[2].mesh.visible, false, "one: drawn on its own");
+  const t = table(5);
+  t.pose1[1] = t.pose2[1] = 1;
+  t.pose1[3] = t.pose2[3] = 1;
+  t.pose1[4] = 1; // lerping from pose 1 to 0: alone
+  const { batched, shown } = pass(t);
+  assertEqual(batched.join(), "1,1,1,1,0", "two pairs and a single");
+  assertEqual(shown.length, 2, "two draws");
+  assertEqual(shown.map((m) => m.count).join(), "2,2", "two each");
   assert(
-    batches[2].mesh.geometry.getAttribute("position") !==
-      batches[0].mesh.geometry.getAttribute("position"),
-    "its own pose template",
+    shown[0].geometry.getAttribute("position") !==
+      shown[1].geometry.getAttribute("position"),
+    "each its pose template",
   );
+  const labels = shown.map((m) =>
+    [0, 1].map((i) => instances(m)[i * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL]).join()
+  ).sort();
+  assertEqual(labels.join(" "), "7,9 8,10", "rows 0 and 2, rows 1 and 3");
 });
 
 Deno.test("alias batch: a pass without the rows hides the last pass's batches", () => {
   aliasBatchesClear();
-  const batch = pass(table(2))[0];
-  assertEqual(batch.mesh.visible, true, "shown");
+  const batch = pass(table(2)).shown[0];
   pass(table(0));
-  assertEqual(batch.mesh.visible, false, "hidden");
-  const again = pass(table(2))[0];
-  assert(again === batch, "kept");
-  assertEqual(again.mesh.visible, true, "shown again");
+  assertEqual(batch.visible, false, "hidden");
+  const again = pass(table(2)).shown[0];
+  assert(again === batch, "the same mesh");
+});
+
+Deno.test("alias batch: changing poses reuse the material's batches", () => {
+  aliasBatchesClear();
+  const t = table(4);
+  pass(t);
+  const meshes = aliasBatchGroup().children.length;
+  for (let i = 0; i < 20; i++) {
+    for (let row = 0; row < 4; row++) {
+      t.pose1[row] = (i + row) & 1;
+      t.pose2[row] = (i + (row >> 1)) & 1;
+    }
+    pass(t);
+  }
+  assert(aliasBatchGroup().children.length <= 2, "as many as one pass drew");
+  assert(meshes >= 1, "drawn");
 });
 
 Deno.test("alias batch: a batch grows past its first buffer", () => {
   aliasBatchesClear();
-  const t = table(20);
-  const batch = pass(t)[0];
-  assertEqual(batch.mesh.count, 20, "twenty instances");
-  assert(batch.array.length >= 20 * ALIAS_INSTANCE_STRIDE, "room");
-  const attr = batch.mesh.geometry.getAttribute("aliasLabel");
-  assert(attr.data === batch.buffer, "the attributes read the new buffer");
-  assertEqual(batch.array[19 * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL], 26, "last label");
+  const batch = pass(table(40)).shown[0];
+  assertEqual(batch.count, 40, "forty instances");
+  const a = instances(batch);
+  assert(a.length >= 40 * ALIAS_INSTANCE_STRIDE, "room");
+  assertEqual(a[39 * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL], 46, "last label");
 });
 
 Deno.test("alias batch: the sphere holds every instance's", () => {
   aliasBatchesClear();
   const t = table(2);
-  const batch = pass(t)[0];
+  const batch = pass(t).shown[0];
   // the test model has no cull sphere; give it one and draw again
-  const data = batch.data;
+  const data = rMesh(MESH);
   const old = [data.cullRadius, data.cullCenter];
   try {
     data.cullRadius = 1;
     data.cullCenter = new Float64Array(3);
     pass(t);
-    assertEqual(batch.mesh.frustumCulled, true, "culled");
-    const sphere = batch.mesh.geometry.boundingSphere;
+    assertEqual(batch.frustumCulled, true, "culled");
+    const sphere = batch.geometry.boundingSphere;
     for (let row = 0; row < 2; row++) {
       const p = new THREE.Vector3().fromArray(t.origin, row * 3);
       assert(
@@ -204,4 +212,14 @@ Deno.test("alias batch: the sphere holds every instance's", () => {
   } finally {
     [data.cullRadius, data.cullCenter] = old;
   }
+});
+
+Deno.test("alias batch: clearing frees the batches, not the models' poses", () => {
+  aliasBatchesClear();
+  const batch = pass(table(2)).shown[0];
+  const position = batch.geometry.getAttribute("position");
+  aliasBatchesClear();
+  assertEqual(batch.parent, null, "out of the group");
+  assertEqual(batch.geometry.getAttribute("position"), undefined, "let go");
+  assert(position.count > 0, "the template is kept");
 });

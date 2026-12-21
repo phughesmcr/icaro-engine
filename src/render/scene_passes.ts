@@ -78,13 +78,7 @@ import {
   rSetStatic,
   rSyncSceneMatrix,
 } from "./surface_state.ts";
-import {
-  type AliasBatch,
-  aliasBatchBegin,
-  aliasBatchCount,
-  aliasBatchEnd,
-  aliasBatchWrite,
-} from "./alias_batch.ts";
+import { aliasBatchDraw } from "./alias_batch.ts";
 import {
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
@@ -450,31 +444,23 @@ function rRenderToView(scene: THREE.Scene, camera: THREE.Camera): void {
  */
 export function rDrawEntitiesOnList(): void {
   const t = threeScene.tables.instances;
-  // the alias rows' batches (alias_batch.ts), counted before any is written
-  // so a batch of one is drawn on its own
-  aliasBatchBegin(rState.scene);
-  for (let row = 0; row < t.count; row++) {
-    if (t.kind[row] === INSTANCE_ALIAS) {
-      _rowBatch[row] = aliasBatchCount(t, row);
-    }
-  }
+  // the alias rows that share a model, skin and poses: one draw each
+  // (alias_batch.ts)
+  if (_batched.length < t.count) _batched = new Uint8Array(t.count);
+  aliasBatchDraw(t, _batched, rState.scene);
   for (let row = 0; row < t.count; row++) {
     if ((t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY)) !== 0) {
       continue;
     }
     switch (t.kind[row]) {
-      case INSTANCE_ALIAS: {
-        const batch = _rowBatch[row];
-        _rowBatch[row] = null;
-        if (batch !== null && batch.pending > 1) {
-          aliasBatchWrite(batch, t, row);
+      case INSTANCE_ALIAS:
+        if (_batched[row] === 1) {
           rDrawAliasShadow(t, row);
           rState.cAliasPolys++;
         } else {
           rDrawAliasModel(t, row);
         }
         break;
-      }
       case INSTANCE_SKELETAL:
         rDrawAliasModel(t, row);
         break;
@@ -489,11 +475,10 @@ export function rDrawEntitiesOnList(): void {
         break;
     }
   }
-  aliasBatchEnd();
 }
 
-// Each alias row's batch in rDrawEntitiesOnList, by row (the table's size)
-const _rowBatch: (AliasBatch | null)[] = [];
+// The rows rDrawEntitiesOnList's batches draw (1), by row
+let _batched = new Uint8Array(0);
 
 // rDrawViewModel
 

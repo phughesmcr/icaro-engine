@@ -3,12 +3,13 @@
 // .mdl with the same skin in the same two poses are one draw, each entity an
 // instance with its own transform, light, pose blend and label.
 //
-// Ironwail batches by model and skin and reads each instance's poses from one
-// buffer of the model's. Deliberate deviation: here the two poses are in the
-// key too, so a batch shares one pose template pair (glDrawAliasFrame) and the
-// vertex shader is the per-entity one's; the poses of a model don't go in a
-// texture. On Arcane Dimensions' ad_sepulcher that leaves 55 draws for 192
-// entities at the start, where Ironwail's key would leave 48.
+// Ironwail sorts its entities by model and skin (gl_rmain.c R_DrawEntitiesOnList)
+// and reads each instance's poses from one buffer of the model's. Deliberate
+// deviation: here the two poses are in the key too, so a batch shares one pose
+// template pair (glDrawAliasFrame) and the vertex shader is the per-entity
+// one's; the poses of a model don't go in a texture. On Arcane Dimensions'
+// ad_sepulcher that leaves 55 draws for 192 entities at the start, where
+// Ironwail's key would leave 48.
 //
 // What isn't batched is drawn as before, one mesh an entity (mesh.ts
 // rDrawAliasModel): entity alpha, a player's or a program's skin (Ironwail
@@ -44,33 +45,40 @@ import {
 import { type AliasMeshData, rMesh } from "./mesh_handles.ts";
 import { rTexture } from "./texture_handles.ts";
 
-/** One batch: a mesh drawing `count` instances of a model, skin and poses. */
-export interface AliasBatch {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, AliasMaterial> & {
-    count: number;
-  };
-  readonly data: AliasMeshData;
+/** A batch's mesh: `count` instances of a model and skin in a pose pair. */
+export type AliasBatchMesh = THREE.Mesh<THREE.BufferGeometry, AliasMaterial> & {
+  count: number;
+};
+
+interface Batch {
+  readonly mesh: AliasBatchMesh;
   /** The instances, ALIAS_INSTANCE_STRIDE floats each */
   array: Float32Array;
   buffer: THREE.InstancedInterleavedBuffer;
-  /** Rows counted for the batch in this pass (aliasBatchCount) */
-  pending: number;
-  /** Instances written in this pass (aliasBatchWrite) */
-  count: number;
-  /** False when an instance's model has no culling sphere */
-  bounded: boolean;
 }
 
-const INITIAL_CAPACITY = 8;
+// A material's batches (a model's and skin's), as many as one pass has drawn
+// at once: each pass takes them in turn for its pose pairs
+interface Pool {
+  readonly batches: Batch[];
+  used: number;
+}
 
-// The batches by material (a model's and skin's) and pose pair
-const batches = new Map<AliasMaterial, Map<number, AliasBatch>>();
+const INITIAL_CAPACITY = 16;
 
-// The batches counted in this pass, and those the last pass showed
-const touched: AliasBatch[] = [];
-const shown: AliasBatch[] = [];
+const pools = new Map<AliasMaterial, Pool>();
+// The pools a pass took batches from
+const touched: Pool[] = [];
 
 let group: THREE.Group | null = null;
+
+// Each row's key, and the rows that can be batched sorted by it (grown with
+// the table)
+let keyMesh = new Int32Array(0);
+let keySkin = new Int32Array(0);
+let keyPose1 = new Int32Array(0);
+let keyPose2 = new Int32Array(0);
+let order = new Int32Array(0);
 
 // Reusable (no allocations in the draw)
 const _position = new THREE.Vector3();
@@ -79,38 +87,55 @@ const _scale = new THREE.Vector3();
 const _matrix = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
 
+function compareRows(a: number, b: number): number {
+  return keyMesh[a] - keyMesh[b] || keySkin[a] - keySkin[b] ||
+    keyPose1[a] - keyPose1[b] || keyPose2[a] - keyPose2[b] || a - b;
+}
+
+function sameKey(a: number, b: number): boolean {
+  return keyMesh[a] === keyMesh[b] && keySkin[a] === keySkin[b] &&
+    keyPose1[a] === keyPose1[b] && keyPose2[a] === keyPose2[b];
+}
+
 /** The group the batches' meshes are in, made with the first batch. */
 export function aliasBatchGroup(): THREE.Group | null {
   return group;
 }
 
-function setInstanceAttributes(batch: AliasBatch): void {
-  const geometry = batch.mesh.geometry;
-  const b = batch.buffer;
-  geometry.setAttribute(
-    "aliasXf0",
-    new THREE.InterleavedBufferAttribute(b, 4, ALIAS_INSTANCE_XF0),
-  );
-  geometry.setAttribute(
-    "aliasXf1",
-    new THREE.InterleavedBufferAttribute(b, 4, ALIAS_INSTANCE_XF1),
-  );
-  geometry.setAttribute(
-    "aliasXf2",
-    new THREE.InterleavedBufferAttribute(b, 4, ALIAS_INSTANCE_XF2),
-  );
-  geometry.setAttribute(
-    "aliasShade",
-    new THREE.InterleavedBufferAttribute(b, 4, ALIAS_INSTANCE_SHADE),
-  );
-  geometry.setAttribute(
-    "aliasLerp",
-    new THREE.InterleavedBufferAttribute(b, 4, ALIAS_INSTANCE_LERP),
-  );
-  geometry.setAttribute(
-    "aliasLabel",
-    new THREE.InterleavedBufferAttribute(b, 1, ALIAS_INSTANCE_LABEL),
-  );
+/**
+ * The skin texture row `row` draws: its frame's, or its skin's first (as
+ * mesh.ts rGetAliasMaterial), -1 for none.
+ */
+function skinHandle(t: InstanceTable, row: number): number {
+  const skin = t.modelSkin[row];
+  if (skin >= 0 && rTexture(skin) !== null) return skin;
+  const first = t.modelSkinFirst[row];
+  return first >= 0 && rTexture(first) !== null ? first : -1;
+}
+
+/** Whether row `row` can be drawn in a batch, whatever the others are. */
+function batchable(t: InstanceTable, row: number): boolean {
+  if (t.kind[row] !== INSTANCE_ALIAS) return false;
+  if (
+    (t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN)) !==
+      0
+  ) return false;
+  const alpha = t.alpha[row];
+  if (alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE) return false;
+  // a player's colours or a program's image: a texture of the entity's
+  if (t.skin[row] >= 0 && rTexture(t.skin[row]) !== null) return false;
+  if (t.skinImage[row] !== "") return false;
+  const data = rMesh(t.mesh[row]);
+  return data !== null && data.mdl !== null && data.skel === null;
+}
+
+function grow(rows: number): void {
+  if (order.length >= rows) return;
+  keyMesh = new Int32Array(rows);
+  keySkin = new Int32Array(rows);
+  keyPose1 = new Int32Array(rows);
+  keyPose2 = new Int32Array(rows);
+  order = new Int32Array(rows);
 }
 
 function newBuffer(capacity: number): {
@@ -126,100 +151,64 @@ function newBuffer(capacity: number): {
   return { array, buffer };
 }
 
-/**
- * The batch row `row` of the instance table can be drawn in, counting it, or
- * null when the row is drawn on its own. Rows in the batch are written by
- * aliasBatchWrite once every row of the pass is counted: a batch of one
- * isn't drawn.
- */
-export function aliasBatchCount(t: InstanceTable, row: number): AliasBatch | null {
-  if (t.kind[row] !== INSTANCE_ALIAS) return null;
-  if (
-    (t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN)) !==
-      0
-  ) return null;
-  const alpha = t.alpha[row];
-  if (alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE) return null;
-  // a player's colours or a program's image: a texture of the entity's
-  if (rTexture(t.skin[row]) !== null) return null;
-  if (t.skinImage[row] !== "") return null;
+const INSTANCE_ATTRIBUTES: [string, number, number][] = [
+  ["aliasXf0", 4, ALIAS_INSTANCE_XF0],
+  ["aliasXf1", 4, ALIAS_INSTANCE_XF1],
+  ["aliasXf2", 4, ALIAS_INSTANCE_XF2],
+  ["aliasShade", 4, ALIAS_INSTANCE_SHADE],
+  ["aliasLerp", 4, ALIAS_INSTANCE_LERP],
+  ["aliasLabel", 1, ALIAS_INSTANCE_LABEL],
+];
 
-  const handle = t.mesh[row];
-  const data = rMesh(handle);
-  if (data === null || data.mdl === null || data.skel !== null) return null;
-  const pose1 = t.pose1[row];
-  const pose2 = t.pose2[row];
-  const template = glDrawAliasFrame(handle, pose2);
-  if (template === null) return null;
-  const template1 = pose1 === pose2 ? template : glDrawAliasFrame(handle, pose1);
-  if (template1 === null) return null;
+function setInstanceAttributes(batch: Batch): void {
+  const geometry = batch.mesh.geometry;
+  for (const [name, size, offset] of INSTANCE_ATTRIBUTES) {
+    geometry.setAttribute(
+      name,
+      new THREE.InterleavedBufferAttribute(batch.buffer, size, offset),
+    );
+  }
+}
 
-  const material = rGetAliasBatchMaterial(data, t, row);
-  let byPose = batches.get(material);
-  if (byPose === undefined) {
-    byPose = new Map();
-    batches.set(material, byPose);
+function newBatch(material: AliasMaterial): Batch {
+  const geometry = new THREE.BufferGeometry();
+  geometry.boundingSphere = new THREE.Sphere();
+  const mesh = new THREE.Mesh(geometry, material) as AliasBatchMesh;
+  mesh.count = 0;
+  mesh.visible = false;
+  mesh.matrixAutoUpdate = false;
+  const { array, buffer } = newBuffer(INITIAL_CAPACITY);
+  const batch: Batch = { mesh, array, buffer };
+  setInstanceAttributes(batch);
+  if (group === null) {
+    group = new THREE.Group();
+    group.name = "quake_alias_batches";
   }
-  const key = pose1 * 0x10000 + pose2;
-  let batch = byPose.get(key);
-  if (batch === undefined) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", template.posAttr);
-    geometry.setAttribute("pose1", template1.posAttr);
-    geometry.setAttribute("normal", template.normalAttr);
-    geometry.setAttribute("normal1", template1.normalAttr);
-    geometry.setAttribute("uv", template.uvAttr);
-    geometry.setIndex(template.indexAttr);
-    geometry.boundingSphere = new THREE.Sphere();
-    const mesh = new THREE.Mesh(geometry, material) as AliasBatch["mesh"];
-    mesh.count = 0;
-    mesh.visible = false;
-    mesh.matrixAutoUpdate = false;
-    const { array, buffer } = newBuffer(INITIAL_CAPACITY);
-    batch = { mesh, data, array, buffer, pending: 0, count: 0, bounded: true };
-    setInstanceAttributes(batch);
-    if (group === null) {
-      group = new THREE.Group();
-      group.name = "quake_alias_batches";
-    }
-    group.add(mesh);
-    byPose.set(key, batch);
-  }
-  if (batch.pending === 0) touched.push(batch);
-  batch.pending++;
+  group.add(mesh);
   return batch;
 }
 
-/**
- * Starts a pass's batches: hides the last pass's, which a pass that draws
- * them again shows (aliasBatchEnd), and puts the group in `scene`.
- */
-export function aliasBatchBegin(scene: THREE.Scene | null): void {
-  for (let i = 0; i < shown.length; i++) shown[i].mesh.visible = false;
-  shown.length = 0;
-  if (group !== null && scene !== null && group.parent !== scene) {
-    scene.add(group);
-  }
+// Room in `batch` for `count` instances (a new buffer, rarely)
+function reserve(batch: Batch, count: number): void {
+  if (count * ALIAS_INSTANCE_STRIDE <= batch.array.length) return;
+  let capacity = batch.array.length / ALIAS_INSTANCE_STRIDE;
+  while (capacity < count) capacity *= 2;
+  const next = newBuffer(capacity);
+  batch.array = next.array;
+  batch.buffer = next.buffer;
+  setInstanceAttributes(batch);
 }
 
-/** Writes row `row` as the next instance of `batch` (aliasBatchCount's). */
-export function aliasBatchWrite(
-  batch: AliasBatch,
+// Writes row `row` as instance `i` of `batch`, and grows the batch's sphere
+// by its entity's (the model's, for every pose)
+function writeInstance(
+  batch: Batch,
+  data: AliasMeshData,
+  i: number,
   t: InstanceTable,
   row: number,
 ): void {
-  const i = batch.count;
-  if ((i + 1) * ALIAS_INSTANCE_STRIDE > batch.array.length) {
-    let capacity = batch.array.length / ALIAS_INSTANCE_STRIDE;
-    while (capacity < batch.pending) capacity *= 2;
-    const next = newBuffer(capacity);
-    next.array.set(batch.array.subarray(0, i * ALIAS_INSTANCE_STRIDE));
-    batch.array = next.array;
-    batch.buffer = next.buffer;
-    setInstanceAttributes(batch);
-  }
-
-  rAliasRowTransform(t, row, batch.data, _position, _quaternion, _scale);
+  rAliasRowTransform(t, row, data, _position, _quaternion, _scale);
   _matrix.compose(_position, _quaternion, _scale);
   const m = _matrix.elements;
   const a = batch.array;
@@ -251,11 +240,7 @@ export function aliasBatchWrite(
   a[o + ALIAS_INSTANCE_LERP + 3] = t.shadeVector[o3 + 2];
   a[o + ALIAS_INSTANCE_LABEL] = t.label[row];
 
-  // the batch's sphere holds each entity's (the model's, for every pose)
-  const data = batch.data;
-  if (data.cullRadius < 0) {
-    batch.bounded = false;
-  } else {
+  if (data.cullRadius >= 0) {
     const c = data.cullCenter;
     _sphere.center.set(c[0], c[1], c[2]).applyMatrix4(_matrix);
     _sphere.radius = data.cullRadius * _matrix.getMaxScaleOnAxis();
@@ -263,47 +248,117 @@ export function aliasBatchWrite(
     if (i === 0) bounds.copy(_sphere);
     else bounds.union(_sphere);
   }
-  batch.count = i + 1;
+}
+
+// Draws rows order[start, end), of one key, as one batch; false when the
+// model has no such poses (they are drawn on their own, which draws nothing)
+function drawRun(t: InstanceTable, start: number, end: number): boolean {
+  const first = order[start];
+  const handle = t.mesh[first];
+  const data = rMesh(handle)!;
+  const pose1 = t.pose1[first];
+  const pose2 = t.pose2[first];
+  const template = glDrawAliasFrame(handle, pose2);
+  if (template === null) return false;
+  const template1 = pose1 === pose2 ? template : glDrawAliasFrame(handle, pose1);
+  if (template1 === null) return false;
+
+  const material = rGetAliasBatchMaterial(data, t, first);
+  let pool = pools.get(material);
+  if (pool === undefined) {
+    pool = { batches: [], used: 0 };
+    pools.set(material, pool);
+  }
+  if (pool.used === 0) touched.push(pool);
+  if (pool.used === pool.batches.length) pool.batches.push(newBatch(material));
+  const batch = pool.batches[pool.used++];
+
+  const geometry = batch.mesh.geometry;
+  geometry.setAttribute("position", template.posAttr);
+  geometry.setAttribute("pose1", template1.posAttr);
+  geometry.setAttribute("normal", template.normalAttr);
+  geometry.setAttribute("normal1", template1.normalAttr);
+  geometry.setAttribute("uv", template.uvAttr);
+  if (geometry.index !== template.indexAttr) geometry.setIndex(template.indexAttr);
+
+  const count = end - start;
+  reserve(batch, count);
+  for (let i = 0; i < count; i++) writeInstance(batch, data, i, t, order[start + i]);
+
+  const mesh = batch.mesh;
+  mesh.count = count;
+  mesh.frustumCulled = data.cullRadius >= 0;
+  mesh.visible = true;
+  const buffer = batch.buffer;
+  buffer.clearUpdateRanges();
+  buffer.addUpdateRange(0, count * ALIAS_INSTANCE_STRIDE);
+  buffer.needsUpdate = true;
+  return true;
 }
 
 /**
- * Ends a pass's batches: those written show their instances, and every
- * batch counted starts the next pass empty.
+ * Draws a pass's batches of the instance table's alias rows, and marks the
+ * rows they draw in `batched` (1; 0 for a row drawn on its own). Hides the
+ * last pass's batches that this one doesn't draw, and puts the group in
+ * `scene`.
  */
-export function aliasBatchEnd(): void {
+export function aliasBatchDraw(
+  t: InstanceTable,
+  batched: Uint8Array,
+  scene: THREE.Scene | null,
+): void {
   for (let i = 0; i < touched.length; i++) {
-    const batch = touched[i];
-    const mesh = batch.mesh;
-    if (batch.count > 0) {
-      mesh.count = batch.count;
-      mesh.frustumCulled = batch.bounded;
-      const buffer = batch.buffer;
-      buffer.clearUpdateRanges();
-      buffer.addUpdateRange(0, batch.count * ALIAS_INSTANCE_STRIDE);
-      buffer.needsUpdate = true;
-      mesh.visible = true;
-      shown.push(batch);
-    }
-    batch.pending = 0;
-    batch.count = 0;
-    batch.bounded = true;
+    const pool = touched[i];
+    for (let b = 0; b < pool.used; b++) pool.batches[b].mesh.visible = false;
+    pool.used = 0;
   }
   touched.length = 0;
+
+  grow(t.count);
+  let n = 0;
+  for (let row = 0; row < t.count; row++) {
+    batched[row] = 0;
+    if (!batchable(t, row)) continue;
+    keyMesh[row] = t.mesh[row];
+    keySkin[row] = skinHandle(t, row);
+    keyPose1[row] = t.pose1[row];
+    keyPose2[row] = t.pose2[row];
+    order[n++] = row;
+  }
+  if (n < 2) return;
+  order.subarray(0, n).sort(compareRows);
+
+  for (let start = 0; start < n;) {
+    let end = start + 1;
+    while (end < n && sameKey(order[start], order[end])) end++;
+    if (end - start > 1 && drawRun(t, start, end)) {
+      for (let i = start; i < end; i++) batched[order[i]] = 1;
+    }
+    start = end;
+  }
+
+  if (group !== null && scene !== null && group.parent !== scene) {
+    scene.add(group);
+  }
 }
 
 /**
- * Forgets every batch (a new map: rDisposeEntityMeshes). Their geometries are
- * the models' pose templates' attributes and their own instances; the
- * materials are the models' (rMeshDispose).
+ * Forgets every batch (a new map: rDisposeEntityMeshes). Their pose
+ * attributes are the models' templates and their materials the models'
+ * (rMeshDispose), so only their instance buffers are freed here.
  */
 export function aliasBatchesClear(): void {
-  for (const byPose of batches.values()) {
-    for (const batch of byPose.values()) {
+  for (const pool of pools.values()) {
+    for (const batch of pool.batches) {
+      const geometry = batch.mesh.geometry;
+      for (const name of ["position", "pose1", "normal", "normal1", "uv"]) {
+        geometry.deleteAttribute(name);
+      }
+      geometry.setIndex(null);
+      geometry.dispose();
       batch.mesh.removeFromParent();
-      batch.mesh.geometry.dispose();
     }
   }
-  batches.clear();
+  pools.clear();
   touched.length = 0;
-  shown.length = 0;
 }
