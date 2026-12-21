@@ -73,6 +73,7 @@ import {
 } from "./net/parse/message.ts";
 import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
+import { colorValue } from "../console/player_args.ts";
 import {
   cl_bottomcolor,
   cl_topcolor,
@@ -686,12 +687,14 @@ export function clSignonReply(): void {
       msgWriteString(cls.message, 'name "' + cl_name.string + '"\n');
 
       msgWriteByte(cls.message, clc_stringcmd);
-      // Quakespasm-Spiked: (int) of topcolor and bottomcolor
+      // Quakespasm-Spiked sends (int) of topcolor's and bottomcolor's values.
+      // Deviation: they are read in decimal, as `color`, the menu and the
+      // server read them, where QSS's atof reads `0x5` as 5 here only.
       clClearPlayerColors();
       msgWriteString(
         cls.message,
-        "color " + (cl_topcolor.value | 0) + " " + (cl_bottomcolor.value | 0) +
-          "\n",
+        "color " + colorValue(cl_topcolor.string) + " " +
+          colorValue(cl_bottomcolor.string) + "\n",
       );
 
       // Not in C: QW sends rate in the userinfo. Only an Icaro server has the

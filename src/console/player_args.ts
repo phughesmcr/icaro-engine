@@ -66,7 +66,8 @@ export function colorValue(text: string): number {
 
 /**
  * A `topcolor` or `bottomcolor` value as one of the 16 colour rows; "" is 0.
- * Deviation: decimal only. QSS's `0xRRGGBB` colours aren't ported.
+ * Deviation: decimal only, as is the signon's `color` (clSignonReply). QSS's
+ * `0xRRGGBB` colours aren't ported.
  * @see Quakespasm-Spiked Quake/cl_main.c CL_PLColours_Parse
  */
 export function colorCvarValue(text: string): number {

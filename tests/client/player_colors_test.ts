@@ -89,6 +89,15 @@ Deno.test("player colours: topcolor and bottomcolor reach the server", async () 
     run("bottomcolor 3");
     assertEqual(await serverColors(0xd3), 0xd3, "a cvar set alone");
 
+    // both cvars set in one frame go as one color
+    run("topcolor 5");
+    run("bottomcolor 6");
+    clSendPlayerColors();
+    const both = pendingCommands();
+    assertEqual(both.length, 1, JSON.stringify(both));
+    assert(both[0].endsWith('color "5" "6"\n'), JSON.stringify(both));
+    assertEqual(await serverColors(0x56), 0x56, "topcolor and bottomcolor");
+
     // a vanilla config's _cl_color
     run("_cl_color 146");
     assertEqual(cvarVariableString("topcolor"), "9", "_cl_color top");
