@@ -502,7 +502,7 @@ function tool<A>(
         };
       } catch (err) {
         const text = "error: " +
-          (err instanceof Error ? err.message : String(err));
+          mcp_text(err instanceof Error ? err.message : String(err));
         return { content: [{ type: "text" as const, text }], isError: true };
       }
     });
@@ -654,7 +654,8 @@ export function agent_mcp_server(): McpServer {
       description:
         `Runs Quake console text (e.g. "god", "give s 50", "map ${names.next}") and returns what it printed. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
       inputSchema: CMD_ARGS,
-      annotations: LOCAL,
+      // quit and map end the game
+      annotations: { ...LOCAL, destructiveHint: true },
     },
     tool(async (e, args: z.infer<typeof CMD_ARGS>) => {
       const out = await e.agent.agentCommand(args.text);
