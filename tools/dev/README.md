@@ -481,9 +481,6 @@ its pipe from the server closes, and a browser child's Vite when its pipe from
 the child does. A killed server leaves the sessions' temporary folders. `deno task agent-mcp` and `agent-mcp-bench`, the
 profiles for playing, have none of these tools.
 
-`deno task dev-mcp` (`tools/dev/dev_mcp.ts`) serves the older tools, `map`,
-`dev`, `mark`, `shot` and `stats` among them, until it is removed.
-
 ### In a worktree
 
 Claude Code starts one `icaro` server for each of its sessions, in the

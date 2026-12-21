@@ -7,8 +7,8 @@ this file, after moving what is still open to [agent](../wiki/agent.md).
 
 ## Goals
 
-- **One MCP server, `agent-mcp`.** `dev-mcp` (`tools/dev/dev_mcp.ts`, `icaro-dev`
-  in `.mcp.json`) goes, and its tools move into `agent-mcp`.
+- **One MCP server, `agent-mcp`**, whose `dev` profile has the tools for
+  building the engine.
 - **Any MCP client.** A feature that only some clients support always has a
   plain-tool fallback. Everything the model needs is in a result's text.
 - **A few well-made tools plus `exec`** (code mode), held to the
@@ -20,7 +20,7 @@ this file, after moving what is still open to [agent](../wiki/agent.md).
 
 - **One child process per session, in every profile.** `sv`, `cl` and `qcvm`
   are module globals and `headlessInit` runs once, so two games can't share a
-  process. `dev-mcp` already works this way.
+  process.
 - **The MCP process runs no engine code and no model-written code.** It holds
   the sessions, their queues and the tool list.
 - **Each child runs the session's game.** It holds the seeded start, the state

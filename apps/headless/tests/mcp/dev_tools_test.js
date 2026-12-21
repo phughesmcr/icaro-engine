@@ -3,8 +3,9 @@
 // dev children on Icaro's base. Its tool list and annotations; that dev_read
 // and dev_write call only what the table lists, through the tool and through
 // a raw child request; that a write needs a local server; a written result's
-// footer; open's checkout and dev_root's check; and that the table matches
-// the dev modules' exports.
+// footer; screenshot's file name, log, and step's json format; open's
+// checkout and dev_root's check; that the table matches the dev modules'
+// exports; and that deno task agent-mcp-dev ends its sessions on stdio's end.
 
 import { assert, assertJson } from "../../../../tests/support/assert.ts";
 import { mcp_client } from "../../../../tests/support/agent_mcp_client.ts";
@@ -159,6 +160,12 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
       ),
       "screenshot headless",
     );
+    for (const file of ["/tmp/a.png", "../a.png", "out/a.png", "a.txt"]) {
+      assert(
+        /file/.test(await err("screenshot", { file })),
+        "screenshot outside tools/dev/out/: " + file,
+      );
+    }
 
     const started = await c.call("start", { session: id, seed: 1 });
     assert(/\ntic=\d+ hash=[0-9a-f]+$/.test(started), "start: " + started);
@@ -191,6 +198,38 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
       (await c.call("log", { session: id, since: 0 })).split("\ntic=")[0],
     );
     assert(log.next === log.entries.length && log.next > 0, "log's cursor");
+    await c.call("cmd", { session: id, text: "echo over mcp" });
+    const since = JSON.parse(
+      (await c.call("log", { session: id, since: log.next })).split(
+        "\ntic=",
+      )[0],
+    );
+    assert(
+      since.entries.some((e) => e.text === "over mcp"),
+      "the log since the cursor: " + JSON.stringify(since.entries),
+    );
+
+    // step's json format: the observation's fields, within ents and map
+    const json_step = async (args) =>
+      JSON.parse(
+        (await c.call("step", { session: id, format: "json", ...args }))
+          .split("\ntic=")[0],
+      );
+    const obs = await json_step({ face: 0, ents: 3, map: 5 });
+    assert(obs.entities.length <= 3, "a json step lists at most ents");
+    for (const e of obs.entities) {
+      assert(Number.isInteger(e.id) && typeof e.x === "number", "an entity");
+    }
+    assertJson(obs.map.size, 5, "a json step's map");
+    const turned = await json_step({ yaw: 90 });
+    assert(
+      Math.abs(turned.player.yaw - 90) < 1,
+      "yaw turns: " + turned.player.yaw,
+    );
+    assert(
+      / pos=/.test(await c.call("step", { session: id })),
+      "a step is text by default",
+    );
   } finally {
     await c.close();
   }
@@ -444,4 +483,61 @@ Deno.test("dev profile: the table lists every function of the dev modules", asyn
     { module: "view", fn: "thaw", args: [] },
     "a listed write",
   );
+});
+
+Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its sessions", async () => {
+  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+    .tasks["agent-mcp-dev"].command.split(" ");
+  // the sessions' folders go here, so that one left behind shows
+  const tmp = await Deno.makeTempDir({ prefix: "icaro-agent-mcp-dev-test-" });
+  try {
+    const child = new Deno.Command(Deno.execPath(), {
+      args: task.slice(1),
+      cwd: ROOT,
+      env: { TMPDIR: tmp, TMP: tmp, TEMP: tmp },
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    const messages = [
+      {
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "icaro-test", version: "1" },
+        },
+      },
+      { method: "notifications/initialized" },
+      {
+        id: 2,
+        method: "tools/call",
+        params: { name: "open", arguments: { base: "icaro" } },
+      },
+    ];
+    const writer = child.stdin.getWriter();
+    await writer.write(new TextEncoder().encode(
+      messages.map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n")
+        .join(""),
+    ));
+    await writer.close(); // with the session still open
+
+    const output = await child.output();
+    const decoder = new TextDecoder();
+    assert(output.success, decoder.decode(output.stderr));
+    const replies = decoder.decode(output.stdout).trim().split("\n")
+      .map((line) => JSON.parse(line)); // stdout is the protocol's alone
+    const opened = replies.find((r) => r.id === 2).result.content[0].text;
+    assert(/^session s1: /.test(opened), "the session opened: " + opened);
+    const left = [];
+    for await (const entry of Deno.readDir(tmp)) left.push(entry.name);
+    assertJson(
+      left.filter((name) => name.startsWith("icaro-dev-")),
+      [],
+      "session folders left behind",
+    );
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
 });

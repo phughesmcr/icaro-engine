@@ -276,8 +276,7 @@ in this repository or the client. `apps/room-server/game_server.ts` imports no n
 package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
-  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts`
-  and `tools/dev/dev_mcp.ts`.
+  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts`.
   Licence:
   [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.5.0)
   per the packages' metadata; the repository's
