@@ -41,6 +41,7 @@ import {
 } from "./client.ts";
 
 import { hostBeginF, hostPreSpawnF, hostSpawnF } from "./signon.ts";
+import { svServerinfoF } from "../serverinfo.ts";
 
 /** @see WinQuake/host_cmd.c Host_InitCommands */
 export function svInitCommands(): void {
@@ -88,6 +89,7 @@ export function svInitClientCommands(game: GameModule): void {
     CLIENT_OK | SERVER_OK,
   );
   cmdAddCommand("rate", fromClient(svRateF), CLIENT_OK);
+  cmdAddCommand("serverinfo", svServerinfoF, CLIENT_OK); // Quakespasm-Spiked
   cmdAddCommand("kill", fromClient(svKillF), CLIENT_OK);
   cmdAddCommand("god", fromClient(svGodF), CLIENT_OK);
   cmdAddCommand("notarget", fromClient(svNotargetF), CLIENT_OK);

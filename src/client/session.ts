@@ -215,6 +215,12 @@ export class ClientState {
   declare statss: string[];
   /** the server's ping sample in ms, which arrives as stat STAT_PING */
   declare serverPing: number;
+  /**
+   * The server's serverinfo, `\key\value` pairs, as its `//fullserverinfo`
+   * and `//svi` lines gave it (stufftext.ts)
+   * @see Quakespasm-Spiked Quake/client.h client_state_t serverinfo
+   */
+  declare serverinfo: string;
   declare items: number;
   /** @see WinQuake/client.h client_state_t.item_gettime */
   declare itemGettime: Float32Array;
@@ -380,6 +386,7 @@ export class ClientState {
 
     // frag scoreboard
     this.scores = []; // [cl.maxclients] once svc_serverinfo allocates it
+    this.serverinfo = "";
   }
 }
 

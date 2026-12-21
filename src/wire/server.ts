@@ -48,6 +48,7 @@ import { serverCmdInstall } from "../server/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { svDropClient } from "../server/client_drop.ts";
+import { svServerinfoF } from "../server/serverinfo.ts";
 import { svMainInstall } from "../server/server_init.ts";
 import { svHoldsPlace } from "../server/signon.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
@@ -133,6 +134,7 @@ export function wireServerCalls(): void {
     rate: svRateF,
     color: svColorF,
     ping: svPingF,
+    serverinfo: svServerinfoF,
     kick: svKickF,
     kill: svKillF,
     god: svGodF,

@@ -57,6 +57,8 @@ export interface ClientStatic {
 export interface ClientState {
   readonly worldmodel: Model | null;
   readonly levelname: string;
+  /** Quakespasm-Spiked's copy of the server's serverinfo (hostServerinfoF) */
+  readonly serverinfo: string;
   readonly stats: Int32Array;
   intermission: number;
   /** a qboolean: svc_setpause stores the byte it reads (parse/svc.ts) */

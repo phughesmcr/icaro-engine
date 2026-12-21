@@ -1,7 +1,10 @@
-// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_parse.c
-// svc_stufftext: whole lines to the command buffer, and Ironwail's stat lines.
+// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_main.c
+// svc_stufftext: whole lines to the command buffer, and Ironwail's stat lines
+// and Quakespasm-Spiked's serverinfo lines.
 
 import { MAX_CL_STATS } from "../../../sim/limits.ts";
+import { MAX_SERVERINFO_STRING } from "../../../sim/serverinfo.ts";
+import { infoSetKey } from "../../../console/info_string.ts";
 import {
   cbufAddServerText,
   cbufAddText,
@@ -23,8 +26,9 @@ import { netIsLocalClientSocket } from "../../../net/transports.ts";
 // text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
-// The exceptions are Ironwail's "//st", "//sts" and "//v_water"
-// (clTakeServerLines), which only set client state and never reach the command
+// The exceptions are Ironwail's "//st", "//sts" and "//v_water" and
+// Quakespasm-Spiked's "//fullserverinfo" and "//svi" (clTakeServerLines),
+// which only set client state and never reach the command
 // buffer, from any server. Other "//" lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
@@ -217,6 +221,28 @@ function clSetWaterLine(text: string): void {
 }
 
 /**
+ * Quakespasm-Spiked's "//fullserverinfo" (the whole serverinfo, which
+ * replaces the client's copy) and "//svi" (one key and its value).
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_ServerExtension_FullServerinfo_f
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_ServerExtension_ServerinfoUpdate_f
+ */
+function clSetServerinfoLine(text: string, update: boolean): void {
+  const first = clReadStatToken(text) ? clStatToken : ""; // Cmd_Argv(1)
+  if (update === false) {
+    // Q_strncpy into the 8192-byte cl.serverinfo
+    cl.serverinfo = first.substring(0, MAX_SERVERINFO_STRING - 1);
+    return;
+  }
+  const value = clReadStatToken(text) ? clStatToken : "";
+  cl.serverinfo = infoSetKey(
+    cl.serverinfo,
+    MAX_SERVERINFO_STRING,
+    first,
+    value,
+  );
+}
+
+/**
  * Applies the "//st", "//sts" and "//v_water" lines of whole lines of stuffed
  * text and returns the rest, in order. Ironwail runs them as server commands
  * (Cmd_ExecuteString with src_server), so a ";" doesn't end one.
@@ -242,6 +268,12 @@ function clTakeServerLines(text: string): string {
         if (name === "v_water") {
           clSetWaterLine(text);
           pos = end + 1;
+          continue;
+        }
+        if (name === "fullserverinfo" || name === "svi") {
+          clSetServerinfoLine(text, name === "svi");
+          end = text.indexOf("\n", clStatPos);
+          pos = end === -1 ? text.length : end + 1;
           continue;
         }
       }

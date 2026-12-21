@@ -15,6 +15,7 @@ import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
+  cvarSetCallback,
 } from "../../../src/console/cvar.ts";
 import {
   pfLeafIndexForPoint,
@@ -43,6 +44,10 @@ import {
 import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
+import {
+  svServerinfoInit,
+  svUpdateServerinfo,
+} from "../../../src/server/serverinfo.ts";
 import { teamplay } from "../../../src/sim/rules_cvars.ts";
 import {
   FL_FLY,
@@ -1262,16 +1267,23 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
   for (const cvar of [rules.deathmatch, sv_aim]) {
     if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
   }
-  assertEqual(infokey(0, "sv_aim"), null, "a cvar that isn't serverinfo");
   const old = rules.deathmatch.string;
+  const oldInfo = svs.serverinfo;
   try {
+    svServerinfoInit(); // svHostInit's: the cvars' values, and their changes
+    assertEqual(infokey(0, "sv_aim"), null, "a cvar that isn't serverinfo");
     cvarSet("deathmatch", "2");
     assertEqual(infokey(0, "deathmatch"), "2", "serverinfo cvar");
     assertEqual(infokey(0, "deathmatch", true), 2, "infokeyf of a cvar");
     cvarSet("deathmatch", "");
     assertEqual(infokey(0, "deathmatch"), null, "an empty value is no key");
+    svUpdateServerinfo("dq", "1"); // serverinfo dq 1
+    assertEqual(infokey(0, "dq"), "1", "a key serverinfo set");
+    assertEqual(infokey(0, "dq", true), 1, "infokeyf of a key");
   } finally {
     cvarSet("deathmatch", old);
+    cvarSetCallback(rules.deathmatch, null);
+    svs.serverinfo = oldInfo;
   }
 });
 

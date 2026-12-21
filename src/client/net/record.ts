@@ -571,8 +571,15 @@ const STUFF_ALLOWED = new Set([
   "-strafe",
   "-attack",
 ]);
-// the comments Icaro's reader takes lines from (stufftext.ts)
-const STUFF_COMMENTS = new Set(["//st", "//sts", "//v_water"]);
+// the comments Icaro's reader takes lines from (stufftext.ts); 999's
+// Cmd_TokenizeString skips a line from "//", so they run nothing there
+const STUFF_COMMENTS = new Set([
+  "//st",
+  "//sts",
+  "//v_water",
+  "//fullserverinfo",
+  "//svi",
+]);
 
 /**
  * Whether a line of stuffed text only runs allowed commands. The engines'
