@@ -56,8 +56,9 @@ server; without one, `cmd` adds `needs a local server`.
 Asking `rate` has two costs. Its `Current rate is N` reply shows in the player's
 console (`cmd` keeps it out of what it returns, and out of the events). A mod's
 `SV_ParseClientCommand` can swallow `rate`, and then each forwarded command
-waits the full 15 seconds and says it got no answer. A mod that swallows it
-only sometimes leaves later commands saying so too, until the next level.
+waits the full 15 seconds and says it got no answer. If a mod swallows
+only one, every later forwarded command waits and says the same until the next
+level or connection.
 
 ## Features
 
@@ -97,6 +98,8 @@ only sometimes leaves later commands saying so too, until the next level.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
+- `cmd`'s wait in a WebRTC room has only been tried over WebSocket, with the
+  reliable messages held back. (unchecked)
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).

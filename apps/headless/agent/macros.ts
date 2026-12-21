@@ -1485,11 +1485,12 @@ async function agentCommandNow(input: unknown) {
   const text = String(input);
   if (agentStore.mode === "lockstep") agentCheckRemote();
   localServerOnlyRan.clear();
+  const unsent = cls.message.cursize; // what was queued before this command
   cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
   cbufExecute();
-  agentNoteOwnRate();
+  agentNoteOwnRate(unsent);
   const worker = localServerLink();
   // lockstep: asked ahead of the tic, which then brings the answer
   const ran = agentStore.mode === "lockstep" ? worker?.ran() : undefined;
@@ -1552,13 +1553,13 @@ const _latin1 = new TextDecoder("latin1");
 
 // The command's own `rate` (cmd rate) is answered ahead of cmd's question,
 // maybe before cmd gets to ask that: note it as soon as it is queued
-function agentNoteOwnRate() {
+function agentNoteOwnRate(from: number) {
   // the questions of an earlier connection get no answer
   if (cls.netcon !== rateConnection) agentRateAsked.length = 0;
   rateConnection = cls.netcon;
   if (localServer().active || agentReady() === false) return;
   const queued = _latin1.decode(
-    cls.message.data.subarray(0, cls.message.cursize),
+    cls.message.data.subarray(from, cls.message.cursize),
   );
   const own = queued.match(AGENT_ASKS_RATE)?.length ?? 0;
   for (let i = 0; i < own; i++) agentRateAsked.push(false);
