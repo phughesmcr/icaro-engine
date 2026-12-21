@@ -9,15 +9,15 @@ import { Cvar } from "../console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { angleVectors } from "../sim/mathlib.ts";
 import type { Entity } from "../sim/entity_types.ts";
+import { type Model } from "../sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWBACKGROUND,
   SURF_DRAWSKY,
   SURF_DRAWSPRITE,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   type SurfaceTable,
-} from "../sim/model/types.ts";
+} from "../sim/model/types_brush.ts";
 
 /** How dark a stain gets, 0 (none at all) to 1. @see FTEQW engine/client/renderer.c r_stains */
 export const r_stains = new Cvar("r_stains", "0", true);

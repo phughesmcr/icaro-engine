@@ -24,7 +24,7 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_brush.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
 import { glSubdivideSurface } from "../../../src/render/frontend/warp.ts";
 import {

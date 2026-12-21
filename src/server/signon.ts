@@ -8,7 +8,7 @@ import {
 } from "./client_drop.ts";
 import { svTeleportReset } from "./teleport.ts";
 import { netSecretsEqual, type SizeBufLike } from "../net/framing.ts";
-import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
+import { createMovevars, type Movevars } from "../sim/pmove/pmove_state.ts";
 import { svPlayerGravity } from "./pmove_driver.ts";
 import { conDPrintf } from "../console/print.ts";
 import {

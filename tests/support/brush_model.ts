@@ -6,13 +6,13 @@ import { CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
 import {
   DLIGHT_WORDS,
   LeafTable,
-  Model,
   NodeTable,
   SURF_DRAWTURB,
   SurfaceTable,
   TexinfoTable,
   type Texture,
-} from "../../src/sim/model/types.ts";
+} from "../../src/sim/model/types_brush.ts";
+import { Model } from "../../src/sim/model/types.ts";
 import { makePlanes, type PlaneFixture } from "./hull.ts";
 
 type Numbers = ArrayLike<number>;

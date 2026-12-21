@@ -11,7 +11,8 @@ import {
 } from "../../../src/render/frontend/model_upload.ts";
 import { d8to24table } from "../../../src/platform/vid_state.ts";
 import { BSPVERSION_QUAKE64 } from "../../../src/sim/model/bspfile.ts";
-import { Model, Texture } from "../../../src/sim/model/types.ts";
+import { Model } from "../../../src/sim/model/types.ts";
+import { Texture } from "../../../src/sim/model/types_brush.ts";
 import { modelState } from "../../../src/sim/model/model_state.ts";
 import type {
   PalettedDesc,

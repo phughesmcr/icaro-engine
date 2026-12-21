@@ -3,7 +3,8 @@
 // Imports no renderer or game module, so core and dedicated servers can
 // import it.
 
-import type { AliasHdr, Model } from "./model/types.ts";
+import type { AliasHdr } from "./model/types_alias.ts";
+import type { Model } from "./model/types.ts";
 import { ENTSCALE_DEFAULT, LERP_RESETANIM, LERP_RESETMOVE } from "./limits.ts";
 
 // The vectors of EntityState and Entity are views of one ArrayBuffer per

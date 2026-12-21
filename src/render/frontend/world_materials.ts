@@ -19,7 +19,7 @@ import {
   SURF_DRAWTURB,
   SURF_DRAWWATER,
   type Texture,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
 import { rLitWaterActive } from "./lightmap.ts";
 import { r_waterstyle } from "./refdef.ts";
 import { liquidAlpha, liquidAlphaUpdate, liquidWorld } from "./liquid_alpha.ts";

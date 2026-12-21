@@ -81,7 +81,7 @@ Deno.test("textureModeChanged has the coloured skins rebuilt", async () => {
     "../../../src/render/model_upload.ts"
   );
   const { rTexture } = await import("../../../src/render/texture_handles.ts");
-  const { AliasHdr } = await import("../../../src/sim/model/types.ts");
+  const { AliasHdr } = await import("../../../src/sim/model/types_alias.ts");
   const hdr = new AliasHdr();
   hdr.numskins = 1;
   hdr.skinwidth = 1;
@@ -390,9 +390,8 @@ Deno.test("a colour change rebuilds the player's own skin at once, through the s
   const { playerSkinsBind } = await import(
     "../../../src/render/frontend/player_skin.ts"
   );
-  const { AliasHdr, mod_alias } = await import(
-    "../../../src/sim/model/types.ts"
-  );
+  const { AliasHdr } = await import("../../../src/sim/model/types_alias.ts");
+  const { mod_alias } = await import("../../../src/sim/model/types.ts");
   const { scene } = recorder();
   const made: number[][] = [];
   const port = createRenderer({

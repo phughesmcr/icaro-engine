@@ -70,10 +70,8 @@ const { cl } = await import("../../src/client/session.ts");
 const gl_materials = await import("../../src/render/materials.ts");
 const gl_world_batch = await import("../../src/render/world_batch.ts");
 const THREE = await import("three");
-const { SURF_DRAWWATER } = await import(
-  "../../src/sim/model/types.ts"
-);
-const mod_types = await import("../../src/sim/model/types.ts");
+const { SURF_DRAWWATER } = await import("../../src/sim/model/types_brush.ts");
+const mod_types = await import("../../src/sim/model/types_brush.ts");
 const { SURF_DRAWTURB } = mod_types;
 const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(

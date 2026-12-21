@@ -9,7 +9,7 @@
 
 import { PITCH, ROLL, YAW } from "./limits.ts";
 import { sysError } from "../platform/sys.ts";
-import type { NodeTable } from "./model/types.ts";
+import type { NodeTable } from "./model/types_brush.ts";
 
 /** Read-only 3-component vector view. */
 export type Vec3Read = ArrayLike<number>;

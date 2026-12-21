@@ -93,7 +93,8 @@ import {
   keypadPlainKey,
 } from "../key_codes.ts";
 import { audioPort } from "../ports/audio_port.ts";
-import { type CvarDesc, vidState } from "../vid_state.ts";
+import { vidState } from "../vid_state.ts";
+import type { CvarDesc } from "../cvar_desc.ts";
 import {
   touch_lefthanded,
   touchAimAssistFrame,

@@ -10,7 +10,8 @@ import {
   pfGetsurfacepoint,
   pfGetsurfacetexture,
 } from "../../../src/server/builtins/surfaces.ts";
-import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
+import { mod_brush } from "../../../src/sim/model/types.ts";
+import { SURF_PLANEBACK } from "../../../src/sim/model/types_brush.ts";
 import { serverState } from "../../support/server_state.ts";
 import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
 import {

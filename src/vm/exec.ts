@@ -16,7 +16,6 @@ import {
   PRVectorRangeError,
   type Qcvm,
   qcvm,
-  svServer,
 } from "./progs.ts";
 import { PRBadEdictError, prEdictTable, prProgToEdict } from "./edict_mem.ts";
 import { prGetString, prStrcmpOfs, prStringIsEmpty } from "./progs_strings.ts";
@@ -299,6 +298,21 @@ function prLeaveFunction(): number {
 }
 
 /**
+ * Cold path, for prRun's catch and prExecuteProgram's direct builtin call:
+ * turn an error a builtin or opcode threw for a bad edict, pointer, vector
+ * offset or locals stack into a PR_RunError. Any other error returns, for the
+ * caller to rethrow.
+ */
+function prRunErrorFromThrow(e: unknown): void {
+  if (
+    e instanceof PRBadEdictError || e instanceof PRPointerError ||
+    e instanceof PRVectorRangeError || e instanceof PRStackError
+  ) {
+    prRunError(e.message);
+  }
+}
+
+/**
  * Cold path for prExecuteProgram. If the statement that threw is an edict
  * opcode with an edict number outside sv.edicts, abort it with prRunError.
  * Any other TypeError (from a builtin, say) is left for the caller to rethrow.
@@ -458,7 +472,23 @@ export function prExecuteProgram(fnum: number): void {
     if (i >= vm.prNumbuiltins) {
       prHostError("PR_ExecuteProgram: bad builtin call number");
     }
-    vm.prBuiltins[i]();
+    // The call is outside prRun's try, so it gets the same conversion of a
+    // bad edict, pointer or vector into a PR_RunError (FTEQW's builtins call
+    // PR_RunError themselves; id's, QuakeSpasm's and Ironwail's have no such
+    // entry). The try is here, not in the opcode loop. A TypeError is not
+    // converted: there is no statement to check.
+    try {
+      vm.prBuiltins[i]();
+    } catch (e) {
+      // At the top level there is no statement of its own: don't print the
+      // last one that ran. Inside a builtin's nested call, the calling
+      // statement is the one to print.
+      if (vm.prDepth === 0) {
+        vm.prXstatement = -1;
+      }
+      prRunErrorFromThrow(e);
+      throw e;
+    }
     vm.prAbort = false; // abort or sleep: there is no frame of its to end
     return;
   }
@@ -510,8 +540,7 @@ export function prRun(
   const prBuiltins = vm.prBuiltins;
   const prNumbuiltins = vm.prNumbuiltins;
   const prNumfunctions = prFunctions.length;
-  // prEdictTable (edict_mem.ts), inline: Server for the server's VM
-  const sv = vm.edictTable !== null ? vm.edictTable : svServer();
+  const sv = vm.edictTable;
   const edicts = sv.edicts!; // grows in place (edGrowEdicts)
   let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change
   // prTrace, which only the traceon and traceoff builtins change (and a
@@ -1017,11 +1046,8 @@ export function prRun(
     vm.prXstatement = s;
     if (e instanceof TypeError) {
       prCheckBadEdict();
-    } else if (
-      e instanceof PRBadEdictError || e instanceof PRPointerError ||
-      e instanceof PRVectorRangeError || e instanceof PRStackError
-    ) {
-      prRunError(e.message);
+    } else {
+      prRunErrorFromThrow(e);
     }
     throw e;
   } finally {

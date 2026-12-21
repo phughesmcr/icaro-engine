@@ -24,14 +24,13 @@ import { prExtfuncs } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   BUTTON_JUMP,
-  playerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_WALK,
   PMF_JUMP_HELD,
   PMF_LADDER,
   pmGetOnLadder,
-  pmMoveRunning,
-} from "../sim/pmove/pmove.ts";
+} from "../sim/pmove/pmove_state.ts";
+import { playerMove, pmMoveRunning } from "../sim/pmove/pmove.ts";
 import {
   MOVETYPE_BOUNCE,
   MOVETYPE_FLY,

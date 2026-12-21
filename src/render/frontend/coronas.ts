@@ -9,7 +9,7 @@ import type {
   ViewRecord,
 } from "../../platform/ports/scene_port.ts";
 import type { RenderFrame } from "../../platform/ports/view_port.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import type { DLight } from "../../sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import type { Vec3Read } from "../../sim/mathlib.ts";

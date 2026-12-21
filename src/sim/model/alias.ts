@@ -29,6 +29,10 @@ import {
   MAXALIASTRIS_QS,
   MAXALIASVERTS,
   MAXALIASVERTS_QS,
+  MTriangle,
+  STVert,
+} from "./types_alias.ts";
+import {
   MD5_DONE,
   MD5_PENDING,
   MD5_UNTRIED,
@@ -37,11 +41,9 @@ import {
   MOD_NOLERP,
   MOD_NOSHADOW,
   type Model,
-  MSprite,
-  MTriangle,
-  STVert,
 } from "./types.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import { MSprite } from "./types_sprite.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import {
   glLoadTexture,
   modGetFullbright,

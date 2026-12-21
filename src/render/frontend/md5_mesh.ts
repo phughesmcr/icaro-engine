@@ -31,8 +31,8 @@ import {
   AliasHdr,
   MAliasFrameDesc,
   MAX_SKINS,
-  MF_HOLEY,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_alias.ts";
+import { MF_HOLEY } from "../../sim/model/types.ts";
 import {
   glLoadTexture,
   modLoadExternalSkinHook,

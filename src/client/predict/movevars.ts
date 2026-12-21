@@ -4,7 +4,7 @@
 import { conPrintf } from "../../console/print.ts";
 import { qAtof } from "../../util/tokenize.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { createMovevars } from "../../sim/pmove/pmove.ts";
+import { createMovevars } from "../../sim/pmove/pmove_state.ts";
 
 /** The movevars the server sent (clMovevarsF) */
 export const clientMovevars = createMovevars();

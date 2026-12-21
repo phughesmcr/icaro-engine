@@ -17,11 +17,13 @@ import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   playerMove,
-  pmGetOnLadder,
-  pmGetWaterType,
   pmPlayerMove,
   pmTestPlayerPosition,
 } from "../../../src/sim/pmove/pmove.ts";
+import {
+  pmGetOnLadder,
+  pmGetWaterType,
+} from "../../../src/sim/pmove/pmove_state.ts";
 import {
   momentToWire,
   PF_FLY,
@@ -123,7 +125,8 @@ import {
   turnView,
   viewTurn,
 } from "../../../src/sim/teleport_turn.ts";
-import { mod_sprite, SPR_ORIENTED } from "../../../src/sim/model/types.ts";
+import { mod_sprite } from "../../../src/sim/model/types.ts";
+import { SPR_ORIENTED } from "../../../src/sim/model/types_sprite.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/client_calls.ts");

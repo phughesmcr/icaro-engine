@@ -1,13 +1,13 @@
 // Origin: QuakeSpasm Quake/gl_rmisc.c; Ironwail Quake/gl_rmisc.c
 // Each kind of liquid's opacity, from the cvars and the map's worldspawn keys.
 
+import { type Model } from "../../sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
 import { ComParser } from "../../util/tokenize.ts";
 import {
   r_lavaalpha,

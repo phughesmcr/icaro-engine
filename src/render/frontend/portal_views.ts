@@ -31,15 +31,12 @@ import type {
   RenderWorld,
 } from "../../platform/ports/view_port.ts";
 import { isXRActive, vidState } from "../../platform/vid_state.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import { ENTALPHA_ZERO, entScaleDecode } from "../../sim/limits.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
-import {
-  mod_sprite,
-  type MSprite,
-  SPR_ORIENTED,
-} from "../../sim/model/types.ts";
+import { mod_sprite } from "../../sim/model/types.ts";
+import { type MSprite, SPR_ORIENTED } from "../../sim/model/types_sprite.ts";
 import { angleVectors, scaleFov, vectorCopy } from "../../sim/mathlib.ts";
 import {
   newPortalTransform,

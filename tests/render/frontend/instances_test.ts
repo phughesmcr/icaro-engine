@@ -60,6 +60,8 @@ import {
 import {
   AliasHdr,
   MAliasFrameDesc,
+} from "../../../src/sim/model/types_alias.ts";
+import {
   MF_HOLEY,
   mod_alias,
   mod_brush,
@@ -67,6 +69,8 @@ import {
   MOD_NOSHADOW,
   mod_sprite,
   Model,
+} from "../../../src/sim/model/types.ts";
+import {
   MSprite,
   SPR_FACING_UPRIGHT,
   SPR_ORIENTED,
@@ -74,8 +78,8 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-  SURF_DRAWTURB,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_sprite.ts";
+import { SURF_DRAWTURB } from "../../../src/sim/model/types_brush.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import { brushModelsLoad } from "../../../src/render/frontend/brush_models.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";

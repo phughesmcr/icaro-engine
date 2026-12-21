@@ -8,12 +8,12 @@
  * @module
  */
 
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import { conWarning } from "../../console/print.ts";
 import { ComParser } from "../../util/tokenize.ts";
 import { type BspLoadContext, findBspxLump } from "./bsp_bspx.ts";
 import { MAXLIGHTMAPS } from "./bspfile.ts";
-import { MAX_LIGHTMAP_SAMPLES } from "./types.ts";
+import { MAX_LIGHTMAP_SAMPLES } from "./types_brush.ts";
 
 /**
  * Non-zero loads a map without its BSPX lightmap scale lumps and its

@@ -51,9 +51,9 @@ import { svDropClient } from "../server/client_drop.ts";
 import { svMainInstall } from "../server/server_init.ts";
 import { svHoldsPlace } from "../server/signon.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
-import { svUnlinkEdict } from "../sim/world.ts";
+import { svUnlinkEdict } from "../sim/world_link.ts";
 import { edictInstall } from "../vm/edict.ts";
-import { progsInstall } from "../vm/progs.ts";
+import { progsInstall, svQcvm } from "../vm/progs.ts";
 
 import {
   localServerCommand,
@@ -99,7 +99,8 @@ function serverModule(game: HostGame): GameModule {
  */
 export function wireServerCalls(): void {
   wireHostCalls();
-  progsInstall({ sv, svs, hostError });
+  progsInstall({ hostError });
+  svQcvm.edictTable = sv; // the server VM's edicts are the server's
   localServerInstall({ sv, svs });
   edictInstall({
     svUnlinkEdict,

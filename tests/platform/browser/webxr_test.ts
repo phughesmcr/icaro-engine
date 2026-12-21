@@ -14,7 +14,7 @@ await import("../../../src/render/world_surfaces.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const vidState = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/scene_passes.ts");
-const mod_types = await import("../../../src/sim/model/types.ts");
+const mod_types = await import("../../../src/sim/model/types_brush.ts");
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
 const gl_frustum = await import(
   "../../../src/render/frontend/view_frustum.ts"

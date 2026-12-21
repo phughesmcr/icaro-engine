@@ -21,8 +21,8 @@ import {
   pmGetOnLadder,
   pmGetWaterLevel,
   pmGetWaterType,
-  pmTestPlayerPosition,
-} from "../sim/pmove/pmove.ts";
+} from "../sim/pmove/pmove_state.ts";
+import { pmTestPlayerPosition } from "../sim/pmove/pmove.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../vm/opcodes.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {

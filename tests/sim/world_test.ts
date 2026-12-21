@@ -7,19 +7,20 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
+import { inLadder, svEntityContents } from "../../src/sim/world_contents.ts";
 import {
-  inLadder,
   svClearWorld,
-  svEntityContents,
+  svLinkEdict,
+  svMoveInto,
+  svTestEntityPosition,
+} from "../../src/sim/world.ts";
+import {
   svHullForBox,
   svHullPointContents,
   svInitBoxHull,
-  svLinkEdict,
-  svMoveInto,
   svRecursiveHullCheck,
-  svTestEntityPosition,
-  svUnlinkEdict,
-} from "../../src/sim/world.ts";
+} from "../../src/sim/world_hull.ts";
+import { svUnlinkEdict } from "../../src/sim/world_link.ts";
 import {
   MOVE_MISSILE,
   MOVE_NOMONSTERS,

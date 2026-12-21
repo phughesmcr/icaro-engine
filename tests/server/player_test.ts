@@ -51,9 +51,9 @@ import {
 import {
   createMovevars,
   createPlayerMove,
-  playerMove,
   PM_MOVETYPE_NOCLIP,
-} from "../../src/sim/pmove/pmove.ts";
+} from "../../src/sim/pmove/pmove_state.ts";
+import { playerMove } from "../../src/sim/pmove/pmove.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { sv_altnoclip, sv_maxspeed } from "../../src/sim/server_cvars.ts";
@@ -2091,7 +2091,9 @@ Deno.test("#347 flies a MOVETYPE_FLY edict by PM_FLY, with no gravity, and walks
   const { svPmove, svPmoveFill } = await import(
     "../../src/server/pmove_driver.ts"
   );
-  const { PM_MOVETYPE_WALK } = await import("../../src/sim/pmove/pmove.ts");
+  const { PM_MOVETYPE_WALK } = await import(
+    "../../src/sim/pmove/pmove_state.ts"
+  );
   await onStartMap("pmove-fly", async (client, _queue, m) => {
     const ent = client.edict;
     const state = await overrideState(client);

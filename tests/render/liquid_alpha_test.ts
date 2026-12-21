@@ -10,7 +10,7 @@ await import("../../src/render/world_surfaces.ts");
 const { liquidAlpha, liquidAlphaLoad, liquidAlphaUpdate } = await import(
   "../../src/render/frontend/liquid_alpha.ts"
 );
-const types_mod = await import("../../src/sim/model/types.ts");
+const types_mod = await import("../../src/sim/model/types_brush.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const { modLiquidFlagFromName } = await import(
   "../../src/sim/model/bsp_geometry.ts"

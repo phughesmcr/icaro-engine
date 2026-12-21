@@ -3,7 +3,8 @@
 
 import { sysError } from "../../platform/sys.ts";
 import { gl_subdivide_size } from "./refdef.ts";
-import { GLPoly, surfaceVertex, VERTEXSIZE } from "../../sim/model/types.ts";
+import { GLPoly, VERTEXSIZE } from "../../sim/model/types_brush.ts";
+import { surfaceVertex } from "../../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { FLT_MAX } from "../../sim/mathlib.ts";
 import type { Model } from "../../sim/model/types.ts";

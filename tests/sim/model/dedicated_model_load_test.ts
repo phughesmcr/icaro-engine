@@ -10,7 +10,7 @@ import { handPack } from "../../support/hand_pack.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
-const types_mod = await import("../../../src/sim/model/types.ts");
+const types_mod = await import("../../../src/sim/model/types_alias.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"

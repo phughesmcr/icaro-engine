@@ -11,7 +11,7 @@ import {
   stainMaps,
   wipeStains,
 } from "../../src/fx/stain.ts";
-import { SURF_DRAWTURB } from "../../src/sim/model/types.ts";
+import { SURF_DRAWTURB } from "../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
 /** A 64x64 floor at z=0, 5x5 luxels 16 apart, under one node */

@@ -26,7 +26,8 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/view_port.ts";
-import { DLIGHT_WORDS, type Model } from "../../../src/sim/model/types.ts";
+import { DLIGHT_WORDS } from "../../../src/sim/model/types_brush.ts";
+import { type Model } from "../../../src/sim/model/types.ts";
 import {
   makeBrushModel,
   type SurfaceFixture,

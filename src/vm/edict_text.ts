@@ -34,6 +34,7 @@ import {
   Edict,
   prEdictNum,
   prEdicts,
+  prEdictTable,
   prEdictToProg,
   typeSize,
 } from "./edict_mem.ts";
@@ -43,7 +44,7 @@ import {
   prHostError,
   qcvm,
   serverSkill,
-  svServer,
+  svQcvm,
 } from "./progs.ts";
 import { prAppendString, prGetString } from "./progs_strings.ts";
 import { prExecuteProgram } from "./exec.ts";
@@ -148,7 +149,7 @@ export function edPrintEdictF(): void {
   const i = parseInt(cmdArgv(1)) || 0;
   // Ironwail and Quakespasm-Spiked also refuse a negative number (id's, which
   // would read before the edicts, doesn't)
-  if (i < 0 || i >= svServer().numEdicts) {
+  if (i < 0 || i >= svQcvm.edictTable.numEdicts) {
     conPrintf("Bad edict number\n");
     return;
   }
@@ -161,8 +162,8 @@ export function edPrintEdictF(): void {
  * @see WinQuake/pr_edict.c ED_PrintEdicts
  */
 export function edPrintEdicts(): void {
-  conPrintf("%i entities\n", svServer().numEdicts);
-  for (let i = 0; i < svServer().numEdicts; i++) {
+  conPrintf("%i entities\n", svQcvm.edictTable.numEdicts);
+  for (let i = 0; i < svQcvm.edictTable.numEdicts; i++) {
     edPrintNum(i);
   }
 }
@@ -174,7 +175,7 @@ export function edPrintEdicts(): void {
 export function edCount(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
-  for (let i = 0; i < svServer().numEdicts; i++) {
+  for (let i = 0; i < svQcvm.edictTable.numEdicts; i++) {
     const ent = prEdictNum(i);
     if (ent.free) {
       continue;
@@ -191,7 +192,7 @@ export function edCount(): void {
     }
   }
 
-  conPrintf("num_edicts:%3i\n", svServer().numEdicts);
+  conPrintf("num_edicts:%3i\n", svQcvm.edictTable.numEdicts);
   conPrintf("active    :%3i\n", active);
   conPrintf("view      :%3i\n", models);
   conPrintf("touch     :%3i\n", solid);
@@ -516,7 +517,7 @@ export function edLoadFromFile(data: string | null): void {
   let ent: Edict | null = null;
   let inhibit = 0;
   const currentSkill = serverSkill.current;
-  prGlobalStruct().time = svServer().time;
+  prGlobalStruct().time = prEdictTable().clock();
 
   if (data === null) {
     return;
@@ -575,7 +576,7 @@ export function edLoadFromFile(data: string | null): void {
 
     // remove monsters if nomonsters is set (Ironwail; id registers the
     // cvar but never reads it)
-    if (svServer().nomonsters && classname.startsWith("monster_")) {
+    if (prEdictTable().nomonsters && classname.startsWith("monster_")) {
       edFree(ent);
       inhibit++;
       continue;

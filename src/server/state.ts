@@ -23,6 +23,7 @@ import { SizeBuf } from "../net/sizebuf.ts";
 import { ss_loading } from "../sim/edict_constants.ts";
 import { sysError } from "../platform/sys.ts";
 import type { Edict } from "../vm/edict_mem.ts";
+import { type EdictTable, svQcvm } from "../vm/progs.ts";
 import type { Model } from "../sim/model/types.ts";
 import { World } from "../sim/world_state.ts";
 import type { NetSocket } from "../net/socket.ts";
@@ -129,7 +130,7 @@ export const CSDOWNLOAD_NONE = -1;
 export const CSDOWNLOAD_REFUSE = -2;
 
 /** @see WinQuake/server.h server_t */
-export class Server {
+export class Server implements EdictTable {
   declare active: boolean;
   /** false at spawn; Host_Pause_f toggles it, as C does its qboolean with ^ 1 */
   declare paused: boolean;
@@ -172,6 +173,13 @@ export class Server {
   declare maxEdicts: number;
   declare edicts: Edict[] | null;
   declare state: number;
+  /**
+   * The server VM's EdictTable settings: the world and the clients, set by
+   * svSpawnServer (Quakespasm-Spiked server_t.reserved_edicts, qcvm_t's);
+   * grown one at a time
+   */
+  declare reservedEdicts: number;
+  declare growChunk: number;
   declare datagram: SizeBuf;
   /** @see WinQuake/server.h server_t.datagram_buf */
   declare datagramBuf: Uint8Array;
@@ -209,6 +217,11 @@ export class Server {
     return this.models[index];
   }
 
+  /** the time edAlloc and edFree go by (EdictTable.clock) */
+  clock(): number {
+    return this.time;
+  }
+
   constructor() {
     this.active = false; // false if only a net client
 
@@ -239,6 +252,8 @@ export class Server {
     this.maxEdicts = 0;
     this.edicts = null; // edict_t * -- can NOT be array indexed (variable sized)
     this.state = ss_loading; // some actions are only valid during load
+    this.reservedEdicts = 1;
+    this.growChunk = 1;
 
     this.datagram = new SizeBuf();
     this.datagramBuf = new Uint8Array(MAX_DATAGRAM);
@@ -779,6 +794,15 @@ export class Client {
 
 export const svs = new ServerStatic(); // persistant server info
 export const sv = new Server(); // local server
+
+/**
+ * The server VM's Server, which is its edict table (svQcvm.edictTable, bound
+ * by the wiring): what the server's builtins read of the server. Tests that
+ * stand in another one bind it (tests/support/server_state.ts).
+ */
+export function svServer(): Server {
+  return svQcvm.edictTable as Server;
+}
 
 /**
  * What the server reads of the local player's client, wherever it runs. The

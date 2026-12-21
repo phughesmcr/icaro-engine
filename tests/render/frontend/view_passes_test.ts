@@ -6,15 +6,17 @@ import {
   vidXRDefaults,
   vidXRInstall,
 } from "../../../src/platform/vid_state.ts";
+import { AliasHdr } from "../../../src/sim/model/types_alias.ts";
 import {
-  AliasHdr,
   mod_alias,
   mod_brush,
   type Model,
+} from "../../../src/sim/model/types.ts";
+import {
   SURF_DRAWSKY,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_brush.ts";
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,

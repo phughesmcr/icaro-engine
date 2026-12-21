@@ -9,8 +9,9 @@ import {
   POSEVERT_MISSING,
   type SceneResources,
 } from "../../platform/ports/scene_port.ts";
-import { AliasHdr } from "../../sim/model/types.ts";
-import type { Model, MTriangle, STVert } from "../../sim/model/types.ts";
+import { AliasHdr } from "../../sim/model/types_alias.ts";
+import type { Model } from "../../sim/model/types.ts";
+import type { MTriangle, STVert } from "../../sim/model/types_alias.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 
 // ALIAS MODEL DISPLAY LIST GENERATION

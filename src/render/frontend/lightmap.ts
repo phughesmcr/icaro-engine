@@ -22,12 +22,12 @@ import { MAX_DLIGHTS, MAX_MODELS } from "../../sim/limits.ts";
 import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import {
   DLIGHT_WORDS,
-  type Model,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   type SurfaceTable,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
+import { type Model } from "../../sim/model/types.ts";
 import { r_stains, stainChangedSurfaces, stainMaps } from "../../fx/stain.ts";
 import {
   BLOCK_BYTES,

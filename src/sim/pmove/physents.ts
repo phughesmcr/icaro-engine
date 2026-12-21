@@ -6,7 +6,7 @@
  */
 
 import type { Edict } from "../../vm/edict_mem.ts";
-import { MAX_PHYSENTS, type PlayerMove } from "./pmove.ts";
+import { MAX_PHYSENTS, type PlayerMove } from "./pmove_state.ts";
 import type { AreaNode, World } from "../world_state.ts";
 import { AREA_NODES } from "../world_state.ts";
 import {

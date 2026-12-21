@@ -26,7 +26,6 @@ import {
   prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
-  svServer,
 } from "../../vm/progs.ts";
 import { MOVETYPE_PUSH, ss_active } from "../../sim/edict_constants.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
@@ -49,7 +48,7 @@ import { svEmitEffect } from "./particles.ts";
 import { svEntScale } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
-import { svs } from "../state.ts";
+import { svs, svServer } from "../state.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { pfPrecacheModel, pfSetmodel } from "./entity.ts";
 import { pfSignon } from "./write.ts";

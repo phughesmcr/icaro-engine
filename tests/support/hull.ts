@@ -6,7 +6,7 @@ import {
   CONTENTS_SOLID,
   PLANE_ANYZ,
 } from "../../src/sim/model/bspfile.ts";
-import { Hull, HullTree, PlaneTable } from "../../src/sim/model/types.ts";
+import { Hull, HullTree, PlaneTable } from "../../src/sim/model/types_brush.ts";
 
 /** What a test says of a plane */
 export interface PlaneFixture {

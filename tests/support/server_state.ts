@@ -1,6 +1,7 @@
 // The server's sv, svs and game as tests stand them in. Each reader keeps them
 // in its own record; a write here reaches every one, and a read returns the
-// VM's (the game: server_init's). The wiring gives sv and svs
+// net's (netState, null while none is wired; the game: server_init's). A null write
+// gives the server VM an empty edict table. The wiring gives sv and svs
 // (tests/support/server_calls.ts).
 
 import type { GameModule } from "../../src/game-api/game_module.ts";
@@ -9,24 +10,28 @@ import { localServerDeps } from "../../src/host/local_server.ts";
 import { netState } from "../../src/net/globals.ts";
 import { svGame } from "../../src/server/server_init.ts";
 import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
+import {
+  type EdictTable,
+  prNewEdictTable,
+  svQcvm,
+} from "../../src/vm/progs.ts";
 
 export const serverState = {
   get sv(): Server | null {
-    return progsDeps.sv;
+    return netState.sv;
   },
   set sv(sv: Server | null) {
-    progsDeps.sv =
-      netState.sv =
+    svQcvm.edictTable = sv ?? prNewEdictTable(null);
+    netState.sv =
       localServerDeps.sv =
       bspExternalDeps.server =
         sv;
   },
   get svs(): ServerStatic | null {
-    return progsDeps.svs;
+    return netState.svs;
   },
   set svs(svs: ServerStatic | null) {
-    progsDeps.svs = netState.svs = localServerDeps.svs = svs;
+    netState.svs = localServerDeps.svs = svs;
   },
   get game(): GameModule | null {
     return svGame.module;
@@ -35,3 +40,19 @@ export const serverState = {
     svGame.module = game;
   },
 };
+
+/**
+ * A server's edict table as the VM reads it (progs.ts EdictTable), with the
+ * server's settings (grown one at a time, `time` its clock) and these fields
+ */
+export function serverTable(fields: object): EdictTable & { time: number } {
+  return {
+    ...prNewEdictTable(null),
+    growChunk: 1,
+    time: 0,
+    clock() {
+      return this.time;
+    },
+    ...fields,
+  };
+}

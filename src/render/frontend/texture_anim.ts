@@ -3,7 +3,7 @@
 // view's).
 
 import { sysError } from "../../platform/sys.ts";
-import type { Texture } from "../../sim/model/types.ts";
+import type { Texture } from "../../sim/model/types_brush.ts";
 
 /**
  * The texture for the time and the entity's frame. Takes

@@ -51,7 +51,7 @@ const {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-} = await import("../../../src/sim/model/types.ts");
+} = await import("../../../src/sim/model/types_brush.ts");
 const { comAddPack, comLoadPackFile } = await import(
   "../../../src/fs/game_files.ts"
 );
@@ -70,7 +70,7 @@ TR_BindClient();
 frontState.rWorldEntity ??= new Entity(); // frontInit makes it
 
 type Model = import("../../../src/sim/model/types.ts").Model;
-type Texture = import("../../../src/sim/model/types.ts").Texture;
+type Texture = import("../../../src/sim/model/types_brush.ts").Texture;
 type RenderWorld =
   import("../../../src/platform/ports/view_port.ts").RenderWorld;
 /** A node number, or ~leaf, as the tree names a child. */
