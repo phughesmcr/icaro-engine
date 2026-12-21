@@ -310,10 +310,15 @@ Deno.test("agent: cmd says which commands need a local server", async () => {
     view.active = true;
     out = await agent.agentCommand("probe_page");
     assert(!out.includes("needs a local server"), out);
+    // run while a server was up, then dropped by the same line
+    cmd.cmdAddCommand("probe_quit", () => view.active = false);
+    out = await agent.agentCommand("probe_page; probe_quit");
+    assert(!out.includes("needs a local server"), out);
   } finally {
     local_server.setLocalServerLink(null, null);
     cmd.cmdRemoveCommand("probe_here");
     cmd.cmdRemoveCommand("probe_page");
+    cmd.cmdRemoveCommand("probe_quit");
     agent.agentDetach();
   }
 });

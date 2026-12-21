@@ -227,8 +227,8 @@ export function localServerForward(): boolean {
 }
 
 /**
- * The server-local commands (localServerCommand) run since the agent API
- * cleared it: without a local server they print nothing, and it says so.
+ * The server-local commands (localServerCommand) run with no local server
+ * since the agent API cleared it: they print nothing there, and it says so.
  */
 export const localServerOnlyRan = new Set<string>();
 
@@ -238,7 +238,7 @@ export const localServerOnlyRan = new Set<string>();
  */
 export function localServerCommand(fn: () => void): () => void {
   return () => {
-    localServerOnlyRan.add(cmdArgv(0));
+    if (localServerView.active === false) localServerOnlyRan.add(cmdArgv(0));
     if (localServerForward() === false) fn();
   };
 }
