@@ -92,8 +92,8 @@ interface SkyGeometryCache {
 
 /**
  * What sky_chain.ts rDrawSkySurfaces reads of a sky surface (a geometry a
- * layer, none once disposed) and the meshes it caches on it: a world surface
- * (rBuildWorldSky), or a brush entity's face moved into world space.
+ * layer, none once disposed) and the meshes it caches on it: a brush entity's
+ * face moved into world space. The world's sky is one batch (rBuildWorldSky).
  */
 export interface SkySurface {
   _skyGeoCache?: SkyGeometryCache | null;
