@@ -219,8 +219,8 @@ export const gl_subdivide_size: CvarDesc = {
 };
 
 /**
- * How liquids warp. 0 warps each pixel (QuakeSpasm Quake/gl_warp.c
- * R_UpdateWarpTextures, as Ironwail's gl_shaders.h does in the shader); 1
+ * How liquids warp. 0 draws the wave of QuakeSpasm Quake/gl_warp.c
+ * R_UpdateWarpTextures for each pixel, as Ironwail's gl_shaders.h does; 1
  * warps at the corners of gl_subdivide_size's polygons (DrawWaterPoly).
  */
 export const r_oldwater: CvarDesc = {
