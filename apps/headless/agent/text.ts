@@ -11,6 +11,7 @@ import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientMenuState } from "../../../src/game-api/game_module.ts";
 import {
   PITCH,
+  SOLID_BSP,
   STAT_HEALTH,
   STAT_MONSTERS,
   STAT_SECRETS,
@@ -249,6 +250,50 @@ const losEnd = new Float32Array(3);
 export function agentLineOfSight(from: Vec3Read, to: Vec3Read): boolean {
   return agentWorldTrace(from, to) === 1;
 }
+
+// Whether the segment from a to b crosses the box of a brush entity in the
+// latest update (a closed door, a lift, a func_wall). agentLineOfSight traces
+// only the world. With a local server, brush entities that aren't solid
+// (func_illusionary) don't block. A box holding either end doesn't block, so
+// a player standing inside a door's or lift's box sees through it.
+export function agentBrushBlocks(
+  a: Vec3Read,
+  b: Vec3Read,
+  truth: boolean,
+): boolean {
+  for (let i = 1; i < cl.numEntities; i++) {
+    const ent = clEntities[i];
+    if (ent === undefined || ent === null || ent.model === null) continue;
+    if (ent.msgtime !== cl.mtime[0]) continue;
+    const m = ent.model;
+    if (m.name.charCodeAt(0) !== 42) continue; // '*': brush model
+    if (truth) {
+      const ed = agentEdict(i);
+      if (ed !== null && ed.v.solid !== SOLID_BSP) continue;
+    }
+    let t0 = 0, t1 = 1, insideA = true, insideB = true;
+    for (let k = 0; k < 3 && t0 <= t1; k++) {
+      const lo = ent.origin[k] + m.mins[k], hi = ent.origin[k] + m.maxs[k];
+      if (a[k] < lo || a[k] > hi) insideA = false;
+      if (b[k] < lo || b[k] > hi) insideB = false;
+      const d = b[k] - a[k];
+      if (Math.abs(d) < 1e-6) {
+        if (a[k] < lo || a[k] > hi) t1 = -1; // parallel and outside the slab
+        continue;
+      }
+      let n = (lo - a[k]) / d, f = (hi - a[k]) / d;
+      if (n > f) {
+        const s = n;
+        n = f;
+        f = s;
+      }
+      if (n > t0) t0 = n;
+      if (f < t1) t1 = f;
+    }
+    if (t0 <= t1 && insideA === false && insideB === false) return true;
+  }
+  return false;
+}
 export function agentModelKind(ent: Entity): string | null {
   const name = ent.model!.name; // callers skip entities with no model
   if (name.charCodeAt(0) === 42) return null; // '*': brush entity, kind from the server
@@ -263,9 +308,14 @@ export function agentModelKind(ent: Entity): string | null {
  * The nearest entities the client knows about, with the yaw and pitch change
  * that would face each one (so `yaw` can be passed straight to agentStep).
  * With a local server, `truth` adds monster health, brush entity kinds and
- * the level's exits and teleporters.
+ * the level's exits and teleporters. With seen, only those in the player's
+ * line of sight, past walls and brush entities, are listed and counted.
  */
-export function agentEntities(max = 10, truth = true): AgentEntities {
+export function agentEntities(
+  max = 10,
+  truth = true,
+  seen = false,
+): AgentEntities {
   if (agentReady() === false) return [];
   const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return [];
@@ -308,7 +358,14 @@ export function agentEntities(max = 10, truth = true): AgentEntities {
       }
     }
 
-    list.push(agentDescribe(i, kind, losEnd, hp, true, facing));
+    const d = agentDescribe(i, kind, losEnd, hp, true, facing);
+    // seen: a closed door or a lift hides it too, as for agentEnemyScan; any
+    // brush box counts, as only truth knows which aren't solid
+    if (
+      seen &&
+      (d.visible === false || agentBrushBlocks(losStart, losEnd, false))
+    ) continue;
+    list.push(d);
   }
 
   if (useTruth) {

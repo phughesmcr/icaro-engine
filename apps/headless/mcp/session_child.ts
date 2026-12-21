@@ -7,12 +7,16 @@
 // runs once. Web-only addition: no C counterpart. docs/design/agent-mcp.md has
 // the plan this is part of.
 //
-//   deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/mcp/session_child.ts
+//   deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/mcp/session_child.ts [--benchmark]
+//
+// --benchmark (BENCHMARK_FLAG, which sessions.ts's fixed table adds for the
+// benchmark profile) puts the child in benchmark mode for its whole life; no
+// request can change it. open's reply names the profile.
 //
 // The protocol is apps/headless/mcp/sessions.ts's, which the dev backends speak:
 //
 //   parent: {"id": 1, "op": "open", "args": [content]}
-//   child:  {"id": 1, "ok": true, "result": {"protocol": 1}}
+//   child:  {"id": 1, "ok": true, "result": {"protocol": 1, "profile": "play"}}
 //   parent: {"id": 2, "op": "step", "args": [{"tics": 10}]}
 //   child:  {"id": 2, "ok": true, "result": {"text": "...", "tic": 10, "hash": "..."}}
 //           {"id": 3, "ok": false, "error": "message"}
@@ -42,10 +46,21 @@
 // state (agentStateHashNow) to compare.
 //
 // Fair play: the map tier and truth: true read the server's state or geometry
-// the player can't see, so an op that asks for either is refused unless a
-// local server runs (sv.active); a truth left out is simply off then. The check
+// the player can't see. truth is off unless an op asks for it, and an op that
+// asks for either is refused unless a local server runs (sv.active). The check
 // runs here, in session_child_run, for every op. No bot joins a public room:
 // headlessInit registers no remote transports, and the child has no network.
+//
+// Benchmark (docs/wiki/agent.md): raw input, the menus and the observation,
+// with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto,
+// turn_to, attack or cmd); truth: true and the map tier are refused even with
+// a local server; the entity list has only what is in the player's line of
+// sight, past walls and brush entities (seen). key refuses the console keys, a
+// key bound to toggleconsole and any key but escape while the console takes
+// the keys, and key and menu refuse the Options menu's "Go to console". Each
+// refusal is an error that names the profile, so a client that writes to the
+// child's pipes directly is refused too. Impulses are raw input: a QuakeC
+// cheat sent as one (id's impulse 9) is not refused.
 
 import type { AgentAction } from "../agent/api.ts";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
@@ -59,6 +74,12 @@ import {
 /** open's result; a parent refuses a child that answers another */
 export const SESSION_PROTOCOL = 1;
 
+/** The rules a child plays by: play's, or benchmark's stricter ones */
+export type SessionProfile = "play" | "benchmark";
+
+/** The child's argument for benchmark mode (sessions.ts's table passes it) */
+export const BENCHMARK_FLAG = "--benchmark";
+
 /** The engine modules the ops call, loaded by session_child_open. */
 export type SessionEngine = {
   agent: typeof import("../agent/api.ts");
@@ -66,7 +87,12 @@ export type SessionEngine = {
   cmd: typeof import("../../../src/console/cmd.ts");
   cmdState: typeof import("../../../src/console/cmd_state.ts");
   pak: typeof import("../../../src/fs/game_files.ts");
+  // benchmark's key and menu checks
+  editor: typeof import("../../../src/console/keys/editor.ts");
+  bindings: typeof import("../../../src/console/keys/bindings.ts");
+  console: typeof import("../../../src/console/console.ts");
   content: AgentMcpContent;
+  profile: SessionProfile;
 };
 
 /** An op's result: its text, the tics since start and the state hash. */
@@ -77,6 +103,7 @@ export type SessionOpenOptions = {
   content: AgentMcpContent;
   // The server Worker's entry; the dev child passes its own
   serverWorkerEntry?: URL;
+  profile?: SessionProfile; // default play
 };
 
 // Virtual clock origin, seconds (any constant works; it only has to be the
@@ -113,7 +140,11 @@ export async function session_child_open(
     sys: await import("../../../src/platform/sys.ts"),
     cmd: await import("../../../src/console/cmd.ts"),
     cmdState: await import("../../../src/console/cmd_state.ts"),
+    editor: await import("../../../src/console/keys/editor.ts"),
+    bindings: await import("../../../src/console/keys/bindings.ts"),
+    console: await import("../../../src/console/console.ts"),
     content: options.content,
+    profile: options.profile ?? "play",
   };
   e.agent.agentServerLink(headless.headlessServerWorker());
   e.agent.agentAttach("lockstep");
@@ -122,10 +153,20 @@ export async function session_child_open(
 
 // OPS
 
-type View = { ents?: number; map?: number };
+type View = { ents?: number; map?: number; truth?: boolean };
 type Args = Record<string, unknown>;
 
-const view = (args: View) => ({ ents: args.ents ?? 10, map: args.map ?? 0 });
+// What an observation reports: truth only when asked for (play), and in
+// benchmark only what is in sight (benchmark_gate refuses truth first)
+const facts = (e: SessionEngine, args: { truth?: boolean }) => ({
+  truth: args.truth === true,
+  seen: e.profile === "benchmark",
+});
+const view = (e: SessionEngine, args: View) => ({
+  ents: args.ents ?? 10,
+  map: args.map ?? 0,
+  ...facts(e, args),
+});
 
 /**
  * Seeds before the map loads, after the old game is gone, so the load and
@@ -134,7 +175,7 @@ const view = (args: View) => ({ ents: args.ents ?? 10, map: args.map ?? 0 });
  */
 async function start(
   e: SessionEngine,
-  args: { map?: string; skill?: number; seed?: number },
+  args: { map?: string; skill?: number; seed?: number; truth?: boolean },
 ): Promise<string> {
   const map = args.map ?? agent_mcp_content_names(e.content).level;
   // Check the map before ending the running game
@@ -158,7 +199,12 @@ async function start(
   // a Worker's server draws from its own generator
   await e.agent.agentServerWorker()?.probe("seed", args.seed ?? null);
 
-  return await e.agent.agentNewGame(map, args.skill ?? 1);
+  return await e.agent.agentNewGame(
+    map,
+    args.skill ?? 1,
+    false,
+    facts(e, args),
+  );
 }
 
 function step(e: SessionEngine, args: AgentAction & View & { tics?: number }) {
@@ -169,7 +215,7 @@ function step(e: SessionEngine, args: AgentAction & View & { tics?: number }) {
   if (args.face !== undefined) action.face = args.face;
   if (args.impulse !== undefined) action.impulse = args.impulse;
   if (args.hold !== undefined) action.hold = args.hold;
-  return e.agent.agentStep(action, args.tics ?? 1, view(args));
+  return e.agent.agentStep(action, args.tics ?? 1, view(e, args));
 }
 
 function goto(
@@ -193,7 +239,7 @@ function goto(
     max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
     stop_on_damage: args.stop_on_damage !== false,
     stop_on_enemy: args.stop_on_enemy !== false,
-    ...view(args),
+    ...view(e, args),
   });
 }
 
@@ -206,7 +252,7 @@ function turn_to(e: SessionEngine, args: View & { id?: number; yaw?: number }) {
   ) {
     throw new Error("turn_to takes id or yaw (one of them)");
   }
-  return e.agent.agentTurnTo(target, view(args));
+  return e.agent.agentTurnTo(target, view(e, args));
 }
 
 function attack(
@@ -216,16 +262,12 @@ function attack(
   return e.agent.agentAttack(args.id, {
     max_tics: args.max_tics ?? ATTACK_DEFAULT_TICS,
     stop_on_enemy: args.stop_on_enemy !== false,
-    ...view(args),
+    ...view(e, args),
   });
 }
 
-function observe(e: SessionEngine, args: View & { truth?: boolean }) {
-  return e.agent.agentObserve({
-    ents: args.ents ?? 10,
-    truth: args.truth !== false,
-    map: args.map ?? 0,
-  });
+function observe(e: SessionEngine, args: View) {
+  return e.agent.agentObserve(view(e, args));
 }
 
 async function cmd(e: SessionEngine, args: { text: string }) {
@@ -254,6 +296,111 @@ export const SESSION_OPS = {
 
 export type SessionOp = keyof typeof SESSION_OPS;
 
+// BENCHMARK
+
+const BENCHMARK = "not in the benchmark profile";
+
+// The Options menu's row that opens the console (src/ui/menu/options.ts)
+const CONSOLE_ROW = "options.console";
+
+// The open menu's row that agentMenuSelect would pick for label, or null
+function menu_row(e: SessionEngine, label: string): string | null {
+  const open = e.agent.agentMenu();
+  if (open === null) return null;
+  const want = label.toLowerCase();
+  const row = open.rows.find((r) => r.id.toLowerCase() === want) ??
+    open.rows.find((r) => r.label.toLowerCase() === want) ??
+    open.rows.find((r) => r.label.toLowerCase().includes(want));
+  return row?.id ?? null;
+}
+
+// After a key or menu: a console that opened anyway is closed, and refused
+function console_closed(e: SessionEngine, op: string, text: string): string {
+  if (e.agent.agentUI().focus !== "console") return text;
+  e.console.conToggleConsoleF();
+  throw new Error(op + ": the console is " + BENCHMARK + "; it was closed");
+}
+
+// key, refusing the console: its keys, a key bound to toggleconsole, and any
+// key but escape while the console takes the keys (also with no game, when it
+// is forced up). One press at a time, each checked.
+function benchmark_key(
+  e: SessionEngine,
+  args: { name: string; count?: number },
+): string {
+  const { name } = args;
+  const code = Object.hasOwn(e.agent.AGENT_KEYS, name) ?
+    e.agent.AGENT_KEYS[name] :
+    typeof name === "string" && name.length === 1 ?
+    name.toLowerCase().charCodeAt(0) :
+    null;
+  const bound = code !== null ? e.bindings.keyGetBinding(code) : null;
+  if (
+    name === "`" || name === "~" ||
+    (bound !== null &&
+      bound.trimStart().toLowerCase().startsWith("toggleconsole"))
+  ) {
+    throw new Error(
+      "key " + JSON.stringify(name) + ": the console is " + BENCHMARK,
+    );
+  }
+  // as agentKey clamps it
+  const count = Math.max(1, Math.min(64, Math.floor(Number(args.count) || 1)));
+  let text = "";
+  for (let i = 0; i < count; i++) {
+    if (name !== "escape" && e.editor.keyIsConsoleActive()) {
+      throw new Error(
+        "key " + JSON.stringify(name) + ": the console is " + BENCHMARK +
+          " (escape opens the menu; start begins a game)",
+      );
+    }
+    const open = name === "enter" ? e.agent.agentMenu() : null;
+    if (open !== null && open.rows[open.cursor]?.id === CONSOLE_ROW) {
+      throw new Error("key enter: Go to console is " + BENCHMARK);
+    }
+    text = console_closed(e, "key", e.agent.agentKey(name, 1));
+  }
+  return text;
+}
+
+function benchmark_menu(e: SessionEngine, args: { label: string }): string {
+  if (menu_row(e, String(args.label)) === CONSOLE_ROW) {
+    throw new Error("menu: Go to console is " + BENCHMARK);
+  }
+  return console_closed(e, "menu", e.agent.agentMenuSelect(args.label));
+}
+
+/**
+ * The benchmark profile's operations: the observation and raw input, with
+ * play's start, step and observe (view gives them seen) and key and menu
+ * without the console. No goto, turn_to, attack or cmd.
+ */
+export const BENCHMARK_OPS = {
+  start,
+  step,
+  observe,
+  key: benchmark_key,
+  menu: benchmark_menu,
+} as const;
+
+// Benchmark's gate, before an op runs: the op is one of BENCHMARK_OPS, and it
+// asks for no truth and no map tier, with a local server or without
+function benchmark_gate(op: string, args: Args): void {
+  if (Object.hasOwn(BENCHMARK_OPS, op) === false) {
+    throw new Error(
+      op + " is " + BENCHMARK + " (it has " +
+        Object.keys(BENCHMARK_OPS).join(", ") + ")",
+    );
+  }
+  if (args.truth !== undefined && args.truth !== false) {
+    throw new Error(op + ": truth is " + BENCHMARK);
+  }
+  // start's map is a name, not a size
+  if (typeof args.map === "number" && args.map !== 0) {
+    throw new Error(op + ": the map tier is " + BENCHMARK);
+  }
+}
+
 /** A table of ops, as SESSION_OPS; the dev child passes one with its own added */
 export type SessionOpTable = Readonly<
   Record<string, (e: SessionEngine, args: never) => Promise<string> | string>
@@ -276,7 +423,8 @@ function require_server(e: SessionEngine, args: Args): void {
 /**
  * Runs an op of the table after the fair-play gate, and returns its text with
  * the tics since start and the state hash ("" when there is no server to
- * hash). The arguments are one object, or none.
+ * hash). The arguments are one object, or none. A benchmark engine runs
+ * BENCHMARK_OPS, whatever table is passed, after benchmark_gate.
  */
 export async function session_child_run(
   e: SessionEngine,
@@ -284,7 +432,11 @@ export async function session_child_run(
   args: unknown,
   ops: SessionOpTable = SESSION_OPS,
 ): Promise<SessionResult> {
-  if (Object.hasOwn(ops, op) === false) {
+  const table: SessionOpTable = e.profile === "benchmark" ? BENCHMARK_OPS : ops;
+  if (
+    Object.hasOwn(table, op) === false &&
+    (e.profile !== "benchmark" || Object.hasOwn(SESSION_OPS, op) === false)
+  ) {
     throw new Error("unknown op " + JSON.stringify(op));
   }
   if (
@@ -294,8 +446,9 @@ export async function session_child_run(
     throw new Error(op + ": the arguments are one object");
   }
   const a = (args ?? {}) as Args;
+  if (e.profile === "benchmark") benchmark_gate(op, a);
   require_server(e, a);
-  const run = ops[op] as (
+  const run = table[op] as (
     e: SessionEngine,
     args: Args,
   ) => Promise<string> | string;
@@ -326,6 +479,15 @@ async function session_content(value: unknown): Promise<AgentMcpContent> {
 }
 
 async function serve(): Promise<void> {
+  // The profile is the command line's, fixed for the child's life
+  const flags = Deno.args.join(" ");
+  if (flags !== "" && flags !== BENCHMARK_FLAG) {
+    console.error("session_child: takes no arguments but " + BENCHMARK_FLAG);
+    Deno.exit(2);
+  }
+  const profile: SessionProfile = flags === BENCHMARK_FLAG ?
+    "benchmark" :
+    "play";
   const { Console } = await import("node:console");
   const process = (await import("node:process")).default;
   const { TextLineStream } = await import("@std/streams/text-line-stream");
@@ -365,8 +527,11 @@ async function serve(): Promise<void> {
       }
       if (op === "open") {
         const content = await session_content(args[0]);
-        e = await session_child_open({ content });
-        reply(id, { ok: true, result: { protocol: SESSION_PROTOCOL } });
+        e = await session_child_open({ content, profile });
+        reply(id, {
+          ok: true,
+          result: { protocol: SESSION_PROTOCOL, profile },
+        });
         return;
       }
       if (e === null) throw new Error(op + ": open the session first");

@@ -18,7 +18,13 @@ import {
   MODERN_META,
   MODERN_VERSION,
 } from "../../../tests/support/agent_mcp_client.ts";
-import { agent_mcp_open_child, agent_mcp_scrub } from "../agent_mcp.ts";
+import {
+  agent_mcp_grant_check,
+  AGENT_MCP_GRANTS,
+  agent_mcp_open_child,
+  AGENT_MCP_PROFILE_ARGS,
+  agent_mcp_scrub,
+} from "../agent_mcp.ts";
 import { play_backend, play_spawn } from "../mcp/sessions.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
 import { GD_DATA_DIR, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
@@ -37,7 +43,17 @@ const TOOL_NAMES = [
   "cmd",
   "key",
   "menu",
-  "screenshot",
+];
+
+// The benchmark profile's: no macros, no cmd
+const BENCH_TOOL_NAMES = [
+  "open",
+  "close",
+  "start",
+  "step",
+  "observe",
+  "key",
+  "menu",
 ];
 
 // The engine tests share a session (and its child process), and the last
@@ -245,6 +261,124 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
   }
 });
 
+Deno.test("agent_mcp: the benchmark profile lists only its tools, with no truth or map tier", async () => {
+  const c = mcp_connect({ profile: "benchmark" });
+  try {
+    const list = await c.request("tools/list", {});
+    const names = list.result.tools.map((t) => t.name);
+    assert(
+      JSON.stringify(names) === JSON.stringify(BENCH_TOOL_NAMES),
+      "tools: " + names,
+    );
+    for (const t of list.result.tools) {
+      const props = Object.keys(t.inputSchema.properties);
+      assert(
+        !props.includes("truth") && !props.includes("map") ||
+          t.name === "start" && !props.includes("truth"),
+        t.name + " takes " + props,
+      );
+      assert(t.inputSchema.additionalProperties === false, t.name + " schema");
+    }
+    const played = await c.request("tools/call", {
+      name: "goto",
+      arguments: { session: "s1", pos: [0, 0, 0] },
+    });
+    assert(
+      played.error !== undefined || played.result.isError === true,
+      "goto ran: " + JSON.stringify(played),
+    );
+
+    // play lists its own, and every observing tool takes truth
+    const p = mcp_connect();
+    try {
+      const tools = (await p.request("tools/list", {})).result.tools;
+      for (
+        const name of ["start", "step", "goto", "turn_to", "attack", "observe"]
+      ) {
+        const t = tools.find((x) => x.name === name);
+        assert(
+          t.inputSchema.properties.truth?.type === "boolean" &&
+            /default false/.test(t.inputSchema.properties.truth.description),
+          name + "'s truth: " + JSON.stringify(t.inputSchema.properties.truth),
+        );
+      }
+    } finally {
+      await p.close();
+    }
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("agent_mcp: the grant check names each grant the profile doesn't have, or has and shouldn't", () => {
+  const grants = (extra) => (d) => {
+    const flag = d.name + ("variable" in d ? "=" + d.variable : "") +
+      ("command" in d ? "=" + d.command : "");
+    const task = [
+      "read",
+      "env=ICARO_DATA",
+      "env=HOME",
+      "env=USERPROFILE",
+      "run=deno",
+      ...extra,
+    ];
+    return { state: task.includes(flag) ? "granted" : "prompt" };
+  };
+  for (const profile of ["play", "benchmark"]) {
+    assert(agent_mcp_grant_check(profile, grants([])).length === 0, profile);
+    const wrong = agent_mcp_grant_check(profile, grants(["net", "write"]));
+    assert(
+      wrong.join() === "write is granted,net is granted",
+      profile + ": " + wrong,
+    );
+    const all = agent_mcp_grant_check(profile, () => ({ state: "granted" }));
+    assert(
+      all.join() ===
+        "env is granted,run is granted,write is granted,net is granted,sys is granted,ffi is granted,import is granted",
+      "-A: " + all,
+    );
+  }
+});
+
+Deno.test("agent_mcp: the server refuses to start with grants that don't match its profile", async () => {
+  const entry = fileURLToPath(new URL("apps/headless/agent_mcp.ts", ROOT));
+  const config = "--config=" + fileURLToPath(new URL("deno.json", ROOT));
+  const PLAY =
+    "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno";
+  for (
+    const [flags, profile, wanted] of [
+      [PLAY + " --allow-net", [], "net is granted"],
+      [PLAY + " --allow-write", ["--profile=benchmark"], "write is granted"],
+      [
+        "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE",
+        [],
+        "run=deno is not granted",
+      ],
+      [PLAY, ["--profile=dev"], "takes no arguments"],
+    ]
+  ) {
+    const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "--quiet",
+        "--no-prompt",
+        config,
+        ...flags.split(" "),
+        entry,
+        ...profile,
+      ],
+      cwd: fileURLToPath(ROOT),
+      stdin: "null",
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    const text = new TextDecoder().decode(stderr);
+    assert(code === 2, flags + " " + profile + ": exit " + code + " " + text);
+    assert(text.includes(wanted), flags + ": " + text);
+    assert(stdout.length === 0, "wrote to stdout");
+  }
+});
+
 Deno.test("agent_mcp: stdio framing, one JSON reply per line", async () => {
   const c = mcp_connect();
   try {
@@ -271,16 +405,51 @@ Deno.test("agent_mcp: stdio framing, one JSON reply per line", async () => {
 // The process itself, for what the in-memory streams above can't show
 // The grants: the task adds running deno and nothing else, and no network
 // rests on the children's flags, since --allow-run=deno could start anything
-Deno.test("agent_mcp: the task runs deno, and a session child has no network or write", async () => {
-  const task = JSON.parse(
+Deno.test("agent_mcp: the tasks run deno, and a session child has no network or write", async () => {
+  const tasks = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", ROOT)),
-  ).tasks["agent-mcp"].command.split(" ");
-  assert(task.slice(0, 2).join(" ") === "deno run", "task: " + task);
-  const grants = task.filter((a) => a.startsWith("--allow-"));
+  ).tasks;
+  for (
+    const [name, profile] of [["agent-mcp", "play"], [
+      "agent-mcp-bench",
+      "benchmark",
+    ]]
+  ) {
+    const task = tasks[name].command.split(" ");
+    assert(task.slice(0, 2).join(" ") === "deno run", "task: " + task);
+    const grants = task.filter((a) => a.startsWith("--allow-"));
+    assert(
+      grants.join(" ") ===
+        "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
+      name + "'s grants: " + grants,
+    );
+    // the grants the server checks for are the task's
+    const flags = grants.flatMap((g) => {
+      const [flag, list] = g.slice("--allow-".length).split("=");
+      return list === undefined ?
+        [flag] :
+        list.split(",").map((v) => flag + "=" + v);
+    });
+    const table = AGENT_MCP_GRANTS[profile].filter(([, want]) => want).map((
+      [d],
+    ) =>
+      d.name + (d.variable ?? d.command ? "=" + (d.variable ?? d.command) : "")
+    );
+    assert(table.join() === flags.join(), name + ": " + table + " != " + flags);
+    const entry = task.indexOf("apps/headless/agent_mcp.ts");
+    assert(
+      task.slice(entry + 1).join(" ") ===
+        AGENT_MCP_PROFILE_ARGS[profile].join(" "),
+      name + " picks another profile: " + task.slice(entry + 1),
+    );
+  }
+  // A benchmark child has a play child's command, and the flag for it
+  const bench = play_backend("headless", ROOT, "benchmark");
+  const play = play_backend("headless", ROOT);
   assert(
-    grants.join(" ") ===
-      "--allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno",
-    "the server's grants: " + grants,
+    JSON.stringify(bench.args) ===
+      JSON.stringify([...play.args, "--benchmark"]),
+    "the benchmark child: " + bench.args,
   );
   const { command, args } = play_backend("headless");
   // by name, as the grant names it (a shim on PATH is not Deno.execPath())
@@ -774,7 +943,7 @@ Deno.test({
       const replies = [
         await inflight,
         await c.raw("observe", { session: s1 }),
-        await c.raw("screenshot", { session: s1 }),
+        await c.raw("menu", { session: s1, label: "quit" }),
       ];
       for (const r of replies) {
         const text = r.content[0].text;

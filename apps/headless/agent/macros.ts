@@ -21,7 +21,6 @@ import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import {
   MAX_EDICTS,
   PITCH,
-  SOLID_BSP,
   STAT_AMMO,
   STAT_HEALTH,
   YAW,
@@ -70,7 +69,6 @@ import {
   navFindPath,
 } from "./walk_grid.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
-import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import {
   AGENT_BUTTONS,
   AGENT_KEYS,
@@ -110,6 +108,7 @@ import {
   heldButtons,
 } from "./clock.ts";
 import {
+  agentBrushBlocks,
   agentDescribe,
   agentEntityLine,
   agentLineOfSight,
@@ -1158,46 +1157,6 @@ function agentIsMonsterModel(ent: Entity): boolean {
   return is;
 }
 
-// Whether the segment from a to b crosses the box of a brush entity in the
-// latest update (a closed door, a lift, a func_wall). agentLineOfSight traces
-// only the world. With a local server, brush entities that aren't solid
-// (func_illusionary) don't block. A box holding either end doesn't block, so
-// a player standing inside a door's or lift's box sees through it.
-function agentBrushBlocks(a: Vec3Read, b: Vec3Read, truth: boolean): boolean {
-  for (let i = 1; i < cl.numEntities; i++) {
-    const ent = clEntities[i];
-    if (ent === undefined || ent === null || ent.model === null) continue;
-    if (ent.msgtime !== cl.mtime[0]) continue;
-    const m = ent.model;
-    if (m.name.charCodeAt(0) !== 42) continue; // '*': brush model
-    if (truth) {
-      const ed = agentEdict(i);
-      if (ed !== null && ed.v.solid !== SOLID_BSP) continue;
-    }
-    let t0 = 0, t1 = 1, insideA = true, insideB = true;
-    for (let k = 0; k < 3 && t0 <= t1; k++) {
-      const lo = ent.origin[k] + m.mins[k], hi = ent.origin[k] + m.maxs[k];
-      if (a[k] < lo || a[k] > hi) insideA = false;
-      if (b[k] < lo || b[k] > hi) insideB = false;
-      const d = b[k] - a[k];
-      if (Math.abs(d) < 1e-6) {
-        if (a[k] < lo || a[k] > hi) t1 = -1; // parallel and outside the slab
-        continue;
-      }
-      let n = (lo - a[k]) / d, f = (hi - a[k]) / d;
-      if (n > f) {
-        const s = n;
-        n = f;
-        f = s;
-      }
-      if (n > t0) t0 = n;
-      if (f < t1) t1 = f;
-    }
-    if (t0 <= t1 && insideA === false && insideB === false) return true;
-  }
-  return false;
-}
-
 /**
  * Scans for live monsters in sight (in the client's latest update, with no
  * world or brush entity between your eye and their centre) that no macro has
@@ -1646,23 +1605,30 @@ async function agentWaitRemote(): Promise<boolean> {
  * Starts a single-player map at a skill (0 easy to 3 nightmare). hostMapF
  * closes the console and menu, as in C. With listen (?listen beside ?map=)
  * the game keeps the maxplayers, deathmatch and coop it has, as
- * `-listen <n> +map` does.
+ * `-listen <n> +map` does. observe is the options of the observation it
+ * returns (agentObserve's).
  */
 export function agentNewGame(
   map = "start",
   skill = 1,
   listen = false,
+  observe: AgentObserveOpts & { format?: "text" } = {},
 ): Promise<string> {
-  return agentSerial(() => agentNewGameNow(map, skill, listen));
+  return agentSerial(() => agentNewGameNow(map, skill, listen, observe));
 }
-async function agentNewGameNow(map: string, skill: number, listen: boolean) {
+async function agentNewGameNow(
+  map: string,
+  skill: number,
+  listen: boolean,
+  observe: AgentObserveOpts & { format?: "text" },
+) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
   if (agentStore.mode === "off") agentAttach("realtime");
   // A missing map leaves the running game alone (and fails at once, not
   // after the load timeout)
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
-    return 'no map "' + map + '"\n' + agentObserve();
+    return 'no map "' + map + '"\n' + agentObserve(observe);
   }
   agentReleaseButtons(); // a held step's buttons don't carry into the new game
   const first = Math.min(agentStore.eventSeq, agentStore.eventRead);
@@ -1675,8 +1641,10 @@ async function agentNewGameNow(map: string, skill: number, listen: boolean) {
     agentReady() && agentMapName() === map.toLowerCase()
   );
   agentStore.eventRead = first; // the load's events (level, intro text) come with the observation
-  if (ok === false) return "failed to load " + map + "\n" + agentObserve();
-  return agentObserve();
+  if (ok === false) {
+    return "failed to load " + map + "\n" + agentObserve(observe);
+  }
+  return agentObserve(observe);
 }
 
 /**

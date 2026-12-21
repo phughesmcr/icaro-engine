@@ -362,7 +362,6 @@ Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
         "menu",
         "observe",
         "open",
-        "screenshot",
         "start",
         "step",
         "turn_to",

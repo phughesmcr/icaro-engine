@@ -194,7 +194,7 @@ export function agentEventsSince(seq: number): string[] {
 
 /**
  * opts: { ents: max entities (default 10, 0 for none), events: true,
- * truth: true, map: false | true | cells across (agentMap; true is 21),
+ * truth: true, seen: false, map: false | true | cells across (agentMap; true is 21),
  * format: 'text' | 'json' }. Text is the compact default; json returns the
  * same facts as fields for programs (AgentObservation), the player's not rounded.
  */
@@ -218,7 +218,7 @@ export function agentObserve(
   }
   const max = opts.ents ?? 10;
   const ents: AgentEntities = max > 0 ?
-    agentEntities(max, opts.truth !== false) :
+    agentEntities(max, opts.truth !== false, opts.seen === true) :
     [];
   const events = opts.events === false ?
     [] :

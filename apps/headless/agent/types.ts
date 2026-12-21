@@ -33,6 +33,12 @@ export interface AgentObserveOpts {
   events?: boolean;
   /** with a local server, add its truth (default true) */
   truth?: boolean;
+  /**
+   * list only the entities in the player's line of sight, and count only
+   * those in more (default false: also those in the latest update that a wall
+   * hides, marked hidden)
+   */
+  seen?: boolean;
   /** true or the cells across (agentMap), false for none */
   map?: boolean | number;
   format?: "text" | "json";
