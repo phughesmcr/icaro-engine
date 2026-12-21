@@ -230,6 +230,8 @@ interface AgentStore {
   navGraph: NavGraph | null;
   /** navGraph.linkCost as built */
   gotoBaseCost: Float32Array | null;
+  /** agentCancel asked the call running to stop at its next tic */
+  cancel: boolean;
 }
 
 export const agentStore: AgentStore = {
@@ -239,6 +241,7 @@ export const agentStore: AgentStore = {
   eventRead: 0,
   navGraph: null,
   gotoBaseCost: null,
+  cancel: false,
 };
 let conPartial = ""; // console text since the last newline
 

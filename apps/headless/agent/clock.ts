@@ -240,6 +240,7 @@ export function agentRequireLockstep(call: string): void {
 // exactly one tic regardless.
 export async function agentTic(): Promise<void> {
   agentCheckRemote(); // a connect made in lockstep
+  agentCheckCancel();
   const server = agentServerWorker();
   if (server === null) {
     agentCheckUnlinkedWorker();
@@ -250,6 +251,24 @@ export async function agentTic(): Promise<void> {
   }
   agentStore.tics++;
   agentStatEvents();
+}
+
+/** Thrown at the next tic of a call that agentCancel stopped */
+export const AGENT_CANCELLED = "cancelled";
+
+/**
+ * Asks the call running to stop at its next tic (step, goto, attack; a
+ * realtime step at its next wait), with AGENT_CANCELLED. The game stays where
+ * that tic left it. agentCancel(false) withdraws the ask, as before a call.
+ */
+export function agentCancel(on = true): void {
+  agentStore.cancel = on;
+}
+
+export function agentCheckCancel(): void {
+  if (agentStore.cancel === false) return;
+  agentStore.cancel = false;
+  throw new Error(AGENT_CANCELLED);
 }
 
 // Let promises and fetches (map loads) settle. A MessageChannel task is not

@@ -25,6 +25,7 @@ import {
   AGENT_TIC,
   agentApplyLook,
   agentAttach,
+  agentCheckCancel,
   agentCheckRemote,
   agentLoading,
   agentParseButtons,
@@ -124,25 +125,32 @@ async function agentStepNow(
   const x0 = known ? before.origin[0] : 0;
   const y0 = known ? before.origin[1] : 0;
 
-  if (agentStore.mode === "lockstep") {
-    for (let i = 0; i < tics; i++) {
-      if (impulseDue !== 0 && cl.movemessages >= 2) {
-        cmdExecuteString("impulse " + impulseDue, srcCommand);
-        impulseDue = 0;
+  try {
+    if (agentStore.mode === "lockstep") {
+      for (let i = 0; i < tics; i++) {
+        if (impulseDue !== 0 && cl.movemessages >= 2) {
+          cmdExecuteString("impulse " + impulseDue, srcCommand);
+          impulseDue = 0;
+        }
+        await agentTic();
+        // A level change mid-step: finish loading before counting on
+        if (agentLoading()) await agentSettle();
       }
-      await agentTic();
-      // A level change mid-step: finish loading before counting on
-      if (agentLoading()) await agentSettle();
+    } else {
+      const end = cl.time + tics * AGENT_TIC;
+      const start = performance.now();
+      while (
+        cl.time < end && performance.now() - start < tics * 1000 / 72 + 1000
+      ) {
+        await new Promise((r) => setTimeout(r, 1000 / 72));
+        agentCheckCancel();
+        agentStatEvents();
+      }
     }
-  } else {
-    const end = cl.time + tics * AGENT_TIC;
-    const start = performance.now();
-    while (
-      cl.time < end && performance.now() - start < tics * 1000 / 72 + 1000
-    ) {
-      await new Promise((r) => setTimeout(r, 1000 / 72));
-      agentStatEvents();
-    }
+  } catch (err) {
+    // cancelled (agentCancel) or failed mid-step: let go as a finished step would
+    if (names !== null && action.hold !== true) agentReleaseButtons();
+    throw err;
   }
 
   // too few tics for a move to go out: it goes with the next one sent

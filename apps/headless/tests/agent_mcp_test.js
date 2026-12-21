@@ -380,20 +380,16 @@ Deno.test("agent_mcp: a child that dies with a stack trace names no path", async
 
 // close's abort kills a child still opening: else close would wait for the
 // open's 600 s timeout
-Deno.test("agent_mcp: close kills a child that is still opening", async () => {
+// The server's end kills a child still opening: else it would wait for the
+// open's 600 s timeout
+Deno.test("agent_mcp: the server's end kills a child that is still opening", async () => {
   const c = await mcp_client({ open: stand_in_open("silent") });
-  try {
-    const opened = c.raw("open");
-    await new Promise((r) => setTimeout(r, 200));
-    const t0 = performance.now();
-    await c.call("close", { session: "s1" });
-    const ms = performance.now() - t0;
-    assert(ms < 5000, "close waited " + Math.round(ms) + " ms");
-    const text = (await opened).content[0].text;
-    assert(text === "error: session s1 was closed while it opened", text);
-  } finally {
-    await c.close();
-  }
+  c.raw("open"); // its reply never comes: the connection goes
+  await new Promise((r) => setTimeout(r, 200));
+  const t0 = performance.now();
+  await c.close();
+  const ms = performance.now() - t0;
+  assert(ms < 5000, "the end waited " + Math.round(ms) + " ms");
 });
 
 Deno.test("agent_mcp: errors name no local path, with either separator", () => {
@@ -413,7 +409,7 @@ Deno.test("agent_mcp: errors name no local path, with either separator", () => {
   }
 });
 
-Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout", async () => {
+Deno.test("agent_mcp: a piped open, start, step and close run in order, and print nothing else on stdout", async () => {
   const task = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", ROOT)),
   ).tasks["agent-mcp"].command.split(" ");
@@ -436,7 +432,8 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
     },
     { method: "notifications/initialized" },
     { id: 2, method: "tools/call", params: { name: "open", arguments: {} } },
-    // Sent before open's reply: it waits for the session
+    // Sent before open's reply: they wait for the session, and close runs
+    // after them, in order
     {
       id: 3,
       method: "tools/call",
@@ -444,6 +441,21 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
         name: "start",
         arguments: { session: "s1", map: GD_MAPS.level },
       },
+    },
+    {
+      id: 4,
+      method: "tools/call",
+      params: { name: "step", arguments: { session: "s1", tics: 72 } },
+    },
+    {
+      id: 5,
+      method: "tools/call",
+      params: { name: "close", arguments: { session: "s1" } },
+    },
+    {
+      id: 6,
+      method: "tools/call",
+      params: { name: "observe", arguments: { session: "s1" } },
     },
   ].map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join("");
   const writer = child.stdin.getWriter();
@@ -456,11 +468,20 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
     return JSON.parse(line);
   });
   assert(
-    replies.map((r) => r.id).sort().join() === "1,2,3",
+    replies.map((r) => r.id).sort().join() === "1,2,3,4,5,6",
     "replies: " + lines.join("\n"),
   );
-  const start = replies.find((r) => r.id === 3);
-  assert(start.result.isError !== true, "start: " + JSON.stringify(start));
+  for (const id of [2, 3, 4, 5]) {
+    const r = replies.find((r) => r.id === id);
+    assert(r.result.isError !== true, id + ": " + JSON.stringify(r));
+  }
+  const step = replies.find((r) => r.id === 4).result.content[0].text;
+  assert(/\ntic=[0-9]+ hash=/.test(step), step);
+  const after = replies.find((r) => r.id === 6).result;
+  assert(
+    after.isError === true && after.content[0].text.includes("s1 is closed"),
+    JSON.stringify(after),
+  );
 });
 
 Deno.test({
@@ -842,45 +863,80 @@ Deno.test({
 // close ends a session at once, whatever is queued: the call in flight ends
 // with its process and the calls behind it fail. A second close waits for the
 // first.
+const tic_of = (text) => Number(/\ntic=([0-9]+)/.exec(text)[1]);
+
+// A cancelled step stops at its next tic, and the session runs on from there;
+// a cancelled call still queued is dropped, and only it
 Deno.test({
-  name: "agent_mcp: close ends a session at once, failing its queued calls",
+  name:
+    "agent_mcp: a cancelled step stops between tics, and a queued one is dropped",
   ...ENGINE_TEST,
   fn: async () => {
-    const children = [];
-    const c = await mcp_client({
-      open: async (content, signal) => {
-        const s = await agent_mcp_open_child(content, signal);
-        children.push(s);
-        return s;
-      },
-    });
+    const c = await mcp_client();
     try {
       const s = await c.open();
       await c.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
-      // seconds of tics, twice
-      const long = { session: s, tics: 72 * 60 };
-      const inflight = c.raw("step", long);
-      const queued = c.raw("step", long);
-      await new Promise((r) => setTimeout(r, 50));
+      const tic0 = tic_of(await c.call("observe", { session: s, ents: 0 }));
+      const step = (tics, id) =>
+        c.request("tools/call", {
+          name: "step",
+          arguments: { session: s, tics, ents: 0 },
+        }, id);
+
+      // Running: a minute of tics, cancelled after a moment
+      step(72 * 60, 9001); // no reply: the SDK sends none for a cancelled call
+      const after = c.call("observe", { session: s, ents: 0 });
+      await new Promise((r) => setTimeout(r, 300));
       const t0 = performance.now();
-      const [first, second] = await Promise.all([
-        c.call("close", { session: s }),
-        c.call("close", { session: s }),
-      ]);
+      c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+      const tic1 = tic_of(await after);
       const ms = performance.now() - t0;
-      assert(ms < 2000, "close waited " + Math.round(ms) + " ms");
-      assert(first === "session s1 is closed" && second === first, second);
-      assert(children[0].ended !== null, "the child outlived close");
-      for (const r of [await inflight, await queued]) {
-        assert(
-          r.isError === true && r.content[0].text.includes("s1 is closed"),
-          JSON.stringify(r),
-        );
-      }
+      assert(ms < 1500, "the step ran on for " + Math.round(ms) + " ms");
+      assert(tic1 > tic0 && tic1 < tic0 + 72 * 60, tic0 + " -> " + tic1);
+      const next = await c.call("step", { session: s, tics: 1, ents: 0 });
+      assert(tic_of(next) === tic1 + 1, "the session runs on: " + next);
+
+      // Queued: dropped, while the calls on either side run
+      const first = step(72, 9002);
+      step(720, 9003);
+      const last = c.call("observe", { session: s, ents: 0 });
+      c.notify("notifications/cancelled", { requestId: 9003, reason: "test" });
+      const r = await first;
+      assert(r.result.isError !== true, JSON.stringify(r));
+      assert(tic_of(r.result.content[0].text) === tic1 + 1 + 72, "first");
+      assert(tic_of(await last) === tic1 + 1 + 72, "the queued step ran");
+      assert(c.unmatched.length === 0, JSON.stringify(c.unmatched));
     } finally {
       await c.close();
     }
   },
+});
+
+// A cancelled call that doesn't stop ends its session with its process
+Deno.test("agent_mcp: a cancelled call that doesn't stop ends its session", async () => {
+  const c = await mcp_client({
+    open: stand_in_open("hang-after-open"),
+    cancel_grace: 200,
+  });
+  try {
+    const s = await c.open();
+    c.request("tools/call", {
+      name: "cmd",
+      arguments: { session: s, text: "x" },
+    }, 9001);
+    const after = c.raw("observe", { session: s });
+    await new Promise((r) => setTimeout(r, 50));
+    c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+    const text = (await after).content[0].text;
+    assert(
+      text.startsWith(
+        "error: session s1 has ended: the call was cancelled and didn't stop within 200 ms",
+      ),
+      text,
+    );
+  } finally {
+    await c.close();
+  }
 });
 
 // A stub session: no process
@@ -893,6 +949,7 @@ const stub = (fails = false) => (_content, signal) =>
           request: () => Promise.resolve({ text: "ok", tic: 0, hash: "" }),
           close: () => Promise.resolve(),
           kill: () => {},
+          cancel: () => {},
         }),
       20,
     );
@@ -916,6 +973,7 @@ Deno.test("agent_mcp: the server's end waits for a closing session", async () =>
           return new Promise((r) => release = r);
         },
         kill: () => {},
+        cancel: () => {},
       }),
   });
   const s = await c.open();
@@ -965,7 +1023,8 @@ Deno.test("agent_mcp: open refuses past the cap, and close behind a failing open
 });
 
 // close (and the server's end) stops an open that hasn't finished
-Deno.test("agent_mcp: close stops a session that is still opening", async () => {
+// A cancelled open stops its child and leaves no session
+Deno.test("agent_mcp: a cancelled open leaves no session", async () => {
   const c = await mcp_client({
     open: (_content, signal) =>
       new Promise((_resolve, reject) =>
@@ -973,18 +1032,14 @@ Deno.test("agent_mcp: close stops a session that is still opening", async () => 
       ),
   });
   try {
-    const opened = c.raw("open");
+    c.request("tools/call", { name: "open", arguments: {} }, 9001); // no reply
+    const queued = c.raw("observe", { session: "s1" });
     await new Promise((r) => setTimeout(r, 10));
-    assert(
-      (await c.call("close", { session: "s1" })) === "session s1 is closed",
-      "close",
-    );
-    const r = await opened;
-    assert(
-      r.isError === true &&
-        r.content[0].text === "error: session s1 was closed while it opened",
-      JSON.stringify(r),
-    );
+    c.notify("notifications/cancelled", { requestId: 9001, reason: "test" });
+    const q = (await queued).content[0].text;
+    assert(q.startsWith("error: session s1 did not open: "), q);
+    const after = (await c.raw("observe", { session: "s1" })).content[0].text;
+    assert(after.includes('no session "s1"'), after);
   } finally {
     await c.close();
   }

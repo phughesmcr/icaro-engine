@@ -250,6 +250,7 @@ export class DevSession {
   #ended: string | null = null; // why no more requests can run
   #done: Promise<void>; // the child exited and its pipes are drained
   #closing: Promise<void> | null = null;
+  #inflight: number | null = null; // the request sent and not yet answered
 
   constructor(child: Deno.ChildProcess, dir: string | null, timeout: number) {
     this.#child = child;
@@ -312,10 +313,21 @@ export class DevSession {
 
   /**
    * Ends the child now, as a crash would. The waiting requests then fail
-   * with why it ended.
+   * with why it ended: why, if given, else the child's exit.
    */
-  kill(): void {
+  kill(why?: string): void {
+    if (why !== undefined) this.#end(why);
     this.#signal("SIGKILL");
+  }
+
+  /**
+   * Asks the child to stop the request it is running, outside the queue. A
+   * play child stops step, goto and attack at their next tic, and the request
+   * fails; one that has already answered is left alone.
+   */
+  cancel(): void {
+    if (this.#inflight === null || this.#ended !== null) return;
+    this.#send({ id: 0, op: "cancel", args: [this.#inflight] }).catch(() => {});
   }
 
   // SIGTERM first: the browser child has a server of its own to stop
@@ -355,9 +367,11 @@ export class DevSession {
       }, this.#timeout);
       try {
         // a write to a child that died fails; reply then says why it died
+        this.#inflight = id;
         await this.#send({ id, op, args }).catch(() => {});
         return await reply;
       } finally {
+        this.#inflight = null;
         clearTimeout(timer);
       }
     });

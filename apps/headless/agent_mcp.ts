@@ -17,8 +17,17 @@
 // runs once a process. open fixes the session's content (mcp/content.ts: the
 // repository's data, or a base and game directories of the game data folder)
 // and returns its id, which every other tool takes; a connection has at most
-// AGENT_MCP_MAX_SESSIONS open. close ends a session and its process at once:
-// a call in flight ends with the process, and the calls queued behind it fail.
+// AGENT_MCP_MAX_SESSIONS open. close is queued like any call: it ends the
+// session and its process after the calls sent before it, and the calls sent
+// after it fail.
+//
+// Cancellation (notifications/cancelled): a cancelled call still queued is
+// dropped. One running is asked to stop (mcp/session_child.ts cancel): step,
+// goto and attack stop at their next tic and the session runs on, where that
+// tic left it, so a run with a cancelled call no longer replays. A call that
+// hasn't stopped within AGENT_MCP_CANCEL_GRACE (start, cmd) is ended with its
+// process, and the session with it. The SDK sends no reply to a cancelled
+// call.
 // This process runs no game: it holds the tools, the sessions and their queues,
 // and of the engine imports only src/platform/sys.ts, for open's name check
 // (comGameDirIsValid, through mcp/content.ts).
@@ -56,9 +65,9 @@
 // traces name local paths. No error names one (agent_mcp_scrub): the data
 // folder becomes <data>, the checkout ".", the home folder "~".
 //
-// At the end of stdin the server answers the calls already queued, then closes
-// every session as close does; on SIGINT or SIGTERM it closes them without
-// answering what is queued, and on a second signal it exits without waiting.
+// At the end of stdin the server answers the calls already queued, then ends
+// every session; on SIGINT or SIGTERM it ends them at once, without answering
+// what is queued (close_all), and on a second signal it exits without waiting.
 // A child also exits when its stdin ends, so none outlives a server that is
 // killed.
 //
@@ -108,7 +117,7 @@ export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
 // names the session's maps.
 const INSTRUCTIONS =
   `Plays Quake headless, in sessions. Call open first: it returns a session id, which every other tool takes, and the session's start map; open's base and game choose other content. close ends a session.
-Each session is a game of its own, frozen between calls: it advances only in start, step, goto, attack and cmd (72 tics = 1 s of game time). Calls to one session run one at a time, in the order they arrive.
+Each session is a game of its own, frozen between calls: it advances only in start, step, goto, attack and cmd (72 tics = 1 s of game time). Calls to one session run one at a time, in the order they arrive. A long call can be cancelled (notifications/cancelled): step, goto and attack stop at their next tic and the session runs on; a cancelled call that doesn't stop within 2 s (start, cmd) ends its session. A cancelled call still queued is dropped.
 Then start {session, map: <its start map>, skill: 1}. Each result is an observation:
 - a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);
 - entity lines "#id kind distance yawN [pitchN] [hidden] [hpN]": step with {yaw: N} to face one;
@@ -271,7 +280,11 @@ const MENU_ARGS = z.strictObject({ session: SESSION, label: z.string() });
 export type AgentMcpSession = {
   request(op: string, ...args: unknown[]): Promise<unknown>;
   close(): Promise<void>; // resolves once its process has ended
-  kill(): void; // ends its process now, and a call in flight with it
+  // ends its process now, and a call in flight with it; why, if given, is
+  // then its ended
+  kill(why?: string): void;
+  // asks the call in flight to stop at its next tic (mcp/session_child.ts)
+  cancel(): void;
   // Why no more calls can run (its first line names no local path), or null
   readonly ended: string | null;
 };
@@ -284,6 +297,13 @@ export type AgentMcpOpener = (
 
 /** How many sessions a connection may have open at once, by default */
 export const AGENT_MCP_MAX_SESSIONS = 8;
+
+/**
+ * How long a cancelled call has to stop, by default, before its session's
+ * process is killed: step, goto and attack stop at their next tic; start,
+ * cmd and the others don't stop
+ */
+export const AGENT_MCP_CANCEL_GRACE = 2000;
 
 /** The opener agent_mcp_serve uses by default: a session child of its own */
 export async function agent_mcp_open_child(
@@ -392,7 +412,8 @@ type Entry = {
   opening: Promise<AgentMcpSession>; // settles once open has
   queue: Promise<unknown>; // the session's last call; never rejects
   busy: boolean; // a call is running in it
-  closed: Promise<void> | null; // once closing: settles when its process has ended
+  close_reply: Promise<Reply> | null; // close's, queued
+  closed: Promise<void> | null; // once ending: settles when its process has ended
 };
 
 /**
@@ -408,10 +429,16 @@ export class AgentMcpSessions {
   #closed = new Set<string>(); // ids closed, so that their calls say so
   #next = 1;
   #pending = new Set<Promise<Reply>>(); // calls not yet answered
+  #grace: number;
 
-  constructor(open: AgentMcpOpener, max = AGENT_MCP_MAX_SESSIONS) {
+  constructor(
+    open: AgentMcpOpener,
+    max = AGENT_MCP_MAX_SESSIONS,
+    grace = AGENT_MCP_CANCEL_GRACE,
+  ) {
     this.#open = open;
     this.#max = max;
+    this.#grace = grace;
   }
 
   // Counts a call until it is answered
@@ -421,15 +448,22 @@ export class AgentMcpSessions {
     return run;
   }
 
-  // Runs body after the session's earlier calls, unless it has closed
+  // Runs body after the session's earlier calls, unless it has closed or the
+  // call was cancelled. A cancel while it runs asks the child to stop it
+  // (AgentMcpSession.cancel), and kills the child if it hasn't within #grace.
+  // A cancelled call's reply isn't sent: the SDK drops it.
   #queue(
     entry: Entry,
     body: (s: AgentMcpSession) => Promise<string> | string,
+    signal?: AbortSignal,
   ): Promise<Reply> {
     const { id } = entry;
     const closed = () => reply_error("session " + id + " is closed");
+    const cancelled = () => reply_error("cancelled");
+    const aborted = () => signal !== undefined && signal.aborted;
     const run = entry.queue.then(async () => {
       if (entry.closed !== null) return closed();
+      if (aborted()) return cancelled();
       let s: AgentMcpSession;
       try {
         s = await entry.opening;
@@ -440,7 +474,18 @@ export class AgentMcpSessions {
             (err instanceof Error ? err.message : String(err)),
         );
       }
+      if (aborted()) return cancelled();
       entry.busy = true;
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      const on_cancel = () => {
+        s.cancel();
+        grace = setTimeout(() =>
+          s.kill(
+            "the call was cancelled and didn't stop within " + this.#grace +
+              " ms",
+          ), this.#grace);
+      };
+      signal?.addEventListener("abort", on_cancel, { once: true });
       try {
         return reply(await body(s));
       } catch (err) {
@@ -452,6 +497,8 @@ export class AgentMcpSessions {
         );
       } finally {
         entry.busy = false;
+        signal?.removeEventListener("abort", on_cancel);
+        clearTimeout(grace);
       }
     });
     entry.queue = run;
@@ -469,8 +516,9 @@ export class AgentMcpSessions {
     );
   }
 
-  // Closes a session at once, not after its queued calls: they fail, and a
-  // call in flight ends with its process. Resolves once that has ended.
+  // Ends a session: a queued close, once the calls before it have run, or
+  // close_all at once, when queued calls fail and a call in flight (or an
+  // open) ends with its process. Resolves once that has ended.
   #end(entry: Entry): Promise<void> {
     if (entry.closed === null) {
       this.#entries.delete(entry.id);
@@ -495,9 +543,9 @@ export class AgentMcpSessions {
 
   /**
    * open: makes the id at once, so calls to it queue behind the open. A
-   * failed open leaves no session.
+   * failed or cancelled open leaves no session.
    */
-  open(args: z.infer<typeof OPEN_ARGS>): Promise<Reply> {
+  open(args: z.infer<typeof OPEN_ARGS>, signal?: AbortSignal): Promise<Reply> {
     if (this.#entries.size >= this.#max) {
       return this.#track(Promise.resolve(reply_error(
         "open: " + this.#max + " sessions are open (" +
@@ -507,6 +555,7 @@ export class AgentMcpSessions {
     const id = "s" + this.#next++;
     const abort = new AbortController();
     const content = open_content(args);
+    signal?.addEventListener("abort", () => abort.abort(), { once: true });
     const opening = content.then((c) => this.#open(c, abort.signal));
     const entry: Entry = {
       id,
@@ -514,6 +563,7 @@ export class AgentMcpSessions {
       opening,
       queue: opening.catch(() => {}),
       busy: false,
+      close_reply: null,
       closed: null,
     };
     this.#entries.set(id, entry);
@@ -523,10 +573,9 @@ export class AgentMcpSessions {
     return this.#track((async () => {
       try {
         await opening;
-        if (entry.closed !== null) throw new Error("closed while it opened");
         return reply(open_text(id, await content));
       } catch (err) {
-        if (entry.closed === null) return reply_error(err);
+        if (abort.signal.aborted === false) return reply_error(err);
         return reply_error("session " + id + " was closed while it opened");
       }
     })());
@@ -536,27 +585,43 @@ export class AgentMcpSessions {
   call(
     id: string,
     body: (s: AgentMcpSession) => Promise<string> | string,
+    signal?: AbortSignal,
   ): Promise<Reply> {
     const entry = this.#entries.get(id);
     if (entry === undefined) {
       return this.#track(Promise.resolve(reply_error(this.#missing(id))));
     }
-    return this.#queue(entry, body);
+    return this.#queue(entry, body, signal);
   }
 
   /**
-   * close: ends the session and its process at once (see #end), and resolves
-   * once the process has ended. Closing it again waits for the same.
+   * close: queued like any call, so it ends the session and its process after
+   * the calls sent before it, and resolves once the process has ended. Calls
+   * sent after it say the session is closed; closing it again waits for the
+   * first close.
    */
   close(id: string): Promise<Reply> {
-    const entry = this.#entries.get(id) ?? this.#closing.get(id);
     const text = "session " + id + " is closed";
-    if (entry === undefined) {
-      return this.#track(Promise.resolve(
-        this.#closed.has(id) ? reply(text) : reply_error(this.#missing(id)),
-      ));
+    const entry = this.#entries.get(id);
+    if (entry !== undefined) {
+      this.#entries.delete(id);
+      this.#closing.set(id, entry);
+      this.#closed.add(id);
+      const run = entry.queue.then(() => this.#end(entry)).then(() =>
+        reply(text)
+      );
+      entry.queue = entry.close_reply = run;
+      return this.#track(run);
     }
-    return this.#track(this.#end(entry).then(() => reply(text)));
+    const closing = this.#closing.get(id);
+    if (closing !== undefined) {
+      return this.#track(
+        closing.close_reply ?? closing.closed!.then(() => reply(text)), // one of them is set while closing
+      );
+    }
+    return this.#track(Promise.resolve(
+      this.#closed.has(id) ? reply(text) : reply_error(this.#missing(id)),
+    ));
   }
 
   /**
@@ -571,8 +636,9 @@ export class AgentMcpSessions {
   }
 
   /**
-   * Closes every session as close does, those still closing too, and
-   * resolves once all their processes have ended
+   * Ends every session at once, those still opening or closing too: calls
+   * still queued fail, and a call in flight ends with its process. Resolves
+   * once all the processes have ended.
    */
   close_all(): Promise<void> {
     const entries = [...this.#entries.values(), ...this.#closing.values()];
@@ -584,13 +650,17 @@ export class AgentMcpSessions {
 
 // Runs a play op in the session's child, with the footer
 function tool(sessions: AgentMcpSessions, op: SessionOp) {
-  return ({ session, ...args }: { session: string }) =>
+  return ({ session, ...args }: { session: string }, ctx: ToolContext) =>
     sessions.call(session, async (s) => {
       const r = await s.request(op, args) as SessionResult;
       return r.text + "\ntic=" + r.tic +
         (r.hash !== "" ? " hash=" + r.hash : "");
-    });
+    }, ctx.mcpReq.signal);
 }
+
+// What a tool handler is given besides its arguments: the request's signal
+// aborts on notifications/cancelled
+type ToolContext = { mcpReq: { signal: AbortSignal } };
 
 const LOCAL = { destructiveHint: false, openWorldHint: false };
 
@@ -601,15 +671,21 @@ const LOCAL = { destructiveHint: false, openWorldHint: false };
 export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
 
-  server.registerTool("open", {
-    description:
-      "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
-    inputSchema: OPEN_ARGS,
-    annotations: { ...LOCAL, idempotentHint: false },
-  }, (args: z.infer<typeof OPEN_ARGS>) => sessions.open(args));
+  server.registerTool(
+    "open",
+    {
+      description:
+        "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
+      inputSchema: OPEN_ARGS,
+      annotations: { ...LOCAL, idempotentHint: false },
+    },
+    (args: z.infer<typeof OPEN_ARGS>, ctx: ToolContext) =>
+      sessions.open(args, ctx.mcpReq.signal),
+  );
 
   server.registerTool("close", {
-    description: "Ends a session and its process.",
+    description:
+      "Ends a session and its process, after the calls sent to it before.",
     inputSchema: CLOSE_ARGS,
     annotations: {
       destructiveHint: true,
@@ -629,7 +705,7 @@ export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
     "step",
     {
       description:
-        "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation.",
+        "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. A cancel stops it at its next tic.",
       inputSchema: STEP_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
@@ -640,7 +716,7 @@ export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
     "goto",
     {
       description:
-        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout.",
+        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. A cancel stops it at its next tic.",
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
@@ -662,7 +738,7 @@ export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
     "attack",
     {
       description:
-        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout.",
+        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. A cancel stops it at its next tic.",
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
@@ -736,6 +812,7 @@ export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
 export type AgentMcpServeOptions = {
   open?: AgentMcpOpener; // how a session starts (default: a child of its own)
   max_sessions?: number; // open at once (default AGENT_MCP_MAX_SESSIONS)
+  cancel_grace?: number; // ms (default AGENT_MCP_CANCEL_GRACE)
   onclose?: () => void; // after the connection has closed
 };
 
@@ -752,6 +829,7 @@ export function agent_mcp_serve(
   const sessions = new AgentMcpSessions(
     options.open ?? agent_mcp_open_child,
     options.max_sessions,
+    options.cancel_grace,
   );
   const handle = serveStdio(() => {
     const server = agent_mcp_server(sessions);

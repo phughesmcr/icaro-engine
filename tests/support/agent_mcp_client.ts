@@ -49,6 +49,7 @@ export function local_open(content) {
     },
     close: () => Promise.resolve(),
     kill: () => {},
+    cancel: () => {},
   });
 }
 

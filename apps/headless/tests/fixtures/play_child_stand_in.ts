@@ -5,6 +5,7 @@
 //   die-in-open: dies on its first request, with a stack trace on stderr
 //   die-after-open: answers open, then dies on the next request the same way
 //   silent: never answers
+//   hang-after-open: answers open, then nothing
 
 import { TextLineStream } from "@std/streams/text-line-stream";
 
@@ -44,6 +45,12 @@ let answered = 0;
 for await (const line of lines) {
   const { id } = JSON.parse(line);
   if (mode === "silent") continue;
+  if (mode === "hang-after-open") {
+    if (answered++ === 0) {
+      console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));
+    }
+    continue;
+  }
   if (mode === "die-after-open" && answered === 0) {
     console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));
     answered++;

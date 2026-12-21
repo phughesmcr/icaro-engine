@@ -160,6 +160,7 @@ async function opened(args) {
       request: () => Promise.reject(new Error("a stub")),
       close: () => Promise.resolve(),
       kill: () => {},
+      cancel: () => {},
     });
   const c = await mcp_client({ open: stub });
   try {

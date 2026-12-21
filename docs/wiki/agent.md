@@ -34,11 +34,17 @@ turning for a number of tics.
 Over MCP an agent plays in sessions. `open` starts one, a headless game in a
 child process of its own, on the repository's data or on the content its
 `base`, `game` and `gamedir` name, and returns its id and start map. Every other
-tool takes that id, and `close` ends the session and kills its process, failing
-the calls still queued. At most 8 sessions are open at a time. Each session's
-calls run one at a time, in the order they arrive; sessions run side by side,
-so two with the same seed and calls reach the same state hash. A session whose
-process dies says so on every later call. The server takes no arguments.
+tool takes that id, and `close` ends the session and its process. At most 8
+sessions are open at a time. Each session's calls run one at a time, in the
+order they arrive, `close` included; sessions run side by side, so two with the
+same seed and calls reach the same state hash. A session whose process dies
+says so on every later call. The server takes no arguments.
+
+A long call can be cancelled (`notifications/cancelled`). A queued one is
+dropped. A running `step`, `goto` or `attack` stops at its next tic and the
+session runs on from there, so that run no longer replays. A call that hasn't
+stopped within 2 s (`start`, `cmd`) ends its session with its process. The
+child stops a call through `agentCancel`, which `agentTic` checks.
 
 There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In

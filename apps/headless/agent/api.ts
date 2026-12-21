@@ -35,8 +35,10 @@ export {
 } from "./types.ts";
 export { agentNavGraph } from "./level_graph.ts";
 export {
+  AGENT_CANCELLED,
   AGENT_TIC,
   agentAttach,
+  agentCancel,
   agentDetach,
   agentLockstep,
   agentMode,
