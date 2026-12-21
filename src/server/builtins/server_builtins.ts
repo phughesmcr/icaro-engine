@@ -111,6 +111,8 @@ import {
   pfGetsurfacepoint,
   pfGetsurfacetexture,
 } from "./surfaces.ts";
+import * as sb from "../../vm/string_buffer.ts";
+import * as pj from "../../vm/json.ts";
 import {
   pfFindchain,
   pfFindchainflags,
@@ -442,6 +444,25 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["findchain", pfFindchain, 402, null], // entity(.string fld, string match, optional .entity chain)
   ["findchainfloat", pfFindchainfloat, 403, null], // entity(.float fld, float match, optional .entity chain)
   ["findflags", pfFindflags, 449, null], // entity(entity start, .float fld, float match)
+  ["hash_createtab", sb.pfHashCreatetab, 287, null], // float(float size, optional float defaulttype)
+  ["hash_destroytab", sb.pfHashDestroytab, 288, null], // void(float table)
+  ["hash_add", sb.pfHashAdd, 289, null], // void(float table, string name, __variant value, optional float typeandflags)
+  ["hash_get", sb.pfHashGet, 290, null], // __variant(float table, string name, ...)
+  ["hash_delete", sb.pfHashDelete, 291, null], // __variant(float table, string name)
+  ["hash_getkey", sb.pfHashGetkey, 292, null], // string(float table, float index)
+  ["hash_getcb", sb.pfHashGetcb, 293, null], // void(float table, void(string key, __variant value) callback, optional string name)
+  ["buf_create", sb.pfBufCreate, 460, null], // float()
+  ["buf_del", sb.pfBufDel, 461, null], // void(float buf)
+  ["buf_getsize", sb.pfBufGetsize, 462, null], // float(float buf)
+  ["buf_copy", sb.pfBufCopy, 463, null], // void(float from, float to)
+  ["buf_sort", sb.pfBufSort, 464, null], // void(float buf, float prefixlen, float backwards)
+  ["buf_implode", sb.pfBufImplode, 465, null], // string(float buf, string glue)
+  ["bufstr_get", sb.pfBufstrGet, 466, null], // string(float buf, float index)
+  ["bufstr_set", sb.pfBufstrSet, 467, null], // void(float buf, float index, string s)
+  ["bufstr_add", sb.pfBufstrAdd, 468, null], // float(float buf, string s, float order)
+  ["bufstr_free", sb.pfBufstrFree, 469, null], // void(float buf, float index)
+  ["buf_cvarlist", sb.pfBufCvarlist, 517, null], // void(float buf, string pattern, string antipattern)
+  ["bufstr_find", sb.pfBufstrFind, 537, null], // float(float buf, string match, float rule, float start, float step)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -547,6 +568,17 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["memgetval", pfMemgetval, 388, null], // __variant(__variant *dst, float ofs)
   ["memsetval", pfMemsetval, 389, null], // void(__variant *dst, float ofs, __variant val)
   ["memptradd", pfMemptradd, 390, null], // __variant*(__variant *base, int ofs)
+  // FTEQW's JSON builtins, numberless
+  ["json_parse", pj.pfJsonParse, 0, null],
+  ["json_free", pj.pfJsonFree, 0, null],
+  ["json_get_value_type", pj.pfJsonGetValueType, 0, null],
+  ["json_get_integer", pj.pfJsonGetInteger, 0, null],
+  ["json_get_float", pj.pfJsonGetFloat, 0, null],
+  ["json_get_string", pj.pfJsonGetString, 0, null],
+  ["json_get_name", pj.pfJsonGetName, 0, null],
+  ["json_get_length", pj.pfJsonGetLength, 0, null],
+  ["json_get_child_at_index", pj.pfJsonGetChildAtIndex, 0, null],
+  ["json_find_object_child", pj.pfJsonFindObjectChild, 0, null],
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is

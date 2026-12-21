@@ -146,11 +146,12 @@ empty cell means that it doesn't apply there.
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | done | done |
-| `bitshift`, `whichpack`, `search_*`, string buffers (`buf_*`) | QSS, FTE | missing | done |
+| String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
+| `bitshift`, `whichpack`, `search_*` | QSS, FTE | missing | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | missing | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
-| Hash tables (`hash_*`), `json_*`, `instr`, `strtrim`, `crc16`, `uri_escape` | QSS, FTE | missing | done |
+| `instr`, `strtrim`, `crc16`, `uri_escape` | QSS, FTE | missing | done |
 | `checkpvs`, `getmodelindex`, `stopsound`; renaming, copying and removing files | QSS, FTE | missing | done |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
