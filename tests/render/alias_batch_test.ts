@@ -101,7 +101,12 @@ Deno.test("alias batch: rows of one model, skin and poses are one draw, each row
     const o = row * ALIAS_INSTANCE_STRIDE;
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 4; c++) {
-        assertNear(a[o + r * 4 + c], m[c * 4 + r], 1e-5, `row ${row} m${r}${c}`);
+        assertNear(
+          a[o + r * 4 + c],
+          m[c * 4 + r],
+          1e-5,
+          `row ${row} m${r}${c}`,
+        );
       }
     }
     assertNear(a[o + ALIAS_INSTANCE_SHADE + 1], 0.25 * row, 1e-6, "shade");
@@ -150,7 +155,9 @@ Deno.test("alias batch: other poses are another batch, and a batch of one isn't 
     "each its pose template",
   );
   const labels = shown.map((m) =>
-    [0, 1].map((i) => instances(m)[i * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL]).join()
+    [0, 1].map((i) =>
+      instances(m)[i * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL]
+    ).join()
   ).sort();
   assertEqual(labels.join(" "), "7,9 8,10", "rows 0 and 2, rows 1 and 3");
 });
@@ -186,7 +193,11 @@ Deno.test("alias batch: a batch grows past its first buffer", () => {
   assertEqual(batch.count, 40, "forty instances");
   const a = instances(batch);
   assert(a.length >= 40 * ALIAS_INSTANCE_STRIDE, "room");
-  assertEqual(a[39 * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL], 46, "last label");
+  assertEqual(
+    a[39 * ALIAS_INSTANCE_STRIDE + ALIAS_INSTANCE_LABEL],
+    46,
+    "last label",
+  );
 });
 
 Deno.test("alias batch: the sphere holds every instance's", () => {

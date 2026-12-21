@@ -117,7 +117,8 @@ function skinHandle(t: InstanceTable, row: number): number {
 function batchable(t: InstanceTable, row: number): boolean {
   if (t.kind[row] !== INSTANCE_ALIAS) return false;
   if (
-    (t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN)) !==
+    (t.flags[row] &
+      (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN)) !==
       0
   ) return false;
   const alpha = t.alpha[row];
@@ -260,7 +261,9 @@ function drawRun(t: InstanceTable, start: number, end: number): boolean {
   const pose2 = t.pose2[first];
   const template = glDrawAliasFrame(handle, pose2);
   if (template === null) return false;
-  const template1 = pose1 === pose2 ? template : glDrawAliasFrame(handle, pose1);
+  const template1 = pose1 === pose2 ?
+    template :
+    glDrawAliasFrame(handle, pose1);
   if (template1 === null) return false;
 
   const material = rGetAliasBatchMaterial(data, t, first);
@@ -279,11 +282,15 @@ function drawRun(t: InstanceTable, start: number, end: number): boolean {
   geometry.setAttribute("normal", template.normalAttr);
   geometry.setAttribute("normal1", template1.normalAttr);
   geometry.setAttribute("uv", template.uvAttr);
-  if (geometry.index !== template.indexAttr) geometry.setIndex(template.indexAttr);
+  if (geometry.index !== template.indexAttr) {
+    geometry.setIndex(template.indexAttr);
+  }
 
   const count = end - start;
   reserve(batch, count);
-  for (let i = 0; i < count; i++) writeInstance(batch, data, i, t, order[start + i]);
+  for (let i = 0; i < count; i++) {
+    writeInstance(batch, data, i, t, order[start + i]);
+  }
 
   const mesh = batch.mesh;
   mesh.count = count;
