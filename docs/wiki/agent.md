@@ -60,9 +60,12 @@ without one, a lockstep step throws.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
-- `cmd` guesses how long to wait for a remote server's reply. (unchecked)
-- Content other than LibreQuake has been played over MCP for only a second.
-  (unchecked)
+- `cmd` guesses how long to wait for a remote server's reply, and can guess short:
+  with the server in its Worker, `edict` returned the previous call's output
+  (desktop Chromium, 21 December 2026).
+- Content other than LibreQuake has had little play over MCP: id1 with Copper on
+  `e1m1` for under a minute, with movement, shooting, a save and a load
+  (21 December 2026).
 - Undecided: whether `window.icaro` should need `?agent=` in production, and
   whether a benchmark should see other players as NetQuake or as QuakeWorld
   shows them.

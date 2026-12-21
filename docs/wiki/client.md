@@ -84,7 +84,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   Ironwail doesn't. Whether to ignore it or show a scoreboard is undecided.
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
-- Playing a demo recorded in a browser hasn't been tried. (unchecked)
 - Drawing entities:
   - During an intermission on a remote server, with the chase camera on and a
     mod that leaves the player's modelindex set, the camera uses the frozen

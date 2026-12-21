@@ -195,9 +195,9 @@ Not tested:
   a rerelease finale. (unchecked)
 - ctf in a browser-hosted room, a carrier fragged by an enemy, and a dropped
   flag left to return by itself. (unchecked)
-- Joining a room from the menu during a LibreQuake game, and a player with
-  LibreQuake lite joining a room on `start`, whose map differs from the full
-  release's. (unchecked)
+- A player with LibreQuake lite joining a room on `start`, whose map differs from
+  the full release's. (unchecked) Joining a room from the menu during a LibreQuake
+  game works (desktop Chromium, 21 December 2026).
 
 ## Decisions
 
