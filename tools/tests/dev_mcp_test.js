@@ -4,6 +4,7 @@
 
 import { PassThrough } from "node:stream";
 import {
+  DEV_CALLS,
   dev_mcp_close_all,
   dev_mcp_serve,
   DEV_READS,
@@ -199,7 +200,7 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
     assert(Array.isArray(netplay.errors), "netplay read: " + netplay);
     await refused(
       dev("edicts", "nothing"),
-      /exports no function/,
+      /^error: dev: edicts has no function "nothing" \(functions: get, find, set\)$/,
       "an unknown function",
     );
 
@@ -294,6 +295,54 @@ Deno.test("dev-mcp: dev's description lists every dev function", async () => {
       ...listed(DEV_WRITES, module),
     ].sort();
     assertJson(described, exported, module + "'s functions");
+  }
+});
+
+Deno.test("dev-mcp: dev refuses what its description doesn't list", async () => {
+  const c = await connect();
+  try {
+    // No session is open: the check comes first, so nothing is imported
+    const dev = (module, fn) =>
+      c.call("dev", { session: "s1", module, fn, args: [] });
+    const modules = [...DEV_CALLS.keys()].join(", ");
+    const no_module = (module) =>
+      "error: dev: no module " + JSON.stringify(module) + " (modules: " +
+      modules + ")";
+    for (const module of ["nosuch", "guard", "remote", "constructor"]) {
+      try {
+        await dev(module, "x");
+        throw new Error(module + ": was not refused");
+      } catch (err) {
+        assertJson(err.message, no_module(module), module);
+        assert(
+          err.message.includes(ROOT) === false &&
+            err.message.includes("file:") === false,
+          module + ": a local path",
+        );
+      }
+    }
+    for (
+      const [module, fn] of [
+        ["edicts", "devMatches"],
+        ["edicts", "constructor"],
+        ["view", "__proto__"],
+        ["cvars", "set"],
+      ]
+    ) {
+      await refused(
+        dev(module, fn),
+        new RegExp(
+          "^error: dev: " + module + " has no function " +
+            JSON.stringify(fn) + " \\(functions: " +
+            [...DEV_CALLS.get(module)].join(", ") + "\\)$",
+        ),
+        module + "." + fn,
+      );
+    }
+    // a listed function reaches the session, which isn't open
+    await refused(dev("cvars", "get"), /^error: no session "s1"/, "cvars get");
+  } finally {
+    await c.close();
   }
 });
 
