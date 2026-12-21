@@ -4,6 +4,7 @@
 // refusal of the map tier and truth without a local server.
 
 import { assert } from "../../../../tests/support/assert.ts";
+import { fileURLToPath } from "node:url";
 import { TextLineStream } from "@std/streams/text-line-stream";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
@@ -18,8 +19,8 @@ function spawn() {
       "--no-prompt",
       "--allow-read",
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-      "--config=" + new URL("deno.json", ROOT).pathname,
-      new URL("apps/headless/mcp/session_child.ts", ROOT).pathname,
+      "--config=" + fileURLToPath(new URL("deno.json", ROOT)),
+      fileURLToPath(new URL("apps/headless/mcp/session_child.ts", ROOT)),
     ],
     stdin: "piped",
     stdout: "piped",
@@ -114,6 +115,11 @@ Deno.test("session_child: the map tier and truth need a local server; the protoc
     assert(twice.ok === false && /already running/.test(twice.error));
     const unknown = await s.call("eval", "1");
     assert(unknown.ok === false && /unknown op/.test(unknown.error));
+    // dev-style positional arguments are refused, not run as defaults
+    const positional = await s.call("step", 10, { buttons: "forward" });
+    assert(positional.ok === false && /one object/.test(positional.error));
+    const list = await s.call("step", [10]);
+    assert(list.ok === false && /one object/.test(list.error));
 
     await s.ok("start", { seed: 1 });
     await s.ok("observe", { map: 5, truth: true });

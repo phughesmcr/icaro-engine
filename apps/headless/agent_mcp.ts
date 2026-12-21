@@ -257,27 +257,33 @@ function reply(text: string, isError = false) {
   return isError === true ? { content, isError } : { content };
 }
 
-// Runs a play op: queued, after loading the engine, through session_child_run
-// (the fair-play gate), with the footer
+// Queues a tool body: calls run one at a time, in arrival order. A throw is
+// the tool's error.
+function queued(body: () => Promise<string> | string) {
+  const run = call_queue.then(async () => {
+    try {
+      return reply(await body());
+    } catch (err) {
+      return reply(
+        "error: " + (err instanceof Error ? err.message : String(err)),
+        true,
+      );
+    }
+  });
+  call_queue = run.catch(() => {});
+  return run;
+}
+
+// Runs a play op after loading the engine, through session_child_run (the
+// fair-play gate), with the footer
 function tool(op: SessionOp) {
-  return (args: unknown) => {
-    const run = call_queue.then(async () => {
-      try {
-        const e = await agent_mcp_engine();
-        const r = await session_child_run(e, op, args);
-        return reply(
-          r.text + "\ntic=" + r.tic + (r.hash !== "" ? " hash=" + r.hash : ""),
-        );
-      } catch (err) {
-        return reply(
-          "error: " + (err instanceof Error ? err.message : String(err)),
-          true,
-        );
-      }
+  return (args: unknown) =>
+    queued(async () => {
+      const e = await agent_mcp_engine();
+      const r = await session_child_run(e, op, args);
+      return r.text + "\ntic=" + r.tic +
+        (r.hash !== "" ? " hash=" + r.hash : "");
     });
-    call_queue = run.catch(() => {});
-    return run;
-  };
 }
 
 // Resolves once every queued call has finished and its reply has had a turn
@@ -407,7 +413,10 @@ export function agent_mcp_server(): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     // No engine: screenshot has nothing to check or advance
-    () => reply("error: " + SCREENSHOT_HEADLESS, true),
+    () =>
+      queued(() => {
+        throw new Error(SCREENSHOT_HEADLESS);
+      }),
   );
 
   return server;

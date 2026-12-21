@@ -247,6 +247,11 @@ export const SESSION_OPS = {
 
 export type SessionOp = keyof typeof SESSION_OPS;
 
+/** A table of ops, as SESSION_OPS; the dev child passes one with its own added */
+export type SessionOpTable = Readonly<
+  Record<string, (e: SessionEngine, args: never) => Promise<string> | string>
+>;
+
 // The fair-play gate (see the header). start's map is a name, not a size
 function require_server(e: SessionEngine, args: Args): void {
   if (e.agent.agentServerActive()) return;
@@ -262,20 +267,28 @@ function require_server(e: SessionEngine, args: Args): void {
 }
 
 /**
- * Runs an op after the fair-play gate, and returns its text with the tics
- * since start and the state hash ("" when there is no server to hash).
+ * Runs an op of the table after the fair-play gate, and returns its text with
+ * the tics since start and the state hash ("" when there is no server to
+ * hash). The arguments are one object, or none.
  */
 export async function session_child_run(
   e: SessionEngine,
   op: string,
   args: unknown,
+  ops: SessionOpTable = SESSION_OPS,
 ): Promise<SessionResult> {
-  if (Object.hasOwn(SESSION_OPS, op) === false) {
+  if (Object.hasOwn(ops, op) === false) {
     throw new Error("unknown op " + JSON.stringify(op));
   }
-  const a = (typeof args === "object" && args !== null ? args : {}) as Args;
+  if (
+    args !== undefined &&
+    (typeof args !== "object" || args === null || Array.isArray(args))
+  ) {
+    throw new Error(op + ": the arguments are one object");
+  }
+  const a = (args ?? {}) as Args;
   require_server(e, a);
-  const run = SESSION_OPS[op as SessionOp] as (
+  const run = ops[op] as (
     e: SessionEngine,
     args: Args,
   ) => Promise<string> | string;
