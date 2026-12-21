@@ -54,6 +54,8 @@ much less than those engines do.
   a server shutdown all call it, so a caller keeps no list of things to clear. The
   server's `Qcvm` is not replaced, since its builtin table and `prExtfields` are
   held once; it is reset in place.
+- **Files on the server.** A server program has no folder of its own: each file it
+  writes is held to 4 MiB, but its files have no total cap.
 - **Entities.** All of a map's entities are in one flat block of memory
   ([perf](perf.md)).
 - **Full and HUD-only programs.** A client program that is the very file the server
