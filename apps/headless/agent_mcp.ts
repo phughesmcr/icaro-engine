@@ -334,11 +334,11 @@ function reply(text: string): Reply {
 // The local paths an error may name, longest first, and what they become: a
 // child's errors name folders (headless_init's "<folder> not found"), and
 // errors carry no local paths
-const ROOT = new URL("../../", import.meta.url);
+const CHECKOUT = new URL("../../", import.meta.url);
 const HOME = Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
 const LOCAL_PATHS: [string, string][] = ([
-  [ROOT.href, ""],
-  [fileURLToPath(ROOT), ""],
+  [CHECKOUT.href, ""],
+  [fileURLToPath(CHECKOUT), ""],
   [GD_DATA_DIR, "<data>/"],
   ...(HOME !== undefined && HOME !== "" ? [[HOME + "/", "~/"]] : []),
 ] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
