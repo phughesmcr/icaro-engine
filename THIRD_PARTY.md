@@ -197,12 +197,12 @@ their licence texts into one file, `static/licences.txt`, which the launcher
 links. Under Deno, `three` is the
 same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
-- **Three.js 0.187.0** (`three`, `three/webgpu`, `three/tsl`). The renderer
+- **Three.js 0.188.0** (`three`, `three/webgpu`, `three/tsl`). The renderer
   (`WebGPURenderer` with WebGL2 fallback and TSL `NodeMaterial`). Installed from
   npm (`deno.json`) and bundled & tree-shaken by Vite 8
   (Rolldown). Licence:
-  [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
-  [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
+  [MIT](https://github.com/mrdoob/three.js/blob/r188/LICENSE). Source:
+  [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r188).
 - **lean-qr 2.7.4** (`lean-qr`), by David Evans. Makes the invite screen's QR
   code (`src/ui/menu/invite.ts`) in the page; it sends nothing. Installed from
   npm (`deno.json`) and bundled by Vite. Licence:

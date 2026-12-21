@@ -125,7 +125,7 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 
 ## Three.js
 
-`three` 0.187.0 comes from npm through the root `deno.json`. `batched_mesh.ts` is
+`three` 0.188.0 comes from npm through the root `deno.json`. `batched_mesh.ts` is
 the only file that touches the private parts of its `BatchedMesh`, which the
 liquids still use: it replaces a method so that neighbouring surfaces are drawn
 in one call. If a new version changes them, `tests/render/batched_mesh_test.ts`

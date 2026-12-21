@@ -1,37 +1,53 @@
 // Origin: Icaro
 // GPU frame time for the r_gputime cvar (Phase 6, step 6.10).
 //
-// three r187 times the render passes of a frame with GPU timer queries: WebGPU
-// `timestamp-query` and WebGL2 `EXT_disjoint_timer_query_webgl2`. It does so
-// only while `backend.trackTimestamp` is true, and that costs a query set (or
-// query objects) and a read-back, so it is switched on for one frame at a time
-// and only while r_gputime is not 0:
+// three r188's GPUTimer times the render passes issued between its begin()
+// and end(), with GPU timer queries: WebGPU `timestamp-query` and WebGL2
+// `EXT_disjoint_timer_query_webgl2`. Queries are made only while a timer is
+// active, and each costs a query (or a slot in a query set) and a read-back, so
+// a timer runs for one frame at a time and only while r_gputime is not 0:
 //
-//   rGPUTimeBeginFrame  turns tracking on, unless a read-back is still out
+//   rGPUTimeBeginFrame  begins a timer, unless a read-back is still out
 //   ...the frame's passes: clear, world, blend, warp, gamma...
-//   rGPUTimeEndFrame    asks three to resolve them and turns tracking off
+//   rGPUTimeEndFrame    ends it and starts the read-back
 //
-// So a batch of queries holds exactly one engine frame and the resolved value
-// is that frame's total, summed over its passes. Frames drawn while a
+// So a measurement holds exactly one engine frame. Frames drawn while a
 // read-back is pending (it takes a few frames) are not timed. With the cvar at
-// 0 three's own default stays: tracking off, no queries, nothing resolved,
-// and these two functions return after one comparison.
+// 0 no timer runs, no query is made, and these two functions return after one
+// comparison.
 //
-// What is timed is the GPU's time inside render passes. It leaves out the
-// canvas 2D overlay (the ui/ draw files draw it on a separate canvas), buffer copies
-// outside passes and the compositor. Chrome rounds timer queries, so a single
-// value is only good to about 0.01 ms.
+// The backends measure differently (three's choice, r188): WebGPU from the start
+// of the frame's first pass to the end of its last, so time the GPU waits
+// between passes counts; WebGL2 the sum of the passes, as r187 did on both.
+// Neither counts the canvas 2D overlay (the ui/ draw files draw it on a separate
+// canvas), buffer copies outside passes or the compositor. Chrome rounds timer
+// queries, so a single value is only good to about 0.01 ms.
+//
+// three reads the queries back once a frame from its animation loop. The
+// uncapped loop (vid_vsync 0), a hidden host's Worker ticks and agent lockstep
+// don't run that loop, so each frame with a read-back out asks for it here
+// too; a second call in a frame does nothing.
 //
 // When the device can't time passes the status is GPU_UNAVAILABLE, a message
-// is printed once and the overlay says so; three is never asked to resolve
-// (it would log a warning, which the browser harness counts as a problem).
+// is printed once and the overlay says so; no timer is begun.
 
+import * as THREE from "three";
 import { conPrintf } from "../console/print.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vidState } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/cvar_desc.ts";
 import type { RendererContextLike } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
+
+/** three r188's GPUTimer, which @types/three (0.187) doesn't declare yet. */
+interface GPUTimerLike {
+  begin(): void;
+  /** null when the queries couldn't be read back */
+  end(): Promise<{ readonly delta: number } | null>;
+}
+const GPUTimer = (THREE as unknown as {
+  GPUTimer: new (renderer: unknown) => GPUTimerLike;
+}).GPUTimer;
 
 /** 1 times the GPU frame (and the overlay shows it); 0 is off. */
 export const r_gputime: CvarDesc = { name: "r_gputime", string: "0", value: 0 };
@@ -58,20 +74,28 @@ export const gputime = {
   last_ms: 0,
 };
 
-let sampling = false; // tracking is on for this frame
-let pending = false; // a resolve is out
+type Measurement = { readonly delta: number } | null;
+
+let sampling = false; // a timer is running for this frame
+let pending = false; // a read-back is out
 let timed: unknown = null; // the renderer the state above belongs to
-let onResolved: (ms: unknown) => void;
+let timer: GPUTimerLike | null = null; // timed's
+let onResolved: (m: Measurement) => void;
+let onDiscarded: () => void;
 let onFailed: () => void;
 
 // A renderer replaced after a lost context or device (context_loss.ts) starts
-// over: a resolve out on the old one may never settle, and counts for nothing
+// over: a read-back out on the old one may never settle, and counts for nothing
 function gputimeAttach(r: unknown): void {
   timed = r;
+  timer = null; // made once the device is known to time passes
   sampling = pending = false;
   gputime.status = GPU_OFF;
-  onResolved = (ms) => {
-    if (r === vidState.renderer) gputimeResolved(ms);
+  onResolved = (m) => {
+    if (r === vidState.renderer) gputimeResolved(m);
+  };
+  onDiscarded = () => {
+    if (r === vidState.renderer) pending = false;
   };
   onFailed = () => {
     if (r === vidState.renderer) gputimeFailed();
@@ -112,6 +136,7 @@ export function rGPUTimeBeginFrame(): void {
     // just turned on: ask the device once per time it is turned on
     if (gputimeSupported()) {
       gputime.status = GPU_TIMING;
+      if (timer === null) timer = new GPUTimer(r);
     } else {
       gputime.status = GPU_UNAVAILABLE;
       conPrintf(
@@ -120,20 +145,24 @@ export function rGPUTimeBeginFrame(): void {
       );
     }
   }
-  if (gputime.status !== GPU_TIMING || pending) return;
+  if (gputime.status !== GPU_TIMING || timer === null) return;
+  if (pending) {
+    r.backend.resolveTimestamps?.();
+    return;
+  }
 
-  r.backend.trackTimestamp = true;
+  timer.begin();
   sampling = true;
   frameStart = rState.viewPasses;
 }
 
-function gputimeResolved(ms: unknown): void {
+function gputimeResolved(m: Measurement): void {
   pending = false;
-  // three hands back its last value when no query finished (a disjoint
-  // timer, or a lost context): that is not a new frame
-  if (typeof ms === "number" && ms > 0 && Number.isFinite(ms)) {
-    gputime.last_ms = ms;
-    gputime.total_ms += ms;
+  // null: the queries were lost (a disjoint timer, or a lost device); 0: no
+  // pass was timed. Neither is a new frame
+  if (m !== null && m.delta > 0 && Number.isFinite(m.delta)) {
+    gputime.last_ms = m.delta;
+    gputime.total_ms += m.delta;
     gputime.samples++;
   }
 }
@@ -149,17 +178,12 @@ export function rGPUTimeEndFrame(): void {
   if (!sampling) return;
   sampling = false;
   const r = vidState.renderer;
-  if (r === null) return;
-  if (rState.viewPasses === frameStart) {
-    // no 3D view drew (loading, no world yet): nothing to resolve
-    r.backend.trackTimestamp = false;
-    return;
-  }
+  if (r === null || timer === null) return;
   pending = true;
-  // three checks trackTimestamp when resolveTimestampsAsync is called, before
-  // its first await, so tracking can go off right after the call
-  r.resolveTimestampsAsync("render").then(onResolved, onFailed);
-  r.backend.trackTimestamp = false;
+  // no 3D view drew (loading, no world yet): what was timed isn't a frame
+  const drew = rState.viewPasses !== frameStart;
+  timer.end().then(drew ? onResolved : onDiscarded, onFailed);
+  r.backend.resolveTimestamps?.();
 }
 
 const _pixel = new Uint8Array(4);

@@ -908,14 +908,19 @@ Deno.test("a frame checks the window size, times the GPU and lets targets clear 
     "../../src/render/draw2d_pass.ts"
   );
   const oldRenderer = vidState.renderer;
-  const backend = { trackTimestamp: false };
+  let timing = false;
+  const backend = {
+    beginTimer: () => (timing = true, {}),
+    endTimer: () => (timing = false, Promise.resolve({ delta: 1 })),
+    resolveTimestamps: () => {},
+  };
   let checks = 0;
   try {
     vidDriverInstall({ ...vidDriverDefaults, checkSize: () => checks++ });
     vidState.renderer = {
+      _initialized: true,
       backend,
       hasFeature: () => true,
-      resolveTimestampsAsync: () => Promise.resolve(1),
     };
     r_gputime.value = 1;
     rTargetBind({});
@@ -924,9 +929,9 @@ Deno.test("a frame checks the window size, times the GPU and lets targets clear 
 
     gl_rmain.rBeginFrame(250, true, 0);
     assertEqual(checks, 1, "the window size");
-    assertEqual(backend.trackTimestamp, true, "timing");
+    assertEqual(timing, true, "timing");
     gl_rmain.rEndFrame();
-    assertEqual(backend.trackTimestamp, false, "timed");
+    assertEqual(timing, false, "timed");
     assertEqual(rTargetFirstView(), true, "a new frame for the target");
   } finally {
     rTargetBind(null);
