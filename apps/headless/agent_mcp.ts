@@ -15,7 +15,7 @@
 // unscoped --allow-read (a task can't name a folder resolved at run time).
 // With no arguments the repository's data (src/platform/deno/game_data.ts) is mounted.
 // Arguments after the command choose other content in that folder (see
-// agent_mcp_parse_args). They are arguments of the process, not of the start
+// agent_mcp_parse_args in mcp/content.ts). They are arguments of the process, not of the start
 // tool, because content mounts before hostInit, which runs once. The SDK
 // and zod are npm packages mapped in the root deno.json and pinned in the
 // workspace deno.lock. apps/room-server/deno.json inherits that import map.
@@ -56,14 +56,14 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
+import { GD_MAPS } from "../../src/platform/deno/game_data.ts";
 import {
-  GD_BASE_DIR,
-  GD_BASE_MAPS,
-  GD_DATA_DIR,
-  GD_ICARO_DIR,
-  GD_MAPS,
-  GD_TITLE,
-} from "../../src/platform/deno/game_data.ts";
+  agent_mcp_content_names,
+  agent_mcp_headless_options,
+  agent_mcp_parse_args,
+  AGENT_MCP_USAGE,
+  type AgentMcpContent,
+} from "./mcp/content.ts";
 // A leaf module with no engine state: the schemas need the limits before the
 // engine loads
 import {
@@ -92,145 +92,7 @@ const CLOCK_BASE = 1;
 
 // CONTENT
 
-const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
-
-// -base names: apps/web/src/main.ts's ?base= (baseDirs in
-// src/games/quake/products.ts, URLCFG_BASE_DIRS in
-// src/platform/browser/url_config.ts, and id1;
-// apps/headless/tests/agent_mcp_content_test.js checks that they agree)
-export const AGENT_MCP_BASES = [
-  "id1",
-  "rerelease",
-  "librequake",
-  "icaro",
-] as const;
-type Base = typeof AGENT_MCP_BASES[number];
-
-/** The content the process's arguments chose */
-export type AgentMcpContent = {
-  base: Base | null; // null: the repository's data (src/platform/deno/game_data.ts)
-  argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
-  gamedirs: string[]; // -gamedir names: <data>/<name>
-};
-
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
-
-export const AGENT_MCP_USAGE = `arguments: [-base ${
-  AGENT_MCP_BASES.join("|")
-}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
-
-/**
- * Parses the server's command line. Throws on anything it doesn't know.
- *
- * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
- *   <data>/id1/, with game directories in <data>. rerelease and librequake are
- *   <data>/<name>, holding id1/ and the game directories, and so is icaro
- *   (Icaro's own base, `deno task base-build`), whose own game directory is
- *   icaro/ in place of id1/. Without -base, the
- *   repository's data (src/platform/deno/game_data.ts).
- * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
- *   directories, <basedir>/<name>, with their mission-pack flags.
- * -gamedir <name>: mounts <data>/<name> over those, whatever the base
- *   (headlessInit's gameDirs). It sets no mission-pack flags.
- *
- * A <name> must pass sys.ts comGameDirIsValid, so no argument can name a
- * path.
- */
-export async function agent_mcp_parse_args(
-  args: string[],
-): Promise<AgentMcpContent> {
-  const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
-  const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (MISSION_PACK_FLAGS.includes(arg)) {
-      content.argv.push(arg);
-    } else if (arg === "-base") {
-      const name = args[++i];
-      const base = AGENT_MCP_BASES.find((b) => b === name);
-      if (base === undefined) {
-        throw new Error(
-          "-base takes " + AGENT_MCP_BASES.join(", ") + ", not " +
-            JSON.stringify(name ?? ""),
-        );
-      }
-      if (content.base !== null) throw new Error("-base is given twice");
-      content.base = base;
-    } else if (arg === "-game" || arg === "-gamedir") {
-      const name = args[++i];
-      if (name === undefined || comGameDirIsValid(name) === false) {
-        throw new Error(
-          arg + " takes a game directory name, not " +
-            JSON.stringify(name ?? ""),
-        );
-      }
-      if (arg === "-game") content.argv.push(arg, name);
-      else content.gamedirs.push(name);
-    } else {
-      throw new Error("unknown argument " + JSON.stringify(arg));
-    }
-  }
-
-  return content;
-}
-
-/** headlessInit's options for content; <data> is the game data folder. */
-export function agent_mcp_headless_options(content: AgentMcpContent) {
-  const data_dir = GD_DATA_DIR.slice(0, -1);
-  const opts: {
-    base?: string;
-    pak?: string;
-    pakSequence?: boolean;
-    argv: string[];
-    gameDirs: string[];
-  } = {
-    argv: content.argv.slice(),
-    gameDirs: content.gamedirs.map((name) => data_dir + "/" + name),
-  };
-
-  if (content.base === "librequake") {
-    opts.base = GD_BASE_DIR;
-  } else if (content.base === "rerelease") {
-    opts.base = data_dir + "/rerelease";
-  } else if (content.base === "id1") {
-    opts.base = data_dir;
-  } else if (content.base === "icaro") {
-    opts.base = GD_ICARO_DIR;
-  }
-
-  return opts;
-}
-
-// Whether content is the repository's data alone, whose maps GD_MAPS names
-function is_repository_data(content: AgentMcpContent): boolean {
-  return (content.base === null || content.base === "librequake") &&
-    content.argv.length === 0 && content.gamedirs.length === 0;
-}
-
-// What the tool texts call the content, and the maps they name. Other data
-// has its own maps: every id game and most mods have a start map.
-function content_names(content: AgentMcpContent) {
-  if (is_repository_data(content)) {
-    return { title: GD_TITLE, level: GD_MAPS.level, next: GD_MAPS.next };
-  }
-  if (
-    content.base === "icaro" && content.argv.length === 0 &&
-    content.gamedirs.length === 0
-  ) {
-    return {
-      title: "-base icaro",
-      level: GD_BASE_MAPS.hub,
-      next: GD_BASE_MAPS.next,
-    };
-  }
-  const words = [
-    "-base " + (content.base ?? "librequake"),
-    ...content.argv,
-    ...content.gamedirs.map((name) => "-gamedir " + name),
-  ];
-  return { title: words.join(" "), level: "start", next: "start" };
-}
 
 let content: AgentMcpContent = DEFAULT_CONTENT;
 
@@ -248,7 +110,7 @@ export function agent_mcp_set_content(chosen: AgentMcpContent): void {
 // The client reads this, and the tools' descriptions, before the paks are
 // mounted, and they choose the game module (icaro-module.txt). So it has to be
 // true of every module.
-const instructions = (names: ReturnType<typeof content_names>) =>
+const instructions = (names: ReturnType<typeof agent_mcp_content_names>) =>
   `Plays Quake (${names.title}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
 Start with start {map: "${names.level}", skill: 1}. Each result is an observation:
 - a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);
@@ -438,7 +300,7 @@ async function agent_mcp_start(
   e: Engine,
   args: z.infer<typeof START_ARGS>,
 ): Promise<string> {
-  const map = args.map ?? content_names(content).level;
+  const map = args.map ?? agent_mcp_content_names(content).level;
   // Check the map before ending the running game
   if (await e.pak.comEnsureFile("maps/" + map + ".bsp") !== true) {
     throw new Error('no map "' + map + '"');
@@ -528,7 +390,7 @@ const LOCAL = { destructiveHint: false, openWorldHint: false };
  * Builds the server with the tools. serveStdio calls it once per connection.
  */
 export function agent_mcp_server(): McpServer {
-  const names = content_names(content);
+  const names = agent_mcp_content_names(content);
   const server = new McpServer(SERVER_INFO, {
     instructions: instructions(names),
   });
