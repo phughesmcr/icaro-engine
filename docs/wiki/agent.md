@@ -78,8 +78,10 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: finish the agent API and the MCP server, including an `act` tool
-  that takes any macro, `use` among them.
+- Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools, with
+  sessions, `play`, `benchmark` and `dev` profiles, an `exec` tool, and Tasks
+  and Events for long actions ([agent-mcp](../design/agent-mcp.md)). It
+  replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -127,5 +129,6 @@ level or connection.
 
 ## Design notes
 
-[rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
-its `.nav` paths.
+- [agent-mcp](../design/agent-mcp.md): one MCP server for any client.
+- [rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
+  its `.nav` paths.
