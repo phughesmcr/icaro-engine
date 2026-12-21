@@ -113,7 +113,7 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts` |
+| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's text is Icaro's |
 
 ### The 2021 rerelease
 

@@ -72,8 +72,9 @@ enginePromise.then((module) => {
   engine = module;
 }, () => {});
 
-// The games this page ships, which main() hands to the engine. Loaded after
-// it, so the engine's modules run first
+// The games this page ships, which main() hands to the engine. Asked for after
+// engine_start.ts has run, so a dev server can't run the client halves ahead of
+// the engine's own modules
 const gamesPromise = enginePromise.then(() =>
   import("../../../src/games/client_registry.ts")
 );
