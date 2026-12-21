@@ -113,7 +113,7 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons, contact, lobby and first map, and its name on the launcher, from `icaro.json` | Icaro | done | `players`, `rooms` and `touch` are checked but not read: the room menu's choices stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's text is Icaro's |
+| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's LibreQuake wording is Icaro's |
 
 ### The 2021 rerelease
 
@@ -178,7 +178,7 @@ Still Quake's, whichever module runs:
 - The room menu wants episodes, so Icaro's module has one, "All levels".
 - `maps` leaves out maps of 32 KB or less, as QuakeSpasm does, so a game's small
   maps are missed.
-- A fork must edit the launcher's wording and the LibreQuake installer.
+- A fork must edit the launcher's LibreQuake wording and installer.
 
 The portal game:
 

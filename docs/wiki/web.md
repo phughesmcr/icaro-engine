@@ -125,7 +125,8 @@ URL parameters:
   can't affect other players and has a bounded range. A link's value isn't saved.
   There is no `?bind.<key>=` and no raw command text: a URL is untrusted input.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
-  player before it contacts a lobby that isn't its own. A room link with no
+  player before it contacts a lobby that isn't its own (a game's page may set
+  its own, the `lobby` of its `icaro.json`). A room link with no
   `?base=`, as the launcher's typed code gives, starts on Icaro's base, and the
   room [moves the page](netplay.md) to its own game data.
 - `?connect=` joins one of the game's
