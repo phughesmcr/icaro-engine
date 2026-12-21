@@ -509,6 +509,7 @@ Deno.test("csqc world: traces stop at the server's brush entities, naming the wo
     const oldModel = cl.modelPrecache[slot];
     const NUM = 1000;
     const oldOrigin = Float32Array.from(clEntities[NUM].origin);
+    const oldMsgtime = clEntities[NUM].msgtime;
     try {
       clSetValidSequence(oldSeq !== 0 ? oldSeq : oldSeq + PE_UPDATE_BACKUP);
       cl.modelPrecache[slot] = wall;
@@ -516,9 +517,11 @@ Deno.test("csqc world: traces stop at the server's brush entities, naming the wo
       state.number = NUM;
       state.modelindex = slot;
       state.solid = PS_BSP;
+      state.origin.set(at(12).v); // not drawn: the snapshot's origin
       pak.store(pak.numEntities, state);
       pak.numEntities++;
       clEntities[NUM].origin.set(at(12).v); // solid from 4 to 20
+      clEntities[NUM].msgtime = -1;
 
       const self = spawn();
       const g = () =>
@@ -565,6 +568,7 @@ Deno.test("csqc world: traces stop at the server's brush entities, naming the wo
       kept.forEach((k, i) => pak.store(i, k));
       cl.modelPrecache[slot] = oldModel;
       clEntities[NUM].origin.set(oldOrigin);
+      clEntities[NUM].msgtime = oldMsgtime;
     }
   }));
 

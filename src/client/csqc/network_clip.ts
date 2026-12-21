@@ -7,23 +7,32 @@
 // and FTE's global) its entity number.
 //
 // Which ones count, as Quakespasm-Spiked, whose cl.entities holds the
-// players too:
-// - a brush entity the server sends as PS_BSP, unless its skin makes it a
-//   water, ladder or other volume that is moved through (world_clip.ts);
+// players too. Each is where it is drawn, or at the snapshot's origin while
+// it isn't drawn yet (QSS skips one not in the last message). A water,
+// ladder or other contents volume (a negative skin) is moved through, as on
+// the server (world_clip.ts).
+// - a brush entity the server sends as PS_BSP;
 // - one sent as PS_BOX (a monster, an exploding box), unless the move is
-//   MOVE_NOMONSTERS. DarkPlaces and FTEQW clip only brush entities;
-// - another player who is alive, unless the move is MOVE_NOMONSTERS.
-//   Deviation, as DarkPlaces: never the local player, whom Quakespasm-Spiked
-//   clips too, so that a trace from the player's own origin starts solid.
+//   MOVE_NOMONSTERS. DarkPlaces clips none of these, FTEQW neither;
+// - another player who is alive, unless the move is MOVE_NOMONSTERS, as in
+//   DarkPlaces (FTEQW clips none). Deviation, as DarkPlaces: never the local
+//   player, whom Quakespasm-Spiked clips too, so that a trace from the
+//   player's own origin starts solid.
+// The server decides solidity for each client (physents.ts physentSolid),
+// so the local player's own missiles are never hit, as in prediction.
 //
 // Deviations from Quakespasm-Spiked:
-// - the hit is kept as svClipToTouch (world_clip.ts) keeps one of the
-//   program's edicts, the nearer for a brush entity, so the two agree;
+// - the nearer hit is kept, and one the trace starts in only adds the
+//   startsolid and allsolid flags, as FTEQW. QSS, and the server for its
+//   boxes (svClipToTouch), take the one started in, which would let a trace
+//   from inside a monster or a spectated player pass through walls;
 // - a box is clipped as the trace's box, never MOVE_MISSILE's, as in QSS:
 //   the client isn't told which are monsters;
 // - a brush entity's angles are not used, as the server's own clip does not
 //   rotate brush models either;
-// - entities outside the move's box are skipped (QSS tests none, FTEQW does).
+// - entities outside the move's box are skipped (QSS tests none, FTEQW does);
+// - DarkPlaces' and FTEQW's MOVE_WORLDONLY (3) is MOVE_NORMAL, as on the
+//   server.
 
 import { brushBlocks } from "../../sim/limits.ts";
 import { PF_DEAD, PS_BOX, PS_BSP } from "../../net/protocol/protocol_defs.ts";
@@ -100,8 +109,9 @@ export function csqcClipToNetwork(
   const nomonsters = type === MOVE_NOMONSTERS;
   clipEntities(mins, maxs, nomonsters, trace);
   if (!nomonsters && !trace.allsolid) clipPlayers(mins, maxs, trace);
-  // not kept past the call: it holds the program's field block
+  // not kept past the call: they hold the program's fields and globals
   _world = null;
+  _start = _end = _boxMins;
   return _hit;
 }
 
@@ -117,17 +127,23 @@ function clipEntities(
   const pak = eframe.packetEntities;
   for (let i = 0; i < pak.numEntities; i++) {
     const solid = pak.solid[i];
+    if ((solid & PS_BSP) === 0 && ((solid & PS_BOX) === 0 || nomonsters)) {
+      continue;
+    }
+    // the skin arrives as its byte; a negative one is a contents volume
+    const skin = pak.skin[i];
+    if (!brushBlocks(skin >= 128 ? skin - 256 : skin)) continue;
+    const state = pak.load(i, _state);
+    const number = state.number;
+    const ent = clEntities[number];
+    // where it is drawn, once it is (connection.ts clLinkPacketEntities)
+    const origin = ent.msgtime === cl.mtime[0] ? ent.origin : state.origin;
     if ((solid & PS_BSP) !== 0) {
-      const model = cl.modelPrecache[pak.modelindex[i]];
+      const model = cl.modelPrecache[state.modelindex];
       if (
         model === null || model === undefined || model.type !== mod_brush ||
         model.hulls === null
       ) continue;
-      // the skin arrives as its byte; a negative one is a contents volume
-      const skin = pak.skin[i];
-      if (!brushBlocks(skin >= 128 ? skin - 256 : skin)) continue;
-      const number = pak.number[i];
-      const origin = clEntities[number].origin;
       if (outside(origin, model.mins, model.maxs)) continue;
 
       // explicit hulls in the BSP model (world_hull.ts svHullForEntity)
@@ -139,13 +155,9 @@ function clipEntities(
         model.hulls[2];
       vectorSubtract(hull.clipMins, mins, _offset);
       vectorAdd(_offset, origin, _offset);
-      if (clipHull(hull, trace, true)) _hit = number;
-    } else if ((solid & PS_BOX) !== 0 && !nomonsters) {
-      const state = pak.load(i, _state);
-      const origin = clEntities[state.number].origin;
-      if (clipBox(origin, state.mins, state.maxs, mins, maxs, trace)) {
-        _hit = state.number;
-      }
+      if (clipHull(hull, trace)) _hit = number;
+    } else if (clipBox(origin, state.mins, state.maxs, mins, maxs, trace)) {
+      _hit = number;
     }
     if (trace.allsolid) return;
   }
@@ -192,15 +204,16 @@ function clipBox(
   vectorSubtract(entMins, maxs, _hullMins);
   vectorSubtract(entMaxs, mins, _hullMaxs);
   vectorCopy(origin, _offset);
-  return clipHull(svHullForBox(_hullMins, _hullMaxs), trace, false);
+  return clipHull(svHullForBox(_hullMins, _hullMaxs), trace);
 }
 
 /**
- * The move through hull at _offset, kept in trace if it is the nearer, as
- * world_clip.ts svClipMoveToEntity and svClipToTouch. Returns whether it
- * replaced the trace.
+ * The move through hull at _offset (world_clip.ts svClipMoveToEntity), kept
+ * in trace if it is the nearer, or the trace has hit nothing and starts in
+ * it. Returns whether it replaced the trace.
+ * @see FTEQW engine/server/world.c World_ClipToNetwork
  */
-function clipHull(hull: Hull, trace: Trace, bsp: boolean): boolean {
+function clipHull(hull: Hull, trace: Trace): boolean {
   const t = _trace;
   t.allsolid = true;
   t.startsolid = false;
@@ -218,7 +231,7 @@ function clipHull(hull: Hull, trace: Trace, bsp: boolean): boolean {
   if (t.fraction !== 1) vectorAdd(t.endpos, _offset, t.endpos);
 
   const inside = t.allsolid || t.startsolid;
-  const replaces = inside && (trace.fraction === 1 || !bsp);
+  const replaces = inside && trace.fraction === 1;
   if (t.fraction < trace.fraction || replaces) {
     const startsolid = trace.startsolid;
     trace.allsolid = t.allsolid;
