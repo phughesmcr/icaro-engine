@@ -125,9 +125,9 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 
 ## Three.js
 
-`three` 0.187.0 comes from npm through the root `deno.json`. The world's walls
+`three` 0.188.0 comes from npm through the root `deno.json`. The world's walls
 and liquids are plain meshes (`WorldBatch`), not `BatchedMesh`es, whose private
-members changed between releases.
+members change between releases.
 
 Swapping a node that the whole scene uses, such as fog's, makes Three.js rebuild
 every render pipeline, which stalls the game. So the scene keeps one fog node, with

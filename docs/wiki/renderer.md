@@ -153,34 +153,47 @@ otherwise, where there is one.
 
 ## In flight and planned
 
-- Planned: a deeper pass on Three.js: instanced world and particles, and lighting
-  on the graphics card.
+- Open after the Three.js pass (see [Decisions](#decisions)), from the draws
+  counted on 21 December 2026 ([perf](perf.md#measurements)):
+  - Alias models are a draw each, lit on the CPU by a trace through the map for
+    each entity in each view. Instancing them hasn't been tried. On
+    `ad_sepulcher` they are up to 192 draws a view and about 0.8 ms of the
+    frame's CPU time; on `lq_e1m1` up to 14 and 0.1 ms. That is all of their
+    work, light and poses included, so instancing would save less.
+  - Brush entities are a draw for each entity and texture or light map page: up
+    to 38 a view on `lq_e1m1` and 188 on `ad_sepulcher`. On `lq_e1m1` most of
+    their CPU time (0.5 of 0.6 ms at the views that cost most) goes to the ones
+    with liquid surfaces, which add only 6 to 16 draws, so find what they do
+    each frame before batching draws.
+  - Scripted particles are a draw for each texture and blend (18 to 46 a view on
+    `ad_sepulcher`); id's are one.
+  - Sprites, coronas (`gl_flashblend 1`) and a brush entity's liquids are a draw
+    each, the sky two a surface (up to 24 a view on `lq_e1m1`, counted before
+    sky surfaces were batched).
+  - The default dynamic lights (`r_dlightpixel 0`) are added to the light maps
+    on the CPU.
 - Planned after 1.0: normal and gloss maps, with the light's direction from a `.lux`
   file or BSPX `LIGHTINGDIR` (`light -bspxlux` writes it), ported from FTE's
   `defaultwall.glsl`. Walls without the images keep today's shader. Draw calls are the
   risk, as for other replacement images below. FTE's `r_glsl_pbr` follows only if
   these fall short.
 
-### Upgrading Three.js to r188
+### Three.js r188
 
-These come from reading three's dev branch before r188 was released, so check them
-again against the release.
+Icaro is on r188. Left from the upgrade:
 
-- r188 removes `trackTimestamp` and `resolveTimestampsAsync`, which
-  `src/render/gpu_time.ts` uses. `r_gputime` would get no more samples, with only a
-  one-time warning in the browser console. The replacement, `GPUTimer`, works on
-  both backends. On WebGPU it measures from the start of the first pass to the end
-  of the last, gaps included; on WebGL2 it adds up the passes.
-- Bump together: the `three` entries in `deno.json`, the `@ts-types` pragmas
-  in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
-  `THIRD_PARTY.md`, the version in the path in
-  `apps/web/tests/client_build_test.js`, and the r187 text in `materials.ts` and
-  `warmup.ts` (`rg 'r187|0\.187'` finds the rest).
-- Check what makes `needsFrameBufferTarget` true ([From the 3D view to the canvas](#from-the-3d-view-to-the-canvas)); r188
-  adds dithering.
-- Check `Info.beginRender`, new in r188, which allocates on every `render()`.
-- Read the Migration Guide in three's GitHub wiki, compare its `warnOnce`
-  deprecation messages, and run `deno task smoke` on both backends.
+- r188 came out on 21 December 2026, so `deno.json` exempts `npm:three` from
+  `minimumDependencyAge` (7 days). Drop the `exclude` entry after 28 December.
+- `@types/three` has no 0.188 yet. The `@ts-types` pragmas in `materials.ts` and
+  `view_buffers.ts` and the members in `vid_state.ts` stay on 0.187's, and
+  `gpu_time.ts` declares `GPUTimer` itself. When the types are out, bump them
+  and drop that declaration.
+- `r_gputime` uses r188's `GPUTimer`. On WebGPU it measures from the start of
+  the frame's first pass to the end of its last, so the GPU's waits between
+  passes count; on WebGL2 it still adds up the passes. WebGPU values from before
+  r188 (the 18 December 2026 rows in [perf](perf.md)) don't compare with today's.
+- r188's `Info.beginRender` allocates an object on every `render()`, a few a
+  frame. That is three's, and Icaro can't avoid it.
 
 ## Open issues
 
@@ -386,3 +399,55 @@ Other:
   the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
   says.
 - `^` colour codes are drawn as written, as in Ironwail.
+
+Three.js:
+
+- A pass over Three.js on 18 December 2026 merged #1495 to #1501, #1503,
+  #1504, #1507 to #1516 and #1518. First fixes: shader warm-up one material at
+  a time (#1495), unfiltered float targets where WebGL2 can't filter them
+  (#1499), the mirror's target cleared (#1500), WebGL2 on devices with VR
+  (#1504), and GPU memory in the perf tool (#1497). Then: world batches as one indexed mesh each (#1512), one node build for each kind
+  of material (#1511) and one for all sprites (#1518), the world's uniforms
+  that don't change in a frame set once (#1509), no forced world matrices
+  (#1507), the screen cleared by the first render (#1508), the view's tint in
+  the gamma pass (#1514), id's particle colours as an RGBA8 attribute (#1510),
+  replacement wall images in texture arrays (#1515), refraction with
+  `r_waterstyle 2` (#1513) and per-pixel dynamic lights (#1516).
+- Tried and dropped, with no PR (M4 Pro, Chromium):
+  - One dynamic-resolution target at full size, drawn through a viewport, so a
+    step allocates nothing. On `ad_sepulcher` it cost 17% and 21% more GPU time
+    at steps 0.6 and 0.5 on WebGPU (11% and 21% on WebGL2) and 32 MB, to remove
+    a hitch that wasn't there: the worst frame after a step was 6.8 ms either
+    way.
+  - Three.js's reversed depth buffer. It fixed nothing on `ad_sepulcher` (no
+    z-fighting in 240 views) and cost 5% more GPU time on WebGPU (WebGL2 too
+    noisy to tell). Three.js then reversed only cameras outside VR, so VR
+    would break; that was read in the source, not tried.
+  - Other view target formats. sRGB-tagged RGBA8 was within a level of half
+    floats at gamma 1, but dark colours band below it (10 levels at gamma 0.5),
+    and `r_softemu` picked another palette colour in about 2.5% of pixels.
+    RG11B10 has no alpha, so blending into it lost water and the view's tint.
+  - Folding the skyroom's depth clear into the first render: one pass fewer,
+    but slower on WebGPU at 5120 pixels wide (2.27 ms against 2.16, and 1.54
+    against 1.45 again).
+    A full-screen triangle for the post passes made no difference.
+  - An 8-bit output buffer for VR: a dark ramp kept 6 levels where half floats
+    kept 40, so it bands. Tried on a stand-in XR session, not a headset.
+  - The world in a `BundleGroup`: 0.12 ms less CPU time a frame on `lq_e1m1`
+    (WebGPU), whose whole world costs about 0.28 ms. It changed the draw order
+    and was recorded again at each change of what is visible. Not built for the
+    same reason: compacting the index on the graphics card (`setIndirect`),
+    which could save at most 0.055 to 0.11 ms, and a `drawingPipeline` of
+    Icaro's own, at most 0.026 ms.
+  - Scripted particles made into quads in the vertex shader. With 16,000 test
+    particles on `lq_e1m1`, freezing their buffers saved 0.55 ms of CPU time,
+    about 0.035 ms for each 1,000, so the rewrite could save less; it was
+    estimated at 600 lines. It is worth it only if a phone's CPU near the
+    65,536-particle cap matters.
+- Not tried, and still open (see [In flight and planned](#in-flight-and-planned)):
+  - Instancing alias models. It waited for their light to move to the graphics
+    card, and #1516 kept it on the CPU, as Ironwail does.
+  - Batching brush entities. Then, the 40 brush entities in view on `lq_e1m1`
+    took about 0.1 ms of `renderer.render`, the most batching could save. The
+    count of 21 December, which times the whole screen, found up to 0.65 ms at
+    other views, most of it in the brush entities with liquids.
