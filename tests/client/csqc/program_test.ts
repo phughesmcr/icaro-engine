@@ -1484,7 +1484,7 @@ Deno.test("csqc hooks: centerprint and damage are the program's to take", () => 
   }
 });
 
-Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the console's", () => {
+Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never the console's", () => {
   const key = (down, k) => keyEvent(k, down);
   const g = load({
     CSQC_DrawHud: [],
@@ -1508,9 +1508,6 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
     key(true, 96); // the console's key
     key(false, 96);
     assertEqual(g("n_input"), 2, "the console's key offered");
-    key(true, K_ESCAPE);
-    key(false, K_ESCAPE);
-    assertEqual(g("n_input"), 2, "Escape offered");
 
     // only a release is offered outside the game
     keyState.keyDest = key_console;
@@ -1543,6 +1540,38 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
     keyState.keyDest = savedDest;
     keyState.keybindings[113] = savedBinding;
     key(false, 113);
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+});
+
+Deno.test("csqc hooks: the program may take Escape once, and the next in a row opens the menu", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 1 },
+  });
+  const savedDest = keyState.keyDest;
+  try {
+    keyState.keyDest = key_game;
+    keyEvent(K_ESCAPE, true);
+    assertEqual(g("n_input"), 1, "the press is offered");
+    assertEqual(keyState.keyDest, key_game, "taken: no menu");
+    keyEvent(K_ESCAPE, false);
+    assertEqual(g("n_input"), 2, "and its release");
+    // another key between: the next Escape is offered again
+    keyEvent(113, true);
+    keyEvent(113, false);
+    keyEvent(K_ESCAPE, true);
+    keyEvent(K_ESCAPE, false);
+    assertEqual(g("n_input"), 6, "offered after another key");
+    assertEqual(keyState.keyDest, key_game);
+    // a second in a row isn't offered: the engine's own
+    keyEvent(K_ESCAPE, true);
+    keyEvent(K_ESCAPE, false);
+    assertEqual(g("n_input"), 6, "the second in a row isn't offered");
+    assert(keyState.keyDest !== key_game, "it opened the menu");
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
     while (!cbufIsEmpty()) cbufExecute();
   }
 });
