@@ -100,6 +100,7 @@ Start:  await icaro.new_game('lq_e1m1', 1)   // map, skill 0-3; returns an obser
 Clock:  icaro.attach('lockstep')  // game frozen between steps (best for agents)
         icaro.attach('realtime')  // game runs; steps wait in real time
         icaro.mode(), icaro.detach()  // current mode; stop (game runs again)
+        A server joined over the network needs realtime: lockstep throws there.
 Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse: 2 }, 18)
         buttons held for N tics (72 tics = 1 s), then released. hold: true keeps them
         down until a step names buttons: a step without buttons leaves them held,
@@ -111,6 +112,7 @@ Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse
 Walk:   await icaro.goto(12) or icaro.goto([x, y, z], { max_tics: 2160 })  // lockstep only
         walks to entity #12 or a point on the level's walk graph; the first line says
         how it ended: arrived, blocked by #id (and what opens it), took damage, no path...
+        (a game that remaps the movement keys: use step).
         goto and attack stop when a monster comes into sight: "new enemy #id kind ...";
         { stop_on_enemy: false } walks on (each monster stops one macro, once).
 Use:    await icaro.use(12) or icaro.use()  // lockstep, local game: press button or open
@@ -132,6 +134,7 @@ Menus:  icaro.key('down'|'up'|'enter'|'escape'|'y'|...), icaro.menu('Single Play
         icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value, min, max, caret }] } or null;
         icaro.menu('options.crosshair')  // menu() takes a row id or label text
 Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game: runs one tic, two if the server runs it)
+        setpos turns noclip on, as in QuakeSpasm (status says noclip); 'noclip 0' ends it.
 Image:  use your browser's own screenshot tool (icaro.screenshot() returns a data URL)
 Pixels: icaro.screen_rgba(84, 0, true)  // { width, height, data }: RGBA bytes of the view at
         that width (height 0 keeps the aspect); false leaves out the HUD, menus and console

@@ -23,6 +23,7 @@ export interface AgentServerEdict {
     flags: number;
     frame: number;
     impulse: number;
+    movetype: number;
     solid: number;
     takedamage: number;
   };
@@ -54,6 +55,7 @@ export function agentServerEdict(num: number): AgentServerEdict | null {
       flags: v.flags,
       frame: v.frame,
       impulse: v.impulse,
+      movetype: v.movetype,
       solid: v.solid,
       takedamage: v.takedamage,
     },

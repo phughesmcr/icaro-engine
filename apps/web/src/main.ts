@@ -90,11 +90,20 @@ pwaInitLaunchQueue(
   loadedURL,
 );
 
+declare global {
+  interface ImportMeta {
+    /** Set by Vite; absent when the source is served any other way */
+    env?: { DEV: boolean };
+  }
+}
+
 // Web-only: sw.js caches the game for offline play and instant repeat
 // launches. Once the page has loaded, it is told which files the page
 // fetched before the worker was in control, and which of Icaro's paks the
 // launcher has fetched: those may arrive before the worker is in control, and
-// the engine then doesn't ask for them again. ?sw=off unregisters it.
+// the engine then doesn't ask for them again. ?sw=off unregisters it. The
+// Vite dev server registers none: fetching sw.js again after a restart or a
+// port change fails, and logs an error that hides real ones.
 function swRegister() {
   if (
     typeof navigator === "undefined" ||
@@ -109,6 +118,7 @@ function swRegister() {
     );
     return;
   }
+  if (import.meta.env?.DEV === true) return;
   const register = () => {
     navigator.serviceWorker.register("sw.js")
       .then(() => navigator.serviceWorker.ready)

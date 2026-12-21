@@ -19,6 +19,7 @@ import { conDPrintf, conPrintf } from "../console/print.ts";
 import {
   comAddVirtualFile,
   comGameDirHasLoose,
+  comGameDirListed,
   comGameDirPakFile,
   comSetUserFiles,
   comSetUserPaks,
@@ -165,6 +166,7 @@ export function wireHostPorts(
     ...client.audio,
     gameDirPakFile: comGameDirPakFile,
     gameDirHasLoose: comGameDirHasLoose,
+    gameDirListed: comGameDirListed,
   });
   audioDriverInstall(client.music);
 }

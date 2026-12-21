@@ -253,7 +253,9 @@ function cdAudioStoredOr(url: string): string {
  * stored one) and its entry in the directory's paks, if there is one. As
  * Quakespasm-Spiked's common.c searches a directory's loose files before its
  * paks, a loose file known to be there (game_files.ts comGameDirHasLoose) comes
- * first; one that would have to be asked for comes after the pak's.
+ * first; one that would have to be asked for comes after the pak's. A directory
+ * the web server listed (comGameDirListed) isn't asked for one it doesn't
+ * name; stored tracks aren't in the listing.
  */
 function cdAudioAddCandidates(
   urls: string[],
@@ -261,18 +263,19 @@ function cdAudioAddCandidates(
   name: string,
 ): void {
   const path = MUSIC_DIRNAME + "/" + name;
-  const loose = cdAudioStoredOr(dir + "/" + path);
+  const url = dir + "/" + path;
   const read = audioPort.gameDirPakFile(dir, path);
-  if (read === null) {
-    urls.push(loose);
-    return;
-  }
   const known = audioPort.gameDirHasLoose(dir, path);
-  if (known) urls.push(loose);
-  const url = "pak:" + dir + "/" + path;
-  pakFiles.set(url, read);
-  urls.push(url);
-  if (!known) urls.push(loose);
+  const loose = !known && audioPort.gameDirListed(dir) &&
+      !storedTracks.has(url.toLowerCase()) ?
+    null :
+    cdAudioStoredOr(url);
+  if (known && loose !== null) urls.push(loose);
+  if (read !== null) {
+    pakFiles.set("pak:" + url, read);
+    urls.push("pak:" + url);
+  }
+  if (!known && loose !== null) urls.push(loose);
 }
 
 /**
@@ -283,7 +286,8 @@ function cdAudioAddCandidates(
  * leaving out what this browser can't play. gamedirs lists the directories
  * highest priority first. A track in a directory's paks is a "pak:" candidate,
  * after the loose file of the same name when the directory's listing names
- * it, else before; only those need no probing.
+ * it, else before. A loose file is only probed for in a directory without a
+ * listing.
  */
 export function cdAudioTrackURLs(
   track: number,
@@ -798,7 +802,8 @@ export function cdAudioPlay(track: number, looping: boolean): void {
 
   const urls = getTrackURLs !== null ? getTrackURLs(track) : [];
   if (urls.length === 0) {
-    conDPrintf("CDAudio_Play: no URL for track %d\n", track);
+    conDPrintf("Couldn't find a cdrip for track %d\n", track);
+    bgmStop(); // a paused track too, which cdAudioResume would bring back
     return;
   }
 

@@ -55,12 +55,19 @@ gets paths from `src/platform/deno/game_data.ts` and needs
 LibreQuake, which the tests use.
 
 In a browser, the same folders are at `/static/<game>/`. The development server
-reads them from the data folder and builds Icaro's paks in memory. A game
-directory must have a `pak0.pak`, a `progs.dat`, or an `icaro-files.json`, the list
-of its loose files that Icaro's servers and `deno task client-build` write.
+reads them from the data folder, then `apps/web/static/`, and builds Icaro's
+paks in memory. A game directory must have a `pak0.pak`, a `progs.dat`, or an
+`icaro-files.json`, the list of its files that Icaro's servers and `deno task
+client-build` write. A listing with `"allPaks": true`, as the development
+server's has, names every pak too, so no other `pakN.pak` is asked for (Icaro's
+base pak always is). A pak that is a link clears it.
 Without a listing, a file is looked for by name, and a reply that is empty, typed
 `text/html`, or starts with `<` is the host's fallback page, not the file. Files a
 listing, the disk or the player's storage names are not checked this way.
+A listed game directory is asked for no music it doesn't name (stored tracks
+play all the same), so music added by hand beside a built client goes in its
+listing. The development server's lists no links, so a linked track or
+`music/` folder isn't played.
 
 `src/fs/byte_source.ts` is the one place that tells the player's storage, the disk and
 HTTP apart: reads, the top-level names of a disk folder, and stat. `virtual_fs.ts`

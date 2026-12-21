@@ -361,10 +361,10 @@ export function icaroArtPlugin(): Plugin {
  * Range as the engine's pak reads need. What the data folder lacks falls
  * through to Vite, which serves the repository's own static/ files (the SVG
  * icon, screenshots, vendor). A game directory's icaro-files.json is the
- * listing of its loose files (src/platform/deno/serve_files.ts Serve_ListLooseFiles), so
- * the engine knows which come before its paks; Icaro's base, which the dev
- * server builds in memory, has an empty one when the data folder has no
- * such directory.
+ * listing (src/platform/deno/serve_files.ts Serve_ListLooseFiles) of what both
+ * folders hold for it, so the engine asks for no file or pak that isn't there;
+ * Icaro's base, which the dev server builds in memory, has an empty one when
+ * neither has such a directory.
  */
 export function icaroGameDataPlugin(): Plugin {
   let data: string | null = null;
@@ -389,22 +389,37 @@ export function icaroGameDataPlugin(): Plugin {
       const rest = path.slice("static/".length);
       const listingDir = Serve_ListingDir(path);
       if (listingDir !== null) {
-        let body: string | null = null;
+        // by lower-case name: the data folder's copy is the one served
+        const files = new Map<string, [string, number]>();
+        let found = false;
+        let allPaks = true;
         // A game directory is never id1's subfolder (static/maps/ is id1's
         // maps, not a game called maps): only id1's own listing comes from it
         const candidates = DataDir_Candidates(rest, data).filter((path) =>
           listingDir === "" || path === data + rest
         );
+        // the repository's static/ files, which Vite serves after these
+        candidates.push(fromRoot("./apps/web/static/") + rest);
         for (const candidate of candidates) {
-          body = await Serve_ListLooseFiles(
+          const body = await Serve_ListLooseFiles(
             candidate.slice(0, -SERVE_LOOSE_LISTING.length),
           );
-          if (body !== null) break;
+          if (body === null) continue;
+          found = true;
+          const listing = JSON.parse(body) as {
+            allPaks: boolean;
+            files: [string, number][];
+          };
+          allPaks &&= listing.allPaks;
+          for (const file of listing.files) {
+            const key = file[0].toLowerCase();
+            if (!files.has(key)) files.set(key, file);
+          }
         }
-        if (body === null && listingDir === dirname(BASE_PAK_PATH) + "/") {
-          body = JSON.stringify({ files: [] });
+        if (!found && listingDir !== dirname(BASE_PAK_PATH) + "/") {
+          return next();
         }
-        if (body === null) return next();
+        const body = JSON.stringify({ allPaks, files: [...files.values()] });
         res.setHeader("Content-Type", "application/json");
         res.setHeader("Cache-Control", "no-cache");
         res.end(req.method === "HEAD" ? undefined : body);

@@ -4,7 +4,7 @@
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.
 
-import { assert } from "../../../../tests/support/assert.ts";
+import { assert, assertEqual } from "../../../../tests/support/assert.ts";
 import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentEntities,
@@ -16,6 +16,8 @@ import {
   GOTO_MAX_TICS,
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
+import { cvarFindVar } from "../../../../src/console/cvar.ts";
+import { agentGotoCourse } from "../../agent/macros.ts";
 import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
@@ -446,5 +448,47 @@ Deno.test({
       refused = e.message;
     }
     assert(refused === "use: #1 is not a button or door", refused);
+  },
+});
+
+Deno.test("agent goto: a tic is judged on course, off course or neither", () => {
+  // steering along +x
+  assertEqual(agentGotoCourse(1, 0, 0, 3), -1, "sideways");
+  assertEqual(agentGotoCourse(1, 0, -3, 0), -1, "backwards");
+  assertEqual(agentGotoCourse(1, 0, 1, 3), 1, "72 degrees: a wall slide");
+  assertEqual(agentGotoCourse(1, 0, 0, 1), 0, "barely moved: a wall");
+  assertEqual(agentGotoCourse(1, 0, 0, 200), 0, "a teleport");
+});
+
+Deno.test({
+  name: "agent goto: movement that doesn't follow the yaw stops it",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, GRUNT_MAP);
+    const speed = cvarFindVar("cl_forwardspeed").string;
+    try {
+      // +forward walks backwards, as a game with its own controls might
+      await call("cmd", { text: "cl_forwardspeed -200" });
+      const t = await call("goto", {
+        pos: HEALTH,
+        ents: 0,
+        stop_on_enemy: false,
+      });
+      assert(/^goto .*: movement doesn't follow the yaw/.test(t), first(t));
+    } finally {
+      await call("cmd", { text: "cl_forwardspeed " + speed });
+    }
+  },
+});
+
+Deno.test({
+  name: "agent observe: setpos leaves noclip on, and the status line says so",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, false);
+    assert(!/ noclip/.test(first(await call("observe"))), "walking");
+    const t = await call("cmd", { text: "setpos 0 0 0" });
+    assert(t.includes("noclip ON"), t);
+    assert(/ noclip/.test(first(await call("observe"))), "after setpos");
   },
 });

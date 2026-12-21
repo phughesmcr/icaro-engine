@@ -11,9 +11,9 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 /** Keeps the Worker from reading what is posted after this */
-const stall = () =>
+const stall = (ms = 200) =>
   headlessServerWorker().probe("eval", [
-    "() => { const end = Date.now() + 200; while (Date.now() < end); }",
+    `() => { const end = Date.now() + ${ms}; while (Date.now() < end); }`,
   ]);
 
 Deno.test("cmd returns its own reply from a server Worker", async () => {
@@ -63,6 +63,18 @@ Deno.test("cmd returns its own reply from a server Worker", async () => {
     assertEqual(await agent.agentCommand("echo after"), "msg: after");
     assertEqual(await agent.agentCommand("god"), "msg: godmode ON");
     assertEqual(await agent.agentCommand("echo last"), "msg: last");
+    await stalled;
+
+    // a Worker busy for over a second keeps its reply in its own call
+    link.command = (text) => {
+      stalled = stall(1500).catch(() => {});
+      command(text);
+    };
+    const first = await agent.agentCommand("edict 1");
+    assert(first.startsWith("msg: EDICT 1:"), "edict 1: " + first);
+    link.command = command;
+    const second = await agent.agentCommand("edict 0");
+    assert(second.startsWith("msg: EDICT 0:"), "edict 0: " + second);
     await stalled;
 
     // in a game the wait for the Worker adds no tic to lockstep's one
