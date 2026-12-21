@@ -1450,6 +1450,9 @@ export function glCreateSkyMaterial(
     fog: false,
   });
   material.lights = false;
+  // The cut moves with r_skyalpha, so a faint layer keeps its shape: QuakeSpasm
+  // blends it with no alpha test (gl_sky.c Sky_DrawFaceQuad)
+  if (isAlpha) material.alphaTestNode = float(0.05).mul(_uSkyAlpha);
 
   if (map !== null) {
     // Only the (linear) view direction is a varying; the normalisation, scale
