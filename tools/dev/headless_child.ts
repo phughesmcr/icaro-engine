@@ -1,5 +1,5 @@
 /**
- * The headless backend's child (session.ts): one engine on
+ * The headless backend's child (apps/headless/mcp/sessions.ts): one engine on
  * apps/headless/host.ts, in lockstep, answering the session protocol on its
  * pipes. Its storage is in memory, so every session starts fresh. Web-only: no
  * C counterpart.
@@ -10,7 +10,11 @@
 import { Console } from "node:console";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { dev_lines, type DevLogEntry, type DevRequest } from "./session.ts";
+import {
+  dev_lines,
+  type DevLogEntry,
+  type DevRequest,
+} from "../../apps/headless/mcp/sessions.ts";
 import { Dev_SessionOps } from "./session_ops.js";
 
 const log: DevLogEntry[] = [];
@@ -98,7 +102,7 @@ async function build_base(dir: string): Promise<string> {
   return pak;
 }
 
-// session.ts DevOpenOptions to headlessInit's options
+// sessions.ts DevOpenOptions to headlessInit's options
 async function headless_options(options: Record<string, unknown>, dir: string) {
   const {
     backend: _backend,

@@ -3,7 +3,7 @@
  * <commit> <script>` runs one capture script on a commit and on the working
  * tree, on both renderers, and reports how far each shot differs. The script is
  * a local module whose default export gets { open, side, renderer }; open is
- * session.ts dev_open's, made a browser session of the side being captured,
+ * sessions.ts dev_open's, made a browser session of the side being captured,
  * and each shot it takes is a view of that name.
  *
  * The commit is captured twice: what its two runs differ by is the noise floor
@@ -19,7 +19,11 @@ import { Png_Encode } from "../formats/png.js";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "./diff.js";
 import { dev_script_path } from "./run.ts";
-import { dev_open, type DevOpenOptions, type DevSession } from "./session.ts";
+import {
+  dev_open,
+  type DevOpenOptions,
+  type DevSession,
+} from "../../apps/headless/mcp/sessions.ts";
 
 export type DevRenderer = "webgpu" | "webgl";
 

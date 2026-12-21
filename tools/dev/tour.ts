@@ -1,6 +1,6 @@
 /**
  * The map tour: `deno task dev-tour [flags] [maps]` loads each map of any base
- * or game in a developer-tool session (session.ts), runs it for a moment and
+ * or game in a developer-tool session (apps/headless/mcp/sessions.ts), runs it for a moment and
  * reports its errors, warnings and load time, then changes level from the first
  * map to the second. It exits with 1 if any had an error. Web-only: no C
  * counterpart.
@@ -18,7 +18,7 @@ import {
   type DevLogEntry,
   type DevOpenOptions,
   type DevSession,
-} from "./session.ts";
+} from "../../apps/headless/mcp/sessions.ts";
 
 export type DevTourOptions = {
   base?: string; // as open's; default "librequake"

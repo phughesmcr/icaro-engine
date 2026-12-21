@@ -503,7 +503,7 @@ reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they ar
 
 ## The protocol
 
-`session.ts` describes it: one JSON object per line on the child's pipes,
+`apps/headless/mcp/sessions.ts` describes it: one JSON object per line on the child's pipes,
 `{ id, op, args }` answered by `{ id, ok, result | error }`. A backend is an
 entry in `DEV_BACKENDS` that says what command to spawn, and its child answers
 `open` (with the options), the methods above and `close`. The one listener on
