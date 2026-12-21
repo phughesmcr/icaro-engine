@@ -123,7 +123,7 @@ runs its content, so Ironwail is the reference.
 | Bots | missing | the design waits for a decision on the parts it had to guess |
 | ctf's team prompt (`ex_prompt`) | missing | ctf asks `checkextension` first, then falls back to a message and impulses 1 and 2 or jump |
 | ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW has it, and Ironwail doesn't. It is the only way a client hears the team captures, so players see a capture only as frags. Whether to ignore it or draw a scoreboard is undecided |
-| ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 and 2048, and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console (unchecked) |
+| ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 (team pick) and 2048 (no grapple), and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console, and a guest then picks a team (desktop Chromium, 21 December 2026) |
 | `mg3`'s Laser Cannon and Mjolnir on the status bar | missing | as in Ironwail's classic bar |
 | `mg3` over original id1 data turns `scr_usekfont` on | missing | Ironwail does; the rerelease's own config does it already |
 | The episode list in `mapdb.json` | missing | the file only identifies the pak |
@@ -193,8 +193,9 @@ Not tested:
 
 - Third-party Copper and Quoth maps; any mod played past its first seconds;
   a rerelease finale. (unchecked)
-- ctf in a browser-hosted room, a carrier fragged by an enemy, and a dropped
-  flag left to return by itself. (unchecked)
+- A ctf flag carrier fragged by an enemy. (unchecked) A browser-hosted room
+  (hosting, joining and picking a team) works, and a dropped flag returns by
+  itself (headless, after the carrier's `kill`; 21 December 2026).
 - A player with LibreQuake lite joining a room on `start`, whose map differs from
   the full release's. (unchecked) Joining a room from the menu during a LibreQuake
   game works (desktop Chromium, 21 December 2026).

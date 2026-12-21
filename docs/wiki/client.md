@@ -96,7 +96,8 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 - The quad, suit and ring tints stay on the screen at the end of a level, as id's
   did; QuakeSpasm and Ironwail drop them.
 - A connection lost while you type a chat line leaves the keys going to it until
-  Escape. (unchecked)
+  Enter or Escape, or until a reconnect gives up and opens the menu (headless,
+  21 December 2026).
 - Most of the comparison with the C was read side by side, not run.
 
 ## Decisions

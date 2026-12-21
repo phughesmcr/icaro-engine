@@ -53,8 +53,9 @@ without one, a lockstep step throws.
 
 ## Open issues
 
-- `goto` stalled on id1's `e1m1` at a secret door that opens when shot, and at a
-  door opened by a trigger that the walk graph doesn't list. (unchecked)
+- `goto` stops short on id1's `e1m1` at a secret door that opens when shot, and at
+  a door opened by a trigger that the walk graph doesn't list; its message names
+  the door (21 December 2026).
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
