@@ -169,7 +169,7 @@ export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
   ["dev_read", {
     description: "Reads engine state through a dev module, only these: " +
       dev_call_list("read") +
-      ". Returns the function's value as JSON; one that returns nothing answers \"ok\".",
+      '. Returns the function\'s value as JSON; one that returns nothing answers "ok".',
     inputSchema: call_args(Object.keys(DEV_READS).join(", ")),
     annotations: {
       readOnlyHint: true,

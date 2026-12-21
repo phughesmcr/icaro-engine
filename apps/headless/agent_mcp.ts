@@ -708,7 +708,10 @@ export class AgentMcpSessions {
   open(args: z.infer<typeof OPEN_ARGS>, signal?: AbortSignal): Promise<Reply> {
     return this.open_with(async (abort) => {
       const c = await open_content(args);
-      return { session: await this.#open(c, abort), text: (id) => open_text(id, c) };
+      return {
+        session: await this.#open(c, abort),
+        text: (id) => open_text(id, c),
+      };
     }, signal);
   }
 
