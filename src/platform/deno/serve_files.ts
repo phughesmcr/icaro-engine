@@ -8,8 +8,8 @@ import { readdir, stat } from "node:fs/promises";
 
 /** A Quake folder serves only these extensions, whatever folder it is. */
 const GAME_FILE = new RegExp(
-  "\\.(pak|bsp|lit|vis|ent|mdl|spr|wav|ogg|mp3|dat|cfg|rc|lmp|wad|tga|png|" +
-    "jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$|(^|/)pak\\.lst$",
+  "\\.(pak|bsp|lit|vis|ent|mdl|spr|wav|ogg|opus|mp3|flac|dat|cfg|rc|lmp|wad|" +
+    "tga|png|jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$|(^|/)pak\\.lst$",
   "i",
 );
 

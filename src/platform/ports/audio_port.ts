@@ -58,6 +58,11 @@ export interface AudioPort {
    * known to be there (listed by the web server, stored, or on disk)
    */
   gameDirHasLoose: (gamedir: string, name: string) => boolean;
+  /**
+   * game_files.ts comGameDirListed: whether the web server listed a game
+   * directory's loose files, so another one needn't be asked for
+   */
+  gameDirListed: (gamedir: string) => boolean;
   bgmvolume: { value: number };
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
   /** output.ts sUpdateLevels and the two levels it filters (gamepad rumble) */
@@ -78,10 +83,10 @@ export interface AudioDriver {
   readonly stop: () => void;
 }
 
-/** output.ts's part of the port: all but game_files.ts's two */
+/** output.ts's part of the port: all but game_files.ts's three */
 export type AudioSoundPort = Omit<
   AudioPort,
-  "gameDirPakFile" | "gameDirHasLoose"
+  "gameDirPakFile" | "gameDirHasLoose" | "gameDirListed"
 >;
 
 export const audioDefaults: Readonly<AudioPort> = Object.freeze({
@@ -97,6 +102,7 @@ export const audioDefaults: Readonly<AudioPort> = Object.freeze({
   getLooseFileBasePaths: () => [],
   gameDirPakFile: (_gamedir: string, _name: string) => null,
   gameDirHasLoose: (_gamedir: string, _name: string) => false,
+  gameDirListed: (_gamedir: string) => false,
   bgmvolume: Object.freeze({ value: 1 }),
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
   updateLevels: () => {},

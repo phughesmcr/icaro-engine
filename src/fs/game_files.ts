@@ -153,6 +153,11 @@ export function comGameDirHasLoose(gamedir: string, name: string): boolean {
   return defaultPakFs.gameDirHasLoose(gamedir, name);
 }
 
+/** Whether the web server listed game directory `gamedir`'s loose files. */
+export function comGameDirListed(gamedir: string): boolean {
+  return defaultPakFs.gameDirListed(gamedir);
+}
+
 /** Returns a reader for `name` inside `gamedir`'s paks, or `null` if absent. */
 export function comGameDirPakFile(
   gamedir: string,
