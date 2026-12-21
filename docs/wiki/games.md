@@ -30,8 +30,11 @@ Mods are the test bed: they must load and play, though the feel may differ.
 
 ## How a game is chosen
 
-Each entry point mounts its paks, then reads the first line of the first
-`icaro-module.txt` in the search path. Icaro's base says `icaro`. In the base's
+Whoever starts a host passes it a `GameChoice`: `apps/web/src/main.ts` the
+page, the server's own entry `roomServerMain`, and a test the headless host.
+The shipped choices take what the content names: each mounts its paks, then
+reads the first line of the first `icaro-module.txt` in the search path.
+Icaro's base says `icaro`. In the base's
 own `pak0.pak` the file also lifts Quake's check that a modified game needs the
 registered version, which id's `common.c` does not allow for. Never put it in
 `engine.pak`, which is mounted under every game.
@@ -110,7 +113,7 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | missing | needed to [ship a game](../design/shipping-a-game.md); the headless host already does |
+| The browser and game server take the game from their caller | Icaro | partial | `engineStart` and `roomServerMain` take a `GameChoice`, as the headless host does; the page's server Worker finds the server half by name in `server_games.ts`, and the launcher's text is Icaro's |
 
 ### The 2021 rerelease
 
