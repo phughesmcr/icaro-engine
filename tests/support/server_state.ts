@@ -1,6 +1,7 @@
 // The server's sv, svs and game as tests stand them in. Each reader keeps them
 // in its own record; a write here reaches every one, and a read returns the
-// VM's (the game: server_init's). The wiring gives sv and svs
+// net's (netState, null while none is wired; the game: server_init's). A null write
+// gives the server VM an empty edict table. The wiring gives sv and svs
 // (tests/support/server_calls.ts).
 
 import type { GameModule } from "../../src/game-api/game_module.ts";
@@ -17,7 +18,7 @@ import {
 
 export const serverState = {
   get sv(): Server | null {
-    return svQcvm.edictTable as unknown as Server;
+    return netState.sv;
   },
   set sv(sv: Server | null) {
     svQcvm.edictTable = sv ?? prNewEdictTable(null);
