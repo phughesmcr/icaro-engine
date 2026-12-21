@@ -27,7 +27,8 @@ import {
 } from "../../ui/menu/dispatch.ts";
 import { mConnectionError, mShouldReturnOnError } from "../../ui/menu/join.ts";
 import { STAT_ACTIVEWEAPON, STAT_WEAPON } from "../../sim/limits.ts";
-import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
+import { ICARO_GAME_QUAKE, svc_clientdata } from "../shared/protocol.ts";
+import { clParseSvcClientdataIcaro } from "../../client/net/parse/svc.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { icaroClientAssets } from "./assets.ts";
 import {
@@ -104,5 +105,9 @@ function createIcaroClient(services: ClientServices): GameClient {
 export const icaroClientGame: ClientGame = {
   createClient: createIcaroClient,
   assets: icaroClientAssets,
-  protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
+  protocol: {
+    id: ICARO_GAME_QUAKE,
+    tempEntities: quakeTempEntities,
+    svcs: [[svc_clientdata, clParseSvcClientdataIcaro]],
+  },
 };

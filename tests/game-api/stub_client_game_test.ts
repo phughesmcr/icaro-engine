@@ -5,6 +5,9 @@
 // server's test, with a progs.dat of the stub's own.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { clParseSvcClientdataIcaro } from "../../src/client/net/parse/svc.ts";
+import { svc_clientdata } from "../../src/net/protocol/protocol_defs.ts";
+import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
 import { assert } from "../support/assert.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
@@ -120,6 +123,7 @@ const stub = {
     assets: { playerModel: null },
     roomRules: null,
     commands: { stub_game: () => {} },
+    writeClientdata: svWriteQuakeClientdata,
   },
   client: {
     createClient: () => stubClient,
@@ -131,6 +135,7 @@ const stub = {
         parse: count("tempEntities.parse"),
         update: count("tempEntities.update"),
       },
+      svcs: [],
     },
   },
   agent: NO_AGENT_GAME,
@@ -161,6 +166,7 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
   // the server's Worker has no stub game: it runs the paks' Quake, which the
   // client says it plays from here
   gameClientState.protocolId = "quake";
+  gameClientState.svcs = [[svc_clientdata, clParseSvcClientdataIcaro]];
 
   await headlessMap(GD_BASE_MAPS.hub);
   assert(cls.state === ca_connected, "cls.state " + cls.state);
