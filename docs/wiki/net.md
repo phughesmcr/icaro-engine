@@ -200,7 +200,7 @@ Icaro's recorder needs none.
 Measured on 21 December 2026 (`lqdm1`, 2 and 4 players, 100 ms each way, with
 and without `loss`, 3 runs): bytes down per player fell by 27 to 30% at both
 20 and 72 Hz (4 players at 72 Hz: about 10.4 KB/s to 7.2), and prediction
-error was unchanged (mean 0.01 to 0.04 units, 95% under 0.1).
+error was unchanged (mean 0.01 to 0.04 units, p95 at most 0.1).
 
 ## Features
 
