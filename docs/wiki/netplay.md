@@ -499,9 +499,9 @@ Not tried (unchecked):
   and 0.02 for the guest.
 - A phone host hidden for over 20 seconds, locked, or on iOS; a host hidden in
   Firefox or Safari.
-- In a live room: the relay, a full room, Cloudflare's Turnstile check, snapshots
-  at 72 Hz, a host whose frame loop fails, the list of commands a server may send,
-  and the flood limits with `say_team`, `tell` or a mod that forces colours.
+- In a live room: the relay, Cloudflare's Turnstile check, snapshots at 72 Hz, a
+  host whose frame loop fails, the list of commands a server may send, and the
+  flood limits with a mod that forces colours.
 - Recent lobby changes on the deployed lobby, unreliable channels on iOS Safari,
   messages of 64,000 bytes, the 4 bytes that escaping adds to some, and loss near a network's packet size.
 
