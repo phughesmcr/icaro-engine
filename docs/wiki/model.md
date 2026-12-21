@@ -48,8 +48,8 @@ textures and meshes.
 | The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU |
 | IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin; tangents, vertex colours and FTE's own blocks, except `FTE_EVENT`, are ignored |
 | Replacement models (`r_replacemodels`), MD16 | QSS | missing | a precache warns; only a model the engine must have is an error |
-| Half-Life's BSP30 maps | FTE | missing | |
-| MD3 models | IW | missing | a precache warns; waits for a mod that needs it |
+| Half-Life's BSP30 maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
+| MD3 models | IW | not planned | a precache warns; they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
 
 ## Open issues
 

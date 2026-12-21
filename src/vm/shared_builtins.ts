@@ -386,21 +386,39 @@ function concat(a: number[][], b: number[][], out: number[][]): void {
   }
 }
 
-// turns v_forward, v_right and v_up by the matrix trans (rows forward,
-// right, up), the right row negated as FTEQW stores it
-function rotateVectors(trans: number[][]): void {
-  const g = prGlobalStruct();
-  const src = [
-    Array.from(g.v_forward),
-    Array.from(g.v_right, (x) => -x),
-    Array.from(g.v_up),
-  ];
-  const res = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  concat(trans, src, res);
+// rotatevectorsby*'s scratch: the matrix, the view's vectors as one, and the
+// product; and the angles and their vectors
+const rotTrans = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const rotSrc = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const rotRes = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const rotAngles = new Float32Array(3);
+const rotForward = new Float32Array(3);
+const rotRight = new Float32Array(3);
+const rotUp = new Float32Array(3);
+
+// rows forward, right, up into m, the right row negated as FTEQW stores it
+function setRows(
+  m: number[][],
+  forward: Float32Array,
+  right: Float32Array,
+  up: Float32Array,
+): void {
   for (let i = 0; i < 3; i++) {
-    g.v_forward[i] = res[0][i];
-    g.v_right[i] = -res[1][i];
-    g.v_up[i] = res[2][i];
+    m[0][i] = forward[i];
+    m[1][i] = -right[i];
+    m[2][i] = up[i];
+  }
+}
+
+// turns v_forward, v_right and v_up by rotTrans
+function rotateVectors(): void {
+  const g = prGlobalStruct();
+  setRows(rotSrc, g.v_forward, g.v_right, g.v_up);
+  concat(rotTrans, rotSrc, rotRes);
+  for (let i = 0; i < 3; i++) {
+    g.v_forward[i] = rotRes[0][i];
+    g.v_right[i] = -rotRes[1][i];
+    g.v_up[i] = rotRes[2][i];
   }
 }
 
@@ -411,12 +429,12 @@ function rotateVectors(trans: number[][]): void {
  */
 export function pfRotatevectorsbyangle(): void {
   const a = prGlobalVector(OFS_PARM0);
-  const angles = new Float32Array([-a[0], a[1], a[2]]);
-  const f = new Float32Array(3);
-  const r = new Float32Array(3);
-  const u = new Float32Array(3);
-  angleVectors(angles, f, r, u);
-  rotateVectors([Array.from(f), Array.from(r, (x) => -x), Array.from(u)]);
+  rotAngles[0] = -a[0];
+  rotAngles[1] = a[1];
+  rotAngles[2] = a[2];
+  angleVectors(rotAngles, rotForward, rotRight, rotUp);
+  setRows(rotTrans, rotForward, rotRight, rotUp);
+  rotateVectors();
 }
 
 /**
@@ -424,9 +442,11 @@ export function pfRotatevectorsbyangle(): void {
  * @see FTEQW engine/common/pr_bgcmd.c PF_rotatevectorsbymatrix
  */
 export function pfRotatevectorsbyvectors(): void {
-  rotateVectors([
-    Array.from(prGlobalVector(OFS_PARM0)),
-    Array.from(prGlobalVector(OFS_PARM1), (x) => -x),
-    Array.from(prGlobalVector(OFS_PARM2)),
-  ]);
+  setRows(
+    rotTrans,
+    prGlobalVector(OFS_PARM0),
+    prGlobalVector(OFS_PARM1),
+    prGlobalVector(OFS_PARM2),
+  );
+  rotateVectors();
 }

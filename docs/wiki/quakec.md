@@ -159,6 +159,16 @@ empty cell means that it doesn't apply there.
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
 | `shaderforname`, `stuffcmdflags`, `pointcontentsmask`, a coloured `lightstyle` | FTE | missing | missing |
 | `SOLID_PORTAL` and `camera_transform` ([Portals](#portals)) | FTE | partial | partial |
+| Client traces that hit the server's entities, and `trace_networkentity` | QSS, DP, FTE | | done |
+
+A client program's `traceline`, `tracebox` and `tracetoss` stop at the program's own
+solid edicts and at what the server sent: brush entities such as doors and `func_wall`,
+solid boxes such as monsters, and the other players who are alive, where they are drawn.
+One of the server's sets `trace_ent` to `world`, as in QSS, DarkPlaces and FTEQW, and
+`trace_networkentity`, if the program declares it, to its entity number (0 otherwise).
+`MOVE_NOMONSTERS` still stops at a brush entity but passes boxes and players. The local
+player is never hit, as in DarkPlaces, nor is the player being viewed, so a trace from
+their origin isn't solid.
 
 Also missing from the server:
 
@@ -168,8 +178,8 @@ Also missing from the server:
 - `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
-MenuQC, where a mod writes its own menus (QSS, FTE), is **missing** and would follow
-client QuakeC.
+MenuQC, where a mod writes its own menus in `menu.dat` (QSS, FTE), is **not planned**:
+it doesn't serve link-shared multiplayer web games (owner, 21 December 2026).
 
 `checkextension` says yes only to a name whose every promise Icaro keeps, so it says no
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names

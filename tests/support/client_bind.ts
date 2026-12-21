@@ -32,6 +32,7 @@ export function TC_BindClient(services = {}) {
   gameClientState.client = createQuakeClient(services);
   gameClientState.tempEntities = quakeTempEntities;
   gameClientState.protocolId = quakeClientGame.protocol.id;
+  gameClientState.svcs = quakeClientGame.protocol.svcs;
   gameClientState.assets = quakeClientGame.assets;
   gameClientState.agent = quakeAgent;
   return gameClientState.client;

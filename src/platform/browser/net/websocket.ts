@@ -65,6 +65,7 @@ import {
   LOBBY_ROOMS,
 } from "../../../net/protocol/lobby.ts";
 import type { LobbyRooms } from "../../../net/transports.ts";
+import { PAGE_LOBBY_META, pageSetting } from "../../page_settings.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
@@ -225,9 +226,15 @@ function wsPageIsLocal(): boolean {
 }
 
 /**
- * The lobby to use when the page has no ?server=: see WS_DEFAULT_LOBBY_PATH.
+ * The lobby to use when the page has no ?server=: the one the page was built
+ * with (icaro.json), else see WS_DEFAULT_LOBBY_PATH.
  */
 export function wsDefaultServer(): string {
+  const own = pageSetting(PAGE_LOBBY_META);
+  // the build takes wss: only (tools/client-build/game_settings.js). On
+  // localhost too: a built game page keeps its lobby wherever it is served,
+  // and ?server= names a local one
+  if (own !== null && own.startsWith("wss://")) return own;
   if (wsPageIsLocal()) return WS_DEFAULT_LOCAL_LOBBY;
 
   const loc = globalThis.location;

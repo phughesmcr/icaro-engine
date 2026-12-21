@@ -31,6 +31,7 @@ import { Entity } from "../../sim/entity_types.ts";
 import {
   angleVectors,
   vec3Origin,
+  type Vec3Read,
   vectorAdd,
   vectorCopy,
   vectorLength,
@@ -52,6 +53,7 @@ import { SkelFrameState } from "../../sim/model/skeleton.ts";
 import { mod_brush, type Model } from "../../sim/model/types.ts";
 import {
   DEF_SAVEGLOBAL,
+  ev_float,
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
@@ -60,7 +62,7 @@ import {
   OFS_PARM5,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
-import { edAlloc, edFindField, edFree } from "../../vm/edict.ts";
+import { edAlloc, edFindField, edFindGlobal, edFree } from "../../vm/edict.ts";
 import { edParseEpair } from "../../vm/edict_text.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
@@ -111,6 +113,7 @@ import { cl } from "../session.ts";
 import { csqcSkelClear, csqcSkelEntityPose } from "./skeleton_object.ts";
 import { csqcSkinClear, csqcSkinOf } from "./skin.ts";
 import { csqcViewAdd } from "./view.ts";
+import { csqcClipToNetwork } from "./network_clip.ts";
 
 /**
  * `renderflags` of `addentity`.
@@ -231,6 +234,7 @@ export function csqcEntsClear(): void {
   // the builtins' trace would keep an unloaded program's edict, and with it
   // the program's whole field block; each builtin writes it before reading
   scratchTrace.ent = null;
+  traceNetworkEntityOfs = -1;
   // nor may the areanodes keep its edicts linked once it unloads: a later
   // load that is refused, or none, never reaches csqcEntsInit's
   // svClearWorld, which also needs a world model
@@ -244,10 +248,17 @@ export function csqcEntsClear(): void {
 export function csqcEntsInit(): void {
   csqcEntsClear();
   svClearWorld(csqcWorld);
+  const def = edFindGlobal("trace_networkentity");
+  traceNetworkEntityOfs =
+    def !== null && (def.type & ~DEF_SAVEGLOBAL) === ev_float ? def.ofs : -1;
 }
 
 // scratch for the builtins (Golden Rule #4)
 const scratchTrace = new Trace();
+// DarkPlaces' and FTEQW's trace_networkentity, if the program has it, -1 if
+// not, and the server's entity that ended the last trace (0 for none)
+let traceNetworkEntityOfs = -1;
+let traceNetworkEntity = 0;
 const scratchMove = new Float32Array(3);
 const scratchEnd = new Float32Array(3);
 const scratchOrigin = new Float32Array(3);
@@ -577,6 +588,36 @@ function csqcSetTraceGlobals(trace: Trace): void {
   );
   g.trace_inopen = trace.inopen ? 1 : 0;
   g.trace_inwater = trace.inwater ? 1 : 0;
+  if (traceNetworkEntityOfs >= 0) {
+    prSetGlobalFloat(traceNetworkEntityOfs, traceNetworkEntity);
+  }
+}
+
+/**
+ * The move through the program's world and then what the server sent
+ * (network_clip.ts), into scratchTrace, as Quakespasm-Spiked's SV_Move on
+ * the client's VM
+ * @see Quakespasm-Spiked Quake/world.c SV_Move
+ */
+function csqcMove(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number,
+  passedict: Edict,
+): Trace {
+  svMoveInto(csqcWorld, start, mins, maxs, end, type, passedict, scratchTrace);
+  traceNetworkEntity = csqcClipToNetwork(
+    start,
+    mins,
+    maxs,
+    end,
+    type,
+    csqcWorldEdict(),
+    scratchTrace,
+  );
+  return scratchTrace;
 }
 
 // NaN in a trace's end points is zeroed in the program's own vectors, as in
@@ -588,10 +629,12 @@ function csqcZeroNaN(v: Float32Array): void {
 }
 
 /**
- * traceline #16 (start, end, nomonsters, ignore). Deviation: only the
- * program's edicts and the world are clipped against; the entities the
- * server sent are not (QSS's World_ClipToNetwork).
+ * traceline #16 (start, end, nomonsters, ignore): the world, the program's
+ * edicts and the solid entities the server sent (csqcMove). One of the
+ * server's that ends the trace is `trace_ent` world, as in Quakespasm-Spiked
+ * and DarkPlaces, and `trace_networkentity` its number.
  * @see WinQuake/pr_cmds.c PF_traceline
+ * @see Quakespasm-Spiked Quake/world.c World_ClipToNetwork
  */
 function pfTraceline(): void {
   const v1 = prGlobalVector(OFS_PARM0);
@@ -599,21 +642,20 @@ function pfTraceline(): void {
   csqcZeroNaN(v1);
   csqcZeroNaN(v2);
   csqcSetTraceGlobals(
-    svMoveInto(
-      csqcWorld,
+    csqcMove(
       v1,
       vec3Origin,
       vec3Origin,
       v2,
       prGlobalFloat(OFS_PARM2) | 0,
       prGlobalEdict(OFS_PARM3),
-      scratchTrace,
     ),
   );
 }
 
 /**
- * tracebox #90 (start, mins, maxs, end, nomonsters, ignore)
+ * tracebox #90 (start, mins, maxs, end, nomonsters, ignore), against what
+ * traceline's is
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_tracebox
  */
 function pfTracebox(): void {
@@ -622,15 +664,13 @@ function pfTracebox(): void {
   csqcZeroNaN(v1);
   csqcZeroNaN(v2);
   csqcSetTraceGlobals(
-    svMoveInto(
-      csqcWorld,
+    csqcMove(
       v1,
       prGlobalVector(OFS_PARM1),
       prGlobalVector(OFS_PARM2),
       v2,
       prGlobalFloat(OFS_PARM4) | 0,
       prGlobalEdict(OFS_PARM5),
-      scratchTrace,
     ),
   );
 }
@@ -638,6 +678,7 @@ function pfTracebox(): void {
 /**
  * tracetoss #64: follows the entity's toss path for up to ten seconds, to
  * the first hit that isn't `ignore`.
+ * Each step is clipped as traceline is (csqcMove).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_TraceToss
  */
 function pfTracetoss(): void {
@@ -657,15 +698,13 @@ function pfTracetoss(): void {
     scratchVelocity[2] -= gravity;
     vectorScale(scratchVelocity, 0.05, scratchMove);
     vectorAdd(scratchOrigin, scratchMove, scratchEnd);
-    svMoveInto(
-      csqcWorld,
+    csqcMove(
       scratchOrigin,
       ent.v.mins,
       ent.v.maxs,
       scratchEnd,
       MOVE_NORMAL,
       ent,
-      scratchTrace,
     );
     vectorCopy(scratchTrace.endpos, scratchOrigin);
     if (
