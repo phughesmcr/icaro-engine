@@ -309,9 +309,11 @@ export function clParsePacketEntities(delta: boolean) {
   }
 
   // Revision 21: the base svc_serversequence named, which the players and the
-  // client data were read against. A refused one, or one this byte disagrees
-  // with, makes the snapshot a lost packet. -2: no svc_serversequence (tests
-  // that send the entities alone).
+  // client data were read against. A refused one makes the snapshot a lost
+  // packet (its players and client data were not applied). One this byte
+  // disagrees with, which only a broken server sends, is found after they
+  // were applied: only the entities are flushed. -2: no svc_serversequence
+  // (tests that send the entities alone).
   const base = clSnapshotBase();
   if (
     base === -3 ||

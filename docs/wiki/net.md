@@ -181,7 +181,11 @@ byte, which the client checks against the age.
   `to`; the engine keeps `clientdataFields` values a snapshot.
 - A base the client hasn't got (lost, flushed, or its slot reused) is refused:
   the snapshot is read into scratch, none of it is applied, the packet entities
-  are flushed, and the next `clc_move` asks for a full snapshot.
+  are flushed, and the next `clc_move` asks for a full snapshot. Until then the
+  players of the last accepted snapshot stay where they were, present and solid
+  to prediction. A `svc_deltapacketentities` whose `from` byte disagrees with
+  the age, which only a broken server sends, is found after the players and
+  client data are applied, so only its packet entities are flushed.
 - The spawn's reliable `svc_clientdata` has no `svc_serversequence`. It is read
   from the defaults and is never a base.
 - Recordings stay protocol 999. `record.ts` writes from what the client parsed,
