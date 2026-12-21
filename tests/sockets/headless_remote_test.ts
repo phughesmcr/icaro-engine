@@ -145,12 +145,13 @@ function lagProxy(port, ms) {
 
 /**
  * Holds back the client's reliable messages while its unreliable ones pass, as
- * WebRTC's two channels can. Set send or receive to the ms each way, and
- * swallow to text whose reliable messages never leave.
+ * WebRTC's two channels can. Set send or receive to the ms each way, swallow to
+ * text whose reliable messages never leave, and lagRate to the `rate` question,
+ * counted from 1, that leaves 300 ms late.
  */
 function slowReliable() {
   const Real = globalThis.WebSocket;
-  const hold = { send: 0, receive: 0, swallow: "" };
+  const hold = { send: 0, receive: 0, swallow: "", lagRate: 0 };
   // messages held back on receive arrive in the order they came, and by
   // hold.release at the latest
   hold.release = Infinity;
@@ -162,11 +163,13 @@ function slowReliable() {
       if (!reliable(data)) return super.send(data);
       const text = new TextDecoder().decode(data);
       if (hold.swallow !== "" && text.includes(hold.swallow)) return;
-      if (hold.send === 0) return super.send(data);
+      const late = text.includes("rate\0") && --hold.lagRate === 0;
+      const ms = late ? 300 : hold.send;
+      if (ms === 0) return super.send(data);
       const copy = data.slice(); // the driver reuses its buffer
       setTimeout(() => {
         if (this.readyState === Real.OPEN) super.send(copy);
-      }, hold.send);
+      }, ms);
     }
     set onmessage(handler) {
       super.onmessage = handler === null ? null : (event) => {
@@ -290,14 +293,16 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         await headlessRun(10, () => cls.signon === SIGNONS);
         slow.send = 300;
         await assertPing();
-        // the command's own reply doesn't end the wait for cmd's
+        slow.send = 0;
+        // the command's own reply doesn't end the wait for cmd's, which is
+        // the second question here
+        slow.lagRate = 2;
         const slowRate = await agent.agentCommand("cmd rate");
         assert(
           /^msg: Current rate is \d+$/.test(slowRate),
           "rate: " + slowRate,
         );
         assertEqual(await agent.agentCommand("echo next"), "msg: next");
-        slow.send = 0;
         slow.receive = 300;
         await assertPing();
         slow.receive = 0;
