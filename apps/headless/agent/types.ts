@@ -340,9 +340,27 @@ export function agentCleanText(txt: string): string {
 const AGENT_NOISE =
   /^(meshing |Connecting to local|VERSION [0-9.]+ SERVER|Loading |execing |Unknown command "?(startdemos|demos)|couldn't exec|Client .* removed$|[0-9]+ demo\(s\) in loop$)/;
 
+// The `rate`s a remote server has still to answer, oldest first: true for one
+// cmd asked to end its wait, false for one the command asked itself
+export const agentRateAsked: boolean[] = [];
+// A whole svc_print, as the server answers `rate`
+const AGENT_RATE_REPLY = /^Current rate is \d+\n$/;
+let rateHidden = false; // the print being read answers cmd's own question
+
+// Takes each of the server's prints ahead of the console and the client program
+export function agentServerPrintHook(str: string): void {
+  rateHidden = AGENT_RATE_REPLY.test(str) && agentRateAsked.shift() === true;
+}
+
 // Exported for tools/dev/headless_child.ts, which takes the console's one hook
 // to keep a log and passes each line on
 export function agentConsoleHook(txt: string): void {
+  // the answer to cmd's own `rate` is no event
+  if (rateHidden && AGENT_RATE_REPLY.test(txt)) {
+    rateHidden = false;
+    return;
+  }
+
   conPartial += agentCleanText(txt);
   let nl;
   while ((nl = conPartial.indexOf("\n")) >= 0) {

@@ -151,6 +151,9 @@ function lagProxy(port, ms) {
 function slowReliable() {
   const Real = globalThis.WebSocket;
   const hold = { send: 0, receive: 0, swallow: "" };
+  // messages held back on receive arrive in the order they came
+  let arrived = Promise.resolve();
+  let waiting = 0;
   const reliable = (data) => new Uint8Array(data)[0] === WS_CHANNEL_RELIABLE;
   globalThis.WebSocket = class extends Real {
     send(data) {
@@ -165,8 +168,16 @@ function slowReliable() {
     }
     set onmessage(handler) {
       super.onmessage = handler === null ? null : (event) => {
-        if (hold.receive === 0 || !reliable(event.data)) return handler(event);
-        setTimeout(() => handler(event), hold.receive);
+        if (!reliable(event.data)) return handler(event);
+        if (hold.receive === 0 && waiting === 0) return handler(event);
+        const due = performance.now() + hold.receive;
+        waiting++;
+        arrived = arrived.then(async () => {
+          const wait = Math.max(0, due - performance.now());
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          waiting--;
+          handler(event);
+        });
       };
     }
   };
@@ -267,10 +278,31 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         await headlessRun(10, () => cls.signon === SIGNONS);
         slow.send = 300;
         await assertPing();
+        // the command's own reply doesn't end the wait for cmd's
+        const slowRate = await agent.agentCommand("cmd rate");
+        assert(
+          /^msg: Current rate is \d+$/.test(slowRate),
+          "rate: " + slowRate,
+        );
+        assertEqual(await agent.agentCommand("echo next"), "msg: next");
         slow.send = 0;
         slow.receive = 300;
         await assertPing();
         slow.receive = 0;
+
+        // answers later than cmd waits don't end the next call's wait early
+        slow.receive = 16000;
+        const late = await agent.agentCommand("ping");
+        assert(late.includes("agent: no answer from the server"), late);
+        slow.receive = 0;
+        const next = await agent.agentCommand("ping");
+        assertEqual(
+          next.split("Client ping times:").length,
+          3,
+          "both replies: " + next,
+        );
+        assert(!next.includes("Current rate"), "next: " + next);
+        assertEqual(await agent.agentCommand("echo next"), "msg: next");
 
         // a mod that swallows the question, as SV_ParseClientCommand can
         slow.swallow = "rate\0";

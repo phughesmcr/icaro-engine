@@ -164,8 +164,16 @@ export function clSetPrintHook(fn: ((str: string) => void) | null): void {
   clPrintHook = fn;
 }
 
+// Web-only: the agent's cmd reads the server's answer before the console and
+// the client program get it
+let clAgentPrintHook: ((str: string) => void) | null = null;
+export function clSetAgentPrintHook(fn: ((str: string) => void) | null): void {
+  clAgentPrintHook = fn;
+}
+
 export function clParseSvcPrint(_cmd: number) {
   const str = msgReadString();
+  if (clAgentPrintHook !== null) clAgentPrintHook(str);
   if (clPrintHook !== null) clPrintHook(str);
   // Quakespasm-Spiked CL_ParsePrint: the client program may take the text
   const csqc = clState.csqcParsePrint;

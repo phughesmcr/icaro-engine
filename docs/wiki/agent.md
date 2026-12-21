@@ -54,7 +54,7 @@ the next call. `edict`, `edicts`, `edictcount` and `profile` read the local
 server; without one, `cmd` adds `needs a local server`.
 
 Asking `rate` has two costs. Its `Current rate is N` reply shows in the player's
-console (`cmd` leaves it out of what it returns). A mod's
+console (`cmd` keeps it out of what it returns, and out of the events). A mod's
 `SV_ParseClientCommand` can swallow `rate`, and then each forwarded command
 waits the full 15 seconds and says it got no answer.
 
