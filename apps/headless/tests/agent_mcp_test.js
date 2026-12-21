@@ -132,6 +132,31 @@ Deno.test("agent_mcp: serves 2026-07-28 clients from the same tools", async () =
   }
 });
 
+// A 2026-07-28 client has no handshake: each request carries its own _meta
+Deno.test({
+  name: "agent_mcp: a 2026-07-28 tool call runs the engine",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const c = mcp_connect();
+    try {
+      const r = await c.request("tools/call", {
+        name: "start",
+        arguments: { map: GD_MAPS.level, skill: 1 },
+        _meta: MODERN_META,
+      });
+      assert(
+        r.result !== undefined && r.result.isError !== true,
+        "start: " + JSON.stringify(r),
+      );
+      const text = r.result.content[0].text;
+      assert(text.includes("\nlevel: " + GD_MAPS.level + " "), text);
+      footer(text);
+    } finally {
+      await c.close();
+    }
+  },
+});
+
 Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown methods", async () => {
   const c = mcp_connect();
   try {
