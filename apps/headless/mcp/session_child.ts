@@ -59,8 +59,13 @@
 // key bound to toggleconsole and any key but escape while the console takes
 // the keys, and key and menu refuse the Options menu's "Go to console". Each
 // refusal is an error that names the profile, so a client that writes to the
-// child's pipes directly is refused too. Impulses are raw input: a QuakeC
-// cheat sent as one (id's impulse 9) is not refused.
+// child's pipes directly is refused too. An impulse is sent only if it is on
+// the game's list (AgentGame.fairImpulses: Quake's weapons, not id's cheats 9,
+// 11 and 255), and no save loads: benchmark_commands wraps the impulse and
+// load commands that every route ends in, and step, key and menu refuse the
+// routes they know first (step's impulse, a key bound to one or to load, a
+// Load menu slot). sv_autoload stays 0. Each result's record lists the
+// impulses sent and the loads tried, with their tics (SessionRecord).
 
 import type { AgentAction } from "../agent/api.ts";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
@@ -91,12 +96,45 @@ export type SessionEngine = {
   editor: typeof import("../../../src/console/keys/editor.ts");
   bindings: typeof import("../../../src/console/keys/bindings.ts");
   console: typeof import("../../../src/console/console.ts");
+  // benchmark's impulse and load checks
+  gameClient: typeof import("../../../src/host/game_client.ts");
+  screen: typeof import("../../../src/ui/screen/screen.ts");
+  cvar: typeof import("../../../src/console/cvar_registry.ts");
+  serverCvars: typeof import("../../../src/sim/server_cvars.ts");
+  tokenize: typeof import("../../../src/util/tokenize.ts");
   content: AgentMcpContent;
   profile: SessionProfile;
 };
 
-/** An op's result: its text, the tics since start and the state hash. */
-export type SessionResult = { text: string; tic: number; hash: string };
+/**
+ * An impulse sent or refused, or a load refused, in a benchmark run: the tic
+ * (since the start of the game it was sent in), the numbers an impulse
+ * command named, or the save a load named.
+ */
+export type SessionRecord =
+  | { tic: number; impulse: number[]; refused: boolean }
+  | { tic: number; load: string; refused: true };
+
+/**
+ * An op's result: its text, the tics since start and the state hash. A
+ * benchmark result also has the record: every impulse and load since the last
+ * result, so a refused call's (an error) comes with the next one.
+ */
+export type SessionResult = {
+  text: string;
+  tic: number;
+  hash: string;
+  record?: SessionRecord[];
+};
+
+/** A record entry as the MCP server's footer shows it, one line each */
+export function session_record_line(r: SessionRecord): string {
+  return "record tic=" + r.tic +
+    ("load" in r ?
+      " load=" + JSON.stringify(r.load) :
+      " impulse=" + r.impulse.join(",")) +
+    (r.refused ? " refused" : "");
+}
 
 /** session_child_open's options */
 export type SessionOpenOptions = {
@@ -143,11 +181,17 @@ export async function session_child_open(
     editor: await import("../../../src/console/keys/editor.ts"),
     bindings: await import("../../../src/console/keys/bindings.ts"),
     console: await import("../../../src/console/console.ts"),
+    gameClient: await import("../../../src/host/game_client.ts"),
+    screen: await import("../../../src/ui/screen/screen.ts"),
+    cvar: await import("../../../src/console/cvar_registry.ts"),
+    serverCvars: await import("../../../src/sim/server_cvars.ts"),
+    tokenize: await import("../../../src/util/tokenize.ts"),
     content: options.content,
     profile: options.profile ?? "play",
   };
   e.agent.agentServerLink(headless.headlessServerWorker());
   e.agent.agentAttach("lockstep");
+  if (e.profile === "benchmark") benchmark_commands(e);
   return e;
 }
 
@@ -321,9 +365,155 @@ function console_closed(e: SessionEngine, op: string, text: string): string {
   throw new Error(op + ": the console is " + BENCHMARK + "; it was closed");
 }
 
+// THE RECORD, IMPULSES AND LOADS
+
+// What the next result's record lists (SessionResult.record)
+let record: SessionRecord[] = [];
+
+const tic_now = (e: SessionEngine) => e.agent.agentTics() - game_origin;
+
+// Impulse 0 sends none (default.cfg binds 0 to it)
+function impulse_fair(e: SessionEngine, n: number): boolean {
+  return n === 0 ||
+    e.gameClient.gameClientState.agent.fairImpulses().includes(n);
+}
+
+// "impulse 9 is not in the benchmark profile (the game's fair impulses:
+// 1-8, 10, 12)"
+function impulse_refused(e: SessionEngine, values: number[]): Error {
+  const list = e.gameClient.gameClientState.agent.fairImpulses();
+  const runs: string[] = [];
+  for (let i = 0; i < list.length; i++) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+    runs.push(j - i >= 2 ? list[i] + "-" + list[j] : String(list[i]));
+    if (j - i === 1) runs.push(String(list[j]));
+    i = j;
+  }
+  return new Error(
+    "impulse " + values.join(" ") + " is " + BENCHMARK +
+      (runs.length > 0 ?
+        " (the game's fair impulses: " + runs.join(", ") + ")" :
+        " (this game has none)"),
+  );
+}
+
+const LOAD_REFUSED = "loading a save is " + BENCHMARK + " (saving is)";
+
+// The Load menu's slot rows (src/ui/menu/save.ts mSaveRows): "load.s0" loads s0
+const LOAD_ROW = "load.";
+
+// A key's binding, refused before it is pressed: an impulse off the game's
+// list, or a load. Only the binding's own commands; one an alias runs is the
+// commands' (benchmark_commands).
+function binding_check(e: SessionEngine, name: string, bound: string): void {
+  for (const part of bound.split(/[;\n]/)) {
+    const words = part.trim().split(/\s+/).map((w) => w.replace(/^"|"$/g, ""));
+    const command = words[0].toLowerCase();
+    if (command === "impulse") {
+      const values = words.length > 1 ?
+        words.slice(1).map((w) => e.tokenize.qAtoi(w)) :
+        [0];
+      if (values.every((v) => impulse_fair(e, v))) continue;
+      record.push({ tic: tic_now(e), impulse: values, refused: true });
+      throw new Error(
+        "key " + JSON.stringify(name) + ": " +
+          impulse_refused(e, values).message,
+      );
+    }
+    if (command === "load") {
+      record.push({ tic: tic_now(e), load: words[1] ?? "", refused: true });
+      throw new Error("key " + JSON.stringify(name) + ": " + LOAD_REFUSED);
+    }
+  }
+}
+
+// A Load menu row, refused before it is chosen
+function load_row_check(e: SessionEngine, op: string, id: string | null): void {
+  if (id === null || id.startsWith(LOAD_ROW) === false) return;
+  record.push({
+    tic: tic_now(e),
+    load: id.slice(LOAD_ROW.length),
+    refused: true,
+  });
+  throw new Error(op + ": " + LOAD_REFUSED);
+}
+
+/**
+ * The commands every route reaches, the menus', a key's binding, an alias's
+ * and step's impulse (agentStep sends it as one): impulse sends only the
+ * game's fair impulses, and load loads nothing. Both go in the record, at the
+ * tic they ran. A refusal here can come in a later step than the key that
+ * queued it, so it doesn't fail the call: it is in the record, and on the
+ * console. The checks before (benchmark_step, binding_check, load_row_check)
+ * give the error first for the routes they know.
+ */
+function benchmark_commands(e: SessionEngine): void {
+  const { cmdIndex } = e.cmdState.cmdState;
+  const impulse = cmdIndex.get("impulse");
+  const load = cmdIndex.get("load");
+  const send = impulse?.fn ?? null;
+  if (impulse === undefined || load === undefined || send === null) {
+    throw new Error("open: the game has no impulse or load command");
+  }
+  impulse.fn = (ctx) => {
+    const argc = Math.max(2, e.cmd.cmdArgc());
+    const values: number[] = [];
+    for (let i = 1; i < argc; i++) {
+      values.push(e.tokenize.qAtoi(e.cmd.cmdArgv(i)));
+    }
+    if (values.every((v) => v === 0)) return send(ctx);
+    const refused = values.some((v) => impulse_fair(e, v) === false);
+    record.push({ tic: tic_now(e), impulse: values, refused });
+    if (refused === false) return send(ctx);
+    e.console.conPrintf("%s\n", impulse_refused(e, values).message);
+  };
+  load.fn = (ctx) => {
+    // hostLoadgameF ignores the others too
+    if (ctx.source !== e.cmdState.srcCommand) return;
+    record.push({ tic: tic_now(e), load: e.cmd.cmdArgv(1), refused: true });
+    // the Load menu begins the loading plaque before it queues load
+    e.screen.scrEndLoadingPlaque();
+    e.console.conPrintf("load: %s\n", LOAD_REFUSED);
+  };
+}
+
+// sv_autoload loads the last save when the player restarts after death
+// (svAutoLoad), in the server Worker, past the page's load command: benchmark
+// keeps it 0, as WinQuake has none. Deliberate deviation from Icaro's default
+// of 2, so a benchmark that dies plays the level from its start. Set before
+// each op, as the menu's reset to defaults puts it back; the page's cvars
+// mirror to the Worker.
+function no_autoload(e: SessionEngine): void {
+  if (e.serverCvars.sv_autoload.value !== 0) {
+    e.cvar.cvarSet("sv_autoload", "0");
+  }
+}
+
+// step, refusing an impulse off the game's list before any tic runs
+function benchmark_step(
+  e: SessionEngine,
+  args: AgentAction & View & { tics?: number },
+) {
+  const { impulse } = args;
+  if (
+    impulse !== undefined && impulse !== 0 &&
+    (typeof impulse !== "number" || impulse_fair(e, impulse) === false)
+  ) {
+    const values = [Number(impulse)];
+    if (typeof impulse === "number") {
+      record.push({ tic: tic_now(e), impulse: values, refused: true });
+    }
+    throw new Error("step: " + impulse_refused(e, values).message);
+  }
+  return step(e, args);
+}
+
 // key, refusing the console: its keys, a key bound to toggleconsole, and any
 // key but escape while the console takes the keys (also with no game, when it
-// is forced up). One press at a time, each checked.
+// is forced up). Also an impulse off the game's list or a load, by a key's
+// binding in the game and by enter on a Load menu slot. One press at a time,
+// each checked.
 function benchmark_key(
   e: SessionEngine,
   args: { name: string; count?: number },
@@ -355,8 +545,14 @@ function benchmark_key(
       );
     }
     const open = name === "enter" ? e.agent.agentMenu() : null;
-    if (open !== null && open.rows[open.cursor]?.id === CONSOLE_ROW) {
+    const row = open !== null ? open.rows[open.cursor]?.id ?? null : null;
+    if (row === CONSOLE_ROW) {
       throw new Error("key enter: Go to console is " + BENCHMARK);
+    }
+    load_row_check(e, "key enter", row);
+    // a key in the game runs its binding (in the next frame)
+    if (bound !== null && e.agent.agentUI().focus === "game") {
+      binding_check(e, name, bound);
     }
     text = console_closed(e, "key", e.agent.agentKey(name, 1));
   }
@@ -364,20 +560,23 @@ function benchmark_key(
 }
 
 function benchmark_menu(e: SessionEngine, args: { label: string }): string {
-  if (menu_row(e, String(args.label)) === CONSOLE_ROW) {
+  const row = menu_row(e, String(args.label));
+  if (row === CONSOLE_ROW) {
     throw new Error("menu: Go to console is " + BENCHMARK);
   }
+  load_row_check(e, "menu", row);
   return console_closed(e, "menu", e.agent.agentMenuSelect(args.label));
 }
 
 /**
  * The benchmark profile's operations: the observation and raw input, with
- * play's start, step and observe (view gives them seen) and key and menu
- * without the console. No goto, turn_to, attack or cmd.
+ * play's start and observe (view gives them seen), step with the game's fair
+ * impulses, and key and menu without the console or a load. No goto,
+ * turn_to, attack or cmd.
  */
 export const BENCHMARK_OPS = {
   start,
-  step,
+  step: benchmark_step,
   observe,
   key: benchmark_key,
   menu: benchmark_menu,
@@ -446,7 +645,10 @@ export async function session_child_run(
     throw new Error(op + ": the arguments are one object");
   }
   const a = (args ?? {}) as Args;
-  if (e.profile === "benchmark") benchmark_gate(op, a);
+  if (e.profile === "benchmark") {
+    benchmark_gate(op, a);
+    no_autoload(e);
+  }
   require_server(e, a);
   const run = table[op] as (
     e: SessionEngine,
@@ -454,7 +656,12 @@ export async function session_child_run(
   ) => Promise<string> | string;
   const text = await run(e, a);
   const hash = await e.agent.agentStateHashNow();
-  return { text, tic: e.agent.agentTics() - game_origin, hash };
+  const result: SessionResult = { text, tic: tic_now(e), hash };
+  if (e.profile === "benchmark") {
+    result.record = record;
+    record = [];
+  }
+  return result;
 }
 
 // THE PROCESS

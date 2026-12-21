@@ -2,13 +2,19 @@
 // gives each profile's child (read and env; benchmark's adds --benchmark): its
 // protocol, a seeded run that gives the same state hash twice, in one process
 // and in two, the fair-play refusal of the map tier and truth without a local
-// server, truth off unless asked for, and the benchmark child's refusals and
-// observation.
+// server, truth off unless asked for, the benchmark child's refusals and
+// observation, its fair impulses, its refused loads and their record, and play's
+// cheat impulses. One test runs a benchmark engine in this process, to reach the
+// impulse and load commands by an alias.
 
 import { assert } from "../../../../tests/support/assert.ts";
 import { TextLineStream } from "@std/streams/text-line-stream";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { play_backend } from "../../mcp/sessions.ts";
+import {
+  session_child_open,
+  session_child_run,
+} from "../../mcp/session_child.ts";
 
 const ROOT = new URL("../../../../", import.meta.url);
 const CONTENT = { base: null, argv: [], gamedirs: [] };
@@ -288,4 +294,123 @@ Deno.test("session_child: a benchmark observation has nothing only the server kn
   } finally {
     await Promise.all([play.end(), bench.end()]);
   }
+});
+
+// The status line's ammo and keys: "[sh25 nl0 rk0 ce0] keys=-"
+const STOCK = /\[sh[0-9]+ nl[0-9]+ rk([0-9]+) ce[0-9]+\] keys=(\S+)/;
+
+Deno.test("session_child: benchmark sends only the game's fair impulses, loads no save, and records both", async () => {
+  const s = spawn("benchmark");
+  try {
+    await s.ok("open", CONTENT);
+    const started = await s.ok("start", { seed: 1 });
+    assert(
+      Array.isArray(started.record) && started.record.length === 0,
+      "start's record: " + JSON.stringify(started.record),
+    );
+    // id's cheats: every weapon, ammo and key; the runes; the quad
+    const list =
+      /impulse (9|11|255) is not in the benchmark profile \(the game's fair impulses: 1-8, 10, 12\)/;
+    for (const impulse of [9, 11, 255]) {
+      await refused(s, "step", { impulse, tics: 2 }, list);
+    }
+    const stepped = await s.ok("step", { impulse: 2, tics: 10 });
+    const stock = STOCK.exec(stepped.text);
+    assert(
+      stock !== null && stock[1] === "0" && stock[2] === "-",
+      stepped.text,
+    );
+    // the refusals came with the next result, at the tic they were sent at;
+    // impulse 2 at the step's first tic
+    const t = started.tic;
+    assert(
+      JSON.stringify(stepped.record) === JSON.stringify([
+        { tic: t, impulse: [9], refused: true },
+        { tic: t, impulse: [11], refused: true },
+        { tic: t, impulse: [255], refused: true },
+        { tic: t + 1, impulse: [2], refused: false },
+      ]),
+      "record: " + JSON.stringify(stepped.record),
+    );
+    // A key bound to a weapon (default.cfg's 3) runs its binding
+    await s.ok("key", { name: "3" });
+    const bound = await s.ok("step", { tics: 2 });
+    assert(
+      bound.record.length === 1 && bound.record[0].impulse[0] === 3 &&
+        bound.record[0].refused === false,
+      "key 3: " + JSON.stringify(bound.record),
+    );
+
+    // Saving stays; the Load menu's slots, by menu and by enter, are refused
+    const load = /loading a save is not in the benchmark profile/;
+    await s.ok("key", { name: "escape" });
+    await s.ok("menu", { label: "single player" });
+    await s.ok("menu", { label: "save" });
+    await s.ok("menu", { label: "save.s0" });
+    await s.ok("key", { name: "escape" });
+    await s.ok("menu", { label: "single player" });
+    await s.ok("menu", { label: "load" });
+    await refused(s, "menu", { label: "Slot 1" }, load);
+    await refused(s, "key", { name: "enter" }, load);
+    const left = await s.ok("observe", { ents: 0 });
+    assert(
+      left.text.includes("ui=menu:load"),
+      "left the Load menu: " + left.text,
+    );
+    assert(
+      JSON.stringify(left.record.map((r) => [r.load, r.refused])) ===
+        JSON.stringify([["s0", true], ["s0", true]]),
+      "record: " + JSON.stringify(left.record),
+    );
+  } finally {
+    await s.end();
+  }
+});
+
+Deno.test("session_child: play still sends a QuakeC cheat impulse, and has no record", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { seed: 1 });
+    const r = await s.ok("step", { impulse: 9, tics: 2 });
+    const stock = STOCK.exec(r.text);
+    assert(stock !== null && stock[1] !== "0" && stock[2] !== "-", r.text);
+    assert(r.record === undefined, "play's record: " + JSON.stringify(r));
+    for (const impulse of [11, 255]) await s.ok("step", { impulse, tics: 2 });
+  } finally {
+    await s.end();
+  }
+});
+
+// In this process: the commands every route ends in, reached by an alias
+// that no check before knows, and sv_autoload. This file's only engine.
+Deno.test("session_child: benchmark's impulse and load commands refuse an alias's, and sv_autoload stays 0", async () => {
+  const e = await session_child_open({
+    content: CONTENT,
+    profile: "benchmark",
+  });
+  const run = (op, args) => session_child_run(e, op, args);
+  const exec = (text) => e.cmd.cmdExecuteString(text, e.cmdState.srcCommand);
+  await run("start", { seed: 1 });
+  exec('alias cheat "impulse 9"');
+  exec("bind k cheat");
+  exec('alias reload "load s0"');
+  exec("bind l reload");
+  await run("key", { name: "k" });
+  const cheat = await run("step", { tics: 2 });
+  const stock = STOCK.exec(cheat.text);
+  assert(stock !== null && stock[1] === "0" && stock[2] === "-", cheat.text);
+  await run("key", { name: "l" });
+  const reload = await run("step", { tics: 2 });
+  const record = [...cheat.record, ...reload.record];
+  assert(
+    record.length === 2 &&
+      record[0].impulse?.[0] === 9 && record[0].refused === true &&
+      record[1].load === "s0" && record[1].refused === true,
+    "record: " + JSON.stringify(record),
+  );
+
+  e.cvar.cvarSet("sv_autoload", "2");
+  await run("observe", { ents: 0 });
+  assert(e.serverCvars.sv_autoload.value === 0, "sv_autoload came back");
 });

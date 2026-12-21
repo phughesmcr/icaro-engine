@@ -4,11 +4,12 @@
 // this file.
 
 import { cl } from "../../client/session.ts";
-import type {
-  AgentCombat,
-  AgentGame,
-  AgentText,
-  AgentWeaponLimit,
+import {
+  type AgentCombat,
+  type AgentGame,
+  type AgentText,
+  type AgentWeaponLimit,
+  QUAKE_FAIR_IMPULSES,
 } from "../../game-api/agent_game.ts";
 import {
   STAT_ACTIVEWEAPON,
@@ -38,6 +39,7 @@ import {
   IT_SUPER_NAILGUN,
   IT_SUPER_SHOTGUN,
 } from "./constants.ts";
+import { quakeArgsState } from "./content.ts";
 
 const TEXT: AgentText = {
   title: " (Quake)",
@@ -241,6 +243,25 @@ function weaponLimit(): AgentWeaponLimit {
 }
 
 /** Quake's RegisteredGame.agent (client_registry.ts). */
+// The mission packs' weapon impulses, as the Keys menu lists them (menu.ts
+// quakeBindnames, after Ironwail's M_Keys_Populate): hipnotic's Laser Cannon
+// (225) and Mjolnir (226), mg3's Laser Cannon
+const HIPNOTIC_IMPULSES: readonly number[] = Object.freeze([
+  ...QUAKE_FAIR_IMPULSES,
+  225,
+  226,
+]);
+const MG3_IMPULSES: readonly number[] = Object.freeze([
+  ...QUAKE_FAIR_IMPULSES,
+  225,
+]);
+
+function fairImpulses(): readonly number[] {
+  if (quakeArgsState.hipnotic === true) return HIPNOTIC_IMPULSES;
+  if (quakeArgsState.mg3 === true) return MG3_IMPULSES;
+  return QUAKE_FAIR_IMPULSES;
+}
+
 export const quakeAgent: AgentGame = {
   text: TEXT,
   modelKind(base: string, skin: number): string {
@@ -257,4 +278,5 @@ export const quakeAgent: AgentGame = {
     return keys.length > 0 ? keys.join("+") : "-";
   },
   weaponLimit,
+  fairImpulses,
 };
