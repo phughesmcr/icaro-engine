@@ -35,8 +35,8 @@ layers` enforces the split, so another backend could replace Three.js.
 - `src/render/world_batch.ts` and `lightmap.ts`: the world. A world batch is one
   mesh whose index holds the surfaces the PVS shows, rewritten when the PVS
   changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
-  The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
-  whose neighbouring surfaces `world_batch.ts` merges into one call.
+  The graphics card combines the light styles. The liquids' batches
+  (`water.ts`) are the same, one a texture and lit lightmap block.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
@@ -171,14 +171,11 @@ again against the release.
   one-time warning in the browser console. The replacement, `GPUTimer`, works on
   both backends. On WebGPU it measures from the start of the first pass to the end
   of the last, gaps included; on WebGL2 it adds up the passes.
-- `BatchedMesh._updateDrawParameters`, which `batched_mesh.ts` replaces, gains a
-  fifth argument, `indirectTexture`; `batched_mesh.ts` already forwards it.
 - Bump together: the `three` entries in `deno.json`, the `@ts-types` pragmas
   in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
   `THIRD_PARTY.md`, the version in the path in
-  `apps/web/tests/client_build_test.js`, and the r187 text in `batched_mesh.ts`,
-  `world_batch.ts`, `materials.ts` and `warmup.ts` (`rg 'r187|0\.187'` finds the
-  rest).
+  `apps/web/tests/client_build_test.js`, and the r187 text in `materials.ts` and
+  `warmup.ts` (`rg 'r187|0\.187'` finds the rest).
 - Check what makes `needsFrameBufferTarget` true ([From the 3D view to the canvas](#from-the-3d-view-to-the-canvas)); r188
   adds dithering.
 - Check `Info.beginRender`, new in r188, which allocates on every `render()`.
@@ -382,8 +379,9 @@ Other:
 
 - See-through things aren't sorted by distance, and there is no `r_oit` or
   `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
-  them (`sortObjects` is false). The one exception is inside a see-through water
-  batch, whose pieces Three.js sorts back to front.
+  them (`sortObjects` is false). See-through liquids don't write depth, as in
+  QuakeSpasm and Ironwail (GLQuake's do), so a particle under the surface, drawn
+  after it, shows over it untinted.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
   the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
   says.
