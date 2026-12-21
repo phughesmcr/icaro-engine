@@ -15,7 +15,9 @@ on 16 December 2026, because nothing used it.
 - `apps/headless/mcp/`: the MCP server's content resolution (`content.ts`) and
   the play session child (`session_child.ts`): one game, its seeded start,
   state hash and fair-play check, served over pipes. The MCP server still runs
-  its operations in its own process.
+  its operations in its own process. `sessions.ts`: the developer tools'
+  sessions, each an engine in a child process driven over pipes in the
+  protocol the session child speaks.
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 

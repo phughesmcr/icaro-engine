@@ -61,7 +61,7 @@ export type DevOpenOptions = {
   timeout?: number; // ms a request may take (default 120000); not sent on
 };
 
-const ROOT = new URL("../../", import.meta.url);
+const ROOT = new URL("../../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
 const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
