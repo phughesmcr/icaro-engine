@@ -21,6 +21,7 @@ import {
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
 } from "./game_settings.js";
+import { PAGE_GAME_META } from "../../src/platform/page_settings.ts";
 import { Client_GameDenyReason } from "./game_ship.js";
 import { CLIENT_EMPTY_LISTING, Client_ListingPath } from "./policy.js";
 
@@ -29,7 +30,7 @@ const GAME_PAKS_DECL = "const GAME_PAKS = [];";
 const BUILT_CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+-)[a-z0-9_-]+(";)/i;
 
 /** The <meta> name the page reads its game from (apps/web/src/main.ts). */
-export const CLIENT_GAME_META = "icaro-game";
+export const CLIENT_GAME_META = PAGE_GAME_META;
 
 /**
  * The built index.html naming game as the one the page plays when its URL

@@ -1374,8 +1374,10 @@ Deno.test("NET: a page's own lobby is its default, and isn't asked about", () =>
     assertEqual(netLobbyServer(), null, "not before a yes");
     globalThis.location.search = "";
     // never ws:, which the build refuses
-    lobby = "ws://swarm.example/mp";
-    assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
+    for (const other of ["ws://swarm.example/mp", "https://swarm.example/mp"]) {
+      lobby = other;
+      assertEqual(client.wsDefaultServer(), "wss://game.example/mp", other);
+    }
     lobby = null;
     assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
   } finally {
