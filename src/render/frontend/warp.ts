@@ -384,6 +384,7 @@ export function rInitSky(
     height: rows,
     solid: solidData,
     alpha: alphaData,
+    // Deviation: QuakeSpasm divides by 0 with no opaque pixel; black here
     flat: count === 0 ? [0, 0, 0] : [
       flatR / (count * 255),
       flatG / (count * 255),

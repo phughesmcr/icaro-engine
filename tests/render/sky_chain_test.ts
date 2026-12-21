@@ -11,6 +11,10 @@ import { makeBrushModel, square } from "../support/brush_model.ts";
 import { skyPolyTriangles } from "../support/gl_polys.ts";
 
 await import("../../src/render/world_surfaces.ts");
+const { rEnsureWorldGroup } = await import(
+  "../../src/render/surface_state.ts"
+);
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const sky = await import("../../src/render/sky_chain.ts");
 const { rTexture, rTextureDispose } = await import(
   "../../src/render/texture_handles.ts"
@@ -158,5 +162,44 @@ Deno.test("setSkyLayers is read when the sky's materials are next made", () => {
     threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
     sky.rDisposeSkyMaterials();
     for (const h of [solid, alpha, later]) rTextureDispose(h);
+  }
+});
+
+Deno.test("the sky surfaces take the layers, a box, or r_fastsky's flat colour", () => {
+  const [solid, alpha] = [skyLayer(), skyLayer()];
+  const box = threeResources.createCubeTexture(1, new Array(6).fill(null));
+  const view = threeTables.view;
+  const { fastSky, fogDensity } = view;
+  const group = rEnsureWorldGroup();
+  const surface = {
+    _skyGeoCache: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
+    _skyGeoCache2: { geometry: new THREE.BufferGeometry(), vertexCount: 0 },
+  };
+  /** The materials of the meshes a draw puts in the world. */
+  const drawn = (): unknown[] => {
+    group.clear();
+    // deno-lint-ignore no-explicit-any
+    sky.rDrawSkySurfaces([surface as any], 1);
+    return group.children.map((mesh) => (mesh as THREE.Mesh).material);
+  };
+  sky.rDisposeSkyMaterials();
+  try {
+    view.fastSky = false;
+    threeResources.setSkyLayers(solid, alpha, [1, 0, 0]);
+    assertEquals(drawn(), [sky.solidSkyMaterial, sky.alphaSkyMaterial]);
+    view.fastSky = true;
+    assertEquals(drawn(), [sky.rFastSkyMaterial()], "no cloud layer");
+    threeResources.setSkyBox(box);
+    assertEquals(drawn(), [sky.rFastSkyMaterial()], "over a box too");
+    view.fastSky = false;
+    assertEquals(drawn(), [sky.rSkyBoxMaterial(sky.rSkyBox()!)]);
+  } finally {
+    view.fastSky = fastSky;
+    view.fogDensity = fogDensity;
+    threeResources.setSkyBox(-1);
+    threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
+    sky.rDisposeSkyMaterials();
+    group.clear();
+    for (const h of [solid, alpha, box]) rTextureDispose(h);
   }
 });
