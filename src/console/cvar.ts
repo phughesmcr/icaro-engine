@@ -17,6 +17,7 @@ export {
   cvarRestoreTemporary,
   cvarSet,
   cvarSetAutocvarCallback,
+  cvarSetCallback,
   cvarSetChangeListener,
   cvarSetFromServer,
   cvarSetROM,

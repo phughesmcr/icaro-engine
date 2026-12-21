@@ -16,6 +16,7 @@ import {
   hostPauseF,
   hostPingF,
   hostRateF,
+  hostServerinfoF,
   hostStatusF,
 } from "./client.ts";
 import {
@@ -78,6 +79,7 @@ export function hostInitCommands(game: HostGame): void {
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team colours
   cmdAddCommand("color", hostColorF, CLIENT_OK | SERVER_OK);
   cmdAddCommand("rate", hostRateF, CLIENT_OK);
+  cmdAddCommand("serverinfo", hostServerinfoF, CLIENT_OK); // Quakespasm-Spiked
   cmdAddCommand("kill", hostKillF, CLIENT_OK);
   cmdAddCommand("god", hostGodF, CLIENT_OK);
   cmdAddCommand("notarget", hostNotargetF, CLIENT_OK);

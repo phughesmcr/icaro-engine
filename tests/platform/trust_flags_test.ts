@@ -180,6 +180,9 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
     // Quakespasm-Spiked's, sent by a client whose program takes CSQC entities
     "enablecsqc",
     "disablecsqc",
+    // Quakespasm-Spiked's (Cmd_AddCommand_ClientCommand): from a client it
+    // only prints the serverinfo to it
+    "serverinfo",
   ].sort();
   assertJson(flagged(CLIENT_OK), expected, "flagged");
   assertJson([...cmdClientNames()].sort(), expected, "Cmd_ClientNames");

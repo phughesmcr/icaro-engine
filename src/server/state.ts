@@ -63,6 +63,12 @@ export class ServerStatic {
   /** Where the running map is in mapRotation */
   declare mapRotationIndex: number;
   declare spawncount: number;
+  /**
+   * `\key\value` pairs: the serverinfo cvars and the keys `serverinfo` set
+   * (serverinfo.ts). It outlives the server, as in C.
+   * @see Quakespasm-Spiked Quake/server.h server_static_t serverinfo
+   */
+  declare serverinfo: string;
 
   constructor() {
     this.maxclients = 0;
@@ -74,6 +80,7 @@ export class ServerStatic {
     this.changelevelIssued = false; // cleared when at svSpawnServer
     this.mapRotation = [];
     this.mapRotationIndex = 0;
+    this.serverinfo = "";
     // QW/server/server.h: servers spawned since start. NetQuake has no
     // such count; src/platform/browser/net/rtc_lobby.ts uses it to tell its
     // room's map

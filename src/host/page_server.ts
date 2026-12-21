@@ -84,6 +84,13 @@ export const pageServerCmds: HostServerCmds = {
     conPrintf("Only the server may changelevel\n");
   },
   restart() {},
+  serverinfo() {
+    // The Worker's server holds the serverinfo. A page with none never has a
+    // server for a key to go to, so its set is dropped without a word: it
+    // comes from a config (LibreQuake's default.cfg) as often as not.
+    if (localServerForward()) return;
+    if (cmdArgc() !== 3) conPrintf("Serverinfo:\n");
+  },
   reconnect() {},
   savegame() {
     conPrintf("Not playing a local game.\n");

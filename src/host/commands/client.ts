@@ -1,10 +1,18 @@
 // Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c
-// Page. A client's name, colours, rate and ping, and status, pause and kick
-// (the server's part is server/commands/client.ts).
+// Page. A client's name, colours, rate and ping, and status, pause, kick and
+// serverinfo (the server's parts are server/commands/client.ts and
+// server/serverinfo.ts).
 
 import { conPrintf } from "../../console/print.ts";
-import { cvarSet, cvarSetValue } from "../../console/cvar.ts";
-import { cmdArgc, cmdArgs, cmdForwardToServer } from "../../console/cmd.ts";
+import { cvarFindVar, cvarSet, cvarSetValue } from "../../console/cvar.ts";
+import {
+  cmdArgc,
+  cmdArgs,
+  cmdArgv,
+  cmdForwardToServer,
+} from "../../console/cmd.ts";
+import { infoPrint } from "../../console/info_string.ts";
+import { SERVERINFO_CVARS } from "../../sim/serverinfo.ts";
 import { clientHostState } from "../client_port.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import {
@@ -112,6 +120,40 @@ export function hostColorF(ctx: CmdExecutionContext) {
   if (hostClientConnected()) {
     cmdForwardToServer();
   }
+}
+
+/**
+ * serverinfo. While connected, with no key and value, it prints the copy the
+ * server sent this client (client.ts's cl.serverinfo); otherwise the server's
+ * half runs, where the server is (server/serverinfo.ts svServerinfoF). A
+ * serverinfo cvar is set here, as the server's half would, so that the page's
+ * value, which its server mirrors, is the one set.
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_Serverinfo_f
+ */
+export function hostServerinfoF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcCommand) {
+    hostServerCmds.serverinfo(ctx);
+    return;
+  }
+  if (cmdArgc() !== 3) {
+    const clhost = clientHostState.host;
+    if (clhost !== null && hostClientConnected()) {
+      conPrintf("Serverinfo:\n");
+      infoPrint(clhost.cl.serverinfo);
+      return;
+    }
+  } else {
+    const key = cmdArgv(1);
+    if (key.startsWith("*")) {
+      conPrintf('Refusing to set key "%s"\n', key);
+      return;
+    }
+    if (SERVERINFO_CVARS.includes(key) && cvarFindVar(key) !== null) {
+      cvarSet(key, cmdArgv(2));
+      return;
+    }
+  }
+  hostServerCmds.serverinfo(ctx);
 }
 
 /** @see WinQuake/host_cmd.c Host_Ping_f */

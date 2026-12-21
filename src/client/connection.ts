@@ -253,6 +253,7 @@ export function clClearState(): void {
   cl.statsf.fill(0);
   cl.statss.fill("");
   cl.serverPing = 0;
+  cl.serverinfo = "";
   cl.items = 0;
   cl.itemGettime.fill(0);
   cl.faceanimtime = 0;

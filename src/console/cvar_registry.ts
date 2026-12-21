@@ -117,6 +117,11 @@ export class Cvar {
   declare source: CvarSource;
   /** Previous `source` saved before a remote server overrode the cvar. */
   declare sourceBeforeServer: CvarSource;
+  /**
+   * Called after each change of the value, or null (cvarSetCallback).
+   * @see QuakeSpasm Quake/cvar.h cvar_t callback
+   */
+  declare callback: ((variable: Cvar) => void) | null;
 
   /** Constructs an unregistered `Cvar` with initial string, archive, server, and trust flags. */
   constructor(
@@ -139,6 +144,7 @@ export class Cvar {
     this.autocvar = false;
     this.source = "code";
     this.sourceBeforeServer = "code";
+    this.callback = null;
   }
 }
 
@@ -161,6 +167,7 @@ function normalizeCvarDesc(desc: CvarDesc): Cvar {
   if (variable.sourceBeforeServer === undefined) {
     variable.sourceBeforeServer = "code";
   }
+  if (variable.callback === undefined) variable.callback = null;
   return variable;
 }
 
@@ -209,7 +216,19 @@ export function cvarTextSource(): string {
   return cmdState.execCtx.fromServer ? "stuffcmd" : cmdState.execCtx.textSource;
 }
 
+/**
+ * Sets the function called after each change of variable's value, or null.
+ * @see QuakeSpasm Quake/cvar.c Cvar_SetCallback
+ */
+export function cvarSetCallback(
+  variable: Cvar,
+  fn: ((variable: Cvar) => void) | null,
+): void {
+  variable.callback = fn;
+}
+
 function notifyChanged(variable: Cvar): void {
+  if (variable.callback !== null) variable.callback(variable);
   if (variable.autocvar === true && cvarState.autocvarChanged !== null) {
     cvarState.autocvarChanged(variable);
   }

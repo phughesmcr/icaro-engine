@@ -52,6 +52,7 @@ export interface HostServerCmds {
   rate: ServerCmd;
   color: ServerCmd;
   ping: ServerCmd;
+  serverinfo: ServerCmd;
   /** consoleName is who the console kicks as, null with no client here */
   kick(ctx: CmdExecutionContext, consoleName: string | null): void;
   kill: ServerCmd;
@@ -95,6 +96,7 @@ export const hostServerCmds: HostServerCmds = {
   rate: missing,
   color: missing,
   ping: missing,
+  serverinfo: missing,
   kick: missing,
   kill: missing,
   god: missing,

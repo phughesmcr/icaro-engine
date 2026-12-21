@@ -54,6 +54,7 @@ import { prEdictNum } from "../vm/edict_mem.ts";
 import { prGetString } from "../vm/progs_strings.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
+import { svWriteFullServerinfo } from "./serverinfo.ts";
 import {
   svFillMovevars,
   svMovefixMask,
@@ -146,6 +147,8 @@ export function svSendServerinfo(client: Client): void {
     msgWriteString(client.message, sv.soundPrecache[i]);
   }
   msgWriteByte(client.message, 0);
+
+  svWriteFullServerinfo(client.message); // Quakespasm-Spiked
 
   // send music
   msgWriteByte(client.message, svc_cdtrack);

@@ -5,7 +5,7 @@ import { NUM_PING_TIMES, svs, svServer } from "../state.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
 import { DATAGRAM_MTU, VERSION } from "../../sim/limits.ts";
 import { conPrintf } from "../../console/print.ts";
-import { cvarFindVar } from "../../console/cvar.ts";
+import { infoGetKey } from "../../console/info_string.ts";
 import { msgWriteByte, msgWriteString } from "../../net/msg_write.ts";
 import {
   prGlobalEdict,
@@ -107,33 +107,13 @@ export function pfIsbackbuffered(): void {
 }
 
 /**
- * The cvars Quakespasm-Spiked flags CVAR_SERVERINFO that Icaro has; their
- * values are its serverinfo (Cvar_SetQuick copies each change in, and an
- * empty value removes the key). Its pm_* movement cvars aren't ported.
- */
-const SERVERINFO_CVARS: ReadonlySet<string> = new Set([
-  "hostname",
-  "fraglimit",
-  "timelimit",
-  "teamplay",
-  "samelevel",
-  "noexit",
-  "skill",
-  "deathmatch",
-  "coop",
-  "sv_maxspeed",
-  "sv_friction",
-  "sv_gravity",
-]);
-
-/**
  * infokey's lookup: a key of the serverinfo for `world`, or of a client's
  * userinfo for a player, or null where there is none. NetQuake has no
  * userinfo strings: a client has only the keys Quakespasm-Spiked answers
  * itself (ip, ping, protocol, name, topcolor, bottomcolor, team, *VIP,
- * *spectator, csqcactive), and the serverinfo only its cvars and *version.
- * Not ported: the `serverinfo` and `setinfo` commands that add other keys,
- * and Quakespasm-Spiked's *csprogs keys.
+ * *spectator, csqcactive). The serverinfo is the server's (serverinfo.ts):
+ * its cvars and what `serverinfo` set. Not ported: the `setinfo` command that
+ * adds a client's other keys, and Quakespasm-Spiked's *csprogs keys.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_infokey_internal
  */
 function infoKey(entnum: number, key: string): string | null {
@@ -141,9 +121,8 @@ function infoKey(entnum: number, key: string): string | null {
     if (key === "*version") {
       return "Icaro " + VERSION.toFixed(2); // QSS: ENGINE_NAME_AND_VER
     }
-    if (SERVERINFO_CVARS.has(key) === false) return null;
-    const cvar = cvarFindVar(key);
-    return cvar !== null && cvar.string !== "" ? cvar.string : null;
+    const r = infoGetKey(svs.serverinfo, key);
+    return r !== "" ? r : null;
   }
   if (entnum > svs.maxclients || svs.clients[entnum - 1].active === false) {
     return null;
