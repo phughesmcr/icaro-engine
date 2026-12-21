@@ -144,6 +144,7 @@ import {
   pfGetsurfacepoint,
   pfGetsurfacetexture,
 } from "./surfaces.ts";
+import * as te from "./tempents.ts";
 import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";
@@ -533,6 +534,34 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["rmtree", pfRmtree, 654, null], // float(string path)
   ["getmodelindex", pfGetmodelindex, 200, null], // float(string name, optional float queryonly)
   ["checkpvs", pfCheckpvs, 240, null], // float(vector viewpos, entity viewee)
+  ["te_lightningblood", te.pfTeLightningblood, 219, null],
+  ["te_bloodqw", te.pfTeBloodqw, 239, null],
+  ["te_blood", te.pfTeBlood, 405, null],
+  ["te_bloodshower", te.pfTeBloodshower, 406, null],
+  ["te_explosionrgb", te.pfTeExplosionrgb, 407, null],
+  ["te_particlecube", te.pfTeParticlecube, 408, null],
+  ["te_spark", te.pfTeSpark, 411, null],
+  ["te_gunshotquad", te.pfTeGunshot, 412, null],
+  ["te_spikequad", te.pfTeSpike, 413, null],
+  ["te_superspikequad", te.pfTeSuperspike, 414, null],
+  ["te_explosionquad", te.pfTeExplosion, 415, null],
+  ["te_smallflash", te.pfTeSmallflash, 416, null],
+  ["te_customflash", te.pfTeCustomflash, 417, null],
+  ["te_gunshot", te.pfTeGunshot, 418, null],
+  ["te_spike", te.pfTeSpike, 419, null],
+  ["te_superspike", te.pfTeSuperspike, 420, null],
+  ["te_explosion", te.pfTeExplosion, 421, null],
+  ["te_tarexplosion", te.pfTeTarexplosion, 422, null],
+  ["te_wizspike", te.pfTeWizspike, 423, null],
+  ["te_knightspike", te.pfTeKnightspike, 424, null],
+  ["te_lavasplash", te.pfTeLavasplash, 425, null],
+  ["te_teleport", te.pfTeTeleport, 426, null],
+  ["te_explosion2", te.pfTeExplosion2, 427, null],
+  ["te_lightning1", te.pfTeLightning1, 428, null],
+  ["te_lightning2", te.pfTeLightning2, 429, null],
+  ["te_lightning3", te.pfTeLightning3, 430, null],
+  ["te_beam", te.pfTeBeam, 431, null],
+  ["te_plasmaburn", te.pfTeTarexplosion, 433, null],
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -670,6 +699,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["search_getpackagename", pfSearchGetpackagename, 0, null],
   ["search_fopen", pfSearchFopen, 0, null],
   ["stopsound", pfStopsound, 0, null], // void(entity e, float channel)
+  ["te_muzzleflash", te.pfTeMuzzleflash, 0, null],
 ];
 
 /**

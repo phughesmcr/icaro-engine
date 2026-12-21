@@ -674,7 +674,27 @@ export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
  */
 export const CL_INTERP_RATIO_MAX = 4;
 
-// DarkPlaces' rain and snow temp entities: here with the engine, because its
-// builtins send them (the rest are in games/shared/protocol.ts)
+// The temp entity events the engine's builtins send: id's, then DarkPlaces'
+// (the rest are in games/shared/protocol.ts)
+export const TE_SPIKE = 0;
+export const TE_SUPERSPIKE = 1;
+export const TE_GUNSHOT = 2;
+export const TE_EXPLOSION = 3;
+export const TE_TAREXPLOSION = 4;
+export const TE_LIGHTNING1 = 5;
+export const TE_LIGHTNING2 = 6;
+export const TE_WIZSPIKE = 7;
+export const TE_KNIGHTSPIKE = 8;
+export const TE_LIGHTNING3 = 9;
+export const TE_LAVASPLASH = 10;
+export const TE_TELEPORT = 11;
+export const TE_EXPLOSION2 = 12;
+export const TE_BEAM = 13;
+export const TEDP_SPARK = 51;
+export const TEDP_BLOODSHOWER = 52;
+export const TEDP_EXPLOSIONRGB = 53;
+export const TEDP_PARTICLECUBE = 54;
 export const TEDP_PARTICLERAIN = 55;
 export const TEDP_PARTICLESNOW = 56;
+export const TEDP_SMALLFLASH = 72;
+export const TEDP_CUSTOMFLASH = 73;

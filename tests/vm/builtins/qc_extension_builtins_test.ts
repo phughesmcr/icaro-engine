@@ -1188,7 +1188,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
   "DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE DP_REGISTERCVAR " +
-  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK " +
+  "DP_QC_FS_SEARCH DP_QC_FS_SEARCH_PACKFILE DP_QC_WHICHPACK DP_TE_STANDARDEFFECTBUILTINS " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1851,6 +1851,57 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     sv.numEdicts = numEdicts;
     sv.maxEdicts = maxEdicts;
     serverState.sv = oldState;
+    restore();
+  }
+});
+
+Deno.test("the server's te_ builtins write the temp entity they name", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldDatagram = sv.datagram;
+  const oldState = serverState.sv;
+  const svs = server.svs;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldWorld = sv.worldmodel;
+
+  try {
+    serverState.sv = sv;
+    sv.protocolflags = 0;
+    sv.worldmodel = null;
+    // one player, whose datagram the PVS sends go to
+    const player = { active: true, edict: { v: {} } };
+    svs.clients = [player];
+    svs.maxclients = 1;
+    const sent = (n, ...parms) => {
+      sv.datagram = new sizebuf.SizeBuf();
+      sizebuf.szAlloc(sv.datagram, 64);
+      player.datagram = sv.datagram;
+      call(n, ...parms);
+      return Array.from(sv.datagram.data.subarray(0, sv.datagram.cursize));
+    };
+    assertEqual(
+      sent(421, [1, 0, 0]).join(),
+      "23,3,8,0,0,0,0,0,0,0,0,0,0,0",
+      "te_explosion",
+    );
+    assertEqual(
+      sent(427, [0, 0, 0], 5, 9).slice(-2).join(),
+      "5,9",
+      "te_explosion2 colours",
+    );
+    assertEqual(sent(411, [0, 0, 0], [1, -2, 300], 0).length, 0, "no sparks");
+    assertEqual(
+      sent(411, [0, 0, 0], [1, -2, 300], 7).slice(-4).join(),
+      "1,254,127,7",
+      "te_spark velocity and count",
+    );
+  } finally {
+    sv.datagram = oldDatagram;
+    serverState.sv = oldState;
+    sv.worldmodel = oldWorld;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
     restore();
   }
 });
