@@ -15,7 +15,7 @@
 // unscoped --allow-read (a task can't name a folder resolved at run time).
 // With no arguments the repository's data (src/platform/deno/game_data.ts) is mounted.
 // Arguments after the command choose other content in that folder (see
-// agent_mcp_parse_args). They are arguments of the process, not of the start
+// agent_mcp_parse_args in mcp/content.ts). They are arguments of the process, not of the start
 // tool, because content mounts before hostInit, which runs once. The SDK
 // and zod are npm packages mapped in the root deno.json and pinned in the
 // workspace deno.lock. apps/room-server/deno.json inherits that import map.
@@ -32,21 +32,17 @@
 // nothing. The SDK runs requests concurrently, so tool calls are queued here
 // and run one at a time, in arrival order.
 //
-// Determinism: start with a seed seeds the server's gameplay randomness
-// (sysSetRandomSeed) and replaces the clock with a virtual one that
-// advances one tic per frame (sysSetClockOverride). The same seed, map,
-// skill and calls then give the same state: every result ends with the tic
-// count and a hash of the server's state (agentStateHashNow) to compare.
+// Determinism and fair play: the play operations, the seeded start, the
+// state hash and the fair-play check are mcp/session_child.ts's. This server
+// runs them in its own process, through session_child_open and
+// session_child_run, and adds "tic=N hash=H" to each result.
 //
 // The engine prints to console.log, and stdout belongs to the protocol, so
 // the stdio entry point sends console output to stderr before it loads the
 // engine. Engine modules are loaded on the first tool call.
 //
-// Fair play: the map tier and truth: true read the server's state or geometry
-// the player can't see, so a call that asks for either is refused unless a
-// local server runs (sv.active); a truth left out is simply off then. No bot
-// joins a public room: headlessInit registers no remote transports, and the
-// task allows no network.
+// No bot joins a public room: headlessInit registers no remote transports, and
+// the task allows no network.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -56,14 +52,13 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
+import { GD_MAPS } from "../../src/platform/deno/game_data.ts";
 import {
-  GD_BASE_DIR,
-  GD_BASE_MAPS,
-  GD_DATA_DIR,
-  GD_ICARO_DIR,
-  GD_MAPS,
-  GD_TITLE,
-} from "../../src/platform/deno/game_data.ts";
+  agent_mcp_content_names,
+  agent_mcp_parse_args,
+  AGENT_MCP_USAGE,
+  type AgentMcpContent,
+} from "./mcp/content.ts";
 // A leaf module with no engine state: the schemas need the limits before the
 // engine loads
 import {
@@ -73,164 +68,18 @@ import {
   GOTO_MAX_TICS,
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
-import type { AgentAction } from "./agent/api.ts";
-
-/** The engine modules the tools call, loaded on the first call. */
-type Engine = {
-  agent: typeof import("./agent/api.ts");
-  sys: typeof import("../../src/platform/sys.ts");
-  cmd: typeof import("../../src/console/cmd.ts");
-  cmdState: typeof import("../../src/console/cmd_state.ts");
-  pak: typeof import("../../src/fs/game_files.ts");
-};
+import {
+  session_child_open,
+  session_child_run,
+  type SessionEngine,
+  type SessionOp,
+} from "./mcp/session_child.ts";
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
 
-// Virtual clock origin, seconds (any constant works; it only has to be the
-// same on every seeded start)
-const CLOCK_BASE = 1;
-
 // CONTENT
 
-const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
-
-// -base names: apps/web/src/main.ts's ?base= (baseDirs in
-// src/games/quake/products.ts, URLCFG_BASE_DIRS in
-// src/platform/browser/url_config.ts, and id1;
-// apps/headless/tests/agent_mcp_content_test.js checks that they agree)
-export const AGENT_MCP_BASES = [
-  "id1",
-  "rerelease",
-  "librequake",
-  "icaro",
-] as const;
-type Base = typeof AGENT_MCP_BASES[number];
-
-/** The content the process's arguments chose */
-export type AgentMcpContent = {
-  base: Base | null; // null: the repository's data (src/platform/deno/game_data.ts)
-  argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
-  gamedirs: string[]; // -gamedir names: <data>/<name>
-};
-
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
-
-export const AGENT_MCP_USAGE = `arguments: [-base ${
-  AGENT_MCP_BASES.join("|")
-}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
-
-/**
- * Parses the server's command line. Throws on anything it doesn't know.
- *
- * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
- *   <data>/id1/, with game directories in <data>. rerelease and librequake are
- *   <data>/<name>, holding id1/ and the game directories, and so is icaro
- *   (Icaro's own base, `deno task base-build`), whose own game directory is
- *   icaro/ in place of id1/. Without -base, the
- *   repository's data (src/platform/deno/game_data.ts).
- * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
- *   directories, <basedir>/<name>, with their mission-pack flags.
- * -gamedir <name>: mounts <data>/<name> over those, whatever the base
- *   (headlessInit's gameDirs). It sets no mission-pack flags.
- *
- * A <name> must pass sys.ts comGameDirIsValid, so no argument can name a
- * path.
- */
-export async function agent_mcp_parse_args(
-  args: string[],
-): Promise<AgentMcpContent> {
-  const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
-  const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (MISSION_PACK_FLAGS.includes(arg)) {
-      content.argv.push(arg);
-    } else if (arg === "-base") {
-      const name = args[++i];
-      const base = AGENT_MCP_BASES.find((b) => b === name);
-      if (base === undefined) {
-        throw new Error(
-          "-base takes " + AGENT_MCP_BASES.join(", ") + ", not " +
-            JSON.stringify(name ?? ""),
-        );
-      }
-      if (content.base !== null) throw new Error("-base is given twice");
-      content.base = base;
-    } else if (arg === "-game" || arg === "-gamedir") {
-      const name = args[++i];
-      if (name === undefined || comGameDirIsValid(name) === false) {
-        throw new Error(
-          arg + " takes a game directory name, not " +
-            JSON.stringify(name ?? ""),
-        );
-      }
-      if (arg === "-game") content.argv.push(arg, name);
-      else content.gamedirs.push(name);
-    } else {
-      throw new Error("unknown argument " + JSON.stringify(arg));
-    }
-  }
-
-  return content;
-}
-
-/** headlessInit's options for content; <data> is the game data folder. */
-export function agent_mcp_headless_options(content: AgentMcpContent) {
-  const data_dir = GD_DATA_DIR.slice(0, -1);
-  const opts: {
-    base?: string;
-    pak?: string;
-    pakSequence?: boolean;
-    argv: string[];
-    gameDirs: string[];
-  } = {
-    argv: content.argv.slice(),
-    gameDirs: content.gamedirs.map((name) => data_dir + "/" + name),
-  };
-
-  if (content.base === "librequake") {
-    opts.base = GD_BASE_DIR;
-  } else if (content.base === "rerelease") {
-    opts.base = data_dir + "/rerelease";
-  } else if (content.base === "id1") {
-    opts.base = data_dir;
-  } else if (content.base === "icaro") {
-    opts.base = GD_ICARO_DIR;
-  }
-
-  return opts;
-}
-
-// Whether content is the repository's data alone, whose maps GD_MAPS names
-function is_repository_data(content: AgentMcpContent): boolean {
-  return (content.base === null || content.base === "librequake") &&
-    content.argv.length === 0 && content.gamedirs.length === 0;
-}
-
-// What the tool texts call the content, and the maps they name. Other data
-// has its own maps: every id game and most mods have a start map.
-function content_names(content: AgentMcpContent) {
-  if (is_repository_data(content)) {
-    return { title: GD_TITLE, level: GD_MAPS.level, next: GD_MAPS.next };
-  }
-  if (
-    content.base === "icaro" && content.argv.length === 0 &&
-    content.gamedirs.length === 0
-  ) {
-    return {
-      title: "-base icaro",
-      level: GD_BASE_MAPS.hub,
-      next: GD_BASE_MAPS.next,
-    };
-  }
-  const words = [
-    "-base " + (content.base ?? "librequake"),
-    ...content.argv,
-    ...content.gamedirs.map((name) => "-gamedir " + name),
-  ];
-  return { title: words.join(" "), level: "start", next: "start" };
-}
 
 let content: AgentMcpContent = DEFAULT_CONTENT;
 
@@ -248,7 +97,7 @@ export function agent_mcp_set_content(chosen: AgentMcpContent): void {
 // The client reads this, and the tools' descriptions, before the paks are
 // mounted, and they choose the game module (icaro-module.txt). So it has to be
 // true of every module.
-const instructions = (names: ReturnType<typeof content_names>) =>
+const instructions = (names: ReturnType<typeof agent_mcp_content_names>) =>
   `Plays Quake (${names.title}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
 Start with start {map: "${names.level}", skill: 1}. Each result is an observation:
 - a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);
@@ -383,37 +232,11 @@ const MENU_ARGS = z.strictObject({ label: z.string() });
 
 // ENGINE
 
-let engine: Promise<Engine> | null = null;
-let game_origin = 0; // agentTics() when the current game started
+let engine: Promise<SessionEngine> | null = null;
 
 // Loads the engine and starts the headless host in lockstep (once)
-export function agent_mcp_engine(): Promise<Engine> {
-  if (engine !== null) return engine;
-  const chosen = content;
-  engine = (async () => {
-    const headless = await import("./host.ts");
-    const { contentGame } = await import("../../src/games/client_registry.ts");
-    const { joinMenuPorts } = await import("../../src/ui/menu/join.ts");
-    await headless.headlessInit(contentGame, {
-      ...agent_mcp_headless_options(chosen),
-      menuPorts: joinMenuPorts,
-      serverWorker: true,
-      serverWorkerEntry: new URL(
-        "./agent/server_worker_entry.ts",
-        import.meta.url,
-      ),
-    });
-    const e: Engine = {
-      agent: await import("./agent/api.ts"),
-      pak: await import("../../src/fs/game_files.ts"),
-      sys: await import("../../src/platform/sys.ts"),
-      cmd: await import("../../src/console/cmd.ts"),
-      cmdState: await import("../../src/console/cmd_state.ts"),
-    };
-    e.agent.agentServerLink(headless.headlessServerWorker());
-    e.agent.agentAttach("lockstep");
-    return e;
-  })();
+export function agent_mcp_engine(): Promise<SessionEngine> {
+  if (engine === null) engine = session_child_open({ content });
   return engine;
 }
 
@@ -423,92 +246,44 @@ function mcp_text(text: string): string {
     .replaceAll("icaro.cmd", "the cmd tool");
 }
 
-async function footer(e: Engine): Promise<string> {
-  const hash = await e.agent.agentStateHashNow();
-  return "tic=" + (e.agent.agentTics() - game_origin) +
-    (hash !== "" ? " hash=" + hash : "");
-}
-
-/**
- * Seeds before the map loads, after the old game is gone, so the load and
- * everything after it draw from the seeded generator and the virtual clock.
- * Without a seed, both go back to the engine's defaults.
- */
-async function agent_mcp_start(
-  e: Engine,
-  args: z.infer<typeof START_ARGS>,
-): Promise<string> {
-  const map = args.map ?? content_names(content).level;
-  // Check the map before ending the running game
-  if (await e.pak.comEnsureFile("maps/" + map + ".bsp") !== true) {
-    throw new Error('no map "' + map + '"');
-  }
-
-  e.cmd.cmdExecuteString("disconnect", e.cmdState.srcCommand);
-  game_origin = e.agent.agentTics();
-  if (args.seed !== undefined) {
-    e.sys.sysSetRandomSeed(args.seed);
-    const origin = game_origin;
-    e.sys.sysSetClockOverride(() =>
-      CLOCK_BASE + (e.agent.agentTics() - origin) * e.agent.AGENT_TIC
-    );
-  } else {
-    e.sys.sysSetRandomSeed(null);
-    e.sys.sysSetClockOverride(null);
-  }
-
-  // a Worker's server draws from its own generator
-  await e.agent.agentServerWorker()?.probe("seed", args.seed ?? null);
-
-  return await e.agent.agentNewGame(map, args.skill ?? 1);
-}
-
 // TOOLS
 
 // Calls run one at a time, in arrival order
 let call_queue: Promise<unknown> = Promise.resolve();
 
-// The fair-play gate (see the header). start's map is a name, not a size
-function require_server(e: Engine, args: unknown): void {
-  if (e.agent.agentServerActive()) return;
-  const { map, truth } = (args ?? {}) as { map?: unknown; truth?: unknown };
-  const tier = truth === true ?
-    "truth" :
-    typeof map === "number" && map > 0 ?
-    "the map tier" :
-    null;
-  if (tier !== null) {
-    throw new Error(tier + " needs a local server: use the start tool");
-  }
+// A tool's reply, with isError for an error
+function reply(text: string, isError = false) {
+  const content = [{ type: "text" as const, text: mcp_text(text) }];
+  return isError === true ? { content, isError } : { content };
 }
 
-// Wraps a tool body: queues it, loads the engine, applies the gate unless the
-// tool reads no game state, and adds the footer
-function tool<A>(
-  body: (e: Engine, args: A) => Promise<string> | string,
-  gated = true,
-) {
-  return (args: A) => {
-    const run = call_queue.then(async () => {
-      try {
-        const e = await agent_mcp_engine();
-        if (gated === true) require_server(e, args);
-        const text = await body(e, args);
-        return {
-          content: [{
-            type: "text" as const,
-            text: mcp_text(text) + "\n" + await footer(e),
-          }],
-        };
-      } catch (err) {
-        const text = "error: " +
-          mcp_text(err instanceof Error ? err.message : String(err));
-        return { content: [{ type: "text" as const, text }], isError: true };
-      }
+// Queues a tool body: calls run one at a time, in arrival order. A throw is
+// the tool's error.
+function queued(body: () => Promise<string> | string) {
+  const run = call_queue.then(async () => {
+    try {
+      return reply(await body());
+    } catch (err) {
+      return reply(
+        "error: " + (err instanceof Error ? err.message : String(err)),
+        true,
+      );
+    }
+  });
+  call_queue = run.catch(() => {});
+  return run;
+}
+
+// Runs a play op after loading the engine, through session_child_run (the
+// fair-play gate), with the footer
+function tool(op: SessionOp) {
+  return (args: unknown) =>
+    queued(async () => {
+      const e = await agent_mcp_engine();
+      const r = await session_child_run(e, op, args);
+      return r.text + "\ntic=" + r.tic +
+        (r.hash !== "" ? " hash=" + r.hash : "");
     });
-    call_queue = run.catch(() => {});
-    return run;
-  };
 }
 
 // Resolves once every queued call has finished and its reply has had a turn
@@ -528,7 +303,7 @@ const LOCAL = { destructiveHint: false, openWorldHint: false };
  * Builds the server with the tools. serveStdio calls it once per connection.
  */
 export function agent_mcp_server(): McpServer {
-  const names = content_names(content);
+  const names = agent_mcp_content_names(content);
   const server = new McpServer(SERVER_INFO, {
     instructions: instructions(names),
   });
@@ -538,7 +313,7 @@ export function agent_mcp_server(): McpServer {
       "Starts a new single-player game and returns the first observation. A seed makes the run reproducible.",
     inputSchema: START_ARGS.extend({ map: start_map(names.level) }),
     annotations: { ...LOCAL, idempotentHint: false },
-  }, tool(agent_mcp_start));
+  }, tool("start"));
 
   server.registerTool(
     "step",
@@ -548,19 +323,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: STEP_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool((e, args: z.infer<typeof STEP_ARGS>) => {
-      const action: AgentAction = {};
-      if (args.buttons !== undefined) action.buttons = args.buttons;
-      if (args.yaw !== undefined) action.yaw = args.yaw;
-      if (args.pitch !== undefined) action.pitch = args.pitch;
-      if (args.face !== undefined) action.face = args.face;
-      if (args.impulse !== undefined) action.impulse = args.impulse;
-      if (args.hold !== undefined) action.hold = args.hold;
-      return e.agent.agentStep(action, args.tics ?? 1, {
-        ents: args.ents ?? 10,
-        map: args.map ?? 0,
-      });
-    }),
+    tool("step"),
   );
 
   server.registerTool(
@@ -571,22 +334,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool((e, args: z.infer<typeof GOTO_ARGS>) => {
-      const target = args.id ?? args.pos;
-      if (
-        target === undefined ||
-        (args.id !== undefined) === (args.pos !== undefined)
-      ) {
-        throw new Error("goto takes id or pos (one of them)");
-      }
-      return e.agent.agentGoto(target, {
-        max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
-        stop_on_damage: args.stop_on_damage !== false,
-        stop_on_enemy: args.stop_on_enemy !== false,
-        ents: args.ents ?? 10,
-        map: args.map ?? 0,
-      });
-    }),
+    tool("goto"),
   );
 
   server.registerTool(
@@ -597,20 +345,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: TURN_TO_ARGS,
       annotations: { ...LOCAL, idempotentHint: true },
     },
-    tool((e, args: z.infer<typeof TURN_TO_ARGS>) => {
-      const target = args.id ??
-        (args.yaw !== undefined ? { yaw: args.yaw } : undefined);
-      if (
-        target === undefined ||
-        (args.id !== undefined) === (args.yaw !== undefined)
-      ) {
-        throw new Error("turn_to takes id or yaw (one of them)");
-      }
-      return e.agent.agentTurnTo(target, {
-        ents: args.ents ?? 10,
-        map: args.map ?? 0,
-      });
-    }),
+    tool("turn_to"),
   );
 
   server.registerTool(
@@ -621,14 +356,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
-    tool((e, args: z.infer<typeof ATTACK_ARGS>) =>
-      e.agent.agentAttack(args.id, {
-        max_tics: args.max_tics ?? ATTACK_DEFAULT_TICS,
-        stop_on_enemy: args.stop_on_enemy !== false,
-        ents: args.ents ?? 10,
-        map: args.map ?? 0,
-      })
-    ),
+    tool("attack"),
   );
 
   server.registerTool(
@@ -639,13 +367,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: OBSERVE_ARGS,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    tool((e, args: z.infer<typeof OBSERVE_ARGS>) =>
-      e.agent.agentObserve({
-        ents: args.ents ?? 10,
-        truth: args.truth !== false,
-        map: args.map ?? 0,
-      })
-    ),
+    tool("observe"),
   );
 
   server.registerTool(
@@ -657,10 +379,7 @@ export function agent_mcp_server(): McpServer {
       // quit and map end the game
       annotations: { ...LOCAL, destructiveHint: true },
     },
-    tool(async (e, args: z.infer<typeof CMD_ARGS>) => {
-      const out = await e.agent.agentCommand(args.text);
-      return out !== "" ? out : "(no output)";
-    }),
+    tool("cmd"),
   );
 
   server.registerTool(
@@ -671,9 +390,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: KEY_ARGS,
       annotations: LOCAL,
     },
-    tool((e, args: z.infer<typeof KEY_ARGS>) =>
-      e.agent.agentKey(args.name, args.count ?? 1)
-    ),
+    tool("key"),
   );
 
   server.registerTool(
@@ -684,9 +401,7 @@ export function agent_mcp_server(): McpServer {
       inputSchema: MENU_ARGS,
       annotations: LOCAL,
     },
-    tool((e, args: z.infer<typeof MENU_ARGS>) =>
-      e.agent.agentMenuSelect(args.label)
-    ),
+    tool("menu"),
   );
 
   server.registerTool(
@@ -697,9 +412,11 @@ export function agent_mcp_server(): McpServer {
       inputSchema: SCREENSHOT_ARGS,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    tool(() => {
-      throw new Error(SCREENSHOT_HEADLESS);
-    }),
+    // No engine: screenshot has nothing to check or advance
+    () =>
+      queued(() => {
+        throw new Error(SCREENSHOT_HEADLESS);
+      }),
   );
 
   return server;

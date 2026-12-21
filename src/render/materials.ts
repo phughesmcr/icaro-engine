@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/gl_warp.c; WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h
-// Unified Three.js r187 TSL NodeMaterial system for WebGPURenderer
+// Unified Three.js r188 TSL NodeMaterial system for WebGPURenderer
 // (WebGPU WGSL + automatic WebGL2 GLSL fallback).
 // Replaces all legacy onBeforeCompile / GL_PatchShader / raw GLSL ShaderMaterial
 // code with typed TSL node graphs.
@@ -224,8 +224,8 @@ interface DrawFrame {
  * a scene's overrideMaterial (r_showtris, debug_view.ts) three draws the
  * override with the source's positionNode, so the frame's material is the
  * override: the source is the renderer's private `_currentSourceMaterial`
- * (three 0.187 Renderer.js, set at 3930 before the object is drawn, put back
- * at 4016; RenderObject.js:332 keeps it too). Else a stand-in
+ * (three 0.188 Renderer.js, set at 4110 before the object is drawn, put back
+ * at 4198; RenderObject.js:332 keeps it too). Else a stand-in
  * (view_buffers.ts) names its source in userData.
  */
 function _drawnMaterial(frame: DrawFrame): THREE.Material | null {

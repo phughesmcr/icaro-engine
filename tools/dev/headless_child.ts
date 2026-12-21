@@ -1,5 +1,5 @@
 /**
- * The headless backend's child (session.ts): one engine on
+ * The headless backend's child (apps/headless/mcp/sessions.ts): one engine on
  * apps/headless/host.ts, in lockstep, answering the session protocol on its
  * pipes. Its storage is in memory, so every session starts fresh. Web-only: no
  * C counterpart.
@@ -10,7 +10,11 @@
 import { Console } from "node:console";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { dev_lines, type DevLogEntry, type DevRequest } from "./session.ts";
+import {
+  dev_lines,
+  type DevLogEntry,
+  type DevRequest,
+} from "../../apps/headless/mcp/sessions.ts";
 import { Dev_SessionOps } from "./session_ops.js";
 
 const log: DevLogEntry[] = [];
@@ -98,7 +102,7 @@ async function build_base(dir: string): Promise<string> {
   return pak;
 }
 
-// session.ts DevOpenOptions to headlessInit's options
+// sessions.ts DevOpenOptions to headlessInit's options
 async function headless_options(options: Record<string, unknown>, dir: string) {
   const {
     backend: _backend,
@@ -114,15 +118,15 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
     );
   }
 
-  const mcp = await import("../../apps/headless/agent_mcp.ts");
+  const content = await import("../../apps/headless/mcp/content.ts");
   const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
 
   const chosen = base === undefined ?
     null :
-    mcp.AGENT_MCP_BASES.find((b) => b === base);
+    content.AGENT_MCP_BASES.find((b) => b === base);
   if (chosen === undefined) {
     throw new Error(
-      "open: base is one of " + mcp.AGENT_MCP_BASES.join(", ") + ", not " +
+      "open: base is one of " + content.AGENT_MCP_BASES.join(", ") + ", not " +
         JSON.stringify(base),
     );
   }
@@ -134,7 +138,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
       throw new Error("open: bad game directory " + JSON.stringify(name));
     }
     // the mission packs' own flags also set how the engine plays them
-    if (name === "rogue" || name === "hipnotic" || name === "quoth") {
+    if (content.MISSION_PACK_FLAGS.includes("-" + name)) {
       argv.push("-" + name);
     } else {
       argv.push("-game", name);
@@ -161,7 +165,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
     );
     return { pak, pakSequence: true, base: GD_ICARO_DIR, argv };
   }
-  return mcp.agent_mcp_headless_options({
+  return content.agent_mcp_headless_options({
     base: chosen,
     argv,
     gamedirs: [],

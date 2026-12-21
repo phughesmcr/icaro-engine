@@ -12,6 +12,12 @@ on 16 December 2026, because nothing used it.
   walk graph.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
 - `apps/headless/agent_mcp.ts`: the MCP server.
+- `apps/headless/mcp/`: the MCP server's content resolution (`content.ts`) and
+  the play session child (`session_child.ts`): one game, its seeded start,
+  state hash and fair-play check, served over pipes. The MCP server still runs
+  its operations in its own process. `sessions.ts`: the developer tools'
+  sessions, each an engine in a child process driven over pipes in the
+  protocol the session child speaks.
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 
@@ -119,8 +125,8 @@ level or connection.
 - Agents and bots don't join public rooms. The MCP server registers no remote
   transports and `deno task agent-mcp` allows no network.
 - On someone else's server, the map tier and `truth: true` would show what a
-  player can't see, so the MCP server refuses them without a local server
-  (`sv.active`).
+  player can't see, so the play session child refuses them without a local
+  server (`sv.active`), for every operation.
 - Actions go through the client's own input (`+forward` and the rest, with a
   reserved key number, and `cl.viewangles`), so the server sees an ordinary
   move and Quake's physics are untouched. A macro stops early on damage or a new

@@ -215,7 +215,8 @@ export function scrDrawFPS() {
 //
 // Not in QS. With r_gputime on, the GPU's time for a frame, averaged over the
 // same 3/4 s window as the fps, on the line above scr_showfps and scr_clock.
-// It is the time inside the render passes (src/render/gpu_time.ts).
+// It is the time of the render passes: from the first's start to the last's
+// end on WebGPU, their sum on WebGL2 (src/render/gpu_time.ts).
 let gpuOldtime = 0;
 let gpuOldsamples = 0;
 let gpuOldtotal = 0;

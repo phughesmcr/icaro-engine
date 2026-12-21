@@ -236,17 +236,20 @@ median and p95, not its worst frame or its mean.
 ### GPU time
 
 The engine's `r_gputime` cvar (`src/render/gpu_time.ts`; 0 by default) times
-the GPU with three r187's timer queries: WebGPU `timestamp-query` and WebGL2
+the GPU with three r188's `GPUTimer`: WebGPU `timestamp-query` and WebGL2
 `EXT_disjoint_timer_query_webgl2`. With it on, `scr_showfps`'s corner shows
 `N.NN ms gpu`, averaged over the same 3/4 second window as the fps, on the line
 above it. Without a timer query on the device it shows `gpu n/a` and prints a
 message once. With it off nothing is queried or resolved.
 
-What it measures: the GPU's time inside the frame's render passes, summed (the
-clear, world, blend, warp and gamma passes). It is not the whole frame's GPU
-cost: it leaves out copies outside passes and the compositor, and Chrome rounds
-timer queries (values come in about 0.01 ms steps). It is not the frame's
-latency, and it is not comparable between the two backends.
+What it measures: the frame's render passes (the clear, world, blend, warp and
+gamma passes). On WebGPU that is from the start of the first to the end of the
+last, so time the GPU waits between passes counts; on WebGL2 it is the passes'
+sum. Values from before three r188 summed the passes on both, so WebGPU's
+aren't comparable with them. It is not the whole frame's GPU cost: it leaves
+out copies outside passes and the compositor, and Chrome rounds timer queries
+(values come in about 0.01 ms steps). It is not the frame's latency, and it is
+not comparable between the two backends.
 
 Timing is on for one frame at a time: a value arrives a few frames after its
 frame, and frames drawn while a read-back is still out aren't timed (roughly one

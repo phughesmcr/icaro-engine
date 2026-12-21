@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "jsr:@std/assert@1": "1.0.19",
+    "jsr:@std/bytes@^1.0.6": "1.0.6",
     "jsr:@std/cli@^1.0.32": "1.0.32",
     "jsr:@std/encoding@^1.0.11": "1.0.11",
     "jsr:@std/fmt@^1.0.10": "1.0.10",
@@ -13,14 +14,15 @@
     "jsr:@std/media-types@^1.1.0": "1.1.0",
     "jsr:@std/net@^1.0.7": "1.0.7",
     "jsr:@std/path@^1.1.6": "1.1.6",
+    "jsr:@std/streams@1": "1.2.0",
     "jsr:@std/streams@^1.2.0": "1.2.0",
     "npm:@babel/parser@8.1.7": "8.1.7",
-    "npm:@modelcontextprotocol/server@2.5.0": "2.5.0",
+    "npm:@modelcontextprotocol/server@2.6.0": "2.6.0",
     "npm:@types/three@0.187.0": "0.187.0",
     "npm:fflate@0.8.4": "0.8.4",
     "npm:lean-qr@2.7.4": "2.7.4",
     "npm:playwright@1.66.0": "1.66.0",
-    "npm:three@0.187.0": "0.187.0",
+    "npm:three@0.188.0": "0.188.0",
     "npm:vite@8.4.2": "8.4.2",
     "npm:zod@4.6.7": "4.6.7"
   },
@@ -30,6 +32,9 @@
       "dependencies": [
         "jsr:@std/internal@^1.0.12"
       ]
+    },
+    "@std/bytes@1.0.6": {
+      "integrity": "f6ac6adbd8ccd99314045f5703e23af0a68d7f7e58364b47d2c7f408aeb5820a"
     },
     "@std/cli@1.0.32": {
       "integrity": "188b3a100d6202d64e3f5bd3d799c7fa4f6d77f92cc65eb7f641c1fa0aa92a66"
@@ -57,7 +62,7 @@
         "jsr:@std/media-types",
         "jsr:@std/net",
         "jsr:@std/path",
-        "jsr:@std/streams"
+        "jsr:@std/streams@^1.2.0"
       ]
     },
     "@std/internal@1.0.14": {
@@ -76,7 +81,10 @@
       ]
     },
     "@std/streams@1.2.0": {
-      "integrity": "256b934254778f2bf45f5713b934209ff29e9b4b7fd4ec095219966813758c5f"
+      "integrity": "256b934254778f2bf45f5713b934209ff29e9b4b7fd4ec095219966813758c5f",
+      "dependencies": [
+        "jsr:@std/bytes"
+      ]
     }
   },
   "npm": {
@@ -103,14 +111,14 @@
     "@dimforge/rapier3d-compat@0.12.0": {
       "integrity": "sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow=="
     },
-    "@modelcontextprotocol/core@2.5.0": {
-      "integrity": "sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==",
+    "@modelcontextprotocol/core@2.6.0": {
+      "integrity": "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==",
       "dependencies": [
         "zod"
       ]
     },
-    "@modelcontextprotocol/server@2.5.0": {
-      "integrity": "sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==",
+    "@modelcontextprotocol/server@2.6.0": {
+      "integrity": "sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==",
       "dependencies": [
         "@modelcontextprotocol/core",
         "@opentelemetry/api",
@@ -392,8 +400,8 @@
     "source-map-js@1.3.0": {
       "integrity": "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=="
     },
-    "three@0.187.0": {
-      "integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA=="
+    "three@0.188.0": {
+      "integrity": "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg=="
     },
     "tinyglobby@0.2.17": {
       "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
@@ -429,12 +437,13 @@
     "dependencies": [
       "jsr:@std/assert@1",
       "jsr:@std/http@1",
+      "jsr:@std/streams@1",
       "npm:@babel/parser@8.1.7",
-      "npm:@modelcontextprotocol/server@2.5.0",
+      "npm:@modelcontextprotocol/server@2.6.0",
       "npm:fflate@0.8.4",
       "npm:lean-qr@2.7.4",
       "npm:playwright@1.66.0",
-      "npm:three@0.187.0",
+      "npm:three@0.188.0",
       "npm:vite@8.4.2",
       "npm:zod@4.6.7"
     ]

@@ -10,7 +10,7 @@ import {
 } from "../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../dev/run.ts";
-import { dev_open } from "../dev/session.ts";
+import { dev_open } from "../../apps/headless/mcp/sessions.ts";
 import { analyse } from "../layer_graph.js";
 import { Pak_Write } from "../formats/pak.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
@@ -417,12 +417,13 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
 
 // THE IMPORT GRAPH
 
-// What may never reach a dev tool: the page, the room server, and the MCP
-// server a playing agent talks to
+// What may never reach a dev tool: the page, the room server, the MCP
+// server a playing agent talks to, and its play session child
 const ROOTS = [
   "apps/web/src/main.ts",
   "apps/room-server/game_server.ts",
   "apps/headless/agent_mcp.ts",
+  "apps/headless/mcp/session_child.ts",
 ];
 
 // Dev files the roots reach, and files outside apps/headless/dev/ that name it in a

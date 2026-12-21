@@ -1,7 +1,7 @@
 /**
  * The scenario runner: `deno task dev-run [--backend name] [--renderer name]
  * <script>`. The script is a local module whose default export gets { open }
- * (session.ts dev_open). The flags are what open takes where the script names
+ * (apps/headless/mcp/sessions.ts dev_open). The flags are what open takes where the script names
  * no option of its own. What it returns is printed, a string as it is and
  * anything else as JSON, and every session it opened is closed. Web-only: no C
  * counterpart.
@@ -9,7 +9,11 @@
 
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { dev_open, type DevOpenOptions, type DevSession } from "./session.ts";
+import {
+  dev_open,
+  type DevOpenOptions,
+  type DevSession,
+} from "../../apps/headless/mcp/sessions.ts";
 
 /**
  * The absolute path of a script given on the command line, relative to cwd. A

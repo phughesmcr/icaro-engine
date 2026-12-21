@@ -7,7 +7,7 @@ import {
   assertJson,
   assertRejects,
 } from "../../../../tests/support/assert.ts";
-import { dev_open } from "../../../../tools/dev/session.ts";
+import { dev_open } from "../../mcp/sessions.ts";
 import { GD_BASE_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
 const view = (s, fn, ...args) => s.dev("view", fn, ...args);
