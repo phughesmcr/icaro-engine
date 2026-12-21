@@ -33,7 +33,7 @@ The headless host and the MCP server register no remote transports.
 
 `goto` steers by turning the view and holding forward. A game that turns the
 keys into movement its own way (relative to its camera, say) sends it off
-course: after 54 tics of that, or when it gets stuck or times out having mostly
+course, across or against the view: after 54 tics of that, or when it gets stuck or times out having mostly
 gone that way, it stops and says to use `step`.
 
 `setpos` turns noclip on, as QuakeSpasm's does, so the player has no gravity or
@@ -44,7 +44,7 @@ collision until `noclip 0`. With a local server, the status line says `noclip`.
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Observe, step, console commands and menus | done | every menu a player can reach has rows |
-| `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep |
+| `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | the headless host only, so its `screenshot` always returns an error |
@@ -67,7 +67,10 @@ collision until `noclip 0`. With a local server, the status line says `noclip`.
   a door opened by a trigger that the walk graph doesn't list; its message names
   the door (21 December 2026).
 - `goto` doesn't correct its aim from the direction the player really moves, so
-  it can't walk in a game that remaps movement.
+  it can't walk in a game that remaps movement. It doesn't notice a remap that
+  turns the movement less than a right angle.
+- On a server joined over the network there is no `goto`, `use` or `attack`:
+  macros need lockstep.
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals

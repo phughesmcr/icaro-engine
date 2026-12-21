@@ -16,6 +16,7 @@ import {
   GOTO_MAX_TICS,
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
+import { cvarFindVar } from "../../../../src/console/cvar.ts";
 import { agentGotoCourse } from "../../agent/macros.ts";
 import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
@@ -454,7 +455,7 @@ Deno.test("agent goto: a tic is judged on course, off course or neither", () => 
   // steering along +x
   assertEqual(agentGotoCourse(1, 0, 0, 3), -1, "sideways");
   assertEqual(agentGotoCourse(1, 0, -3, 0), -1, "backwards");
-  assertEqual(agentGotoCourse(1, 0, 3, 3), 1, "45 degrees");
+  assertEqual(agentGotoCourse(1, 0, 1, 3), 1, "72 degrees: a wall slide");
   assertEqual(agentGotoCourse(1, 0, 0, 1), 0, "barely moved: a wall");
   assertEqual(agentGotoCourse(1, 0, 0, 200), 0, "a teleport");
 });
@@ -464,6 +465,7 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, true, GRUNT_MAP);
+    const speed = cvarFindVar("cl_forwardspeed").string;
     try {
       // +forward walks backwards, as a game with its own controls might
       await call("cmd", { text: "cl_forwardspeed -200" });
@@ -474,7 +476,7 @@ Deno.test({
       });
       assert(/^goto .*: movement doesn't follow the yaw/.test(t), first(t));
     } finally {
-      await call("cmd", { text: "cl_forwardspeed 200" });
+      await call("cmd", { text: "cl_forwardspeed " + speed });
     }
   },
 });

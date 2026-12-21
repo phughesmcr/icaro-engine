@@ -132,8 +132,9 @@ let gotoHasbox = false;
 
 /**
  * Judges a tic that moved (mx, my) while steering along the unit vector
- * (ax, ay): -1 more than 60 degrees off, 1 on course, 0 when it moved too
- * little (pushing on something) or too far (a teleport) to tell.
+ * (ax, ay): -1 across or against it, 1 on course, 0 when it moved too little
+ * (pushing on something) or too far (a teleport) to tell. A wall slide can
+ * turn the player far off, but one near a right angle is too slow to judge.
  */
 export function agentGotoCourse(
   ax: number,
@@ -143,7 +144,7 @@ export function agentGotoCourse(
 ): number {
   const step = Math.hypot(mx, my);
   if (step < GOTO_REMAP_STEP || step > GOTO_REMAP_JUMP) return 0;
-  return mx * ax + my * ay < step * 0.5 ? -1 : 1;
+  return mx * ax + my * ay < step * 0.1 ? -1 : 1;
 }
 
 // Holds or releases one agent button, issuing the command only on a change
@@ -629,7 +630,7 @@ async function agentGotoNow(
       agentHoldButton("jump", jump && shooting === false);
       // Walking where the yaw says: not swimming, carried or standing
       const steered = riding === false && shooting === false && flat > 1 &&
-        cl.inwater === false &&
+        cl.inwater === false && cl.onground &&
         (flags & (NAV_LINK_PLAT | NAV_LINK_MOVER)) === 0;
       const fromX = gotoMe[0], fromY = gotoMe[1];
 
