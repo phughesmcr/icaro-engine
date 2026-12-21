@@ -59,6 +59,10 @@ history, at fe7b366. What they left open is on the
 wiki. `docs/design/protocol-design.md` ended with its migration, and its wire
 rules are on [net](wiki/net.md#the-wire-format).
 
+The design of revision 21's player and client data deltas
+(`docs/design/player-deltas.md`) is at ba095f2; what it built is on
+[net](wiki/net.md#snapshot-deltas).
+
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"
 from `docs/archive/architecture-phases-2026-12.md`, and "step 9.M" and "10.M"
 from `docs/architecture-plan.md`. The branch `archive/desktop-electron` keeps the
