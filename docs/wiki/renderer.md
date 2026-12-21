@@ -35,10 +35,8 @@ layers` enforces the split, so another backend could replace Three.js.
 - `src/render/world_batch.ts` and `lightmap.ts`: the world. A world batch is one
   mesh whose index holds the surfaces the PVS shows, rewritten when the PVS
   changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
-  The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
-  whose neighbouring surfaces `world_batch.ts` merges into one call. WebGL2 then
-  draws a batch with one multi-draw; WebGPU makes a draw of each run left, 223 at
-  `ad_sepulcher`'s start.
+  The graphics card combines the light styles. The liquids' batches
+  (`water.ts`) are the same, one a texture and lit lightmap block.
 - `src/render/sky_chain.ts`: the sky. The world's is one mesh a layer over one
   geometry, whose index holds the sky surfaces in the walk's list, rewritten
   when the list changes, so it is a draw a layer. A brush entity's sky faces
@@ -404,8 +402,9 @@ Other:
 
 - See-through things aren't sorted by distance, and there is no `r_oit` or
   `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
-  them (`sortObjects` is false). The one exception is inside a see-through water
-  batch, whose pieces Three.js sorts back to front.
+  them (`sortObjects` is false). See-through liquids don't write depth, as in
+  QuakeSpasm and Ironwail (GLQuake's do), so a particle under the surface, drawn
+  after it, shows over it untinted.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
   the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
   says.

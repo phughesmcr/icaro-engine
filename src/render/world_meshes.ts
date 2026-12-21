@@ -805,11 +805,10 @@ export function rDisposeWorldBatches(): void {
   // Dispose the batches. World batches share materials and
   // textures (disposing one again does nothing). A water batch's material is
   // the water material caches' to dispose (rDisposeWaterMaterials).
-  for (const batchedMesh of worldBatchedMeshes) {
-    const isWater = !(batchedMesh instanceof WorldBatch);
-    if (batchedMesh.parent) batchedMesh.parent.remove(batchedMesh);
-    batchedMesh.dispose();
-    if (batchedMesh.material && !isWater) batchedMesh.material.dispose();
+  for (const batch of worldBatchedMeshes) {
+    if (batch.parent) batch.parent.remove(batch);
+    batch.dispose();
+    if (batch.material && !batch.liquid) batch.material.dispose();
   }
 
   rClearWaterBatches();

@@ -125,12 +125,9 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 
 ## Three.js
 
-`three` 0.188.0 comes from npm through the root `deno.json`. `batched_mesh.ts` is
-the only file that touches the private parts of its `BatchedMesh`, which the
-liquids still use: it replaces a method so that neighbouring surfaces are drawn
-in one call. If a new version changes them, `tests/render/batched_mesh_test.ts`
-fails and the game warns, draws correctly but slower, so fix the adapter first.
-The world's walls are plain meshes (`WorldBatch`).
+`three` 0.188.0 comes from npm through the root `deno.json`. The world's walls
+and liquids are plain meshes (`WorldBatch`), not `BatchedMesh`es, whose private
+members change between releases.
 
 Swapping a node that the whole scene uses, such as fog's, makes Three.js rebuild
 every render pipeline, which stalls the game. So the scene keeps one fog node, with

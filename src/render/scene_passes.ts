@@ -5,7 +5,6 @@ import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
-import { rCheckBatchInternals } from "./batched_mesh.ts";
 import {
   d8to24table,
   isXRActive,
@@ -1450,7 +1449,6 @@ export function rInit(): void {
   cvarRegisterVariable(r_softemu_metric);
   vidDynResInit(); // web-only: vid_dynres; Ironwail's r_scale
   rGPUTimeInit(); // web-only: r_gputime
-  rCheckBatchInternals(); // web-only: three.js BatchedMesh's private members
 
   // create the Three.js scene
   rState.scene = rSetStatic(new THREE.Scene());

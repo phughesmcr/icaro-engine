@@ -9,11 +9,16 @@
 // Split out of world_surfaces.ts: liquid materials, the world's water batches
 // (rBuildWaterBatches, rUpdateWaterBatches, rClearWaterBatches) and brush
 // entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
+//
+// See-through liquids don't write depth and aren't sorted, as in QuakeSpasm
+// (r_world.c R_BeginTransparentDrawing, which draws them in texture-chain
+// order) and Ironwail (r_world.c R_DrawBrushModels_Water, GLS_NO_ZWRITE).
+// GLQuake (gl_rsurf.c R_DrawWaterSurfaces) blends them in chain order too, but
+// with depth writes on.
 
 import * as THREE from "three";
 import { type BrushLiquid, glRegisterCullMaterial } from "./definitions.ts";
-import { rClearBatchUpdateRanges } from "./batched_mesh.ts";
-import { rMergeBatchDraws } from "./world_batch.ts";
+import { WorldBatch } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import { rState } from "./render_state.ts";
@@ -67,7 +72,7 @@ interface WaterBatchGroup {
 
 /** One world water batch: its mesh and what rUpdateWaterBatches picks from. */
 interface WaterBatch {
-  mesh: THREE.BatchedMesh;
+  mesh: WorldBatch;
   /** its material's base texture, as a handle */
   texture: number;
   /** its row in the view's material table, for the liquid's opacity */
@@ -76,7 +81,7 @@ interface WaterBatch {
   lmNum: number;
 }
 
-// The world's water batches (rBuildWaterBatches), one BatchedMesh per
+// The world's water batches (rBuildWaterBatches), one WorldBatch per
 // (texture, lit lightmap block). They live in a group of their own, not
 // worldGroup's children, which build_bench hashes; each is also in
 // worldBatchedMeshes and instanceVisInfo, so the PVS pass shows them.
@@ -116,6 +121,7 @@ export function _getWaterMaterial(
       side: batched ? THREE.FrontSide : THREE.DoubleSide,
       refract,
     });
+    material.depthWrite = opKey !== 0; // see the file's header
     _waterMaterialCache.set(cacheKey, material);
   }
   if (material.opacity !== opacity) material.opacity = opacity;
@@ -154,6 +160,7 @@ function _getLitWaterMaterial(
       side: batched ? THREE.FrontSide : THREE.DoubleSide,
       refract,
     });
+    material.depthWrite = opKey !== 0; // see the file's header
     _litWaterMaterialCache.set(cacheKey, material);
   }
   if (material.opacity !== opacity) material.opacity = opacity;
@@ -310,7 +317,7 @@ export function rCollectWaterBatchGroups(
     });
   }
 
-  // neighbours in a batch, so rMergeBatchDraws can draw the shown ones at once
+  // in leaf order, as the world's batches
   for (const group of groups.values()) {
     group.surfaceData.sort((a, b) => a.order - b.order);
   }
@@ -331,13 +338,6 @@ function rWaterScratchGeometry(
     geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       "position",
-      new THREE.BufferAttribute(new Float32Array(tris * 9), 3),
-    );
-    // Left at zero: no water material reads it, but Three.js's BatchedMesh
-    // shader transforms the normal whether or not one does, and warns when
-    // the geometry has none
-    geometry.setAttribute(
-      "normal",
       new THREE.BufferAttribute(new Float32Array(tris * 9), 3),
     );
     geometry.setAttribute(
@@ -363,7 +363,7 @@ function rWaterScratchGeometry(
  * Fills and returns a scratch geometry holding the world liquid `surface`'s
  * warp polygons from `desc` (the front-end's rFillWarpArrays): position, the
  * unwarped s/t, and for a lit surface its lightmap coordinates and styles.
- * The normals stay 0. BatchedMesh.addGeometry copies it.
+ * WorldBatch.addSurface copies it.
  */
 export function rWorldWaterGeometry(
   desc: WorldDesc,
@@ -388,11 +388,12 @@ export function rWorldWaterGeometry(
 }
 
 /**
- * rBuildWorldMeshes' second pass for the liquids: one BatchedMesh per
- * rCollectWaterBatchGroups group, in waterGroup, with an instance per
- * surface shown by the PVS (instanceVisInfo, worldBatchedMeshes) like the
- * world's batches. A brush entity's liquid is in its brush group
- * (rBuildBrushLiquids).
+ * rBuildWorldMeshes' second pass for the liquids: one liquid WorldBatch per
+ * rCollectWaterBatchGroups group, in waterGroup, with a slot per surface shown
+ * by the PVS (instanceVisInfo, worldBatchedMeshes) like the world's batches. A
+ * batch is one draw however many of its surfaces are shown. The warp moves
+ * texels, not vertices, so its bounds stay right. A brush entity's liquid is
+ * in its brush group (rBuildBrushLiquids).
  */
 export function rBuildWaterBatches(desc: WorldDesc): void {
   if (waterGroup === null) {
@@ -403,45 +404,32 @@ export function rBuildWaterBatches(desc: WorldDesc): void {
     rState.scene.add(waterGroup);
   }
 
-  const identityMatrix = new THREE.Matrix4();
   const groups = rCollectWaterBatchGroups(desc);
   for (const group of groups.values()) {
     const lit = group.lmNum >= 0;
     const texture = desc.materialTexture[group.material];
     const material = rWaterBatchMaterial(texture, group.lmNum, 1, false);
-    const mesh = new THREE.BatchedMesh(
+    const mesh = new WorldBatch(
       group.totalGeoms,
       group.totalVerts,
-      0, // no indices (non-indexed geometry)
       material,
+      true,
     );
-    // static, no per-instance sort or frustum test (rInitWorldBatch): the
-    // PVS picks the surfaces. The warp moves texels, not vertices, so the
-    // batch's bounds stay right.
     rSetStatic(mesh);
     mesh.name = `water_${desc.materialName[group.material]}` +
       (lit ? `_lm${group.lmNum}` : "");
-    mesh.sortObjects = false;
-    mesh.perObjectFrustumCulled = false;
-    // an opaque batch; a translucent one is sorted and takes Three.js's draws
-    rMergeBatchDraws(mesh);
 
     for (const data of group.surfaceData) {
-      const geoId = mesh.addGeometry(
+      const slot = mesh.addSurface(
         rWorldWaterGeometry(desc, data.surface, lit),
       );
-      const instanceId = mesh.addInstance(geoId);
-      mesh.setMatrixAt(instanceId, identityMatrix);
       instanceVisInfo.push({
         batch: mesh,
         batchIndex: worldBatchedMeshes.length,
-        instanceId: instanceId,
+        instanceId: slot,
         surface: data.surface,
       });
     }
-
-    // its bounds stay: a translucent batch sorts by them (rUpdateWaterBatches)
-    rClearBatchUpdateRanges(mesh);
 
     waterGroup.add(mesh);
     worldBatchedMeshes.push(mesh);
@@ -455,7 +443,7 @@ export function rBuildWaterBatches(desc: WorldDesc): void {
 }
 
 /** Tests only: the world's water batches, in build order. */
-export function rWaterBatchMeshes(): THREE.BatchedMesh[] {
+export function rWaterBatchMeshes(): WorldBatch[] {
   return _waterBatches.map((batch) => batch.mesh);
 }
 
@@ -518,10 +506,6 @@ export function rUpdateWaterBatches(): void {
         alpha < 1,
     );
     if (batch.mesh.material !== material) batch.mesh.material = material;
-    // A translucent batch draws its instances back to front, as the old
-    // per-surface meshes were sorted: the layers write depth, so a near face
-    // drawn first would hide the far one. An opaque batch skips the sort.
-    batch.mesh.sortObjects = material.transparent;
   }
 }
 

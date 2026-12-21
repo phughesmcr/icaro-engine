@@ -56,7 +56,6 @@ const UNMATCHED = new Set([
   "tests/render/lerp_test.ts",
   "tests/render/liquid_alpha_test.ts",
   "tests/render/lq_style_cvars_test.ts",
-  "tests/render/three_batched_mesh_fallback_test.ts",
   "tests/server/custom_stats_test.ts",
   "tests/server/determinism_test.ts",
   "tests/server/entity_scale_test.ts",
