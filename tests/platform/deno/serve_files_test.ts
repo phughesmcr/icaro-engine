@@ -4,6 +4,7 @@
 
 import { assert, assertJson } from "../../support/assert.ts";
 import { LOOSE_LISTING_FILE } from "../../../src/fs/pak_format.ts";
+import { cdAudioDetectMusicExtensions } from "../../../src/platform/browser/audio/cd_audio.ts";
 import {
   Serve_IsAllowedGameFile,
   Serve_ListingDir,
@@ -37,6 +38,10 @@ Deno.test("serve files: paths cannot escape their folder", () => {
 Deno.test("serve files: extension allowlist", () => {
   assert(Serve_IsAllowedGameFile("pak0.pak"), "pak allowed");
   assert(Serve_IsAllowedGameFile("demos/a.dem"), "dem allowed");
+  // every music format cd_audio.ts looks for must be listed, or it isn't asked for
+  for (const ext of cdAudioDetectMusicExtensions(null, true)) {
+    assert(Serve_IsAllowedGameFile("music/track02." + ext), ext + " allowed");
+  }
   assert(Serve_IsAllowedGameFile("id_rsa") === false, "id_rsa denied");
   assert(Serve_IsAllowedGameFile("cert.pem") === false, "pem denied");
 });

@@ -868,6 +868,16 @@ export class PakFileSystem {
   }
 
   /**
+   * Whether the web server listed the loose files of the mounted game
+   * directory `gamedir` (no trailing slash): one `gameDirHasLoose` doesn't know
+   * of there needn't be asked for.
+   */
+  gameDirListed(gamedir: string): boolean {
+    const dir = this.#gameDirAt(gamedir + "/");
+    return dir !== null && dir.listed;
+  }
+
+  /**
    * Whether the mounted game directory `gamedir` (no trailing slash) has the
    * loose file `name`, known without asking for it: on disk, stored by the
    * player, or in the web server's listing.

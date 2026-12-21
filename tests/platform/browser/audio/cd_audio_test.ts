@@ -588,6 +588,38 @@ Deno.test("a loose track the directory is known to have comes before its pak's, 
   }
 });
 
+Deno.test("a directory the web server listed isn't asked for a track it doesn't name, unless it is stored", async () => {
+  const dir = "http://test/static/listed";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url) =>
+    Promise.resolve(
+      String(url) === dir + "/icaro-files.json" ?
+        new Response('{"files":[["music/Track02.OGG",5]]}') :
+        new Response(null, { status: 404 }),
+    );
+  try {
+    await mountPaks({ [dir]: { "music/track03.ogg": "pak" } });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const urls = (track) => cd_audio.cdAudioTrackURLs(track, [dir]).join(" ");
+  cd_audio.cdAudioSetMusicExtensions(["ogg", "mp3"]);
+  try {
+    assertEqual(urls(2), dir + "/music/track02.ogg", "the listed file alone");
+    assertEqual(urls(3), "pak:" + dir + "/music/track03.ogg", "the pak's");
+    assertEqual(urls(4), "", "nowhere");
+
+    cd_audio.cdAudioSetStoredTracks(
+      new Map([[dir + "/music/track04.mp3", new Blob(["mine"])]]),
+    );
+    assertEqual(urls(4).startsWith("blob:"), true, "the stored track");
+  } finally {
+    cd_audio.cdAudioSetStoredTracks(new Map());
+    cd_audio.cdAudioSetMusicExtensions(null);
+  }
+});
+
 Deno.test("of a directory's paks, the later one's track plays, as common.c searches", async () => {
   const paks = new Map(
     ["pak0", "pak1"].map((name) => [
