@@ -12,12 +12,12 @@ import {
   infoPrint,
   infoSetKey,
 } from "../console/info_string.ts";
-import { conPrintf } from "../console/print.ts";
+import { conPrintf, conWarning } from "../console/print.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { msgWriteByte, msgWriteString } from "../net/msg_write.ts";
 import type { SizeBuf } from "../net/sizebuf.ts";
 import { svc_stufftext } from "../net/protocol/protocol_defs.ts";
-import { MAX_SERVERINFO_STRING, SERVERINFO_CVARS } from "../sim/serverinfo.ts";
+import { SERVERINFO_CVARS, SV_SERVERINFO_SIZE } from "../sim/serverinfo.ts";
 import { svClientPrintf } from "./messages.ts";
 import { hostCtxClient } from "./commands/permissions.ts";
 import { sv, svs } from "./state.ts";
@@ -32,19 +32,40 @@ function svStuffAll(text: string): void {
   }
 }
 
+// a quote or line break, which would end a `//svi` line's quoted string
+const UNQUOTABLE = /["\r\n]/;
+
+/**
+ * Info_SetKey on the server's serverinfo, kept to SV_SERVERINFO_SIZE.
+ * Deviation: a value with a quote or a line break is refused as Info_SetKey
+ * refuses a backslash (the key is removed, with its warning), as
+ * Quakespasm-Spiked's would end the quoted string of the `//svi` and
+ * `//fullserverinfo` lines early. svUpdateServerinfo refuses such a key.
+ * @see Quakespasm-Spiked Quake/common.c Info_SetKey
+ */
+function svInfoSetKey(key: string, value: string): void {
+  const refused = UNQUOTABLE.test(value);
+  svs.serverinfo = infoSetKey(
+    svs.serverinfo,
+    SV_SERVERINFO_SIZE,
+    key,
+    refused === true ? "" : value,
+  );
+  if (refused === true) {
+    conWarning("Info_SetKey(%s): invalid key/value\n", key);
+  }
+}
+
 /**
  * A serverinfo cvar changed: its value replaces its key, and the clients are
  * told. Quakespasm-Spiked sends the line to every active client.
  * @see Quakespasm-Spiked Quake/cvar.c Cvar_SetQuick
  */
 function svServerinfoCvarChanged(variable: Cvar): void {
-  svs.serverinfo = infoSetKey(
-    svs.serverinfo,
-    MAX_SERVERINFO_STRING,
-    variable.name,
-    variable.string,
-  );
-  svStuffAll('//svi "' + variable.name + '" "' + variable.string + '"\n');
+  svInfoSetKey(variable.name, variable.string);
+  // what was kept, which a refused value isn't
+  const value = infoGetKey(svs.serverinfo, variable.name);
+  svStuffAll('//svi "' + variable.name + '" "' + value + '"\n');
 }
 
 /**
@@ -57,12 +78,7 @@ export function svServerinfoInit(): void {
   for (const name of SERVERINFO_CVARS) {
     const variable = cvarFindVar(name);
     if (variable === null) continue;
-    svs.serverinfo = infoSetKey(
-      svs.serverinfo,
-      MAX_SERVERINFO_STRING,
-      name,
-      variable.string,
-    );
+    svInfoSetKey(name, variable.string);
     cvarSetCallback(variable, svServerinfoCvarChanged);
   }
 }
@@ -77,6 +93,11 @@ export function svServerinfoInit(): void {
  * @see Quakespasm-Spiked Quake/cl_main.c SV_UpdateInfo
  */
 export function svUpdateServerinfo(key: string, value: string): void {
+  // Deviation: the clients would be sent the line it breaks (svInfoSetKey)
+  if (UNQUOTABLE.test(key) === true) {
+    conWarning("Info_SetKey(%s): invalid key/value\n", key);
+    return;
+  }
   if (SERVERINFO_CVARS.includes(key)) {
     const variable = cvarFindVar(key);
     if (variable !== null) {
@@ -85,12 +106,7 @@ export function svUpdateServerinfo(key: string, value: string): void {
     }
   }
   if (value === infoGetKey(svs.serverinfo, key)) return;
-  svs.serverinfo = infoSetKey(
-    svs.serverinfo,
-    MAX_SERVERINFO_STRING,
-    key,
-    value,
-  );
+  svInfoSetKey(key, value);
   if (key.startsWith("_") || sv.active === false) return;
   // what was kept, which a refused value isn't
   value = infoGetKey(svs.serverinfo, key);

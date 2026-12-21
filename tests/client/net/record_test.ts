@@ -7,6 +7,7 @@
 
 import { assert, assertEqual } from "../../support/assert.ts";
 import { withServerBytes } from "../../support/server_messages.ts";
+import { SV_SERVERINFO_SIZE } from "../../../src/sim/serverinfo.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -1082,6 +1083,23 @@ Deno.test("stuffed text keeps only whole lines of allowed statements", () => {
       'bf "x;quit',
       'fog 0 "a',
     ].join("\n") + "\n",
+  );
+});
+
+Deno.test("the serverinfo lines are kept, the longest a server sends whole", () => {
+  // SV_SERVERINFO_SIZE allows 979 characters: a 999-byte line with its "\n"
+  const info = "\\k\\" + "v".repeat(SV_SERVERINFO_SIZE - 2 - 3);
+  const full = '//fullserverinfo "' + info + '"\n';
+  assertEqual(full.length, 999, "the longest line");
+  const demo = withRecording(() => {
+    const w = writer();
+    w.byte(protocol.svc_stufftext);
+    w.str('//svi "dq" "a;b"\n' + full);
+    parse(w.b);
+  });
+  assertEqual(
+    readDemo(demo.data).flatMap((m) => m.stuff ?? []).join(""),
+    '//svi "dq" "a;b"\n' + full,
   );
 });
 

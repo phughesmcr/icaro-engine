@@ -21,6 +21,8 @@ import {
   cmdExecuteString,
 } from "../../../../src/console/cmd.ts";
 import { cvarSet, cvarVariableString } from "../../../../src/console/cvar.ts";
+import { SERVER_OK } from "../../../../src/platform/trust.ts";
+import { SV_SERVERINFO_SIZE } from "../../../../src/sim/serverinfo.ts";
 import { infoGetKey } from "../../../../src/console/info_string.ts";
 import { cl, cls } from "../../../../src/client/session.ts";
 import { clParseStuffText } from "../../../../src/client/net/parse/stufftext.ts";
@@ -58,6 +60,9 @@ globalThis.addEventListener("unload", () => serverWorker.stop());
 
 let probed = 0;
 cmdAddCommand("stats_probe", () => probed++);
+// one a remote server may run
+let remoteProbed = 0;
+cmdAddCommand("svi_probe", () => remoteProbed++, SERVER_OK);
 
 /** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
 const onServer = (fn, arg = null) =>
@@ -218,22 +223,70 @@ Deno.test("serverinfo: the server's keys reach the client as data", async () => 
     "the server keeps it: " + onServerInfo,
   );
 
-  // a remote server's lines are data, and run nothing
+  // the lines are data: what follows a ";" is never run, as it would be
+  // from the command buffer, from this local server or a remote one
   probed = 0;
-  const netcon = cls.netcon;
-  cls.netcon = null;
-  try {
-    clParseStuffText('//svi "lq" "x"; stats_probe\n');
-  } finally {
-    cls.netcon = netcon;
-  }
-  await frames(2);
+  await sendRead([[svc_stufftext, "stats_probe\n"]]);
+  assertEqual(probed, 1, "control: a local line runs");
+  await sendRead([[svc_stufftext, '//svi "lq" "y"; stats_probe\n']]);
+  assertEqual(infoGetKey(cl.serverinfo, "lq"), "y", "local //svi");
+  assertEqual(probed, 1, "local //svi ran nothing");
+  /** Parses text as a remote server's, and runs the command buffer */
+  const remote = async (text) => {
+    const netcon = cls.netcon;
+    cls.netcon = null;
+    try {
+      clParseStuffText(text);
+    } finally {
+      cls.netcon = netcon;
+    }
+    await frames(2);
+  };
+  await remote("svi_probe\n");
+  assertEqual(remoteProbed, 1, "control: a remote server's command runs");
+  await remote('//svi "lq" "x"; svi_probe\n');
   assertEqual(infoGetKey(cl.serverinfo, "lq"), "x", "remote //svi");
-  assertEqual(probed, 0, "remote //svi ran nothing");
+  assertEqual(remoteProbed, 1, "remote //svi ran nothing");
   clParseStuffText('//svi "lq"\n');
   assertEqual(infoGetKey(cl.serverinfo, "lq"), "", "no value removes the key");
   clParseStuffText('//fullserverinfo "\\a\\b"\n');
   assertEqual(cl.serverinfo, "\\a\\b", "fullserverinfo replaces the copy");
+});
+
+Deno.test("serverinfo: the longest serverinfo signs on, and stuffed text still runs", async () => {
+  // a new key that fills the server's serverinfo to its cap (server/serverinfo.ts)
+  const info = await onServer(async (load, size) => {
+    const { svs } = await load("src/server/state.ts");
+    const info = await load("src/server/serverinfo.ts");
+    const pad = size - 2 - svs.serverinfo.length - 2 - "pad".length;
+    info.svUpdateServerinfo("pad", "p".repeat(pad + 1)); // refused
+    info.svUpdateServerinfo("pad", "p".repeat(pad));
+    return svs.serverinfo;
+  }, SV_SERVERINFO_SIZE);
+  assertEqual(info.length, SV_SERVERINFO_SIZE - 2, "at the cap");
+  try {
+    await framesUntil(
+      () => infoGetKey(cl.serverinfo, "pad") !== "",
+      500,
+      "no //svi pad",
+    );
+    // the level's serverinfo message brings it again
+    cl.serverinfo = "";
+    cmdExecuteString("changelevel start");
+    await framesUntil(
+      () => cls.signon === 4 && cl.serverinfo === info,
+      2000,
+      "no fullserverinfo: " + cl.serverinfo.length,
+    );
+    probed = 0;
+    await sendRead([[svc_stufftext, "stats_probe\n"]]);
+    assertEqual(probed, 1, "a later stuffed command runs");
+  } finally {
+    await onServer(async (load) => {
+      const info = await load("src/server/serverinfo.ts");
+      info.svUpdateServerinfo("pad", "");
+    });
+  }
 });
 
 // Last: hostError ends the game
