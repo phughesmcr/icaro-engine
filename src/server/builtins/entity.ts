@@ -227,7 +227,8 @@ export function pfFindradius(): void {
  * Deviations from FTEQW: it looks at every edict, as findradius does, not the
  * linked ones; it measures the box from the offset to the origin, as FTE's
  * findradius does (its list bounds the point itself); and the list stops at
- * what one buffer holds.
+ * what one buffer holds, and lasts only until 256 more temporary strings reuse
+ * that buffer (FTE's stays while the program refers to it).
  * @see FTEQW engine/common/pr_bgcmd.c PF_findradius_list
  */
 export function pfFindradiusList(): void {

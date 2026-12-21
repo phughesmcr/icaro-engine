@@ -94,7 +94,8 @@ export function pfSetcolors(): void {
 
 /**
  * float(entity player) isbackbuffered = #234: 1 when the player's reliable
- * message is too full to add more to this frame, or there is no such player
+ * message is too full to add more to this frame, or there is no such player.
+ * Deviation: Quakespasm-Spiked lets the number one past maxclients through.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_isbackbuffered
  */
 export function pfIsbackbuffered(): void {
