@@ -7,7 +7,12 @@
 // untrusted: only the functions here put one into a page. All are pure.
 
 import { Client_ReplaceOnce } from "./bundle.js";
-import { gameSettingsIsMapName } from "../../src/platform/game_settings.ts";
+import {
+  GAME_SETTINGS_MAX_PLAYERS,
+  GAME_SETTINGS_ROOM_ROWS,
+  GAME_SETTINGS_ROOM_TYPES,
+  gameSettingsIsMapName,
+} from "../../src/platform/game_settings.ts";
 import {
   PAGE_LOBBY_META,
   PAGE_NAME_META,
@@ -20,8 +25,6 @@ export const CLIENT_SETTINGS_FILE = "icaro.json";
 /** Settings that are checked but that nothing reads yet. */
 export const CLIENT_SETTINGS_UNUSED = Object.freeze([
   "source",
-  "players",
-  "rooms",
   "touch",
 ]);
 
@@ -38,10 +41,7 @@ export const CLIENT_ICARO_ICONS = Object.freeze([
 ]);
 
 const ICON_SIZE = 512;
-const MAX_PLAYERS = 16;
 const MAX_TOUCH_BUTTONS = 8;
-const ROOM_TYPES = ["coop", "deathmatch"];
-const ROOM_ROWS = ["teamplay", "fraglimit", "timelimit"];
 
 const isObject = (v) =>
   v !== null && typeof v === "object" && Array.isArray(v) === false;
@@ -180,8 +180,8 @@ const CHECKS = {
   },
   players: (v) => {
     const players = fields(v, {
-      default: (n) => count(n, MAX_PLAYERS),
-      max: (n) => count(n, MAX_PLAYERS),
+      default: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
+      max: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
     });
     if (players.default > players.max) {
       throw new Error("default is over max");
@@ -190,9 +190,13 @@ const CHECKS = {
   },
   rooms: (v) =>
     fields(v, {
-      type: (t) => oneOf(t, ROOM_TYPES),
+      type: (t) => oneOf(t, GAME_SETTINGS_ROOM_TYPES),
       hide: (rows) =>
-        list(rows, ROOM_ROWS.length, (row) => oneOf(row, ROOM_ROWS)),
+        list(
+          rows,
+          GAME_SETTINGS_ROOM_ROWS.length,
+          (row) => oneOf(row, GAME_SETTINGS_ROOM_ROWS),
+        ),
     }),
   lobby,
   touch: (v) =>

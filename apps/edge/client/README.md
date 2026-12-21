@@ -108,6 +108,8 @@ Without one, the page keeps Icaro's title, address and share card. With
   "url": "https://swarm.example/",
   "contact": "mailto:someone@swarm.example",
   "firstMap": "arena",
+  "players": { "default": 4, "max": 8 },
+  "rooms": { "type": "coop", "hide": ["teamplay", "fraglimit", "timelimit"] },
   "lobby": "wss://swarm.example/mp/lobby",
   "icon": "icon.png",
   "shareImage": "share.png"
@@ -125,6 +127,8 @@ Without one, the page keeps Icaro's title, address and share card. With
 | `icon` | the page's, app's and loading screen's icon: a PNG, 512 pixels square. Left out, Icaro's mark stays |
 | `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
 | `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start` |
+| `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 16; the menu always offers at least 2. `default` is also a dedicated server's `-maxclients`, unless one is given |
+| `rooms` | the room menu's first Game Type (`type`: `coop` or `deathmatch`) and the rows it leaves out (`hide`: `teamplay`, `fraglimit`, `timelimit`), which it sets to 0. `coop` is also a dedicated server's `-coop 1` unless `-coop` is given or `-map` lists several |
 | `lobby` | where the page finds rooms: a `wss:` address ending in `/lobby`, with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
 
 `icon` and `shareImage` name files beside `icaro.json`, not paths. Icaro's iOS
@@ -138,12 +142,12 @@ from a pak (`src/platform/page_settings.ts`). The player isn't asked about the
 to run: Icaro's doesn't admit other sites.
 
 The build also adds the file itself to the game's last pak, in place of any
-`icaro.json` there, and the engine reads `firstMap` from it
-(`src/platform/game_settings.ts`), so a room server run on the built paks reads
-it too. Where no pak holds it, the room server reads a loose `icaro.json`
+`icaro.json` there, and the engine reads `firstMap`, `players` and `rooms`
+from it (`src/platform/game_settings.ts`), so a room server run on the built
+paks reads it too. Where no pak holds it, the room server reads a loose `icaro.json`
 in the game's folder. A bad value there is ignored.
 
-`source`, `players`, `rooms` and `touch`
+`source` and `touch`
 ([the design](../../../docs/design/shipping-a-game.md#the-settings-file)) are
 checked, but nothing reads them yet, and the build says so. A setting that isn't
 listed, a missing required one or a bad value stops the build.
