@@ -37,6 +37,10 @@ layers` enforces the split, so another backend could replace Three.js.
   changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
   The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
   whose neighbouring surfaces `world_batch.ts` merges into one call.
+- `src/render/sky_chain.ts`: the sky. The world's is one mesh a layer over one
+  geometry, whose index holds the sky surfaces in the walk's list, rewritten
+  when the list changes, so it is a draw a layer. A brush entity's sky faces
+  are a mesh each.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
