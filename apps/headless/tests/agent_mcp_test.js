@@ -378,6 +378,24 @@ Deno.test("agent_mcp: a child that dies with a stack trace names no path", async
   }
 });
 
+// close's abort kills a child still opening: else close would wait for the
+// open's 600 s timeout
+Deno.test("agent_mcp: close kills a child that is still opening", async () => {
+  const c = await mcp_client({ open: stand_in_open("silent") });
+  try {
+    const opened = c.raw("open");
+    await new Promise((r) => setTimeout(r, 200));
+    const t0 = performance.now();
+    await c.call("close", { session: "s1" });
+    const ms = performance.now() - t0;
+    assert(ms < 5000, "close waited " + Math.round(ms) + " ms");
+    const text = (await opened).content[0].text;
+    assert(text === "error: session s1 was closed while it opened", text);
+  } finally {
+    await c.close();
+  }
+});
+
 Deno.test("agent_mcp: errors name no local path, with either separator", () => {
   const data = GD_DATA_DIR.replace(/\/$/, "");
   const home = Deno.env.get("HOME");

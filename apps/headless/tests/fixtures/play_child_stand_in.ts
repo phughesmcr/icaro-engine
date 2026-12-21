@@ -4,6 +4,7 @@
 //   probe: tries the network, a write and a spawn, and prints how each failed
 //   die-in-open: dies on its first request, with a stack trace on stderr
 //   die-after-open: answers open, then dies on the next request the same way
+//   silent: never answers
 
 import { TextLineStream } from "@std/streams/text-line-stream";
 
@@ -42,6 +43,7 @@ const lines = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
 let answered = 0;
 for await (const line of lines) {
   const { id } = JSON.parse(line);
+  if (mode === "silent") continue;
   if (mode === "die-after-open" && answered === 0) {
     console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));
     answered++;
