@@ -9,6 +9,7 @@ import type { QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import { type DrawCache, drawCaches, drawCachesClear } from "./draw_cache.ts";
 import { rReleaseBrushCache } from "./brush_draw.ts";
 import { rPortalClear } from "./portal_pass.ts";
+import { aliasBatchesClear } from "./alias_batch.ts";
 
 /** The entity meshes in the scene, for efficient add and remove. */
 export const entityMeshesInScene = new Set<THREE.Mesh>();
@@ -102,6 +103,7 @@ export function rDisposeEntityMeshes(): void {
     if (cache !== null) _clearDrawCache(cache, geometries, materials);
   }
   drawCachesClear();
+  aliasBatchesClear();
 
   for (const mesh of entityMeshesInScene) {
     if (mesh.parent != null) mesh.parent.remove(mesh);

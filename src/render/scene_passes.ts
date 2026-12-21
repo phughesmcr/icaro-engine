@@ -79,6 +79,13 @@ import {
   rSyncSceneMatrix,
 } from "./surface_state.ts";
 import {
+  type AliasBatch,
+  aliasBatchBegin,
+  aliasBatchCount,
+  aliasBatchEnd,
+  aliasBatchWrite,
+} from "./alias_batch.ts";
+import {
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
 } from "./mesh.ts";
@@ -443,12 +450,31 @@ function rRenderToView(scene: THREE.Scene, camera: THREE.Camera): void {
  */
 export function rDrawEntitiesOnList(): void {
   const t = threeScene.tables.instances;
+  // the alias rows' batches (alias_batch.ts), counted before any is written
+  // so a batch of one is drawn on its own
+  aliasBatchBegin(rState.scene);
+  for (let row = 0; row < t.count; row++) {
+    if (t.kind[row] === INSTANCE_ALIAS) {
+      _rowBatch[row] = aliasBatchCount(t, row);
+    }
+  }
   for (let row = 0; row < t.count; row++) {
     if ((t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY)) !== 0) {
       continue;
     }
     switch (t.kind[row]) {
-      case INSTANCE_ALIAS:
+      case INSTANCE_ALIAS: {
+        const batch = _rowBatch[row];
+        _rowBatch[row] = null;
+        if (batch !== null && batch.pending > 1) {
+          aliasBatchWrite(batch, t, row);
+          rDrawAliasShadow(t, row);
+          rState.cAliasPolys++;
+        } else {
+          rDrawAliasModel(t, row);
+        }
+        break;
+      }
       case INSTANCE_SKELETAL:
         rDrawAliasModel(t, row);
         break;
@@ -463,7 +489,11 @@ export function rDrawEntitiesOnList(): void {
         break;
     }
   }
+  aliasBatchEnd();
 }
+
+// Each alias row's batch in rDrawEntitiesOnList, by row (the table's size)
+const _rowBatch: (AliasBatch | null)[] = [];
 
 // rDrawViewModel
 
@@ -689,24 +719,26 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
     entityMeshesThisFrame.add(mesh);
   }
 
-  // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
-  // (r_shadows, not MOD_NOSHADOW, not the gun: the front-end's flag)
-  if (
-    (t.flags[row] & INSTANCE_SHADOW) !== 0 &&
-    mesh != null && rState.scene != null
-  ) {
-    const shadowMesh = glDrawAliasShadow(t, row);
-    if (shadowMesh != null) {
-      if (!entityMeshesInScene.has(shadowMesh)) {
-        rState.scene.add(shadowMesh);
-        entityMeshesInScene.add(shadowMesh);
-      }
-
-      entityMeshesThisFrame.add(shadowMesh);
-    }
-  }
+  if (mesh != null) rDrawAliasShadow(t, row);
 
   rState.cAliasPolys++;
+}
+
+/**
+ * Row `row`'s shadow, under r_shadows (not MOD_NOSHADOW, not the gun: the
+ * front-end's flag). Ported from WinQuake/gl_rmain.c:579-591.
+ */
+function rDrawAliasShadow(t: InstanceTable, row: number): void {
+  if ((t.flags[row] & INSTANCE_SHADOW) === 0 || rState.scene == null) return;
+  const shadowMesh = glDrawAliasShadow(t, row);
+  if (shadowMesh != null) {
+    if (!entityMeshesInScene.has(shadowMesh)) {
+      rState.scene.add(shadowMesh);
+      entityMeshesInScene.add(shadowMesh);
+    }
+
+    entityMeshesThisFrame.add(shadowMesh);
+  }
 }
 
 // rDrawBrushModel (stub -- full implementation in brush_draw.ts)

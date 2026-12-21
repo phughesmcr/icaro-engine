@@ -1582,7 +1582,27 @@ interface AliasMaterialOptions {
   lerpEnabled?: boolean;
   /** Skin on the GPU from a bone texture (MD5 and IQM models) */
   skinned?: boolean;
+  /**
+   * Draw a batch of an .mdl's entities, one instance each, with each
+   * entity's transform, light and blend in the instance attributes
+   * (ALIAS_INSTANCE_*; alias_batch.ts writes them)
+   */
+  instanced?: boolean;
 }
+
+/**
+ * The instance attributes of a batch of alias entities (alias_batch.ts), one
+ * interleaved buffer of ALIAS_INSTANCE_STRIDE floats an entity: the rows of
+ * its 3x4 transform, its shade colour and whether it is lit, its pose blend
+ * and shade vector, and its label (view_buffers.ts).
+ */
+export const ALIAS_INSTANCE_STRIDE = 21;
+export const ALIAS_INSTANCE_XF0 = 0;
+export const ALIAS_INSTANCE_XF1 = 4;
+export const ALIAS_INSTANCE_XF2 = 8;
+export const ALIAS_INSTANCE_SHADE = 12;
+export const ALIAS_INSTANCE_LERP = 16;
+export const ALIAS_INSTANCE_LABEL = 20;
 
 /** Texels per row of a bone texture (`skeleton_draw.ts` builds it that wide). */
 export const BONE_TEXTURE_WIDTH = 1024;
@@ -1626,7 +1646,7 @@ function _getViewmodelDepthNode(): FloatNode {
 //   return d < 0 ? 1 + d * (13 / 44) : 1 + d
 function _aliasShadeDot(
   normalNode: Vec3Node,
-  shadeVecNode: Vec3Uniform,
+  shadeVecNode: Vec3Node,
 ): FloatNode {
   const d = dot(normalNode, shadeVecNode);
   return select(
@@ -1726,7 +1746,18 @@ interface AliasShape {
   pose2: FloatUniform | null;
 }
 
-const _aliasShapes: [AliasShape | null, AliasShape | null] = [null, null];
+// The kinds of alias shape: an .mdl's, a skeletal model's, a batch of an
+// .mdl's entities
+const ALIAS_SHAPE_MDL = 0;
+const ALIAS_SHAPE_SKINNED = 1;
+const ALIAS_SHAPE_INSTANCED = 2;
+
+const _aliasShapes: (AliasShape | null)[] = [null, null, null];
+
+function _aliasShapeKind(skinned: boolean, instanced: boolean): number {
+  if (skinned) return ALIAS_SHAPE_SKINNED;
+  return instanced ? ALIAS_SHAPE_INSTANCED : ALIAS_SHAPE_MDL;
+}
 
 function _bindAliasShape(shape: AliasShape, state: AliasState): void {
   shape.diffuse.value = state.skin ?? _getNoDiffuseTexture();
@@ -1745,9 +1776,10 @@ function _bindAliasShape(shape: AliasShape, state: AliasState): void {
   }
 }
 
-function _aliasShape(skinned: boolean): AliasShape {
-  const cached = _aliasShapes[skinned ? 1 : 0];
+function _aliasShape(kind: number): AliasShape {
+  const cached = _aliasShapes[kind];
   if (cached !== null) return cached;
+  const skinned = kind === ALIAS_SHAPE_SKINNED;
 
   // Each texture node starts with a texture of its own: nodes holding the
   // same texture are one uniform to the builder.
@@ -1766,7 +1798,32 @@ function _aliasShape(skinned: boolean): AliasShape {
   let pose2: FloatUniform | null = null;
   let positionNode: Vec3Node;
   let shade: FloatNode;
-  if (skinned) {
+  // a batch's: the entity's shade colour and whether it's lit, from its
+  // instance; null takes them from the uniforms
+  let instanceShade: Vec4Node | null = null;
+  if (kind === ALIAS_SHAPE_INSTANCED) {
+    // the entity's pose blend and shade vector, and its transform: the
+    // batch's mesh draws at the scene's origin. (Not three's InstancedMesh:
+    // NodeMaterial.setupPosition applies instanceMatrix to positionLocal
+    // before positionNode replaces it, so the pose blend below would lose it.)
+    const instLerp = vec4(attribute("aliasLerp", "vec4"));
+    instanceShade = vec4(attribute("aliasShade", "vec4"));
+    const xf0 = vec4(attribute("aliasXf0", "vec4"));
+    const xf1 = vec4(attribute("aliasXf1", "vec4"));
+    const xf2 = vec4(attribute("aliasXf2", "vec4"));
+    const blend = instLerp.x;
+    const shadeVec = instLerp.yzw;
+    const pose1Pos = vec3(attribute("pose1", "vec3"));
+    const local = mix(pose1Pos, positionLocal, blend);
+    positionNode = vec3(
+      dot(xf0.xyz, local).add(xf0.w),
+      dot(xf1.xyz, local).add(xf1.w),
+      dot(xf2.xyz, local).add(xf2.w),
+    );
+    const dot1 = _aliasShadeDot(vec3(attribute("normal1", "vec3")), shadeVec);
+    const dot2 = _aliasShadeDot(normalLocal, shadeVec);
+    shade = mix(dot1, dot2, blend);
+  } else if (skinned) {
     bones = texture(_getBoneDummyTexture(), uv());
     pose1 = uniform(0);
     pose2 = uniform(0);
@@ -1786,10 +1843,14 @@ function _aliasShape(skinned: boolean): AliasShape {
     const dot2 = _aliasShadeDot(normalLocal, shadeVector);
     shade = mix(dot1, dot2, lerp);
   }
-  const litShade = clamp(shadeColor.mul(shade), 0.0, 1.0).mul(
+  const shadeRgb: Vec3Node = instanceShade !== null ?
+    instanceShade.xyz :
+    shadeColor;
+  const isLit: FloatNode = instanceShade !== null ? instanceShade.w : lit;
+  const litShade = clamp(shadeRgb.mul(shade), 0.0, 1.0).mul(
     _uOverbrightModels,
   );
-  const vertexShade = mix(vec3(1.0), litShade, lit);
+  const vertexShade = mix(vec3(1.0), litShade, isLit);
   const vAliasShade = varying(vertexShade, "vAliasShade");
 
   // Fragment: display-space GL_MODULATE + clamp to 1 + fullbright mask overlay
@@ -1819,11 +1880,15 @@ function _aliasShape(skinned: boolean): AliasShape {
   };
   // one update binds the shape's nodes: any node of the graph would do, and a
   // stand-in that borrows only the vertex nodes (view_buffers.ts) has `lerp`
-  lerp.onObjectUpdate((frame) => {
+  // On a node of positionNode's graph, which a stand-in keeps without the
+  // colour (view_buffers.ts). A batch's takes nothing for its positions from
+  // the material, so its hook is on the colour's.
+  const hook: FloatUniform = kind === ALIAS_SHAPE_INSTANCED ? hasMap : lerp;
+  hook.onObjectUpdate((frame) => {
     const source = _drawnMaterial(frame) as AliasMaterial | null;
     if (source?.isAliasMaterial === true) _bindAliasShape(shape, source._state);
   });
-  _aliasShapes[skinned ? 1 : 0] = shape;
+  _aliasShapes[kind] = shape;
   return shape;
 }
 
@@ -1903,6 +1968,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   _state: AliasState;
   private _viewmodelDepth = false;
   private _skinned = false;
+  private _instanced = false;
 
   // Accessors of the instance (_aliasAccessors)
   declare map: THREE.Texture | null;
@@ -1923,6 +1989,8 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     });
     this.lights = false;
     this._skinned = options.skinned === true;
+    // a skeletal model's batches aren't drawn yet (alias_batch.ts)
+    this._instanced = options.instanced === true && this._skinned === false;
     this._state = {
       skin: options.map ?? null,
       fullbright: options.fullbrightMap ?? null,
@@ -1937,7 +2005,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     };
     Object.defineProperties(this, _aliasAccessors);
 
-    const shape = _aliasShape(this._skinned);
+    const shape = _aliasShape(_aliasShapeKind(this._skinned, this._instanced));
     this.colorNode = shape.colorNode;
     this.positionNode = shape.positionNode;
 
@@ -2006,6 +2074,11 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     return this._skinned;
   }
 
+  /** Whether this material draws a batch, its entities' values per instance. */
+  get instanced(): boolean {
+    return this._instanced;
+  }
+
   /**
    * Points a skinned material at a bone texture and the two poses the
    * entity is between: pose indexes into the texture, `numjoints` bones a
@@ -2034,7 +2107,10 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   }
 
   override clone(): this {
-    return new AliasMaterial({ skinned: this._skinned }).copy(this) as this;
+    return new AliasMaterial({
+      skinned: this._skinned,
+      instanced: this._instanced,
+    }).copy(this) as this;
   }
 
   override copy(source: THREE.Material): this {
@@ -2046,6 +2122,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
       this._state = source._state;
       this._viewmodelDepth = source._viewmodelDepth;
       this._skinned = source._skinned;
+      this._instanced = source._instanced;
       this.depthNode = source.depthNode;
       this.positionNode = source.positionNode;
       this.colorNode = source.colorNode;
@@ -2063,7 +2140,9 @@ export function glBindAliasMaterial(material: AliasMaterial): {
   hasMap: number;
   hasFullbright: number;
 } {
-  const shape = _aliasShape(material.skinned);
+  const shape = _aliasShape(
+    _aliasShapeKind(material.skinned, material.instanced),
+  );
   _bindAliasShape(shape, material._state);
   return {
     hasMap: shape.hasMap.value,
