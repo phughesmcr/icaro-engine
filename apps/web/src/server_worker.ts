@@ -470,8 +470,13 @@ function runFrame(frametime: number): void {
   hostWorkerFrame(frametime);
 }
 
+/** The page's `ran` requests that wait for a frame */
+const ranWaiting: number[] = [];
+
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
+  for (const id of ranWaiting) post({ t: "ran", id });
+  ranWaiting.length = 0;
   sendStatus(false);
   sendBoxes();
   const pending = spawnPending;
@@ -558,6 +563,9 @@ function onControl(data: unknown): void {
         return;
       case "cmd":
         cbufAddText(message.text + "\n");
+        return;
+      case "ran":
+        ranWaiting.push(message.id);
         return;
       case "cvar":
         setCvar(message.name, message.value);

@@ -100,6 +100,8 @@ export type SWPageMessage =
   }
   /** Server command text */
   | { readonly t: "cmd"; readonly text: string }
+  /** Answered by `ran` after the next frame */
+  | { readonly t: "ran"; readonly id: number }
   /** map or load: answered by `spawned` */
   | {
     readonly t: "spawn";
@@ -192,6 +194,8 @@ export type SWWorkerMessage =
     readonly result?: unknown;
     readonly error?: string;
   }
+  /** A frame has run since `ran` asked; its prints are ahead of this */
+  | { readonly t: "ran"; readonly id: number }
   /** A tick has run; the next may come */
   | { readonly t: "tock" }
   /**
