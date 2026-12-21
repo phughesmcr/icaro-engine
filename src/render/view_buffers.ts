@@ -14,6 +14,7 @@ import { MeshBasicNodeMaterial, RenderTarget } from "three/webgpu";
 import type { Node, WebGPURenderer } from "three/webgpu";
 // @ts-types="npm:@types/three@0.187.0/tsl"
 import {
+  attribute,
   float,
   positionView,
   texture,
@@ -69,12 +70,24 @@ function rBuffersOutput(): Node {
   return outputNode;
 }
 
-function rBuffersMaterial(): MeshBasicNodeMaterial {
+// A batch of alias entities' (alias_batch.ts): each instance's own label
+let instancedOutputNode: Node | null = null;
+
+function rBuffersInstancedOutput(): Node {
+  if (instancedOutputNode !== null) return instancedOutputNode;
+  const label = float(attribute("aliasLabel", "float"));
+  instancedOutputNode = vec4(positionView.z.negate(), label, 0, 1);
+  return instancedOutputNode;
+}
+
+function rBuffersMaterial(instanced = false): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ fog: false });
   material.lights = false;
   material.toneMapped = false;
   material.blending = THREE.NoBlending;
-  material.outputNode = rBuffersOutput();
+  material.outputNode = instanced ?
+    rBuffersInstancedOutput() :
+    rBuffersOutput();
   return material;
 }
 
@@ -100,7 +113,9 @@ function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
     standin.colorNode !== colorNode || standin.opacityNode !== opacityNode
   ) {
     standin?.material.dispose();
-    const material = rBuffersMaterial();
+    const material = rBuffersMaterial(
+      (source as { instanced?: boolean }).instanced === true,
+    );
     material.positionNode = positionNode;
     glBorrowMaterialState(material, source);
     if (cutout === true) {

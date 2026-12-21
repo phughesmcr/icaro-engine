@@ -86,39 +86,15 @@ function hashBuild() {
     h = hashBytes(h, enc.encode(b.name));
     const attrNames = Object.keys(b.geometry.attributes).sort();
     const indexArr = b.geometry.index !== null ? b.geometry.index.array : null;
-    if (b.isBatchedMesh !== true) {
-      // a world batch (WorldBatch) keeps no per-geometry ranges: its whole
-      // vertex arrays and its index, which a built batch draws in full
-      for (const name of attrNames) {
-        h = hashBytes(h, enc.encode(name));
-        h = hashArray(h, b.geometry.attributes[name].array);
-      }
-      h = hashArray(h, indexArr);
-      verts += b.geometry.attributes.position.count;
-      continue;
+    // a batch (WorldBatch, walls and liquids alike) keeps no per-surface
+    // ranges: its whole vertex arrays and its index, which a built batch
+    // draws in full
+    for (const name of attrNames) {
+      h = hashBytes(h, enc.encode(name));
+      h = hashArray(h, b.geometry.attributes[name].array);
     }
-    for (const info of b._geometryInfo) {
-      for (const name of attrNames) {
-        const attr = b.geometry.attributes[name];
-        const slice = attr.array.subarray(
-          info.vertexStart * attr.itemSize,
-          (info.vertexStart + info.vertexCount) * attr.itemSize,
-        );
-        h = hashBytes(h, enc.encode(name));
-        h = hashArray(h, slice);
-      }
-
-      if (indexArr !== null && info.indexCount > 0) {
-        const rel = info.vertexCount > 65535 ?
-          new Uint32Array(info.indexCount) :
-          new Uint16Array(info.indexCount);
-        for (let i = 0; i < info.indexCount; i++) {
-          rel[i] = indexArr[info.indexStart + i] - info.vertexStart;
-        }
-        h = hashArray(h, rel);
-      }
-      verts += info.vertexCount;
-    }
+    h = hashArray(h, indexArr);
+    verts += b.geometry.attributes.position.count;
   }
 
   return { hash: h.toString(16), verts, batches };

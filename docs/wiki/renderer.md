@@ -35,14 +35,19 @@ layers` enforces the split, so another backend could replace Three.js.
 - `src/render/world_batch.ts` and `lightmap.ts`: the world. A world batch is one
   mesh whose index holds the surfaces the PVS shows, rewritten when the PVS
   changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
-  The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
-  whose neighbouring surfaces `world_batch.ts` merges into one call. WebGL2 then
-  draws a batch with one multi-draw; WebGPU makes a draw of each run left, 223 at
-  `ad_sepulcher`'s start.
+  The graphics card combines the light styles. The liquids' batches
+  (`water.ts`) are the same, one a texture and lit lightmap block.
 - `src/render/sky_chain.ts`: the sky. The world's is one mesh a layer over one
   geometry, whose index holds the sky surfaces in the walk's list, rewritten
   when the list changes, so it is a draw a layer. A brush entity's sky faces
   are a mesh each.
+- `src/render/alias_batch.ts`: entities of one `.mdl`, skin and pair of poses are
+  one instanced draw, each with its own transform, light, pose blend and label (as
+  Ironwail's `R_DrawAliasModel`, whose batches don't split by pose). Alpha, a
+  player's or a program's skin, MD5 and IQM models, the weapon and a batch of one
+  are still drawn one mesh an entity (`mesh.ts`). Three.js culls a batch as a
+  whole, so a few instances out of view are still drawn. `r_shadows` stays one mesh
+  an entity, on the CPU.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
@@ -397,8 +402,9 @@ Other:
 
 - See-through things aren't sorted by distance, and there is no `r_oit` or
   `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
-  them (`sortObjects` is false). The one exception is inside a see-through water
-  batch, whose pieces Three.js sorts back to front.
+  them (`sortObjects` is false). See-through liquids don't write depth, as in
+  QuakeSpasm and Ironwail (GLQuake's do), so a particle under the surface, drawn
+  after it, shows over it untinted.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
   the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
   says.
