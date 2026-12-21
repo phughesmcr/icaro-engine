@@ -251,7 +251,7 @@ ${STATUS}
 ${EVENTS}
 ${FOOTER}
 - before it, "record tic=N impulse=I" for each impulse sent, and "record tic=N load="name" refused" for each load tried, since the last result; a refused one ends with "refused".
-${STEP_HELP} Other impulses (QuakeC's cheats, such as 9 and 255) are refused.
+${STEP_HELP} An impulse off the game's list is refused (Quake's is 1-8, 10 and 12: no cheats such as 9 or 255).
 Walk into buttons and doors to use them; shoot some buttons.
 key and menu drive the menus. The console isn't part of the benchmark: key refuses its keys, and menu its row. Saving is, but loading a save isn't, and dying restarts the level.`;
 
