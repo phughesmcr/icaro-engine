@@ -714,6 +714,7 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
       [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
       [{ firstMap: "../start" }, "firstMap"],
+      [{ firstMap: "horde-1" }, "firstMap"],
       [{ name: "two\nlines" }, "name"],
       [{ name: " " }, "name"],
       [{ description: 1 }, "description"],
@@ -1038,6 +1039,14 @@ Deno.test("client build: a game with settings joins with its own page, manifest 
   }
 });
 
+const decoded = (bytes) => new TextDecoder().decode(bytes);
+
+// the text of name in a pak
+function packed(bytes, name) {
+  const entry = Client_PakEntries(bytes).find((e) => e.name === name);
+  return decoded(bytes.subarray(entry.offset, entry.offset + entry.size));
+}
+
 Deno.test("client build: a game's icaro.json and the files it names are read from its folder", async () => {
   const text = (extra) =>
     new TextEncoder().encode(
@@ -1064,15 +1073,35 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
       "icon.png": pngOf(512, 512),
       "notes.txt": new Uint8Array([1]),
     });
-    const { page, skipped } = await Client_ReadGame(good, "mygame", []);
+    const { paks, page, skipped } = await Client_ReadGame(good, "mygame", []);
+    // the engine's copy goes into the pak, whose own files stay
+    assert(packed(paks[0].bytes, "icaro.json") === decoded(text()), "packed");
+    assert(packed(paks[0].bytes, "a.txt") === "\x01", "the pak's files");
     assert(page.settings.name === REQUIRED.name, "the settings");
     assert(page.icon.byteLength === 24 && page.shareImage === null, "art");
     assert(skipped.join() === "notes.txt", "skipped " + skipped.join());
 
     const none = await open({});
+    const bare = await Client_ReadGame(none, "mygame", []);
+    assert(bare.page === null, "settings without an icaro.json");
+    assert(bare.paks[0].bytes.byteLength === pak.byteLength, "a pak rewritten");
+
+    // the folder's file wins over one the last pak already holds; an earlier
+    // pak isn't written to
+    const two = await open({
+      "icaro.json": text({ firstMap: "arena" }),
+      "icon.png": pngOf(512, 512),
+      "pak1.pak": Pak_Write([{
+        name: "icaro.json",
+        data: new TextEncoder().encode("{}"),
+      }]),
+    });
+    const [first, last] = (await Client_ReadGame(two, "mygame", [])).paks;
+    assert(first.bytes.byteLength === pak.byteLength, "pak0 rewritten");
+    assert(Client_PakEntries(last.bytes).length === 1, "two settings files");
     assert(
-      (await Client_ReadGame(none, "mygame", [])).page === null,
-      "settings without an icaro.json",
+      packed(last.bytes, "icaro.json") === decoded(text({ firstMap: "arena" })),
+      "the pak's old file",
     );
 
     for (

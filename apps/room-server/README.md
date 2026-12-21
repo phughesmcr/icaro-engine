@@ -41,7 +41,7 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-maxclients <n>` | `4` | Most players, 1 to 16 |
 | `-maxperip <n>` | `8` | Most connections open from one address, 1 to 999. Raise it for players who share one. Any other value stops the server |
 | `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
-| `-map <name>[,<name>...]` | `start` | The map. With several, a deathmatch room plays them in turn. The server stops at once if one is missing |
+| `-map <name>[,<name>...]` | the game's `firstMap` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `start` | The map. With several, a deathmatch room plays them in turn. The server stops at once if one is missing |
 | `-pak <path>` | `<data>/librequake/id1/pak0.pak` | The base game's `pak0.pak`. `pak1.pak`, `pak2.pak`, ... beside it load too |
 | `-rogue`, `-hipnotic`, `-quoth` | off | A mission pack, from its folder beside the pak's `id1/` |
 | `-game <dir>` | none | A game directory beside the pak's `id1/`, searched first. The last one wins; `rogue`, `hipnotic` and `quoth` set their flag too |
