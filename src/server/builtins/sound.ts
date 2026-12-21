@@ -20,7 +20,10 @@ import { prGlobalFloat, prGlobalVector, prHostError } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { svLocalSound, svStartSound } from "../messages.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
-import { svc_spawnstaticsound2 } from "../../net/protocol/protocol_defs.ts";
+import {
+  svc_spawnstaticsound2,
+  svc_stopsound,
+} from "../../net/protocol/protocol_defs.ts";
 import { svs, svServer } from "../state.ts";
 import { pfSignon } from "./write.ts";
 
@@ -109,4 +112,18 @@ export function pfLocalsound(): void {
   }
 
   svLocalSound(svs.clients[entnum - 1], sample);
+}
+
+/**
+ * void(entity e, float channel) stopsound: tells every client to stop what
+ * the entity plays on the channel. An entity past 4095 doesn't fit
+ * svc_stopsound and is left alone.
+ * @see FTEQW engine/server/pr_cmds.c PF_StopSound
+ */
+export function pfStopsound(): void {
+  const num = prGlobalEdictNum(OFS_PARM0);
+  if (num > 4095) return;
+  const msg = svServer().reliableDatagram;
+  msgWriteByte(msg, svc_stopsound);
+  msgWriteShort(msg, (num << 3) | (prGlobalFloat(OFS_PARM1) & 7));
 }

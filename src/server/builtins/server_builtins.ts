@@ -200,9 +200,11 @@ import {
   pfSetspawnparms,
 } from "./level.ts";
 import {
+  pfCheckpvs,
   pfCopyentity,
   pfFind,
   pfFindradius,
+  pfGetmodelindex,
   pfNextent,
   pfPrecacheFile,
   pfPrecacheModel,
@@ -227,7 +229,7 @@ import {
   pfWriteShort,
   pfWriteString,
 } from "./write.ts";
-import { pfAmbientsound, pfLocalsound, pfSound } from "./sound.ts";
+import { pfAmbientsound, pfLocalsound, pfSound, pfStopsound } from "./sound.ts";
 import {
   pfClientcommand,
   pfInfokey,
@@ -529,6 +531,8 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["fremove", pfFremove, 652, null], // float(string name)
   ["fexists", pfFexists, 653, null], // float(string name)
   ["rmtree", pfRmtree, 654, null], // float(string path)
+  ["getmodelindex", pfGetmodelindex, 200, null], // float(string name, optional float queryonly)
+  ["checkpvs", pfCheckpvs, 240, null], // float(vector viewpos, entity viewee)
   ["findchainflags", pfFindchainflags, 450, null], // entity(.float fld, float match, optional .entity chain)
   ["fopen", pfFopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", pfFclose, 111, "FRIK_FILE"], // void(float fhandle)
@@ -665,6 +669,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["search_getfilemtime", pfSearchGetfilemtime, 0, null],
   ["search_getpackagename", pfSearchGetpackagename, 0, null],
   ["search_fopen", pfSearchFopen, 0, null],
+  ["stopsound", pfStopsound, 0, null], // void(entity e, float channel)
 ];
 
 /**
