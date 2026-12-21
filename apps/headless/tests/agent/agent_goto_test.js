@@ -5,7 +5,10 @@
 // A seeded start makes each run the same game.
 
 import { assert, assertEqual } from "../../../../tests/support/assert.ts";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
+import {
+  local_open,
+  mcp_session,
+} from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentEntities,
   agentGoto,
@@ -29,14 +32,15 @@ import {
 import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-// One host per process, kept across tests (see agent_mcp_test.js)
+// One host per process, kept across tests (local_open, in
+// tests/support/agent_mcp_client.ts)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
 // One connection, opened on first use
 let session = null;
 async function raw(name, args) {
   if (session === null) {
-    session = await mcp_session();
+    session = await mcp_session({ open: local_open });
   }
   return await session.raw(name, args);
 }

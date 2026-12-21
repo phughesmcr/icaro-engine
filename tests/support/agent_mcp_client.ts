@@ -1,10 +1,16 @@
 // Test helper: a connection to apps/headless/agent_mcp.ts over in-memory stdio
 // streams, speaking raw JSON-RPC lines, so the tests see the SDK's real
-// framing and replies.
+// framing and replies. Sessions are child processes (the test needs
+// --allow-run=deno), or with local_open the engine of the test's own process,
+// for a test that reads engine state.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { PassThrough } from "node:stream";
 import { agent_mcp_serve } from "../../apps/headless/agent_mcp.ts";
+import {
+  session_child_open,
+  session_child_run,
+} from "../../apps/headless/mcp/session_child.ts";
 
 export const MODERN_VERSION = "2026-07-28";
 
@@ -15,10 +21,48 @@ export const MODERN_META = {
   "io.modelcontextprotocol/clientInfo": { name: "icaro-test", version: "1" },
 };
 
-export function mcp_connect() {
+// The process's one engine, for local_open: the host runs once a process
+let local_engine_p = null;
+let local_content = null;
+let local_queue = Promise.resolve();
+
+/**
+ * An agent_mcp_serve opener that runs every session on this process's engine,
+ * one call at a time, as the server ran before it had a child per session.
+ * Its sessions share one game, and the first open's content.
+ */
+export function local_open(content) {
+  const key = JSON.stringify(content);
+  if (local_content !== null && local_content !== key) {
+    throw new Error("local_open: the engine has other content");
+  }
+  local_content = key;
+  local_engine_p ??= session_child_open({ content });
+  return Promise.resolve({
+    ended: null,
+    request(op, args) {
+      const run = local_queue.then(async () =>
+        session_child_run(await local_engine_p, op, args)
+      );
+      local_queue = run.catch(() => {});
+      return run;
+    },
+    close: () => Promise.resolve(),
+  });
+}
+
+/** The process's engine, as local_open starts it (on the repository's data) */
+export function local_engine() {
+  local_content ??= JSON.stringify({ base: null, argv: [], gamedirs: [] });
+  local_engine_p ??= session_child_open({ content: JSON.parse(local_content) });
+  return local_engine_p;
+}
+
+// options: agent_mcp_serve's (open)
+export function mcp_connect(options = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
-  const handle = agent_mcp_serve(input, output);
+  const handle = agent_mcp_serve(input, output, options);
   const waiting = new Map();
   const unmatched = [];
   let buf = "";
@@ -42,6 +86,7 @@ export function mcp_connect() {
 
   return {
     unmatched,
+    sessions: handle.sessions,
     write(text) {
       input.write(text);
     },
@@ -57,6 +102,7 @@ export function mcp_connect() {
         );
       });
     },
+    // Ends the connection and its sessions
     close() {
       input.end();
       return handle.close();
@@ -65,8 +111,8 @@ export function mcp_connect() {
 }
 
 // A connection opened with the initialize handshake, and tool call helpers
-export async function mcp_session() {
-  const c = mcp_connect();
+export async function mcp_client(options = {}) {
+  const c = mcp_connect(options);
   const init = await c.request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
@@ -95,5 +141,30 @@ export async function mcp_session() {
     return r.content[0].text;
   }
 
-  return { ...c, init: init.result, raw, call };
+  // Opens a session and resolves with its id
+  async function open(args = {}) {
+    const text = await call("open", args);
+    const m = /^session (s[0-9]+): /.exec(text);
+    if (m === null) throw new Error("open: " + text);
+    return m[1];
+  }
+
+  return { ...c, init: init.result, raw, call, open };
+}
+
+/**
+ * A client with one session open (options.content: open's arguments), whose
+ * raw and call name it unless the arguments name a session
+ */
+export async function mcp_session(options = {}) {
+  const { content = {}, ...serve } = options;
+  const c = await mcp_client(serve);
+  const session = await c.open(content);
+  const named = (name, args) => name === "open" ? args : { session, ...args };
+  return {
+    ...c,
+    session,
+    raw: (name, args = {}) => c.raw(name, named(name, args)),
+    call: (name, args = {}) => c.call(name, named(name, args)),
+  };
 }

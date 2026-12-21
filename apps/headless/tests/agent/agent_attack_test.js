@@ -4,7 +4,10 @@
 // the same game: the first goto toward the health pack is stopped by a grunt.
 
 import { assert } from "../../../../tests/support/assert.ts";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
+import {
+  local_open,
+  mcp_session,
+} from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentEntities,
   ATTACK_DEFAULT_TICS,
@@ -14,13 +17,14 @@ import { cl } from "../../../../src/client/session.ts";
 import { STAT_SHELLS } from "../../../../src/games/quake/constants.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-// One host per process, kept across tests (see agent_mcp_test.js)
+// One host per process, kept across tests (local_open, in
+// tests/support/agent_mcp_client.ts)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
 let session = null;
 async function raw(name, args) {
   if (session === null) {
-    session = await mcp_session();
+    session = await mcp_session({ open: local_open });
   }
   return await session.raw(name, args);
 }

@@ -4,7 +4,10 @@
 // tool, which says it has no pixels headless.
 
 import { assert } from "../../../../tests/support/assert.ts";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
+import {
+  local_open,
+  mcp_session,
+} from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentAttach,
   agentScreenRGBA,
@@ -20,7 +23,8 @@ import { rRefdef } from "../../../../src/render/frontend/refdef.ts";
 import { d2dPassSkipped } from "../../../../src/ui/draw2d.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-// One host per process, kept across tests (see agent_mcp_test.js)
+// One host per process, kept across tests (local_open, in
+// tests/support/agent_mcp_client.ts)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
 // A 2D canvas that records what is drawn into it
@@ -140,7 +144,7 @@ Deno.test({
     "agent screen: the MCP screenshot tool refuses headless and points to screen_rgba",
   ...ENGINE_TEST,
   fn: async () => {
-    const session = await mcp_session();
+    const session = await mcp_session({ open: local_open });
     await session.raw("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
     const r = await session.raw("screenshot", { width: 320 });
     assert(r.isError === true, "screenshot succeeded headless");
@@ -183,7 +187,7 @@ Deno.test({
   name: "agent screen: a step with render false draws nothing",
   ...ENGINE_TEST,
   fn: async () => {
-    await (await mcp_session()).raw("start", {
+    await (await mcp_session({ open: local_open })).raw("start", {
       map: GD_MAPS.level,
       skill: 1,
       seed: 1,
@@ -214,7 +218,7 @@ Deno.test({
   name: "agent screen: view buffers draw, then read at the size asked",
   ...ENGINE_TEST,
   fn: async () => {
-    await (await mcp_session()).raw("start", {
+    await (await mcp_session({ open: local_open })).raw("start", {
       map: GD_MAPS.level,
       skill: 1,
       seed: 1,

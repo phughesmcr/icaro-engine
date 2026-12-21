@@ -24,8 +24,10 @@
 // stdout; everything the engine prints goes to stderr.
 //
 // The arguments are the MCP tools' (agent_mcp.ts checks them against its
-// schemas). agent_mcp.ts also runs these ops in its own process, through
-// session_child_open and session_child_run, until it runs a child per session.
+// schemas and starts a child per session, through sessions.ts play_open, with
+// PLAY_BACKENDS's flags). session_child_open and session_child_run also run
+// the ops in a test's own process (tests/support/agent_mcp_client.ts
+// local_open).
 //
 // Determinism: start with a seed seeds the server's gameplay randomness
 // (sysSetRandomSeed, and the server Worker's own generator) and replaces the

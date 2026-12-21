@@ -186,8 +186,8 @@ export function agentMode(): AgentMode {
 }
 
 // Tics stepped in lockstep since the first attach (map loads included). A
-// virtual clock built on it (apps/headless/agent_mcp.ts) advances exactly with the
-// game.
+// virtual clock built on it (apps/headless/mcp/session_child.ts) advances exactly
+// with the game.
 export function agentTics(): number {
   return agentStore.tics;
 }

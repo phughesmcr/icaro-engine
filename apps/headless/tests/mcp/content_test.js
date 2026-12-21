@@ -1,33 +1,28 @@
-// apps/headless/mcp/content.ts: parsing agent_mcp.ts's content arguments, the
-// names they refuse, the headless_init options they give, and, through
-// agent_mcp.ts, the tool texts that follow them and a host started on
-// LibreQuake. The commercial layouts are checked as paths only
-// (headless_search_paths touches no file).
+// apps/headless/mcp/content.ts: parsing the content arguments (agent_mcp.ts's
+// open, the session child's open), the names they refuse, the headless_init
+// options they give, and, through agent_mcp.ts, the open result that names
+// them and a session child started on LibreQuake (so --allow-run=deno). The
+// commercial layouts are checked as paths only (headless_search_paths touches
+// no file).
 
-import {
-  assert,
-  assertRejects,
-  assertThrows,
-} from "../../../../tests/support/assert.ts";
+import { assert, assertRejects } from "../../../../tests/support/assert.ts";
 import {
   AGENT_MCP_BASES,
   agent_mcp_headless_options,
   agent_mcp_parse_args,
 } from "../../mcp/content.ts";
-import { agent_mcp_set_content } from "../../agent_mcp.ts";
 import { headlessSearchPaths } from "../../host.ts";
 import { comSetContent } from "../../../../src/console/args.ts";
 import { quakeContent } from "../../../../src/games/quake/content.ts";
 import { quakeProducts } from "../../../../src/games/quake/products.ts";
 import { URLCFG_BASE_DIRS } from "../../../../src/platform/browser/url_config.ts";
-import { comGetLooseFileBasePaths } from "../../../../src/fs/game_files.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,
   GD_MAPS,
 } from "../../../../src/platform/deno/game_data.ts";
 import {
-  mcp_connect,
+  mcp_client,
   mcp_session,
 } from "../../../../tests/support/agent_mcp_client.ts";
 
@@ -156,94 +151,106 @@ Deno.test("agent_mcp content: each base's directories are in the data folder", a
   same(mixed.gameDirs, [GD_BASE_DIR + "a", DATA + "b"], "default base");
 });
 
-// The tool texts a client sees on a new connection
-async function texts() {
-  const c = mcp_connect();
-  try {
-    const init = await c.request("initialize", {
-      protocolVersion: "2025-06-18",
-      capabilities: {},
-      clientInfo: { name: "t", version: "1" },
+// open's reply, which names the session's content and its maps; the
+// session is a stub, so no engine starts
+async function opened(args) {
+  const stub = () =>
+    Promise.resolve({
+      ended: null,
+      request: () => Promise.reject(new Error("a stub")),
+      close: () => Promise.resolve(),
     });
-    const list = await c.request("tools/list", {});
-    const start = list.result.tools.find((t) => t.name === "start");
-    return {
-      instructions: init.result.instructions,
-      map: start.inputSchema.properties.map.description,
-      cmd: list.result.tools.find((t) => t.name === "cmd").description,
-    };
+  const c = await mcp_client({ open: stub });
+  try {
+    return await c.call("open", args);
   } finally {
     await c.close();
   }
 }
 
-Deno.test("agent_mcp content: the tool texts name the content and its maps", async () => {
-  try {
-    agent_mcp_set_content(
-      await agent_mcp_parse_args(["-base", "id1", "-rogue"]),
-    );
-    const other = await texts();
-    assert(
-      other.instructions.startsWith("Plays Quake (-base id1 -rogue) ") &&
-        other.instructions.includes('start {map: "start"'),
-      "instructions: " + other.instructions.slice(0, 300),
-    );
-    assert(other.map === "Map name, e.g. start (default)", other.map);
-    for (const text of Object.values(other)) {
-      assert(!text.includes("lq_"), "a LibreQuake map: " + text);
-    }
+Deno.test("agent_mcp content: open names the content and its maps", async () => {
+  const other = await opened({ base: "id1", game: ["rogue"] });
+  assert(
+    other.startsWith(
+      "session s1: Quake (-base id1 -rogue), start map start.",
+    ) &&
+      other.includes('map: "start"'),
+    "id1: " + other,
+  );
+  assert(!other.includes("lq_"), "a LibreQuake map: " + other);
 
-    agent_mcp_set_content(
-      await agent_mcp_parse_args(["-base", "librequake"]),
-    );
-    const lq = await texts();
-    assert(
-      lq.instructions.startsWith("Plays Quake (LibreQuake) ") &&
-        lq.map.includes(GD_MAPS.level) && lq.cmd.includes(GD_MAPS.next),
-      "LibreQuake texts: " + JSON.stringify(lq).slice(0, 300),
-    );
+  const lq = await opened({ base: "librequake" });
+  assert(
+    lq.startsWith(
+      "session s1: Quake (LibreQuake), start map " + GD_MAPS.level +
+        ", then " + GD_MAPS.next + ".",
+    ),
+    "LibreQuake: " + lq,
+  );
 
-    agent_mcp_set_content(await agent_mcp_parse_args(["-base", "icaro"]));
-    const icaro = await texts();
-    assert(
-      icaro.instructions.startsWith("Plays Quake (-base icaro) ") &&
-        icaro.cmd.includes("map next"),
-      "Icaro texts: " + JSON.stringify(icaro).slice(0, 300),
-    );
-    for (const text of Object.values(icaro)) {
-      assert(!text.includes("lq_"), "a LibreQuake map: " + text);
+  const icaro = await opened({ base: "icaro" });
+  assert(
+    icaro.startsWith("session s1: Quake (-base icaro), start map ") &&
+      icaro.includes(", then next."),
+    "Icaro: " + icaro,
+  );
+  assert(!icaro.includes("lq_"), "a LibreQuake map: " + icaro);
+
+  // game and gamedir are -game and -gamedir, the mission packs their flags
+  const mixed = await opened({
+    base: "id1",
+    game: ["hipnotic", "ad"],
+    gamedir: ["mine"],
+  });
+  assert(
+    mixed.startsWith(
+      "session s1: Quake (-base id1 -hipnotic -game ad -gamedir mine)",
+    ),
+    "mixed: " + mixed,
+  );
+});
+
+Deno.test("agent_mcp content: open refuses names, in the server", async () => {
+  for (
+    const args of [
+      { game: ["../x"] },
+      { game: ["id1/sub"] },
+      { gamedir: [""] },
+      { gamedir: [".."] },
+    ]
+  ) {
+    const c = await mcp_client({
+      open: () => {
+        throw new Error("opened " + JSON.stringify(args));
+      },
+    });
+    try {
+      const r = await c.raw("open", args);
+      assert(
+        r.isError === true && r.content[0].text.startsWith("error: open: "),
+        JSON.stringify(args) + ": " + JSON.stringify(r),
+      );
+    } finally {
+      await c.close();
     }
-  } finally {
-    agent_mcp_set_content(await agent_mcp_parse_args([]));
   }
 });
 
-// The host runs once per process (and api.ts keeps a MessageChannel open),
-// so this is the file's only engine test, and it runs last
+// A session child on a base: only a host given a base searches the data
+// folder's id1/ too (headless_init), so the content reached the child
 Deno.test({
-  name: "agent_mcp content: -base librequake starts a headless game",
+  name: "agent_mcp content: open {base: librequake} starts a headless game",
   sanitizeResources: false,
   sanitizeOps: false,
   fn: async () => {
-    const content = await agent_mcp_parse_args(["-base", "librequake"]);
-    agent_mcp_set_content(content);
-    const session = await mcp_session();
+    const session = await mcp_session({ content: { base: "librequake" } });
     try {
       const text = await session.call("start", { skill: 1 });
       assert(text.startsWith(GD_MAPS.level + " "), "observation: " + text);
+      const path = await session.call("cmd", { text: "path" });
+      assert(path.includes(DATA + "id1"), "search paths: " + path);
     } finally {
       await session.close();
     }
-    // Only a host given a base searches the data folder's id1/ too
-    // (headless_init), so the arguments reached it
-    assert(
-      comGetLooseFileBasePaths().includes(DATA + "id1/"),
-      "loose dirs: " + comGetLooseFileBasePaths(),
-    );
-    assertThrows(
-      () => agent_mcp_set_content(content),
-      /already loaded/,
-      "content changed under a running engine",
-    );
   },
 });

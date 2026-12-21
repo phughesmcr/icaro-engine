@@ -2,8 +2,9 @@
 //
 // Content resolution for the MCP servers: which base, game directories and
 // data a run mounts, as headlessInit's options. apps/headless/agent_mcp.ts
-// takes it from its process arguments, tools/dev/headless_child.ts from
-// open's options. Web-only addition: no C counterpart.
+// takes it from its open tool's arguments, and its session child
+// (mcp/session_child.ts) and tools/dev/headless_child.ts from their open
+// requests. Web-only addition: no C counterpart.
 //
 // No engine state and no SDK: sys.ts loads only when a name is checked, so a
 // server can send console output elsewhere before the engine loads.
@@ -38,12 +39,10 @@ export type AgentMcpContent = {
   gamedirs: string[]; // -gamedir names: <data>/<name>
 };
 
-export const AGENT_MCP_USAGE = `arguments: [-base ${
-  AGENT_MCP_BASES.join("|")
-}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
-
 /**
- * Parses the server's command line. Throws on anything it doesn't know.
+ * Parses content written as a command line, as agent_mcp.ts writes open's
+ * arguments and session_child.ts its open request. Throws on anything it
+ * doesn't know.
  *
  * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
  *   <data>/id1/, with game directories in <data>. rerelease and librequake are

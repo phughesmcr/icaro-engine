@@ -11,13 +11,14 @@ on 16 December 2026, because nothing used it.
 - `apps/headless/agent/`: the agent API (`api.ts`), its observations, its macros and
   walk graph.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
-- `apps/headless/agent_mcp.ts`: the MCP server.
+- `apps/headless/agent_mcp.ts`: the MCP server. It runs no engine code: it
+  holds the tools and the sessions, with a queue each.
 - `apps/headless/mcp/`: the MCP server's content resolution (`content.ts`) and
   the play session child (`session_child.ts`): one game, its seeded start,
-  state hash and fair-play check, served over pipes. The MCP server still runs
-  its operations in its own process. `sessions.ts`: the developer tools'
-  sessions, each an engine in a child process driven over pipes in the
-  protocol the session child speaks.
+  state hash and fair-play check, served over pipes. `sessions.ts` starts
+  sessions, each an engine in a child process driven over pipes: the MCP
+  server's play children (`PLAY_BACKENDS`) and the developer tools'
+  (`DEV_BACKENDS`).
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 
@@ -28,6 +29,14 @@ module under Deno, and the MCP server's tools (`deno task agent-mcp`). An agent
 reads a text observation: its own state, the entities it can see, recent events,
 any open menu, and an ASCII map if it asks. It acts by holding buttons and
 turning for a number of tics.
+
+Over MCP an agent plays in sessions. `open` starts one, a headless game in a
+child process of its own, on the repository's data or on the content its
+`base`, `game` and `gamedir` name, and returns its id and start map. Every other
+tool takes that id, and `close` ends the session and its process. Each session's
+calls run one at a time, in the order they arrive; sessions run side by side,
+so two with the same seed and calls reach the same state hash. A session whose
+process dies says so on every later call. The server takes no arguments.
 
 There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In
@@ -77,7 +86,7 @@ level or connection.
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
-| MCP server over stdio | done | the headless host only, so its `screenshot` always returns an error |
+| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; the headless host only, so its `screenshot` always returns an error |
 | A fair-play profile for benchmarks | missing | `attack` aims for the agent. Planned: a `benchmark` profile, where `attack` fires only straight ahead and server-only fields are hidden; scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
@@ -87,9 +96,9 @@ level or connection.
 ## In flight and planned
 
 - Planned: one MCP server, `agent-mcp`, that takes over `dev-mcp`'s tools, with
-  sessions, `play`, `benchmark` and `dev` profiles, an `exec` tool, and Tasks
-  and Events for long actions ([agent-mcp](../design/agent-mcp.md)). It
-  replaces the planned `act` tool.
+  `play`, `benchmark` and `dev` profiles, an `exec` tool, and Tasks and Events
+  for long actions ([agent-mcp](../design/agent-mcp.md)). It replaces the
+  planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -122,8 +131,11 @@ level or connection.
 
 - The debugging globals on the page (`window.cl`, `localServer`, `scene` and the
   rest) stay in production builds. They aren't part of the dev tools.
-- Agents and bots don't join public rooms. The MCP server registers no remote
-  transports and `deno task agent-mcp` allows no network.
+- Agents and bots don't join public rooms. The headless host registers no
+  remote transports, and a session's child process has no network: its flags
+  are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
+  write), and no client string reaches its command line. The server's own
+  `--allow-run=deno` could start anything, so its flags prove nothing.
 - On someone else's server, the map tier and `truth: true` would show what a
   player can't see, so the play session child refuses them without a local
   server (`sv.active`), for every operation.

@@ -4,7 +4,10 @@
 // and in realtime, where the host's own frames run the game.
 
 import { assert } from "../../../../tests/support/assert.ts";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
+import {
+  local_open,
+  mcp_session,
+} from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentAttach,
   agentCommand,
@@ -18,13 +21,14 @@ import { cvarVariableValue } from "../../../../src/console/cvar.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../../../src/sim/frame_clock.ts";
 
-// One host per process, kept across tests (see agent_mcp_test.js)
+// One host per process, kept across tests (local_open, in
+// tests/support/agent_mcp_client.ts)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
 let session = null;
 async function call(name, args = {}) {
   if (session === null) {
-    session = await mcp_session();
+    session = await mcp_session({ open: local_open });
   }
   const r = await session.raw(name, args);
   assert(r.isError !== true, name + " failed: " + r.content[0].text);
