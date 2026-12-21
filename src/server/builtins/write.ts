@@ -156,9 +156,9 @@ function writeDest(): SizeBuf | null {
 // the targets of multicast, as Quakespasm-Spiked's multicast_t
 const MULTICAST_ALL_U = 0;
 
-const MULTICAST_PHS_U = 1;
+export const MULTICAST_PHS_U = 1;
 
-const MULTICAST_PVS_U = 2;
+export const MULTICAST_PVS_U = 2;
 
 const MULTICAST_ALL_R = 3;
 
@@ -187,8 +187,14 @@ const MULTICAST_INIT = 8;
  * @see Quakespasm-Spiked Quake/pr_ext.c SV_Multicast
  */
 export function pfMulticast(): void {
-  const org = prGlobalVector(OFS_PARM0);
-  let to = qFloatToInt(prGlobalFloat(OFS_PARM1));
+  svMulticast(
+    prGlobalVector(OFS_PARM0),
+    qFloatToInt(prGlobalFloat(OFS_PARM1)),
+  );
+}
+
+/** pfMulticast's sending, for the builtins that write a message of their own */
+export function svMulticast(org: Float32Array, to: number): void {
   const sv = svServer();
   const buf = svMulticastBuffer();
   const msg = buf.data;

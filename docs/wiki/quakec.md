@@ -148,7 +148,7 @@ empty cell means that it doesn't apply there.
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | done | done |
 | String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
 | `whichpack`, `search_*`; renaming, copying and removing files | QSS, FTE | done | done |
-| `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
+| `te_*` effects, besides rain and snow | QSS, FTE | done | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |

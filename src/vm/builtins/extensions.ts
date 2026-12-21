@@ -144,12 +144,29 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   // drawn by the scripted particles, once r_particledesc names a config
+  qcExtension("DP_TE_STANDARDEFFECTBUILTINS", [
+    418,
+    419,
+    420,
+    421,
+    422,
+    423,
+    424,
+    425,
+    426,
+    427,
+    428,
+    429,
+    430,
+    431,
+  ]),
   qcExtension("DP_TE_PARTICLERAIN", [409]),
   qcExtension("DP_TE_PARTICLESNOW", [410]),
   // FTEQW lists multicast and clientstat for EXT_CSQC, and Quakespasm-Spiked's
   // globalstat is the one EXT_CSQC_1 adds
   qcExtension("EXT_CSQC", [82, 232]),
   qcExtension("EXT_CSQC_1", [82, 232, 233]),
+  qcExtension("EXT_BITSHIFT", [218]),
   qcExtension("EX_EXTENDED_EF", [], 4),
   qcExtension(
     "FRIK_FILE",
