@@ -83,6 +83,7 @@ unless the row says otherwise.
 | 2026-12-17 | Light map uploads in a rocket fight, a changed block's whole layer against only its changed rows, a demo of the fight timed with `timedemo`, 1280x720, Chromium on a Mac, medians of 3 | WebGPU: `lq_e1m1` 354 and 65 KB a frame, 61 and 48 KB of garbage, 0.66 and 0.54 ms of script; `ad_sepulcher` 1747 and 210 KB, 188 and 171 KB of garbage, 0.53 and 0.09 ms in the upload calls, its script time within the spread between runs. WebGL2, which sent the rows of one rectangle: 214 and 66 KB, 465 and 210 KB, in 1.8 to 2.4 times the calls, with garbage and script time unchanged |
 | 2026-12-18 | Node builds (three compiles a material's node graph the first time it draws) in 14 s of a fight on `lq_e1m1`, a build made for each texture pair and entity against one for each kind of material, Chromium on a Mac, one run | WebGL2 64 builds in 47 ms and WebGPU 64 in 38 ms, 43 of them for walls and 5 for models, against 27 in 9 ms and 16 in 8 ms (a wall or a model not seen before builds nothing; what is left are sprites, one for each texture, the sky and water, and the batched world arrays). The same frame is pixel-for-pixel the same on both backends |
 | 2026-12-18 | The node builds in 14 s of a fight on `lq_e1m1` (as above, `impulse 9`, forward and attack, turning), a build made for each sprite texture against one for all sprites, Chromium on a Mac, 2 runs a backend | WebGL2 12 builds in 6.0 ms and WebGPU 13 in 6.4 and 7.3 ms (12 of them sprites), against 0 and 1 in 1.7 and 1.9 ms (the one is the particles; the sprites are built in the warm-up). The 14 frames, of which 9 had a sprite, are byte-identical to `dev` except two frames with a few hundred pixels, 1 to 15 levels off, which two runs of `dev` differ by too |
+| 2026-12-21 | Draw calls a view by kind (each `renderer.info` draw sorted by what it drew) and the CPU time of a screen update (`scrUpdateScreen`, the mean of 20 blocks of 10), with and without entities (`r_drawentities 0`). 10 views on `lq_e1m1` (the start, after rockets, and behind 8 monsters) and 8 on `ad_sepulcher`, the same on both backends, 1280x720, Playwright Chromium on an M4 Pro, one run each, before sky surfaces were batched | `lq_e1m1`: a median of 50 draws (16 to 130): world batches 27 (8 to 42), brush entities 8 (up to 38, and up to 16 more for their liquids), alias models 5 (1 to 14, the view weapon one of them), the sky up to 24, the world's liquids up to 12 on WebGPU and 1 on WebGL2, the 2D layer and gamma 7, sprites up to 2, id's particles 1, a corona 1 each. CPU 0.34 ms on both (0.16 to 0.96), 0.30 and 0.25 without entities; at most 0.65 ms for the brush entities, 0.12 for the alias models. `ad_sepulcher`: a median of 205 draws (95 to 692): alias models 48 (9 to 192), brush entities 35 (7 to 188), world batches 38 (18 to 54), scripted particles 18 to 46, the sky up to 24, the world's liquids up to 223 on WebGPU and 1 on WebGL2. CPU 1.86 ms on WebGPU and 1.47 on WebGL2, 1.09 and 0.85 without entities; at the start's view (191 alias and 188 brush draws, two interleaved runs) entities took 1.35 and 1.43 ms, the alias models alone about 0.8 and the brush entities 0.6 and 0.7. Hiding a kind removes all its work, so batching or instancing it would save less |
 
 ### How entities are stored
 
@@ -118,7 +119,7 @@ Known ways to save, which nobody has scheduled:
 - share code between the page and the Worker: each downloads its own bundle of
   the engine, and the Worker's is 170 KB gzip.
 
-Planned: a deeper pass on Three.js; see [renderer](renderer.md).
+The renderer's open draw calls and CPU work are on [renderer](renderer.md#in-flight-and-planned).
 
 ## Open issues
 
@@ -134,7 +135,9 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
     garbage);
   - underwater surfaces are drawn even when they are out of view.
 - Water is drawn with one batch a texture, and lit water one a lightmap block
-  too. The world's walls need fewer.
+  too. The world's walls need fewer. On WebGPU each run of surfaces in a batch
+  is a draw of its own (223 at `ad_sepulcher`'s start; WebGL2 makes one
+  multi-draw).
 - Shader warm-up at a map load draws every world batch from the last map's view,
   so how many batches reach the graphics card varies with the maps visited.
 - `demo3`'s map once failed to load in a `timedemo`, and the cause is unknown.
