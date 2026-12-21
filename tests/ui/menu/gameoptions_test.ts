@@ -35,6 +35,16 @@ const press = (key: number, times = 1) => {
   for (let i = 0; i < times; i++) dispatch.mKeydown(key);
 };
 
+Deno.test("Game Options begins with the game's type, set only then", () => {
+  coop.value = 0;
+  cmd.cmdExecuteString("menu_gameoptions");
+  assertEqual(row("game_type")!.value, "Cooperative", "rooms.type");
+  assertEqual(coop.value, 0, "opening the menu changes no rule");
+  press(keyCodes.K_ENTER);
+  assertEqual(coop.value, 1, "beginning does");
+  coop.value = 0;
+});
+
 Deno.test("Game Options takes its first choices and rows from icaro.json", () => {
   teamplay.value = 2;
   cmd.cmdExecuteString("menu_gameoptions");

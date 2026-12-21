@@ -9,6 +9,7 @@ import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { comGameSettings } from "../../fs/game_settings.ts";
+import type { GameRoomType } from "../../platform/game_settings.ts";
 import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
@@ -89,6 +90,19 @@ let mMaxPlayersLimit = MAX_SERVER_CLIENTS;
 // what the player set here, which the game's first choices don't undo
 let mMaxPlayersChosen = false;
 let mGameTypeChosen = false;
+// the game's first Game Type, null without one
+let mFirstGameType: GameRoomType | null = null;
+
+/**
+ * Whether the room is co-op: the game's first choice until the player makes
+ * one. The cvar is set only by that or by beginning, as opening the menu over
+ * a running game must not change its rules.
+ */
+function mRoomCoop(): boolean {
+  return mGameTypeChosen || mFirstGameType === null ?
+    coop.value !== 0 :
+    mFirstGameType === "coop";
+}
 
 /** The rows on screen: Listed, the last, only with a list to be on */
 function mNumGameOptions(): number {
@@ -116,9 +130,7 @@ function mApplyGameSettings(): void {
     maxplayers = players.default;
   }
   maxplayers = Math.min(maxplayers, mMaxPlayersLimit);
-  if (mGameTypeChosen === false && rooms.type !== null) {
-    cvarSetValue("coop", rooms.type === "coop" ? 1 : 0);
-  }
+  mFirstGameType = rooms.type;
 }
 /** Web addition: shown where Listed would be */
 const INVITE_NOTE = "Friends join by your link or room code.";
@@ -177,7 +189,7 @@ export function mMenuGameOptionsF(): void {
 // What the rows show, for mGameOptionsDraw and mGameOptionsRows
 
 function mGameTypeName() {
-  return coop.value !== 0 ? "Cooperative" : "Deathmatch";
+  return mRoomCoop() ? "Cooperative" : "Deathmatch";
 }
 
 function mTeamplayName() {
@@ -323,8 +335,8 @@ function mNetStartChange(dir: number) {
       break;
 
     case 2: // Game type (coop/deathmatch)
+      cvarSetValue("coop", mRoomCoop() ? 0 : 1);
       mGameTypeChosen = true;
-      cvarSetValue("coop", coop.value !== 0 ? 0 : 1);
       break;
 
     case 3: { // Teamplay
@@ -411,7 +423,7 @@ function mCanHostInBrowser() {
 // The room options the lobby lists, from the menu's cvars
 function mGameOptionValues() {
   return {
-    coop: coop.value !== 0 ? 1 : 0,
+    coop: mRoomCoop() ? 1 : 0,
     teamplay: Math.trunc(teamplay.value),
     skill: Math.trunc(skill.value),
     fraglimit: Math.trunc(cvarVariableValue("fraglimit")),
@@ -536,6 +548,7 @@ function mGameOptionsKey(key: number) {
       qcServices.sLocalSound("misc/menu2.wav");
       if (gameoptionsCursor === 0) {
         const mapName = mStartLevel().name;
+        cvarSetValue("coop", mRoomCoop() ? 1 : 0);
         // a row the player can't see sets no rule
         for (const name of mHiddenCvars) cvarSetValue(name, 0);
 
