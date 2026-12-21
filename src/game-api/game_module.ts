@@ -12,7 +12,6 @@
 // temp entities), so the dedicated server, which imports the GameModule, loads
 // no client module.
 
-import type { SvcHandler } from "../client/net/parse/reader.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import type { Edict } from "../vm/edict_mem.ts";
 import type { PhysicsSounds } from "../sim/server_cvars.ts";
@@ -514,6 +513,9 @@ export interface ClientAssets {
   /** The picture drawTransPicTranslate recolours */
   readonly translatedPic: string | null;
 }
+
+/** An svc handler of the client's parser; it takes the command byte */
+export type SvcHandler = (cmd: number) => void;
 
 /**
  * The game's client half, which the browser and headless entry points pass

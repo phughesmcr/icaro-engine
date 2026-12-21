@@ -94,7 +94,7 @@ byte    11            svc_serverinfo
 long    1015          PROTOCOL_ICARO
 byte    0             hello marker (legacy 1015 sent maxclients >= 1 here)
 short   revision      `ICARO_REVISION`, the same number as the transport handshake carries
-string  game          game profile id: "quake"; later "hexen2"
+string  game          game profile id: "quake"
 long    csprogs_hash  the server's csprogs.dat, Com_BlockChecksum (MD4 folded to 32 bits), 0 for none
 long    csprogs_size  its size in bytes, 0 for none
 byte    maxclients    from here on, the body as in 1015 today
