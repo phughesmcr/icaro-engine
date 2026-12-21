@@ -224,6 +224,7 @@ import {
 import { csqcSkelRows } from "./skeleton.ts";
 import { clFrame } from "../frame.ts";
 import { cl, cls } from "../session.ts";
+import { infoGetKey } from "../../console/info_string.ts";
 import { clIcaro } from "../net/parse/state.ts";
 import { clStuffTextIsLocal } from "../net/parse/stufftext.ts";
 import { csdlFrame, csdlReset, csdlStart } from "../net/csprogs_download.ts";
@@ -778,8 +779,12 @@ function pfClIsserver(): void {
 }
 
 /**
- * The value of a serverkey, or null for one the client doesn't know. Icaro
- * has no serverinfo string: constate and what the client state holds.
+ * The value of a serverkey, or null for one the client doesn't know:
+ * constate, a few keys from what the client state holds, and the rest from
+ * the serverinfo the server sent (cl.serverinfo). Deviation: Quakespasm-Spiked
+ * reads deathmatch, coop, maxclients and the *csprogs keys from its
+ * serverinfo too; Icaro's server sends the csprogs hash in its serverinfo
+ * message instead, and maxclients isn't a serverinfo key on either.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_serverkey_internal
  */
 function csqcServerKey(key: string): string | null {
@@ -801,8 +806,10 @@ function csqcServerKey(key: string): string | null {
         "0x" + clIcaro.csprogsHash.toString(16);
     case "*csprogssize":
       return clIcaro.csprogsSize === 0 ? "" : String(clIcaro.csprogsSize);
-    default:
-      return null;
+    default: {
+      const value = infoGetKey(cl.serverinfo, key);
+      return value !== "" ? value : null;
+    }
   }
 }
 

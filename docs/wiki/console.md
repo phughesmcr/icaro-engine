@@ -75,6 +75,7 @@ A link's settings last for that page load and are never saved.
 | `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
 | `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
 | Keypad key names (`KP_*`) | QS, IW | done | QS's 16 names and IW's `KP_NUMLOCK` (written back as `NUMLOCK`); NumLock changes nothing. In the menus, the console and chat the keypad is the arrows, Enter, Ins, Del and `+ - * / 5`, as before; a menu binding a key gets the `KP_*` key. In game an unbound keypad key still sends its old key, so `default.cfg`'s arrow binds still move the player |
+| `serverinfo` | QSS | done | sets a key of the local server's serverinfo (not one starting with `*`), which QuakeC reads with `infokey(world, key)` and the clients are sent; a serverinfo cvar's name, such as `deathmatch`, sets the cvar. Without a key and value it prints the keys: the connected server's, else the local server's. Not saved, as in QSS. LibreQuake's `default.cfg` sets `dq` with it |
 | `if` | FTE | not planned | needs FTE's expression parser. LibreQuake uses it once, to ask whether the engine is FTE |
 
 ### Commands Icaro doesn't have
@@ -94,7 +95,7 @@ register.
 | `saveconfig`, `unset`, `defer`, `cvar_resettodefaults_*` | DP, FTE | missing | |
 | Alias arguments and `$` macros (`$1`, `$cvar`), `vstr` | DP, FTE | missing | neither QS, IW nor QSS has them; only content made for DP or FTE uses them |
 | `setfl` | QSS | missing | |
-| `serverinfo`, `setinfo`, `fullinfo`, `localinfo`, `cprint` | QW, FTE | missing | no content is known to need them. `cprint` is a client QuakeC builtin |
+| `setinfo`, `fullinfo`, `localinfo`, `cprint` | QW, FTE | missing | no content is known to need them. `cprint` is a client QuakeC builtin |
 | `cd` | id | not planned | no CD drive; `music` and its commands play the soundtrack |
 | `vid_describe*`, `vid_nummodes`, `vid_forcemode` | id | not planned | a browser has no video modes |
 | `vid_test`, `vid_unlock`, `vid_describecurrentmode` | QS, IW | not planned | a browser has no video modes |

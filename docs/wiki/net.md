@@ -73,6 +73,12 @@ byte    maxclients    from here on NetQuake's body: gametype, levelname,
                       and the model and sound lists
 ```
 
+After the sound list the server stuffs Quakespasm-Spiked's
+`//fullserverinfo "\key\value..."` line, the whole serverinfo, and later a
+`//svi "key" "value"` line for each change; any other client's console reads them
+as comments. The client keeps them as `cl.serverinfo` for `serverinfo` and CSQC's
+`serverkey`, and never runs them, whoever sent them.
+
 The revision is the whole contract: the hello lists no features and the client
 doesn't reply. One hello goes to each client's own buffer, but the signon buffers
 after it are built once a map and shared, so what they carry can't depend on the

@@ -25,6 +25,7 @@ import type {
 import type { GameModule } from "../game-api/game_module.ts";
 import { svFatPVS } from "./pvs.ts";
 import { registerServerCvars } from "../sim/server_cvars.ts";
+import { svServerinfoInit } from "./serverinfo.ts";
 
 /**
  * The game module the server runs, or null: svInit's argument. Tests that
@@ -110,6 +111,7 @@ export function svInit(game: GameModule | null) {
   pmoveInit();
   cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)
   prSetDeathmatch(deathmatch);
+  svServerinfoInit(); // Quakespasm-Spiked: its cvars are registered by now
 }
 
 /**

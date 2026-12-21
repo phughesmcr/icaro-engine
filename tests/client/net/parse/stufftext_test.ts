@@ -16,7 +16,12 @@ import {
 } from "../../../../apps/headless/host.ts";
 import { frames, framesUntil } from "../../../support/worker_frames.ts";
 import { contentGame } from "../../../../src/games/client_registry.ts";
-import { cmdAddCommand } from "../../../../src/console/cmd.ts";
+import {
+  cmdAddCommand,
+  cmdExecuteString,
+} from "../../../../src/console/cmd.ts";
+import { cvarSet, cvarVariableString } from "../../../../src/console/cvar.ts";
+import { infoGetKey } from "../../../../src/console/info_string.ts";
 import { cl, cls } from "../../../../src/client/session.ts";
 import { clParseStuffText } from "../../../../src/client/net/parse/stufftext.ts";
 import { STAT_ITEMS, STAT_PING } from "../../../../src/sim/limits.ts";
@@ -162,6 +167,73 @@ Deno.test('custom stats: "//st" lines never reach the command buffer', async () 
   await frames(2);
   assertEqual(cl.stats[48], 3, "remote stat");
   assertEqual(probed, 2, "remote stat ran nothing");
+});
+
+// Quakespasm-Spiked's serverinfo: "//fullserverinfo" in the serverinfo
+// message, "//svi" for each change (server/serverinfo.ts), and `serverinfo`
+// typed here going to the server in its Worker (hostServerinfoF)
+Deno.test("serverinfo: the server's keys reach the client as data", async () => {
+  assert(
+    cl.serverinfo.includes("\\hostname\\"),
+    "fullserverinfo: " + cl.serverinfo,
+  );
+  assertEqual(infoGetKey(cl.serverinfo, "skill"), "1", "a cvar's key");
+
+  cmdExecuteString("serverinfo dq 1");
+  await framesUntil(
+    () => infoGetKey(cl.serverinfo, "dq") === "1",
+    500,
+    "no //svi",
+  );
+  const oldTeamplay = cvarVariableString("teamplay");
+  try {
+    // a serverinfo cvar's name sets the cvar, which tells the clients
+    cmdExecuteString("serverinfo teamplay 2");
+    assertEqual(cvarVariableString("teamplay"), "2", "the page's cvar");
+    await framesUntil(
+      () => infoGetKey(cl.serverinfo, "teamplay") === "2",
+      500,
+      "no cvar //svi",
+    );
+  } finally {
+    cvarSet("teamplay", oldTeamplay);
+  }
+  // refused, and a private key the clients aren't sent
+  cmdExecuteString("serverinfo *version 2");
+  cmdExecuteString("serverinfo _secret 1");
+  cmdExecuteString("serverinfo dq 2");
+  await framesUntil(
+    () => infoGetKey(cl.serverinfo, "dq") === "2",
+    500,
+    "no dq 2",
+  );
+  assertEqual(infoGetKey(cl.serverinfo, "*version"), "", "a * key is refused");
+  assertEqual(infoGetKey(cl.serverinfo, "_secret"), "", "a _ key isn't sent");
+  const onServerInfo = await onServer(async (load) => {
+    const { svs } = await load("src/server/state.ts");
+    return svs.serverinfo;
+  });
+  assert(
+    onServerInfo.includes("\\_secret\\1"),
+    "the server keeps it: " + onServerInfo,
+  );
+
+  // a remote server's lines are data, and run nothing
+  probed = 0;
+  const netcon = cls.netcon;
+  cls.netcon = null;
+  try {
+    clParseStuffText('//svi "lq" "x"; stats_probe\n');
+  } finally {
+    cls.netcon = netcon;
+  }
+  await frames(2);
+  assertEqual(infoGetKey(cl.serverinfo, "lq"), "x", "remote //svi");
+  assertEqual(probed, 0, "remote //svi ran nothing");
+  clParseStuffText('//svi "lq"\n');
+  assertEqual(infoGetKey(cl.serverinfo, "lq"), "", "no value removes the key");
+  clParseStuffText('//fullserverinfo "\\a\\b"\n');
+  assertEqual(cl.serverinfo, "\\a\\b", "fullserverinfo replaces the copy");
 });
 
 // Last: hostError ends the game

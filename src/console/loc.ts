@@ -401,6 +401,7 @@ export function locInit(): void {
       autocvar: false,
       source: "code",
       sourceBeforeServer: "code",
+      callback: null,
     };
     cvarRegisterVariable(locState.languageVar);
   }
