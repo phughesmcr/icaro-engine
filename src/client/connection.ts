@@ -49,11 +49,11 @@ import { cbufInsertText } from "../console/cmd.ts";
 import {
   clc_disconnect,
   clc_stringcmd,
-  type PacketEntities,
   PROTOCOL_ICARO,
   PS_NOLERP,
   SV_RATE_DEFAULT,
 } from "../net/protocol/protocol_defs.ts";
+import type { PacketEntities } from "../net/protocol/packet_entities.ts";
 import {
   clClearSignons,
   clGetMessage,

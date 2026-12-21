@@ -26,7 +26,6 @@ import {
 } from "../../../src/sim/pmove/pmove_state.ts";
 import {
   momentToWire,
-  PacketEntities,
   PF_FLY,
   PF_NOCLIP,
   PF_NOPREDICT,
@@ -38,6 +37,7 @@ import {
   PUSHSTOP_STILL,
   PUSHSTOP_UNCAPPED,
 } from "../../../src/games/shared/protocol.ts";
+import { PacketEntities } from "../../../src/net/protocol/packet_entities.ts";
 
 import {
   cl_nopred,

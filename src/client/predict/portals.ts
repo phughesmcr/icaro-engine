@@ -37,7 +37,7 @@ import {
   portalTransformSet,
 } from "../../sim/portal_pair.ts";
 import type { PortalTransform } from "../../sim/portal_pair.ts";
-import type { PacketEntities } from "../../net/protocol/protocol_defs.ts";
+import type { PacketEntities } from "../../net/protocol/packet_entities.ts";
 import { cl } from "../session.ts";
 
 /** How far behind the surface a portal's box reaches (portal.qc's) */

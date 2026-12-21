@@ -39,7 +39,6 @@ import { key_game } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import { ROLL, STAT_HEALTH } from "../../sim/limits.ts";
 import {
-  PacketEntities,
   PF_DEAD,
   PF_FLY,
   PF_NOCLIP,
@@ -49,6 +48,7 @@ import {
   PS_BSP,
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
+import { PacketEntities } from "../../net/protocol/packet_entities.ts";
 import {
   applyTurns,
   quatThen,

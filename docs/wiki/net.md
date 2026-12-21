@@ -29,6 +29,8 @@ so that old recordings still play.
   through `netState.forwardToLocalServer` (`wire/host.ts` sets it), so `src/net`
   imports neither the page nor `src/host/`.
 - `src/net/protocol/protocol_defs.ts`: every message number and flag.
+- `src/net/protocol/packet_entities.ts`: `PacketEntities`, a snapshot of the
+  entities one frame sends.
 - `src/client/net/parse/`: reading the server's messages. `message.ts` is the
   loop and Icaro's own reader, `svc.ts` the handlers, `fte_dp.ts` FTE's and
   DarkPlaces' messages, `stufftext.ts` the commands a server sends and whether
