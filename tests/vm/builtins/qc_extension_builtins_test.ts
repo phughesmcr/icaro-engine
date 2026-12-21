@@ -1185,6 +1185,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
+  "DP_QC_STRINGBUFFERS " +
   "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
   "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
@@ -1705,6 +1706,42 @@ Deno.test("checkextension on the server does not offer the client-only names", (
     );
   } finally {
     restoreExt();
+    restore();
+  }
+});
+
+Deno.test("the server has string buffers, hash tables and JSON at the reference numbers", () => {
+  const restore = setup();
+
+  try {
+    const row = new Map(prExtbuiltins.map(([n, f, num]) => [n, [f, num]]));
+    const slot = (name) => {
+      const [func, number] = row.get(name);
+      return number !== 0 ? number : qcvm.prBuiltins.indexOf(func);
+    };
+    call(460);
+    const buf = retF();
+    call(468, buf, "b", 0);
+    call(468, buf, "a", 0);
+    call(465, buf, " ");
+    assertEqual(retS(), "b a", "bufstr_add, buf_implode");
+    call(461, buf);
+
+    call(287, 16);
+    const table = retF();
+    call(289, table, "k", [1, 2, 3]);
+    call(290, table, "k");
+    assertEqual(qcvm.prGlobalsFloat[OFS_RETURN + 1], 2, "hash_get");
+    call(288, table);
+
+    call(slot("json_parse"), '{"n": 3}');
+    const handle = qcvm.prGlobalsInt[OFS_RETURN];
+    call(slot("json_find_object_child"), { int: handle }, "n");
+    const child = qcvm.prGlobalsInt[OFS_RETURN];
+    call(slot("json_get_integer"), { int: child });
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 3, "json_get_integer");
+    call(slot("json_free"), { int: handle });
+  } finally {
     restore();
   }
 });
