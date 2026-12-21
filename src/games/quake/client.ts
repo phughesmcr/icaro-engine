@@ -40,7 +40,8 @@ import {
 } from "../../ui/screen/screen.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/temp_entities.ts";
-import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
+import { ICARO_GAME_QUAKE, svc_clientdata } from "../shared/protocol.ts";
+import { clParseSvcClientdataIcaro } from "../../client/net/parse/svc.ts";
 import { quakeClientAssets } from "./assets.ts";
 import { quakeWeaponImpulseUsable } from "./weapon_impulse.ts";
 import { quakeAutoFire } from "./auto_fire_rules.ts";
@@ -154,5 +155,9 @@ export function createQuakeClient(
 export const quakeClientGame: ClientGame = {
   createClient: createQuakeClient,
   assets: quakeClientAssets,
-  protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
+  protocol: {
+    id: ICARO_GAME_QUAKE,
+    tempEntities: quakeTempEntities,
+    svcs: [[svc_clientdata, clParseSvcClientdataIcaro]],
+  },
 };
