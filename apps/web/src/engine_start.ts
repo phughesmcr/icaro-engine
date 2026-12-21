@@ -31,8 +31,10 @@ import {
 import { cl_name } from "../../../src/client/connection.ts";
 import { playerNameRandom } from "../../../src/console/player_args.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
-import type { ClientPic } from "../../../src/game-api/game_module.ts";
-import { contentGame } from "../../../src/games/client_registry.ts";
+import type {
+  ClientPic,
+  GameChoice,
+} from "../../../src/game-api/game_module.ts";
 import { hostGuardCreate } from "./host_guard.ts";
 import { cvarSetTransient } from "../../../src/console/cvar.ts";
 import { conPrintf } from "../../../src/console/console.ts";
@@ -180,6 +182,8 @@ declare global {
 
 /** What engineStart needs from main.ts. */
 interface EngineStartArgs {
+  /** the game to run and its content */
+  choice: GameChoice;
   /** urlCfgParse's result */
   urlCfg: URLCfgConfig;
   /** the page's URLSearchParams */
@@ -379,13 +383,21 @@ export function engineParseURL(params: URLSearchParams): URLCfgConfig {
  * page; this loads the paks, starts the host and the frame loop.
  */
 export async function engineStart(
-  { urlCfg, urlParams, base, basedir, id1dir, argv }: EngineStartArgs,
+  {
+    choice,
+    urlCfg,
+    urlParams,
+    base,
+    basedir,
+    id1dir,
+    argv,
+  }: EngineStartArgs,
 ): Promise<void> {
   // Time since navigation (module download and parse) is this mark's start
   perfMark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
-  comSetContent(contentGame.content);
+  comSetContent(choice.content);
   comInitArgv(parms.argv);
 
   // a lost WebGPU device reloaded the page: what it carries on with
@@ -485,7 +497,7 @@ export async function engineStart(
   // what the launcher fetched and this launch didn't use (another base)
   pakDropPrefetched();
   perfMeasure("paks", "paks-start");
-  const chosen = contentGame.choose();
+  const chosen = choice.choose();
   const game = pageGame(chosen);
 
   // Where a loose file in no pak is asked for: the game directories, then
