@@ -3,6 +3,7 @@
 
 import { conPrintf } from "../../console/print.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
+import { comFirstMap } from "../../fs/game_settings.ts";
 import { localServer } from "../local_server.ts";
 import { clientHostState, MAX_DEMOS } from "../client_port.ts";
 import { hostDedicated } from "./local_view.ts";
@@ -11,7 +12,8 @@ import { hostDedicated } from "./local_view.ts";
 export function hostStartdemosF() {
   if (hostDedicated()) {
     if (!localServer().active) {
-      cbufAddText("map start\n");
+      // Deviation: C runs "map start"; a game's icaro.json may name another
+      cbufAddText("map " + comFirstMap() + "\n");
     }
     return;
   }

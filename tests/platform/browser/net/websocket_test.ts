@@ -1338,6 +1338,56 @@ Deno.test("WS: URL helpers", () => {
   }
 });
 
+Deno.test("NET: a page's own lobby is its default, and isn't asked about", () => {
+  const savedLocation = globalThis.location;
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  // as the build writes it: without the /lobby the socket adds
+  let lobby: string | null = "wss://swarm.example/mp";
+  try {
+    const host = "game.example";
+    globalThis.location = {
+      hostname: host,
+      host,
+      protocol: "https:",
+      search: "",
+    } as Location;
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          selector === 'meta[name="icaro-lobby"]' && lobby !== null ?
+            { getAttribute: () => lobby } :
+            null,
+      },
+    });
+
+    assertEqual(client.wsDefaultServer(), "wss://swarm.example/mp");
+    assertEqual(netLobbyServer(), "wss://swarm.example/mp");
+    assertEqual(
+      client.wsLobbyURL(netLobbyServer()!),
+      "wss://swarm.example/mp/lobby",
+    );
+    assertEqual(netUnconfirmedLobby(), null, "the site chose it");
+    // a link naming another is still asked about, this site's own /mp too
+    globalThis.location.search = "?server=wss://game.example/mp";
+    assertEqual(netUnconfirmedLobby(), "wss://game.example/mp");
+    assertEqual(netLobbyServer(), null, "not before a yes");
+    globalThis.location.search = "";
+    // never ws:, which the build refuses
+    lobby = "ws://swarm.example/mp";
+    assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
+    lobby = null;
+    assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
+  } finally {
+    globalThis.location = savedLocation;
+    if (savedDocument !== undefined) {
+      Object.defineProperty(globalThis, "document", savedDocument);
+    } else {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  }
+});
+
 Deno.test("NET: page locality and default lobbies", () => {
   const savedLocation = globalThis.location;
   try {

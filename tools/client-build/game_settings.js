@@ -1,10 +1,23 @@
 // A game's settings, icaro.json (docs/design/shipping-a-game.md): checked
 // whole, and the page's half applied to the files of a built client, which
-// join.js writes. The engine's settings are checked so that a typing mistake
-// shows, but nothing reads them yet (CLIENT_SETTINGS_UNUSED). Every value is
+// join.js writes. The page also carries name and lobby for the engine
+// (src/platform/page_settings.ts), and the file goes into the game's last pak
+// for the rest (src/platform/game_settings.ts). Some settings are checked so that a typing
+// mistake shows, but nothing reads them yet (CLIENT_SETTINGS_UNUSED). Every value is
 // untrusted: only the functions here put one into a page. All are pure.
 
 import { Client_ReplaceOnce } from "./bundle.js";
+import {
+  GAME_SETTINGS_MAX_PLAYERS,
+  GAME_SETTINGS_ROOM_ROWS,
+  GAME_SETTINGS_ROOM_TYPES,
+  gameSettingsIsMapName,
+} from "../../src/platform/game_settings.ts";
+import {
+  PAGE_LOBBY_META,
+  PAGE_NAME_META,
+} from "../../src/platform/page_settings.ts";
+import { sysParseLobbyURL } from "../../src/platform/sys.ts";
 
 /** The settings file's name, in the game's folder. */
 export const CLIENT_SETTINGS_FILE = "icaro.json";
@@ -12,10 +25,6 @@ export const CLIENT_SETTINGS_FILE = "icaro.json";
 /** Settings that are checked but that nothing reads yet. */
 export const CLIENT_SETTINGS_UNUSED = Object.freeze([
   "source",
-  "firstMap",
-  "players",
-  "rooms",
-  "lobby",
   "touch",
 ]);
 
@@ -32,10 +41,7 @@ export const CLIENT_ICARO_ICONS = Object.freeze([
 ]);
 
 const ICON_SIZE = 512;
-const MAX_PLAYERS = 16;
 const MAX_TOUCH_BUTTONS = 8;
-const ROOM_TYPES = ["coop", "deathmatch"];
-const ROOM_ROWS = ["teamplay", "fraglimit", "timelimit"];
 
 const isObject = (v) =>
   v !== null && typeof v === "object" && Array.isArray(v) === false;
@@ -78,6 +84,19 @@ function pageAddress(v) {
     url.pathname += "/";
   }
   return url.href;
+}
+
+// The lobby's socket address. The engine names a lobby without the final
+// /lobby, as ?server= does, and adds it to connect (websocket.ts wsLobbyURL),
+// so an address without it couldn't be reached.
+function lobby(v) {
+  const href = sysParseLobbyURL(address(v, ["wss:"]).href);
+  if (href === null || href.endsWith("/lobby") === false) {
+    throw new Error(
+      "must be a lobby's address ending in /lobby, with no user name, ? or #",
+    );
+  }
+  return href;
 }
 
 function contact(v) {
@@ -151,15 +170,18 @@ const CHECKS = {
   icon: fileName,
   shareImage: fileName,
   firstMap: (v) => {
-    if (/^[A-Za-z0-9_-]+$/.test(text(v)) === false) {
-      throw new Error("must be a map's name, without maps/ or .bsp");
+    if (gameSettingsIsMapName(v) === false) {
+      throw new Error(
+        "must be a map's name of letters, digits and _, at most 32, without " +
+          "maps/ or .bsp",
+      );
     }
     return v;
   },
   players: (v) => {
     const players = fields(v, {
-      default: (n) => count(n, MAX_PLAYERS),
-      max: (n) => count(n, MAX_PLAYERS),
+      default: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
+      max: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
     });
     if (players.default > players.max) {
       throw new Error("default is over max");
@@ -168,11 +190,15 @@ const CHECKS = {
   },
   rooms: (v) =>
     fields(v, {
-      type: (t) => oneOf(t, ROOM_TYPES),
+      type: (t) => oneOf(t, GAME_SETTINGS_ROOM_TYPES),
       hide: (rows) =>
-        list(rows, ROOM_ROWS.length, (row) => oneOf(row, ROOM_ROWS)),
+        list(
+          rows,
+          GAME_SETTINGS_ROOM_ROWS.length,
+          (row) => oneOf(row, GAME_SETTINGS_ROOM_ROWS),
+        ),
     }),
-  lobby: (v) => address(v, ["wss:"]).href,
+  lobby,
   touch: (v) =>
     list(v, MAX_TOUCH_BUTTONS, (button) =>
       fields(button, {
@@ -260,7 +286,8 @@ function setAttribute(page, start, attribute, value) {
 
 /**
  * The built index.html with the game's title, description, address, share card
- * and icons, and without Icaro's launch images. share is the share picture's {
+ * and icons, its name and lobby for the engine, and without Icaro's launch
+ * images. share is the share picture's {
  * width, height }, or null for none; icon whether the game has one. With
  * neither, the card has no picture; without an icon, Icaro's mark stays.
  */
@@ -274,6 +301,19 @@ export function Client_SettingsPage(page, settings, { icon, share }) {
   const meta = (key, value) => {
     out = setAttribute(out, "<meta " + key + '"', "content", value);
   };
+  const forEngine = [[PAGE_NAME_META, name]];
+  if (settings.lobby !== undefined) {
+    // as ?server= writes it, so a link to it isn't asked about
+    forEngine.push([PAGE_LOBBY_META, settings.lobby.replace(/\/lobby$/, "")]);
+  }
+  out = Client_ReplaceOnce(
+    out,
+    "</head>",
+    forEngine.map(([key, value]) =>
+      '<meta name="' + key + '" content="' + escape(value) + '">\n'
+    ).join("") + "</head>",
+    "index.html has no single </head>",
+  );
   meta('name="description', description);
   meta('property="og:url', url);
   meta('property="og:title', name);

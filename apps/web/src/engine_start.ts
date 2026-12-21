@@ -53,6 +53,7 @@ import {
   comUserFiles,
   comUserPaks,
 } from "../../../src/fs/game_files.ts";
+import { comFirstMap } from "../../../src/fs/game_settings.ts";
 import { BASE_PATH_ID } from "../../../src/fs/pak_format.ts";
 import {
   autosaveParseMeta,
@@ -706,7 +707,7 @@ export async function engineStart(
   // as the menu's New Game does; ?listen= keeps the game's mode, as with ?map=
   const startMapCommands =
     (urlCfg.listen === null ? "maxplayers 1\ndeathmatch 0\ncoop 0\n" : "") +
-    "map start\n";
+    "map " + comFirstMap() + "\n";
 
   let oldtime = performance.now() / 1000;
 
