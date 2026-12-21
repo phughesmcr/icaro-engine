@@ -39,6 +39,107 @@ so that old recordings still play.
 - `src/client/demo/readers.ts`: the readers for protocols 15, 666 and 999.
 - `src/client/net/demo.ts`: recording and playing demos.
 
+## The wire format
+
+`PROTOCOL_ICARO` is 1015. Every number and flag is in
+`src/net/protocol/protocol_defs.ts`, with the history of its revisions.
+
+### Two layers
+
+| svc       | Layer  | Who writes it                   | Who defines it                  |
+| --------- | ------ | ------------------------------- | ------------------------------- |
+| 0 to 95   | Game   | QuakeC by hand, and the engine  | The game profile                |
+| 96 to 127 | Engine | The engine only                 | The revision                    |
+| 128 to 255 | none  | Fast updates, in old demos only | NetQuake and FitzQuake, read only |
+
+The game layer's numbers and payloads follow NetQuake, with the rerelease's 52
+and 56 and FitzQuake's 37, 40 and 41, and Icaro's wider coordinates and model
+and sound numbers. An engine message has no length, so a client must know every
+one its revision sends. Clients' `clc` numbers split the same way.
+
+### The hello
+
+`svc_serverinfo` opens Icaro's stream:
+
+```
+byte    11            svc_serverinfo
+long    1015          PROTOCOL_ICARO
+byte    0             hello marker
+short   revision      ICARO_REVISION, as in the transport handshake
+string  game          the game profile id
+long    csprogs_hash  Com_BlockChecksum of the server's csprogs.dat, 0 for none
+long    csprogs_size  its size, 0 for none
+byte    maxclients    from here on NetQuake's body: gametype, levelname,
+                      and the model and sound lists
+```
+
+The revision is the whole contract: the hello lists no features and the client
+doesn't reply. One hello goes to each client's own buffer, but the signon buffers
+after it are built once a map and shared, so what they carry can't depend on the
+client.
+
+Network connections also check the revision before any game data, one byte after
+`"ICARO"` in the transport hello and in the reply (`src/net/framing.ts`).
+Loopback and demos have only the hello.
+
+### The escape message
+
+```
+byte    127           svc_icaro_ext or clc_icaro_ext
+short   id            0x0000 to 0x7fff the engine's, 0x8000 up the game profile's
+short   length
+byte    payload[length]
+```
+
+A client skips an id it doesn't know by its length, and whatever is left of a
+payload longer than it reads, so an extension can grow at its end. The engine's
+ids are `ICARO_EXT_*` in `protocol_defs.ts`. Ids 1 to 5 and 8 are free.
+
+### Game profiles
+
+A profile is everything about the wire that depends on the game, named by the
+hello's `game`. The id names the message set, not the game directory: the mission
+packs, mods and Icaro are all `quake`, and an id is never reused for another set.
+A client without the profile refuses with "This client can't play <game>".
+
+Today a profile is its temp entities and `svc_clientdata`: the client's half is
+`ClientGame.protocol` (`tempEntities`, and `svcs`, the handlers it lays over the
+engine's table), the server's is `GameModule.writeClientdata`
+(`src/game-api/game_module.ts`). A second game with its own wire would also need
+its own stats, escape ids from 0x8000, and entity fields in the free `PE_*` and
+`PF_*` bits 21 to 23, which are a new revision.
+
+### Versioning rules
+
+1. `1015` is the protocol family and never changes. An Icaro stream is `1015`
+   followed by the `0` marker.
+2. The revision covers everything: any change to a layout, an opcode, a flag bit,
+   an escape id or a profile's table bumps `ICARO_REVISION`. Nothing is
+   negotiated.
+3. A server sends one revision and a client plays only that one, live or from a
+   demo.
+4. A new bit on an unframed path (`PE_*`, `PF_*`, `SU_*`, sound flags, opcodes 96
+   to 126) can only be read by a client that knows it. A bit in a flag byte that
+   is sent only when one of its bits is set (`PE_EXTEND2`, `PF_EXTEND`) adds a
+   field without lengthening every message.
+5. An unknown escape id is skipped by its length.
+6. A bit or an id isn't reused for another meaning within a revision. A retired
+   one stays reserved until the next revision, which can free it.
+7. When a flag word is full, its top bit says another byte follows.
+8. A refusal says which side is older: the transport handshake and the hello both
+   carry the revision.
+9. A wire change updates the server, the client and the tests in one PR, and
+   says so in `protocol_defs.ts`'s history.
+10. Under Icaro `svc_version` must name `1015`; it can't change the revision or
+    profile. The 15, 666 and 999 readers keep their engines' behaviour.
+
+### Client dispatch
+
+`clParseServerInfo` reads the protocol number and picks a reader: how coordinates
+and angles are read, and a table of 256 handlers, so that reading a message is one
+lookup. Protocols 15, 666 and 999 come only from demos, and follow Ironwail. The
+rerelease's messages that Ironwail has no case for end the demo, as there.
+
 ## Features
 
 Pausing a demo, and its speed and rewind, are on [client](client.md).
@@ -83,9 +184,3 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
   changes nothing.
 - `net_messagetimeout` is 65 seconds, as in QuakeWorld; id and QuakeSpasm wait
   300.
-
-## Design notes
-
-[protocol-design](../design/protocol-design.md): Icaro's two layers of messages,
-the hello, why each protocol has its own reader, and the game profiles still to
-build.

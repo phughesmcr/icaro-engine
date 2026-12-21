@@ -40,12 +40,12 @@ export const SV_RATE_DEFAULT = 100000;
 // SND_LARGESOUND bits, which protocol 15 never sets. The client still
 // accepts protocol 15 for NetQuake demos (the attract demos), and reads
 // those messages in their NetQuake form.
-// svc_serverinfo opens with the versioned hello (docs/design/protocol-design.md,
+// svc_serverinfo opens with the versioned hello (docs/wiki/net.md,
 // "The hello"): after 1015, a 0 byte, then ICARO_REVISION, the game profile id,
 // the csprogs.dat hash and size, then the body.
 export const PROTOCOL_ICARO = 1015;
 
-// Icaro wire revision (docs/design/protocol-design.md, "Versioning rules"). The
+// Icaro wire revision (docs/wiki/net.md, "Versioning rules"). The
 // server sends ICARO_REVISION, and the client reads only that one. Moves are
 // numbered: svc_moveack names the newest one read, and svc_chokecount the
 // snapshots held back. clc_move is the ping time, a count byte (1 to
@@ -100,6 +100,10 @@ export const PROTOCOL_ICARO = 1015;
 // how many portal crossings its client had predicted and turned its view by
 // that no turn it had seen stands for, which the server leaves out of the
 // move's turn (teleport.ts).
+// Revision 20 sends the server's baselines and statics as packet entity
+// deltas from an empty state, in svc_icaro_baseline and svc_icaro_static, in
+// place of svc_spawnbaseline2 and svc_spawnstatic2, so a field added to PE_*
+// needs no new message.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -201,13 +205,6 @@ export const B_ALPHA = 1 << 2; // 1 byte, uses ENTALPHA_ENCODE, not sent if ENTA
 export const B_SCALE = 1 << 3; // 1 byte, ENTSCALE_* (PROTOCOL_RMQ)
 // Icaro's own: [short] a static entity's emit effect (the number
 // svcdp_precache names), after the scale. 15, 666 and 999 never set it.
-export const B_EMITEFFECT = 1 << 4;
-/**
- * The B_* bits of every svc_spawnbaseline2 and svc_spawnstatic2 Icaro's server
- * sends: a short model index, a short frame and an alpha byte. A static
- * entity adds B_SCALE and B_EMITEFFECT when it has them (pfMakestatic).
- */
-export const ICARO_BASELINE_BITS = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
 
 // defaults for clientinfo messages
 export const DEFAULT_VIEWHEIGHT = 22;
@@ -279,8 +276,8 @@ export const svcdp_pointparticles1 = 62;
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)
-// 42 to 44 are what Icaro's server sends for its baselines and statics
-// (revision 7)
+// 42 and 43 the server read only, for demos and QuakeC that writes them; 44 is
+// what it sends for a static sound
 export const svc_spawnbaseline2 = 42; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstatic2 = 43; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstaticsound2 = 44; // [coord3] [short] samp [byte] vol [byte] aten
@@ -408,7 +405,7 @@ export const QCREQUEST_ARGS = 7;
 /** Quakespasm-Spiked's ev_ext_uint32, a type byte only: this VM has no such type */
 export const QCREQUEST_UINT32 = 9;
 
-// Icaro's engine layer (docs/design/protocol-design.md, "Two layers"): svcs and
+// Icaro's engine layer (docs/wiki/net.md, "Two layers"): svcs and
 // clcs 96 to 127 are Icaro's own, the same for every game profile. 0 to 95
 // belong to the game, since QuakeC writes them by hand. 96 to 126 carry no
 // length, so the client must know each one a revision sends; 127 is the
@@ -418,6 +415,11 @@ export const QCREQUEST_UINT32 = 9;
 // Used for client-side prediction of other players. Revision 0 used 42,
 // which is FitzQuake's svc_spawnbaseline2.
 export const svc_playerinfo = 96;
+
+// An entity's baseline, and a static entity, as a packet entity delta from an
+// empty state (FTEQW sv_ents.c SVFTE_EmitBaseline), in the signon
+export const svc_icaro_baseline = 100; // [short] entity, then the delta
+export const svc_icaro_static = 101; // the delta
 
 // playerinfo flags from server
 // playerinfo always sends: playernum, flags, origin[] and frame (a short
@@ -522,7 +524,7 @@ export const TELEPORT_WRITE_MAX = 8;
 export const svc_icaro_ext = 127;
 export const ICARO_EXT_HEADER_BYTES = 1 + 2 + 2;
 
-// svc_icaro_ext ids (docs/design/protocol-design.md, "The escape message").
+// svc_icaro_ext ids (docs/wiki/net.md, "The escape message").
 // ICARO_EXT_CSDOWNLOAD (clc_icaro_ext, revision 12): [long hash] [long size],
 // the csprogs.dat identity the hello gave. It asks for that file and no other:
 // the server sends it only when both match the program it spawned with.

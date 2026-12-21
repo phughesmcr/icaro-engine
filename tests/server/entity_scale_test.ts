@@ -579,7 +579,7 @@ Deno.test("a pusher that keeps moving through its think is uncapped, and a datag
   });
 });
 
-Deno.test("a static carries its scale and emit effect after the alpha", () => {
+Deno.test("a static carries its scale and emit effect", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(5, 105);
@@ -609,10 +609,11 @@ Deno.test("a static carries its scale and emit effect after the alpha", () => {
       }
     });
     qcvm.prGlobalsInt = globals;
-    // a plain static, then a byte for a scale, a short for an emit effect
-    assertEqual(sizes[1] - sizes[0], 1, "scale is a byte");
-    assertEqual(sizes[2] - sizes[0], 2, "an emit effect is a short");
-    assertEqual(sizes[3] - sizes[0], 3, "both");
+    // a plain static, then the third bits byte with a byte for a scale, a
+    // short for an emit effect
+    assertEqual(sizes[1] - sizes[0], 2, "scale is a byte");
+    assertEqual(sizes[2] - sizes[0], 3, "an emit effect is a short");
+    assertEqual(sizes[3] - sizes[0], 4, "both");
 
     clientParse((m) => copyInto(m, signon), () => {
       const n = cl.numStatics;

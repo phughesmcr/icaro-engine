@@ -207,8 +207,7 @@ Not tested:
 ## Decisions
 
 - A game stays in Quake's formats: QuakeC, BSP maps and Quake's fields. A
-  Hexen II profile is planned, and needs its own design first
-  ([protocol-design](../design/protocol-design.md#worked-example-hexen-ii)).
+  Hexen II profile is not planned (owner, 21 December 2026).
 - Games are written in QuakeC. A TypeScript game API was built and removed in
   December 2026.
 - A game module is part of the engine's build, not loaded from a pak.

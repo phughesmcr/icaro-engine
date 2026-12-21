@@ -60,7 +60,9 @@ const {
   PROTOCOL_ICARO,
   PROTOCOL_FITZQUAKE,
   PROTOCOL_RMQ,
-  ICARO_BASELINE_BITS,
+  PS_BOX,
+  svc_icaro_baseline,
+  svc_icaro_static,
   svc_icaro_ext,
   svc_playerinfo,
   svc_packetentities,
@@ -156,6 +158,9 @@ const { prSetStringsData } = await import("../../../src/vm/progs_strings.ts");
 const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
 const { edAlloc, edFree } = await import("../../../src/vm/edict.ts");
 const { sv, svs } = await import("../../../src/server/state.ts");
+const { SV_DELTA_MAX_BYTES, svWriteDeltaFromNull } = await import(
+  "../../../src/server/entity_delta.ts"
+);
 const { FL_JUMPRELEASED } = await import("../../../src/sim/edict_constants.ts");
 const { svEmitPacketEntities } = await import(
   "../../../src/server/entity_delta.ts"
@@ -316,7 +321,7 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
     msgIo.msgWriteLong(m, PROTOCOL_ICARO);
     msgIo.msgWriteByte(m, svc_spawnbaseline2);
     msgIo.msgWriteShort(m, 9999);
-    msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
+    msgIo.msgWriteByte(m, B_LARGEMODEL | B_LARGEFRAME | B_ALPHA);
     msgIo.msgWriteShort(m, 3000); // model
     msgIo.msgWriteShort(m, 300); // frame: a short (B_LARGEFRAME)
     msgIo.msgWriteByte(m, 0);
@@ -1087,22 +1092,90 @@ Deno.test("DP's precache and particle svcs are read under every protocol", () =>
   }
 });
 
-// pfMakestatic's and pfAmbientsound's layout: FitzQuake's *2 messages
+/** An entity with every field of a baseline delta set */
+function fullState() {
+  const state = new EntityState();
+  state.modelindex = MAX_MODELS - 1;
+  state.frame = 777; // past a byte: PE_FRAME2
+  state.colormap = 3;
+  state.skin = 1;
+  state.effects = 8;
+  state.alpha = entAlphaEncode(0.25);
+  state.scale = 40;
+  state.lerpFinish = 100;
+  state.trailEffect = 7;
+  state.emitEffect = 9;
+  state.pushStop = 2;
+  state.solid = PS_BOX;
+  for (let i = 0; i < 3; i++) {
+    state.origin[i] = -6000;
+    state.angles[i] = 90;
+    state.mins[i] = -16;
+    state.maxs[i] = 16;
+  }
+  return state;
+}
+
+Deno.test("svc_icaro_baseline and svc_icaro_static are deltas from nothing", () => {
+  const signon = makeMsg(256);
+  svWriteDeltaFromNull(fullState(), signon);
+  assertEqual(signon.cursize, SV_DELTA_MAX_BYTES, "every field at once");
+
+  clientParse(
+    PROTOCOL_ICARO,
+    (m) => {
+      // every field, then an empty one over it
+      msgIo.msgWriteByte(m, svc_icaro_baseline);
+      msgIo.msgWriteShort(m, 9999);
+      svWriteDeltaFromNull(fullState(), m);
+      msgIo.msgWriteByte(m, svc_icaro_baseline);
+      msgIo.msgWriteShort(m, 9998);
+      svWriteDeltaFromNull(fullState(), m);
+      msgIo.msgWriteByte(m, svc_icaro_baseline);
+      msgIo.msgWriteShort(m, 9998);
+      svWriteDeltaFromNull(new EntityState(), m);
+      msgIo.msgWriteByte(m, svc_icaro_static);
+      svWriteDeltaFromNull(fullState(), m);
+    },
+    () => {
+      const full = clEntities[9999].baseline;
+      for (
+        const key of [
+          "modelindex",
+          "frame",
+          "colormap",
+          "skin",
+          "effects",
+          "solid",
+          "alpha",
+          "scale",
+          "lerpFinish",
+          "trailEffect",
+          "emitEffect",
+          "pushStop",
+        ]
+      ) {
+        assertEqual(full[key], fullState()[key], "baseline " + key);
+        assertEqual(
+          clEntities[9998].baseline[key],
+          new EntityState()[key],
+          "cleared " + key,
+        );
+      }
+      assertEqual(full.origin[2], -6000, "baseline origin");
+      assertEqual(full.angles[1], 90, "baseline angle");
+      assertEqual(full.maxs[2], 16, "baseline box");
+    },
+  );
+});
+
+// pfMakestatic's and pfAmbientsound's messages
 Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
   clientParse(
     PROTOCOL_ICARO,
     (m) => {
-      msgIo.msgWriteByte(m, svc_spawnstatic2);
-      msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
-      msgIo.msgWriteShort(m, MAX_MODELS - 1);
-      msgIo.msgWriteShort(m, 777); // frame: a short
-      msgIo.msgWriteByte(m, 0);
-      msgIo.msgWriteByte(m, 1);
-      for (let i = 0; i < 3; i++) {
-        msgIo.msgWriteCoord(m, -6000);
-        msgIo.msgWriteAngle(m, 0);
-      }
-      msgIo.msgWriteByte(m, entAlphaEncode(0.25));
+      msgIo.msgWriteByte(m, svc_icaro_static);
+      svWriteDeltaFromNull(fullState(), m);
 
       msgIo.msgWriteByte(m, svc_spawnstaticsound2);
       for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 7000);
@@ -1117,6 +1190,9 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
       assertEqual(ent.skinnum, 1, "static skin after the short frame");
       assertEqual(ent.origin[1], -6000, "static origin");
       assertEqual(ent.alpha, entAlphaEncode(0.25), "static alpha");
+      assertEqual(ent.scale, 40, "static scale");
+      assertEqual(ent.effects, 8, "static effects");
+      assertEqual(ent.emiteffectnum, 9, "static emit effect");
     },
   );
 });

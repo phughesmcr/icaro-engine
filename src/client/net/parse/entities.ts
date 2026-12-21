@@ -25,7 +25,6 @@ import {
 } from "../../../net/msg_read.ts";
 import {
   B_ALPHA,
-  B_EMITEFFECT,
   B_LARGEFRAME,
   B_LARGEMODEL,
   B_SCALE,
@@ -55,7 +54,6 @@ import {
   PE_SOLID,
   PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
-  PROTOCOL_ICARO,
   PROTOCOL_VERSION,
   PS_BOX,
   U_ALPHA,
@@ -241,6 +239,8 @@ function clParseDelta(
 // The state a delta starts from and the one it makes, when an end of it is in a
 // snapshot's arrays
 const _from = new EntityState();
+// What a baseline or a static is a delta from; never written
+const _nullState = new EntityState();
 const _to = new EntityState();
 
 // flushEntityPacket
@@ -738,7 +738,10 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
 export const VERSION_NETQUAKE = 1;
 /** FitzQuake's svc_spawnbaseline2, svc_spawnstatic2, svc_spawnstaticsound2 */
 export const VERSION_FITZ = 2;
-/** PROTOCOL_ICARO's clientdata layout (protocol.ts). Not in C. */
+/**
+ * PROTOCOL_ICARO's layouts (protocol.ts): clientdata, and baselines and statics
+ * as entity deltas. Not in C.
+ */
 export const VERSION_ICARO = 3;
 /** FTE's baselines, which are entity deltas (Quakespasm-Spiked's version 6) */
 export const VERSION_FTE = 6;
@@ -756,6 +759,12 @@ export function clParseBaseline(ent: Entity, version: number): void {
     clCheckModnum(state.modelindex);
     ent.baseline.copyFrom(state);
     ent.emiteffectnum = state.emitEffect;
+    return;
+  }
+  if (version === VERSION_ICARO) {
+    // svc_icaro_baseline and svc_icaro_static: a delta from nothing
+    clParseDelta(_nullState, ent.baseline, 0);
+    ent.emiteffectnum = ent.baseline.emitEffect & 0x3fff;
     return;
   }
   let bits = 0;
@@ -782,11 +791,7 @@ export function clParseBaseline(ent: Entity, version: number): void {
   ent.baseline.scale = (bits & B_SCALE) !== 0 ?
     msgReadByte() :
     ENTSCALE_DEFAULT;
-  // Icaro's own bit: a static's emit effect. 15, 666 and 999 never set it.
-  ent.emiteffectnum = cl.protocol === PROTOCOL_ICARO &&
-      (bits & B_EMITEFFECT) !== 0 ?
-    msgReadShort() & 0x3fff :
-    0;
+  ent.emiteffectnum = 0;
   // what a packet entity delta starts from (the server's Edict.reset)
   ent.baseline.lerpFinish = 0;
   ent.baseline.trailEffect = 0;

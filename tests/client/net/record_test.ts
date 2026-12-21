@@ -573,22 +573,31 @@ function snapshot(time, players, entities, before = () => {}) {
   captureLive(time);
 }
 
-/** A baseline as the server writes it (svc_spawnbaseline2) */
+/** The bytes of a baseline or a static, as the server writes them */
+function delta(e) {
+  const state = new EntityState();
+  state.modelindex = e.model;
+  state.frame = e.frame;
+  state.colormap = e.colormap;
+  state.skin = e.skin;
+  state.alpha = e.alpha ?? 0;
+  if (e.scale) state.scale = e.scale;
+  for (let i = 0; i < 3; i++) {
+    state.origin[i] = e.origin[i];
+    state.angles[i] = e.angles[i];
+  }
+  const msg = new SizeBuf();
+  szAlloc(msg, SV_DELTA_MAX_BYTES);
+  svWriteDeltaFromNull(state, msg);
+  return msg.data.subarray(0, msg.cursize);
+}
+
+/** A baseline as the server writes it (svc_icaro_baseline) */
 function baseline(num, e) {
   const w = writer();
-  w.byte(protocol.svc_spawnbaseline2);
+  w.byte(protocol.svc_icaro_baseline);
   w.short(num);
-  w.byte((e.model > 255 ? 1 : 0) | (e.alpha ? 4 : 0));
-  if (e.model > 255) w.short(e.model);
-  else w.byte(e.model);
-  w.byte(e.frame);
-  w.byte(e.colormap);
-  w.byte(e.skin);
-  for (let i = 0; i < 3; i++) {
-    w.coord(e.origin[i]);
-    w.byte(Math.round(e.angles[i] * 256 / 360));
-  }
-  if (e.alpha) w.byte(e.alpha);
+  w.b.push(...delta(e));
   parse(w.b);
 }
 
@@ -1141,22 +1150,16 @@ Deno.test("a static entity carries the scale B_SCALE gave it", () => {
   const demo = withRecording(() => {
     const send = (scale) => {
       const w = writer();
-      // svc_spawnstatic2 as Icaro's server writes it: B_LARGEMODEL, B_LARGEFRAME
-      // and B_ALPHA, and B_SCALE (1 << 3) for a scale
-      w.byte(protocol.svc_spawnstatic2);
-      w.byte(
-        protocol.ICARO_BASELINE_BITS | (scale !== 0 ? protocol.B_SCALE : 0),
-      );
-      w.short(3);
-      w.short(0);
-      w.byte(0);
-      w.byte(0);
-      for (let i = 0; i < 3; i++) {
-        w.coord(i);
-        w.byte(0);
-      }
-      w.byte(0); // alpha
-      if (scale !== 0) w.byte(scale);
+      w.byte(protocol.svc_icaro_static);
+      w.b.push(...delta({
+        model: 3,
+        frame: 0,
+        colormap: 0,
+        skin: 0,
+        scale,
+        origin: [0, 1, 2],
+        angles: [0, 0, 0],
+      }));
       parse(w.b);
     };
     send(40);
@@ -1260,6 +1263,10 @@ const { szAlloc, szClear, szWrite } = await import(
   "../../../src/net/sizebuf.ts"
 );
 const { EntityState } = await import("../../../src/sim/entity_types.ts");
+const { SizeBuf } = await import("../../../src/net/sizebuf.ts");
+const { SV_DELTA_MAX_BYTES, svWriteDeltaFromNull } = await import(
+  "../../../src/server/entity_delta.ts"
+);
 
 /** What the live client held after each snapshot (null: not capturing) */
 let liveCaps = null;

@@ -210,7 +210,9 @@ profile it doesn't have. Demos of 15, 666 and 999 keep their own tables.
 An entity's scale, think moment, particle effects and pusher stop are fields of
 its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
 nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
-`src/net/protocol/protocol_defs.ts`). A player's own are sent in every
+`src/net/protocol/protocol_defs.ts`). The baselines and static entities of a
+level's signon are snapshot entries too, changes from an empty one
+(`svc_icaro_baseline`, `svc_icaro_static`), so every field has a baseline. A player's own are sent in every
 snapshot while they aren't the default, as `svc_playerinfo` isn't a delta. Its
 origin is three floats (4 bytes each, as the 1/8 coordinates were) and its velocity
 whole units in shorts. `svc_clientdata` is FitzQuake's layout: ammo and armour
@@ -349,8 +351,6 @@ day, the certificate expires and the player gets back in.
 
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
   the client acknowledged, as entities already are.
-- Planned: baselines sent as changes from nothing, step 5 of
-  [protocol-design](../design/protocol-design.md#migration-plan).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
@@ -541,6 +541,6 @@ Not decided:
 
 ## Design notes
 
-[protocol-design](../design/protocol-design.md): the hello, the versioning rules
-and what a game profile may define. How netplay is measured: the harness's
+[net](net.md#the-wire-format): the layers of messages, the hello, the versioning
+rules and the game profiles. How netplay is measured: the harness's
 [README](../../tools/netplay/README.md).

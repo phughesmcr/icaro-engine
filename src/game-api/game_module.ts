@@ -129,7 +129,7 @@ export interface GameManifest {
   readonly name: string;
   /**
    * Not in C: the game profile id the server sends in PROTOCOL_ICARO's hello
-   * (docs/design/protocol-design.md, "The hello"). It names the game's message set,
+   * (docs/wiki/net.md, "The hello"). It names the game's message set,
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
@@ -472,7 +472,7 @@ export interface TempEntityArgs {
   model: string | null;
 }
 
-/** Temp entities: the game's TE numbers (docs/design/protocol-design.md, "Game profiles") */
+/** Temp entities: the game's TE numbers (docs/wiki/net.md, "Game profiles") */
 export interface TempEntities {
   /** clInitTEnts: precache the beam models */
   init(): void;
