@@ -174,6 +174,39 @@ export function Client_PakEntries(bytes) {
 }
 
 /**
+ * The pak bytes with data added as name, in place of any file of that name.
+ * The files keep their bytes and order: only the directory is written anew.
+ */
+export function Client_PakAdd(bytes, name, data) {
+  const { dirofs, dirlen } = Client_PakDirectory(bytes, null, bytes.byteLength);
+  const entries = Client_PakDirectory(
+    bytes,
+    bytes.subarray(dirofs, dirofs + dirlen),
+    bytes.byteLength,
+  ).entries;
+  const kept = [];
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i].name.toLowerCase() === name.toLowerCase()) continue;
+    const at = dirofs + i * PAK_ENTRY_BYTES;
+    kept.push(bytes.subarray(at, at + PAK_ENTRY_BYTES));
+  }
+  const newDirofs = bytes.byteLength + data.byteLength;
+  const newDirlen = (kept.length + 1) * PAK_ENTRY_BYTES;
+  const out = new Uint8Array(newDirofs + newDirlen);
+  out.set(bytes);
+  out.set(data, bytes.byteLength);
+  kept.forEach((record, i) => out.set(record, newDirofs + i * PAK_ENTRY_BYTES));
+  const added = newDirofs + kept.length * PAK_ENTRY_BYTES;
+  for (let i = 0; i < name.length; i++) out[added + i] = name.charCodeAt(i);
+  const view = new DataView(out.buffer);
+  view.setInt32(added + PAK_NAME_BYTES, bytes.byteLength, true);
+  view.setInt32(added + PAK_NAME_BYTES + 4, data.byteLength, true);
+  view.setInt32(4, newDirofs, true);
+  view.setInt32(8, newDirlen, true);
+  return out;
+}
+
+/**
  * The folders under the data folder whose paks hold id's or other commercial
  * data (CLIENT_DATA_DIRS rows marked commercial): a game's paks may not repeat a file
  * of theirs (Client_CommercialMatches).
@@ -409,6 +442,7 @@ async function readSettings(gameDir, game) {
   };
   return {
     settings,
+    file: bytes,
     icon: await image(settings.icon, Client_CheckIcon),
     shareImage: await image(settings.shareImage, Client_PngSize),
   };
@@ -497,6 +531,18 @@ export async function Client_ReadGame(dataDir, game, own) {
     }
   } finally {
     for (const pak of commercial) pak.file.close();
+  }
+  // the engine reads the settings from the game's last pak, which wins over
+  // the others
+  const last = paks.at(-1);
+  if (page !== null && last !== undefined) {
+    last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
+    if (last.bytes.byteLength > CLIENT_MAX_FILE_BYTES) {
+      throw new Error(
+        last.from + " with " + CLIENT_SETTINGS_FILE +
+          " is over the 25 MiB asset limit: split it into more paks",
+      );
+    }
   }
   return {
     paks,

@@ -159,6 +159,15 @@ empty cell means that it doesn't apply there.
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
 | `shaderforname`, `stuffcmdflags`, `pointcontentsmask`, a coloured `lightstyle` | FTE | missing | missing |
 | `SOLID_PORTAL` and `camera_transform` ([Portals](#portals)) | FTE | partial | partial |
+| Client traces that hit the server's entities, and `trace_networkentity` | QSS, DP, FTE | | done |
+
+A client program's `traceline`, `tracebox` and `tracetoss` stop at the program's own
+solid edicts and at what the server sent: brush entities such as doors and `func_wall`,
+solid boxes such as monsters, and the other players who are alive, where they are drawn.
+One of the server's sets `trace_ent` to `world`, as in QSS, DarkPlaces and FTEQW, and
+`trace_networkentity`, if the program declares it, to its entity number (0 otherwise).
+`MOVE_NOMONSTERS` still stops at a brush entity but passes boxes and players. The local
+player is never hit, as in DarkPlaces, so a trace from the player's origin isn't solid.
 
 Also missing from the server:
 

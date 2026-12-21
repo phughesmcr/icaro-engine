@@ -19,6 +19,11 @@ import {
   comModDirs,
   comSetLooseFileBasePaths,
 } from "../../src/fs/game_files.ts";
+import { comGameSettings } from "../../src/fs/game_settings.ts";
+import {
+  GAME_SETTINGS_FILE,
+  type GameSettings,
+} from "../../src/platform/game_settings.ts";
 import { saveSetGameDir } from "../../src/platform/save_names.ts";
 import {
   comGameDirArgs,
@@ -116,8 +121,10 @@ export interface GameServerConfig {
   certFile: string;
   keyFile: string;
   maxClients: number;
+  maxClientsGiven: boolean;
   maxPerIp: number;
   maps: string[];
+  mapGiven: boolean;
   gameFlags: GameFlag[];
   gameDir: string | null;
   conDebug: boolean;
@@ -135,8 +142,10 @@ export function createConfig(): GameServerConfig {
     certFile: "cert.pem",
     keyFile: "key.pem",
     maxClients: 4,
+    maxClientsGiven: false, // -maxclients or -dedicated <n>
     maxPerIp: 8, // -maxperip <n>: connections open from one address
     maps: [GD_MAPS.hub], // -map <name>[,<name>...]: several are played in turn
+    mapGiven: false, // without -map, the game's icaro.json names the map
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
     conDebug: false, // -condebug: log the console to <gamedir>/qconsole.log
@@ -172,6 +181,7 @@ export function parseArgs(
       }
     } else if (arg === "-maxclients" && args[i + 1]) {
       config.maxClients = clampMaxClients(args[++i]);
+      config.maxClientsGiven = true;
     } else if (arg === "-dedicated") {
       // The server is always dedicated; the flag only sets the player count,
       // as host.c Host_Init: atoi of the next token, 8 when there is none or
@@ -182,8 +192,11 @@ export function parseArgs(
       config.maxClients = n >= 1 ?
         Math.min(MAX_PLAYERS_LIMIT, n) :
         Math.min(MAX_PLAYERS_LIMIT, 8);
+      // bare -dedicated only says to serve: the game may set the count
+      config.maxClientsGiven ||= n >= 1;
     } else if (arg === "-map" && args[i + 1]) {
       config.maps = args[++i].split(",").map((name) => name.trim());
+      config.mapGiven = true;
     } else if (arg === "-pak" && args[i + 1]) {
       config.pakPath = args[++i];
     } else if (arg === "-cert" && args[i + 1]) {
@@ -327,6 +340,26 @@ export function Room_RegisterRuleCvars(): void {
   cvarSetValue("deathmatch", 1);
 }
 
+/** What the mounted game's icaro.json decides that no argument did. */
+export function Room_ApplyGameSettings(
+  config: GameServerConfig,
+  settings: GameSettings,
+): void {
+  if (config.mapGiven === false && settings.firstMap !== null) {
+    config.maps = [settings.firstMap];
+  }
+  if (config.maxClientsGiven === false && settings.players.default !== null) {
+    config.maxClients = settings.players.default;
+  }
+  // several maps are a deathmatch rotation (configError)
+  if (
+    settings.rooms.type === "coop" && config.gameOptions.coop === undefined &&
+    config.maps.length === 1
+  ) {
+    config.gameOptions.coop = 1;
+  }
+}
+
 async function Host_Init_Server(choice: GameChoice) {
   // Only the game arguments go to comInitArgv (see gameArgv)
   comSetContent(choice.content);
@@ -364,6 +397,10 @@ async function Host_Init_Server(choice: GameChoice) {
 
   saveSetGameDir(comModDirs()[0]?.name ?? null); // as hostInit does
 
+  await comEnsureFile(GAME_SETTINGS_FILE); // a loose one, as the maps below
+  Room_ApplyGameSettings(CONFIG, comGameSettings());
+
+  // The game the paks name, with no client (server_games.ts)
   const chosen = choice.choose();
   sysPrintf("Game module: %s\n", chosen.manifest.name);
   const game = chosen.server;
