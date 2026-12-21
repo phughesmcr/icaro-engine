@@ -8,6 +8,7 @@ import { scrBeginLoadingPlaque } from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
+import { comGameSettings } from "../../fs/game_settings.ts";
 import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
@@ -73,10 +74,51 @@ const gameoptionsCursorTable = [
   120,
   136,
 ];
-const NUM_GAMEOPTIONS = 10;
+// Web addition, a deviation from M_GameOptions: a game's icaro.json leaves rows
+// out, gives the first Max players and Game Type, and caps Max players
+// (platform/game_settings.ts). Without one, the menu is as above.
+
+/** The rows of gameoptionsCursorTable this game shows, Listed last */
+const mShownRows: number[] = gameoptionsCursorTable.map((_, row) => row);
+/** Where each of mShownRows is drawn: a row left out closes up */
+const mShownY: number[] = gameoptionsCursorTable.slice();
+const LISTED_ROW = 9;
+const HIDEABLE_ROWS = { teamplay: 3, fraglimit: 5, timelimit: 6 } as const;
+let mHiddenCvars: readonly string[] = [];
+let mMaxPlayersLimit = MAX_SERVER_CLIENTS;
+// what the player set here, which the game's first choices don't undo
+let mMaxPlayersChosen = false;
+let mGameTypeChosen = false;
+
 /** The rows on screen: Listed, the last, only with a list to be on */
 function mNumGameOptions(): number {
-  return mLobbyListsRooms() ? NUM_GAMEOPTIONS : NUM_GAMEOPTIONS - 1;
+  return mLobbyListsRooms() ? mShownRows.length : mShownRows.length - 1;
+}
+
+/** Takes the mounted game's room settings; the menu reads them as it opens. */
+function mApplyGameSettings(): void {
+  const { players, rooms } = comGameSettings();
+  mHiddenCvars = rooms.hide;
+  mShownRows.length = 0;
+  mShownY.length = 0;
+  let closed = 0;
+  for (let row = 0; row < gameoptionsCursorTable.length; row++) {
+    if (rooms.hide.some((name) => HIDEABLE_ROWS[name] === row)) {
+      closed += 8;
+      continue;
+    }
+    mShownRows.push(row);
+    mShownY.push(gameoptionsCursorTable[row] - closed);
+  }
+  // a room has at least two, as the menu always offered
+  mMaxPlayersLimit = Math.max(2, players.max ?? MAX_SERVER_CLIENTS);
+  if (mMaxPlayersChosen === false && players.default !== null) {
+    maxplayers = players.default;
+  }
+  maxplayers = Math.min(maxplayers, mMaxPlayersLimit);
+  if (mGameTypeChosen === false && rooms.type !== null) {
+    cvarSetValue("coop", rooms.type === "coop" ? 1 : 0);
+  }
 }
 /** Web addition: shown where Listed would be */
 const INVITE_NOTE = "Friends join by your link or room code.";
@@ -120,14 +162,15 @@ export function mMenuGameOptionsF(): void {
   menuState.mEntersound = true;
 
   if (mCanHostInBrowser()) mFindLobbyList();
-  if (gameoptionsCursor >= mNumGameOptions()) gameoptionsCursor = 0;
 
   if (maxplayers === 0) {
     maxplayers = localServer().maxClients;
   }
+  mApplyGameSettings();
   if (maxplayers < 2) {
-    maxplayers = MAX_SERVER_CLIENTS;
+    maxplayers = mMaxPlayersLimit;
   }
+  if (gameoptionsCursor >= mNumGameOptions()) gameoptionsCursor = 0;
 }
 
 /** @see WinQuake/menu.c M_GameOptions_Draw */
@@ -181,10 +224,10 @@ function mGameOptionsDraw() {
   mPrint(160, 40, "begin game");
 
   for (let i = 1; i < mNumGameOptions(); i++) {
-    mGameOptionsDrawRow(i, gameoptionsCursorTable[i]);
+    mGameOptionsDrawRow(mShownRows[i], mShownY[i]);
   }
   if (!mLobbyListsRooms() && mCanHostInBrowser()) {
-    mPrint(0, 136, INVITE_NOTE);
+    mPrint(0, mShownY[mShownY.length - 1], INVITE_NOTE);
   }
 
   // Why Start Game failed
@@ -196,7 +239,7 @@ function mGameOptionsDraw() {
     mPrint(0, 168, HOST_NOTE[1]);
   }
 
-  mDrawCursor(144, gameoptionsCursorTable[gameoptionsCursor]);
+  mDrawCursor(144, mShownY[gameoptionsCursor]);
 }
 
 const GAMEOPTIONS_LABELS = [
@@ -264,14 +307,15 @@ function mGameOptionsDrawFooter(y: number) {
 
 /** @see WinQuake/menu.c M_NetStart_Change */
 function mNetStartChange(dir: number) {
-  switch (gameoptionsCursor) {
+  switch (mShownRows[gameoptionsCursor]) {
     case 1: // Max players
       // menu.c also shows a "see techinfo.txt" box when the cap is hit.
       // It points at command-line parms the browser has no way to pass,
       // so it is left out.
+      mMaxPlayersChosen = true;
       maxplayers += dir;
-      if (maxplayers > MAX_SERVER_CLIENTS) {
-        maxplayers = MAX_SERVER_CLIENTS;
+      if (maxplayers > mMaxPlayersLimit) {
+        maxplayers = mMaxPlayersLimit;
       }
       if (maxplayers < 2) {
         maxplayers = 2;
@@ -279,6 +323,7 @@ function mNetStartChange(dir: number) {
       break;
 
     case 2: // Game type (coop/deathmatch)
+      mGameTypeChosen = true;
       cvarSetValue("coop", coop.value !== 0 ? 0 : 1);
       break;
 
@@ -491,6 +536,8 @@ function mGameOptionsKey(key: number) {
       qcServices.sLocalSound("misc/menu2.wav");
       if (gameoptionsCursor === 0) {
         const mapName = mStartLevel().name;
+        // a row the player can't see sets no rule
+        for (const name of mHiddenCvars) cvarSetValue(name, 0);
 
         if (qcServices.netHostRoom !== null) {
           if (
@@ -550,6 +597,10 @@ function mGameOptionsRows() {
   if (listed) {
     rows.push(mRow("gameoptions.listed", "Listed", "choice", mListedText()));
   }
+  // in the cursor's order, so a row's index is its cursor
+  for (let row = LISTED_ROW - 1; row > 0; row--) {
+    if (mShownRows.includes(row) === false) rows.splice(row, 1);
+  }
   if (menuState.mReturnReason.length !== 0) {
     rows.push(mRow("gameoptions.status", menuState.mReturnReason));
   } else if (mCanHostInBrowser()) {
@@ -568,12 +619,16 @@ export const gameOptionsScreen: MenuScreen = mScreen({
   big: {
     title: () => "New Game",
     count: mNumGameOptions,
-    drawRow: (i, y) => mGameOptionsDrawRow(i, i === 8 ? y - 4 : y),
+    drawRow: (i, y) =>
+      mGameOptionsDrawRow(
+        mShownRows[i],
+        mShownRows[i] === 8 ? y - 4 : y,
+      ),
     cursorX: 144,
     footerHeight: 26,
     drawFooter: mGameOptionsDrawFooter,
   },
-  rowAt: (vy) => mTableRowAt(vy, gameoptionsCursorTable, mNumGameOptions()),
+  rowAt: (vy) => mTableRowAt(vy, mShownY, mNumGameOptions()),
   hover: (row) => {
     gameoptionsCursor = row;
   },

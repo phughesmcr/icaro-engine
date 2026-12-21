@@ -490,10 +490,31 @@ Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
 Deno.test("the game's icaro.json names the map when -map doesn't", () => {
   const applied = (firstMap, ...args) => {
     const config = parseArgs(args, createConfig());
-    Room_ApplyGameSettings(config, { firstMap });
+    Room_ApplyGameSettings(config, {
+      firstMap,
+      players: { default: null, max: null },
+      rooms: { type: null, hide: [] },
+    });
     return config.maps.join();
   };
   assertEqual(applied("arena"), "arena");
   assertEqual(applied(null), "start");
   assertEqual(applied("arena", "-map", "start"), "start");
+});
+
+Deno.test("the game's icaro.json sets the player count and co-op no flag did", () => {
+  const applied = (...args) => {
+    const config = parseArgs(args, createConfig());
+    Room_ApplyGameSettings(config, {
+      firstMap: null,
+      players: { default: 6, max: 8 },
+      rooms: { type: "coop", hide: [] },
+    });
+    return config.maxClients + " " + config.gameOptions.coop;
+  };
+  assertEqual(applied(), "6 1");
+  assertEqual(applied("-dedicated"), "6 1");
+  assertEqual(applied("-dedicated", "2"), "2 1");
+  assertEqual(applied("-maxclients", "12", "-coop", "0"), "12 0");
+  assertEqual(applied("-map", "dm1,dm2"), "6 undefined");
 });

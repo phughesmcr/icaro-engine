@@ -121,6 +121,7 @@ export interface GameServerConfig {
   certFile: string;
   keyFile: string;
   maxClients: number;
+  maxClientsGiven: boolean;
   maxPerIp: number;
   maps: string[];
   mapGiven: boolean;
@@ -141,6 +142,7 @@ export function createConfig(): GameServerConfig {
     certFile: "cert.pem",
     keyFile: "key.pem",
     maxClients: 4,
+    maxClientsGiven: false, // -maxclients or -dedicated <n>
     maxPerIp: 8, // -maxperip <n>: connections open from one address
     maps: [GD_MAPS.hub], // -map <name>[,<name>...]: several are played in turn
     mapGiven: false, // without -map, the game's icaro.json names the map
@@ -179,6 +181,7 @@ export function parseArgs(
       }
     } else if (arg === "-maxclients" && args[i + 1]) {
       config.maxClients = clampMaxClients(args[++i]);
+      config.maxClientsGiven = true;
     } else if (arg === "-dedicated") {
       // The server is always dedicated; the flag only sets the player count,
       // as host.c Host_Init: atoi of the next token, 8 when there is none or
@@ -189,6 +192,8 @@ export function parseArgs(
       config.maxClients = n >= 1 ?
         Math.min(MAX_PLAYERS_LIMIT, n) :
         Math.min(MAX_PLAYERS_LIMIT, 8);
+      // bare -dedicated only says to serve: the game may set the count
+      config.maxClientsGiven ||= n >= 1;
     } else if (arg === "-map" && args[i + 1]) {
       config.maps = args[++i].split(",").map((name) => name.trim());
       config.mapGiven = true;
@@ -342,6 +347,16 @@ export function Room_ApplyGameSettings(
 ): void {
   if (config.mapGiven === false && settings.firstMap !== null) {
     config.maps = [settings.firstMap];
+  }
+  if (config.maxClientsGiven === false && settings.players.default !== null) {
+    config.maxClients = settings.players.default;
+  }
+  // several maps are a deathmatch rotation (configError)
+  if (
+    settings.rooms.type === "coop" && config.gameOptions.coop === undefined &&
+    config.maps.length === 1
+  ) {
+    config.gameOptions.coop = 1;
   }
 }
 
