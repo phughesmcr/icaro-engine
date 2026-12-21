@@ -1,8 +1,11 @@
 // Origin: Icaro
 // What a page built for a game says of itself in its <meta> tags, which
-// tools/client-build/game_settings.js writes from the game's icaro.json. These
-// come from the page alone, never a pak: a pak a player or a link adds must
+// tools/client-build/ writes (join.js, and game_settings.js from the game's
+// icaro.json). These come from the page alone, never a pak: a pak a player or a link adds must
 // not name the site, nor choose a lobby that is used without asking.
+
+/** The <meta name> of the game directory the page starts (join.js). */
+export const PAGE_GAME_META = "icaro-game";
 
 /** The <meta name> of the game's name. */
 export const PAGE_NAME_META = "icaro-name";

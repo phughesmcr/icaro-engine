@@ -147,7 +147,7 @@ otherwise, where there is one.
 | The software renderer | id | not planned | |
 | Refraction in see-through water (`r_waterstyle 2`) | FTE | done | off by default (`r_waterstyle 1`); water and slime only, with alpha below 1 (FTE refracts any opacity, mixes by fresnel; lava and teleporters stay as FTE's defaults); styles 0, 3, 4 and 5 are missing; not in WebXR |
 | Normal and gloss maps on walls (`_norm`, `_gloss`) | FTE | planned | after 1.0 |
-| Shadow maps | FTE | missing | parked: see Decisions |
+| Shadow maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
 | Antialiasing (`vid_fsaa`) | QS, IW | not planned | Quake had none |
 
 ## In flight and planned
@@ -265,13 +265,9 @@ Light and colour:
   surface keeps one out only when it keeps both out). Lights near water aren't limited, because id's maps say that nothing is
   visible across its surface, nor is any light with `r_novis 1` or on a map without
   visibility data.
-- Shadow maps are parked. The lightmap already holds the world's shadows, and
-  `r_shadows` draws Quake's simple ones under models. If they return, off by default:
-  1. One sun map (1024², about 4 reads a pixel, a limited distance), cast only by
-     things that move. It may darken only the sun's share of the light, or places
-     already in shadow darken twice, and the lightmap doesn't store that share.
-  2. Then one point light, on desktop only: up to 6 passes, and about 6 MB at 512².
-  3. More only if `r_gputime` on the S25 Ultra and iPhone 11 leaves room.
+- Shadow maps are not planned: they don't serve link-shared multiplayer web games
+  (owner, 21 December 2026). The lightmap already holds the world's shadows, and
+  `r_shadows` draws Quake's simple ones under models.
 - `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
   with the gamma as WinQuake did; other engines drop them. To turn them off, use
   `gl_cshiftpercent 0`. In VR, 0 does drop them.

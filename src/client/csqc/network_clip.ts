@@ -17,7 +17,8 @@
 // - another player who is alive, unless the move is MOVE_NOMONSTERS, as in
 //   DarkPlaces (FTEQW clips none). Deviation, as DarkPlaces: never the local
 //   player, whom Quakespasm-Spiked clips too, so that a trace from the
-//   player's own origin starts solid.
+//   player's own origin starts solid. Deviation, for the same reason: nor the
+//   player viewed (cl.viewentity), whom a spectator traces from.
 // The server decides solidity for each client (physents.ts physentSolid),
 // so the local player's own missiles are never hit, as in prediction.
 //
@@ -25,18 +26,17 @@
 // - the nearer hit is kept, and one the trace starts in only adds the
 //   startsolid and allsolid flags, as FTEQW. QSS, and the server for its
 //   boxes (svClipToTouch), take the one started in, which would let a trace
-//   from inside a monster or a spectated player pass through walls;
+//   from inside a monster or a player pass through walls;
 // - a box is clipped as the trace's box, never MOVE_MISSILE's, as in QSS:
 //   the client isn't told which are monsters;
 // - a brush entity's angles are not used, as the server's own clip does not
 //   rotate brush models either;
-// - entities outside the move's box are skipped (QSS tests none, FTEQW does);
+// - entities outside the move's box are skipped (QSS culls none, FTEQW does);
 // - DarkPlaces' and FTEQW's MOVE_WORLDONLY (3) is MOVE_NORMAL, as on the
 //   server.
 
 import { brushBlocks } from "../../sim/limits.ts";
 import { PF_DEAD, PS_BOX, PS_BSP } from "../../net/protocol/protocol_defs.ts";
-import { EntityState } from "../../sim/entity_types.ts";
 import {
   type Vec3Read,
   vectorAdd,
@@ -58,7 +58,9 @@ import {
 import { cl, clEntities } from "../session.ts";
 
 // scratch (Golden Rule #4): one trace runs no QuakeC, so nothing re-enters
-const _state = new EntityState();
+const _origin = new Float32Array(3); // a snapshot entity's, out of its arrays
+const _entMins = new Float32Array(3);
+const _entMaxs = new Float32Array(3);
 const _trace = new Trace();
 const _boxMins = new Float32Array(3);
 const _boxMaxs = new Float32Array(3);
@@ -106,6 +108,8 @@ export function csqcClipToNetwork(
     _boxMins[i] = lo + mins[i] - 1;
     _boxMaxs[i] = hi + maxs[i] + 1;
   }
+  // deliberate: not masked as QSS's SV_Move does (type & 3), to match Icaro's
+  // server (world_clip.ts), which has none of traceline's extra flags
   const nomonsters = type === MOVE_NOMONSTERS;
   clipEntities(mins, maxs, nomonsters, trace);
   if (!nomonsters && !trace.allsolid) clipPlayers(mins, maxs, trace);
@@ -133,13 +137,18 @@ function clipEntities(
     // the skin arrives as its byte; a negative one is a contents volume
     const skin = pak.skin[i];
     if (!brushBlocks(skin >= 128 ? skin - 256 : skin)) continue;
-    const state = pak.load(i, _state);
-    const number = state.number;
+    // only what the cull and the clip read, not the whole state (pak.load):
+    // tracetoss comes here for each of its steps
+    const number = pak.number[i];
     const ent = clEntities[number];
     // where it is drawn, once it is (connection.ts clLinkPacketEntities)
-    const origin = ent.msgtime === cl.mtime[0] ? ent.origin : state.origin;
+    let origin = ent.origin;
+    if (ent.msgtime !== cl.mtime[0]) {
+      readVec(pak.origin, i, _origin);
+      origin = _origin;
+    }
     if ((solid & PS_BSP) !== 0) {
-      const model = cl.modelPrecache[state.modelindex];
+      const model = cl.modelPrecache[pak.modelindex[i]];
       if (
         model === null || model === undefined || model.type !== mod_brush ||
         model.hulls === null
@@ -156,19 +165,30 @@ function clipEntities(
       vectorSubtract(hull.clipMins, mins, _offset);
       vectorAdd(_offset, origin, _offset);
       if (clipHull(hull, trace)) _hit = number;
-    } else if (clipBox(origin, state.mins, state.maxs, mins, maxs, trace)) {
-      _hit = number;
+    } else {
+      readVec(pak.mins, i, _entMins);
+      readVec(pak.maxs, i, _entMaxs);
+      if (clipBox(origin, _entMins, _entMaxs, mins, maxs, trace)) _hit = number;
     }
     if (trace.allsolid) return;
   }
 }
 
+// entity i's vector in one of packetEntities' arrays
+function readVec(from: Float32Array, i: number, out: Float32Array): void {
+  const at = 3 * i;
+  out[0] = from[at];
+  out[1] = from[at + 1];
+  out[2] = from[at + 2];
+}
+
 // the other players who are alive, where they are drawn
 function clipPlayers(mins: Vec3Read, maxs: Vec3Read, trace: Trace): void {
   const local = cl.playerentity - 1;
+  const viewed = cl.viewentity - 1;
   const serverSequence = clGetServerSequence();
   for (let j = 0; j < cl.maxclients; j++) {
-    if (j === local) continue;
+    if (j === local || j === viewed) continue;
     const player = clGetPredictedPlayer(j);
     if (
       player === null || player.serverSequence !== serverSequence ||

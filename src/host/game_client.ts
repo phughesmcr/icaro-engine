@@ -13,6 +13,7 @@
 import { type AgentGame, NO_AGENT_GAME } from "../game-api/agent_game.ts";
 import type {
   ClientAssets,
+  ClientGame,
   GameClient,
   TempEntities,
 } from "../game-api/game_module.ts";
@@ -27,6 +28,8 @@ interface GameClientState {
    * before clHostRegister
    */
   protocolId: string;
+  /** The game profile's svc handlers (ClientGame.protocol.svcs) */
+  svcs: ClientGame["protocol"]["svcs"];
   /** The game's content names, or NO_CLIENT_ASSETS before clHostRegister */
   assets: ClientAssets;
   /** The game's agent description, or NO_AGENT_GAME before clHostRegister */
@@ -48,6 +51,7 @@ export const gameClientState: GameClientState = {
   client: null,
   tempEntities: null,
   protocolId: "",
+  svcs: [],
   assets: NO_CLIENT_ASSETS,
   agent: NO_AGENT_GAME,
 };

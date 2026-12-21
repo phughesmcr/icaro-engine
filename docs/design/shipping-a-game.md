@@ -144,7 +144,7 @@ ships.
 | A lobby of its own | any lobby but the page's own host is asked about on every load [run] | setting `lobby` |
 | Tap a choice between waves | a HUD program gets no taps [code] | not in settings: pass taps to client QuakeC, as FTE does |
 | A "ready" screen before the first wave | none; the map runs as soon as the host opens it [code] | QuakeC can do it, with a touch button |
-| A menu of its own, such as an upgrade shop | QuakeC can't make menus (MenuQC is missing) | leave; draw it in the HUD once taps work |
+| A menu of its own, such as an upgrade shop | QuakeC can't make menus (MenuQC is not planned) | leave; draw it in the HUD once taps work |
 | New monster models in the middle of a level | a model must be loaded when the map starts [code] | leave; the template explains it |
 
 Two limits of the engine matter more to a horde than any setting, and need measuring

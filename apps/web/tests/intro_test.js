@@ -580,6 +580,7 @@ Deno.test("Intro_Gate: a game's page goes by its own name and words", async () =
     headings(env).join("|") === "Swarm <& friends>",
     headings(env).join("|"),
   );
+  assert(!env.document.text().includes("LibreQuake"), "Icaro's footer");
 });
 
 Deno.test("Intro_Gate: a link shows only what can start it", async () => {

@@ -64,10 +64,18 @@ import {
 } from "../../vm/opcodes.ts";
 import { edAlloc, edFindField, edFindGlobal, edFree } from "../../vm/edict.ts";
 import { edParseEpair } from "../../vm/edict_text.ts";
-import { edFindFlags, edFindFloat, edFindString } from "../../vm/edict_find.ts";
+import { edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
 import * as pfMath from "../../vm/builtins/math.ts";
+import {
+  edCopyentity,
+  pfFindchain,
+  pfFindchainflags,
+  pfFindchainfloat,
+  pfFindflags,
+  pfFindfloat,
+} from "../../vm/builtins/entities.ts";
 import {
   type Builtin,
   clQcvm,
@@ -418,19 +426,11 @@ function pfWasfreed(): void {
 }
 
 /**
- * copyentity #400 (src, [dst]): all of src's fields, then linked.
- * Deviation: QSS's byte count looks short; every field is copied here.
+ * copyentity #400, linked into the program's world
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_copyentity
  */
 function pfCopyentity(): void {
-  const src = csqcEdictParm(OFS_PARM0);
-  const dst = qcvm.prArgc < 2 ? edAlloc() : csqcEdictParm(OFS_PARM1);
-  if (src.free || dst.free) {
-    conWarning("PF_copyentity: entity is free\n");
-  }
-  dst._intView.set(src._intView.subarray(0, dst._intView.length));
-  dst.alpha = src.alpha;
-  dst.sendinterval = src.sendinterval;
+  const dst = edCopyentity();
   svLinkEdict(csqcWorld, dst, false);
   prReturnEdict(dst);
 }
@@ -507,80 +507,6 @@ function pfFind(): void {
       prGlobalInt(OFS_PARM2),
     ),
   );
-}
-
-/**
- * findfloat #98 (start, .float field, float match)
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindFloat
- */
-function pfFindfloat(): void {
-  csqcReturnFound(
-    edFindFloat(
-      prGlobalInt(OFS_PARM0) + 1,
-      prGlobalInt(OFS_PARM1),
-      prGlobalFloat(OFS_PARM2),
-    ),
-  );
-}
-
-/**
- * findflags #449 (start, .float field, float mask)
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindFlags
- */
-function pfFindflags(): void {
-  csqcReturnFound(
-    edFindFlags(
-      prGlobalInt(OFS_PARM0) + 1,
-      prGlobalInt(OFS_PARM1),
-      prGlobalFloat(OFS_PARM2) | 0,
-    ),
-  );
-}
-
-/**
- * The chain of the edicts a search (edict_find.ts) finds, linked through
- * `chainField`, which is a third argument or `.chain`. The last found is the
- * head, as in id.
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChain
- */
-function csqcFindChain(
-  next: (from: number, field: number, match: number) => number,
-  match: number,
-): void {
-  const field = prGlobalInt(OFS_PARM0);
-  const chainField = qcvm.prArgc > 2 ? prGlobalInt(OFS_PARM2) : -1;
-  let chain = csqcWorldEdict();
-  for (let e = next(1, field, match); e >= 0; e = next(e + 1, field, match)) {
-    const ed = prEdictNum(e);
-    if (chainField >= 0) ed._intView[chainField] = prEdictToProg(chain);
-    else ed.v.chain = prEdictToProg(chain);
-    chain = ed;
-  }
-  prReturnEdict(chain);
-}
-
-/**
- * findchain #402 (.string field, string match, [.entity chain])
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChain
- */
-function pfFindchain(): void {
-  csqcFindChain(edFindString, prGlobalInt(OFS_PARM1));
-}
-
-/**
- * findchainfloat #403
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChainFloat
- */
-function pfFindchainfloat(): void {
-  csqcFindChain(edFindFloat, prGlobalFloat(OFS_PARM1));
-}
-
-/**
- * findchainflags #450
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChainFlags
- */
-function pfFindchainflags(): void {
-  csqcFindChain(edFindFlags, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /**

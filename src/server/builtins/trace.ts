@@ -8,6 +8,8 @@ import {
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
+  OFS_PARM4,
+  OFS_PARM5,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
@@ -23,6 +25,7 @@ import {
 } from "../../sim/mathlib.ts";
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import {
+  type Edict,
   prEdictNum,
   prEdicts,
   prEdictToProg,
@@ -81,21 +84,10 @@ export function svClearTraceScratch(): void {
   tossTrace.ent = null;
 }
 
-/**
- * Used for use tracing and shot targeting
- *
- * traceline (vector1, vector2, tryents, ignore)
- * @see WinQuake/pr_cmds.c PF_traceline
- */
-export function pfTraceline(): void {
-  const v1 = prGlobalVector(OFS_PARM0);
-  const v2 = prGlobalVector(OFS_PARM1);
-  const nomonsters = prGlobalFloat(OFS_PARM2) | 0;
-  const ent = prGlobalEdict(OFS_PARM3);
-
-  // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: some
-  // progs.dat pass NaN vectors, which would poison the trace. Zero them in
-  // place (G_VECTOR is a view on the globals), warning when developer is set.
+// Deliberate deviation from id, taken from Ironwail/QuakeSpasm: some progs.dat
+// pass NaN vectors, which would poison the trace. Zero them in place (G_VECTOR
+// is a view on the globals), warning when developer is set.
+function prZeroNaNTrace(v1: Float32Array, v2: Float32Array, ent: Edict): void {
   const v1nan = Number.isNaN(v1[0]) || Number.isNaN(v1[1]) ||
     Number.isNaN(v1[2]);
   const v2nan = Number.isNaN(v2[0]) || Number.isNaN(v2[1]) ||
@@ -115,6 +107,21 @@ export function pfTraceline(): void {
       v2[0] = v2[1] = v2[2] = 0;
     }
   }
+}
+
+/**
+ * Used for use tracing and shot targeting
+ *
+ * traceline (vector1, vector2, tryents, ignore)
+ * @see WinQuake/pr_cmds.c PF_traceline
+ */
+export function pfTraceline(): void {
+  const v1 = prGlobalVector(OFS_PARM0);
+  const v2 = prGlobalVector(OFS_PARM1);
+  const nomonsters = prGlobalFloat(OFS_PARM2) | 0;
+  const ent = prGlobalEdict(OFS_PARM3);
+
+  prZeroNaNTrace(v1, v2, ent);
 
   // the trace is copied into the globals below, before any other svMoveInto or
   // QuakeC, so one scratch trace_t serves every traceline
@@ -136,7 +143,35 @@ export function pfTraceline(): void {
   prSetTraceGlobals(trace);
 }
 
-// the trace_ globals of traceline and tracetoss
+/**
+ * void(vector v1, vector mins, vector maxs, vector v2, float nomonsters,
+ * entity ignore) tracebox = #90. As there, and unlike traceline, it is not
+ * lag compensated (antilag.ts).
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_tracebox
+ */
+export function pfTracebox(): void {
+  const v1 = prGlobalVector(OFS_PARM0);
+  const v2 = prGlobalVector(OFS_PARM3);
+  const ent = prGlobalEdict(OFS_PARM5);
+  prZeroNaNTrace(v1, v2, ent);
+  if (tracelineTrace === null) {
+    tracelineTrace = new Trace();
+  }
+  prSetTraceGlobals(
+    svMoveInto(
+      svServer().world,
+      v1,
+      prGlobalVector(OFS_PARM1),
+      prGlobalVector(OFS_PARM2),
+      v2,
+      prGlobalFloat(OFS_PARM4) | 0,
+      ent,
+      tracelineTrace,
+    ),
+  );
+}
+
+// the trace_ globals of traceline, tracebox and tracetoss
 function prSetTraceGlobals(trace: Trace): void {
   const globals = prGlobalStruct();
   globals.trace_allsolid = trace.allsolid ? 1 : 0;
