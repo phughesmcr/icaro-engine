@@ -35,6 +35,10 @@ import {
 } from "../../../src/platform/pak_prefetch.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
+import {
+  PAGE_GAME_META,
+  pageSetting,
+} from "../../../src/platform/page_settings.ts";
 
 productsSet(quakeProducts);
 sysSetPage(browserPageHooks);
@@ -48,10 +52,9 @@ const loadedURL = location.href;
 // (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all
 // see the game
 function defaultGameApply() {
-  const meta = document.querySelector('meta[name="icaro-game"]');
   const search = urlCfgDefaultGameSearch(
     location.search,
-    meta !== null ? meta.getAttribute("content") : null,
+    pageSetting(PAGE_GAME_META),
   );
   if (search === null) return;
   history.replaceState(

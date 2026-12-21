@@ -61,6 +61,7 @@ import {
   urlCfgLauncher,
 } from "../../../src/platform/browser/url_config.ts";
 import {
+  PAGE_GAME_META,
   PAGE_NAME_META,
   pageSetting,
 } from "../../../src/platform/page_settings.ts";
@@ -499,7 +500,7 @@ export function introSite(doc: Document): IntroSite | null {
   return {
     name,
     description: pageSetting("description", doc),
-    game: pageSetting("icaro-game", doc),
+    game: pageSetting(PAGE_GAME_META, doc),
   };
 }
 
@@ -1433,8 +1434,11 @@ function introShow(
       );
     }
 
+    // a game's page, with or without its own words (icaro.json)
     const foot = small(
-      "LibreQuake and your paks download when you press a button. ",
+      pageSetting(PAGE_GAME_META, doc) === null && site === null ?
+        "LibreQuake and your paks download when you press a button. " :
+        "Nothing large downloads until you press a button. ",
       box,
     );
     introEl(doc, "a", "Privacy", foot).href = "privacy/";

@@ -580,6 +580,24 @@ Deno.test("Intro_Gate: a game's page goes by its own name and words", async () =
     headings(env).join("|") === "Swarm <& friends>",
     headings(env).join("|"),
   );
+  assertGameFooter(env);
+});
+
+/** A game's page names no LibreQuake in its footer. */
+function assertGameFooter(env) {
+  const text = env.document.text();
+  assert(
+    text.includes("Nothing large downloads until you press a button. "),
+    text,
+  );
+  assert(!text.includes("LibreQuake"), "Icaro's footer");
+}
+
+Deno.test("Intro_Gate: a game's page without icaro.json has its footer too", async () => {
+  const env = fakeEnv();
+  env.document.metas = { "icaro-game": "swarm" };
+  await open("?base=icaro&game=swarm", env);
+  assertGameFooter(env);
 });
 
 Deno.test("Intro_Gate: a link shows only what can start it", async () => {

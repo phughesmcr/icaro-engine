@@ -126,8 +126,8 @@ Without one, the page keeps Icaro's title, address and share card. With
 | `contact` | the privacy page's Contact section (`https:` or `mailto:`); left out, the section goes |
 | `icon` | the page's, app's and loading screen's icon: a PNG, 512 pixels square. Left out, Icaro's mark stays |
 | `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
-| `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start` |
-| `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 16; the menu always offers at least 2. `default` is also a dedicated server's `-maxclients`, unless one is given |
+| `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start`. The build stops unless the game's paks or Icaro's have `maps/<firstMap>.bsp`; it looks nowhere else |
+| `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 16; the menu always offers at least 2. `default` is also a dedicated server's `-maxclients`, unless one is given, and `max` caps the server's count then too, so `{"max": 2}` gives 2 |
 | `rooms` | the room menu's first Game Type (`type`: `coop` or `deathmatch`) and the rows it leaves out (`hide`: `teamplay`, `fraglimit`, `timelimit`), which it sets to 0. `coop` is also a dedicated server's `-coop 1` unless `-coop` is given or `-map` lists several |
 | `lobby` | where the page finds rooms: a `wss:` address ending in `/lobby`, with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
 
@@ -139,7 +139,8 @@ The build writes `name` and `lobby` into `<meta name="icaro-name">` and
 `<meta name="icaro-lobby">` (without its `/lobby`, as `?server=` takes it), which the engine reads from the page only, never
 from a pak (`src/platform/page_settings.ts`). The player isn't asked about the
 `lobby`; a `?server=` link that names another still is. The lobby is the maker's
-to run: Icaro's doesn't admit other sites.
+to run: Icaro's deployed lobby refuses other sites' pages, through its
+`LOBBY_ORIGINS` ([wrangler.jsonc](../../lobby/worker/wrangler.jsonc)).
 
 The build also adds the file itself to the game's last pak, in place of any
 `icaro.json` there, and the engine reads `firstMap`, `players` and `rooms`
