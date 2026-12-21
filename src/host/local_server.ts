@@ -227,11 +227,18 @@ export function localServerForward(): boolean {
 }
 
 /**
+ * The server-local commands (localServerCommand) run since the agent API
+ * cleared it: without a local server they print nothing, and it says so.
+ */
+export const localServerOnlyRan = new Set<string>();
+
+/**
  * A server command that, on a page whose server runs in a Worker, runs there
  * instead (localServerForward).
  */
 export function localServerCommand(fn: () => void): () => void {
   return () => {
+    localServerOnlyRan.add(cmdArgv(0));
     if (localServerForward() === false) fn();
   };
 }
