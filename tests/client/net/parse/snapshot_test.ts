@@ -259,6 +259,10 @@ Deno.test("a value that changes in an unacknowledged snapshot and changes back i
 
 Deno.test("a snapshot whose base the client never got is read, not applied, and a full one follows", () => {
   withGame(({ edicts, viewer, send, deliver, ack }) => {
+    const all = send();
+    deliver(all);
+    ack(all);
+    edicts[3].leafnums[0] = 5; // player 2 leaves the snapshot
     const first = send();
     deliver(first);
     ack(first);
@@ -276,14 +280,19 @@ Deno.test("a snapshot whose base the client never got is read, not applied, and 
       "the player is left as it was",
     );
     assertEqual(cl.stats[STAT_HEALTH], 100, "the client data is left too");
-    // and every player stays present (and solid) to prediction
-    for (let i = 0; i < PLAYERS; i++) {
+    // and the last snapshot's players stay present (and solid) to prediction
+    for (let i = 0; i < 2; i++) {
       assertEqual(
         clGetPredictedPlayer(i).serverSequence,
         clGetServerSequence(),
         `player ${i} is still in the current snapshot`,
       );
     }
+    // but one who had left it is not carried back in
+    assert(
+      clGetPredictedPlayer(2).serverSequence !== clGetServerSequence(),
+      "the departed player stays gone",
+    );
     // a second refusal in a row too
     deliver(send());
     assertEqual(
@@ -291,9 +300,14 @@ Deno.test("a snapshot whose base the client never got is read, not applied, and 
       clGetServerSequence(),
       "still there after two",
     );
+    assert(
+      clGetPredictedPlayer(2).serverSequence !== clGetServerSequence(),
+      "and still gone after two",
+    );
 
     // clc_move asks for a full update (validsequence 0)
     viewer.deltaSequence = -1;
+    edicts[3].leafnums[0] = 0; // player 2 back in sight
     const full = send();
     assertEqual(full.age, 0, "a full snapshot");
     deliver(full);
