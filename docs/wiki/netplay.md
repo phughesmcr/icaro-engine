@@ -364,22 +364,35 @@ day, the certificate expires and the player gets back in.
   tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up from 2,
   because moves are repeated. One target is narrowly missed: at 20 Hz without loss,
   other players' steps between frames reach 7.2 units for 95 frames in 100, against a
-  target of 7 (13 to 18 before).
+  target of 7 (13 to 18 before). That was revision 14; the whole matrix hasn't been run
+  since. Part of it was run for revision 20 (#1661), with the same prediction errors,
+  and #1670 ran a smaller matrix of its own on `lqdm1` for revision 21: the same errors
+  and upload (6.2 to 6.7 KB/s), and 27 to 30% fewer bytes down.
+- The harness's loss drops unreliable frames, as WebRTC's unreliable channel does.
+  An official server's WebSocket loses none but holds back what follows a lost
+  segment, and nothing measures play on one over a lossy network.
 
 Connecting:
 
 - An ICE restart can't repair a dead path, such as Wi-Fi to mobile: its offer
-  can't arrive, and the connection closes 10 s later than it would without one.
+  can't arrive, and the connection closes 10 s later than it would without one. The
+  player then joins again by itself and keeps its place ([holding a place](#holding-a-place)).
 - A shown host whose frames come more than 100 ms apart but leave the page idle for
   under 40 ms isn't treated as stalled, so its room can run slow.
-- A host's mod isn't named to the joiner. The join stops if a model is missing or the map
-  has another number of submodels, and says that the server may run a mod. A mod that
-  replaces a map with one of the same number still loads the wrong map.
+- A room's link names the host's mod (`?game=`), but the lobby doesn't: its room list
+  and a typed code give only the base data, so those joiners start without the mod. The
+  join stops if a model is missing or the map has another number of submodels, and says
+  that the server may run a mod. A mod that replaces a map with one of the same number
+  still loads the wrong map.
 - A link to a mission pack or a mod stops with a "not found" error for a player who has
   id's data but not that pack. The launcher asks only for the base data that is missing.
-- Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
-  a minute from an address, 2 at a time to one room, and 16 connections. The rest go back
-  to the menu. An [official server](#official-servers) doesn't use the lobby.
+- Players behind one address can't fill a 16-player room at once. The lobby takes 10
+  joins a minute from an address, 8 joining at once (2 of them to one room), and 16
+  connections, of which only 4 may be neither hosting nor joining, as a player looking
+  at the room list is. Cloudflare's filter in front of it takes 30 connections a
+  minute, and past 10 relay credentials a minute gives STUN only. The rest go back to
+  the menu. An [official server](#official-servers) doesn't use the lobby; its
+  `-maxperip` is the answer for a venue.
 - No official server is set up and no event has been run: the link and 16 players from one
   address were tried only on one machine.
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
@@ -401,11 +414,10 @@ Connecting:
   are Icaro's own, because Cloudflare has none for its relay's use, and go only to
   a webhook or the Worker's log. A host may renew its credentials for as long as
   its room lives, within the limit for its address.
-- The "Connecting to" message gives the room's code but doesn't name the lobby that a link uses, though
-  the question before it does for a lobby that isn't the default.
 - The lobby's first filter counts in each Cloudflare location on its own. Its
-  limit on messages starts again when it wakes from sleep, and what it writes past
-  the free plan's daily quota is kept only in memory. A firewall rule in
+  limit on messages is kept only in memory, so it starts again when the lobby wakes
+  from sleep; its other rate limits are stored, but past the free plan's daily quota of
+  writes only in memory. A firewall rule in
   Cloudflare's dashboard would be an optional extra. (unchecked)
 
 Prediction, in units, with lag as each way:
@@ -429,7 +441,7 @@ Prediction, in units, with lag as each way:
   22 such errors were dead players in lava, which nobody sees; the other 9 were on
   one staircase of `lqdm7`, where the server climbed a step and the client didn't.
   Other players' old positions in the client's replay are part of it, and rounding
-  of the position is another; the rest isn't explained.
+  of the position, which revision 17 removed, was another; the rest isn't explained.
 - With 200 ms of lag, the runs of 11 December 2026 corrected the view by more than
   30 units 280 times. 112 were respawns or teleports, which nobody can predict. The
   other 168 (half of them under 65 units) aren't explained. Some are a player
@@ -489,16 +501,24 @@ Safety:
 
 - The host's own page runs the server, so a host has no ping and can cheat with a
   modified client.
-- Of the files a server names and the client fetches, only maps, skies and alias
-  models are known to have their names checked.
+- A name the file system probes or fetches for is refused if it has a `..` part,
+  starts with a slash or has a colon (#1605). A map a server names has the stricter
+  check of `urlCfgMapPathIsSafe`, and a sky or an alias model's MD5 replacement that
+  of `urlCfgAssetPathIsSafe`. The rest, such as sounds and the `.mdl` itself, are
+  fetched as
+  `basePath + name` from a game directory that has no listing, so a `%2e%2e`, `?`,
+  `#` or control character in a name still reaches the URL parser: at worst another
+  file on the page's own site.
 - A link's lobby other than the page's own (`?server=`) is asked about once, with its
   whole host. After the yes, nothing shown while joining names that lobby: the
-  console's `Auto-joining room` and `WebRTC connecting to room` lines give the code
-  only.
-- The limits of the packet readers for the lobby and WebRTC haven't been fuzzed.
-- A host notices a lost lobby when its browser closes the socket. A connection that
-  dies silently is noticed late, and the room is gone from the lobby after 90 seconds
-  until then. (unchecked)
+  "Connecting to" message and the console's `Auto-joining room` and `WebRTC
+  connecting to room` lines give the code only.
+- The limits of the packet readers for the lobby and WebRTC haven't been fuzzed;
+  only Quake's message parsers have (`tests/support/fuzz.ts`).
+- A host notices a lost lobby only when its browser closes the socket: it sends a
+  heartbeat every 30 seconds but waits for no answer. A connection that dies silently
+  is noticed late, and the lobby drops a room whose host it hasn't heard from for 90
+  seconds, so the room is missing from the list until the host notices. (unchecked)
 - The lobby of `deno task lan` keeps rooms in memory, so restarting it loses them.
 
 Not tried (unchecked):
