@@ -612,3 +612,26 @@ Deno.test({
     assert(/ noclip/.test(first(await call("observe"))), "after setpos");
   },
 });
+
+Deno.test({
+  name:
+    "agent observe: seen leaves out what a closed door hides, not only a wall",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(7, true);
+    // lq_e1m1, beside door #300: the world trace alone sees a grunt past it
+    await call("cmd", { text: "setpos 780 1104 176" });
+    await call("step", { tics: 1 });
+    const traced = agentEntities(64, false).filter((e) => e.visible !== false);
+    const seen = agentEntities(64, false, true);
+    const ids = new Set(seen.map((e) => e.id));
+    const behind = traced.filter((e) => !ids.has(e.id)).map((e) => e.kind);
+    assert(behind.includes("grunt"), "the door hides nothing: " + behind);
+    assert(
+      seen.every((e) =>
+        e.visible === true && traced.some((t) => t.id === e.id)
+      ),
+      "seen lists one out of sight: " + JSON.stringify(seen),
+    );
+  },
+});

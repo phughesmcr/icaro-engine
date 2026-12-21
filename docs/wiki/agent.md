@@ -46,8 +46,9 @@ The task that starts the server picks its profile; no client can change it.
 agent-mcp-bench` is **benchmark**: `open`, `close`, `start`, `step`, `observe`,
 `key` and `menu`, with what a player could see and nothing else. At start the
 server checks its own grants against its profile's and exits, naming each one
-that differs, if they don't match. No profile lists `screenshot`, since the
-headless host has no pixels.
+it lacks or has unscoped and shouldn't. Deno can't list grants, so a scoped
+extra such as `--allow-net=host` isn't seen. No profile lists `screenshot`,
+since the headless host has no pixels.
 
 In play, `truth: true` adds what only the game's server knows: monster health,
 doors, buttons, lifts, exits and teleporters. Every tool that returns an
@@ -57,7 +58,7 @@ has what is in the latest update but behind a wall, marked `hidden`.
 A benchmark session's child enforces its rules, so they hold for a caller that
 writes to its pipes directly. It runs no `goto`, `turn_to`, `attack` or `cmd`,
 refuses `truth: true` and the map tier, and lists only the entities in the
-player's line of sight. `key` refuses the console's keys, a key bound to
+player's line of sight, past walls and brush entities such as a closed door. `key` refuses the console's keys, a key bound to
 `toggleconsole`, and every key but escape while the console takes the keys (as
 it does with no game). `key` and `menu` refuse the Options menu's "Go to
 console". An observation keeps the status line (map, time, health, armor,
@@ -120,7 +121,7 @@ level or connection.
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play` and `benchmark` profiles, picked by the task; no `screenshot` headless |
-| A fair-play profile for benchmarks | partial | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth` or map tier, enforced in the child. A QuakeC cheat sent as `step`'s impulse (id's `impulse 9`) and a save loaded from the menu are not refused. Scores compare only within one profile |
+| A fair-play profile for benchmarks | partial | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth` or map tier, enforced in the child. A QuakeC cheat sent as `step`'s impulse is not refused: on LibreQuake `impulse 9` gives every weapon, ammo and both keys, and `impulse 255` the quad. Nor is a save loaded from the menu. Scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |

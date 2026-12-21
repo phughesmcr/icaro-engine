@@ -55,11 +55,12 @@
 // with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto,
 // turn_to, attack or cmd); truth: true and the map tier are refused even with
 // a local server; the entity list has only what is in the player's line of
-// sight (seen); key refuses the console keys, a key bound to toggleconsole and
-// any key but escape while the console takes the keys, and key and menu refuse
-// the Options menu's "Go to console". Each refusal is an error that names the
-// profile, so a client that writes to the child's pipes directly is refused
-// too.
+// sight, past walls and brush entities (seen). key refuses the console keys, a
+// key bound to toggleconsole and any key but escape while the console takes
+// the keys, and key and menu refuse the Options menu's "Go to console". Each
+// refusal is an error that names the profile, so a client that writes to the
+// child's pipes directly is refused too. Impulses are raw input: a QuakeC
+// cheat sent as one (id's impulse 9) is not refused.
 
 import type { AgentAction } from "../agent/api.ts";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
@@ -343,8 +344,10 @@ function benchmark_key(
       "key " + JSON.stringify(name) + ": the console is " + BENCHMARK,
     );
   }
+  // as agentKey clamps it
+  const count = Math.max(1, Math.min(64, Math.floor(Number(args.count) || 1)));
   let text = "";
-  for (let i = 0; i < (args.count ?? 1); i++) {
+  for (let i = 0; i < count; i++) {
     if (name !== "escape" && e.editor.keyIsConsoleActive()) {
       throw new Error(
         "key " + JSON.stringify(name) + ": the console is " + BENCHMARK +

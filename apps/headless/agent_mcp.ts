@@ -44,8 +44,11 @@
 //
 // Grants: at start this process checks its own grants against its profile's
 // table (AGENT_MCP_GRANTS, deno.json's task flags) with
-// Deno.permissions.querySync, and exits naming each one that differs, more or
-// fewer. It reads the game data folder (src/platform/deno/data_dir.ts:
+// Deno.permissions.querySync, and exits naming each one that differs: one it
+// needs and lacks, or one it has unscoped and shouldn't (net, write, sys, ffi,
+// import, any env or run). Deno can't list grants, so a scoped extra
+// (--allow-net=host) passes; the children's fixed flags, not these, are what
+// keeps the games off the network. It reads the game data folder (src/platform/deno/data_dir.ts:
 // $ICARO_DATA, else ~/.quake), wherever it is, hence the unscoped --allow-read
 // (a task can't name a folder resolved at run time), and runs deno for the
 // children. --allow-run=deno could start anything, so no network rests on the

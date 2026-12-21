@@ -6,7 +6,6 @@
 // observation.
 
 import { assert } from "../../../../tests/support/assert.ts";
-import { fileURLToPath } from "node:url";
 import { TextLineStream } from "@std/streams/text-line-stream";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { play_backend } from "../../mcp/sessions.ts";
@@ -167,12 +166,15 @@ Deno.test("session_child: truth is off unless asked for, on every op that observ
     assert(!TRUTH_ONLY.test(start.text), "start told truth:\n" + start.text);
     const told = await s.ok("start", { seed: 1, truth: true });
     assert(TRUTH_ONLY.test(told.text), "truth: true told none:\n" + told.text);
+    const grunt = Number(/^#([0-9]+) grunt /m.exec(told.text)?.[1]);
+    assert(grunt > 0, "no grunt in:\n" + told.text);
     for (
       const [op, args] of [
         ["observe", { ents: 64 }],
         ["step", { ents: 64, tics: 2 }],
         ["turn_to", { ents: 64, yaw: 90 }],
         ["goto", { ents: 64, pos: [0, 0, 0], max_tics: 2 }],
+        ["attack", { ents: 64, id: grunt, max_tics: 2 }],
       ]
     ) {
       const off = await s.ok(op, args);
@@ -277,10 +279,10 @@ Deno.test("session_child: a benchmark observation has nothing only the server kn
       assert(/ hidden( |$)/.test(l) === false, "out of sight: " + l);
       assert(blind.includes(l), "not in play's view: " + l);
     }
-    // Each seen line is one of play's, less the hidden ones
+    // Play's entities in sight are benchmark's, but those past a closed door
     const visible = entities(blind).filter((l) => !/ hidden( |$)/.test(l));
     assert(
-      lines.length === visible.length,
+      visible.length >= lines.length,
       "benchmark:\n" + seen + "\n---\nplay:\n" + blind,
     );
   } finally {
