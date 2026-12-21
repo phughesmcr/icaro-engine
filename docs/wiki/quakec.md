@@ -145,13 +145,13 @@ empty cell means that it doesn't apply there.
 | `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
-| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | done | done |
+| `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity`; the server's `tracebox` isn't lag compensated, unlike `traceline`, so a mod that uses it for hitscan or melee registers hits online differently (owner, 21 December 2026, to match QSS) | QSS, FTE | done | done |
 | String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
-| `bitshift`, `whichpack`, `search_*` | QSS, FTE | missing | done |
+| `whichpack`, `search_*` | QSS, FTE | missing | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
-| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | missing | done |
+| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
-| `instr`, `strtrim`, `crc16`, `uri_escape` | QSS, FTE | missing | done |
+| `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
 | `checkpvs`, `getmodelindex`, `stopsound`; renaming, copying and removing files | QSS, FTE | missing | done |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
@@ -175,7 +175,7 @@ Also missing from the server:
 - `traceline`'s extra flags and forms; it takes id's four arguments.
 - Loading a model or sound that the map didn't, during play. One already loaded works,
   and a new one ends the map.
-- `WritePicture`, the `SV_PausedTic` hook, `argv_start_index` and `argv_end_index`.
+- `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
 MenuQC, where a mod writes its own menus in `menu.dat` (QSS, FTE), is **not planned**:
