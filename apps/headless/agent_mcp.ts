@@ -16,9 +16,12 @@
 // play_open), because sv, cl and qcvm are module globals and headlessInit
 // runs once a process. open fixes the session's content (mcp/content.ts: the
 // repository's data, or a base and game directories of the game data folder)
-// and returns its id, which every other tool takes. close ends a session and
-// its process. This process runs no engine code: it holds the tools, the
-// sessions and their queues.
+// and returns its id, which every other tool takes; a connection has at most
+// AGENT_MCP_MAX_SESSIONS open. close ends a session and its process at once:
+// a call in flight ends with the process, and the calls queued behind it fail.
+// This process runs no game: it holds the tools, the sessions and their queues,
+// and of the engine imports only src/platform/sys.ts, for open's name check
+// (comGameDirIsValid, through mcp/content.ts).
 //
 // Grants: this process reads the game data folder (src/platform/deno/data_dir.ts:
 // $ICARO_DATA, else ~/.quake), wherever it is, hence the unscoped --allow-read
@@ -50,10 +53,14 @@
 // A child that ends (a crash, or a call with no reply in sessions.ts's
 // timeout, after which it is killed) fails that call and every later one with
 // an error that names the session. The child's stderr isn't shown: its stack
-// traces name local paths. At the end of stdin the server answers the calls
-// already queued, then closes every session; on SIGINT or SIGTERM it closes
-// them at once. A child also exits when its stdin ends, so none outlives a
-// server that is killed.
+// traces name local paths. No error names one (agent_mcp_scrub): the data
+// folder becomes <data>, the checkout ".", the home folder "~".
+//
+// At the end of stdin the server answers the calls already queued, then closes
+// every session as close does; on SIGINT or SIGTERM it closes them without
+// answering what is queued, and on a second signal it exits without waiting.
+// A child also exits when its stdin ends, so none outlives a server that is
+// killed.
 //
 // stdout belongs to the protocol, so the stdio entry point sends console output
 // to stderr.
@@ -263,21 +270,27 @@ const MENU_ARGS = z.strictObject({ session: SESSION, label: z.string() });
 /** A session as this server drives it: a mcp/sessions.ts DevSession, or a test's */
 export type AgentMcpSession = {
   request(op: string, ...args: unknown[]): Promise<unknown>;
-  close(): Promise<void>;
+  close(): Promise<void>; // resolves once its process has ended
+  kill(): void; // ends its process now, and a call in flight with it
   // Why no more calls can run (its first line names no local path), or null
   readonly ended: string | null;
 };
 
-/** Starts a session on content */
+/** Starts a session on content. An abort ends the process it is starting. */
 export type AgentMcpOpener = (
   content: AgentMcpContent,
+  signal: AbortSignal,
 ) => Promise<AgentMcpSession>;
+
+/** How many sessions a connection may have open at once, by default */
+export const AGENT_MCP_MAX_SESSIONS = 8;
 
 /** The opener agent_mcp_serve uses by default: a session child of its own */
 export async function agent_mcp_open_child(
   content: AgentMcpContent,
+  signal?: AbortSignal,
 ): Promise<AgentMcpSession> {
-  const { session, opened } = await play_open(content);
+  const { session, opened } = await play_open(content, { signal });
   if (
     (opened as { protocol?: unknown } | null)?.protocol !== SESSION_PROTOCOL
   ) {
@@ -331,28 +344,55 @@ function reply(text: string): Reply {
   return { content: [{ type: "text", text: mcp_text(text) }] };
 }
 
-// The local paths an error may name, longest first, and what they become: a
-// child's errors name folders (headless_init's "<folder> not found"), and
-// errors carry no local paths
+// The local paths an error may name, and what they become: a child's errors
+// name folders (headless_init's "<folder> not found"), and errors carry no
+// local paths. Each is matched with either separator after it, and bare.
 const CHECKOUT = new URL("../../", import.meta.url);
 const HOME = Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
-const LOCAL_PATHS: [string, string][] = ([
-  [CHECKOUT.href, ""],
-  [fileURLToPath(CHECKOUT), ""],
-  [GD_DATA_DIR, "<data>/"],
-  ...(HOME !== undefined && HOME !== "" ? [[HOME + "/", "~/"]] : []),
-] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
+
+function local_path(path: string, name: string): [string, string][] {
+  const bare = path.replace(/[\\/]+$/, "");
+  if (bare === "") return [];
+  const spellings = bare.includes("\\") ?
+    [bare, bare.replaceAll("\\", "/")] :
+    [bare];
+  return spellings.flatMap((p): [string, string][] => [
+    [p + "/", name + "/"],
+    [p + "\\", name + "\\"],
+    [p, name],
+  ]);
+}
+
+// Longest first, so a folder inside another becomes its own name
+const LOCAL_PATHS: [string, string][] = [
+  ...local_path(CHECKOUT.href, "."),
+  ...local_path(fileURLToPath(CHECKOUT), "."),
+  ...local_path(GD_DATA_DIR, "<data>"),
+  ...(HOME !== undefined ? local_path(HOME, "~") : []),
+].sort((a, b) => b[0].length - a[0].length);
+
+/** text without the local paths it names */
+export function agent_mcp_scrub(text: string): string {
+  for (const [path, name] of LOCAL_PATHS) text = text.replaceAll(path, name);
+  return text;
+}
 
 // A tool's error reply
 function reply_error(err: unknown): Reply {
-  let text = "error: " + (err instanceof Error ? err.message : String(err));
-  for (const [path, name] of LOCAL_PATHS) text = text.replaceAll(path, name);
-  return { content: [{ type: "text", text: mcp_text(text) }], isError: true };
+  const text = "error: " + (err instanceof Error ? err.message : String(err));
+  return {
+    content: [{ type: "text", text: mcp_text(agent_mcp_scrub(text)) }],
+    isError: true,
+  };
 }
 
 type Entry = {
+  id: string;
+  abort: AbortController; // ends a child still opening
   opening: Promise<AgentMcpSession>; // settles once open has
   queue: Promise<unknown>; // the session's last call; never rejects
+  busy: boolean; // a call is running in it
+  closed: Promise<void> | null; // once closing: settles when its process has ended
 };
 
 /**
@@ -362,13 +402,16 @@ type Entry = {
  */
 export class AgentMcpSessions {
   #open: AgentMcpOpener;
-  #entries = new Map<string, Entry>();
+  #max: number;
+  #entries = new Map<string, Entry>(); // open or opening
+  #closing = new Map<string, Entry>(); // until its process has ended
+  #closed = new Set<string>(); // ids closed, so that their calls say so
   #next = 1;
   #pending = new Set<Promise<Reply>>(); // calls not yet answered
-  #closing: Promise<void> = Promise.resolve(); // close_all's sessions
 
-  constructor(open: AgentMcpOpener) {
+  constructor(open: AgentMcpOpener, max = AGENT_MCP_MAX_SESSIONS) {
     this.#open = open;
+    this.#max = max;
   }
 
   // Counts a call until it is answered
@@ -378,30 +421,37 @@ export class AgentMcpSessions {
     return run;
   }
 
-  // Runs body after the session's earlier calls
+  // Runs body after the session's earlier calls, unless it has closed
   #queue(
-    id: string,
     entry: Entry,
     body: (s: AgentMcpSession) => Promise<string> | string,
   ): Promise<Reply> {
+    const { id } = entry;
+    const closed = () => reply_error("session " + id + " is closed");
     const run = entry.queue.then(async () => {
+      if (entry.closed !== null) return closed();
       let s: AgentMcpSession;
       try {
         s = await entry.opening;
       } catch (err) {
+        if (entry.closed !== null) return closed();
         return reply_error(
           "session " + id + " did not open: " +
             (err instanceof Error ? err.message : String(err)),
         );
       }
+      entry.busy = true;
       try {
         return reply(await body(s));
       } catch (err) {
+        if (entry.closed !== null) return closed();
         if (s.ended === null) return reply_error(err);
         return reply_error(
           "session " + id + " has ended: " + s.ended.split("\n")[0] +
             ". Close it and open a new one.",
         );
+      } finally {
+        entry.busy = false;
       }
     });
     entry.queue = run;
@@ -410,8 +460,7 @@ export class AgentMcpSessions {
 
   // Why a call names a session that isn't open
   #missing(id: string): Error {
-    const n = /^s([1-9][0-9]*)$/.exec(id);
-    if (n !== null && Number(n[1]) < this.#next) {
+    if (this.#closed.has(id)) {
       return new Error("session " + id + " is closed: open a new one");
     }
     return new Error(
@@ -420,12 +469,53 @@ export class AgentMcpSessions {
     );
   }
 
-  /** open: makes the id at once, so calls to it queue behind the open */
+  // Closes a session at once, not after its queued calls: they fail, and a
+  // call in flight ends with its process. Resolves once that has ended.
+  #end(entry: Entry): Promise<void> {
+    if (entry.closed === null) {
+      this.#entries.delete(entry.id);
+      this.#closing.set(entry.id, entry);
+      this.#closed.add(entry.id);
+      entry.abort.abort();
+      entry.closed = (async () => {
+        try {
+          const s = await entry.opening.catch(() => null);
+          if (s === null) return;
+          if (entry.busy === true) s.kill();
+          await s.close();
+        } catch {
+          // closed as far as it can be
+        } finally {
+          this.#closing.delete(entry.id);
+        }
+      })();
+    }
+    return entry.closed;
+  }
+
+  /**
+   * open: makes the id at once, so calls to it queue behind the open. A
+   * failed open leaves no session.
+   */
   open(args: z.infer<typeof OPEN_ARGS>): Promise<Reply> {
+    if (this.#entries.size >= this.#max) {
+      return this.#track(Promise.resolve(reply_error(
+        "open: " + this.#max + " sessions are open (" +
+          [...this.#entries.keys()].join(", ") + "): close one first",
+      )));
+    }
     const id = "s" + this.#next++;
+    const abort = new AbortController();
     const content = open_content(args);
-    const opening = content.then(this.#open);
-    const entry: Entry = { opening, queue: opening.catch(() => {}) };
+    const opening = content.then((c) => this.#open(c, abort.signal));
+    const entry: Entry = {
+      id,
+      abort,
+      opening,
+      queue: opening.catch(() => {}),
+      busy: false,
+      closed: null,
+    };
     this.#entries.set(id, entry);
     opening.catch(() => {
       if (this.#entries.get(id) === entry) this.#entries.delete(id);
@@ -433,9 +523,11 @@ export class AgentMcpSessions {
     return this.#track((async () => {
       try {
         await opening;
+        if (entry.closed !== null) throw new Error("closed while it opened");
         return reply(open_text(id, await content));
       } catch (err) {
-        return reply_error(err);
+        if (entry.closed === null) return reply_error(err);
+        return reply_error("session " + id + " was closed while it opened");
       }
     })());
   }
@@ -449,47 +541,42 @@ export class AgentMcpSessions {
     if (entry === undefined) {
       return this.#track(Promise.resolve(reply_error(this.#missing(id))));
     }
-    return this.#queue(id, entry, body);
-  }
-
-  /** close: after the session's earlier calls. Closing it again does nothing. */
-  close(id: string): Promise<Reply> {
-    const entry = this.#entries.get(id);
-    if (entry === undefined) {
-      const err = this.#missing(id);
-      return this.#track(Promise.resolve(
-        err.message.endsWith("is closed: open a new one") ?
-          reply("session " + id + " is closed") :
-          reply_error(err),
-      ));
-    }
-    this.#entries.delete(id);
-    return this.#queue(id, entry, async (s) => {
-      await s.close();
-      return "session " + id + " is closed";
-    });
-  }
-
-  /** Resolves once every call has been answered and its reply had a turn to be written */
-  async drain(): Promise<void> {
-    while (this.#pending.size > 0) {
-      await Promise.all(this.#pending);
-      await new Promise((r) => setTimeout(r, 0));
-    }
+    return this.#queue(entry, body);
   }
 
   /**
-   * Ends every session and its process at once, not after queued calls.
-   * Resolves once every session it or an earlier call ended has closed.
+   * close: ends the session and its process at once (see #end), and resolves
+   * once the process has ended. Closing it again waits for the same.
+   */
+  close(id: string): Promise<Reply> {
+    const entry = this.#entries.get(id) ?? this.#closing.get(id);
+    const text = "session " + id + " is closed";
+    if (entry === undefined) {
+      return this.#track(Promise.resolve(
+        this.#closed.has(id) ? reply(text) : reply_error(this.#missing(id)),
+      ));
+    }
+    return this.#track(this.#end(entry).then(() => reply(text)));
+  }
+
+  /**
+   * Resolves once every call has been answered and its reply has had a turn
+   * to be written, including calls that arrived meanwhile
+   */
+  async drain(): Promise<void> {
+    do {
+      await Promise.all(this.#pending);
+      await new Promise((r) => setTimeout(r, 0));
+    } while (this.#pending.size > 0);
+  }
+
+  /**
+   * Closes every session as close does, those still closing too, and
+   * resolves once all their processes have ended
    */
   close_all(): Promise<void> {
-    const entries = [...this.#entries.values()];
-    this.#entries.clear();
-    this.#closing = Promise.all([
-      this.#closing,
-      ...entries.map((e) => e.opening.then((s) => s.close(), () => {})),
-    ]).then(() => {});
-    return this.#closing;
+    const entries = [...this.#entries.values(), ...this.#closing.values()];
+    return Promise.all(entries.map((e) => this.#end(e))).then(() => {});
   }
 }
 
@@ -648,6 +735,7 @@ export function agent_mcp_server(sessions: AgentMcpSessions): McpServer {
 /** agent_mcp_serve's options */
 export type AgentMcpServeOptions = {
   open?: AgentMcpOpener; // how a session starts (default: a child of its own)
+  max_sessions?: number; // open at once (default AGENT_MCP_MAX_SESSIONS)
   onclose?: () => void; // after the connection has closed
 };
 
@@ -661,7 +749,10 @@ export function agent_mcp_serve(
   output: Writable,
   options: AgentMcpServeOptions = {},
 ): { close(): Promise<void>; sessions: AgentMcpSessions } {
-  const sessions = new AgentMcpSessions(options.open ?? agent_mcp_open_child);
+  const sessions = new AgentMcpSessions(
+    options.open ?? agent_mcp_open_child,
+    options.max_sessions,
+  );
   const handle = serveStdio(() => {
     const server = agent_mcp_server(sessions);
     server.server.onclose = () => {
@@ -708,8 +799,10 @@ async function serve_process_stdio(): Promise<void> {
       process.stdout.write("", () => Deno.exit(0));
     });
   };
-  Deno.addSignalListener("SIGINT", exit);
-  if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", exit);
+  // A second signal doesn't wait for the children: they see stdin end
+  const signalled = () => exiting === true ? Deno.exit(1) : exit();
+  Deno.addSignalListener("SIGINT", signalled);
+  if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", signalled);
 
   // At end of input the SDK closes the connection and drops replies still
   // owed, so input ends here only after the queued calls have answered

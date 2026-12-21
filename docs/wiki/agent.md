@@ -11,8 +11,9 @@ on 16 December 2026, because nothing used it.
 - `apps/headless/agent/`: the agent API (`api.ts`), its observations, its macros and
   walk graph.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
-- `apps/headless/agent_mcp.ts`: the MCP server. It runs no engine code: it
-  holds the tools and the sessions, with a queue each.
+- `apps/headless/agent_mcp.ts`: the MCP server. It runs no game: it holds the
+  tools and the sessions, with a queue each, and of the engine imports only
+  `src/platform/sys.ts`, for `open`'s name check.
 - `apps/headless/mcp/`: the MCP server's content resolution (`content.ts`) and
   the play session child (`session_child.ts`): one game, its seeded start,
   state hash and fair-play check, served over pipes. `sessions.ts` starts
@@ -33,7 +34,8 @@ turning for a number of tics.
 Over MCP an agent plays in sessions. `open` starts one, a headless game in a
 child process of its own, on the repository's data or on the content its
 `base`, `game` and `gamedir` name, and returns its id and start map. Every other
-tool takes that id, and `close` ends the session and its process. Each session's
+tool takes that id, and `close` ends the session and kills its process, failing
+the calls still queued. At most 8 sessions are open at a time. Each session's
 calls run one at a time, in the order they arrive; sessions run side by side,
 so two with the same seed and calls reach the same state hash. A session whose
 process dies says so on every later call. The server takes no arguments.

@@ -18,10 +18,10 @@ import {
   MODERN_META,
   MODERN_VERSION,
 } from "../../../tests/support/agent_mcp_client.ts";
-import { agent_mcp_open_child } from "../agent_mcp.ts";
-import { play_backend } from "../mcp/sessions.ts";
+import { agent_mcp_open_child, agent_mcp_scrub } from "../agent_mcp.ts";
+import { play_backend, play_spawn } from "../mcp/sessions.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
-import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { GD_DATA_DIR, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 
@@ -283,7 +283,8 @@ Deno.test("agent_mcp: the task runs deno, and a session child has no network or 
     "the server's grants: " + grants,
   );
   const { command, args } = play_backend("headless");
-  assert(command === Deno.execPath(), "the child is deno: " + command);
+  // by name, as the grant names it (a shim on PATH is not Deno.execPath())
+  assert(command === "deno", "the child is deno: " + command);
   const flags = args.filter((a) => a.startsWith("-"));
   assert(
     flags.join(" ") ===
@@ -296,6 +297,102 @@ Deno.test("agent_mcp: the task runs deno, and a session child has no network or 
       fileURLToPath(new URL("apps/headless/mcp/session_child.ts", ROOT)),
     "the child: " + args.at(-1),
   );
+
+  // A child with those flags is refused the network, a write and a spawn
+  const probe = stand_in("probe");
+  const { stdout } = await new Deno.Command(probe.command, {
+    args: probe.args,
+    cwd: fileURLToPath(ROOT),
+    stdout: "piped",
+    stderr: "null",
+  }).output();
+  const tried = JSON.parse(new TextDecoder().decode(stdout));
+  for (const [what, how] of Object.entries(tried)) {
+    assert(how === "NotCapable", what + ": " + how);
+  }
+  assert(Object.keys(tried).join() === "net,write,run", JSON.stringify(tried));
+});
+
+// The play child's command, running apps/headless/tests/fixtures/play_child_stand_in.ts
+// in its place, with its flags
+function stand_in(mode) {
+  const { command, args } = play_backend("headless");
+  return {
+    command,
+    args: [
+      ...args.slice(0, -1),
+      fileURLToPath(
+        new URL("apps/headless/tests/fixtures/play_child_stand_in.ts", ROOT),
+      ),
+      mode,
+    ],
+  };
+}
+
+// An opener whose children are stand-ins
+const stand_in_open = (mode) => async (content, signal) =>
+  (await play_spawn(stand_in(mode), content, { signal })).session;
+
+function no_paths(text) {
+  for (const path of [fileURLToPath(ROOT), "file:", Deno.env.get("HOME")]) {
+    assert(text.includes(path) === false, "names " + path + ": " + text);
+  }
+}
+
+Deno.test("agent_mcp: a child that dies with a stack trace names no path", async () => {
+  // In open: the open fails, and so does a call queued behind it
+  const a = await mcp_client({ open: stand_in_open("die-in-open") });
+  try {
+    const [opened, queued] = await Promise.all([
+      a.raw("open"),
+      a.raw("observe", { session: "s1" }),
+    ]);
+    for (const r of [opened, queued]) {
+      const text = r.content[0].text;
+      assert(r.isError === true && text.includes("process ended"), text);
+      no_paths(text);
+    }
+    // A failed open leaves no session, not a closed one
+    const after = await a.raw("observe", { session: "s1" });
+    assert(
+      after.content[0].text.includes('no session "s1"'),
+      JSON.stringify(after),
+    );
+  } finally {
+    await a.close();
+  }
+
+  // After open: the call it dies in, and the ones after it
+  const b = await mcp_client({ open: stand_in_open("die-after-open") });
+  try {
+    const s = await b.open();
+    for (const name of ["start", "observe"]) {
+      const r = await b.raw(name, { session: s });
+      const text = r.content[0].text;
+      assert(r.isError === true, name + ": " + text);
+      assert(text.startsWith("error: session s1 has ended: "), text);
+      no_paths(text);
+    }
+  } finally {
+    await b.close();
+  }
+});
+
+Deno.test("agent_mcp: errors name no local path, with either separator", () => {
+  const data = GD_DATA_DIR.replace(/\/$/, "");
+  const home = Deno.env.get("HOME");
+  const cases = [
+    [data + "/ad not found", "<data>/ad not found"],
+    [data + " not found", "<data> not found"],
+    [data + "\\ad", "<data>\\ad"],
+    [fileURLToPath(ROOT) + "apps/x.ts:1", "./apps/x.ts:1"],
+    [ROOT.href + "apps/x.ts:1", "./apps/x.ts:1"],
+  ];
+  if (home !== undefined) cases.push([home + "/other", "~/other"]);
+  for (const [text, want] of cases) {
+    const got = agent_mcp_scrub(text);
+    assert(got === want, JSON.stringify(text) + " -> " + JSON.stringify(got));
+  }
 });
 
 Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout", async () => {
@@ -618,8 +715,8 @@ Deno.test({
   fn: async () => {
     const children = [];
     const c = await mcp_client({
-      open: async (content) => {
-        const s = await agent_mcp_open_child(content);
+      open: async (content, signal) => {
+        const s = await agent_mcp_open_child(content, signal);
         children.push(s);
         return s;
       },
@@ -722,6 +819,157 @@ Deno.test({
     assert(seen.startsWith("state=disconnected"), "joined a room: " + seen);
     await refused("observe", { map: 5 });
   },
+});
+
+// close ends a session at once, whatever is queued: the call in flight ends
+// with its process and the calls behind it fail. A second close waits for the
+// first.
+Deno.test({
+  name: "agent_mcp: close ends a session at once, failing its queued calls",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const children = [];
+    const c = await mcp_client({
+      open: async (content, signal) => {
+        const s = await agent_mcp_open_child(content, signal);
+        children.push(s);
+        return s;
+      },
+    });
+    try {
+      const s = await c.open();
+      await c.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
+      // seconds of tics, twice
+      const long = { session: s, tics: 72 * 60 };
+      const inflight = c.raw("step", long);
+      const queued = c.raw("step", long);
+      await new Promise((r) => setTimeout(r, 50));
+      const t0 = performance.now();
+      const [first, second] = await Promise.all([
+        c.call("close", { session: s }),
+        c.call("close", { session: s }),
+      ]);
+      const ms = performance.now() - t0;
+      assert(ms < 2000, "close waited " + Math.round(ms) + " ms");
+      assert(first === "session s1 is closed" && second === first, second);
+      assert(children[0].ended !== null, "the child outlived close");
+      for (const r of [await inflight, await queued]) {
+        assert(
+          r.isError === true && r.content[0].text.includes("s1 is closed"),
+          JSON.stringify(r),
+        );
+      }
+    } finally {
+      await c.close();
+    }
+  },
+});
+
+// A stub session: no process
+const stub = (fails = false) => (_content, signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () =>
+        fails ? reject(new Error("no such content")) : resolve({
+          ended: null,
+          request: () => Promise.resolve({ text: "ok", tic: 0, hash: "" }),
+          close: () => Promise.resolve(),
+          kill: () => {},
+        }),
+      20,
+    );
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new Error("aborted"));
+    });
+  });
+
+// Closing the connection waits for a session that is still closing
+Deno.test("agent_mcp: the server's end waits for a closing session", async () => {
+  let release = () => {};
+  let closing = false;
+  const c = await mcp_client({
+    open: () =>
+      Promise.resolve({
+        ended: null,
+        request: () => Promise.resolve({ text: "ok", tic: 0, hash: "" }),
+        close: () => {
+          closing = true;
+          return new Promise((r) => release = r);
+        },
+        kill: () => {},
+      }),
+  });
+  const s = await c.open();
+  c.raw("close", { session: s }); // its reply never comes: the connection goes
+  while (closing === false) await new Promise((r) => setTimeout(r, 1));
+  let ended = false;
+  const end = c.close().then(() => ended = true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert(ended === false, "the server ended before its session closed");
+  release();
+  await end;
+});
+
+Deno.test("agent_mcp: open refuses past the cap, and close behind a failing open succeeds", async () => {
+  const c = await mcp_client({ open: stub(), max_sessions: 2 });
+  try {
+    const [a, b] = [await c.open(), await c.open()];
+    const over = await c.raw("open");
+    assert(
+      over.isError === true &&
+        over.content[0].text ===
+          "error: open: 2 sessions are open (" + a + ", " + b +
+            "): close one first",
+      JSON.stringify(over),
+    );
+    await c.call("close", { session: a });
+    await c.open();
+  } finally {
+    await c.close();
+  }
+
+  const d = await mcp_client({ open: stub(true) });
+  try {
+    const [opened, closed] = await Promise.all([
+      d.raw("open"),
+      d.raw("close", { session: "s1" }),
+    ]);
+    assert(opened.isError === true, JSON.stringify(opened));
+    assert(
+      closed.isError !== true &&
+        closed.content[0].text === "session s1 is closed",
+      JSON.stringify(closed),
+    );
+  } finally {
+    await d.close();
+  }
+});
+
+// close (and the server's end) stops an open that hasn't finished
+Deno.test("agent_mcp: close stops a session that is still opening", async () => {
+  const c = await mcp_client({
+    open: (_content, signal) =>
+      new Promise((_resolve, reject) =>
+        signal.addEventListener("abort", () => reject(new Error("aborted")))
+      ),
+  });
+  try {
+    const opened = c.raw("open");
+    await new Promise((r) => setTimeout(r, 10));
+    assert(
+      (await c.call("close", { session: "s1" })) === "session s1 is closed",
+      "close",
+    );
+    const r = await opened;
+    assert(
+      r.isError === true &&
+        r.content[0].text === "error: session s1 was closed while it opened",
+      JSON.stringify(r),
+    );
+  } finally {
+    await c.close();
+  }
 });
 
 // THIS PROCESS'S ENGINE

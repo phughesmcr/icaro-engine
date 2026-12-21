@@ -205,7 +205,7 @@ async function startsServer(ref, timeout) {
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
   try {
     const { command, args } = dev_backend("browser", dir, root);
-    assert(command === Deno.execPath(), command);
+    assert(command === "deno", command);
     assert(args[0] === "run" && args[1] === "-A", args.join(" "));
     assert(
       args[2].replaceAll("\\", "/").endsWith("/tools/dev/browser_backend.js"),

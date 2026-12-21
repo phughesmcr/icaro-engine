@@ -159,6 +159,7 @@ async function opened(args) {
       ended: null,
       request: () => Promise.reject(new Error("a stub")),
       close: () => Promise.resolve(),
+      kill: () => {},
     });
   const c = await mcp_client({ open: stub });
   try {

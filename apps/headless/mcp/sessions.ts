@@ -71,17 +71,21 @@ const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
 
-type Spawn = { command: string; args: string[] };
+/** A child to start: a command and its arguments */
+export type Spawn = { command: string; args: string[] };
 type Backend = (dir: string, root: URL) => Spawn;
 
 /**
  * How each backend's child is started. dir is a temporary folder of the
- * session's own, removed on close.
+ * session's own, removed on close. Each command is deno by name, as the
+ * servers' --allow-run=deno grants it: a version manager's shim on PATH is
+ * then what both name, where Deno.execPath() is the binary behind it, which
+ * the grant doesn't cover.
  */
 const DEV_BACKENDS: Record<string, Backend> = {
   // No --allow-net: nothing in it can listen or connect. It writes only in dir.
   headless: (dir, root) => ({
-    command: Deno.execPath(),
+    command: "deno",
     args: [
       "run",
       "--no-prompt",
@@ -95,7 +99,7 @@ const DEV_BACKENDS: Record<string, Backend> = {
   }),
   // Deno: startServer spawns process.execPath as `run -A` for Vite.
   browser: (dir, root) => ({
-    command: Deno.execPath(),
+    command: "deno",
     args: [
       "run",
       "-A",
@@ -113,7 +117,7 @@ const DEV_BACKENDS: Record<string, Backend> = {
  */
 const PLAY_BACKENDS: Record<string, (root: URL) => Spawn> = {
   headless: (root) => ({
-    command: Deno.execPath(),
+    command: "deno",
     args: [
       "run",
       "--no-prompt",
@@ -518,12 +522,28 @@ export async function dev_open(
  * Starts a play session: a PLAY_BACKENDS child, then open with the content,
  * and resolves with the session and open's result, for the caller to check.
  */
-export async function play_open(
+export function play_open(
   content: unknown,
-  options: { backend?: string; timeout?: number } = {},
+  options: { backend?: string; timeout?: number; signal?: AbortSignal } = {},
 ): Promise<{ session: DevSession; opened: unknown }> {
-  const { backend = "headless", timeout = PLAY_TIMEOUT } = options;
-  const session = spawn(play_backend(backend), REPO_ROOT, null, timeout);
+  const { backend = "headless", ...rest } = options;
+  return play_spawn(play_backend(backend), content, rest);
+}
+
+/**
+ * play_open on a command of the caller's (a test's stand-in child). An abort
+ * kills the child, and open then fails.
+ */
+export async function play_spawn(
+  command: Spawn,
+  content: unknown,
+  options: { timeout?: number; signal?: AbortSignal } = {},
+): Promise<{ session: DevSession; opened: unknown }> {
+  const { timeout = PLAY_TIMEOUT, signal } = options;
+  signal?.throwIfAborted();
+  const session = spawn(command, REPO_ROOT, null, timeout);
+  const kill = () => session.kill();
+  signal?.addEventListener("abort", kill);
   try {
     return { session, opened: await session.request("open", content) };
   } catch (err) {
@@ -531,6 +551,8 @@ export async function play_open(
     const ended = session.ended;
     await session.close();
     throw ended !== null ? new Error(ended.split("\n")[0]) : err;
+  } finally {
+    signal?.removeEventListener("abort", kill);
   }
 }
 
@@ -541,12 +563,27 @@ function spawn(
   dir: string | null,
   timeout: number,
 ): DevSession {
-  const child = new Deno.Command(command, {
-    args,
-    cwd: fileURLToPath(root),
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  let child: Deno.ChildProcess;
+  try {
+    child = new Deno.Command(command, {
+      args,
+      cwd: fileURLToPath(root),
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+  } catch (err) {
+    if (
+      err instanceof Deno.errors.PermissionDenied ||
+      err instanceof Deno.errors.NotCapable
+    ) {
+      throw new Error(
+        "open: this server may not start " + command +
+          ": it needs --allow-run=" + command + ", and " + command +
+          " on PATH",
+      );
+    }
+    throw err;
+  }
   return new DevSession(child, dir, timeout);
 }
