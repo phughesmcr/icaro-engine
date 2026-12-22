@@ -348,7 +348,7 @@ Replacement images:
   doesn't). Particles and 2D pictures keep their size. In the other engines
   `gl_max_size` shrinks all of them.
 - A skybox whose faces aren't all square and the same size has each face stretched
-  to one square, the largest side. Ironwail draws six separate quads instead; the
+  to one square, the largest side, at most 2048 whatever `gl_max_size` is. Ironwail draws six separate quads instead; the
   picture is the same and the box keeps one cube-map path.
 - Each loader picks between formats as the engine it came from: `.png` before
   `.tga` for walls and skyboxes (Ironwail), the reverse for particles
