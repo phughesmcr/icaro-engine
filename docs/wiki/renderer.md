@@ -161,7 +161,7 @@ otherwise, where there is one.
 | Refraction in see-through water (`r_waterstyle 2`) | FTE | done | off by default (`r_waterstyle 1`); water and slime only, with alpha below 1 (FTE refracts any opacity, mixes by fresnel; lava and teleporters stay as FTE's defaults); styles 0, 3, 4 and 5 are missing; not in WebXR |
 | Normal and gloss maps on walls (`_norm`, `_gloss`) | FTE | planned | after 1.0 |
 | Shadow maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
-| Antialiasing (`vid_fsaa`) | QS, IW | not planned | Quake had none |
+| Antialiasing (`vid_fsaa`) | QS, IW | done | 0 by default (off), 2 or 4 samples on the 3D view's target, "Antialiasing" in the menu; changes show at once, with no reload. WebGPU has only 1 and 4 samples, so 2 is 4 there. Off in WebXR (no view target), and while water refracts (`r_waterstyle 2`: three can't copy a multisampled depth on WebGPU). The HUD and menu are not multisampled. Costs memory more than time: a half-float target with 4 samples is about 4 times the colour memory ([perf](perf.md)) |
 
 ## In flight and planned
 

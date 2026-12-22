@@ -277,6 +277,21 @@ export const vid_viewlimit: CvarDesc = {
   flags: URL_SAFE,
 };
 
+/**
+ * Multisample antialiasing of the 3D view (QuakeSpasm's and Ironwail's
+ * vid_fsaa, 0 by default). Web-only deviation: those two read it when the
+ * window is made; here the view's targets (render/post_process.ts) take it
+ * when they are next made, so a change shows at once. 0 and 1 are off; 2 and
+ * 4 are the sample counts, and WebGPU, which has only 1 and 4, takes 4 for
+ * both. Not in VR, where the headset's own framebuffer is drawn into.
+ */
+export const vid_fsaa: CvarDesc = {
+  name: "vid_fsaa",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
 // Deviation: QuakeSpasm and Ironwail default to 0; 1 here keeps frames on
 // requestAnimationFrame, as the browser always drew them (vsync.ts).
 export const vid_vsync: CvarDesc = {

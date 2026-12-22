@@ -96,6 +96,7 @@ export const advancedPages: MenuCvarPage[] = [
 		items: [
 			{ label: 'Quality preset', cvar: 'vid_quality', values: [ 3, 0, 1, 2 ], names: [ 'custom', 'saver', 'medium', 'high' ] },
 			{ label: '3D resolution', cvar: 'vid_viewlimit', values: [ 720, 1080, 1440, 0 ], names: [ '720', '1080', '1440', 'full' ] },
+			{ label: 'Antialiasing', cvar: 'vid_fsaa', values: [ 0, 2, 4 ], names: [ 'off', '2x', '4x' ] },
 			{ label: 'Dynamic res', cvar: 'vid_dynres' },
 			{ label: 'Draw distance', cvar: 'gl_farclip', values: [ 2048, 4096, 8192, 16384, 65536 ] },
 			{ label: 'Anisotropy', cvar: 'gl_texture_anisotropy', values: [ 1, 2, 4, 8, 16 ] },
