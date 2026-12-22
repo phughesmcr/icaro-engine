@@ -14,6 +14,7 @@ import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
+  cvarSetChangeListener,
 } from "../../../src/console/cvar.ts";
 import { Cvar, MAX_PROGRAM_CVARS } from "../../../src/console/cvar_registry.ts";
 import { cvarState } from "../../../src/console/cvar_state.ts";
@@ -2047,6 +2048,26 @@ Deno.test("registercvar's saved flag keeps a server program's setting, and a new
       "sv_savetest_flag",
       "sv_savetest_other",
     );
+    setLocalClient(null);
+    storageRegisterSettings(null);
+    restore();
+  }
+});
+
+Deno.test("registercvar's saved flag tells a Worker's page: the change listener sees the new cvar with its default", () => {
+  const restore = setup();
+  memorySettings();
+  setLocalClient({ present: true });
+  const seen = [];
+  cvarSetChangeListener((v) => seen.push([v.name, v.string, v.defaultString]));
+  try {
+    call(93, "sv_savetest_tell", "5", SAVE);
+    call(93, "sv_savetest_tell_plain", "5", 0);
+    assertEqual(seen.length, 1, "told of the saved one only");
+    assertEqual(seen[0].join(), "sv_savetest_tell,5,5", "with its default");
+  } finally {
+    cvarSetChangeListener(null);
+    forget("sv_savetest_tell", "sv_savetest_tell_plain");
     setLocalClient(null);
     storageRegisterSettings(null);
     restore();

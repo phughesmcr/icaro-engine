@@ -701,6 +701,8 @@ export function cvarCreateProgram(name: string, value: string): Cvar | null {
   newvar.userdefined = true;
   newvar.program = true;
   cvarRegisterVariable(newvar);
+  // a server in a Worker tells the page, which has no other way to know it
+  if (cvarState.changeListener !== null) cvarState.changeListener(newvar);
   return newvar;
 }
 

@@ -182,8 +182,17 @@ export type SWWorkerMessage =
   | { readonly t: "failed"; readonly message: string }
   /** Console text, formatted */
   | { readonly t: "print"; readonly text: string }
-  /** A cvar the server or QuakeC changed */
-  | { readonly t: "cvar"; readonly name: string; readonly value: string }
+  /**
+   * A cvar the server or QuakeC changed. `def` is the registered value of a
+   * cvar a program made as saved (cvarCreateProgram): the page makes it too,
+   * so its console reaches it and `reset` finds the default
+   */
+  | {
+    readonly t: "cvar";
+    readonly name: string;
+    readonly value: string;
+    readonly def?: string;
+  }
   /**
    * The server after the page's request `id` (spawn and shutdown count), so
    * a status sent before a later request is told apart

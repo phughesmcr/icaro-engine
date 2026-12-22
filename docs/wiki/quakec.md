@@ -239,6 +239,13 @@ game directory, when the player's own `cvar_set` or the console changes it.
   its own, not in `config.cfg`), so a name that an engine cvar takes later
   doesn't read it. A change a remote server's `stuffcmd` makes is never kept.
 - A server in a Worker keeps the value in the page's settings, as it does a save.
+  The Worker tells the page of the cvar, with its registered value, so the console
+  reaches it and `reset` restores that value.
+- A client program changes its own cvar with `cvar_set` only where the server is the
+  player's own (single player, or a room they host). On someone else's server
+  `cvar_set` goes through the same filter as a `stuffcmd` (Ironwail's rule), which
+  refuses a cvar the server may not set, so the program's cvar is neither changed nor
+  kept; the console still changes it.
 
 ### Portals
 
