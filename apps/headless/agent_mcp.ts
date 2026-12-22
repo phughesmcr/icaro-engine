@@ -16,7 +16,7 @@
 // it.
 //
 // Profiles: play lists guide, open, close, start, step, goto, use, turn_to,
-// attack, observe, cmd, key and menu. benchmark lists guide, open, close,
+// attack, observe, cmd, key, menu and exec. benchmark lists guide, open, close,
 // start, step, observe, key and menu, without truth or the map tier, and starts benchmark
 // children (sessions.ts), which enforce its rules themselves
 // (mcp/session_child.ts): this process only hides the tools. dev, for
@@ -142,10 +142,19 @@ import {
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
 import {
+  EXEC_DEFAULT_MS,
+  EXEC_DEFAULT_TICS,
+  EXEC_MAX_CODE,
+  EXEC_MAX_MS,
+  EXEC_MAX_TICS,
+  exec_session,
+  kill_runners,
+} from "./mcp/exec.ts";
+import {
   agent_guide,
+  agent_guide_topics,
   agent_instructions,
   GUIDE_BUTTONS,
-  GUIDE_TOPICS,
   type GuideProfile,
   type GuideTopic,
 } from "./agent/guide.ts";
@@ -418,6 +427,24 @@ const CMD_ARGS = z.strictObject({
   text: z.string().optional().describe("Console text to run"),
   from: z.number().int().min(0).optional().describe(
     "Instead of text: read the last output from this character on, and run nothing",
+  ),
+});
+
+const EXEC_ARGS = z.strictObject({
+  session: SESSION,
+  code: z.string().min(1).max(EXEC_MAX_CODE).describe(
+    "The body of an async function: JS that calls start, step, goto, use, turn_to, attack, observe, cmd, key and menu, each with the tool's arguments as one object (no session), and returns what to show",
+  ),
+  seed: z.number().int().min(0).max(0xffffffff).optional().describe(
+    "Seeds Math.random (default 1)",
+  ),
+  max_tics: int(1, EXEC_MAX_TICS).optional().describe(
+    "The game's tics the calls may run in all (default " + EXEC_DEFAULT_TICS +
+      "; at most " + EXEC_MAX_TICS + ")",
+  ),
+  max_ms: int(1000, EXEC_MAX_MS).optional().describe(
+    "Wall time the code may run (default " + EXEC_DEFAULT_MS +
+      "; at most " + EXEC_MAX_MS + ")",
   ),
 });
 
@@ -836,6 +863,7 @@ export class AgentMcpSessions {
    * once all the processes have ended.
    */
   close_all(): Promise<void> {
+    kill_runners(); // a loop in exec's process would see nothing else end
     const entries = [...this.#entries.values(), ...this.#closing.values()];
     return Promise.all(entries.map((e) => this.#end(e))).then(() => {});
   }
@@ -878,6 +906,21 @@ function tool(
         r,
         next !== undefined ? " next=" + next : "",
       );
+    }, ctx.mcpReq.signal);
+}
+
+// exec: the code's calls are requests to the session's child, one each, from
+// here (mcp/exec.ts): the child has no process to start
+function exec_tool(sessions: AgentMcpSessions) {
+  return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
+    sessions.call(session as string, "exec", async (s) => {
+      const { result, tic, hash } = await exec_session(
+        s,
+        args,
+        ctx.mcpReq.signal,
+      );
+      const r = { text: JSON.stringify(result), tic, hash };
+      return stamped(op_answer("exec", args, r), r);
     }, ctx.mcpReq.signal);
 }
 
@@ -937,7 +980,7 @@ const BENCH_KEY_DESC =
 function play_tools(
   profile: AgentMcpProfile,
   dev: DevTools | null = null,
-): [SessionOp, ToolSpec][] {
+): [SessionOp | "exec", ToolSpec][] {
   const bench = profile === "benchmark";
   const step: ToolSpec = {
     description:
@@ -1020,6 +1063,13 @@ function play_tools(
     }],
     ["key", key],
     ["menu", menu],
+    ["exec", {
+      description:
+        "Runs JavaScript against the play functions, to loop over observe and step without a call each. The code is the body of an async function: start, step, goto, use, turn_to, attack, observe, cmd, key and menu are its parameters, each taking the tool's arguments as one object (no session) and resolving with the observation's fields and its text, tic and hash. Return what you want to see. It runs with no files, network or environment, for at most max_tics game tics and max_ms ms, with Math.random seeded. The result lists the calls, the tics used and the seed: with the footer's hash they repeat the run.",
+      inputSchema: EXEC_ARGS,
+      // it may start a game or run quit
+      annotations: { ...LOCAL, destructiveHint: true, idempotentHint: false },
+    }],
   ];
 }
 
@@ -1048,7 +1098,7 @@ export function agent_mcp_server(
   });
 
   const topics = [
-    ...GUIDE_TOPICS,
+    ...agent_guide_topics(words),
     ...(dev !== null ? [dev.DEV_GUIDE_TOPIC] : []),
   ];
   server.registerTool("guide", {
@@ -1123,6 +1173,8 @@ export function agent_mcp_server(
         { ...spec, inputSchema: CMD_ARGS, outputSchema },
         cmd_tool(sessions),
       );
+    } else if (op === "exec") {
+      server.registerTool(op, { ...spec, outputSchema }, exec_tool(sessions));
     } else {
       server.registerTool(op, { ...spec, outputSchema }, tool(sessions, op));
     }
@@ -1231,7 +1283,11 @@ async function serve_process_stdio(
     });
   };
   // A second signal doesn't wait for the children: they see stdin end
-  const signalled = () => exiting === true ? Deno.exit(1) : exit();
+  const signalled = () => {
+    if (exiting === false) return exit();
+    kill_runners();
+    Deno.exit(1);
+  };
   Deno.addSignalListener("SIGINT", signalled);
   if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", signalled);
 
