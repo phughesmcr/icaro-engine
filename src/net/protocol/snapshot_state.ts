@@ -11,6 +11,7 @@ import {
   MAX_SERVER_CLIENTS,
 } from "../../sim/limits.ts";
 import { DEFAULT_VIEWHEIGHT } from "./protocol_defs.ts";
+import { playerMaxs, playerMins } from "../../sim/pmove/pmove_state.ts";
 
 // A player's delta fields, in svc_playerinfo's order
 export const PS_ORIGIN = 0; // three float32s, in the Float32Array view
@@ -31,8 +32,10 @@ export const PS_SCALE = 20; // byte
 export const PS_LERPFINISH = 21; // unsigned short
 export const PS_TRAILEFFECT = 22; // unsigned short
 export const PS_EMITEFFECT = 23; // unsigned short
+export const PS_MINS = 24; // three float32s: the player's box
+export const PS_MAXS = 27; // three float32s
 /** The fields of one player's state */
-export const PS_FIELDS = 24;
+export const PS_FIELDS = 30;
 
 /**
  * The players of one snapshot: each slot's fields at slot * PS_FIELDS, and
@@ -58,6 +61,10 @@ export function psSetDefault(to: SnapshotPlayers, model: number): void {
   to.ints[PS_MODEL] = model;
   to.ints[PS_ALPHA] = ENTALPHA_DEFAULT;
   to.ints[PS_SCALE] = ENTSCALE_DEFAULT;
+  for (let i = 0; i < 3; i++) {
+    to.floats[PS_MINS + i] = playerMins[i];
+    to.floats[PS_MAXS + i] = playerMaxs[i];
+  }
 }
 
 // The quake profile's client data fields, as the wire carries them

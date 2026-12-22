@@ -44,7 +44,11 @@ import {
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
 import { PacketEntities } from "../../net/protocol/packet_entities.ts";
-import { SnapshotPlayers } from "../../net/protocol/snapshot_state.ts";
+import {
+  PS_MAXS,
+  PS_MINS,
+  SnapshotPlayers,
+} from "../../net/protocol/snapshot_state.ts";
 import {
   applyTurns,
   quatThen,
@@ -154,6 +158,9 @@ class PredictedPlayer {
   declare msec: number;
   declare serverSequence: number;
   declare cmd: PlayerUsercmd;
+  /** The player's box, from svc_playerinfo's PF_SIZE (the standard one without) */
+  declare mins: Float32Array;
+  declare maxs: Float32Array;
 
   constructor() {
     this.active = false;
@@ -179,6 +186,8 @@ class PredictedPlayer {
     this.alpha = 0; // ENTALPHA_* byte, PF_ALPHA (0 is ENTALPHA_DEFAULT)
     this.msec = 0; // Time since last server frame
     this.serverSequence = -1; // Last svc_serversequence this player was updated in
+    this.mins = new Float32Array(playerMins);
+    this.maxs = new Float32Array(playerMaxs);
     // Movement command for physics prediction
     this.cmd = {
       msec: 0,
@@ -704,6 +713,18 @@ let _clServerteleport = 0;
 // position, unpredicted
 let _clServerNoPredict = false;
 
+// The box clPredictUsercmd moves a player in: the standard one, unless the
+// caller sets another (clSetPredictBox) and puts it back. The box is of the
+// state the replay starts from: a change of size reaches it with the next
+// svc_playerinfo, so a replay is wrong for no longer than a round trip.
+const _predMins = new Float32Array(playerMins);
+const _predMaxs = new Float32Array(playerMaxs);
+
+function clSetPredictBox(mins: Vec3Read, maxs: Vec3Read): void {
+  vectorCopy(mins, _predMins);
+  vectorCopy(maxs, _predMaxs);
+}
+
 // Temporary player state for other-player prediction
 const _predFrom = new PlayerState();
 const _predTo = new PlayerState();
@@ -833,8 +854,10 @@ export function clSetUpPlayerPrediction(
     // Set the prediction time on the command
     pplayer.cmd.msec = msec;
 
-    // Run full physics prediction
+    // Run full physics prediction, in this player's box
+    clSetPredictBox(pplayer.mins, pplayer.maxs);
     clPredictUsercmd(_predFrom, _predTo, pplayer.cmd, false, false);
+    clSetPredictBox(playerMins, playerMaxs);
 
     // Use the predicted result
     vectorCopy(_predTo.origin, pplayer.origin);
@@ -1273,8 +1296,8 @@ function clSetSolidPlayers(playernum: number) {
     const pent = clientMove.physents[clientMove.numphysent];
     pent.model = null; // Use box collision, not BSP
     vectorCopy(pplayer.stateOrigin, pent.origin);
-    vectorCopy(playerMins, pent.mins);
-    vectorCopy(playerMaxs, pent.maxs);
+    vectorCopy(pplayer.mins, pent.mins);
+    vectorCopy(pplayer.maxs, pent.maxs);
     pent.info = j; // Store player number
     pent.contents = 0;
     pent.isportal = false;
@@ -1303,6 +1326,32 @@ export function clGetPredictedPlayer(
 }
 
 /**
+ * Keeps the box of a svc_playerinfo: mins at box[boxAt + PS_MINS], maxs at
+ * box[boxAt + PS_MAXS]. The standard box without one, or where a value is
+ * not a number or past what a map holds (a server's value is untrusted).
+ */
+function clStoreBox(
+  pplayer: PredictedPlayer,
+  box: Float32Array | null,
+  boxAt: number,
+): void {
+  let ok = box !== null;
+  if (box !== null) {
+    for (let i = 0; i < 3 && ok; i++) {
+      const lo = box[boxAt + PS_MINS + i];
+      const hi = box[boxAt + PS_MAXS + i];
+      ok = lo >= -BOX_LIMIT && lo <= BOX_LIMIT && hi >= -BOX_LIMIT &&
+        hi <= BOX_LIMIT; // false for NaN
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    pplayer.mins[i] = ok ? box![boxAt + PS_MINS + i] : playerMins[i];
+    pplayer.maxs[i] = ok ? box![boxAt + PS_MAXS + i] : playerMaxs[i];
+  }
+}
+const BOX_LIMIT = 16384;
+
+/**
  * Called from clParsePlayerInfo to set player state from server.
  * This stores the QuakeWorld-style player info for prediction.
  */
@@ -1320,12 +1369,15 @@ export function clSetPlayerInfo(
   modelindex: number | null,
   teleport: number,
   alpha: number = 0,
+  box: Float32Array | null = null,
+  boxAt: number = 0,
 ): void {
   if (playernum < 0 || playernum >= MAX_CLIENTS) {
     return;
   }
 
   const pplayer = predictedPlayers[playernum];
+  clStoreBox(pplayer, box, boxAt);
 
   // before stateOrigin and serverSequence are overwritten
   if (playernum + 1 !== cl.playerentity && pplayer.serverSequence >= 0) {
@@ -1533,11 +1585,15 @@ export function clPredictUsercmd(
   }
 
   // the server's arms: pmove's own for a WALK player, NetQuake's for NOCLIP
-  // and FLY, which svPhysicsClientStep still runs. A
-  // program's #347 flies by pmove's own arm, PM_FLY, as the server's does
-  const nq = spectator !== true &&
+  // and FLY, which svPhysicsClientStep still runs. Under a program's #347
+  // (the client's own, or the server's progs having SV_RunClientCommand,
+  // which _movevars says) fly is pmove's own arm, PM_FLY, and noclip QW's
+  // spectator move, as the server's runstandardplayerphysics runs them
+  const program = _clProgramMove || clientMovevars.programmove !== 0;
+  if (program && _clPredmovetype === PM_MOVETYPE_NOCLIP) spectator = true;
+  const nq = spectator !== true && !program &&
     (_clPredmovetype === PM_MOVETYPE_NOCLIP ||
-      (_clPredmovetype === PM_MOVETYPE_FLY && !_clProgramMove));
+      _clPredmovetype === PM_MOVETYPE_FLY);
 
   // Deviation: QW's msec is a byte. This one isn't (input.ts), so bound
   // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
@@ -1603,6 +1659,8 @@ export function clRunPlayerPhysics(
   movetype: number,
   dead: boolean,
   addPhysents: ((state: PlayerMove) => void) | null,
+  mins: Vec3Read = playerMins,
+  maxs: Vec3Read = playerMaxs,
 ): void {
   const oldphysent = clientMove.numphysent;
   const oldmovetype = _clPredmovetype;
@@ -1615,9 +1673,11 @@ export function clRunPlayerPhysics(
   if (addPhysents !== null) addPhysents(clientMove);
   _clPredmovetype = movetype;
   _clProgramMove = true;
+  clSetPredictBox(mins, maxs);
   try {
     clPredictUsercmd(from, to, cmd, false, dead);
   } finally {
+    clSetPredictBox(playerMins, playerMaxs);
     _clPredmovetype = oldmovetype;
     _clProgramMove = false;
     clientMove.numphysent = oldphysent;
@@ -1637,6 +1697,8 @@ function clPredictUsercmdStep(
   vectorCopy(from.origin, clientMove.origin);
   vectorCopy(cmd.angles, clientMove.angles);
   vectorCopy(from.velocity, clientMove.velocity);
+  vectorCopy(_predMins, clientMove.mins);
+  vectorCopy(_predMaxs, clientMove.maxs);
 
   clientMove.oldbuttons = from.oldbuttons;
   clientMove.waterjumptime = from.waterjumptime;
@@ -1994,8 +2056,11 @@ export function clPredictMove(): void {
   clAddPortalsOfPacket();
   clReplayBegin();
 
-  // The server sends the view player's movetype with its playerinfo
+  // The server sends the view player's movetype with its playerinfo, and
+  // its box
   _clPredmovetype = _clServermovetype;
+  const viewer = predictedPlayers[cl.playerentity - 1];
+  if (viewer !== undefined) clSetPredictBox(viewer.mins, viewer.maxs);
 
   // Predict forward from acknowledged state
   let to = null;
@@ -2052,6 +2117,7 @@ export function clPredictMove(): void {
   _moverCount = 0;
   clientMove.numphysent = oldphysent;
   _clPredmovetype = PM_MOVETYPE_WALK;
+  clSetPredictBox(playerMins, playerMaxs);
 
   if (partial) {
     // no time to predict leaves _partialcmd stale: the command's own state
@@ -2594,6 +2660,7 @@ export function clResetPrediction(): void {
   clLastPingRequest = 0;
   clPredtime = 0;
   _clPredmovetype = PM_MOVETYPE_WALK;
+  clSetPredictBox(playerMins, playerMaxs);
   _clServermovetype = PM_MOVETYPE_WALK;
   _viewOnLadder = false;
   _clServerteleport = 0;

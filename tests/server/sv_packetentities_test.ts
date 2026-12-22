@@ -43,6 +43,7 @@ import {
   PF_EXTEND,
   PF_EXTEND2,
   PF_MODEL,
+  PF_SIZE,
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
@@ -628,7 +629,8 @@ Deno.test("SV_WritePlayersToClient leaves out the model number of the game's pla
     sv.modelPrecache = ["", "progs/player.mdl", "progs/eyes.mdl"];
     svs.maxclients = 1;
     ent.v.health = 100;
-    ent.v.mins[2] = -24;
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 32]);
     svs.clients = [{
       ...snapshotFields(),
       csqc: {},
@@ -672,7 +674,8 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
     const ent = edicts[1];
     ent.v.modelindex = 1;
     ent.v.health = 100;
-    ent.v.mins[2] = -24;
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 32]);
     svs.clients = [{
       ...snapshotFields(),
       csqc: {},
@@ -1030,7 +1033,10 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     client.move.runs = true;
 
     ent.v.mins[2] = -18;
-    assert(noPredict(), "a hull pmove doesn't trace");
+    assert(
+      !noPredict(),
+      "a box of another size: pmove traces it, and it is sent",
+    );
     ent.v.mins[2] = -24;
 
     prExtfuncs.SV_PlayerPhysics = 1;
@@ -1038,18 +1044,21 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     prExtfuncs.SV_PlayerPhysics = oldPhysics;
     assert(!noPredict(), "pmove again");
 
-    // SV_RunClientCommand: the client predicts the walk in pmove's hull only
+    // SV_RunClientCommand: the client predicts walk, fly and noclip, whatever
+    // the box, with pmove's arms (_movevars' programmove)
     prExtfuncs.SV_RunClientCommand = 1;
     assert(!noPredict(), "SV_RunClientCommand's walk");
     prExtfuncs.SV_PlayerPhysics = 1;
     assert(!noPredict(), "SV_RunClientCommand with SV_PlayerPhysics");
     ent.v.mins[2] = -18;
-    assert(noPredict(), "SV_RunClientCommand in a hull pmove doesn't trace");
+    assert(!noPredict(), "SV_RunClientCommand in a box of another size");
     ent.v.mins[2] = -24;
-    for (const movetype of [MOVETYPE_NOCLIP, MOVETYPE_FLY, MOVETYPE_TOSS]) {
+    for (const movetype of [MOVETYPE_NOCLIP, MOVETYPE_FLY]) {
       ent.v.movetype = movetype;
-      assert(noPredict(), "SV_RunClientCommand's movetype " + movetype);
+      assert(!noPredict(), "SV_RunClientCommand's movetype " + movetype);
     }
+    ent.v.movetype = MOVETYPE_TOSS;
+    assert(noPredict(), "SV_RunClientCommand's toss");
     ent.v.movetype = MOVETYPE_WALK;
     client.move.runs = false;
     assert(noPredict(), "SV_RunClientCommand, moves with the frame");
@@ -1058,6 +1067,63 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     prExtfuncs.SV_PlayerPhysics = oldPhysics;
     prExtfuncs.SV_RunClientCommand = oldCommand;
     Object.assign(framing.netMessage, oldMessage);
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    sv.modelPrecache = oldPrecache;
+  }
+});
+
+Deno.test("SV_WritePlayersToClient sends a player's box only when it is not the standard one, exactly", () => {
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldPrecache = sv.modelPrecache;
+  const edicts = prAllocEdicts(3, 105);
+  try {
+    sv.modelPrecache = ["", "progs/player.mdl"];
+    svs.maxclients = 1;
+    const ent = edicts[1];
+    ent.v.modelindex = 1;
+    ent.v.health = 100;
+    svs.clients = [{
+      ...snapshotFields(),
+      csqc: {},
+      pmove: {},
+      teleport: {},
+      active: true,
+      spawned: true,
+      edict: ent,
+      localtime: 0,
+      hold: {},
+      move: {},
+    }];
+    const write = () => {
+      const msg = makeMsg(200);
+      svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
+      return msg;
+    };
+
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 32]);
+    let msg = write();
+    assert(
+      (playerFlags(msg) & PF_SIZE) === 0,
+      "the standard box sends nothing",
+    );
+    const standard = msg.cursize;
+
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 12.5]);
+    msg = write();
+    assert((playerFlags(msg) & PF_SIZE) !== 0, "a crouching box is sent");
+    // six floats and PF_EXTEND2's byte (this player is PF_NOPREDICT already)
+    assert(msg.cursize === standard + 24 + 1, "six floats: " + msg.cursize);
+    const view = new DataView(msg.data.buffer, msg.data.byteOffset);
+    const sent = [];
+    for (let i = 0; i < 6; i++) {
+      sent.push(view.getFloat32(msg.cursize - 24 + i * 4, true));
+    }
+    assert(sent.join() === "-16,-16,-24,16,16,12.5", "exactly: " + sent.join());
+  } finally {
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     sv.modelPrecache = oldPrecache;

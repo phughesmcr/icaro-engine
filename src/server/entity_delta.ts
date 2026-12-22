@@ -333,9 +333,10 @@ const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 7 + 3 * 4 + 3 * 2 + 1 + 6 * 4 + 1 +
 // + PF_EXTEND's and PF_EXTEND2's bytes + origin + frame short + usercmd (bits,
 // 3 angle16, 3 moves, buttons, impulse) + msec + velocity + weaponframe short
 // + effects (a long) + model short + skin + alpha + teleport time + scale +
-// three shorts
+// three shorts + the box (six floats)
 export const MAX_PLAYERINFO_BYTES = 1 + 1 + 2 + 2 + 3 * 4 + 2 +
-  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 1 + 3 * 2 + 2 + 4 + 2 + 1 + 1 + 1 + 1 + 3 * 2;
+  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 1 + 3 * 2 + 2 + 4 + 2 + 1 + 1 + 1 + 1 + 3 * 2 +
+  6 * 4;
 
 // An empty packetentities: svc_deltapacketentities + sequence + terminator
 export const MIN_PACKETENTITIES_BYTES = 2 + 2;

@@ -17,21 +17,13 @@ import { DIST_EPSILON } from "../hull.ts";
 import { brushBlocks } from "../limits.ts";
 import {
   cutPortalHoles,
-  pmHullForBox,
+  pmHullFor,
   pmRecursiveHullCheck,
   portalHull,
   testPlayerPosition,
 } from "./pmove_hull.ts";
-import {
-  PhysEnt,
-  playerMaxs,
-  playerMins,
-  pmove,
-  PmTrace,
-} from "./pmove_state.ts";
+import { PhysEnt, pmove, PmTrace } from "./pmove_state.ts";
 
-const _pmMoveMins = new Float32Array(3);
-const _pmMoveMaxs = new Float32Array(3);
 const _pmMoveOffset = new Float32Array(3);
 const _pmMoveStartL = new Float32Array(3);
 const _pmMoveEndL = new Float32Array(3);
@@ -69,19 +61,14 @@ export function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
     }
 
     // get the clipping hull
+    const offset = _pmMoveOffset;
     let hull;
     if (pe.isportal) {
       hull = portalHull(pe);
-    } else if (pe.model !== null) {
-      hull = pe.model.hulls[1];
+      vectorCopy(pe.origin, offset);
     } else {
-      vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
-      vectorSubtract(pe.maxs, playerMins, _pmMoveMaxs);
-      hull = pmHullForBox(_pmMoveMins, _pmMoveMaxs);
+      hull = pmHullFor(pe, pmove.mins, pmove.maxs, offset);
     }
-
-    const offset = _pmMoveOffset;
-    vectorCopy(pe.origin, offset);
 
     const startL = _pmMoveStartL;
     const endL = _pmMoveEndL;
@@ -117,8 +104,8 @@ export function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
     let hit = i;
     if (i === 0 && pmove.work.firstPortal < pmove.numphysent) {
       const portal = cutPortalHoles(
-        playerMins,
-        playerMaxs,
+        pmove.mins,
+        pmove.maxs,
         startL,
         endL,
         trace,
@@ -436,21 +423,22 @@ export function nqTraceMove(
     }
 
     // svHullForEntity
+    const offset = _pmMoveOffset;
     let hull;
     if (pe.isportal) {
       hull = portalHull(pe);
-    } else if (pe.model !== null) {
-      hull = pe.model.hulls[nomonsters ? 0 : 1];
-      if (hull === undefined) {
-        continue;
-      }
+      vectorCopy(pe.origin, offset);
     } else {
-      if (nomonsters) {
+      if (nomonsters && pe.model === null) {
         continue; // MOVE_NOMONSTERS clips only SOLID_BSP
       }
-      vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
-      vectorSubtract(pe.maxs, playerMins, _pmMoveMaxs);
-      hull = pmHullForBox(_pmMoveMins, _pmMoveMaxs);
+      // a point (hull 0) under MOVE_NOMONSTERS, else the player's box
+      hull = pmHullFor(
+        pe,
+        nomonsters ? vec3Origin : pmove.mins,
+        nomonsters ? vec3Origin : pmove.maxs,
+        offset,
+      );
     }
 
     // svClipToLinks: might intersect, so do an exact clip
@@ -470,8 +458,8 @@ export function nqTraceMove(
     trace.plane.normal.fill(0);
     vectorCopy(end, trace.endpos);
 
-    vectorSubtract(start, pe.origin, _pmPointStartL);
-    vectorSubtract(end, pe.origin, _pmPointEndL);
+    vectorSubtract(start, offset, _pmPointStartL);
+    vectorSubtract(end, offset, _pmPointEndL);
 
     pmRecursiveHullCheck(
       hull,
@@ -485,7 +473,7 @@ export function nqTraceMove(
 
     // fix trace up by the offset
     if (trace.fraction !== 1) {
-      vectorAdd(trace.endpos, pe.origin, trace.endpos);
+      vectorAdd(trace.endpos, offset, trace.endpos);
     }
 
     if (pe.isportal) {
@@ -500,8 +488,8 @@ export function nqTraceMove(
 
     if (first && pmove.work.firstPortal < pmove.numphysent) {
       const portal = cutPortalHoles(
-        nomonsters ? vec3Origin : playerMins,
-        nomonsters ? vec3Origin : playerMaxs,
+        nomonsters ? vec3Origin : pmove.mins,
+        nomonsters ? vec3Origin : pmove.maxs,
         start,
         end,
         trace,

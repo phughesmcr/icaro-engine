@@ -480,8 +480,14 @@ export class ClientPmove {
   declare waterJumpTime: number;
   /** The entgravity its last _movevars carried (svCheckEntGravity) */
   declare entgravitySent: number;
+  /**
+   * The box (mins then maxs) of its last pmove step: a change of size is
+   * checked for being stuck (physics.ts svPmoveStep). Starts standard.
+   */
+  declare box: Float32Array;
 
   constructor() {
+    this.box = new Float32Array([-16, -16, -24, 16, 16, 32]);
     this.onladder = false;
     this.jumpHeld = 0;
     this.waterJumpTime = 0;

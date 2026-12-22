@@ -47,6 +47,7 @@ import {
   PF_MSEC,
   PF_ORIGIN1,
   PF_SCALE,
+  PF_SIZE,
   PF_SKINNUM,
   PF_STATE,
   PF_TELEPORT,
@@ -122,6 +123,8 @@ import {
   PS_FRAME,
   PS_IMPULSE,
   PS_LERPFINISH,
+  PS_MAXS,
+  PS_MINS,
   PS_MODEL,
   PS_ORIGIN,
   PS_SCALE,
@@ -535,6 +538,16 @@ export function clParsePlayerInfo() {
   ti[tat + PS_EMITEFFECT] = (flags & PF_EMITEFFECT) !== 0 ?
     msgReadShort() & 0xFFFF :
     fi[fat + PS_EMITEFFECT];
+  // the box, six floats; the base's, or the standard, where it isn't sent
+  if (flags & PF_SIZE) {
+    for (let i = 0; i < 3; i++) tf[tat + PS_MINS + i] = msgReadFloat();
+    for (let i = 0; i < 3; i++) tf[tat + PS_MAXS + i] = msgReadFloat();
+  } else {
+    for (let i = 0; i < 3; i++) {
+      tf[tat + PS_MINS + i] = ff[fat + PS_MINS + i];
+      tf[tat + PS_MAXS + i] = ff[fat + PS_MAXS + i];
+    }
+  }
 
   if (valid === false) return;
   record.present |= 1 << playernum;
@@ -586,6 +599,8 @@ export function clParsePlayerInfo() {
     ti[tat + PS_MODEL],
     teleport,
     ti[tat + PS_ALPHA],
+    tf,
+    tat,
   );
 }
 

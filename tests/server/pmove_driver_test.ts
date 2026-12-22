@@ -203,7 +203,7 @@ function walker() {
   return ent;
 }
 
-Deno.test("svPmoveEligible takes a WALK player in the standard hull only", () => {
+Deno.test("svPmoveEligible takes a WALK player of any box", () => {
   const ent = walker();
   assert(svPmoveEligible(ent), "a WALK player");
 
@@ -212,10 +212,10 @@ Deno.test("svPmoveEligible takes a WALK player in the standard hull only", () =>
   ent.v.movetype = MOVETYPE_WALK;
 
   ent.v.maxs[2] = 0;
-  assert(!svPmoveEligible(ent), "a crouched hull");
+  assert(svPmoveEligible(ent), "a crouched box: pmove traces it");
   ent.v.maxs[2] = 32;
   ent.v.mins[0] = -15;
-  assert(!svPmoveEligible(ent), "a narrower hull");
+  assert(svPmoveEligible(ent), "a narrower box");
   ent.v.mins[0] = -16;
 
   for (const name of ["SV_PlayerPhysics", "SV_RunClientCommand"]) {
@@ -687,5 +687,52 @@ Deno.test("svPmoveWriteBack keeps .oldorigin out of a portal's hole", () => {
     edFree(portal);
     ent.v.origin.set(start);
     ent.v.flags = 0;
+  }
+});
+
+Deno.test("svPmoveFill puts the edict's own box in the move, and svPmoveNoPredict lets the client predict it", () => {
+  const ent = walker();
+  const client = { move: { runs: true } };
+  try {
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 12]);
+    svPmoveFill(
+      {
+        pmove: { waterJumpTime: 0 },
+        cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
+      },
+      ent,
+      20,
+      0,
+      0,
+    );
+    assert(
+      Array.from(svDriver.svPmove.maxs).join() === "16,16,12",
+      "maxs: " + svDriver.svPmove.maxs,
+    );
+    assert(
+      !svDriver.svPmoveNoPredict(client, ent),
+      "a crouching box is predicted",
+    );
+    ent.v.mins.set([-32, -32, -24]);
+    ent.v.maxs.set([32, 32, 32]);
+    svPmoveFill(
+      {
+        pmove: { waterJumpTime: 0 },
+        cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
+      },
+      ent,
+      20,
+      0,
+      0,
+    );
+    assert(svDriver.svPmove.mins[0] === -32, "mins");
+    assert(
+      !svDriver.svPmoveNoPredict(client, ent),
+      "a 64 wide box is predicted",
+    );
+  } finally {
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 32]);
   }
 });

@@ -654,7 +654,7 @@ Deno.test("PF_NOPREDICT, from the extension byte, gives the view player the serv
   });
 });
 
-Deno.test("a program's #347 runs pmove's own arm for walk and fly, NetQuake's for noclip", () => {
+Deno.test("a program's #347 runs pmove's own arm for walk and fly, and QW's spectator move for noclip", () => {
   init();
   withClient(() => {
     const from = new PlayerState();
@@ -662,9 +662,10 @@ Deno.test("a program's #347 runs pmove's own arm for walk and fly, NetQuake's fo
     const to = new PlayerState();
     const cmd = idleCmd();
     cmd.msec = 20;
-    for (const [movetype, nq] of [[3, false], [5, false], [8, true]]) {
+    for (const [movetype, spectator] of [[3, false], [5, false], [8, true]]) {
       clRunPlayerPhysics(from, to, cmd, movetype, false, null);
-      assertEqual(clientMove.nqphysics, nq, "movetype " + movetype);
+      assertEqual(clientMove.nqphysics, false, "movetype " + movetype);
+      assertEqual(clientMove.spectator, spectator, "movetype " + movetype);
     }
   });
 });
@@ -2557,4 +2558,63 @@ Deno.test("a crossing in a long command's first step turns the steps after it", 
     assertJson([...once.crossTurn], [...mid.crossTurn], "the turn");
     clientMove.numphysent = physents;
   });
+});
+
+Deno.test("a program's #347 moves a player in the box it is given", () => {
+  const settle = (mins, maxs) => {
+    let result = null;
+    withClient(() => {
+      let from = new PlayerState();
+      from.origin.set([START[0], START[1], START[2] + 16]);
+      from.waterlevel = -1;
+      for (let i = 0; i < 40; i++) {
+        const cmd = idleCmd();
+        cmd.msec = 20;
+        const to = new PlayerState();
+        clRunPlayerPhysics(from, to, cmd, 3, false, null, mins, maxs);
+        from = to;
+      }
+      result = from.origin[2];
+    });
+    return result;
+  };
+  const standard = settle([-16, -16, -24], [16, 16, 32]);
+  // the box's mins 8 above the hull's: it stands 8 lower on the same floor
+  assertNear(
+    settle([-16, -16, -16], [16, 16, 16]),
+    standard - 8,
+    0.1,
+    "mins -16",
+  );
+  // a crouch that only lowers maxs lands where a standing player does
+  assertNear(settle([-16, -16, -24], [16, 16, 12]), standard, 0.001, "crouch");
+});
+
+Deno.test("clSetPlayerInfo keeps the box the server sent, and a player is boxed by it", () => {
+  init();
+  const box = new Float32Array(30);
+  box.set([-16, -16, -24], 24);
+  box.set([16, 16, 12], 27);
+  clSetPlayerInfo(
+    3,
+    [0, 0, 0],
+    [0, 0, 0],
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    1,
+    0,
+    0,
+    box,
+    0,
+  );
+  const p = clGetPredictedPlayer(3);
+  assertEqual(Array.from(p.maxs).join(), "16,16,12", "maxs");
+  clSetPlayerInfo(3, [0, 0, 0], [0, 0, 0], 0, 0, 0, 0, 0, 0, null, 1, 0);
+  assertEqual(Array.from(p.maxs).join(), "16,16,32", "none: standard");
+  p.active = false;
 });

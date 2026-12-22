@@ -45,6 +45,7 @@ import {
   PF_NOPREDICT,
   PF_ORIGIN1,
   PF_SCALE,
+  PF_SIZE,
   PF_SKINNUM,
   PF_TELEPORT,
   PF_TRAILEFFECT,
@@ -100,6 +101,8 @@ import {
   PS_FRAME,
   PS_IMPULSE,
   PS_LERPFINISH,
+  PS_MAXS,
+  PS_MINS,
   PS_MODEL,
   PS_ORIGIN,
   PS_SCALE,
@@ -479,6 +482,11 @@ export function svWritePlayersToClient(
     ti[tat + PS_LERPFINISH] = svLerpFinishWire(ent) & 0xFFFF;
     ti[tat + PS_TRAILEFFECT] = svTrailEffect(ent) & 0xFFFF;
     ti[tat + PS_EMITEFFECT] = svEmitEffect(ent) & 0xFFFF;
+    // the box prediction moves and clips this player by, exactly
+    for (let i = 0; i < 3; i++) {
+      tf[tat + PS_MINS + i] = ent.v.mins[i];
+      tf[tat + PS_MAXS + i] = ent.v.maxs[i];
+    }
 
     // the delta bits: what differs from the base
     let pflags = 0;
@@ -513,6 +521,16 @@ export function svWritePlayersToClient(
     }
     if (ti[tat + PS_EMITEFFECT] !== fi[fat + PS_EMITEFFECT]) {
       pflags |= PF_EMITEFFECT;
+    }
+
+    for (let i = 0; i < 3; i++) {
+      if (
+        tf[tat + PS_MINS + i] !== ff[fat + PS_MINS + i] ||
+        tf[tat + PS_MAXS + i] !== ff[fat + PS_MAXS + i]
+      ) {
+        pflags |= PF_SIZE;
+        break;
+      }
     }
 
     // the value bits: the state, in every message
@@ -590,6 +608,10 @@ export function svWritePlayersToClient(
     if (pflags & PF_LERPFINISH) msgWriteShort(msg, ti[tat + PS_LERPFINISH]);
     if (pflags & PF_TRAILEFFECT) msgWriteShort(msg, ti[tat + PS_TRAILEFFECT]);
     if (pflags & PF_EMITEFFECT) msgWriteShort(msg, ti[tat + PS_EMITEFFECT]);
+    if (pflags & PF_SIZE) {
+      for (let i = 0; i < 3; i++) msgWriteFloat(msg, tf[tat + PS_MINS + i]);
+      for (let i = 0; i < 3; i++) msgWriteFloat(msg, tf[tat + PS_MAXS + i]);
+    }
 
     record.present |= 1 << j;
   }

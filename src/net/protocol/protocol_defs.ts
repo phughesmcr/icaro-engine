@@ -110,6 +110,9 @@ export const PROTOCOL_ICARO = 1015;
 // deltas from the snapshot the client last acknowledged, the base the packet
 // entities already use: svc_serversequence names its age, PF_* and SU_* bits
 // say what differs from it (above), and a player not in a snapshot is gone.
+// Revision 25 adds PF_SIZE: a player's box (the edict's mins and maxs), so
+// the client predicts a player of any size with the hull the server moves it
+// by (docs/wiki/netplay.md). Revisions 23 and 24 are other changes'.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -500,9 +503,15 @@ export const PF_EXTEND2 = 1 << 23;
 // svcdp_precache names
 export const PF_TRAILEFFECT = 1 << 24;
 export const PF_EMITEFFECT = 1 << 25;
-// Bits 26 to 30 are free; 31 is kept for a third byte of bits (rule 7)
+// delta: [float] x6 the player's mins then maxs, as the edict has them; the
+// standard box (-16 -16 -24, 16 16 32) is the default, so only a player of
+// another size sends it, and only when it changes (revision 25)
+export const PF_SIZE = 1 << 27;
+// Bits 26 and 28 are kept free for the PF_* bits revisions 23 and 24 add,
+// which other changes are writing at the same time as this one. 29 and 30
+// are free; 31 is kept for a third byte of bits (rule 7)
 /** The PF_* bits this revision defines */
-export const PF_KNOWN = 0x03FFFFFF;
+export const PF_KNOWN = 0x0BFFFFFF;
 /** The value bits: the player's state in every message they are in */
 export const PF_STATE = PF_DEAD | PF_GIB | PF_FLY | PF_NOCLIP | PF_NOPREDICT |
   PF_TELEPORT;
