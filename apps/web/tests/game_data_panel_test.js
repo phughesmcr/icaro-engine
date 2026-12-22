@@ -37,8 +37,8 @@ async function withPanel(files, fn, calls = {}) {
     broken[op]?.(key) ?
       Promise.reject(new Error(op + " refused")) :
       Promise.resolve(result());
-  const element = (tag) =>
-    Object.assign(makeElement(tag.toUpperCase()), {
+  const element = (tag) => {
+    const e = Object.assign(makeElement(tag.toUpperCase()), {
       replaceChildren() {
         this.children.length = 0;
       },
@@ -46,7 +46,7 @@ async function withPanel(files, fn, calls = {}) {
         delete this.attributes[name];
       },
       querySelectorAll(name) {
-        const tags = name.toUpperCase().split(", ");
+        const tags = name.toUpperCase().split(/, ?/);
         return all(this).filter((e) => tags.includes(e.tagName));
       },
       focus() {
@@ -56,6 +56,9 @@ async function withPanel(files, fn, calls = {}) {
         this.fire("click");
       },
     });
+    Object.defineProperty(e, "parentElement", { get: () => e.parent });
+    return e;
+  };
   const all = (e) => e.children.flatMap((c) => [c, ...all(c)]);
   const document = element("document");
   Object.assign(document, {
@@ -118,6 +121,7 @@ async function withPanel(files, fn, calls = {}) {
         try {
           await fn({
             broken,
+            left: () => [...map.keys()],
             press,
             find,
             focused: () => document.activeElement,
@@ -159,9 +163,9 @@ Deno.test("the Game data panel says what storage refused, and lists what is left
 
     // a mod's removal begins with a write
     broken.put = () => true;
-    await press("Remove pak0.pak");
-    assertEqual(status(), "Could not remove pak0.pak.", "a pak");
-    assertEqual(text().includes("pak0.pak ("), true, "still listed");
+    await press("Remove Quake (shareware)");
+    assertEqual(status(), "Could not remove Quake (shareware).", "a game");
+    assertEqual(text().includes("|pak0.pak, 1 KB"), true, "still listed");
 
     broken.get = () => true;
     await press("Export a.dem");
@@ -172,6 +176,42 @@ Deno.test("the Game data panel says what storage refused, and lists what is left
     delete broken.remove;
     await press("Remove a.dem");
     assertEqual(status(), "Removed a.dem.", "no stale failure");
+  });
+});
+
+Deno.test("the Game data panel has one row for a game, and Remove takes all its files", async () => {
+  const pak = new Blob(["PACK"]);
+  const files = {
+    "static/pak0.pak": pak,
+    "static/pak1.pak": pak,
+    "static/ad/pak0.pak": pak,
+    "static/ad/pak1.pak": pak,
+    "static/ad/progs.dat": pak,
+    "static/cut/pak1.pak": pak,
+    "static/maps/hall.bsp": pak,
+  };
+  await withPanel(files, async (panel) => {
+    const { find, left, open, press, status, text } = panel;
+    await open();
+    const has = (name) =>
+      find((e) => e.attributes["aria-label"] === name) !== undefined;
+    assertEqual(text().includes("|pak0.pak, pak1.pak, 1 KB"), true, "two");
+    assertEqual(text().includes("|3 files, 1 KB"), true, "more than two");
+    assertEqual(has("Play Mod: ad"), true, "can start");
+    assertEqual(has("Remove cut") && !has("Play cut"), true, "can't start");
+    assertEqual(text().includes("Needs more files"), true, "and says so");
+
+    await press("Remove Mod: ad");
+    assertEqual(status().startsWith("Removed Mod: ad."), true, status());
+    assertEqual(has("Remove Mod: ad"), false, "the whole of it");
+    assertEqual(
+      left().join(),
+      Object.keys(files).filter((k) => !k.startsWith("static/ad/")).join(),
+      "and nothing else",
+    );
+
+    await press("Remove maps/hall.bsp");
+    assertEqual(text().includes("hall.bsp|"), false, "a map by itself");
   });
 });
 
@@ -197,7 +237,7 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
     const picker = () => find((e) => e.type === "file");
 
     await open();
-    const add = byLabel("Add files…");
+    const add = byLabel("Add files");
     let picked = 0;
     picker().click = () => picked++;
     assertEqual(focused() === add, true, "opens on Add files");
@@ -215,10 +255,13 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
       "says so",
     );
 
+    await tap(UP);
+    assertEqual(focused().textContent, "Close", "the head's button");
     await tap(DOWN);
-    assertEqual(focused().textContent, "Close", "past the hidden Cancel");
-    await tap(UP);
-    await tap(UP);
+    await tap(DOWN);
+    assertEqual(focused().tagName, "SUMMARY", "past the hidden Cancel");
+    find((e) => e.className === "ui-help").open = true; // as a click does
+    await tap(DOWN);
     assertEqual(focused().type, "text", "the folder name");
     await tap(A);
     assertEqual(status().includes("with a keyboard"), true, "to be typed");
@@ -226,11 +269,11 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
     byLabel("Remove a.dem").focus();
     await tap(A);
     assertEqual(status(), "Removed a.dem.", "A presses");
-    assertEqual(text().includes("a.dem ("), false, "gone");
-    assertEqual(focused().textContent, "Demos", "on the heading");
-    await tap(UP);
+    assertEqual(text().includes("|a.dem|"), false, "gone");
+    assertEqual(focused().id, "ud-demos", "on the heading");
+    await tap(DOWN);
     assertEqual(
-      focused().textContent,
+      focused().attributes["aria-label"],
       "Export config.cfg",
       "on from the heading, not from the top",
     );
@@ -246,7 +289,7 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
 Deno.test("the browser closes the Game data panel, but a dismissed file picker doesn't", async () => {
   await withPanel({}, async ({ find, open }) => {
     await open();
-    const panel = find((e) => e.className === "ud-panel");
+    const panel = find((e) => e.className === "ui ud-panel");
     const cancel = (target) =>
       panel.fire("cancel", { target, preventDefault() {} });
     cancel(find((e) => e.type === "file"));

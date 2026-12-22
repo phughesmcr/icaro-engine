@@ -331,7 +331,7 @@ export function icaroArtPlugin(): Plugin {
         req,
         res,
         found.byteLength,
-        "image/png",
+        url.endsWith(".woff") ? "font/woff" : "image/png",
         (start, end) => res.end(found.subarray(start, end + 1)),
       );
     } catch (e) {

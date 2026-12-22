@@ -3,16 +3,17 @@
 // The Game data panel (web-only, no C source): menu_gamedata's page over the
 // game, where a player adds, removes, exports and plays the files kept in this
 // browser's storage (src/platform/browser/userdata.ts), and menu_launcher.
-// Loaded with the engine chunk, not the launcher's.
+// Loaded with the engine chunk, not the launcher's; what the two share (the
+// look, the file picker and the list of games) is page_ui.ts.
 
 import {
   storageGetSetting,
   storageHasSetting,
   storageListSettingKeys,
   storageRemoveSetting,
+  type StorageStore,
   type StorageStoreItem,
 } from "../../../src/platform/ports/storage_port.ts";
-import { UD_LQ_PREFIX } from "../../../src/platform/librequake_release.ts";
 import { saveDir, saveKeyParts } from "../../../src/platform/save_names.ts";
 import { saveDecode } from "../../../src/platform/save_store.ts";
 import { autosaveForget } from "../../../src/platform/browser/autosave.ts";
@@ -23,7 +24,6 @@ import {
 import {
   padAct,
   padNav,
-  padNeedsPress,
   type PadPage,
   type PadState,
   padStep,
@@ -31,20 +31,30 @@ import {
 } from "../../../src/platform/browser/pad_nav.ts";
 import {
   DEMO_PREFIX,
-  UD_DIR_KEY,
   UD_LQ_MANIFEST,
-  UD_MOD_NAME_RULE,
   udErrorProp,
+  udGames,
   udImport,
   udLauncherURL,
   udLaunchURL,
-  udModName,
   udOpenStore,
-  udPlayOptions,
-  udProgress,
   udRememberChoice,
   udSaveFile,
 } from "../../../src/platform/browser/userdata.ts";
+import {
+  uiButton,
+  uiControls,
+  uiEl,
+  uiFocus,
+  uiGames,
+  uiLetters,
+  uiList,
+  uiMark,
+  uiPicker,
+  uiRow,
+  uiSize,
+  uiStyle,
+} from "./page_ui.ts";
 
 /** What the panel asks of the engine (engine_start.ts). */
 export interface UDEngine {
@@ -88,70 +98,49 @@ async function udExport(
   return "downloaded";
 }
 const UD_STYLE = `
-.ud-panel { position: fixed; inset: 0; z-index: 10000; overflow: auto;
-  background: rgba(0, 0, 0, 0.92); color: #ddd; font: 15px/1.4 system-ui,
-  sans-serif; padding: max(16px, env(safe-area-inset-top))
-  max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
-  touch-action: pan-y; -webkit-user-select: text; user-select: text;
-  -webkit-touch-callout: default;
-  box-sizing: border-box; margin: 0; border: 0; width: 100%; height: 100%;
-  max-width: 100%; max-height: 100%; }
-.ud-panel h2 { margin: 0 0 8px; font-size: 20px; color: #fc8; }
-.ud-panel h3 { margin: 16px 0 6px; font-size: 16px; color: #fc8; }
-.ud-panel p { margin: 6px 0; max-width: 40em; }
-.ud-panel button { font: inherit; min-height: 44px; min-width: 44px;
-  padding: 6px 14px; margin: 3px 6px 3px 0; color: #fff; background: #533;
-  border: 1px solid #a76; border-radius: 6px; }
-@media (hover: hover) { .ud-panel button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
-.ud-panel button:active:not(:disabled) {
-  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
-.ud-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
-  padding: 2px 0; }
-.ud-row span { flex: 1 1 12em; }
-.ud-status { white-space: pre-wrap; color: #cfc; }
-.ud-panel input[type="text"] { font: inherit; min-height: 44px; padding: 0 8px;
-  color: #fff; background: #222; border: 1px solid #a76; border-radius: 6px; }
-.ud-panel.ud-nav :focus { outline: 3px solid #fff; outline-offset: 2px; }
+.ud-panel { position: fixed; inset: 0; z-index: 10000; margin: 0; border: 0;
+  width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+  touch-action: pan-y; --shade: rgba(5, 5, 12, 0.7); }
+.ud-box { max-width: 1136px; margin: auto; display: grid; gap: 24px; }
+.ud-head { display: flex; align-items: center; gap: 20px; }
+.ud-head .ui-mark { width: 98px; }
+.ud-head h2 { font-size: 3rem; line-height: 1; margin-right: auto; }
+.ud-add { background: #1b1b27; border: 4px solid var(--edge);
+  padding: 16px 20px; display: grid; grid-template-columns: auto 1fr auto;
+  gap: 8px 24px; align-items: center; }
+.ud-add > .ui-acts { order: -1; }
+.ud-add > .ui-status, .ud-add > .ui-help { grid-column: 1 / -1; }
+.ud-meter { width: 232px; }
+.ud-meter div { height: 12px; margin-top: 6px; background: #000;
+  border: 2px solid var(--line); }
+.ud-meter div div { height: 100%; margin: 0; border: 0; background: #efcb1f; }
+.ud-cols { display: grid; gap: 32px 40px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.ud-cols > div { display: grid; gap: 28px; min-width: 0; }
+.ud-cols h3 { font-size: 1.5rem; margin-bottom: 8px; }
+.ud-cols .ui-list { background: rgba(11, 11, 15, 0.6); }
+@media (max-width: 700px) {
+  .ud-head { gap: 12px; }
+  .ud-head .ui-mark { width: 49px; }
+  .ud-head h2 { font-size: 2rem; }
+  .ud-add { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .ud-meter { width: 100%; }
+}
+@media (forced-colors: active) {
+  .ud-meter div div { background: CanvasText; }
+}
 `;
+
+/** The panel's parts that change while it is open */
+interface UDParts {
+  readonly columns: HTMLElement;
+  readonly status: HTMLElement;
+  /** How much of the browser's storage is used */
+  readonly meter: HTMLElement;
+}
 
 let udPanel: HTMLDialogElement | null = null;
 let udOpener: Element | null = null; // focused when the panel opened
-
-function udEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text: string | null,
-  parent: Node | null,
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (text !== null) el.textContent = text;
-  if (parent !== null) parent.appendChild(el);
-  return el;
-}
-
-function udButton(
-  text: string,
-  parent: Node,
-  onClick: () => void,
-): HTMLButtonElement {
-  const b = udEl("button", text, parent);
-  b.type = "button";
-  b.addEventListener("click", onClick);
-  return b;
-}
-
-// A row's button, named for its row as well as its visible word
-function udRowButton(
-  text: string,
-  item: string,
-  parent: Node,
-  onClick: () => void,
-): void {
-  udButton(text, parent, onClick).setAttribute(
-    "aria-label",
-    text + " " + item,
-  );
-}
 
 // The console has why storage refused; status says what, under what it says
 function udStorageFailed(
@@ -165,13 +154,13 @@ function udStorageFailed(
 
 // A Remove button's work, then the list as it is stored now, done or not
 async function udRemove(
-  body: HTMLElement,
-  status: HTMLElement,
+  parts: UDParts,
   section: string,
   name: string,
   remove: () => Promise<void>,
   done = "Removed " + name + ". Restart the game to stop using it.",
 ): Promise<void> {
+  const { status } = parts;
   try {
     await remove();
     status.textContent = done;
@@ -179,7 +168,7 @@ async function udRemove(
     status.textContent = "";
     udStorageFailed(status, "Could not remove " + name + ".", e);
   }
-  await udRefill(body, status, section);
+  await udRefill(parts, section);
 }
 
 // Removes the save at key, dir's slot, and what would load it again
@@ -196,23 +185,14 @@ function udRemoveSave(key: string, dir: string, slot: string): Promise<void> {
 }
 
 // A Remove button goes with its row: the focus moves to the section's heading
-async function udRefill(
-  body: HTMLElement,
-  status: HTMLElement,
-  section: string,
-): Promise<void> {
-  await udFill(body, status);
-  const headings = [...body.querySelectorAll("h3")];
-  const heading = headings.find((h) => h.textContent === section) ??
+async function udRefill(parts: UDParts, section: string): Promise<void> {
+  await udFill(parts);
+  const headings = [...parts.columns.querySelectorAll("h3")];
+  const heading = headings.find((h) => h.id === udSectionId(section)) ??
     headings[0];
   if (heading === undefined) return;
   heading.tabIndex = -1;
   heading.focus();
-}
-
-function udSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 // While the panel is open, keys aimed anywhere else (focus falls to <body>
@@ -249,206 +229,192 @@ function udCloseAndRun(text: string): void {
   udEngine.addText(text);
 }
 
-async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
-  body.replaceChildren();
+const udSectionId = (title: string) => "ud-" + title.toLowerCase();
+
+// A section with its list; empty is what it says with nothing in it
+function udSection(
+  column: Node,
+  title: string,
+  count: number,
+  empty: string,
+): HTMLElement {
+  const section = uiEl(document, "section", null, column);
+  const heading = uiEl(document, "h3", null, section);
+  heading.id = udSectionId(title);
+  uiLetters(document, heading, title);
+  if (count === 0) uiEl(document, "p", empty, section, "ui-dim");
+  const list = uiList(document, section, title);
+  list.hidden = count === 0;
+  return list;
+}
+
+// Restarts the page with a game
+function udPlay(query: string): void {
+  // a plain launch plays this from now on (apps/web/src/intro.ts)
+  const base = new URLSearchParams(query).get("base");
+  if (base === "librequake" || base === "id1") udRememberChoice(base);
+  location.href = udLaunchURL(location.pathname, location.search, query);
+}
+
+// The panel's lists, as things are stored now
+async function udFill(parts: UDParts): Promise<void> {
+  const { columns, status, meter } = parts;
   const store = await udOpenStore();
   let items: StorageStoreItem[] = [];
-  let unread = false;
+  let none = "None yet."; // what an empty list says
   try {
     if (store !== null) items = await modStoredItems(store);
   } catch (e) {
-    unread = true;
+    none = "Not known.";
     udStorageFailed(status, "Could not read the stored files.", e);
   }
-  const none = unread ? "Not known." : "None yet."; // what an empty list says
+  if (store === null) none = "This browser has no storage for game data.";
   items.sort((a, b) => a.key < b.key ? -1 : 1);
-  const keys = new Set(items.map((i) => i.key));
 
-  const isLq = (key: string) =>
-    key.startsWith(UD_LQ_PREFIX) || key.startsWith("librequake/");
-  const lqItems = items.filter((i) => isLq(i.key));
-  if (lqItems.length > 0) {
-    udEl("h3", "LibreQuake", body);
-    const row = udEl("div", null, body);
-    row.className = "ud-row";
-    const bytes = lqItems.reduce((n, i) => n + i.size, 0);
-    udEl(
-      "span",
-      (keys.has(UD_LQ_MANIFEST) ? "Installed" : "Part downloaded") + " (" +
-        udSize(bytes) + ")",
-      row,
-    );
-    udRowButton(
-      "Remove",
-      "LibreQuake",
-      row,
-      () =>
-        udRemove(body, status, "LibreQuake", "LibreQuake", async () => {
-          // the manifest first, so a removal cut short leaves nothing mounted
-          // items is empty without a store
-          await store!.remove(UD_LQ_MANIFEST);
-          for (const item of lqItems) await store!.remove(item.key);
-        }),
-    );
-  }
+  columns.replaceChildren();
+  const left = uiEl(document, "div", null, columns);
+  const right = uiEl(document, "div", null, columns);
+  udFillGames(parts, left, store, items, none);
+  udFillSaves(parts, right);
+  udFillDemos(parts, right, store, items, none);
+  const settings = udSection(right, "Settings", 1, "");
+  uiRow(document, settings, "config.cfg", "Your keys and options", {
+    Export: async () => {
+      status.textContent = "config.cfg " +
+        await udExport("config.cfg", udEngine.saveConfig());
+    },
+  });
+  await udFillMeter(meter, store);
+}
 
-  udEl("h3", "Your paks, mods and maps", body);
-  const paks = items.filter((i) =>
-    !i.key.startsWith(DEMO_PREFIX) && !isLq(i.key)
-  );
-  if (store === null) {
-    udEl("p", "This browser has no storage for game data.", body);
-  } else if (paks.length === 0) {
-    udEl("p", none, body);
-  }
-  // a mod with loose files is one row, whatever it holds
-  const loose = new Set<string>();
-  for (const { key } of paks) {
-    const m = UD_DIR_KEY.exec(key);
-    if (m !== null && m[1] !== "maps" && key.endsWith(".pak") === false) {
-      loose.add(m[1]);
-    }
-  }
-  const rows = new Map<string, StorageStoreItem[]>();
-  for (const item of paks) {
-    const dir = UD_DIR_KEY.exec(item.key)?.[1];
-    const name = dir !== undefined && loose.has(dir) ? dir : item.key.slice(7);
-    const row = rows.get(name);
-    if (row === undefined) rows.set(name, [item]);
-    else row.push(item);
-  }
-  for (const [name, held] of rows) {
-    const row = udEl("div", null, body);
-    row.className = "ud-row";
-    const bytes = held.reduce((n, i) => n + i.size, 0);
-    udEl(
-      "span",
-      name + " (" + (held.length > 1 ? held.length + " files, " : "") +
-        udSize(bytes) + ")",
-      row,
-    );
-    udRowButton("Remove", name, row, () =>
-      udRemove(
-        body,
-        status,
-        "Your paks, mods and maps",
-        name,
-        // items is empty without a store
-        () => modRemove(store!, held.map((i) => i.key)),
-      ));
-  }
-
-  udEl("h3", "Play", body);
-  udEl("p", "Restarts the game with these paks.", body);
-  const play = udEl("div", null, body);
-  play.className = "ud-row";
-  for (const opt of udPlayOptions(keys)) {
-    udButton(opt.label, play, () => {
-      // a plain launch plays this from now on (apps/web/src/intro.ts)
-      const base = new URLSearchParams(opt.query).get("base");
-      if (base === "librequake" || base === "id1") udRememberChoice(base);
-      location.href = udLaunchURL(
-        location.pathname,
-        location.search,
-        opt.query,
-      );
+function udFillGames(
+  parts: UDParts,
+  column: Node,
+  store: StorageStore | null,
+  items: readonly StorageStoreItem[],
+  none: string,
+): void {
+  const { games, maps } = udGames(items);
+  const list = udSection(column, "Games", games.length, none);
+  uiGames(document, list, games, udPlay, ({ dir, label, items }) => {
+    const keys = items.map((i) => i.key);
+    void udRemove(parts, "Games", label, async () => {
+      // items is empty without a store
+      if (dir !== "librequake") return await modRemove(store!, keys);
+      // the manifest first, so a removal cut short leaves nothing mounted
+      await store!.remove(UD_LQ_MANIFEST);
+      for (const key of keys) await store!.remove(key);
+    });
+  });
+  if (maps.length === 0) return;
+  const loose = udSection(column, "Maps", maps.length, none);
+  for (const { key, size } of maps) {
+    const name = key.slice("static/".length);
+    uiRow(document, loose, name, uiSize(size), {
+      Remove: () =>
+        void udRemove(
+          parts,
+          "Maps",
+          name,
+          () => modRemove(store!, [key]), // items is empty without a store
+        ),
     });
   }
+}
 
-  udEl("h3", "Saves", body);
+function udFillSaves(parts: UDParts, column: Node): void {
+  const { status } = parts;
   // every game directory's, each file named for its own
   const saves = storageListSettingKeys().filter((k) =>
     saveKeyParts(k) !== null
   );
   saves.sort();
-  if (saves.length === 0) udEl("p", "None yet.", body);
+  const list = udSection(column, "Saves", saves.length, "None yet.");
   for (const k of saves) {
     const { dir, slot } = saveKeyParts(k)!;
     const name = udSaveFile(dir, slot);
-    const row = udEl("div", null, body);
-    row.className = "ud-row";
-    udEl("span", name, row);
-    // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
-    udRowButton("Export", name, row, async () => {
-      const stored = storageGetSetting(k);
-      const text = stored === null ? null : saveDecode(stored);
-      if (text === null) {
-        status.textContent = name + " couldn't be read";
-        return;
-      }
-      status.textContent = name + " " + await udExport(name, text);
+    uiRow(document, list, name, "", {
+      Export: async () => {
+        const stored = storageGetSetting(k);
+        const text = stored === null ? null : saveDecode(stored);
+        if (text === null) {
+          status.textContent = name + " couldn't be read";
+          return;
+        }
+        status.textContent = name + " " + await udExport(name, text);
+      },
+      Remove: () =>
+        void udRemove(
+          parts,
+          "Saves",
+          name,
+          () => udRemoveSave(k, dir, slot),
+          "Removed " + name + ".",
+        ),
     });
-    udRowButton("Remove", name, row, () =>
-      udRemove(
-        body,
-        status,
-        "Saves",
-        name,
-        () => udRemoveSave(k, dir, slot),
-        "Removed " + name + ".",
-      ));
   }
+}
 
-  udEl("h3", "Config", body);
-  // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
-  udButton("Export config.cfg", body, async () => {
-    status.textContent = "config.cfg " +
-      await udExport("config.cfg", udEngine.saveConfig());
-  });
-
-  udEl("h3", "Demos", body);
+function udFillDemos(
+  parts: UDParts,
+  column: Node,
+  store: StorageStore | null,
+  items: readonly StorageStoreItem[],
+  none: string,
+): void {
+  const { status } = parts;
   const demos = items.filter((i) => i.key.startsWith(DEMO_PREFIX));
-  if (demos.length === 0) {
-    const hint = unread ? "" : " Record one with the record command.";
-    udEl("p", none + hint, body);
-  }
-  for (const item of demos) {
-    const name = item.key.slice(DEMO_PREFIX.length);
-    const row = udEl("div", null, body);
-    row.className = "ud-row";
-    udEl("span", name + " (" + udSize(item.size) + ")", row);
-    udRowButton(
-      "Play",
-      name,
-      row,
-      () => udCloseAndRun('playdemo "' + name + '"\n'),
-    );
-    // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
-    udRowButton("Export", name, row, async () => {
-      let blob: Blob | null;
-      try {
-        blob = await store!.get(item.key); // items is empty without a store
-      } catch (e) {
-        status.textContent = "";
-        udStorageFailed(status, "Could not export " + name + ".", e);
-        return;
-      }
-      if (blob === null) return;
-      status.textContent = name + " " + await udExport(name, blob);
+  const hint = none === "None yet." ?
+    " Record one with the record command." :
+    "";
+  const list = udSection(column, "Demos", demos.length, none + hint);
+  for (const { key, size } of demos) {
+    const name = key.slice(DEMO_PREFIX.length);
+    uiRow(document, list, name, uiSize(size), {
+      Play: () => udCloseAndRun('playdemo "' + name + '"\n'),
+      Export: async () => {
+        let blob: Blob | null;
+        try {
+          blob = await store!.get(key); // items is empty without a store
+        } catch (e) {
+          status.textContent = "";
+          udStorageFailed(status, "Could not export " + name + ".", e);
+          return;
+        }
+        if (blob === null) return;
+        status.textContent = name + " " + await udExport(name, blob);
+      },
+      Remove: () =>
+        void udRemove(
+          parts,
+          "Demos",
+          name,
+          () => store!.remove(key), // items is empty without a store
+          "Removed " + name + ".",
+        ),
     });
-    udRowButton("Remove", name, row, () =>
-      udRemove(
-        body,
-        status,
-        "Demos",
-        name,
-        () => store!.remove(item.key), // items is empty without a store
-        "Removed " + name + ".",
-      ));
   }
+}
 
-  if (store !== null) {
-    try {
-      const est = await navigator.storage.estimate();
-      udEl(
-        "p",
-        "Stored on this device: " + udSize(est.usage ?? 0) + " used of " +
-          udSize(est.quota ?? 0) + " for this site.",
-        body,
-      );
-    } catch {
-      // no estimate
-    }
+async function udFillMeter(
+  meter: HTMLElement,
+  store: StorageStore | null,
+): Promise<void> {
+  if (store === null) return;
+  try {
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    meter.replaceChildren();
+    uiEl(
+      document,
+      "span",
+      uiSize(usage) + " of " + uiSize(quota) + " used",
+      meter,
+    );
+    const bar = uiEl(document, "div", null, meter);
+    const used = quota > 0 ? Math.min(100, usage / quota * 100) : 0;
+    uiEl(document, "div", null, bar).style.width = used + "%";
+  } catch {
+    // no estimate
   }
 }
 
@@ -456,15 +422,11 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
 function udOpenPanel(): void {
   if (udPanel !== null || typeof document === "undefined") return;
 
-  if (document.getElementById("ud-style") === null) {
-    const style = udEl("style", UD_STYLE, document.head);
-    style.id = "ud-style";
-  }
+  uiStyle(document, "ud-style", UD_STYLE);
 
   // a modal <dialog> where there is showModal, else a dialog by role
   udOpener = document.activeElement;
-  const panel = udEl("dialog", null, document.body);
-  panel.className = "ud-panel";
+  const panel = uiEl(document, "dialog", null, document.body, "ui ud-panel");
   if (typeof panel.showModal !== "function") {
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
@@ -510,114 +472,73 @@ function udOpenPanel(): void {
   panel.addEventListener("close", closed);
   if (typeof panel.showModal === "function") panel.showModal();
 
-  udEl("h2", "Game data", panel);
-  udEl(
+  const box = uiEl(document, "div", null, panel, "ud-box");
+  const head = uiEl(document, "header", null, box, "ud-head");
+  uiMark(head);
+  uiLetters(document, uiEl(document, "h2", null, head), "Game data");
+  uiButton(document, head, "Close", udClose);
+
+  const add = uiEl(document, "div", null, box, "ud-add");
+  const about = uiEl(
+    document,
     "p",
-    "Add your own Quake files: pak0.pak and pak1.pak from Quake's id1 " +
-      "folder, a mission pack's pak0.pak, or the 2021 rerelease's paks " +
-      "(Quake and the mission packs need id1's pak0.pak). For a mod, type " +
-      "its folder name first, unless you add the folder as a .zip; it needs " +
-      "the registered Quake. A map (.bsp, or a .zip of it) needs no name. " +
-      "All are copied into this browser's storage on this device and are never uploaded. " +
-      "Saves (.sav), configs (.cfg) and demos (.dem) can be added too.",
-    panel,
+    "Paks, mods, maps, saves, configs and demos. ",
+    add,
   );
-
-  // no accept attribute: some phones grey out files whose type they don't know
-  const input = udEl("input", null, panel);
-  input.type = "file";
-  input.multiple = true;
-  input.hidden = true;
-
-  const modLabel = udEl("label", "Mod folder name (only for a mod) ", panel);
-  const mod = udEl("input", null, modLabel);
-  mod.type = "text";
-  mod.maxLength = 32;
-  mod.autocomplete = "off";
-  mod.spellcheck = false;
-  mod.setAttribute("autocapitalize", "none");
-
-  const top = udEl("div", null, panel);
-  top.className = "ud-row";
-  const add = udButton("Add files…", top, () => input.click());
-  let controller: AbortController | null = null;
-  const cancel = udButton("Cancel", top, () => controller?.abort());
-  cancel.hidden = true;
-  udButton("Close", top, udClose);
-
-  const status = udEl("div", null, panel);
-  status.className = "ud-status";
-  status.setAttribute("aria-live", "polite");
-  status.id = "ud-status";
-  mod.setAttribute("aria-describedby", status.id);
-  mod.addEventListener("input", () => mod.removeAttribute("aria-invalid"));
-  const body = udEl("div", null, panel);
-
-  // deno-lint-ignore icaro/unhandled-async -- udImport puts failures in its lines
-  input.addEventListener("change", async () => {
-    const files = [...input.files!]; // a file input always has a FileList
-    input.value = "";
-    if (files.length === 0) return;
-    const name = mod.value.trim();
-    const bad = name !== "" && udModName(name) === null;
-    mod.setAttribute("aria-invalid", String(bad));
-    if (bad) {
-      status.textContent = UD_MOD_NAME_RULE;
-      mod.focus();
-      return;
-    }
-    controller = new AbortController();
-    cancel.hidden = false;
-    cancel.focus(); // a disabled button can't keep it
-    add.disabled = true;
-    status.textContent = "Copying " + files.length +
-      (files.length === 1 ? " file…" : " files…");
-    const result = await udImport(files, name !== "" ? name : null, {
-      signal: controller.signal,
-      onProgress: (file, done, total) => {
-        const text = udProgress(file, done, total);
-        if (status.textContent !== text) status.textContent = text;
-      },
-    });
-    add.disabled = false;
-    if (document.activeElement === cancel) add.focus();
-    cancel.hidden = true;
-    status.textContent = result.lines.join("\n") +
-      (result.paks > 0 ? "\nPick a game under Play to start with them." : "");
-    void udFill(body, status);
+  uiEl(
+    document,
+    "span",
+    "Copied to this browser, never uploaded.",
+    about,
+    "ui-dim",
+  );
+  const meter = uiEl(document, "div", null, add, "ud-meter");
+  const picker = uiPicker({
+    doc: document,
+    root: panel,
+    parent: add,
+    statusId: "ud-status",
+    canDrop: () => matchMedia("(any-pointer: fine)").matches,
+    busy: (on) => {
+      picker.button.disabled = on;
+    },
+    importFiles: udImport,
+    added: async (paks) => {
+      if (paks > 0) {
+        picker.status.textContent += "\nPress Play beside a game to start it.";
+      }
+      await udFill(parts);
+    },
   });
-
-  void udFill(body, status); // it says itself what it could not read
-  add.focus();
+  const parts: UDParts = {
+    columns: uiEl(document, "div", null, box, "ud-cols"),
+    status: picker.status,
+    meter,
+  };
+  void udFill(parts); // it says itself what it could not read
+  picker.button.focus();
 
   // a gamepad moves through the panel, not the menu behind it
   const nav: PadPage<HTMLElement> = {
     root: panel,
     // Remove leaves the focus on a heading (udRefill): go on from there
     controls: () =>
-      [...panel.querySelectorAll<HTMLButtonElement>("button, input, h3")]
-        .filter((el) =>
-          el.tagName === "H3" ?
-            el === document.activeElement :
-            el.disabled !== true && el.hidden !== true
-        ),
+      uiControls(panel, ", h3").filter((el) =>
+        el.tagName !== "H3" || el === document.activeElement
+      ),
     focused: () => document.activeElement,
-    focusOn: (el) => {
-      // the ring shows even after a click
-      panel.className = "ud-panel ud-nav";
-      el.focus();
-    },
-    main: () => add,
+    focusOn: (el) => uiFocus(panel, el),
+    main: () => picker.button,
     press: (el) => {
-      const say = (text: string) => status.textContent = text;
-      if (el === mod) say("Type the folder name with a keyboard.");
-      else if (el === add) {
-        padNeedsPress(add, padUserActive(), say, "choose files");
-      } else el.click();
+      const own = picker.pad.get(el);
+      if (own !== undefined) own(padUserActive());
+      else el.click();
     },
     back: udClose,
   };
-  panel.addEventListener("pointerdown", () => panel.className = "ud-panel");
+  panel.addEventListener("pointerdown", () => {
+    panel.removeAttribute("data-nav");
+  });
   const pad: PadState = { down: null, armed: 0, polls: 0 };
   padNav.take = (gp) => padAct(padStep(pad, gp), nav);
 }

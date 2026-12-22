@@ -10,7 +10,7 @@
 // and on a phone, which has no static/ folder to copy files into. Saves,
 // configs and demos can be exported and imported too, since a phone has no
 // game folder to copy them from. The panel that does it in the game is
-// apps/web/src/game_data_panel.ts; the launcher (apps/web/src/intro.ts) imports
+// apps/web/src/game_data_panel.ts; the launcher (apps/web/src/launcher.ts) imports
 // too.
 //
 // A mod's pak holds nothing that names its game directory, so the player types
@@ -125,6 +125,8 @@ interface UDPakClass {
 
 /** A game udPlayOptions offers */
 export interface UDPlayOption {
+  /** its game directory under static/, or "librequake" (udGames) */
+  dir: string;
   label: string;
   /** the query string apps/web/src/main.ts starts it with */
   query: string;
@@ -264,16 +266,12 @@ export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
   const has = (dir: string) => keys.has(udPakKey(dir));
   const out: UDPlayOption[] = [];
   if (keys.has(UD_LQ_MANIFEST)) {
-    out.push({ label: play.libreQuake.label, query: play.libreQuake.query });
+    out.push({ dir: UD_LQ_DIR, ...play.libreQuake });
   }
   if (has("id1/pak0")) {
     const base = has("id1") ? play.baseRegistered : play.baseShareware;
-    out.push({ label: base.label, query: base.query });
-    for (const pack of play.missionPacks) {
-      if (has(pack.dir)) {
-        out.push({ label: pack.label, query: pack.query });
-      }
-    }
+    out.push({ dir: "id1", ...base });
+    out.push(...play.missionPacks.filter((pack) => has(pack.dir)));
     if (has("id1")) {
       const dirs = new Set<string>();
       for (const key of keys) {
@@ -286,6 +284,7 @@ export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
           udModName(dir) !== dir
         ) continue;
         out.push({
+          dir,
           label: Object.hasOwn(play.namedMods, dir) ?
             play.namedMods[dir] :
             "Mod: " + dir,
@@ -295,13 +294,66 @@ export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
     }
   }
   if (!has(play.rerelease.dir)) return out;
-  out.push({ label: play.rerelease.label, query: play.rerelease.query });
-  for (const addon of play.rereleaseAddons) {
-    if (has(addon.dir)) {
-      out.push({ label: addon.label, query: addon.query });
-    }
-  }
+  out.push(play.rerelease);
+  out.push(...play.rereleaseAddons.filter((addon) => has(addon.dir)));
   return out;
+}
+
+/** A game in the store: its files, and how to start it */
+export interface UDGame {
+  readonly dir: string;
+  readonly label: string;
+  /** null while the files it needs aren't all here */
+  readonly query: string | null;
+  readonly items: readonly StorageStoreItem[];
+}
+
+const UD_LQ_DIR = "librequake";
+// A key's game directory: static/<dir>/, or static/rerelease/<dir>/
+const UD_GAME_DIR = /^static\/((?:rerelease\/)?[^/]+)\//;
+
+/**
+ * The stored files as the lists show them: the games, what can start first in
+ * udPlayOptions' order, and the loose maps that every game finds. Removing a
+ * game's items leaves nothing of it. Demos are in neither.
+ */
+export function udGames(
+  items: readonly StorageStoreItem[],
+): { games: UDGame[]; maps: StorageStoreItem[] } {
+  const maps: StorageStoreItem[] = [];
+  const held = new Map<string, StorageStoreItem[]>();
+  for (const item of [...items].sort((a, b) => a.key < b.key ? -1 : 1)) {
+    if (item.key.startsWith(DEMO_PREFIX)) continue;
+    // id1's own paks sit in static/ itself (udPakKey)
+    const dir = item.key.startsWith(UD_LQ_DIR + "/") ?
+      UD_LQ_DIR :
+      UD_GAME_DIR.exec(item.key)?.[1] ?? "id1";
+    if (dir === "maps") {
+      maps.push(item);
+      continue;
+    }
+    const files = held.get(dir);
+    if (files === undefined) held.set(dir, [item]);
+    else files.push(item);
+  }
+
+  const games: UDGame[] = [];
+  for (const option of udPlayOptions(new Set(items.map((i) => i.key)))) {
+    games.push({ ...option, items: held.get(option.dir) ?? [] });
+    held.delete(option.dir);
+  }
+  const { play, intro } = productsGet();
+  const named = [...play.missionPacks, play.rerelease, ...play.rereleaseAddons];
+  for (const [dir, files] of [...held].sort(([a], [b]) => a < b ? -1 : 1)) {
+    const label = dir === UD_LQ_DIR ?
+      play.libreQuake.label :
+      dir === "id1" ?
+      intro.titles.defaultGame :
+      named.find((g) => g.dir === dir)?.label ??
+        (Object.hasOwn(play.namedMods, dir) ? play.namedMods[dir] : dir);
+    games.push({ dir, label, query: null, items: files });
+  }
+  return { games, maps };
 }
 
 /**

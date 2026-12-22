@@ -7,7 +7,7 @@
 ## Start
 
 1. Open the page with `?agent=lockstep&map=lq_e1m1&skill=1`.
-2. Press the launcher's LibreQuake button. No game data loads before that, and
+2. Press the launcher's Download button. No game data loads before that, and
    the first visit downloads LibreQuake.
 3. Run `icaro.help()` in the page. It prints the full usage, and is the
    reference when it and this file differ.

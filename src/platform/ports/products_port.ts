@@ -48,7 +48,20 @@ interface IntroProductsData {
     readonly libreQuake: string;
     readonly defaultGame: string;
   };
-  readonly libreQuakeLicence: string;
+  /** What the launcher says of LibreQuake, and where its page is */
+  readonly libreQuake: {
+    readonly about: string;
+    readonly licence: string;
+    readonly url: string;
+  };
+  /** What to add for each kind of the game's own data, a paragraph each */
+  readonly filesHelp: readonly string[];
+  /** What a link still needs, after "It needs" */
+  readonly needs: {
+    readonly base: string;
+    readonly registered: string;
+    readonly rerelease: string;
+  };
 }
 
 /** Content facts supplied by a game module to platform/browser/. */
@@ -61,7 +74,7 @@ export interface PlatformProducts {
   readonly pakRules: readonly PakRule[];
   /** Labels, queries and add-on lists for udPlayOptions */
   readonly play: PlayOptionsData;
-  /** Game labels, titles and notices for the launcher */
+  /** Game labels, titles and words for the launcher and the Game data page */
   readonly intro: IntroProductsData;
 }
 

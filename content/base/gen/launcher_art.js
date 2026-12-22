@@ -1,6 +1,6 @@
-// The launcher's art: the backdrop, a still of the base's start map; the Icaro mark as
-// the page and app icons; and the iOS launch images. Plain files beside the
-// page, not in a pak (the intro has no pak reader), built here and never
+// The launcher's art: the backdrop, a still of the base's start map; the menu's
+// letters as a web font; the Icaro mark as the page and app icons; and the iOS
+// launch images. Plain files beside the page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
 // tools/client-build/build.js writes them into dist/. Plain JavaScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a pixel, so
@@ -11,17 +11,20 @@ import { Colormap_Build } from "./colormap.js";
 import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
 import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
 import { inCircle, inPolygon } from "./raster.js";
+import { WebFont_Build } from "./webfont.js";
+
+/** The font of the launcher and the Game data page (apps/web/src/page_ui.ts) */
+export const WEB_FONT = "static/icaro.woff";
 
 /**
- * Where the backdrop is seen from: above the lava, as the results screen sees it
- * (the map's info_intermission). It looks 32 degrees left of +x and 23 down, with
- * sines and cosines that are fractions: 28/53 and 45/53, 5/13 and 12/13.
+ * Where the backdrop is seen from: where Play starts, looking as the player does
+ * (along +x), but level with the middle of the door ahead and a little higher.
  */
 const CAMERA = {
-  eye: [690, 40, 330],
-  forward: [45 / 53 * 12 / 13, 28 / 53 * 12 / 13, -5 / 13],
-  right: [28 / 53, -45 / 53, 0],
-  up: [45 / 53 * 5 / 13, 28 / 53 * 5 / 13, 12 / 13],
+  eye: [352, 321, 60],
+  forward: [1, 0, 0],
+  right: [0, -1, 0],
+  up: [0, 0, 1],
 };
 
 /**
@@ -29,8 +32,8 @@ const CAMERA = {
  * focal is the view's focal length in pixels.
  */
 export const BACKDROPS = {
-  "static/backdrop-wide.png": { width: 320, height: 180, focal: 134 },
-  "static/backdrop-tall.png": { width: 180, height: 320, focal: 134 },
+  "static/backdrop-wide.png": { width: 320, height: 200, focal: 160 },
+  "static/backdrop-tall.png": { width: 195, height: 422, focal: 190 },
 };
 
 /**
@@ -38,7 +41,7 @@ export const BACKDROPS = {
  * brighter than BACKDROP_BRIGHTEST, so the launcher's text on it keeps a contrast
  * of at least 4.5:1.
  */
-const BACKDROP_DIM = 0.45;
+const BACKDROP_DIM = 0.36;
 const BACKDROP_BRIGHTEST = 58;
 
 /**
@@ -121,6 +124,7 @@ export function LauncherArt_Splashes() {
 export function LauncherArt_Paths() {
   return [
     ...Object.keys(BACKDROPS),
+    WEB_FONT,
     ...Object.keys(ICONS),
     ...LauncherArt_Splashes().map((s) => s.path),
   ];
@@ -216,12 +220,18 @@ function centred(width, height, mark, size) {
 const splashMarks = new Map();
 
 /**
- * The PNG at path, one of LauncherArt_Paths. sources: content/base/ as
- * Base_ReadSources reads it (the backdrop's palette and map).
+ * The file at path, one of LauncherArt_Paths: a PNG, or the font. sources:
+ * content/base/ as Base_ReadSources reads it (the backdrop's palette and map, and
+ * the font's letters).
  */
 export function LauncherArt_Build(path, sources) {
   if (Object.hasOwn(BACKDROPS, path)) {
     return backdrop(sources, BACKDROPS[path]);
+  }
+  if (path === WEB_FONT) {
+    return WebFont_Build(
+      new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+    );
   }
   if (Object.hasOwn(ICONS, path)) {
     const { size, scale } = ICONS[path];

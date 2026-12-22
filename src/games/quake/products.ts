@@ -169,8 +169,21 @@ export const quakeProducts: PlatformProducts = Object.freeze({
       libreQuake: "LibreQuake",
       defaultGame: "Quake",
     }),
-    libreQuakeLicence:
-      "LibreQuake's art is under the BSD 3-clause licence and its QuakeC " +
-      "under the GPL-2.",
+    libreQuake: Object.freeze({
+      about: "A full free game made for Quake's engine.",
+      licence:
+        "Its art is under the BSD 3-clause licence and its QuakeC under the " +
+        "GPL-2.",
+      url: "https://github.com/lavenderdotpet/LibreQuake",
+    }),
+    filesHelp: Object.freeze([
+      "Quake: pak0.pak and pak1.pak from its id1 folder. Mission packs and " +
+      "mods need those too. The 2021 rerelease has paks of its own.",
+    ]),
+    needs: Object.freeze({
+      base: "pak0.pak from your copy of Quake",
+      registered: "pak0.pak and pak1.pak from your copy of Quake",
+      rerelease: "the paks of the 2021 rerelease",
+    }),
   }),
 });

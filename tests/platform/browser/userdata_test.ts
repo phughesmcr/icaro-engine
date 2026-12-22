@@ -27,6 +27,7 @@ import { MUSIC_HANDLERS } from "../../../src/platform/browser/audio/music_format
 import {
   udClassifyPak,
   udDemoName,
+  udGames,
   udImport,
   udLauncherURL,
   udLaunchURL,
@@ -230,6 +231,56 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
       .map((o) => o.label + " " + o.query).join(" | ");
     assertEqual(got, want, message);
   }
+});
+
+Deno.test("UD_Games: a row for each game directory, with every file of it", () => {
+  const keys = [
+    "librequake/manifest.json",
+    "static/librequake/id1/maps/a.bsp",
+    "demos/a.dem",
+    "static/maps/hall.bsp",
+    "static/pak1.pak",
+    "static/pak0.pak",
+    "static/id1/music/track02.ogg",
+    "static/mymod/progs.dat",
+    "static/mymod/pak0.pak",
+    "static/rogue/pak1.pak",
+    "static/rerelease/mg1/pak0.pak",
+  ];
+  const { games, maps } = udGames(keys.map((key) => ({ key, size: 1 })));
+  assertEqual(maps.map((m) => m.key).join(), "static/maps/hall.bsp", "maps");
+  const got = Object.fromEntries(
+    games.map((g) => [g.dir, [g.query, ...g.items.map((i) => i.key)].join()]),
+  );
+  assertEqual(
+    got["id1"],
+    "?base=id1,static/id1/music/track02.ogg,static/pak0.pak,static/pak1.pak",
+    "id1's paks sit in static/ itself",
+  );
+  assertEqual(
+    got["mymod"],
+    "?game=mymod,static/mymod/pak0.pak,static/mymod/progs.dat",
+    "a mod",
+  );
+  assertEqual(
+    got["librequake"].split(",").slice(1).join(),
+    "librequake/manifest.json,static/librequake/id1/maps/a.bsp",
+    "LibreQuake",
+  );
+  // what can't start yet is last, still with a name and files to remove
+  const last = games.slice(-2);
+  assertEqual(
+    last.map((g) => g.dir + ":" + g.query).join(),
+    "rerelease/mg1:null,rogue:null",
+    "can't start",
+  );
+  assertEqual(last[1].label, "Dissolution of Eternity", "by name");
+  // every file is in one row and only there; a demo is in none
+  assertEqual(
+    [...games.flatMap((g) => g.items), ...maps].map((i) => i.key).sort().join(),
+    keys.filter((k) => !k.startsWith("demos/")).sort().join(),
+    "every file",
+  );
 });
 
 Deno.test("UD_SaveSlot takes a version 5 save with a plain slot name", () => {
