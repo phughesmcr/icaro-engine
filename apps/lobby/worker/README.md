@@ -279,6 +279,24 @@ only to keep it out of the repository. To turn the check off, delete it:
 cd apps/lobby/worker && deno task wrangler secret delete TURNSTILE_SITEKEY
 ```
 
+## A game on itch.io
+
+Icaro's own lobby takes no other games, so a game on itch.io
+([its build](../../../docs/wiki/web.md#itchio)) needs a lobby of its own: this Worker,
+deployed by the game's maker, as the `lobby` in the game's `icaro.json`. itch
+serves every game from `https://html-classic.itch.zone`, in a frame on the game's
+page, so that is the page the lobby and Turnstile see. In the fork:
+
+- `LOBBY_ORIGINS` (`wrangler.jsonc`) includes `https://html-classic.itch.zone`;
+- `TURNSTILE_HOSTNAMES` (`wrangler.jsonc`) includes `html-classic.itch.zone`;
+- the Turnstile widget's own settings, in the Cloudflare dashboard, list the
+  hostname `html-classic.itch.zone` too.
+
+**Any game on itch.io then passes the origin check**, and the hostname check on
+Turnstile's answer: neither can tell one itch game from another. Turnstile and
+the rate limits are what protect the lobby and its TURN allowance, so don't run it
+without Turnstile. Not tried yet with a real itch.io upload.
+
 ## Check the bundle without deploying
 
 ```bash

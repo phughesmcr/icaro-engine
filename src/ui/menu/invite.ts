@@ -13,6 +13,7 @@ import {
   type ShareResult,
   shellPort,
 } from "../../platform/ports/shell_port.ts";
+import { pageItchURL } from "../../platform/page_settings.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import { cmdFromServer } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
@@ -57,6 +58,9 @@ const SHARE_STATUS: Record<ShareResult, string> = {
   refused: "Can't share here: use the code above",
 };
 
+/** The characters in a line of the menu */
+const LINE = 320 / 8;
+
 let code = "";
 let link = "";
 let status = "";
@@ -73,12 +77,35 @@ export function mInviteCode(): string | null {
   return new URLSearchParams(globalThis.location?.search).get("room");
 }
 
+/**
+ * The room's link. In itch.io's frame the page's own address is a file itch
+ * doesn't let anyone share, so it is the game's itch page there, which passes
+ * the code on where the browser lets it (apps/web/src/itch_room.ts).
+ */
+function mInviteLink(room: string): string {
+  const itch = pageItchURL();
+  return itch === null ?
+    sysPageURL(room) :
+    itch + "?room=" + encodeURIComponent(room);
+}
+
+/**
+ * What to say when the link went nowhere. itch.io's frame refuses the clipboard
+ * in Chromium, so there it is the link, to type, if a line holds it.
+ */
+function mInviteRefused(): string {
+  const typed = link.replace(/^https:\/\//, "");
+  return pageItchURL() !== null && typed.length <= LINE ?
+    typed :
+    SHARE_STATUS.refused;
+}
+
 /** Opens the screen for the room this page is in; back is where Escape goes */
 export function mMenuInviteF(back: () => void): void {
   const room = mInviteCode();
   if (room === null) return;
   code = room;
-  link = sysPageURL(room);
+  link = mInviteLink(room);
   status = "";
   goBack = back;
   shownAt = hostTiming.realtime;
@@ -166,7 +193,7 @@ function mInviteKey(key: number): void {
     qcServices.sLocalSound("misc/menu2.wav");
     // straight from the key press or tap, which the browser asks for
     shellPort.shareLink(link).then((result) => {
-      status = SHARE_STATUS[result];
+      status = result === "refused" ? mInviteRefused() : SHARE_STATUS[result];
     });
   }
 }

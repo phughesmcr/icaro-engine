@@ -1609,25 +1609,34 @@ function metaDoc(metas) {
 Deno.test("client build: an itch page has rooms only with a lobby of its own", () => {
   assert(pageOnItch(metaDoc({})) === false, "a site's page");
   assert(pageHasRooms(metaDoc({})), "a site's page, at /mp");
-  const itch = metaDoc({ "icaro-itch": "1" });
+  const itch = metaDoc({ "icaro-itch": "https://a.itch.io/b/" });
   assert(pageOnItch(itch) && pageHasRooms(itch) === false, "no lobby");
   assert(
     pageHasRooms(
-      metaDoc({ "icaro-itch": "1", "icaro-lobby": "wss://a.example/mp" }),
+      metaDoc({
+        "icaro-itch": "https://a.itch.io/b/",
+        "icaro-lobby": "wss://a.example/mp",
+      }),
     ),
     "with a lobby",
   );
 });
 
 Deno.test("client build: an itch zip leaves out what itch can't use", async () => {
-  const page = await Deno.readTextFile(new URL("apps/web/index.html", root));
+  const url = "https://a.itch.io/b&amp;$&amp;c/"; // as join.js escapes it
+  const page = (await Deno.readTextFile(new URL("apps/web/index.html", root)))
+    .replace(/(<link rel="canonical" href=")[^"]*/, (_, tag) => tag + url);
   const made = Client_ItchPage(page);
   assert(made.includes('rel="manifest"') === false, "the manifest is linked");
   assert(
-    made.includes('<meta name="icaro-itch" content="1">\n</head>'),
-    "the page doesn't say it is on itch",
+    made.includes('<meta name="icaro-itch" content="' + url + '">\n</head>'),
+    "the page doesn't name its itch page",
   );
   assertThrows(() => Client_ItchPage("<head></head>"), /manifest/);
+  assertThrows(
+    () => Client_ItchPage(page.replace(/<link rel="canonical"[^>]*>/, "")),
+    /canonical/,
+  );
 
   const paths = [
     "index.html",

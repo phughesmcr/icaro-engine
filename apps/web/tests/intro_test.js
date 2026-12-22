@@ -821,7 +821,7 @@ Deno.test("Intro_Gate: a game's page joins a room by its code, and keeps the gam
   assert(env.navigated.join() === "?room=ABCD2345", env.navigated.join());
   // the build's content needs no download, so the next page doesn't ask again
   assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
-  // what main.ts defaultGameApply makes of that address
+  // what main.ts addressApply makes of that address
   const next = urlCfgDefaultGameSearch(env.navigated[0], "swarm");
   assert(next === "?room=ABCD2345&base=icaro&game=swarm", next);
 

@@ -170,7 +170,7 @@ itch page as its `url`.
 itch serves the files from its own CDN, in a frame on the game's page, with no
 `_headers` and no directory index, and all its games share one origin. So
 the zip has no `_headers`, source maps, service worker or web app manifest,
-and the page says it is on itch (`<meta name="icaro-itch">`):
+and the page names the game's itch page (`<meta name="icaro-itch">`, the `url`):
 
 - no service worker is registered;
 - there is no Game data, in Options or as `menu_gamedata`: a player's own paks
@@ -178,6 +178,20 @@ and the page says it is on itch (`<meta name="icaro-itch">`):
 - without a `lobby` in `icaro.json` there is no Rooms row and no Join a room on
   the launcher, as the default,
   `/mp/lobby` on the page's host, would be itch's CDN.
+
+Rooms need [the game's own lobby](../../apps/lobby/worker/README.md#a-game-on-itchio).
+An invite there links to the itch page with `?room=<code>`, as itch doesn't support sharing the
+frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to the game:
+
+- In Chromium the game reads the code from `document.referrer`
+  (`apps/web/src/itch_room.ts`): only a valid room code, only from the itch page's
+  origin, and only when the frame's own address names no room. The rooms left in a
+  tab are kept in `sessionStorage`, so a reload doesn't go back to one. The link of a
+  room left in the same tab doesn't join it again either: type the code.
+- Firefox and Safari give the game the origin alone, so a player there types the
+  code in _Join a room_. The invite screen always shows it.
+- Where the browser refuses both sharing and copying, _Share link_ shows the link to
+  type, or points to the code when the link is over 40 characters.
 
 The build stops at itch's limits: 1,000 files, 500 MB in all, 200 MB a file,
 240 characters a path (and at the client build's own 25 MiB a file).
