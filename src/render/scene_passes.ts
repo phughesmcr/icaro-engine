@@ -86,6 +86,7 @@ import {
   r_particles,
   rAddLast,
   rDrawParticles as rDrawParticlesImpl,
+  rHideParticles,
   rInitParticles,
   rSetParticleScene,
   rShowParticles,
@@ -122,7 +123,10 @@ import {
 } from "../platform/ports/scene_port.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
 import { type DrawCache, drawCache } from "./draw_cache.ts";
-import { rShowScriptParticles } from "./particles/script_draw.ts";
+import {
+  rHideScriptParticles,
+  rShowScriptParticles,
+} from "./particles/script_draw.ts";
 import {
   gl_affinemodels,
   gl_clear,
@@ -1064,15 +1068,22 @@ function rRenderScene(inSkyRoom = false): void {
     rRenderDlights(threeScene.tables.coronas, rState.scene);
   }
 
-  // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
-  // the last frame's particle meshes, so they are drawn and move on. A CSQC
-  // program's later view (viewsdrawn) lays them out for its camera and moves
-  // none: the frame's first view did, once (QSS moves them in each view). So
-  // does a view into a render target, which may come before the screen's.
+  // Deviation: Quakespasm-Spiked moves the particles in each view; here the
+  // frame's first view on the screen does, once. A CSQC program's later view
+  // (viewsdrawn) lays them out for its camera and moves none, and so does a
+  // view into a render target, which may come before the screen's. A view
+  // without the world (drawworld 0) shows none, as QSS's: the first view
+  // still uploads them, for the next view that has the world.
   const view = threeScene.tables.view;
-  if (view.viewsdrawn > 0 || view.viewtarget !== -1) rShowParticles();
-  else rDrawParticlesImpl(threeScene.tables.particles);
-  if (rState.scene !== null) rShowScriptParticles(rState.scene);
+  const first = view.viewsdrawn === 0 && view.viewtarget === -1;
+  if (first) rDrawParticlesImpl(threeScene.tables.particles);
+  if (rDrawsWorld()) {
+    if (first === false) rShowParticles();
+    if (rState.scene !== null) rShowScriptParticles(rState.scene);
+  } else {
+    rHideParticles();
+    if (rState.scene !== null) rHideScriptParticles(rState.scene);
+  }
 
   if (rState.scene !== null) {
     rDrawScenePolys(threeScene.tables.polys, rState.scene);
