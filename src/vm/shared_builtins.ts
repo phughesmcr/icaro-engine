@@ -137,9 +137,9 @@ export function pfStrtrim(): void {
 /**
  * string(string) argescape = #295: the string quoted so that it is one
  * token. Text with a quote or a line end gets `\"`-quoting with C escapes,
- * as FTEQW's COM_QuotedString. Deviation: Icaro's tokenizer, like
- * Quakespasm-Spiked's, reads no escapes, so such a string tokenizes with
- * them.
+ * as FTEQW's COM_QuotedString. QuakeC's tokenizers and the console's
+ * command line (cbuf included) read that form back, so the string
+ * round-trips (Deviation: Quakespasm-Spiked's tokenizer reads no escapes).
  * @see FTEQW engine/common/common.c COM_QuotedString
  */
 export function pfArgescape(): void {
