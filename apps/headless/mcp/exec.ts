@@ -1,21 +1,27 @@
 // Origin: Icaro
 //
-// The exec tool's runner, in the session child (mcp/session_child.ts): model-
+// The exec tool's runner, in the agent-mcp server (agent_mcp.ts): model-
 // written JS that calls the play functions in a loop, without a model round
 // trip for each call. The code runs in a Deno process with no permissions
-// (mcp/exec_runner.js) that the child starts, and reaches the game only through
-// the allowlist EXEC_API, over the process's pipes. Each call goes through the
-// child's own gate (session_child_run), so the fair-play check is the tools'.
+// (mcp/exec_runner.js) that the server starts, and reaches the game only
+// through the allowlist EXEC_API, over the process's pipes. The server sends
+// each call to the session's child as the tool would, so the child's gate
+// (session_child_run) is the fair-play check. The child never starts the
+// process: Deno gives a subprocess no less than the permissions it asks for,
+// so a child with --allow-run=deno could run `deno -A`, and a child loads
+// maps and mods from anyone.
 // Web-only addition: no C counterpart. docs/design/agent-mcp.md has the plan.
 //
 // Limits: the game's tics and the wall time are capped (a run that reaches
 // one ends, and its result says which), the process's heap is capped (running
 // out of memory ends only that process), and Math.random is seeded. The
-// result carries the calls, the tics and the state hash the child's result
-// ends with, so a run can be repeated: the same seed, map, skill and calls
-// give the same state.
+// result carries the calls, the tics and the state hash the last result ends
+// with, so a run can be repeated: the same seed, map, skill and calls give the
+// same state. The child clamps nothing: the server limits each call's tics to
+// those left before it sends the call, and counts the tics each result says
+// the call ran.
 //
-// This module imports no engine: the child hands it the calls to make.
+// This module imports no engine: the server hands it the session.
 
 import { fileURLToPath } from "node:url";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
@@ -106,21 +112,23 @@ export type ExecResult = {
   max_ms: number;
 };
 
-/** What the child gives a run: the calls, and the game's tics and stop */
+/** What a run is given: the calls, a stop and the request's signal */
 export type ExecHost = {
   // One of EXEC_API, through the child's gate: the observation's fields, and
   // the text, tic and hash; or an error
   call(op: string, args: Record<string, unknown>): Promise<ExecReply>;
-  // The game's tics since the process began (not since start)
-  tics(): number;
-  // Asks the call in flight to stop at its next tic (agentCancel)
+  // Asks the call in flight to stop at its next tic (DevSession.cancel)
   stop(): void;
+  // Aborts when the client cancels the request
+  signal?: AbortSignal;
 };
 
 export type ExecReply = Record<string, unknown> & {
   text: string;
   tic: number;
   hash: string;
+  // the game's tics the call ran (session_child.ts SessionResult.ran)
+  ran?: number;
 };
 
 export type ExecArgs = {
@@ -228,7 +236,6 @@ export async function session_exec(
 ): Promise<ExecResult> {
   const { code, seed, max_tics, max_ms } = exec_args(args);
   const t0 = performance.now();
-  const used0 = host.tics();
   const result: ExecResult = {
     ended: "returned",
     logs: [],
@@ -258,7 +265,7 @@ export async function session_exec(
       err instanceof Deno.errors.NotFound
     ) {
       throw new Error(
-        "exec: this session can't start deno: exec needs deno on PATH and a server started with --allow-run=deno",
+        "exec can't start deno: it needs deno on PATH and a server started with --allow-run=deno",
       );
     }
     throw err;
@@ -275,18 +282,34 @@ export async function session_exec(
     }
   };
 
-  let timed_out = false;
-  const timer = setTimeout(() => {
-    timed_out = true;
-    host.stop();
+  const kill = () => {
     try {
       proc.kill("SIGKILL");
     } catch {
       // already ended
     }
+  };
+  let timed_out = false;
+  const timer = setTimeout(() => {
+    timed_out = true;
+    host.stop();
+    kill();
   }, max_ms);
+  // A cancel between two calls has no call to stop: the process goes
+  let cancelled = false;
+  const on_abort = () => {
+    cancelled = true;
+    host.stop();
+    kill();
+  };
+  if (host.signal?.aborted === true) on_abort();
+  host.signal?.addEventListener("abort", on_abort, { once: true });
 
-  const used = () => host.tics() - used0;
+  // The tics the calls ran. A result without ran (a browser session's) counts
+  // from the tic of the call before, so its first call counts none.
+  let ran = 0;
+  let last_tic: number | null = null;
+  const used = () => ran;
   // A call's arguments with the tic cap applied: a step or a macro runs at
   // most the tics left, and the cap ends the run at the next call that needs
   // more
@@ -338,7 +361,13 @@ export async function session_exec(
       null;
     if (entry !== null) result.calls.push(entry);
     try {
-      const r = await host.call(op, run);
+      const { ran: n, ...r } = await host.call(op, run);
+      ran += typeof n === "number" ?
+        n :
+        last_tic === null ?
+        0 :
+        Math.max(0, r.tic - last_tic);
+      last_tic = r.tic;
       if (entry !== null) {
         entry.tic = r.tic;
         entry.hash = r.hash;
@@ -348,7 +377,9 @@ export async function session_exec(
       const message = err instanceof Error ? err.message : String(err);
       if (entry !== null) entry.error = message;
       // our own stop at max_ms ends the run; a client's cancel ends the request
-      if (timed_out) throw new Stop("time", "the program reached max_ms");
+      if (timed_out && cancelled === false) {
+        throw new Stop("time", "the program reached max_ms");
+      }
       throw err;
     }
   };
@@ -404,27 +435,26 @@ export async function session_exec(
     } else {
       // a cancel, or a bug: the process goes with it
       clearTimeout(timer);
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // already ended
-      }
+      host.signal?.removeEventListener("abort", on_abort);
+      kill();
       await proc.status.catch(() => {});
       throw err;
     }
   }
 
   clearTimeout(timer);
+  host.signal?.removeEventListener("abort", on_abort);
+  if (cancelled) {
+    kill();
+    await proc.status.catch(() => {});
+    throw new Error("cancelled");
+  }
   if (finished === false && result.ended === "returned") {
     // stdout ended with no done or fail: the process died
     result.ended = timed_out ? "time" : "crashed";
     if (timed_out) result.error = "the program reached max_ms";
   }
-  try {
-    proc.kill("SIGKILL");
-  } catch {
-    // already ended
-  }
+  kill();
   await proc.status.catch(() => {});
   if (result.ended === "crashed") {
     if (MEMORY.test(await stderr)) {
@@ -438,4 +468,50 @@ export async function session_exec(
   result.tics = used();
   result.ms = Math.round(performance.now() - t0);
   return result;
+}
+
+/** The part of a session exec uses (agent_mcp.ts AgentMcpSession) */
+export type ExecSession = {
+  request(op: string, ...args: unknown[]): Promise<unknown>;
+  cancel(): void;
+};
+
+/** An op's result as the child sends it (session_child.ts SessionResult) */
+type ChildResult = {
+  text: string;
+  data?: Record<string, unknown>;
+  tic: number;
+  hash: string;
+  ran?: number;
+};
+
+/**
+ * Runs code against a session: each call is a request to its child, as the
+ * tool's would be, so the child's gate checks it. Resolves with how it went
+ * and the game's tic and hash after it, from an observe that marks no events
+ * read (the run's last call may have ended in an error that still ran tics, so
+ * its reply isn't the end). Throws "cancelled" for a cancel.
+ */
+export async function exec_session(
+  s: ExecSession,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<{ result: ExecResult; tic: number; hash: string }> {
+  const result = await session_exec({
+    call: async (op, a) => {
+      const r = await s.request(op, a) as ChildResult;
+      return { ...r.data, text: r.text, tic: r.tic, hash: r.hash, ran: r.ran };
+    },
+    stop: () => s.cancel(),
+    signal,
+  }, args);
+  let tic = 0;
+  let hash = "";
+  try {
+    const r = await s.request("observe", { ents: 0, since: 0 });
+    ({ tic, hash } = r as ChildResult);
+  } catch {
+    // no game, or a session that has ended: the footer has no state to give
+  }
+  return { result, tic, hash };
 }

@@ -1,8 +1,7 @@
 // A stand-in for apps/headless/mcp/session_child.ts, run with its flags
 // (sessions.ts PLAY_BACKENDS) by agent_mcp_test.js. Its argument picks what it
 // does:
-//   probe: tries the network, a write, a spawn of echo and one of deno, and
-//     prints how each failed
+//   probe: tries the network, a write and a spawn, and prints how each failed
 //   die-in-open: dies on its first request, with a stack trace on stderr
 //   die-after-open: answers open, then dies on the next request the same way
 //   silent: never answers
@@ -35,10 +34,6 @@ if (mode === "probe") {
       await Deno.remove(file);
     }),
     run: await attempt(() =>
-      new Deno.Command("echo", { args: ["x"] }).output()
-    ),
-    // play's child runs it, for exec's process
-    deno: await attempt(() =>
       new Deno.Command("deno", { args: ["--version"] }).output()
     ),
   };

@@ -10,6 +10,7 @@ import {
   EXEC_FLAGS,
   EXEC_MAX_CODE,
   EXEC_MAX_MS,
+  exec_session,
   session_exec,
 } from "../../mcp/exec.ts";
 
@@ -25,6 +26,7 @@ function game(options = {}) {
       calls.push([op, args]);
       if (options.slow !== undefined) await options.slow(host);
       if (options.fail?.(op) === true) throw new Error(options.fail_with);
+      const before = tics;
       if (op === "step") tics += args.tics ?? 1;
       // a macro runs to its cap
       if (["goto", "use", "attack"].includes(op)) tics += args.max_tics;
@@ -32,10 +34,10 @@ function game(options = {}) {
         text: op + " ok",
         tic: tics,
         hash: "h" + tics,
+        ...(options.no_ran === true ? {} : { ran: tics - before }),
         status: { hp: 100 - tics },
       };
     },
-    tics: () => tics,
     stop() {
       host.stopped++;
     },
@@ -44,6 +46,89 @@ function game(options = {}) {
 }
 
 const run = (host, code, extra = {}) => session_exec(host, { code, ...extra });
+
+// ran is the child's, and not the program's to see
+Deno.test("exec: the program doesn't see ran, and a result without it counts from the call before", async () => {
+  const seen = await run(game(), `return Object.keys(await step({tics: 4}))`);
+  assert(!seen.value.includes("ran"), JSON.stringify(seen.value));
+  const r = await run(
+    game({ no_ran: true }),
+    `await step({tics: 5}); await step({tics: 7}); await step({tics: 8});`,
+  );
+  // the first call has no tic before it to count from: 7 and 8 are counted
+  assert(r.tics === 15 && r.ended === "returned", JSON.stringify(r));
+});
+
+// A cancel between two calls has no call to stop: the signal ends the process
+Deno.test("exec: the request's signal ends a program between calls", async () => {
+  const host = game();
+  const abort = new AbortController();
+  const started = performance.now();
+  setTimeout(() => abort.abort(), 300);
+  let message = "";
+  try {
+    await session_exec({ ...host, signal: abort.signal }, {
+      code: `await step({tics: 1}); for (;;) {}`,
+      max_ms: 20000,
+    });
+  } catch (err) {
+    message = err.message;
+  }
+  assert(message === "cancelled", "a cancel: " + message);
+  assert(performance.now() - started < 5000, "it waited for the time cap");
+  assert(host.stopped === 1, "stopped " + host.stopped);
+  // already aborted: nothing runs
+  const done = AbortSignal.abort();
+  const none = game();
+  message = "";
+  try {
+    await session_exec({ ...none, signal: done }, { code: `await step({})` });
+  } catch (err) {
+    message = err.message;
+  }
+  assert(message === "cancelled", "aborted first: " + message);
+});
+
+// exec_session: the calls are the session's requests, then an observe for the
+// footer's tic and hash that marks no events read
+Deno.test("exec: exec_session sends each call to the session, and ends with a quiet observe", async () => {
+  const requests = [];
+  let cancels = 0;
+  const session = {
+    request(op, args) {
+      requests.push([op, args]);
+      if (op === "boom") throw new Error("not reached");
+      return Promise.resolve({
+        text: op + " ok",
+        data: { status: { hp: 7 } },
+        tic: 12,
+        hash: "abc",
+        ran: op === "step" ? args.tics : 0,
+      });
+    },
+    cancel: () => cancels++,
+  };
+  const r = await exec_session(session, {
+    code:
+      `const o = await step({tics: 3}); return [o.status.hp, o.tic, o.hash]`,
+  });
+  assert(r.result.ended === "returned", JSON.stringify(r.result));
+  assert(JSON.stringify(r.result.value) === '[7,12,"abc"]');
+  assert(r.result.tics === 3, "tics " + r.result.tics);
+  assert(r.tic === 12 && r.hash === "abc", JSON.stringify(r));
+  assert(
+    requests.map(([op]) => op).join() === "step,observe" &&
+      requests[1][1].ents === 0 && requests[1][1].since === 0,
+    JSON.stringify(requests),
+  );
+  assert(cancels === 0);
+  // a session that can't observe gives the footer nothing
+  const none = await exec_session({
+    request: () => Promise.reject(new Error("no game")),
+    cancel() {},
+  }, { code: `return 1` });
+  assert(none.result.value === 1 && none.tic === 0 && none.hash === "");
+});
 
 Deno.test("exec: a program calls the play functions, and its result lists the calls", async () => {
   const host = game();

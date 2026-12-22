@@ -58,7 +58,7 @@ if they don't match the profile.
 | --- | --- | --- | --- |
 | Task | `agent-mcp` | `agent-mcp-bench` | `agent-mcp-dev` (named in `.mcp.json`) |
 | Server | read, env, `run=deno` | same | read, write, env, `run=deno` |
-| Headless child | read, env, `run=deno` (for `exec`) | read, env | read, env, `run=deno`, `write=<session dir>` |
+| Headless child | read, env | same | read, env, `write=<session dir>` |
 | Browser child | none | none | `-A` (Playwright, Vite on 127.0.0.1) |
 | Tools | 14 | 9 | 18 |
 
@@ -125,8 +125,10 @@ model round trip. That is the reason to have it; with under 20 tools, schema
 size is not. An `act` tool that takes any macro would still need a model turn for
 every decision, so there is no `act` tool.
 
-- **It runs in a Deno subprocess with no permissions,** started by the session
-  child. That is about 16 ms when cached, and running out of memory kills only
+- **It runs in a Deno subprocess with no permissions,** started by the server,
+  not the session child: Deno gives a subprocess no less than it asks for, so a
+  child that could run `deno` could run `deno -A`, and a child loads maps and
+  mods from anyone. That is about 16 ms when cached, and running out of memory kills only
   that process. A Worker with narrowed permissions needs
   `--unstable-worker-options`, and its out-of-memory crash killed the host.
 - **It reaches only an allowlist of play functions,** over IPC, through the same

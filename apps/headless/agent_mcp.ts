@@ -147,6 +147,7 @@ import {
   EXEC_MAX_CODE,
   EXEC_MAX_MS,
   EXEC_MAX_TICS,
+  exec_session,
 } from "./mcp/exec.ts";
 import {
   agent_guide,
@@ -906,6 +907,21 @@ function tool(
     }, ctx.mcpReq.signal);
 }
 
+// exec: the code's calls are requests to the session's child, one each, from
+// here (mcp/exec.ts): the child has no process to start
+function exec_tool(sessions: AgentMcpSessions) {
+  return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
+    sessions.call(session as string, "exec", async (s) => {
+      const { result, tic, hash } = await exec_session(
+        s,
+        args,
+        ctx.mcpReq.signal,
+      );
+      const r = { text: JSON.stringify(result), tic, hash };
+      return stamped(op_answer("exec", args, r), r);
+    }, ctx.mcpReq.signal);
+}
+
 // cmd: runs text, and keeps what it printed until the next, for from to read
 // in pages. Reading a page runs no op but observe, for the tic and hash.
 function cmd_tool(sessions: AgentMcpSessions) {
@@ -962,7 +978,7 @@ const BENCH_KEY_DESC =
 function play_tools(
   profile: AgentMcpProfile,
   dev: DevTools | null = null,
-): [SessionOp, ToolSpec][] {
+): [SessionOp | "exec", ToolSpec][] {
   const bench = profile === "benchmark";
   const step: ToolSpec = {
     description:
@@ -1155,6 +1171,8 @@ export function agent_mcp_server(
         { ...spec, inputSchema: CMD_ARGS, outputSchema },
         cmd_tool(sessions),
       );
+    } else if (op === "exec") {
+      server.registerTool(op, { ...spec, outputSchema }, exec_tool(sessions));
     } else {
       server.registerTool(op, { ...spec, outputSchema }, tool(sessions, op));
     }

@@ -35,15 +35,6 @@ function spawn(profile = "play") {
   let next = 1;
   return {
     child,
-    // One line to the child, and the next line from it
-    async send(message) {
-      await writer.write(encoder.encode(JSON.stringify(message) + "\n"));
-    },
-    async read() {
-      const { value, done } = await lines.next();
-      assert(done !== true, "the child ended");
-      return JSON.parse(value);
-    },
     async call(op, ...args) {
       const id = next++;
       await writer.write(
@@ -231,7 +222,6 @@ Deno.test("session_child: benchmark refuses the macros, cmd, truth, the map tier
         ["turn_to", { yaw: 90 }],
         ["attack", { id: 1 }],
         ["cmd", { text: "god" }],
-        ["exec", { code: "return 1" }],
         ["observe", { truth: true }],
         ["observe", { map: 5 }],
         ["step", { map: 21 }],
@@ -426,127 +416,31 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
   assert(e.serverCvars.sv_autoload.value === 0, "sv_autoload came back");
 });
 
-// exec's program calls the child's own ops, with its gate and its hash
-const EXEC_CODE = `
-  const first = await start({ map: "${GD_MAPS.level}", skill: 1, seed: 77 });
-  await step({ buttons: "forward", tics: 72 });
-  await step({ yaw: 90, buttons: "forward,attack", tics: 60 });
-  await cmd({ text: "give h 10" });
-  const o = await step({ buttons: "jump", tics: 36 });
-  return { hp: o.status.hp, tic: o.tic, entities: o.entities.length, first: first.tic };`;
-
-Deno.test("session_child: an exec run ends in the hash its calls give one by one, and uses the gate", async () => {
-  const a = spawn();
-  const b = spawn();
-  try {
-    await Promise.all([a, b].map((s) => s.ok("open", CONTENT)));
-    const ran = await a.ok("exec", { code: EXEC_CODE });
-    const result = JSON.parse(ran.text);
-    assert(result.ended === "returned", ran.text);
-    assert(
-      result.value.tic === ran.tic && result.value.hp > 0 &&
-        result.value.entities > 0,
-      JSON.stringify(result.value),
-    );
-    assert(
-      result.calls.map((c) => c.op).join() === "start,step,step,cmd,step",
-      JSON.stringify(result.calls.map((c) => c.op)),
-    );
-    assert(result.tics > 168, "tics " + result.tics);
-
-    // The same calls, one at a time in another process: the same state
-    let end = null;
-    for (const c of result.calls) end = await b.ok(c.op, JSON.parse(c.args));
-    assert(
-      end.tic === ran.tic && end.hash === ran.hash &&
-        /^[0-9a-f]{8}$/.test(ran.hash),
-      "exec: " + ran.tic + " " + ran.hash + ", calls: " + end.tic + " " +
-        end.hash,
-    );
-    assert(result.calls.at(-1).hash === ran.hash, "the last call's hash");
-    // and run again in the first process, from its start
-    const again = await a.ok("exec", { code: EXEC_CODE });
-    assert(again.hash === ran.hash && again.tic === ran.tic, "a second run");
-    assert(ran.data === undefined, "exec has no observation's data");
-
-    // the fair-play gate: without a local server the tiers are refused, and the
-    // program is told, as a tool is
-    await a.ok("cmd", { text: "disconnect" });
-    const gated = JSON.parse(
-      (await a.ok("exec", {
-        code: `
-        const out = [];
-        for (const args of [{ map: 21 }, { truth: true }]) {
-          try { await observe(args); out.push("ran"); }
-          catch (e) { out.push(e.message); }
-        }
-        return out;`,
-      })).text,
-    );
-    assert(gated.ended === "returned", JSON.stringify(gated));
-    assert(
-      gated.value.length === 2 &&
-        gated.value.every((m) => /needs a local server/.test(m)),
-      JSON.stringify(gated.value),
-    );
-
-    // not exec itself, nor an op off the list
-    const nested = JSON.parse(
-      (await a.ok("exec", {
-        code: "return [typeof exec, typeof dev_write, typeof step]",
-      })).text,
-    );
-    assert(nested.value.join() === "undefined,undefined,function");
-  } finally {
-    await Promise.all([a.end(), b.end()]);
+// exec runs in the agent-mcp server, which sends its calls as the tools'
+// requests: the child has no op for it, in any profile, and says how many tics
+// each op ran, which the server's tic cap counts
+Deno.test("session_child: exec is no op here, and a result says the tics it ran", async () => {
+  for (const profile of ["play", "benchmark"]) {
+    const s = spawn(profile);
+    try {
+      await s.ok("open", CONTENT);
+      const r = await s.call("exec", { code: "return 1" });
+      assert(
+        r.ok === false && /unknown op "exec"/.test(r.error),
+        profile + ": " + JSON.stringify(r),
+      );
+    } finally {
+      await s.end();
+    }
   }
-});
-
-Deno.test("session_child: a cancel ends an exec run and its process, and the child answers on", async () => {
   const s = spawn();
   try {
     await s.ok("open", CONTENT);
-    await s.ok("start", { seed: 1 });
-    const id = 100;
-    await s.send({
-      id,
-      op: "exec",
-      args: [{ code: "for (;;) await step({ tics: 72 })", max_tics: 43200 }],
-    });
-    await new Promise((r) => setTimeout(r, 400));
-    const t0 = performance.now();
-    await s.send({ op: "cancel", args: [id] });
-    const reply = await s.read();
-    assert(
-      reply.id === id && reply.ok === false && reply.error === "cancelled",
-      JSON.stringify(reply),
-    );
-    assert(performance.now() - t0 < 2000, "took " + (performance.now() - t0));
-    await s.ok("observe", {});
-  } finally {
-    await s.end();
-  }
-});
-
-Deno.test("session_child: an exec run that reaches max_ms leaves the game where it is, and the next call runs", async () => {
-  const s = spawn();
-  try {
-    await s.ok("open", CONTENT);
-    await s.ok("start", { seed: 1 });
-    const t0 = performance.now();
-    const ran = await s.ok("exec", {
-      code: "for (;;) await step({ tics: 600 })",
-      max_tics: 43200,
-      max_ms: 1000,
-    });
-    const took = performance.now() - t0;
-    const result = JSON.parse(ran.text);
-    assert(result.ended === "time", ran.text.slice(0, 300));
-    assert(took < 5000, "took " + Math.round(took) + " ms");
-    assert(result.calls_total > 0 && result.tics > 0, ran.text.slice(0, 300));
-    // the hash is the game's, as far as it got; a step then runs, uncancelled
-    const after = await s.ok("step", { tics: 5 });
-    assert(after.tic === ran.tic + 5, "tics " + ran.tic + " then " + after.tic);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    const stepped = await s.ok("step", { tics: 10 });
+    assert(stepped.ran === 10, "step 10 ran " + stepped.ran);
+    const seen = await s.ok("observe", { ents: 0 });
+    assert(seen.ran === 0, "observe ran " + seen.ran);
   } finally {
     await s.end();
   }

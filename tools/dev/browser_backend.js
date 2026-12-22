@@ -608,15 +608,7 @@ let written = false;
 
 // The play ops a browser session doesn't have: their macros run on the
 // headless engine (session_child.ts)
-const HEADLESS_ONLY = [
-  "goto",
-  "use",
-  "turn_to",
-  "attack",
-  "key",
-  "menu",
-  "exec",
-];
+const HEADLESS_ONLY = ["goto", "use", "turn_to", "attack", "key", "menu"];
 
 // The headless child's truth needs its server's state; a browser session has
 // only what the page shows

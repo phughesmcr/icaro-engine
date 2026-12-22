@@ -26,7 +26,7 @@ import {
   agent_mcp_scrub,
   AGENT_MCP_TASKS,
 } from "../agent_mcp.ts";
-import { play_backend, play_spawn } from "../mcp/sessions.ts";
+import { dev_backend, play_backend, play_spawn } from "../mcp/sessions.ts";
 import {
   OBSERVATION_SCHEMA,
   OBSERVATION_URI,
@@ -650,16 +650,12 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
       name + " picks another profile: " + task.slice(entry + 1),
     );
   }
-  // A benchmark child has a play child's command less running deno, which only
-  // exec's process needs, and the flag for it
+  // A benchmark child has a play child's command, and the flag for it
   const bench = play_backend("headless", ROOT, "benchmark");
   const play = play_backend("headless", ROOT);
   assert(
     JSON.stringify(bench.args) ===
-      JSON.stringify([
-        ...play.args.filter((a) => a !== "--allow-run=deno"),
-        "--benchmark",
-      ]),
+      JSON.stringify([...play.args, "--benchmark"]),
     "the benchmark child: " + bench.args,
   );
   const { command, args } = play_backend("headless");
@@ -668,7 +664,7 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
   const flags = args.filter((a) => a.startsWith("-"));
   assert(
     flags.join(" ") ===
-      "--no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno --config=" +
+      "--no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --config=" +
         fileURLToPath(new URL("deno.json", ROOT)),
     "the child's flags: " + flags,
   );
@@ -678,38 +674,46 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
     "the child: " + args.at(-1),
   );
 
-  // A child with those flags is refused the network, a write and a spawn of
-  // anything but deno, which play's runs for exec; benchmark's runs nothing
+  // No child may run a process: exec's runs in the server, because Deno gives
+  // a subprocess no less than it asks for, so a child that could run deno could
+  // run `deno -A`, and a child loads maps and mods from anyone
   for (const profile of ["play", "benchmark"]) {
-    const probe = stand_in("probe", profile);
-    const { stdout } = await new Deno.Command(probe.command, {
-      args: probe.args,
-      cwd: fileURLToPath(ROOT),
-      stdout: "piped",
-      stderr: "null",
-    }).output();
-    const tried = JSON.parse(new TextDecoder().decode(stdout));
+    const { args } = play_backend("headless", ROOT, profile);
     assert(
-      Object.keys(tried).join() === "net,write,run,deno",
-      JSON.stringify(tried),
+      args.some((a) => a.startsWith("--allow-run")) === false,
+      profile + " child has a run grant: " + args,
     );
-    for (const [what, how] of Object.entries(tried)) {
-      const want = what === "deno" && profile === "play" ?
-        "allowed" :
-        "NotCapable";
-      assert(how === want, profile + " " + what + ": " + how);
-    }
   }
+  assert(
+    dev_backend("headless", "/tmp/x", ROOT).args.some((a) =>
+      a.startsWith("--allow-run")
+    ) === false,
+    "the dev child has a run grant",
+  );
+
+  // A child with those flags is refused the network, a write and a spawn
+  const probe = stand_in("probe");
+  const { stdout } = await new Deno.Command(probe.command, {
+    args: probe.args,
+    cwd: fileURLToPath(ROOT),
+    stdout: "piped",
+    stderr: "null",
+  }).output();
+  const tried = JSON.parse(new TextDecoder().decode(stdout));
+  for (const [what, how] of Object.entries(tried)) {
+    assert(how === "NotCapable", what + ": " + how);
+  }
+  assert(Object.keys(tried).join() === "net,write,run", JSON.stringify(tried));
 });
 
 // The play child's command, running apps/headless/tests/fixtures/play_child_stand_in.ts
 // in its place, with its flags
-function stand_in(mode, profile = "play") {
-  const { command, args } = play_backend("headless", ROOT, profile);
+function stand_in(mode) {
+  const { command, args } = play_backend("headless");
   return {
     command,
     args: [
-      ...args.filter((a) => a !== "--benchmark").slice(0, -1),
+      ...args.slice(0, -1),
       fileURLToPath(
         new URL("apps/headless/tests/fixtures/play_child_stand_in.ts", ROOT),
       ),
@@ -1522,6 +1526,68 @@ Deno.test("agent_mcp: exec's result is text first with the same facts structured
   } finally {
     await c.close();
   }
+});
+
+// The program's calls are the session child's, so its gate is the tools'; a
+// cancel ends the run, wherever it is, and the session runs on
+Deno.test({
+  name:
+    "agent_mcp: exec's calls pass the child's gate, and a cancel ends the run",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const c = await mcp_client();
+    try {
+      const s = await c.open();
+      await c.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
+      // the tiers need a local server, which exec's calls are refused as a tool is
+      await c.call("cmd", { session: s, text: "disconnect" });
+      const gated = await c.raw("exec", {
+        session: s,
+        code: `
+        const out = [];
+        for (const args of [{ map: 21 }, { truth: true }]) {
+          try { await observe(args); out.push("ran"); }
+          catch (e) { out.push(e.message); }
+        }
+        return [out, typeof exec, typeof dev_write, typeof step];`,
+      });
+      const [out, ...types] = gated.structuredContent.value;
+      assert(
+        out.length === 2 && out.every((m) => /needs a local server/.test(m)),
+        JSON.stringify(gated.structuredContent),
+      );
+      assert(types.join() === "undefined,undefined,function", types.join());
+
+      // A cancel in a call, and between calls: each ends at once, and the next
+      // call of the session runs
+      const tic0 = tic_of(await c.call("observe", { session: s, ents: 0 }));
+      let id = 9100;
+      for (
+        const code of [
+          "for (;;) await step({ tics: 72 })",
+          "await step({ tics: 1 }); for (;;) {}",
+        ]
+      ) {
+        c.request("tools/call", {
+          name: "exec",
+          arguments: { session: s, code, max_tics: 43200, max_ms: 55000 },
+        }, ++id); // no reply: the SDK sends none for a cancelled call
+        const after = c.call("observe", { session: s, ents: 0 });
+        await new Promise((r) => setTimeout(r, 600));
+        const t0 = performance.now();
+        c.notify("notifications/cancelled", { requestId: id, reason: "test" });
+        const tic1 = tic_of(await after);
+        const ms = performance.now() - t0;
+        assert(ms < 3000, "the run went on for " + Math.round(ms) + " ms");
+        assert(tic1 > tic0, "the game ran: " + tic0 + " -> " + tic1);
+        const next = await c.call("step", { session: s, tics: 1, ents: 0 });
+        assert(tic_of(next) === tic1 + 1, "the session runs on: " + next);
+      }
+      assert(c.unmatched.length === 0, JSON.stringify(c.unmatched));
+    } finally {
+      await c.close();
+    }
+  },
 });
 
 // The tool list has it in play, and benchmark's child has no way to run it

@@ -79,17 +79,21 @@ body of an async function whose parameters are `start`, `step`, `goto`, `use`,
 `turn_to`, `attack`, `observe`, `cmd`, `key` and `menu` (`EXEC_API` in
 `mcp/exec.ts`): each takes its tool's arguments as one object, without `session`,
 and resolves with the observation's fields and its `text`, `tic` and `hash`. A
-failed call throws. The session's child starts the code in a Deno process of its
-own, with no permissions: no files, network, environment or other processes, the
+failed call throws. The server starts the code in a Deno process of its
+own (not the session's child, which has no `--allow-run`: Deno gives a
+subprocess no less than it asks for, and a child loads maps and mods from
+anyone), with no permissions: no files, network, environment or other processes, the
 heap capped at 64 MB, and no `import()` of a file, a URL or a package (an import
 map and `--no-remote --no-npm` refuse them, since Deno loads a local file
 without a read grant). Running out of memory, or looping, kills only that
-process. It reaches the game over its pipes, and every call goes through
-`session_child_run`, so the child's fair-play check is the tools': `truth` and
-the map tier need a local server, and a name off the list is refused in the
-child, whatever the process sends. `max_tics` (default 7,200, at most 43,200) caps
-the game's tics in all: a step or a macro is cut to the tics left, and the next
-call that advances the game ends the run. `max_ms` (default 30,000, at most
+process. It reaches the game over its pipes: the server sends each call to the
+session's child as a tool's request, and it goes through `session_child_run`,
+so the child's fair-play check is the tools': `truth` and the map tier need a
+local server, and the server refuses a name off the list, whatever the process
+sends. `max_tics` (default 7,200, at most 43,200) caps
+the game's tics in all: the server cuts a step or a macro to the tics left
+before it sends it, counts the tics each result says it ran (`ran`), and ends
+the run at the next call that advances the game. `max_ms` (default 30,000, at most
 55,000) caps the wall time, under the 60 s that clients allow a call. `Math.random`
 is seeded (`seed`, default 1), and `console.log` lines come back. The result is
 text first: how the run ended (`returned`, `error`, `tics`, `time`, `memory` or
@@ -97,8 +101,7 @@ text first: how the run ended (`returned`, `error`, `tics`, `time`, `memory` or
 the console, the first 200 calls with the tic and hash after each, and the
 limits used. Run again from the same seed and map, the calls give the same
 hashes. A cancel ends the run. Play and dev list `exec`, in a headless session
-only; benchmark's tool list and its child refuse it, and its child has no
-`--allow-run`.
+only; benchmark's tool list refuses it, and no child has an op for it.
 
 `guide {topic}` says how to play: `overview`, `observation`, `moving`,
 `fighting`, `menus` and `exec` (not in benchmark), and `building` in dev. The guide, the server's
@@ -246,8 +249,8 @@ level or connection.
 - Agents and bots don't join public rooms. The headless host registers no
   remote transports, and a session's child process has no network: its flags
   are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
-  write; play's and dev's headless children may also run `deno`, for `exec`'s
-  process, which has no grants), and no client string reaches its command line. The server's own
+  write, and no process to run: `exec`'s process is the server's), and no
+  client string reaches its command line. The server's own
   `--allow-run=deno` could start anything, so its flags prove nothing. A `dev`
   browser session is the full page under `-A`, its Vite on 127.0.0.1, and its
   browser context refuses HTTP and WebSocket off this machine: Playwright's
