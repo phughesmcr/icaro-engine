@@ -1297,6 +1297,9 @@ function clLinkPacketEntities(frac: number): boolean {
       ent.tagIndex !== tagSrc.tagIndex;
     ent.tagEntity = tagSrc.tagEntity;
     ent.tagIndex = tagSrc.tagIndex;
+    // attached, detached or moved to another parent: no slide (r_lerpmove)
+    // from the old place to the new, whose origins the tag change makes equal
+    if (tagChanged) ent.lerpflags |= LERP_RESETMOVE;
     if (tagSrc.tagEntity === 0) ent.eflags = 0; // clAttachEntities sets it
     clSetLerpFinish(ent, s1.number);
 

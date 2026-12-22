@@ -1147,6 +1147,8 @@ Deno.test("an attached entity's tag comes from the snapshot its origin does", as
     // entity 3 is in the world at 10 n, except that from snapshot 15 to 24
     // it is attached to 2 at an offset of 5
     let wrong = 0;
+    let slid = 0; // tag changes drawn with a slide (r_lerpmove) from the old place
+    let prevTag = 0;
     // two snapshots come in each frame, so the render time is behind the
     // newest one
     for (let n = 1; n < 40; n += 2) {
@@ -1171,6 +1173,14 @@ Deno.test("an attached entity's tag comes from the snapshot its origin does", as
         hostTiming.realtime = (n + 1) / 10 + sub / 20;
         clRelinkEntities();
         const ent = clEntities[3];
+        // attached or detached: the renderer must not slide it from the old
+        // place (LERP_RESETMOVE), which it clears once drawn
+        if (
+          ent.tagEntity !== prevTag &&
+          (ent.lerpflags & limits.LERP_RESETMOVE) === 0
+        ) slid++;
+        prevTag = ent.tagEntity;
+        ent.lerpflags &= ~limits.LERP_RESETMOVE;
         const time = Math.max(lerp.clLerpTime(), 1.1);
         if (ent.tagEntity !== 0) {
           if (ent.origin[0] !== 5) wrong++;
@@ -1180,6 +1190,7 @@ Deno.test("an attached entity's tag comes from the snapshot its origin does", as
       }
     }
     assertEqual(wrong, 0, "frames with an offset taken for a place or back");
+    assertEqual(slid, 0, "tag changes that would slide under r_lerpmove");
   } finally {
     clResetPrediction();
     lerp.clLerpReset();

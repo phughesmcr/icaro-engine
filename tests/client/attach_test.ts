@@ -227,6 +227,24 @@ Deno.test("a teleport of the parent resets the child's slide, and its own animat
   assertEquals(e[3].slideFinish, 0, "the parent has no LERP_FINISH");
 });
 
+Deno.test("a reset of any parent in the chain resets the child's slide", () => {
+  const e = setup();
+  e[2].lerpflags = LERP_MOVESTEP; // the top parent steps and did not teleport
+  e[3].tagEntity = 2;
+  e[3].lerpflags = LERP_RESETMOVE; // the middle one was just attached
+  e[4].tagEntity = 3;
+  e[5].tagEntity = 4;
+  show(2, 3, 4, 5);
+  clAttachEntities(false, placed);
+  assertEquals(e[4].lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "its parent");
+  assertEquals(
+    e[5].lerpflags & LERP_RESETMOVE,
+    LERP_RESETMOVE,
+    "its grandparent",
+  );
+  assertEquals(e[2].lerpflags & LERP_RESETMOVE, 0, "the top is left alone");
+});
+
 Deno.test("the callback drops an entity its effect replaces", () => {
   const e = setup();
   e[3].tagEntity = 2;

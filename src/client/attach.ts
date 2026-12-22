@@ -31,7 +31,10 @@ const _placedHidden = new Uint8Array(MAX_VISEDICTS);
 // the entity at the top of each placed chain, whose slide (r_lerpmove) the
 // child shares
 const _placedRoot: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
+const _placedReset = new Uint8Array(MAX_VISEDICTS);
 let _root: Entity | null = null;
+// whether any parent in the chain just teleported or was attached
+let _reset = false;
 const _origin = new Float32Array(3);
 const _angles = new Float32Array(3);
 
@@ -47,6 +50,7 @@ function place(ent: Entity): boolean {
   const childAlias = ent.model != null && ent.model.type === mod_alias;
   let tagent = ent.tagEntity;
   _root = null;
+  _reset = false;
   for (let depth = 0;; depth++) {
     if (tagent === 0) return true;
     if (depth === MAX_ATTACH_DEPTH || tagent >= clEntities.length) return false;
@@ -62,6 +66,7 @@ function place(ent: Entity): boolean {
     );
     tagent = parent.tagEntity;
     _root = parent;
+    if ((parent.lerpflags & LERP_RESETMOVE) !== 0) _reset = true;
   }
 }
 
@@ -121,6 +126,7 @@ export function clAttachEntities(
         _placedAngles[at + k] = _angles[k];
       }
       _placedRoot[i] = _root;
+      _placedReset[i] = _reset ? 1 : 0;
     } else {
       _placedHidden[i] = 1;
     }
@@ -149,8 +155,9 @@ export function clAttachEntities(
         ent.slideInherit = false;
         ent.lerpflags &= ~LERP_MOVESTEP;
       }
-      // a teleport of the parent is no slide for the child either
-      if (root !== null && (root.lerpflags & LERP_RESETMOVE) !== 0) {
+      // a teleport of any parent in the chain, or its being attached, is no
+      // slide for the child either
+      if (_placedReset[i] !== 0) {
         ent.lerpflags |= LERP_RESETMOVE;
       }
       ent.eflags = !chase && underViewEntity(ent) ? EFLAGS_EXTERIORMODEL : 0;
