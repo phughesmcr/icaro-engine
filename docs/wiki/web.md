@@ -175,7 +175,8 @@ and the page says it is on itch (`<meta name="icaro-itch">`):
 - no service worker is registered;
 - there is no Game data, in Options or as `menu_gamedata`: a player's own paks
   shouldn't sit where another game can read them;
-- without a `lobby` in `icaro.json` there is no Rooms row, as the default,
+- without a `lobby` in `icaro.json` there is no Rooms row and no Join a room on
+  the launcher, as the default,
   `/mp/lobby` on the page's host, would be itch's CDN.
 
 The build stops at itch's limits: 1,000 files, 500 MB in all, 200 MB a file,

@@ -43,6 +43,7 @@ import { urlCfgGames } from "../../../src/platform/browser/url_config.ts";
 import {
   PAGE_GAME_META,
   PAGE_NAME_META,
+  pageHasRooms,
   pageSetting,
 } from "../../../src/platform/page_settings.ts";
 import {
@@ -633,7 +634,7 @@ function linkMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
   const own = pageSetting(PAGE_GAME_META, page.doc);
   if (
     introJoins(params) === false && own !== null && want.base === "icaro" &&
-    urlCfgGames(params).at(-1)?.dir === own
+    urlCfgGames(params).at(-1)?.dir === own && pageHasRooms(page.doc)
   ) {
     addJoin(page, addRow(page, "Join a room", "By code").inside, true);
   }

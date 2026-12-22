@@ -639,6 +639,22 @@ Deno.test("Intro_Gate: a game's page without icaro.json has only its Play too", 
   assert(why(env) === "This link starts swarm.", why(env));
 });
 
+Deno.test("Intro_Gate: an itch.io game's page has Join a room only with a lobby", async () => {
+  let env = fakeEnv();
+  env.document.metas = { "icaro-game": "swarm", "icaro-itch": "1" };
+  await open("?base=icaro&game=swarm", env);
+  assert(rows(env).length === 0, rows(env).join("|"));
+
+  env = fakeEnv();
+  env.document.metas = {
+    "icaro-game": "swarm",
+    "icaro-itch": "1",
+    "icaro-lobby": "wss://swarm.example/mp",
+  };
+  await open("?base=icaro&game=swarm", env);
+  assertGameOnly(env);
+});
+
 Deno.test("Intro_Gate: a link shows only what can start it", async () => {
   let env = fakeEnv();
   await open("?map=lq_e1m1", env);
