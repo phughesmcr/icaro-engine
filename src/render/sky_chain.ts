@@ -418,7 +418,13 @@ function rSkyBatchMesh(material: THREE.Material): THREE.Mesh {
 export function rDrawWorldSky(list: SurfaceList): void {
   if (!worldGroup || _skyGeometry === null) return;
   rWriteWorldSky(list);
-  if (_skyGeometry.drawRange.count === 0) return;
+  if (_skyGeometry.drawRange.count === 0) {
+    // web-only, as for the clouds below: last frame's batch would be drawn
+    // once more, with nothing in it, which WebGPU warns about
+    _skySolidBatch?.removeFromParent();
+    _skyAlphaBatch?.removeFromParent();
+    return;
+  }
   const parent = rSkyParent();
 
   const solid = rSkyLayers();
