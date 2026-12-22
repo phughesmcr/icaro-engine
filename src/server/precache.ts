@@ -80,7 +80,7 @@ export function svSendLatePrecaches(client: Client): boolean {
   return true;
 }
 
-/** Whether a name is in a list of precached names */
+/** The name at an index, or null if there is none a savegame can hold */
 function numbered(names: readonly (string | null)[], i: number): string | null {
   const name = names[i];
   return name === null || name === undefined || name.length === 0 ||
@@ -153,13 +153,6 @@ export function svSetModelBounds(e: Edict, mod: Model | null): void {
   }
 }
 
-/**
- * Loads a model into `sv.models[index]`. A file this thread has yet to fetch
- * (a model that a lazily opened pak holds, in a browser) neither waits for it
- * nor ends the map: the model is null, as one that isn't found, until the
- * fetch is done, and then the entities that setmodel gave it, and that no
- * setsize has since sized, get the model's box. `required` is the world's: its load is an error.
- */
 /** Edicts whose setmodel ran while their model was missing, and no setsize since. */
 const boundsPending = new Map<Edict, number>();
 
@@ -177,6 +170,14 @@ export function svClearBoundsPending(): void {
   boundsPending.clear();
 }
 
+/**
+ * Loads a model into `sv.models[index]`. A file this thread has yet to fetch
+ * (a model that a lazily opened pak holds, in a browser) neither waits for it
+ * nor ends the map: the model is null, as one that isn't found, until the
+ * fetch is done, and then the entities that setmodel gave it, and that no
+ * setsize has since sized, get the model's box. `required` is the world's: a failed load is an
+ * error.
+ */
 export function svLoadModel(index: number, name: string, required: boolean) {
   const sv = svServer();
   sv.models[index] = null;
