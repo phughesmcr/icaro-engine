@@ -380,9 +380,11 @@ async function run(line: string, dir: string): Promise<void> {
       engine.agent.agentCancel(false);
     }
   } catch (err) {
+    const ran = (err as { ran?: unknown }).ran;
     reply(id, {
       ok: false,
       error: err instanceof Error ? err.message : String(err),
+      ...(typeof ran === "number" ? { ran } : {}),
     });
   }
 }

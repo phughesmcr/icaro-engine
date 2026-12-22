@@ -44,8 +44,8 @@ says so on every later call.
 
 The task that starts the server picks its profile; no client can change it.
 `deno task agent-mcp` is **play**: `guide`, `open`, `close`, `start`, `step`,
-`goto`, `use`, `turn_to`, `attack`, `observe`, `cmd`, `key` and `menu`. `deno
-task agent-mcp-bench` is **benchmark**: `guide`, `open`, `close`, `start`,
+`goto`, `use`, `turn_to`, `attack`, `observe`, `cmd`, `key`, `menu` and `exec`.
+`deno task agent-mcp-bench` is **benchmark**: `guide`, `open`, `close`, `start`,
 `step`, `observe`, `key` and `menu`, with what a player could see and nothing else. At start the
 server checks its own grants against its profile's and exits, naming each one
 it lacks or has unscoped and shouldn't. Deno can't list grants, so a scoped
@@ -73,8 +73,52 @@ earlier ones are gone. `cmd` and `log`, and no other tool, cap their output at
 `cmd {from: N}` reads on in the last `text`'s output without running anything,
 and `log {since}` in the log.
 
+`exec {code}` runs model-written JavaScript in one call, to loop over `observe`
+and `step` or filter their results without a model turn for each. The code is the
+body of an async function whose parameters are `start`, `step`, `goto`, `use`,
+`turn_to`, `attack`, `observe`, `cmd`, `key` and `menu` (`EXEC_API` in
+`mcp/exec.ts`): each takes its tool's arguments as one object, without `session`,
+and resolves with the observation's fields and its `text`, `tic` and `hash`. A
+failed call throws. The server starts the code in a Deno process of its
+own (not the session's child, which has no `--allow-run`: Deno gives a
+subprocess no less than it asks for, and a child loads maps and mods from
+anyone), with no permissions: no files, network, environment or other processes, the
+heap capped at 64 MB, and no `import()` of a file, a URL, a package or a Node
+module (an import map and `--no-remote --no-npm` refuse them, since Deno loads a
+local file without a read grant). It starts with an empty environment and a
+cache folder that can't exist, and with no `localStorage`, `sessionStorage`,
+`caches`, `process`, `Buffer`, `SharedArrayBuffer` or `WebAssembly` (Deno keeps
+the first three on disk with no grant, where a later run would read them), and
+its typed arrays and buffers may hold 64 MB in all, which the heap cap doesn't
+count. `Deno.execPath()` says `deno`, and a result has no path of this machine:
+the server replaces the checkout's, the binary's and the user's folders, and
+file URLs, in every string of it. Running out of memory, or looping, kills only
+that process; the server kills it when it closes a session or is signalled, and
+it ends itself when the server dies, even by SIGKILL (a Worker's timer watches
+its parent while the code loops). Memory the code can still ask of the host
+outside the runner's wrappers (a stream with a large `autoAllocateChunkSize`, say) is not
+capped. It reaches the game over its pipes: the server sends each call to the
+session's child as a tool's request, and it goes through `session_child_run`,
+so the child's fair-play check is the tools': `truth` and the map tier need a
+local server, and the server refuses a name off the list, whatever the process
+sends. `max_tics` (default 7,200, at most 43,200) caps
+the game's tics in all: the server cuts a step or a macro to the tics left
+before it sends it, counts the tics each result says it ran (`ran`), and ends
+the run at the next call that advances the game. `max_ms` (default 30,000, at most
+55,000) caps the wall time, under the 60 s that clients allow a call. `Math.random`
+and `crypto.getRandomValues` are seeded (`seed`, default 1), `Date.now()`,
+`new Date()` and `performance.now()` are frozen (`Intl` formatting of "now"
+isn't), and `console.log` lines come back. The result is
+text first: how the run ended (`returned`, `error`, `tics`, `time`, `memory` or
+`crashed`, with what to do next), the returned value (cut at 8,000 characters),
+the console, the first 200 calls with the tic and hash after each, and the
+limits used. Run again from the same seed and map, the calls give the same
+hashes, unless the result says `replayable: false` (over 200 calls, or an
+argument cut at 200 characters). A cancel ends the run, wherever it is. Play and dev list `exec`, in a headless session
+only; benchmark's tool list refuses it, and no child has an op for it.
+
 `guide {topic}` says how to play: `overview`, `observation`, `moving`,
-`fighting` and `menus`, and `building` in dev. The guide, the server's
+`fighting`, `menus` and `exec` (not in benchmark), and `building` in dev. The guide, the server's
 instructions and `icaro.help()` share their facts (`agent/guide.ts`), and each
 profile's text names only its own tools. The instructions stay under 4,096
 characters, where Claude Code cuts them, with the seed and fair-play rules in the
@@ -174,6 +218,7 @@ level or connection.
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
+| `exec`: model-written JS over the play functions | done | a Deno process with no permissions, tic and time caps, seeded `Math.random`; play and dev, headless sessions |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
@@ -181,8 +226,8 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: an `exec` tool, Tasks and Events for long actions, images from
-  `screenshot`, and the guide as Skills
+- Planned: Tasks and Events for long actions, images from `screenshot`, and
+  the guide as Skills
   ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
@@ -218,7 +263,8 @@ level or connection.
 - Agents and bots don't join public rooms. The headless host registers no
   remote transports, and a session's child process has no network: its flags
   are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
-  write), and no client string reaches its command line. The server's own
+  write, and no process to run: `exec`'s process is the server's), and no
+  client string reaches its command line. The server's own
   `--allow-run=deno` could start anything, so its flags prove nothing. A `dev`
   browser session is the full page under `-A`, its Vite on 127.0.0.1, and its
   browser context refuses HTTP and WebSocket off this machine: Playwright's

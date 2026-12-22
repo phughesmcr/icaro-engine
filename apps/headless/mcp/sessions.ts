@@ -36,7 +36,7 @@ export type DevRequest = { id: number; op: string; args: unknown[] };
 /** A reply line */
 export type DevReply =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string; ran?: number }; // the tics it ran
 
 /**
  * A line of a session's log. kind: "console" (the engine's console and
@@ -381,7 +381,12 @@ export class DevSession {
       if (waiting === undefined) continue;
       this.#waiting.delete(reply.id);
       if (reply.ok === true) waiting.resolve(reply.result);
-      else waiting.reject(new Error(reply.error));
+      else {
+        // an error says the tics the op ran before it, for exec's cap
+        const err: Error & { ran?: number } = new Error(reply.error);
+        if (typeof reply.ran === "number") err.ran = reply.ran;
+        waiting.reject(err);
+      }
     }
   }
 
