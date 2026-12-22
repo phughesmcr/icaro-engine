@@ -80,7 +80,7 @@ export function pfSetsize(): void {
   vectorCopy(min, e.v.mins);
   vectorCopy(max, e.v.maxs);
   vectorSubtract(max, min, e.v.size);
-  svMarkBoundsPending(e, false);
+  svMarkBoundsPending(e, 0);
 
   svLinkEdict(svServer().world, e, false);
 }
@@ -105,6 +105,18 @@ export function pfSetmodel(): void {
       i >= svServer().modelPrecache.length ||
       svServer().modelPrecache[i] == null
     ) {
+      // Deviation: during play, a precache_model that overflowed (or one a
+      // mod never made) leaves the entity with model 0 and a warning; while
+      // the map loads it is still the error, to catch a missing precache.
+      if (svServer().state !== ss_loading) {
+        conWarning("PF_setmodel: no precache: " + m + "\n");
+        e.v.model = 0;
+        e.v.modelindex = 0;
+        svSetModelBounds(e, null);
+        svMarkBoundsPending(e, 0);
+        svLinkEdict(svServer().world, e, false);
+        return;
+      }
       prRunError("no precache: " + m + "\n");
     }
   }
@@ -121,7 +133,7 @@ export function pfSetmodel(): void {
   svSetModelBounds(e, mod);
   // a model still being fetched gives its box when it arrives, unless a
   // setsize has set one by then
-  svMarkBoundsPending(e, mod === null);
+  svMarkBoundsPending(e, mod === null ? i : 0);
 
   svLinkEdict(svServer().world, e, false);
 }

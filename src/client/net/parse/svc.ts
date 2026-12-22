@@ -46,7 +46,6 @@ import { vParseDamage } from "../../view/view.ts";
 import { modForName } from "../../../sim/model/load.ts";
 import {
   comEnsureFile,
-  comFileExists,
   comFileUnfetched,
   comReleaseFile,
 } from "../../../fs/game_files.ts";
@@ -639,19 +638,9 @@ export function clParseSvcdpPrecache(_cmd: number) {
     cl.particlePrecache[index] = name.toLowerCase();
     clientEffects.pscriptPrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
-    const path = "sound/" + name;
-    const file = comFileExists(path) !== -1 ? path : name;
-    if (comFileUnfetched(file)) {
-      // as a model's: the level may be gone by the time it is read
-      const world = cl.modelPrecache[1];
-      comEnsureFile(file).then((found) => {
-        if (found && cl.modelPrecache[1] === world) {
-          cl.soundPrecache[index] = sPrecacheSound(name);
-        }
-      });
-    } else {
-      cl.soundPrecache[index] = sPrecacheSound(name);
-    }
+    // a sound in a pak not yet fetched is fetched, decoded and let go by
+    // sLoadSound; the slot holds its Sfx at once
+    cl.soundPrecache[index] = sPrecacheSound(name);
   }
 }
 

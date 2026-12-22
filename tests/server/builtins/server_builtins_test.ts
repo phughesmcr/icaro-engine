@@ -35,7 +35,6 @@ import {
 import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
 import { prEdictNum, prEdictToProg } from "../../../src/vm/edict_mem.ts";
-import { svMarkBoundsPending } from "../../../src/server/precache.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -760,6 +759,7 @@ const PF_VTOS = 27;
 const PF_LIGHTSTYLE = 35;
 
 const PF_SETMODEL = 3;
+const PF_SETSIZE = 4;
 
 const PF_INFOKEY = 80;
 
@@ -1662,7 +1662,9 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     const globals = new ArrayBuffer(64 * 4);
     qcvm.prGlobalsFloat = new Float32Array(globals);
     qcvm.prGlobalsInt = new Int32Array(globals);
-    pr_strings.prSetStringsData(new TextEncoder().encode("\0" + LATE + "\0"));
+    pr_strings.prSetStringsData(
+      new TextEncoder().encode("\0" + LATE + "\0other.mdl\0"),
+    );
     prInitBuiltins();
     serverState.sv = sv;
     sv.state = ss_active;
@@ -1672,19 +1674,29 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     qcvm.precacheAnyTime = true;
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     qcvm.prBuiltins[PF_PRECACHE_MODEL]();
-    // 1 had setmodel only; 2 had setmodel then a point setsize
-    sv.edicts = prAllocEdicts(3, 105);
-    sv.numEdicts = 3;
-    sv.maxEdicts = 3;
-    const ents = [prEdictNum(1), prEdictNum(2)];
-    for (const e of ents) {
-      e.free = false;
-      e.v.modelindex = 2;
-      e.v.size.fill(0);
-    }
-    svMarkBoundsPending(ents[0], true);
-    svMarkBoundsPending(ents[1], true);
-    svMarkBoundsPending(ents[1], false);
+    // 1 had setmodel only; 2 had setmodel then a point setsize; 3 was freed;
+    // 4 had setmodel to a name that isn't numbered, during play
+    sv.edicts = prAllocEdicts(5, 105);
+    sv.numEdicts = 5;
+    sv.maxEdicts = 5;
+    const setmodel = (n: number, str: number) => {
+      prEdictNum(n).free = false;
+      qcvm.prGlobalsInt[OFS_PARM0] = n;
+      qcvm.prGlobalsInt[OFS_PARM1] = str;
+      qcvm.prBuiltins[PF_SETMODEL]();
+    };
+    for (const n of [1, 2, 3]) setmodel(n, 1);
+    qcvm.prGlobalsInt.fill(0, OFS_PARM1, OFS_PARM1 + 9); // a point box
+    qcvm.prGlobalsInt[OFS_PARM0] = 2;
+    qcvm.prBuiltins[PF_SETSIZE]();
+    prEdictNum(3).free = true;
+    setmodel(4, 1);
+    setmodel(4, 12);
+    assertEqual(
+      prEdictNum(4).v.modelindex,
+      0,
+      "refused name: model 0, no error",
+    );
 
     assertEqual(sv.modelPrecache[2], LATE, "numbered");
     assertEqual(sv.models[2], null, "not loaded yet, and no error");
@@ -1698,6 +1710,8 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     assert(sv.models[2] !== null && sv.models[2].numsurfaces > 0, "loaded");
     assert(prEdictNum(1).v.size[0] > 0, "setmodel-only entity gets the box");
     assertEqual(prEdictNum(2).v.size[0], 0, "a setsize entity is left alone");
+    assertEqual(prEdictNum(3).v.size[0], 0, "a freed entity is left alone");
+    assertEqual(prEdictNum(4).v.size[0], 0, "a later setmodel drops the mark");
   } finally {
     comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;

@@ -16,7 +16,7 @@ import { comEnsureFile, comFileUnfetched } from "../fs/game_files.ts";
 import { modForName } from "../sim/model/load.ts";
 import { mod_brush } from "../sim/model/types.ts";
 import type { Model } from "../sim/model/types.ts";
-import { type Edict, prEdictNum } from "../vm/edict_mem.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import { svLinkEdict } from "../sim/world.ts";
 import { vec3Origin, vectorCopy, vectorSubtract } from "../sim/mathlib.ts";
 import {
@@ -161,12 +161,20 @@ export function svSetModelBounds(e: Edict, mod: Model | null): void {
  * setsize has since sized, get the model's box. `required` is the world's: its load is an error.
  */
 /** Edicts whose setmodel ran while their model was missing, and no setsize since. */
-const boundsPending = new Set<Edict>();
+const boundsPending = new Map<Edict, number>();
 
-/** Records that setmodel ran on `e` with the model missing (or not). */
-export function svMarkBoundsPending(e: Edict, pending: boolean): void {
-  if (pending) boundsPending.add(e);
+/**
+ * Records that setmodel ran on `e` with model `index` missing; 0 clears the
+ * mark (a setsize, or a setmodel with a model that is there).
+ */
+export function svMarkBoundsPending(e: Edict, index: number): void {
+  if (index !== 0) boundsPending.set(e, index);
   else boundsPending.delete(e);
+}
+
+/** Drops every mark: a new level's entities are not the last one's. */
+export function svClearBoundsPending(): void {
+  boundsPending.clear();
 }
 
 export function svLoadModel(index: number, name: string, required: boolean) {
@@ -175,21 +183,26 @@ export function svLoadModel(index: number, name: string, required: boolean) {
   if (required === false && comFileUnfetched(name)) {
     const level = svs.spawncount;
     comEnsureFile(name).then((found) => {
-      if (
-        found !== true || svs.spawncount !== level ||
-        sv.modelPrecache[index] !== name
-      ) return;
-      const mod = modForName(name, false);
-      sv.models[index] = mod;
-      if (mod === null) return;
-      for (let i = 0; i < sv.numEdicts; i++) {
-        const e = prEdictNum(i);
-        if (e.free || e.v.modelindex !== index) continue;
-        if (!boundsPending.delete(e)) continue;
+      if (svs.spawncount !== level) return; // the new level cleared its marks
+      // every mark for this index ends here, fetched or not; one whose
+      // edict was freed (or reused) since is dropped unused
+      const mod = found === true && sv.modelPrecache[index] === name ?
+        modForName(name, false) :
+        null;
+      if (mod !== null) sv.models[index] = mod;
+      for (const [e, marked] of boundsPending) {
+        if (marked !== index) continue;
+        boundsPending.delete(e);
+        if (mod === null || e.free || e.v.modelindex !== index) continue;
         svSetModelBounds(e, mod);
         svLinkEdict(sv.world, e, false);
       }
-    }, () => {});
+    }, () => {
+      if (svs.spawncount !== level) return;
+      for (const [e, marked] of boundsPending) {
+        if (marked === index) boundsPending.delete(e);
+      }
+    });
     return;
   }
   sv.models[index] = modForName(name, required);
