@@ -34,7 +34,8 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
-import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { prEdictNum, prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { svMarkBoundsPending } from "../../../src/server/precache.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -1650,6 +1651,8 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     late: sv.latePrecache,
     anytime: qcvm.precacheAnyTime,
     numEdicts: sv.numEdicts,
+    edicts: sv.edicts,
+    maxEdicts: sv.maxEdicts,
   };
   comSetLazyPakSize(0);
   globalThis.fetch = stubFetch(pak);
@@ -1666,10 +1669,22 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     sv.modelPrecache = ["", "maps/world.bsp"];
     sv.models = [null, null];
     sv.latePrecache = [];
-    sv.numEdicts = 0;
     qcvm.precacheAnyTime = true;
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     qcvm.prBuiltins[PF_PRECACHE_MODEL]();
+    // 1 had setmodel only; 2 had setmodel then a point setsize
+    sv.edicts = prAllocEdicts(3, 105);
+    sv.numEdicts = 3;
+    sv.maxEdicts = 3;
+    const ents = [prEdictNum(1), prEdictNum(2)];
+    for (const e of ents) {
+      e.free = false;
+      e.v.modelindex = 2;
+      e.v.size.fill(0);
+    }
+    svMarkBoundsPending(ents[0], true);
+    svMarkBoundsPending(ents[1], true);
+    svMarkBoundsPending(ents[1], false);
 
     assertEqual(sv.modelPrecache[2], LATE, "numbered");
     assertEqual(sv.models[2], null, "not loaded yet, and no error");
@@ -1681,6 +1696,8 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     await comEnsureFile(LATE);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert(sv.models[2] !== null && sv.models[2].numsurfaces > 0, "loaded");
+    assert(prEdictNum(1).v.size[0] > 0, "setmodel-only entity gets the box");
+    assertEqual(prEdictNum(2).v.size[0], 0, "a setsize entity is left alone");
   } finally {
     comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
@@ -1696,6 +1713,8 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     sv.models = old.models;
     sv.latePrecache = old.late;
     sv.numEdicts = old.numEdicts;
+    sv.edicts = old.edicts;
+    sv.maxEdicts = old.maxEdicts;
     qcvm.precacheAnyTime = old.anytime;
   }
 });

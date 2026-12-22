@@ -157,9 +157,18 @@ export function svSetModelBounds(e: Edict, mod: Model | null): void {
  * Loads a model into `sv.models[index]`. A file this thread has yet to fetch
  * (a model that a lazily opened pak holds, in a browser) neither waits for it
  * nor ends the map: the model is null, as one that isn't found, until the
- * fetch is done, and then the entities that took its place with no box get
- * the model's. `required` is the world's: its load is an error.
+ * fetch is done, and then the entities that setmodel gave it, and that no
+ * setsize has since sized, get the model's box. `required` is the world's: its load is an error.
  */
+/** Edicts whose setmodel ran while their model was missing, and no setsize since. */
+const boundsPending = new Set<Edict>();
+
+/** Records that setmodel ran on `e` with the model missing (or not). */
+export function svMarkBoundsPending(e: Edict, pending: boolean): void {
+  if (pending) boundsPending.add(e);
+  else boundsPending.delete(e);
+}
+
 export function svLoadModel(index: number, name: string, required: boolean) {
   const sv = svServer();
   sv.models[index] = null;
@@ -176,8 +185,7 @@ export function svLoadModel(index: number, name: string, required: boolean) {
       for (let i = 0; i < sv.numEdicts; i++) {
         const e = prEdictNum(i);
         if (e.free || e.v.modelindex !== index) continue;
-        const size = e.v.size;
-        if (size[0] !== 0 || size[1] !== 0 || size[2] !== 0) continue;
+        if (!boundsPending.delete(e)) continue;
         svSetModelBounds(e, mod);
         svLinkEdict(sv.world, e, false);
       }

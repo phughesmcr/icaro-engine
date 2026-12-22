@@ -17,6 +17,7 @@ import {
   PRECACHE_SOUND,
   svLatePrecache,
   svLoadModel,
+  svMarkBoundsPending,
   svSetModelBounds,
 } from "../precache.ts";
 import {
@@ -79,6 +80,7 @@ export function pfSetsize(): void {
   vectorCopy(min, e.v.mins);
   vectorCopy(max, e.v.maxs);
   vectorSubtract(max, min, e.v.size);
+  svMarkBoundsPending(e, false);
 
   svLinkEdict(svServer().world, e, false);
 }
@@ -115,7 +117,11 @@ export function pfSetmodel(): void {
   // bmodels", a brush model's clip box, and an alias model's box is its real
   // bounds (Mod_LoadAliasModel), not id's +/-16.
   // @see Ironwail Quake/pr_cmds.c PF_setmodel
-  svSetModelBounds(e, svServer().models[i] ?? null);
+  const mod = svServer().models[i] ?? null;
+  svSetModelBounds(e, mod);
+  // a model still being fetched gives its box when it arrives, unless a
+  // setsize has set one by then
+  svMarkBoundsPending(e, mod === null);
 
   svLinkEdict(svServer().world, e, false);
 }
