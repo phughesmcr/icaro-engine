@@ -259,8 +259,9 @@ export const COLORMOD_ONE = 32;
  * An entity's `.colormod` vector as the packed tint EntityState.colormod
  * holds: red, green and blue bytes (value * 32, truncated as Quakespasm-Spiked's
  * sv_main.c does, to 255 at most), red lowest. 0 is untinted: a zero vector,
- * which Quakespasm-Spiked also reads as no tint, a vector of 1 1 1, and a tint
- * so small that every byte is 0.
+ * which Quakespasm-Spiked also reads as no tint, and a vector of 1 1 1. A tint
+ * whose bytes all truncate to 0 is black, not untinted, so it packs as a red
+ * byte of 1 (nearly black), as 0 is taken.
  */
 export function colormodEncode(r: number, g: number, b: number): number {
   if (r === 0 && g === 0 && b === 0) return 0;
@@ -270,13 +271,13 @@ export function colormodEncode(r: number, g: number, b: number): number {
   if (rb === COLORMOD_ONE && gb === COLORMOD_ONE && bb === COLORMOD_ONE) {
     return 0;
   }
-  return rb | (gb << 8) | (bb << 16);
+  return (rb | (gb << 8) | (bb << 16)) || 1;
 }
 
 /** The packed tint of three bytes as a Quakespasm-Spiked netstate holds them */
 export function colormodFromBytes(r: number, g: number, b: number): number {
   if (r === COLORMOD_ONE && g === COLORMOD_ONE && b === COLORMOD_ONE) return 0;
-  return (r & 0xFF) | ((g & 0xFF) << 8) | ((b & 0xFF) << 16);
+  return ((r & 0xFF) | ((g & 0xFF) << 8) | ((b & 0xFF) << 16)) || 1;
 }
 
 function colormodByte(v: number): number {
