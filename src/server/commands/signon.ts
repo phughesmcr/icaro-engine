@@ -89,6 +89,7 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
   hostClient.sendsignon = PRESPAWN_SIGNONBUFS;
   hostClient.signonidx = 0;
   hostClient.particleidx = 1;
+  hostClient.lateidx = 0;
 }
 
 /**

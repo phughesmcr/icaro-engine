@@ -2,6 +2,7 @@
 // Each frame's messages to the clients, within their rate.
 
 import { svSendParticlePrecaches } from "./builtins/particles.ts";
+import { svSendLatePrecaches } from "./precache.ts";
 import { EF_MUZZLEFLASH } from "../sim/model/types.ts";
 import { conPrintf } from "../console/print.ts";
 import {
@@ -141,6 +142,9 @@ export function svSendClientMessages() {
 
     if (client.spawned) {
       // effect names numbered since this client signed on
+      if (client.lateidx < sv.latePrecache.length) {
+        svSendLatePrecaches(client);
+      }
       if (client.particleidx < MAX_PARTICLETYPES) {
         svSendParticlePrecaches(client);
       }
@@ -183,7 +187,8 @@ export function svSendClientMessages() {
       // QSS's particle precaches, over as many messages as they take
       if (
         client.sendsignon === PRESPAWN_SIGNONMSG &&
-        svSendParticlePrecaches(client)
+        // both, not the first that doesn't finish
+        (svSendLatePrecaches(client) ? svSendParticlePrecaches(client) : false)
       ) {
         if (client.message.cursize + 2 < client.message.maxsize) {
           msgWriteByte(client.message, svc_signonnum);

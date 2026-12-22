@@ -191,7 +191,7 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   clParseBaseline(ent, version);
 
   // copy it to the current state
-  ent.model = cl.modelPrecache[ent.baseline.modelindex];
+  ent.model = cl.modelPrecache[ent.baseline.modelindex] ?? null;
   ent.lerpflags |= LERP_RESETANIM; //johnfitz -- lerping
   ent.frame = ent.baseline.frame;
   ent.colormap = 0; // vid.colormap

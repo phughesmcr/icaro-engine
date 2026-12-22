@@ -194,6 +194,22 @@ Deno.test("checkextension records DP_SV_ROTATINGBMODEL and still answers false",
   }
 });
 
+// A progs that asks for it is not warned of a precache after loading
+Deno.test("checkextension offers DP_SV_PRECACHEANYTIME and records the question", () => {
+  const { restore, offsets } = setup(["DP_SV_PRECACHEANYTIME"]);
+  const old = qcvm.precacheAnyTime;
+  try {
+    qcvm.precacheAnyTime = false;
+    qcvm.prGlobalsInt[OFS_PARM0] = offsets[0];
+    pfCheckextension();
+    assertEqual(qcvm.precacheAnyTime, true, "recorded");
+    assertEqual(qcvm.prGlobalsFloat[OFS_RETURN], 1, "offered");
+  } finally {
+    qcvm.precacheAnyTime = old;
+    restore();
+  }
+});
+
 // glibc's "%5.1f": ties to even, the sign of -0, and "inf"
 Deno.test("PF_Format5_1f prints as C's %5.1f", () => {
   const cases = [

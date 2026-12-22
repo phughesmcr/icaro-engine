@@ -1,10 +1,7 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Server. save, load and the server's autosave write.
 
-import {
-  svLoadParticlePrecaches,
-  svSaveParticlePrecaches,
-} from "../builtins/particles.ts";
+import { svLoadExtended, svSaveExtended } from "../precache.ts";
 import {
   storageGetSetting,
   storageRequestPersistence,
@@ -189,7 +186,7 @@ function hostWriteSave(name: string): boolean {
     edWrite(lines, prEdictNum(i));
   }
 
-  svSaveParticlePrecaches(lines);
+  svSaveExtended(lines);
 
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
@@ -334,7 +331,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
   // QuakeSpasm and Ironwail leave it as the game before had it.
   svs.serverflags = prGlobalStruct().serverflags;
 
-  svLoadParticlePrecaches(allLines);
+  svLoadExtended(allLines);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
   // last one, so none is left in the world (id leaves them linked).

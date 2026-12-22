@@ -717,7 +717,9 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
   clCheckModnum(modnum);
 
   //johnfitz -- moved here from above
-  const model = cl.modelPrecache[modnum];
+  // null for an index the client has yet to be told of (a model precached
+  // after loading, whose message may follow the update)
+  const model = cl.modelPrecache[modnum] ?? null;
   if (model !== ent.model) {
     ent.model = model;
     // automatic animation (torches, etc) can be either all together

@@ -1247,7 +1247,7 @@ function clLinkPacketEntities(frac: number): boolean {
     if (s1.number > _peLinkHigh) _peLinkHigh = s1.number;
 
     // Update entity fields from packet entity state
-    const model = cl.modelPrecache[s1.modelindex];
+    const model = cl.modelPrecache[s1.modelindex] ?? null;
 
     if (model !== ent.model) {
       // QS sets LERP_RESETANIM at a model change. A slot that was empty
@@ -1613,7 +1613,7 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
-    const model = cl.modelPrecache[pplayer.modelindex];
+    const model = cl.modelPrecache[pplayer.modelindex] ?? null;
     if (model !== ent.model) {
       ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
     }

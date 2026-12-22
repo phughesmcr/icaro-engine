@@ -185,6 +185,7 @@ empty cell means that it doesn't apply there.
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
 | `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
+| `precache_model` and `precache_sound` during play (`DP_SV_PRECACHEANYTIME`): the name is numbered, and each client told with `svcdp_precache`, also one that joins later or loads a save; a file the server has yet to fetch loads when it arrives, and a full list refuses the name instead of ending the map | QSS, DP | done | |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
 | `findradius_list`; its list lasts only until about 256 temporary strings later | FTE | done | missing |
@@ -207,8 +208,6 @@ their origin isn't solid.
 Also missing from the server:
 
 - `traceline`'s extra flags and forms; it takes id's four arguments.
-- Loading a model or sound that the map didn't, during play. One already loaded works,
-  and a new one ends the map.
 - `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
