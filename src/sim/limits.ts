@@ -249,3 +249,42 @@ export const LERP_EXPLICIT = 1 << 5;
  */
 export const EFLAGS_VIEWMODEL = 4;
 export const EFLAGS_EXTERIORMODEL = 8;
+
+// Entity tints (`.colormod`), as PE_COLORMOD carries them
+
+/** A colormod byte of 1.0, as Quakespasm-Spiked's netstate.colormod has it */
+export const COLORMOD_ONE = 32;
+
+/**
+ * An entity's `.colormod` vector as the packed tint EntityState.colormod
+ * holds: red, green and blue bytes (value * 32, truncated as Quakespasm-Spiked's
+ * sv_main.c does, to 255 at most), red lowest. 0 is untinted: a zero vector,
+ * which Quakespasm-Spiked also reads as no tint, a vector of 1 1 1, and a tint
+ * so small that every byte is 0.
+ */
+export function colormodEncode(r: number, g: number, b: number): number {
+  if (r === 0 && g === 0 && b === 0) return 0;
+  const rb = colormodByte(r);
+  const gb = colormodByte(g);
+  const bb = colormodByte(b);
+  if (rb === COLORMOD_ONE && gb === COLORMOD_ONE && bb === COLORMOD_ONE) {
+    return 0;
+  }
+  return rb | (gb << 8) | (bb << 16);
+}
+
+/** The packed tint of three bytes as a Quakespasm-Spiked netstate holds them */
+export function colormodFromBytes(r: number, g: number, b: number): number {
+  if (r === COLORMOD_ONE && g === COLORMOD_ONE && b === COLORMOD_ONE) return 0;
+  return (r & 0xFF) | ((g & 0xFF) << 8) | ((b & 0xFF) << 16);
+}
+
+function colormodByte(v: number): number {
+  const n = Math.trunc(v * COLORMOD_ONE);
+  return n >= 255 ? 255 : n > 0 ? n : 0; // NaN is 0
+}
+
+/** The tint's channel `k` (0 red, 1 green, 2 blue) as a multiplier, 1 for none */
+export function colormodChannel(packed: number, k: number): number {
+  return packed === 0 ? 1 : ((packed >> (8 * k)) & 0xFF) / COLORMOD_ONE;
+}

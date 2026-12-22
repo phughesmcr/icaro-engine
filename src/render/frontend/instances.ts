@@ -540,6 +540,7 @@ function beginRow(
   t.surfaceCount[row] = 0;
   t.scale[row] = entScaleDecode(e.scale);
   t.alpha[row] = e.alpha;
+  t.colormod[row] = e.colormod;
   t.frame[row] = e.frame;
   t.pose1[row] = 0;
   t.pose2[row] = 0;

@@ -12,6 +12,7 @@ import {
   msgWriteShort,
 } from "../net/msg_write.ts";
 import {
+  colormodEncode,
   ENTALPHA_ZERO,
   ENTSCALE_DEFAULT,
   entScaleEncode,
@@ -29,6 +30,7 @@ import {
   momentToWire,
   PE_UPDATE_MASK,
   PF_ALPHA,
+  PF_COLORMOD,
   PF_COMMAND,
   PF_DEAD,
   PF_EFFECTS,
@@ -93,6 +95,7 @@ import {
   PS_ALPHA,
   PS_ANGLES,
   PS_BUTTONS,
+  PS_COLORMOD,
   PS_EFFECTS,
   PS_EMITEFFECT,
   PS_FIELDS,
@@ -248,6 +251,7 @@ export function svWriteEntitiesToClient(
     // the rest are fields of the delta (svWriteDelta), whatever they were
     // for the entity before: _state is reused
     state.scale = svEntScale(ent); // QuakeSpasm sv_main.c: ent->scale
+    state.colormod = svEntColormod(ent);
     state.lerpFinish = svLerpFinishWire(ent);
     state.trailEffect = svTrailEffect(ent);
     state.emitEffect = svEmitEffect(ent);
@@ -285,6 +289,24 @@ export function svEntScale(ent: Edict): number {
     return ENTSCALE_DEFAULT;
   }
   return entScaleEncode(ent._fieldAccessor.getFloat(prExtfields.scale));
+}
+
+/**
+ * Quakespasm-Spiked sv_main.c SV_BuildEntityState: the "colormod" field as
+ * colormodEncode packs it, or 0 (untinted) when the progs lacks it or it is
+ * 0 0 0.
+ */
+export function svEntColormod(ent: Edict): number {
+  const at = prExtfields.colormod;
+  if (at < 0) {
+    return 0;
+  }
+  const fields = ent._fieldAccessor;
+  return colormodEncode(
+    fields.getFloat(at),
+    fields.getFloat(at + 1),
+    fields.getFloat(at + 2),
+  );
 }
 
 /**
@@ -479,6 +501,7 @@ export function svWritePlayersToClient(
     ti[tat + PS_LERPFINISH] = svLerpFinishWire(ent) & 0xFFFF;
     ti[tat + PS_TRAILEFFECT] = svTrailEffect(ent) & 0xFFFF;
     ti[tat + PS_EMITEFFECT] = svEmitEffect(ent) & 0xFFFF;
+    ti[tat + PS_COLORMOD] = svEntColormod(ent);
 
     // the delta bits: what differs from the base
     let pflags = 0;
@@ -513,6 +536,9 @@ export function svWritePlayersToClient(
     }
     if (ti[tat + PS_EMITEFFECT] !== fi[fat + PS_EMITEFFECT]) {
       pflags |= PF_EMITEFFECT;
+    }
+    if (ti[tat + PS_COLORMOD] !== fi[fat + PS_COLORMOD]) {
+      pflags |= PF_COLORMOD;
     }
 
     // the value bits: the state, in every message
@@ -590,6 +616,12 @@ export function svWritePlayersToClient(
     if (pflags & PF_LERPFINISH) msgWriteShort(msg, ti[tat + PS_LERPFINISH]);
     if (pflags & PF_TRAILEFFECT) msgWriteShort(msg, ti[tat + PS_TRAILEFFECT]);
     if (pflags & PF_EMITEFFECT) msgWriteShort(msg, ti[tat + PS_EMITEFFECT]);
+    if (pflags & PF_COLORMOD) {
+      const colormod = ti[tat + PS_COLORMOD];
+      msgWriteByte(msg, colormod & 0xFF);
+      msgWriteByte(msg, (colormod >> 8) & 0xFF);
+      msgWriteByte(msg, (colormod >> 16) & 0xFF);
+    }
 
     record.present |= 1 << j;
   }

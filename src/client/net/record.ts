@@ -4,6 +4,8 @@
 // QuakeSpasm and Ironwail play. Nothing here reads a message; clParseServerMessage
 // calls recBeginMessage, recBeginCmd and recEndCmd around each command and
 // recEndMessage after the last, and the recorder works from the parsed state.
+// Deviation: protocol 999 has no entity tint, so an entity's `.colormod`
+// (PE_COLORMOD) is not recorded and a recorded demo plays untinted.
 
 import {
   ENTALPHA_DEFAULT,

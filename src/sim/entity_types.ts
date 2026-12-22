@@ -54,6 +54,8 @@ export class EntityState {
   alpha = 0;
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
+  /** `.colormod` as colormodEncode packs it (PE_COLORMOD), 0 for untinted. */
+  colormod = 0;
   /**
    * The moment of the next think as `momentToWire` writes it (PE_LERPFINISH),
    * 0 for none: the think interval is the 0.1 s the client assumes.
@@ -99,6 +101,7 @@ export class EntityState {
     this.maxs[2] = other.maxs[2];
     this.alpha = other.alpha;
     this.scale = other.scale;
+    this.colormod = other.colormod;
     this.lerpFinish = other.lerpFinish;
     this.trailEffect = other.trailEffect;
     this.emitEffect = other.emitEffect;
@@ -196,6 +199,12 @@ export class Entity {
   alpha = 0;
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
+  /**
+   * `.colormod`, packed as EntityState.colormod is: red, green and blue bytes
+   * of 32 for 1.0, or 0 for untinted. It multiplies the entity's light.
+   * @see Quakespasm-Spiked Quake/render.h entity_t.netstate.colormod
+   */
+  colormod = 0;
   /**
    * A static entity's particle effect (`cl.particlePrecache` number), or 0.
    * @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum

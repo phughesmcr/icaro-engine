@@ -123,7 +123,7 @@ engine's table), the server's is `GameModule.writeClientdata`
 (`src/game-api/game_module.ts`), a delta from the base's client data (see
 [Snapshot deltas](#snapshot-deltas)). A second game with its own wire would also
 need its own stats, escape ids from 0x8000, and entity fields in the free `PE_*`
-bits 21 to 23 and `PF_*` bits 26 to 30, which are a new revision. It might later also need its own movement rules for
+bits 22 and 23 and `PF_*` bits 27 to 30, which are a new revision. It might later also need its own movement rules for
 prediction (`src/sim/pmove/pmove.ts`, movevars).
 
 ### Versioning rules
@@ -181,7 +181,8 @@ byte, which the client checks against the age.
   overflow) is sent from the default: zeros, the player model, the default
   alpha and scale. Only the players written go in the record.
 - `PF_*` delta bits mean "changed": the origin, frame, command, velocity, weapon
-  frame, effects, model, skin, alpha, scale, think moment and particle effects.
+  frame, effects, model, skin, alpha, scale, think moment, particle effects and
+  `colormod`.
   Value bits are the state in every message: `PF_MSEC`, `PF_DEAD`, `PF_GIB`,
   `PF_FLY`, `PF_NOCLIP`, `PF_NOPREDICT`, `PF_TELEPORT`. The usercmd is a delta
   from the base's. Fields follow in bit order, and `PF_EXTEND` and `PF_EXTEND2`
@@ -259,6 +260,12 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions
+
+- Revision 23 sends an entity's `.colormod` (Quakespasm-Spiked's tint) as `PE_COLORMOD`
+  (bit 21) and `PF_COLORMOD` (bit 26): three bytes, value * 32, red first. The
+  untinted state is 0 0 0, not Quakespasm-Spiked's 32 32 32, so an entity with no
+  tint costs nothing. Protocol 999 demos carry no tint, so a recorded demo plays
+  untinted.
 
 - Revision 22 sends what Icaro's own protocol had no reason to round: entity
   coordinates are floats, angles (entities, `svc_setangle`, the teleport turn)

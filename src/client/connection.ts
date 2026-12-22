@@ -71,7 +71,11 @@ import {
   clParseServerMessage,
   clSetProtocol,
 } from "./net/parse/message.ts";
-import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
+import {
+  clEntityLerpFinish,
+  clEntityScale,
+  clPlayerColormodOf,
+} from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
 import { colorValue } from "../console/player_args.ts";
 import {
@@ -1284,6 +1288,7 @@ function clLinkPacketEntities(frac: number): boolean {
       (s1.effects & EF_ADDITIVE) !== 0;
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = clEntityScale(s1.number); // PE_SCALE (entity_ext.ts)
+    ent.colormod = s1.colormod; // PE_COLORMOD
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
@@ -1651,6 +1656,7 @@ function clLinkPlayers(frac: number): void {
       (pplayer.effects & EF_ADDITIVE) !== 0;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
     ent.scale = clEntityScale(j + 1); // PE_SCALE (entity_ext.ts)
+    ent.colormod = clPlayerColormodOf(j + 1); // PF_COLORMOD (entity_ext.ts)
     clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations

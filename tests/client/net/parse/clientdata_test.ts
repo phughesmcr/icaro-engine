@@ -196,8 +196,8 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
     throw new Error(text);
   };
   try {
-    // the player, the flags with both extend bytes, and bit 26
-    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x04];
+    // the player, the flags with both extend bytes, and bit 27
+    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x08];
     let thrown = null;
     try {
       withServerBytes(PROTOCOL_ICARO, bytes, () => {
@@ -209,7 +209,7 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
     }
     assertEqual(thrown !== null, true, "an unknown bit is a host error");
     assertEqual(
-      errors[0].includes("unknown bits 0x4"),
+      errors[0].includes("unknown bits 0x8"),
       true,
       "the error names the bits",
     );

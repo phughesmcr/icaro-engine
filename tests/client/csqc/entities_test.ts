@@ -140,6 +140,7 @@ const F = {
   num: 118,
   frame3: 119,
   lerpfrac3: 120,
+  colormod: 121, // a vector: 121 to 123
 };
 
 /** Loads a program with the fields of F, `touched` and `predraw_skip` */
@@ -164,6 +165,7 @@ function load() {
   w.field("predraw", ev_function, F.predraw);
   w.field("tag_entity", 4, F.tag_entity);
   w.field("tag", ev_string, F.tag);
+  w.field("colormod", 3, F.colormod);
   w.field("num", ev_float, F.num);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   const skip = w.function("predraw_skip", {}, () => [[OP_RETURN, w.float(1)]]);
@@ -627,6 +629,9 @@ Deno.test("csqc scene: addentities offers the engine's entities, then the edicts
       e.v.angles.set([0, 90, 0]);
       e._floatView[F.drawmask] = 1;
       e._floatView[F.alpha] = 0.5;
+      e._floatView[F.colormod] = 0.5;
+      e._floatView[F.colormod + 1] = 1;
+      e._floatView[F.colormod + 2] = 2;
       e._floatView[F.frame2] = 4;
       e._floatView[F.lerpfrac] = 1.5;
       e._floatView[F.renderflags] = RF_VIEWMODEL;
@@ -649,6 +654,7 @@ Deno.test("csqc scene: addentities offers the engine's entities, then the edicts
       assertEqual(ent.frame2, 4);
       assertEqual(ent.lerpfrac, 1, "lerpfrac is clamped");
       assertEqual(ent.alpha, entAlphaEncode(0.5));
+      assertEqual(ent.colormod, 16 | (32 << 8) | (64 << 16), "colormod");
       assertEqual(ent.eflags, EFLAGS_VIEWMODEL);
       assert((ent.lerpflags & LERP_EXPLICIT) !== 0);
 

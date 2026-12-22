@@ -26,6 +26,7 @@ import {
   glSetOldWater,
   glSetSceneFog,
   glSetSkyFog,
+  glTintedSpriteMaterial,
 } from "./materials.ts";
 import { rGammaBeginView, rGammaCorrect } from "./gamma.ts";
 import {
@@ -39,6 +40,7 @@ import { rDrawDebugLines, rShowTris } from "./debug_view.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import {
+  colormodChannel,
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
   ENTALPHA_ZERO,
@@ -827,7 +829,12 @@ function rDrawBrushModel(t: InstanceTable, row: number): void {
   const cache = drawCache(t.key[row]);
   rDrawBrushModelRsurf(t, row, cache);
   if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = t.label[row];
-  rEntAlphaApply(t.alpha[row], cache, (t.flags[row] & INSTANCE_ADDITIVE) !== 0); //johnfitz -- entity alpha (gl_entalpha.ts)
+  rEntAlphaApply(
+    t.alpha[row],
+    cache,
+    (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
+    t.colormod[row],
+  ); //johnfitz -- entity alpha (gl_entalpha.ts); colormod
 }
 
 // rDrawSpriteModel
@@ -868,11 +875,17 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
       threeScene.tables.view.portalTarget >= 0,
     ) :
     null;
-  const material = portal ?? rSpriteMaterial(
+  // Quakespasm-Spiked r_sprite.c glColor3f: the entity's colormod. Deviation:
+  // QSS scales all three channels by the red one (a typo); each has its own here.
+  const colormod = portal === null ? t.colormod[row] : 0;
+  let material = portal ?? rSpriteMaterial(
     texture,
     (t.flags[row] & INSTANCE_DECAL) !== 0,
     (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
   );
+  if (colormod !== 0) {
+    material = glTintedSpriteMaterial(material as MeshBasicNodeMaterial);
+  }
 
   // Get or create cached geometry for this entity
   const cache = drawCache(t.key[row]);
@@ -901,6 +914,16 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
   }
 
   mesh._quakeLabel = t.label[row];
+  if (colormod !== 0) {
+    let tint = mesh.userData.quakeTint as Float32Array | undefined;
+    if (tint === undefined) {
+      tint = new Float32Array(3);
+      mesh.userData.quakeTint = tint;
+    }
+    tint[0] = colormodChannel(colormod, 0);
+    tint[1] = colormodChannel(colormod, 1);
+    tint[2] = colormodChannel(colormod, 2);
+  }
 
   // Update billboard vertex positions every frame
   const posAttr = mesh.geometry.attributes.position;
