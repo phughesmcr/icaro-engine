@@ -23,6 +23,7 @@ async function next_line() {
   }
 }
 
+send({ ready: true });
 await next_line(); // the code and the api
 const forged = [
   ["dev_write", {}],

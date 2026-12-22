@@ -484,8 +484,8 @@ export async function session_exec(
   };
 
   let finished = false;
+  let sent = false;
   try {
-    await write({ code, seed, api: EXEC_API });
     for await (const line of lines(proc.stdout)) {
       let m: Record<string, unknown>;
       try {
@@ -494,7 +494,13 @@ export async function session_exec(
         continue; // not the runner's: ignore
       }
       if (typeof m !== "object" || m === null) continue;
-      if (typeof m.log === "string") {
+      if (m.ready === true) {
+        // the runner now ends itself if this process dies: it may have the code
+        if (sent === false) {
+          sent = true;
+          await write({ code, seed, api: EXEC_API });
+        }
+      } else if (typeof m.log === "string") {
         if (result.logs.length < 50) result.logs.push(m.log);
       } else if (typeof m.dropped === "number") {
         result.logs_dropped = m.dropped;

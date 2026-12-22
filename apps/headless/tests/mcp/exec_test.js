@@ -679,8 +679,8 @@ Deno.test("exec: a run says whether its calls repeat it, and counts the tics of 
   assert(keys.calls.at(-1)[1].count === 2, JSON.stringify(keys.calls));
 });
 
-// The server ending, or closing its sessions, ends a runner that never reads
-Deno.test("exec: kill_runners ends a program that loops, and a runner whose parent died ends itself", async () => {
+// The server closing its sessions ends a runner that never reads
+Deno.test("exec: kill_runners ends a program that loops", async () => {
   const running = run(game(), `for (;;) {}`, { max_ms: 20000 });
   await new Promise((r) => setTimeout(r, 400));
   const t0 = performance.now();
@@ -688,54 +688,66 @@ Deno.test("exec: kill_runners ends a program that loops, and a runner whose pare
   const r = await running;
   assert(r.ended === "crashed", JSON.stringify(r));
   assert(performance.now() - t0 < 5000, "took " + (performance.now() - t0));
-
-  // A parent killed outright (SIGKILL): the runner sees it go
-  const parent = new Deno.Command("deno", {
-    args: [
-      "run",
-      "--quiet",
-      "--no-prompt",
-      "--no-check",
-      "--allow-read",
-      "--allow-run=deno",
-      fileURLToPath(
-        new URL("../fixtures/exec_orphan_parent.js", import.meta.url),
-      ),
-    ],
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const pid = Number(
-    (await parent.stdout.pipeThrough(new TextDecoderStream()).getReader()
-      .read()).value.trim(),
-  );
-  assert(pid > 1, "the runner's pid: " + pid);
-  // the loop is running
-  const alive = async () => {
-    // a stand-in for ps: this test may start deno and nothing else
-    const { stdout } = await new Deno.Command("deno", {
-      args: [
-        "eval",
-        "-A",
-        `try { Deno.kill(${pid}, "SIGCONT"); console.log("alive") } catch { console.log("gone") }`,
-      ],
-      stdout: "piped",
-    }).output();
-    return new TextDecoder().decode(stdout).trim() === "alive";
-  };
-  try {
-    assert(await alive(), "the runner isn't running");
-    parent.kill("SIGKILL");
-    await parent.status;
-    let gone = false;
-    for (let i = 0; i < 20 && gone === false; i++) {
-      await new Promise((r) => setTimeout(r, 250));
-      gone = (await alive()) === false;
-    }
-    assert(gone, "the runner outlived its parent");
-  } finally {
-    await new Deno.Command("deno", {
-      args: ["eval", "-A", `try { Deno.kill(${pid}, "SIGKILL") } catch {}`],
-    }).output();
-  }
 });
+
+// A server killed outright (SIGKILL) can end nothing: the runner sees it go,
+// whether it was still starting, had just been sent the code, or was looping
+for (const when of ["starting", "sent", "looping"]) {
+  Deno.test(
+    "exec: a runner ends itself when its parent is killed: " + when,
+    async () => {
+      const parent = new Deno.Command("deno", {
+        args: [
+          "run",
+          "--quiet",
+          "--no-prompt",
+          "--no-check",
+          "--allow-read",
+          "--allow-run=deno",
+          fileURLToPath(
+            new URL("../fixtures/exec_orphan_parent.js", import.meta.url),
+          ),
+          when,
+        ],
+        stdout: "piped",
+        stderr: "inherit",
+      }).spawn();
+      const pid = Number(
+        (await parent.stdout.pipeThrough(new TextDecoderStream()).getReader()
+          .read()).value.trim(),
+      );
+      // checking takes a moment, so only "looping" does it before the kill
+      const alive = async () => {
+        // a stand-in for ps: this test may start deno and nothing else
+        const { stdout } = await new Deno.Command("deno", {
+          args: [
+            "eval",
+            "-A",
+            `try { Deno.kill(${pid}, "SIGCONT"); console.log("alive") } catch { console.log("gone") }`,
+          ],
+          stdout: "piped",
+        }).output();
+        return new TextDecoder().decode(stdout).trim() === "alive";
+      };
+      try {
+        if (when === "looping") {
+          await new Promise((r) => setTimeout(r, 400));
+          assert(await alive(), "the runner isn't running");
+        }
+        parent.kill("SIGKILL");
+        await parent.status;
+        assert(pid > 1, "the runner's pid: " + pid);
+        let gone = false;
+        for (let i = 0; i < 20 && gone === false; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          gone = (await alive()) === false;
+        }
+        assert(gone, "the runner outlived its parent");
+      } finally {
+        await new Deno.Command("deno", {
+          args: ["eval", "-A", `try { Deno.kill(${pid}, "SIGKILL") } catch {}`],
+        }).output();
+      }
+    },
+  );
+}
