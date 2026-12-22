@@ -52,7 +52,7 @@ import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
-import { svModelIndex } from "./precache.ts";
+import { svClearBoundsPending, svModelIndex } from "./precache.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
 import { svResetPlayerModel } from "./entity_send.ts";
 import { svResetPusherMarks } from "./pusher_stop.ts";
@@ -134,6 +134,7 @@ export function svSpawnServer(server: string): void {
   // Reset cached player model index so it's re-looked-up for the new map
   svResetPlayerModel();
   svResetPusherMarks(); // not in C: the last level's pushers
+  svClearBoundsPending(); // not in C: the last level's late-model marks
   svAntilagClear(); // not in C: the last level's players
 
   // tell all connected clients that we are going to a new level

@@ -243,20 +243,36 @@ Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
   const port = await import("../../src/platform/ports/scene_port.ts");
   const t = threeScene.tables.instances;
   const oldCount = t.count;
-  const [weapon, gun] = [new THREE.Mesh(), new THREE.Mesh()];
+  const [weapon, gun, gun2] = [
+    new THREE.Mesh(),
+    new THREE.Mesh(),
+    new THREE.Mesh(),
+  ];
   try {
     t.flags.set([0, port.INSTANCE_VIEWMODEL, port.INSTANCE_VIEWMODEL]);
     t.flags[2] |= port.INSTANCE_GUN;
-    t.key.set([9011, 9012, 9013]);
+    t.key.set([9011, 9012, 9013, 9014]);
+    t.flags[3] = port.INSTANCE_VIEWMODEL | port.INSTANCE_GUN; // its second mesh
+    drawCache(9014).aliasMesh = gun2;
     drawCache(9012).aliasMesh = weapon;
     drawCache(9013).aliasMesh = gun;
     t.count = 3;
-    assertEqual(gl_rmain.rGunMesh(t) === gun, true, "not a CSQC weapon");
+    const out = [];
+    assertEqual(
+      gl_rmain.rGunMeshes(t, out)[0] === gun,
+      true,
+      "not a CSQC weapon",
+    );
+    assertEqual(out.length, 1, "one mesh");
+    t.count = 4;
+    gl_rmain.rGunMeshes(t, out);
+    assertEqual(out.length === 2 && out[1] === gun2, true, "every mesh of it");
     t.count = 2;
-    assertEqual(gl_rmain.rGunMesh(t), null, "a view without it");
+    assertEqual(gl_rmain.rGunMeshes(t, out).length, 0, "a view without it");
   } finally {
     drawCache(9012).aliasMesh = drawCache(9013).aliasMesh = null;
-    t.flags.fill(0, 0, 3);
+    drawCache(9014).aliasMesh = null;
+    t.flags.fill(0, 0, 4);
     t.count = oldCount;
   }
 });
@@ -456,6 +472,25 @@ Deno.test("oriented sprites get their own material with a decal polygon offset",
     false,
     "no offset on normal sprites",
   );
+});
+
+Deno.test("an EF_ADDITIVE sprite gets its own additive material", () => {
+  const texture = {};
+  const normal = gl_rmain.rSpriteMaterial(texture, false);
+  const additive = gl_rmain.rSpriteMaterial(texture, false, true);
+  const additiveDecal = gl_rmain.rSpriteMaterial(texture, true, true);
+  assertEqual(additive === normal, false, "separate from the normal one");
+  assertEqual(additive.blending, THREE.CustomBlending, "additive blending");
+  assertEqual(additive.blendDst, THREE.OneFactor, "adds to the framebuffer");
+  assertEqual(additive.depthWrite, false, "no depth write");
+  assertEqual(normal.blending === THREE.CustomBlending, false, "normal stays");
+  assertEqual(
+    gl_rmain.rSpriteMaterial(texture, false, true),
+    additive,
+    "cached",
+  );
+  assertEqual(additiveDecal.polygonOffset, true, "a decal keeps its offset");
+  assertEqual(additiveDecal === additive, false, "decal apart");
 });
 
 // rInit's console prints are whole lines, so neither runs into the next one.
@@ -875,7 +910,7 @@ Deno.test("the view before is presented with its own blend, and the later view k
     TR_BindClient();
     view.gamma = view.contrast = 1;
     view.inLiquid = false;
-    gl_polyblend.value = 0;
+    gl_polyblend.value = 1;
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
@@ -1000,5 +1035,62 @@ Deno.test("the world scene's static objects follow XR's scale, and back", async 
   } finally {
     rState.scene = oldScene;
     t.count = oldCount;
+  }
+});
+
+Deno.test("R_SortEntities draws see-through entities back to front, and leaves the rest", async () => {
+  const port = await import("../../src/platform/ports/scene_port.ts");
+  const t = threeScene.tables.instances;
+  const view = threeScene.tables.view;
+  const oldScene = rState.scene;
+  const oldCount = t.count;
+  const oldEye = [view.origin[0], view.origin[1], view.origin[2]];
+  const oldSort = gl_rmain.r_alphasort.value;
+  const scene = rState.scene = new THREE.Scene();
+  const meshes = [100, 300, 200, 400].map((x, i) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+    mesh.position.set(x, 0, 0);
+    mesh.updateMatrixWorld();
+    scene.add(mesh);
+    drawCache(9100 + i).aliasMesh = mesh;
+    return mesh;
+  });
+  const other = new THREE.Object3D();
+  scene.add(other);
+  try {
+    view.origin.set([0, 0, 0]);
+    t.count = 4;
+    t.kind.fill(port.INSTANCE_ALIAS, 0, 4);
+    t.flags.fill(0, 0, 4);
+    t.key.set([9100, 9101, 9102, 9103]);
+    // the last is opaque: not sorted
+    t.alpha.set([128, 128, 128, 255]);
+    gl_rmain.rSortEntities();
+    const order = scene.children.map((c) => meshes.indexOf(c));
+    assertEqual(
+      order.slice(-3).join(),
+      "1,2,0",
+      "farthest first, last drawn nearest",
+    );
+    assertEqual(
+      scene.children[0] === meshes[3] && scene.children[1] === other,
+      true,
+      "what isn't see-through stays put",
+    );
+    gl_rmain.r_alphasort.value = 0;
+    scene.add(meshes[1]);
+    gl_rmain.rSortEntities();
+    assertEqual(
+      scene.children[scene.children.length - 1] === meshes[1],
+      true,
+      "r_alphasort 0 sorts nothing",
+    );
+  } finally {
+    gl_rmain.r_alphasort.value = oldSort;
+    view.origin.set(oldEye);
+    t.count = oldCount;
+    t.alpha.fill(0, 0, 4);
+    for (let i = 0; i < 4; i++) drawCache(9100 + i).aliasMesh = null;
+    rState.scene = oldScene;
   }
 });

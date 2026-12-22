@@ -233,6 +233,9 @@ const UNLISTED_PROBES: readonly string[] = ["progs.dat", "csprogs.dat"];
 // opened pak defers (isPakEntryDeferred): demos (demo.ts clPlayDemoF).
 const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 
+// How many folder entries one `allFiles` call reads from the disk
+const DISK_LIST_BUDGET = 65536;
+
 // How many listed loose files are fetched at once when a directory mounts
 const LOOSE_FETCHES = 8;
 
@@ -960,7 +963,13 @@ export class PakFileSystem {
    * Calls `visit` with every file the search path holds, in search order and
    * without hiding a name a first one has: each game directory's loose files
    * that are known by name, then each pak's, then the files in memory (whose
-   * game directory is `""`). A loose file on the Deno disk isn't listed.
+   * game directory is `""`). A loose file on the Deno disk is listed only
+   * with `disk`, which names the folder to look in (relative to each game
+   * directory, `""` or ending in `/`, free of `.`, `..` and drive or
+   * absolute forms) and takes the names to list, the pattern's; below it
+   * goes only with `disk.deep`. It reads at most `DISK_LIST_BUDGET` folder
+   * entries a call, leaves out symbolic links, and keeps what `files` has
+   * to the one name.
    * @see Quakespasm-Spiked Quake/common.c COM_ListAllFiles
    */
   allFiles(
@@ -970,12 +979,44 @@ export class PakFileSystem {
       gamedir: string,
       pack: string | null,
     ) => void,
+    disk?: { folder: string; deep: boolean; accept: (name: string) => boolean },
   ): void {
+    const budget = { left: DISK_LIST_BUDGET };
+    const safeFolder = disk !== undefined && disk.folder.split("/").every(
+      (part, i, parts) =>
+        i === parts.length - 1 ?
+          part === "" :
+          part !== "" && part !== "." && part !== ".." &&
+          !/[\\:]/.test(part),
+    ) && (disk.folder === "" || disk.folder.endsWith("/"));
     for (const row of this.#searchpaths) {
       const dirName = this.#gameDirNameOf(row.pathId);
       if (row.kind === "gamedir") {
         for (const [name, entry] of row.gamedir.files) {
           visit(name, entry.size, dirName, null);
+        }
+        if (disk !== undefined && safeFolder && row.gamedir.disk) {
+          const gamedir = row.gamedir;
+          const inner = this.#innerLooseDirs(gamedir);
+          const have = new Set(gamedir.files.keys());
+          for (
+            const [name, size] of this.#bytes.walk(
+              gamedir.dir + disk.folder,
+              (rel) => {
+                const full = disk.folder + rel;
+                return this.#isOwnLooseName(inner, full.toLowerCase()) &&
+                  disk.accept(full);
+              },
+              budget,
+              disk.deep,
+            )
+          ) {
+            const full = disk.folder + name;
+            const key = full.toLowerCase();
+            if (have.has(key)) continue;
+            have.add(key);
+            visit(full, size, dirName, null);
+          }
         }
         continue;
       }
@@ -1838,6 +1879,13 @@ export class PakFileSystem {
     }
   }
 
+  /** Whether a loose `name` (lower case) belongs to the directory with `inner`. */
+  #isOwnLooseName(inner: Set<string>, name: string): boolean {
+    return !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE &&
+      // mounted, or read, by addPakSequence
+      name !== PAK_LIST_FILE && !name.endsWith(".pak");
+  }
+
   /**
    * The first path segments under `gamedir`'s URL that belong to another game
    * directory or base inside it (static/ is id1's, static/<game>/ another
@@ -1875,10 +1923,7 @@ export class PakFileSystem {
     const dir = gamedir.dir;
     const prefix = dir.toLowerCase();
     const inner = this.#innerLooseDirs(gamedir);
-    const mine = (name: string) =>
-      !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE &&
-      // mounted, or read, by addPakSequence
-      name !== PAK_LIST_FILE && !name.endsWith(".pak");
+    const mine = (name: string) => this.#isOwnLooseName(inner, name);
 
     for (const [url, blob] of this.#userFiles) {
       if (!url.startsWith(prefix)) continue;

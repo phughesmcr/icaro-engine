@@ -39,7 +39,7 @@ Deno.test("the warm-up compiles the loaded map's, in the view record's fog", asy
     let ended = 0;
     backendScene.whenWarm(() => ended++);
     assertEquals([compiled[0] === scene, ended], [true, 0], "still compiling");
-    assertEquals((scene.fog as THREE.FogExp2).density, 0.5);
+    assertEquals((scene.fog as THREE.FogExp2).density, 0.425);
     await new Promise<void>((resolve) => backendScene.whenWarm(resolve));
     assertEquals(compiled.length, 3, "the scene, stand-ins and gamma pass");
   } finally {

@@ -70,7 +70,8 @@ import {
   OFS_PARM7,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
-import { edFindFunction, edFindGlobal } from "../../vm/edict.ts";
+import { edFindFunction, edFindGlobal, edFree } from "../../vm/edict.ts";
+import { edPrint } from "../../vm/value_print.ts";
 import {
   prAllocClientEdicts,
   prEnableAutocvars,
@@ -108,7 +109,7 @@ import {
   prSetTempString,
   STRINGTEMP_LENGTH,
 } from "../../vm/progs_strings.ts";
-import { prEdictNum } from "../../vm/edict_mem.ts";
+import { prBuiltinEdict, prEdictNum } from "../../vm/edict_mem.ts";
 import {
   GAME_COOP,
   GAME_DEATHMATCH,
@@ -837,7 +838,7 @@ function pfClServerkeyfloat(): void {
 }
 
 /**
- * error #10. The client has no self to dump (only the world edict exists).
+ * error #10: dumps self, then the program is aborted.
  * @see WinQuake/pr_cmds.c PF_error
  */
 function pfClError(): void {
@@ -846,13 +847,14 @@ function pfClError(): void {
     prGetString(qcvm.prXfunction!.sName),
     pf.pfVarString(0),
   );
+  edPrint(prBuiltinEdict(prGlobalStruct().self));
   prHostError("Program error");
 }
 
 /**
- * objerror #11. Deviation: the program carries on after the message; the
- * entity it names is not freed (client programs have their own entities,
- * entities.ts).
+ * objerror #11: dumps self and frees it, and the program carries on.
+ * Deviation: the world is kept, as remove's (self is the world in much of the
+ * program's code).
  * @see WinQuake/pr_cmds.c PF_objerror
  */
 function pfClObjerror(): void {
@@ -861,6 +863,9 @@ function pfClObjerror(): void {
     prGetString(qcvm.prXfunction!.sName),
     pf.pfVarString(0),
   );
+  const ed = prBuiltinEdict(prGlobalStruct().self);
+  edPrint(ed);
+  if (ed.index !== 0) edFree(ed);
 }
 
 // the view -- Quakespasm-Spiked pr_ext.c
@@ -1585,10 +1590,10 @@ function csqcDeltaStartHook(): void {
 
 /**
  * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
- * the engine's entity, so the engine does not
+ * the engine's entity (DELTA_TAKEN), so the engine does not
  */
-function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
-  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): number {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return 0;
   prSwitchQCVM(clQcvm);
   try {
     return csqcDeltaUpdate(ent, entnum);

@@ -142,6 +142,7 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
   qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
+  qcExtension("DP_SV_PRECACHEANYTIME", []),
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   // drawn by the scripted particles, once r_particledesc names a config
@@ -260,7 +261,9 @@ function prExtensionGateOpen(gate: QcExtensionGate): boolean {
  * trusts it would get rotating doors that collide unrotated.
  *
  * Asking for DP_EF_RED or DP_EF_BLUE says the progs means those lights by
- * bits 128 and 64, so the server stops translating the rerelease's bits.
+ * bits 128 and 64, so the server stops translating those. A rerelease progs
+ * still has its 16 and 32 sent as blue and red (svWireEffects; Quakespasm-Spiked
+ * sends them raw).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_Can_EF_Red_Blue
@@ -270,6 +273,9 @@ export function pfCheckextension(): void {
   const name = prGlobalString(OFS_PARM0);
   if (name === "DP_SV_ROTATINGBMODEL") {
     qcvm.rotatingBmodel = true;
+  }
+  if (name === "DP_SV_PRECACHEANYTIME") {
+    qcvm.precacheAnyTime = true;
   }
   if (name === "DP_EF_RED" || name === "DP_EF_BLUE") {
     qcvm.brokenEffects = false;

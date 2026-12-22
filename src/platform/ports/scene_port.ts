@@ -78,6 +78,8 @@ export const INSTANCE_DOUBLESIZE = 64;
  * `portal` names (frontend/portal_views.ts) where its texels are opaque.
  */
 export const INSTANCE_PORTAL = 128;
+/** Drawn with additive blending (Entity.additive, EF_ADDITIVE). */
+export const INSTANCE_ADDITIVE = 256;
 
 /**
  * The entities a view draws, as parallel columns of MAX_VISEDICTS + 2 rows
@@ -89,7 +91,7 @@ export const INSTANCE_PORTAL = 128;
 export interface InstanceTable {
   count: number;
   readonly kind: Uint8Array; // INSTANCE_ALIAS ... INSTANCE_BRUSH
-  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_DOUBLESIZE
+  readonly flags: Uint16Array; // INSTANCE_VIEWMODEL ... INSTANCE_ADDITIVE
   /** Stable cache id, from 1, dense and not reused within a map. */
   readonly key: Int32Array;
   readonly label: Int32Array; // cl.entities index, 0 none

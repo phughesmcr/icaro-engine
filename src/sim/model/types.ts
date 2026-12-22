@@ -46,6 +46,20 @@ export const EF_DIMLIGHT: number = 8;
 export const EF_BLUE: number = 64;
 export const EF_RED: number = 128;
 
+/**
+ * Entity effect flags Quakespasm-Spiked and DarkPlaces have: additive
+ * blending (bit 32, which the 2021 rerelease uses for its pent light, so
+ * Icaro's server sends it only to a program that defines EF_ADDITIVE as 32,
+ * prFindSupportedEffects), no shadow, drawn at full brightness, a green light,
+ * and no flags from the model (spin, trails).
+ * @see Quakespasm-Spiked Quake/protocol.h EF_ADDITIVE, EF_FULLBRIGHT, EF_NOSHADOW, EF_GREEN, EF_NOMODELFLAGS
+ */
+export const EF_ADDITIVE: number = 32;
+export const EF_FULLBRIGHT: number = 1 << 9;
+export const EF_NOSHADOW: number = 1 << 12;
+export const EF_GREEN: number = 1 << 18;
+export const EF_NOMODELFLAGS: number = 1 << 23;
+
 // Model types
 
 /** Brush (`.bsp` or inline `*n`) model type discriminant. */
@@ -177,7 +191,7 @@ export class Model {
   type: ModType = mod_brush;
   /** Number of animation frames. */
   numframes = 0;
-  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
+  /** Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`). */
   synctype = 0;
 
   /** Combined model header and extra flags (`EF_*`, `MOD_NOLERP`, `MF_HOLEY`). */
@@ -186,10 +200,6 @@ export class Model {
   doublesize = false;
   /** True if the active game module lists this model in `fullLightModels`. */
   fulllight = false;
-  /** Snapshot of `r_nolerp_list` from which `MOD_NOLERP` was last computed. */
-  extraFlagsList: string | null = null;
-  /** Snapshot of `r_noshadow_list` from which `MOD_NOSHADOW` was last computed. */
-  extraNoShadowList: string | null = null;
 
   // alias model: the .md5mesh replacement (modLoadMD5Replacement)
   /** Lifecycle state of the `.md5mesh` replacement lookup (`MD5_*`). */

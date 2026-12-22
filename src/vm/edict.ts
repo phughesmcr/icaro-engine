@@ -69,10 +69,8 @@ export const nomonsters = new Cvar("nomonsters", "0");
 // Ironwail host.c: read by SV_SpawnServer and, as Quakespasm-Spiked's
 // CL_LoadCSProgs, by a csprogs.dat load, so a change applies from the next map
 // or client program. Deviation: registered in prInit, which the page runs
-// without a server too, not hostInitLocal, and without Ironwail's Max_Edicts_f
-// callback ("Changes to max_edicts will not take effect until the next time a
-// map is loaded."), which cvarSetCallback (cvar_registry.ts, QuakeSpasm's
-// Cvar_SetCallback) could now add. QSS's default is 15000.
+// without a server too, not hostInitLocal; hostInitLocal sets Ironwail's
+// Max_Edicts_f callback (src/host/startup.ts). QSS's default is 15000.
 export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
 /**

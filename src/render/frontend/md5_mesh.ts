@@ -9,9 +9,8 @@
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
 // alias.ts modLoadMD5Replacement decides when and calls in here.
 //
-// Deliberate deviations from Ironwail, all in how the model is drawn except
-// the one mesh per file, which draws the .mdl instead of a model with more
-// surfaces:
+// Deliberate deviations from Ironwail, all in how the model is drawn rather
+// than what is drawn:
 // - Ironwail blends the two poses' bone matrices in the vertex shader from a
 //   buffer of every pose; here the poses are a float texture (skeleton_draw.ts),
 //   which the shader (materials.ts AliasMaterial, skinned) blends the
@@ -20,13 +19,17 @@
 //   culling sphere still skin on the CPU, once per pose (md5SkinPose).
 // - Ironwail keeps the four strongest weights of each vertex as bytes (n/255);
 //   the four are picked and renormalised the same way here, as floats.
-// - One mesh per file: an .md5mesh with more (Ironwail draws each as its own
-//   surface) is not used, and the .mdl is drawn. Every rerelease file has one.
-// - Skins are looked up as progs/<shader>_<skin>_<frame> like Ironwail, but
-//   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
+// - Meshes after the first are each a table row of their own (instances.ts),
+//   with the first's pose and transform, where Ironwail draws them as
+//   surfaces of one. They cast no shadow of their own, and the mirror's
+//   body shows only the first mesh's row (the gun's mirror image hides every
+//   row of the gun).
+// - An image skin (not an .lmp) loads as an .mdl's external skin does, so
+//   it appears when it has been fetched and decoded.
 
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { comFindFile } from "../../fs/game_files.ts";
+import { imageFindExternal } from "../../fs/image.ts";
 import { vid } from "../../platform/vid_state.ts";
 import {
   AliasHdr,
@@ -722,10 +725,6 @@ export function md5ParseModel(
   if (nummeshes <= 0) {
     md5Error(fname + " has no meshes");
   }
-  // not in Ironwail: see the header
-  if (nummeshes > 1) {
-    md5Error(fname + " has " + nummeshes + " meshes; only one is supported");
-  }
 
   if (p.token !== "joints") {
     md5Error("Mod_LoadMD5MeshModel(" + fname + '): Expected "joints"');
@@ -787,6 +786,66 @@ export function md5ParseModel(
   md5animLoad(anim, names, parents, inverse);
   md5Parse(p);
 
+  const meshes: MD5SurfaceMesh[] = [];
+  for (let m = 0; m < nummeshes; m++) {
+    meshes.push(md5ParseMesh(p, fname, numjoints, bindposes));
+  }
+  const first = meshes[0];
+
+  const model: MD5Model = {
+    numjoints: numjoints,
+    names: names,
+    parents: parents,
+    bindposes: bindposes,
+    numposes: anim.numposes,
+    posedata: anim.posedata!, // md5animLoad above set it
+    ...md5Streams(first),
+  };
+  if (nummeshes > 1) {
+    // the skeleton and poses are shared; each mesh has its own streams
+    model.extra = meshes.slice(1).map((m) => ({
+      numjoints: numjoints,
+      names: names,
+      parents: parents,
+      bindposes: bindposes,
+      numposes: anim.numposes,
+      posedata: anim.posedata!,
+      ...md5Streams(m),
+    }));
+  }
+  return model;
+}
+
+/** One mesh of an .md5mesh, baked */
+interface MD5SurfaceMesh {
+  shader: string;
+  mesh: MD5Mesh;
+  numtris: number;
+}
+
+// The per-mesh fields of a SkelModel
+function md5Streams(m: MD5SurfaceMesh) {
+  return {
+    shader: m.shader,
+    numverts: m.mesh.numverts,
+    numtris: m.numtris,
+    st: m.mesh.st,
+    xyz: m.mesh.xyz,
+    normals: m.mesh.normals,
+    idx: m.mesh.idx,
+    weight: m.mesh.weight,
+    indexes: m.mesh.indexes,
+    maxinfluences: m.mesh.maxinfluences,
+  };
+}
+
+// One `mesh { ... }` block, with its vertices' weights baked
+function md5ParseMesh(
+  p: MD5Parser,
+  fname: string,
+  numjoints: number,
+  bindposes: Float32Array,
+): MD5SurfaceMesh {
   md5Expect(p, "mesh");
   md5Expect(p, "{");
 
@@ -886,24 +945,7 @@ export function md5ParseModel(
 
   md5Expect(p, "}");
 
-  return {
-    numjoints: numjoints,
-    names: names,
-    parents: parents,
-    bindposes: bindposes,
-    numposes: anim.numposes,
-    posedata: anim.posedata!, // md5animLoad above set it
-    shader: shader,
-    numverts: numverts,
-    numtris: numtris,
-    st: mesh.st,
-    xyz: mesh.xyz,
-    normals: mesh.normals,
-    idx: mesh.idx,
-    weight: mesh.weight,
-    indexes: mesh.indexes,
-    maxinfluences: mesh.maxinfluences,
-  };
+  return { shader: shader, mesh: mesh, numtris: numtris };
 }
 
 // comStripExtension for the names above (path.ts has one; this keeps
@@ -966,7 +1008,12 @@ function skelCullSphere(md5: MD5Model, center: Float64Array): number {
  * Returns the handle, which it also sets on the header.
  */
 export function skelMakeMesh(resources: SceneResources, hdr: AliasHdr): number {
-  const skel = hdr.md5!; // the caller set it
+  hdr.mesh = skelMakeSurface(resources, hdr.md5!); // the caller set it
+  return hdr.mesh;
+}
+
+// One skeletal mesh's GPU handle (skelMakeMesh, and each extra mesh)
+function skelMakeSurface(resources: SceneResources, skel: SkelModel): number {
   const indexes = skel.indexes;
   const turned = new Uint32Array(indexes.length);
   for (let t = 0; t < indexes.length; t += 3) {
@@ -976,7 +1023,7 @@ export function skelMakeMesh(resources: SceneResources, hdr: AliasHdr): number {
   }
   const cullCenter = new Float64Array(3);
   const cullRadius = skelCullSphere(skel, cullCenter);
-  hdr.mesh = resources.createAliasMesh({
+  return resources.createAliasMesh({
     kind: "skeletal",
     numVerts: skel.numverts,
     numPoses: skel.numposes,
@@ -991,45 +1038,75 @@ export function skelMakeMesh(resources: SceneResources, hdr: AliasHdr): number {
     cullCenter,
     cullRadius,
   });
-  return hdr.mesh;
 }
 
 /**
  * progs/<shader>_<skin>_<frame>: up to MAX_SKINS skins of up to four frames
  * each, until a skin has no frame 0. "MD5 violation: the skin is a single
  * material. adding prefixes/postfixes here is the wrong thing to do. but we
- * do so anyway, because rerelease compat." The textures are made as
- * modLoadAllSkins makes an .mdl's, so fullbrights, MF_HOLEY and the player
- * colormap (texels) work the same.
+ * do so anyway, because rerelease compat." A frame is an .lmp (what the
+ * rerelease ships), made as modLoadAllSkins makes an .mdl's textures, so
+ * fullbrights, MF_HOLEY and (for the first mesh's) the player colormap
+ * (texels) work the same; or else an image of any format Icaro decodes, with
+ * its _glow or _luma, which loads as an .mdl's external skin does: a grey
+ * texel until it arrives (model_upload.ts glLoadExternalSkin). An image has
+ * no 8-bit pixels, so player colours don't apply to it. `hdr` is the header
+ * the first mesh's skins belong to (texels and skin size); null for another
+ * mesh's.
  * @see Ironwail Quake/gl_model.c Mod_LoadMD5Skins
  */
 function modLoadMD5Skins(
   mod: Model,
-  hdr: AliasHdr,
+  hdr: AliasHdr | null,
   shader: string,
-): void {
+  glTextureNum: number[][],
+): number {
   // no palette (the Deno server never runs vidInit): no masks to make
   const splitFullbright = vid.fullbright > 0;
   const holey = (mod.flags & MF_HOLEY) !== 0;
 
-  for (hdr.numskins = 0; hdr.numskins < MAX_SKINS; hdr.numskins++) {
-    const s = hdr.numskins;
-    const slots = hdr.glTextureNum[s];
+  let numskins: number;
+  for (numskins = 0; numskins < MAX_SKINS; numskins++) {
+    const s = numskins;
+    const slots = glTextureNum[s];
     let f: number;
     for (f = 0; f < 4; f++) {
       const texname = "progs/" + shader + "_" + String(s).padStart(2, "0") +
         "_" + String(f).padStart(2, "0");
-      const pic = md5LoadLMP(texname + ".lmp");
+      // Deviation from Ironwail's Image_LoadImage order: it tries .png, .tga,
+      // .jpg and .pcx, and .lmp last, so a mod's image replaces the
+      // rerelease's .lmp. Here the image is looked for first, to the same end.
+      const external = imageFindExternal(texname) !== null;
+      const pic = external ? null : md5LoadLMP(texname + ".lmp");
       if (pic === null) {
-        break;
+        if (!external) {
+          break;
+        }
+        // an image: a grey texel until modLoadExternalSkinHook's arrives
+        const grey = glLoadTexture(
+          texname,
+          1,
+          1,
+          new Uint8Array([8]),
+          true,
+          holey,
+          false,
+          true,
+        );
+        slots[f] = grey;
+        modLoadExternalSkinHook(grey, texname);
+        continue;
       }
 
-      if (f === 0) {
-        // Save 8 bit texels for player model remapping
-        hdr.texels[s] = pic.data;
-        if (s === 0) {
+      if (f === 0 && hdr !== null) {
+        // Save 8 bit texels for player model remapping; the header has one
+        // skin size, the first saved skin's, so another size keeps none
+        if (hdr.skinwidth === 0) {
           hdr.skinwidth = pic.width;
           hdr.skinheight = pic.height;
+        }
+        if (pic.width === hdr.skinwidth && pic.height === hdr.skinheight) {
+          hdr.texels[s] = pic.data;
         }
       }
 
@@ -1066,10 +1143,7 @@ function modLoadMD5Skins(
     }
   }
 
-  if (hdr.numskins === 0) {
-    hdr.skinwidth = 1;
-    hdr.skinheight = 1;
-  }
+  return numskins;
 }
 
 // Image_LoadLMP: a qpic (int width, int height, then 8-bit pixels), or null
@@ -1146,7 +1220,20 @@ export function modLoadMD5MeshModel(
   }
 
   skelMakeMesh(resources, hdr);
-  modLoadMD5Skins(mod, hdr, md5.shader);
+  hdr.numskins = modLoadMD5Skins(mod, hdr, md5.shader, hdr.glTextureNum);
+  if (hdr.skinwidth === 0) {
+    // no .lmp for the player colormap or the skin size to come from
+    hdr.skinwidth = 1;
+    hdr.skinheight = 1;
+  }
+  if (md5.extra !== undefined) {
+    hdr.surfaces = md5.extra.map((skel) => {
+      const glTextureNum: number[][] = [];
+      for (let s = 0; s < MAX_SKINS; s++) glTextureNum[s] = [-1, -1, -1, -1];
+      modLoadMD5Skins(mod, null, skel.shader, glTextureNum);
+      return { mesh: skelMakeSurface(resources, skel), glTextureNum };
+    });
+  }
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
     // Ironwail's Con_DWarning (MD5_BakeInfluences); the port has no
     // Con_DWarning, so conDPrintf with its prefix

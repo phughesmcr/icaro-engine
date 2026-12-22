@@ -140,6 +140,8 @@ const cvarRegisterVariable = (v: CvarDesc): void =>
 const cbufAddText = (t: string): void => inWebPort.cbufAddText(t);
 const cmdAddCommand = (n: string, fn: () => void): void =>
   inWebPort.cmdAddCommand(n, fn);
+const cmdArgc = (): number => inWebPort.cmdArgc();
+const cmdArgv = (i: number): string => inWebPort.cmdArgv(i);
 const conPrintf = (...args: Parameters<typeof inWebPort.conPrintf>): void =>
   inWebPort.conPrintf(...args);
 const clClampPitch = () => inWebPort.clClampPitch();
@@ -540,8 +542,15 @@ function requestFullscreen(): void {
 // Web-only: vid_fullscreen and vid_windowed. Ironwail and QuakeSpasm take
 // vid_fullscreen as a cvar that switches the SDL window; a browser allows
 // fullscreen only from a user gesture, so these are commands and a call from
-// a config file or the console may be refused without a message.
+// a config file or the console may be refused without a message. Deviation:
+// vid_fullscreen is a command, so "vid_fullscreen 0" from an imported QS or IW
+// config leaves fullscreen, as it does there, and any other value (or none)
+// asks for it.
 function vidFullscreenF(): void {
+  if (cmdArgc() > 1 && cmdArgv(1) === "0") {
+    vidWindowedF();
+    return;
+  }
   requestFullscreen();
 }
 

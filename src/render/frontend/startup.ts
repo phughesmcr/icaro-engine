@@ -3,7 +3,9 @@
 // read and fx/'s, and the timerefresh command's loop.
 
 import { conPrintf } from "../../console/print.ts";
-import { cvarRegisterVariable } from "../../console/cvar.ts";
+import { cvarRegisterVariable, cvarSetCallback } from "../../console/cvar.ts";
+import type { Cvar } from "../../console/cvar_registry.ts";
+import { modSetAllExtraFlags } from "../../sim/model/alias.ts";
 import { r_decal_noperpendicular } from "../../fx/decal.ts";
 import { partCapInit } from "../../fx/particle_cap.ts";
 import { portalViewsInit } from "./portal_views.ts";
@@ -180,6 +182,9 @@ export function frontInit(): void {
   // with no renderer (headless) still runs it
   cvarRegisterVariable(r_nolerp_list);
   cvarRegisterVariable(r_noshadow_list);
+  // QS's callbacks: a changed list reflags every known model
+  cvarSetCallback(r_nolerp_list as Cvar, modSetAllExtraFlags);
+  cvarSetCallback(r_noshadow_list as Cvar, modSetAllExtraFlags);
   cvarRegisterVariable(vid_quality);
   cvarRegisterVariable(r_particlecap);
   cvarRegisterVariable(gl_dlightcap);

@@ -28,6 +28,7 @@ import {
 } from "../../net/protocol/protocol_defs.ts";
 import {
   MAX_LIGHTSTYLES,
+  MAX_SV_LIGHTSTYLES,
   STAT_MONSTERS,
   STAT_SECRETS,
   STAT_TOTALMONSTERS,
@@ -89,6 +90,7 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
   hostClient.sendsignon = PRESPAWN_SIGNONBUFS;
   hostClient.signonidx = 0;
   hostClient.particleidx = 1;
+  hostClient.lateidx = 0;
 }
 
 /**
@@ -204,7 +206,10 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   }
 
   // send all current light styles
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+  // The first 64 always, as id; a style past them only when the game set it
+  // (Quakespasm-Spiked host_cmd.c Host_Spawn_f)
+  for (let i = 0; i < MAX_SV_LIGHTSTYLES; i++) {
+    if (i >= MAX_LIGHTSTYLES && !sv.lightstyles[i]) continue;
     msgWriteByte(hostClient.message, svc_lightstyle);
     msgWriteByte(hostClient.message, i);
     msgWriteString(hostClient.message, sv.lightstyles[i] || "");

@@ -15,8 +15,9 @@
  *   that is the player's own files may set `name`, `topcolor`, `bottomcolor`
  *   and `rate` (through those commands, with what they ask of the server); a
  *   downloaded program may set none, and no program a key starting with `*`.
- * - `CSQC_ServerInfoChanged` (FTEQW's) runs when the signon is done, not
- *   for a later `//svi` line: Quakespasm-Spiked has no such entry point.
+ * - `CSQC_ServerInfoChanged` (FTEQW's) runs when the signon is done and for
+ *   each later `//svi` and `//fullserverinfo` line: Quakespasm-Spiked has
+ *   no such entry point.
  * - `CSQC_Parse_SetAngles` is for the server's own program (as the other
  *   entry points that steer the game). Icaro's revision 9 turns the moves for
  *   a teleport itself (`clTeleportNote`), so on that connection
@@ -213,7 +214,7 @@ function csqcPlayerInfoChanged(slot: number): void {
 
 /**
  * CSQC_ServerInfoChanged(): what serverkey answers changed. Called when the
- * signon is done (clCSQCSignonBegun).
+ * signon is done (clCSQCSignonBegun) and when the server's rules change.
  * @see FTEQW engine/client/pr_csqc.c CSQC_ServerInfoChanged
  */
 function csqcServerInfoChanged(): void {

@@ -64,7 +64,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Only the contents tint during intermission | QS, IW | done | a powerup or damage tint no longer stays over the intermission |
 | HUD numbers capped at 999 | QS, IW | done | 1250 health shows 999; id showed the rightmost digits (250). Negatives are not capped, as there. The end-of-level numbers still show the rightmost digits, as in QuakeSpasm and Ironwail (`Sbar_IntermissionNumber`) |
 | Speed meter (`scr_showspeed`) | IW | missing | |
-| Choosing a skill with a map | IW | missing | a map starts at the current skill |
+| Choosing a skill with a map | IW | done | the Levels menu asks for it; `menu_maps` with a map only selects the map |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
 | Chat lines up to 255 characters | QS, IW | done | id's limit is 31; the server keeps 254 characters of the line with the name in front, so a long line loses its end |
 | More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | done | rows whose command the game lacks are left out (no maps menu in the base). Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
@@ -73,7 +73,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | `bf` with a colour | QSS | missing | always id's gold flash |
 | Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
 | Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
-| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | missing | all but the first need more than the one byte that effects are sent in |
+| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | partial | effects are a long on the wire (revision 22). Fullbright lights alias models only, not brush models; `EF_ADDITIVE` (32) is the rerelease's pent light, so the server sends it only to a progs that defines `EF_ADDITIVE` as 32 (Arcane Dimensions does, for its explosion sprites), and the client draws it only from an Icaro server, on alias, sprite and brush models (Quakespasm-Spiked's sprites ignore it, its brush models don't; Icaro's sprites add light, fogged as an additive alias model is; a brush's liquid surfaces are skipped). `makestatic` sends the entity's effects in `svc_icaro_static`, so statics get them too; a demo recording drops them (protocol 999's static has no effects). A rerelease progs that also asks for `DP_EF_RED` or `DP_EF_BLUE` keeps 64 and 128 raw, and its 16 and 32 still go out as blue and red |
 | Menu QuakeC (`menu.dat`) | QSS, FTE | not planned | it doesn't serve link-shared multiplayer web games (owner, 21 December 2026) |
 | `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
@@ -133,5 +133,5 @@ Prediction:
 - It follows the local player, not the view entity, so a camera that a mod sets
   with `svc_setview` shows its own position, as in WinQuake.
 - It cuts a long move into the same steps as the server (`moveSteps`), halving
-  above 100 ms and keeping fractions. QuakeWorld halves above 50 ms into whole
-  milliseconds, on both sides; here that would differ from the server's steps.
+  above 50 ms, as QuakeWorld does, but keeping fractions where QuakeWorld
+  halves whole milliseconds.

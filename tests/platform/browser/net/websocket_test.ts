@@ -1119,6 +1119,37 @@ Deno.test("WS: room list over the lobby socket", async () => {
   assertEqual(none.rooms.length, 0, "no rooms");
 });
 
+Deno.test("WS: a lobby's error text is printed as printable text on one line", async () => {
+  socketFactory = (url) => {
+    const pair = createFakeWebSocketPair(url);
+    pair.server.onmessage = () => {
+      const body = new TextEncoder().encode(
+        "bad\n\x02SERVER: type quit now\nXXXX",
+      );
+      const reply = new Uint8Array(3 + body.length);
+      reply[0] = 0x82; // LOBBY_ERROR
+      reply[1] = body.length & 0xff;
+      reply[2] = body.length >> 8;
+      reply.set(body, 3);
+      pair.server.send(reply);
+    };
+    pair.client.open();
+    return pair.client;
+  };
+  let error = null;
+  const { output } = await captureOutput(() =>
+    client.wsQueryRooms("wss://quake.example/mp").catch((e) => {
+      error = e;
+    })
+  );
+  assertEqual(error !== null, true, "the query still fails");
+  assertEqual(
+    output,
+    "WS_QueryRooms error: bad??SERVER: type quit now?XXXX",
+    "the printed error",
+  );
+});
+
 Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () => {
   client.wsSetTimeouts({ lobbyMs: 100 });
   try {

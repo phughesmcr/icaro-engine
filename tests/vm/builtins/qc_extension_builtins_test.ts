@@ -1196,7 +1196,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_STRREPLACE DP_QC_TOKENIZEBYSEPARATOR DP_QC_TRACETOSS " +
   "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
   "DP_SV_CUSTOMIZEENTITYFORCLIENT DP_SV_DRAWONLYTOCLIENT " +
-  "DP_SV_NODRAWTOCLIENT DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
+  "DP_SV_NODRAWTOCLIENT DP_SV_PRECACHEANYTIME DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
   "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_BITSHIFT EXT_CSQC EXT_CSQC_1 " +
   "FRIK_FILE " +
   "FTE_MEMALLOC FTE_MULTITHREADED " +
@@ -1834,17 +1834,28 @@ Deno.test("the server's getmodelindex and stopsound", () => {
       3,
     );
     assertEqual(
-      Array.from(sv.reliableDatagram.data.subarray(0, 3)).join(),
-      "16,19,0",
-      "svc_stopsound",
+      Array.from(sv.reliableDatagram.data.subarray(0, 4)).join(),
+      "105,2,0,3",
+      "svc_icaro_stopsound: the entity a short, the channel a byte",
+    );
+    // any channel sound() can start: Icaro's own message has the room
+    call(
+      qcvm.prBuiltins.indexOf(stop),
+      { int: prEdictToProg(sv.edicts[2]) },
+      200,
+    );
+    assertEqual(
+      Array.from(sv.reliableDatagram.data.subarray(4, 8)).join(),
+      "105,2,0,200",
+      "channel 200",
     );
     const sent = sv.reliableDatagram.cursize;
     call(
       qcvm.prBuiltins.indexOf(stop),
       { int: prEdictToProg(sv.edicts[2]) },
-      9,
+      256,
     );
-    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 9");
+    assertEqual(sv.reliableDatagram.cursize, sent, "no channel 256");
   } finally {
     sv.modelPrecache = oldPrecache;
     sv.reliableDatagram = oldDatagram;
@@ -1883,7 +1894,7 @@ Deno.test("the server's te_ builtins write the temp entity they name", () => {
     };
     assertEqual(
       sent(421, [1, 0, 0]).join(),
-      "23,3,8,0,0,0,0,0,0,0,0,0,0,0",
+      "23,3,0,0,128,63,0,0,0,0,0,0,0,0",
       "te_explosion",
     );
     assertEqual(

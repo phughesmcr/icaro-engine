@@ -885,6 +885,11 @@ export function rShowScriptParticles(scene: THREE.Scene): void {
   }
 }
 
+/** Takes the scripted particles out of the scene for a view without the world */
+export function rHideScriptParticles(scene: THREE.Scene): void {
+  if (batch !== null && batch.mesh.parent === scene) scene.remove(batch.mesh);
+}
+
 /** One more for `t` to draw this frame */
 function count(t: ParticleType): void {
   lookOf(t);

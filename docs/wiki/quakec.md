@@ -185,6 +185,7 @@ empty cell means that it doesn't apply there.
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
 | `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
+| `precache_model` and `precache_sound` during play (`DP_SV_PRECACHEANYTIME`): the name is numbered, and each client told with `svcdp_precache`, also one that joins later or loads a save; a file the server has yet to fetch loads when it arrives, and a full list refuses the name during play (a precache gives 0 and a warning, and `setmodel` with a name that isn't numbered gives model 0 and a warning) instead of ending the map; while the map loads both are still errors. A demo being recorded keeps only the lists it began with: a late model or sound is invisible or silent on playback | QSS, DP | done | |
 | The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
 | `findradius_list`; its list lasts only until about 256 temporary strings later | FTE | done | missing |
@@ -207,8 +208,6 @@ their origin isn't solid.
 Also missing from the server:
 
 - `traceline`'s extra flags and forms; it takes id's four arguments.
-- Loading a model or sound that the map didn't, during play. One already loaded works,
-  and a new one ends the map.
 - `WritePicture` and the `SV_PausedTic` hook.
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
@@ -256,7 +255,7 @@ alone, so a portal entity follows this contract (`src/sim/portal_pair.ts`,
   from 2 units in front of it).
 - **Texels:** opaque ones show the far side, transparent ones (palette 255) the
   wall. Where no view is drawn the sprite is the flat fill.
-- **Angles travel as bytes** (1.4°): faces at multiples of 90° are exact.
+- **Angles travel as 16 bits** (about 0.005°): faces at multiples of 90° are exact.
 - **Never the player's `.owner`:** traces skip an entity's owner and what it owns,
   so the player couldn't use their own portals.
 - A client program that adds portal entities itself keeps the model, `skin`,
@@ -274,7 +273,7 @@ full and draws its own view.
 | Drawing the view (`CSQC_UpdateView`), up to four views a frame | partial | a skyroom outside what the server sends shows nothing; only the first view in VR |
 | Its own entities and models | partial | `colormod`, `RF_DEPTHHACK`, `RF_ADDITIVE`, `RF_USEAXIS`, `RF_NOSHADOW`; tags (`gettagindex`, `gettaginfo`, `rotatevectorsbytag`); `pushmove`, `getlight`, `frameforname`, `loadfromdata`; colliding with the server's entities |
 | Entities the server sends it (`SendEntity`, `CSQC_Ent_Update`), and messages both ways | done | `CSQC_Event`, and `F`, `I` and `U` in `sendevent` |
-| Watching the engine's entities (`deltalisten`, `getentity`) | partial | solidity, speed, glow and tags; turning off the engine's lights and trails |
+| Watching the engine's entities (`deltalisten`, `getentity`) | partial | solidity, speed, glow and tags; `RSES_NOLIGHTS` is ignored (FTEQW never reads it) |
 | Sound, lights and particles | partial | DarkPlaces' particle spawner, `adddecal`, `boxparticles`, `getsoundtime`, `getchannellevel`, `soundupdate`, `getsoundindex`, `soundnameforindex`, `particleeffectquery`, `effect`, and `te_*` such as `te_blood`, `te_explosionrgb`, `te_bloodshower` and `te_particlecube` |
 | Input and player movement | partial | `getmousepos`, `setmousepos`, `input_cursor_*`, `input_clienttime`, gyro and VR input, the `pmove_*` and `movevar_*` variables, rumble |
 | Polygons, lines and turned pictures | partial | repeating textures, `addtrisoup_simple`, DarkPlaces' guess between 2D and 3D |
@@ -325,7 +324,7 @@ scripts and debugger. `js_run_script` is refused.
   player can recover from; id's quits.
 - `remove` refuses the world and players, as FTEQW's does.
 - `traceline` takes a position that isn't a number as 0, and `lightstyle` ignores a
-  style that is out of range, as in QuakeSpasm.
+  style past 255 (Quakespasm-Spiked takes 1024; id and QuakeSpasm 64). Demos keep 64.
 - `clientstat` refuses strings, as Ironwail and Quakespasm-Spiked do, though Arcane Dimensions asks for
   them.
 - A `cmd` that a client program sends while joining waits until the player is in the

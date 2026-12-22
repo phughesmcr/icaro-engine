@@ -12,7 +12,6 @@ const { netConnect } = await import("../../src/net/dial.ts");
 const { netInit } = await import("../../src/net/driver.ts");
 const transports = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
-const { netState } = await import("../../src/net/globals.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const { serverState } = await import("../support/server_state.ts");
 
@@ -28,7 +27,6 @@ function fakeDriver(name, key) {
     initialized: false,
     init: () => true,
     listen: () => {},
-    searchForHosts: () => {},
     connect: (host) => {
       calls.push([name, host]);
       return answer[key];
@@ -122,25 +120,6 @@ Deno.test("netConnect: any other host reaches the WebSocket driver by URL", () =
   const refused = connect("example.test", { loop: loopSock, rtc: rtcSock });
   assertEqual(refused.result, null);
   assertJson(refused.calls, [["Ws", "wss://example.test"]]);
-});
-
-Deno.test("netConnect: a hostcache name is replaced by its address", () => {
-  net.hostcache[0].name = "Lobby";
-  net.hostcache[0].cname = "rtc:WXYZ";
-  net.hostcache[1].name = "Plain";
-  net.hostcache[1].cname = "example.test";
-  netState.hostCacheCount = 2;
-  try {
-    const rtc = connect("lobby", { ws: wsSock, rtc: rtcSock });
-    assertEqual(rtc.result, rtcSock);
-    assertJson(rtc.calls, [["Rtc", "rtc:WXYZ"]]);
-
-    const ws = connect("PLAIN", { ws: wsSock, rtc: rtcSock });
-    assertEqual(ws.result, wsSock);
-    assertJson(ws.calls, [["Ws", "wss://example.test"]]);
-  } finally {
-    netState.hostCacheCount = 0;
-  }
 });
 
 Deno.test("netConnect: no host asks every initialized driver in turn", () => {

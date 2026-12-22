@@ -64,6 +64,7 @@ import {
   svc_fog,
   svc_icaro_baseline,
   svc_icaro_static,
+  svc_icaro_stopsound,
   svc_packetentities,
   svc_playerinfo,
   svc_serverinfo,
@@ -103,7 +104,7 @@ import {
   U_SKIN,
 } from "../../net/protocol/protocol_defs.ts";
 import type { PacketEntities } from "../../net/protocol/packet_entities.ts";
-import { MSG_NOTE_ANGLE8, msgState } from "../../net/msg_read.ts";
+import { msgState } from "../../net/msg_read.ts";
 import { conPrintf } from "../../console/print.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";
 import { comArgsState } from "../../console/args_state.ts";
@@ -121,11 +122,12 @@ import {
 } from "../predict/prediction.ts";
 import { clEntityLerpFinishByte, clEntityScale } from "./parse/entity_ext.ts";
 import type { EntityState } from "../../sim/entity_types.ts";
+import { EF_ADDITIVE } from "../../sim/model/types.ts";
 
-// What the file holds, in 999: coordinates are int32 in 1/16 (Icaro's are in
-// 1/8, so each is doubled, without loss) and angles are shorts (Icaro's bytes
-// are widened, also without loss). QuakeSpasm and Ironwail both read 999 with
-// these two flags, and neither needs more.
+// What the file holds, in 999: coordinates are int32 in 1/16 (Icaro's are
+// floats, each rounded to the nearest) and angles are shorts, as Icaro's are.
+// QuakeSpasm and Ironwail both read 999 with these two flags, and neither
+// needs more.
 const DEMO_FLAGS = PRFL_INT32COORD | PRFL_SHORTANGLE;
 
 /** The most players QuakeSpasm and Ironwail take (MAX_SCOREBOARD) */
@@ -142,8 +144,8 @@ const REC_MAX_STATICS = 4096;
 const ENTITY_ROOM = 40;
 
 // What svc commands are copied, by command number: the ones whose bytes are the
-// same in Icaro's stream and in 999 except for the coordinates and the byte
-// angles (which the reader notes, see msgNotePos), and that QuakeSpasm and
+// same in Icaro's stream and in 999 except for the coordinates (which the
+// reader notes, see msgNotePos), and that QuakeSpasm and
 // Ironwail both read. Everything else is left out, or written from the
 // parsed state (the entries marked 2), because both engines stop with an error
 // at a number they don't know. test: tests/client/net/record_test.ts lists what
@@ -349,6 +351,9 @@ function angle16(a: number): number {
   return Math.round(a * (65536 / 360)) & 65535;
 }
 
+const _coordBytes = new Uint8Array(4);
+const _coordView = new DataView(_coordBytes.buffer);
+
 /** A coordinate as 999's int32 in 1/16 */
 function coord16(v: number): number {
   return Math.round(v * 16) | 0;
@@ -433,6 +438,15 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
       }
       break;
     }
+    case svc_icaro_stopsound: { // 999's entity and channel share a short
+      const entity = src[start + 1] | (src[start + 2] << 8);
+      const channel = src[start + 3];
+      if (entity >= 4096 || channel >= 8) break;
+      room(3);
+      wb(16);
+      ws((entity << 3) | channel);
+      break;
+    }
     case svc_icaro_static:
     case svc_spawnstatic:
     case svc_spawnstatic2:
@@ -447,7 +461,7 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
   }
 }
 
-/** Copies one command with its coordinates and byte angles rewritten */
+/** Copies one command with its coordinates rewritten */
 function copyCmd(
   cmd: number,
   src: Uint8Array,
@@ -505,15 +519,14 @@ function copyCmd(
   for (let i = 0; i < n; i++) {
     const where = msgState.msgNotePos[i]; // an offset in the message, as `start` is
     while (from < where) out[pos++] = src[from++];
-    if (msgState.msgNoteKind[i] === MSG_NOTE_ANGLE8) {
-      wb(0);
-      wb(src[from++]); // 8 bits in 256 are 16 in 65536
-    } else {
-      const v = (src[from] | (src[from + 1] << 8) | (src[from + 2] << 16) |
-        (src[from + 3] << 24)) * 2;
-      from += 4;
-      wl(v);
-    }
+    // a coordinate (the angles are shorts in both layouts): Icaro's float
+    // becomes 999's int32 in 1/16
+    _coordBytes[0] = src[from];
+    _coordBytes[1] = src[from + 1];
+    _coordBytes[2] = src[from + 2];
+    _coordBytes[3] = src[from + 3];
+    from += 4;
+    wl(coord16(_coordView.getFloat32(0, true)));
   }
   while (from < end) out[pos++] = src[from++];
 }
@@ -897,7 +910,8 @@ function writeEntity(
   const frame = frameIn & 0xffff;
   const colormap = colormapIn > cl.maxclients ? 0 : colormapIn & 255;
   const skin = skinIn & 255;
-  const effects = effectsIn & 255;
+  // one byte, and not EF_ADDITIVE: bit 32 is the rerelease's pent light in 999
+  const effects = effectsIn & 255 & ~EF_ADDITIVE;
   const o = 3 * num;
 
   let bits = 0;
@@ -1026,6 +1040,11 @@ function writeClientdata(): void {
   if (bits & SU_CELLS2) wb(recStat(STAT_CELLS) >> 8);
   if (bits & SU_WEAPONFRAME2) wb(weaponframe >> 8);
   if (bits & SU_WEAPONALPHA) wb(cl.viewent.alpha);
+  // Ironwail's resend (Alkaline 1.1 keeps the weapon in bits, which a byte
+  // cuts): the stat whole, as a 32-bit svc_updatestat
+  if (comArgsState.missionPack === false && (active & 0xff) !== active) {
+    writeStatValue(STAT_ACTIVEWEAPON, active);
+  }
 }
 
 // ---- starting and ending a recording

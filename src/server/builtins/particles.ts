@@ -283,15 +283,12 @@ export function svSendParticlePrecaches(client: Client): boolean {
   return true;
 }
 
-/** Opens QSS's extended savegame, a comment to engines that don't read it */
-const SAVE_BLOCK = "// QuakeSpasm extended savegame";
-
 /**
- * The savegame lines that keep the names' numbers, which entity fields and
- * QC globals hold; none when nothing is numbered.
+ * The savegame lines that keep the effects' numbers, which entity fields and
+ * QC globals hold (svSaveExtended writes them with the models' and sounds').
  * @see Quakespasm-Spiked Quake/host_cmd.c Host_Savegame_f sv.particle_precache
  */
-export function svSaveParticlePrecaches(lines: string[]): void {
+export function svParticleSaveLines(): string[] {
   const names = svServer().particlePrecache;
   const block: string[] = [];
   for (let i = 1; i < MAX_PARTICLETYPES; i++) {
@@ -300,19 +297,13 @@ export function svSaveParticlePrecaches(lines: string[]): void {
     if (name === null || /["\n]|\*\//.test(name)) continue;
     block.push(`sv.particle_precache ${i} "${name}"`);
   }
-  if (block.length > 0) lines.push("/*", SAVE_BLOCK, ...block, "*/");
+  return block;
 }
 
 /** @see Quakespasm-Spiked Quake/host_cmd.c Host_Loadgame_f sv.particle_precache */
-export function svLoadParticlePrecaches(lines: readonly string[]): void {
-  const names = svServer().particlePrecache;
-  const start = lines.lastIndexOf(SAVE_BLOCK);
-  if (start < 0) return;
-  for (const line of lines.slice(start + 1)) {
-    const m = /^sv\.particle_precache (\d+) "([^"]*)"/.exec(line);
-    if (m === null) break;
-    const index = Number(m[1]);
-    if (index >= 1 && index < MAX_PARTICLETYPES) names[index] = m[2];
+export function svLoadParticlePrecache(index: number, name: string): void {
+  if (index >= 1 && index < MAX_PARTICLETYPES) {
+    svServer().particlePrecache[index] = name;
   }
 }
 

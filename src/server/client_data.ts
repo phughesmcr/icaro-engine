@@ -61,7 +61,6 @@ import { type Edict, prProgToEdict } from "../vm/edict_mem.ts";
 import { prGetString } from "../vm/progs_strings.ts";
 import { prHostError, qcvm } from "../vm/progs.ts";
 import { svSetIdealPitch } from "./client_think.ts";
-import { comArgsState } from "../console/args_state.ts";
 import { svModelIndex } from "./precache.ts";
 
 /**
@@ -218,17 +217,10 @@ export function svWriteQuakeClientdata(
   to[CD_SHELLS + 1] = statWire(ent.v.ammo_nails);
   to[CD_SHELLS + 2] = statWire(ent.v.ammo_rockets);
   to[CD_SHELLS + 3] = statWire(ent.v.ammo_cells);
-  if (comArgsState.missionPack === false) {
-    to[CD_ACTIVEWEAPON] = (ent.v.weapon | 0) & 0xFF;
-  } else {
-    // Mission pack: send weapon as bit index. Not in C, whose loop writes
-    // nothing for no weapon and leaves the message a byte short: 255 here,
-    // which no bit has (the client shows no weapon).
-    const weapon = ent.v.weapon | 0;
-    to[CD_ACTIVEWEAPON] = weapon === 0 ?
-      255 :
-      31 - Math.clz32(weapon & -weapon);
-  }
+  // Deviation: NetQuake sends a byte (a bit number in a mission pack), which
+  // cuts a mod's weapon values above 255 (the axe's 4096 arrives as 0).
+  // Icaro's own protocol sends the value whole.
+  to[CD_ACTIVEWEAPON] = ent.v.weapon | 0;
   //for now, weaponalpha = client entity alpha
   to[CD_WEAPONALPHA] = ent.alpha & 0xFF;
 
@@ -294,6 +286,6 @@ export function svWriteQuakeClientdata(
   for (let i = 0; i < 4; i++) {
     if (bits & (SU_SHELLS << i)) msgWriteShort(msg, to[CD_SHELLS + i]);
   }
-  if (bits & SU_ACTIVEWEAPON) msgWriteByte(msg, to[CD_ACTIVEWEAPON]);
+  if (bits & SU_ACTIVEWEAPON) msgWriteLong(msg, to[CD_ACTIVEWEAPON]);
   if (bits & SU_ICARO_WEAPONALPHA) msgWriteByte(msg, to[CD_WEAPONALPHA]);
 }

@@ -988,7 +988,7 @@ Deno.test("an image that arrives after a map change touches nothing on the new m
   });
 });
 
-Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask", async () => {
+Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow image's colour", async () => {
   const name = "progs/__ext_" + (serial++) + ".mdl";
   const skin = new Uint8Array(64).fill(15);
   skin[9] = 250; // a fullbright texel
@@ -1006,8 +1006,12 @@ Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask
   assertEqual(rTexture(hdr.glTextureNum[0][3]), texture, "every frame slot");
   assertEqual(texture._fullbright, mask, "the same mask object");
   assertEqual(mask.image.width, 4, "the _luma image");
-  assertEqual(mask.image.data[3], 200, "alpha: the brightest channel");
-  assertEqual(mask.image.data[0], 0, "the mask's colour is unused");
+  assertEqual(mask.image.data[3], 0, "alpha 0: the shader adds the colour");
+  assertEqual(
+    Array.from(mask.image.data.subarray(0, 3)).join(),
+    "100,40,200",
+    "the glow's own colour",
+  );
 });
 
 Deno.test("gl_picmip shrinks an alias skin's image and its mask", async () => {
@@ -1023,7 +1027,7 @@ Deno.test("gl_picmip shrinks an alias skin's image and its mask", async () => {
     await upload.glWaitExternalTextures();
     assertEqual(sizeOf(texture), "4x4", "skin");
     assertEqual(sizeOf(texture._fullbright), "2x2", "mask");
-    assertEqual(texture._fullbright.image.data[3], 200, "brightest channel");
+    assertEqual(texture._fullbright.image.data[0], 100, "the glow's colour");
   });
 });
 
@@ -1054,15 +1058,6 @@ Deno.test("an alias skin without a glow image loses its 8-bit fullbrights", asyn
   await upload.glWaitExternalTextures();
   assertEqual(texture._fullbright.image.width, 1, "blank mask");
   assertEqual(texture._fullbright.image.data[3], 0, "transparent");
-});
-
-Deno.test("GL_GlowMask scales the brightest channel by the glow's alpha", () => {
-  const mask = upload.glGlowMask(
-    new Uint8Array([0, 0, 0, 255, 10, 255, 20, 255, 255, 0, 0, 128]),
-  );
-  assertEqual(mask[3], 0, "black");
-  assertEqual(mask[7], 255, "bright");
-  assertEqual(mask[11], 128, "half transparent");
 });
 
 Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensions", () => {

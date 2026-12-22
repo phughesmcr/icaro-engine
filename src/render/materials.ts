@@ -34,11 +34,11 @@ import {
   convertColorSpace,
   cross,
   cubeTexture,
-  densityFogFactor,
   dFdx,
   dFdy,
   Discard,
   dot,
+  exp,
   float,
   floor,
   Fn,
@@ -406,7 +406,15 @@ const _uSceneFogDensity: FloatUniform = uniform(0.0).setGroup(
 );
 let _sceneFogNode: Vec4Node | null = null;
 
-/** Fog colour in sRGB [0, 1] and the FogExp2 density (per unit of depth) */
+// Ironwail gl_shaders.h: 1 - exp2( -Fog.w * dist * dist ) with dist the length
+// of the view-space position, the radial distance from the eye (not three's
+// view depth, which thins the fog towards the screen's edges).
+function _sceneFogFactor(): FloatNode {
+  const d = length(positionView).mul(_uSceneFogDensity);
+  return exp(d.mul(d).negate()).oneMinus();
+}
+
+/** Fog colour in sRGB [0, 1] and the exp2 density (per unit of distance from the eye) */
 export function glSetSceneFog(
   r: number,
   g: number,
@@ -424,7 +432,7 @@ export function glSetSceneFog(
  */
 export function glGetSceneFogNode(): Vec4Node {
   if (_sceneFogNode === null) {
-    const factor = densityFogFactor(_uSceneFogDensity);
+    const factor = _sceneFogFactor();
     const mixed = mix(_toSRGB(output.rgb), _uSceneFogColor, factor);
     _sceneFogNode = select(
       _uSceneFogDensity.greaterThan(0),
@@ -1383,7 +1391,7 @@ function _refractTurb(
   const nearer = viewDepthCopy(moved).r.lessThan(_fragmentDepth());
   const behind = viewColourCopy(select(nearer, screenUV, moved)).rgb;
   // The fog is the water's alone: what is behind it has its own already
-  const factor = densityFogFactor(_uSceneFogDensity);
+  const factor = _sceneFogFactor();
   const fogged = _fromSRGB(
     mix(_toSRGB(water.rgb), _uSceneFogColor, factor),
   );
@@ -1859,8 +1867,27 @@ function _aliasShape(kind: number): AliasShape {
   const texAlpha = mix(float(1.0), diffuse.a, hasMap);
   const encodedTex = _toSRGB(texRgb);
   const modulated = min(encodedTex.mul(vAliasShade), vec3(1.0));
-  const fbAlpha = fullbright.a.mul(hasFullbright).mul(_uFullbrights);
-  const finalEncoded = mix(modulated, encodedTex, fbAlpha);
+  // The layer replaces the lit skin where its alpha is 1 (an 8-bit skin's
+  // fullbright texels, which hold their own colour there) and is added to it
+  // where its alpha is 0 (a _glow or _luma image's colour): one formula,
+  // lit * (1 - a) + rgb, as Quakespasm-Spiked's r_alias.c adds the glow.
+  const fbScale = hasFullbright.mul(_uFullbrights);
+  const fbAlpha = fullbright.a.mul(fbScale);
+  // A filtered or mipmapped layer holds f * colour and f (the covered share)
+  // in linear light, so the colour is encoded from rgb / a and scaled by a:
+  // a texel covering f adds f of its colour on screen, as GLQuake does. A
+  // glow image (alpha 0) is encoded as it is.
+  const fbEncoded = select(
+    greaterThan(fullbright.a, 0.0001),
+    _toSRGB(min(fullbright.rgb.div(max(fullbright.a, 0.0001)), vec3(1.0))).mul(
+      fullbright.a,
+    ),
+    _toSRGB(fullbright.rgb),
+  ).mul(fbScale);
+  const finalEncoded = min(
+    modulated.mul(float(1.0).sub(fbAlpha)).add(fbEncoded),
+    vec3(1.0),
+  );
 
   const shape: AliasShape = {
     colorNode: vec4(_fromSRGB(finalEncoded), texAlpha),
@@ -2200,6 +2227,7 @@ function _getSpriteNode(): TexNode {
 export function glCreateSpriteMaterial(
   map: THREE.Texture | null,
   decal = false,
+  additive = false,
 ): MeshBasicNodeMaterial {
   // no `map` option: three would key the build by the texture's properties
   const material = new MeshBasicNodeMaterial({
@@ -2211,6 +2239,11 @@ export function glCreateSpriteMaterial(
   });
   material.lights = false;
   material.colorNode = _getSpriteNode();
+  // EF_ADDITIVE. Quakespasm-Spiked's R_DrawSpriteModel doesn't read it (only
+  // its alias and brush paths do); Icaro does, so Arcane Dimensions'
+  // explosion sprites, which set it, add light as intended. Fog still blends
+  // toward the fog colour, as it does for an additive alias model.
+  if (additive) _additive(material);
   if (decal) {
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
@@ -2431,8 +2464,6 @@ export interface GammaUniforms {
   uGammaValue: FloatUniform;
   uContrastValue: FloatUniform;
   uBlendColor: Vec4Uniform;
-  // gl_polyblend 1's blend (gamma.ts): linear colour, then its alpha
-  uPolyBlend: Vec4Uniform;
   uDither: FloatUniform;
   uWarpTime: FloatUniform;
   uWarpAspect: FloatUniform;
@@ -2453,7 +2484,6 @@ export function glCreateGammaUniforms(): GammaUniforms {
     uGammaValue: uniform(1.0),
     uContrastValue: uniform(1.0),
     uBlendColor: uniform(new THREE.Vector4(0, 0, 0, 0)),
-    uPolyBlend: uniform(new THREE.Vector4(0, 0, 0, 0)),
     uDither: uniform(0.0),
     uWarpTime: uniform(0.0),
     uWarpAspect: uniform(1.0),
@@ -2556,12 +2586,7 @@ export function glCreateGammaMaterial(
         1.0,
       ).toVar() :
       float(1.0);
-    let linear = texel.rgb.div(cover);
-    if (palettize === 0 && over === false) {
-      // gl_polyblend 1: the view tint, blended as the quad that drew it did,
-      // in linear light before the encode
-      linear = mix(linear, uniforms.uPolyBlend.xyz, uniforms.uPolyBlend.w);
-    }
+    const linear = texel.rgb.div(cover);
     const rgb = _toSRGB(clamp(linear, 0.0, 1.0)).toVar();
 
     if (palettize === 1) {
@@ -2582,8 +2607,8 @@ export function glCreateGammaMaterial(
     }
 
     if (palettize === 0) {
-      // gl_polyblend 0 (gamma.ts): the view blend is applied here, to
-      // display values and before gamma, as WinQuake's palette shift was
+      // The view blend (gamma.ts), applied to display values before gamma,
+      // as GLQuake's quad was
       rgb.assign(mix(rgb, uniforms.uBlendColor.xyz, uniforms.uBlendColor.w));
     }
 
@@ -2898,6 +2923,7 @@ export function glCreateDraw2DMaterial(
   uSize: Vec2Uniform,
   blend = 0,
   target = false,
+  correct: { uGamma: FloatUniform; uContrast: FloatUniform } | null = null,
 ): NodeMaterial {
   const material = new NodeMaterial();
   material.transparent = true;
@@ -2929,9 +2955,21 @@ export function glCreateDraw2DMaterial(
   const c = (target ? targetBytes(texel) : texel).mul(
     attribute("color", "vec4"),
   );
-  material.fragmentNode = c;
+  if (correct === null) {
+    material.fragmentNode = c;
+  } else {
+    // gamma and contrast as gamma.ts applies them to the 3D view. A multiply
+    // draw scales what is under it, which is corrected already: gamma alone
+    // makes (d * s)^g what the finished frame would show. Exact at contrast 1;
+    // above it the canvas has clamped the picture under to 1 already, where
+    // QuakeSpasm multiplies first and applies contrast to the finished frame.
+    const lit = blend === 2 ?
+      c.rgb :
+      max(c.rgb.mul(correct.uContrast), vec3(0.0));
+    material.fragmentNode = vec4(pow(lit, vec3(correct.uGamma)), c.a);
+  }
 
-  material.userData = { quakeKind: "draw2d" };
+  material.userData = { quakeKind: "draw2d", corrected: correct !== null };
   return material;
 }
 

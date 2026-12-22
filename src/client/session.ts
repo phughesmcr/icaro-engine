@@ -428,8 +428,8 @@ export const clStaticEntities: Entity[] = [];
 
 /**
  * Every style svc_lightstyle's byte can name, all animated, as in
- * QuakeSpasm-Spiked and FTEQW. The server keeps MAX_LIGHTSTYLES (64), as
- * QuakeSpasm and Ironwail do.
+ * QuakeSpasm-Spiked and FTEQW. The server keeps as many (MAX_SV_LIGHTSTYLES);
+ * demos keep 64 (MAX_LIGHTSTYLES).
  */
 export const MAX_CL_LIGHTSTYLES = 256;
 /** @see WinQuake/cl_main.c cl_lightstyle */

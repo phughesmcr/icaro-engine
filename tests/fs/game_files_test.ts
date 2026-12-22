@@ -2528,3 +2528,78 @@ Deno.test("a stored pak's map keeps its .vis between loads: nothing fetches it a
   }
   assertEqual(pakfs.findFile("maps/a.vis").size, 1, ".vis stays");
 });
+
+Deno.test("allFiles lists loose files on disk from the given folder, once, without links or paks", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "allfiles_disk_" });
+  const outside = await Deno.makeTempDir({ prefix: "allfiles_out_" });
+  const wasMod = comArgsState.comModified;
+  try {
+    await Deno.mkdir(dir + "/id1/maps/sub", { recursive: true });
+    await Deno.mkdir(dir + "/id1/data");
+    await Deno.writeFile(
+      dir + "/id1/pak0.pak",
+      makePak({ "maps/inpak.bsp": "p" }),
+    );
+    await Deno.writeTextFile(dir + "/id1/maps/B.bsp", "bb");
+    await Deno.writeTextFile(dir + "/id1/maps/a.bsp", "a");
+    await Deno.writeTextFile(dir + "/id1/maps/sub/c.bsp", "ccc");
+    await Deno.writeTextFile(dir + "/id1/maps/x.pak", "no");
+    await Deno.writeTextFile(dir + "/id1/maps/.hidden.bsp", "h");
+    await Deno.mkdir(dir + "/id1/maps/.git");
+    await Deno.writeTextFile(dir + "/id1/maps/.git/HEAD", "h");
+    await Deno.writeTextFile(dir + "/id1/data/d.txt", "d");
+    await Deno.writeTextFile(outside + "/secret.bsp", "secret");
+    await Deno.symlink(outside, dir + "/id1/maps/link", { type: "dir" });
+    await Deno.symlink(outside + "/secret.bsp", dir + "/id1/maps/s.bsp");
+
+    const fs = new PakFileSystem();
+    await fs.addPakSequence(dir + "/id1/pak0.pak");
+    const list = (disk) => {
+      const out = [];
+      fs.allFiles(
+        (name, size, gd, pack) => out.push([name, size, gd, pack]),
+        disk,
+      );
+      return out;
+    };
+    const any = () => true;
+    assertEqual(
+      list().map((e) => e[0]).join("|"),
+      "maps/inpak.bsp",
+      "no disk asked",
+    );
+    assertEqual(
+      list({ folder: "maps/", deep: true, accept: any }).map((e) => e.join(","))
+        .join("|"),
+      "maps/B.bsp,2,id1,|maps/a.bsp,1,id1,|maps/sub/c.bsp,3,id1,|maps/inpak.bsp,1,id1,pak0.pak",
+      "loose files in name order, then the pak's; none through a link, and no .pak, no dot names",
+    );
+    assertEqual(
+      list({ folder: "maps/", deep: false, accept: any }).length,
+      3,
+      "not deeper",
+    );
+    for (
+      const folder of [
+        "../",
+        "maps/../",
+        "./",
+        "/",
+        "c:/",
+        "maps\\",
+        "a//b/",
+        "maps",
+      ]
+    ) {
+      assertEqual(
+        list({ folder, deep: true, accept: any }).length,
+        1,
+        "a folder that leaves the game directory: " + folder,
+      );
+    }
+  } finally {
+    comArgsState.comModified = wasMod;
+    await Deno.remove(dir, { recursive: true });
+    await Deno.remove(outside, { recursive: true });
+  }
+});

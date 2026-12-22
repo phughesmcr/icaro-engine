@@ -3,12 +3,10 @@
 // registers the net commands once per process.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "./assert.ts";
-
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const net = await import("../../src/net/socket.ts");
-const { netInit, netPoll } = await import("../../src/net/driver.ts");
+const { netInit } = await import("../../src/net/driver.ts");
 const common = await import("../../src/console/print.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -54,11 +52,8 @@ try {
   }
 }
 
-/**
- * A driver that records the calls the listen and slist loops make.
- * found: the host searchForHosts(false) reports.
- */
-function stubDriver(name, found) {
+/** A driver that records the calls the listen loop makes. */
+function stubDriver(name) {
   const calls = [];
   return {
     calls,
@@ -68,27 +63,12 @@ function stubDriver(name, found) {
       listen(state) {
         calls.push(["listen", state]);
       },
-      searchForHosts(xmit) {
-        calls.push(["searchForHosts", xmit]);
-        if (xmit === false && found !== null) {
-          // as the real drivers do, report each host once per search
-          const n = netState.hostCacheCount;
-          for (let i = 0; i < n; i++) {
-            if (net.hostcache[i].name === found.name) return;
-          }
-          net.hostcache[n].name = found.name;
-          net.hostcache[n].map = found.map;
-          net.hostcache[n].users = found.users;
-          net.hostcache[n].maxusers = found.maxusers;
-          netState.hostCacheCount = n + 1;
-        }
-      },
     },
   };
 }
 
 /** Runs fn with stub drivers in slots 0 and 1, then restores the slots. */
-export function withStubDrivers(found0, found1, fn) {
+export function withStubDrivers(fn) {
   const saved = {
     d0: net.netDrivers[0],
     d1: net.netDrivers[1],
@@ -97,8 +77,8 @@ export function withStubDrivers(found0, found1, fn) {
     hostport: netState.netHostPort,
     defaultport: netState.defaultNetHostPort,
   };
-  const s0 = stubDriver("stub0", found0);
-  const s1 = stubDriver("stub1", found1);
+  const s0 = stubDriver("stub0");
+  const s1 = stubDriver("stub1");
   net.netDrivers[0] = s0.driver;
   net.netDrivers[1] = s1.driver;
   netState.netNumDrivers = 2;
@@ -107,33 +87,16 @@ export function withStubDrivers(found0, found1, fn) {
   try {
     fn(s0, s1);
   } finally {
-    // Let a search a failed test left behind run out, so its poll procedures
-    // leave the list before the next test schedules them again.
-    for (let i = 0; i < 3; i++) {
-      clock.now += 5;
-      netPoll();
-    }
     net.netDrivers[0] = saved.d0;
     net.netDrivers[1] = saved.d1;
     netState.netNumDrivers = saved.numdrivers;
     netState.listening = saved.listening;
     netState.netHostPort = saved.hostport;
     netState.defaultNetHostPort = saved.defaultport;
-    netState.hostCacheCount = 0;
-    netState.slistInProgress = false;
     cmd.cbufInit();
   }
 }
 
 export function run(line) {
   cmd.cmdExecuteString(line, cmd_state.srcCommand);
-}
-
-/** Steps the fake clock through netPoll until the slist has finished. */
-export function pollUntilDone() {
-  for (let i = 0; i < 40 && netState.slistInProgress === true; i++) {
-    clock.now += 0.1;
-    netPoll();
-  }
-  assertEqual(netState.slistInProgress, false, "slist finished");
 }

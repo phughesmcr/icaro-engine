@@ -50,12 +50,13 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
 /** The first four bytes of an Inter-Quake Model ("INTE") as an int32 */
 const IQMHEADER = 0x45544e49;
 
-// Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone
-// has 525 brush submodels. Only the first 512 are allocated up front; findName
+// Deliberate deviation: 4096 as in QuakeSpasm and Ironwail (id: 512), so a
+// precache list of up to MAX_MODELS (4096) fits. mg3/secret2 alone has 525
+// brush submodels. Only the first 512 are allocated up front; findName
 // adds the rest on demand.
 
 /** Maximum number of cached model slots allowed in a `ModelCache`. */
-export const MAX_MOD_KNOWN: number = 2048;
+export const MAX_MOD_KNOWN: number = 4096;
 
 /** Number of `Model` slots pre-allocated when a `ModelCache` is constructed. */
 const INITIAL_MOD_KNOWN = 512;

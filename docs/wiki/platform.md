@@ -70,7 +70,9 @@ listing. The development server's lists no links, so a linked track or
 `music/` folder isn't played.
 
 `src/fs/byte_source.ts` is the one place that tells the player's storage, the disk and
-HTTP apart: reads, the top-level names of a disk folder, and stat. `virtual_fs.ts`
+HTTP apart: reads, the top-level names of a disk folder, `walk` (the regular files of a folder
+tree up to 8 levels deep and 65536 entries, in name order, skipping symbolic links and
+names that start with `.`), and stat. `virtual_fs.ts`
 keeps the rules (listing, probes, search order).
 
 ## Features
@@ -125,6 +127,6 @@ keeps the rules (listing, probes, search order).
   outside the game, it sends the key WinQuake gave it (the arrows, Enter, Ins,
   Del, `+ - * / 5`), as unbound pad buttons send keyboard keys.
 - The built-in `default.cfg` leaves out three of Ironwail's lines:
-  `scr_autoscale`, `contrast 1.2`, and `bind F11 zoom_in`, because F11 is the
+  `scr_autoscale`, `contrast 1.2` (Icaro's default look is the unadjusted picture), and `bind F11 zoom_in`, because F11 is the
   browser's fullscreen key. It sets `gamma` to 1, not Ironwail's 0.95, as does
   Icaro's own game's.

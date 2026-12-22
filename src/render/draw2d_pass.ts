@@ -22,6 +22,7 @@
 import * as THREE from "three";
 import { type NodeMaterial, RenderTarget } from "three/webgpu";
 import { uniform } from "three/tsl";
+import { rContrastValue, rGammaValue } from "./gamma.ts";
 import {
   D2D_B_BLEND,
   D2D_B_CH,
@@ -60,6 +61,9 @@ interface Draw2DPass {
    */
   meshes: THREE.Mesh[];
   uSize: ReturnType<typeof uniform<"vec2", THREE.Vector2>>;
+  /** What the corrected materials apply (gamma.ts's values) */
+  uGamma: ReturnType<typeof uniform<"float", number>>;
+  uContrast: ReturnType<typeof uniform<"float", number>>;
   /** One range per buffer, reused each frame: [0, what the frame filled] */
   posRange: { start: number; count: number };
   uvRange: { start: number; count: number };
@@ -75,11 +79,17 @@ interface GpuPage {
   texture: THREE.Texture;
   /** The texture is a render target's: it has no texels to send */
   target: boolean;
-  /** By D2D_BLEND_* mode, each made when a batch first uses it */
+  /**
+   * By D2D_BLEND_* mode, each made when a batch first uses it; the modes
+   * from 3 on are the same ones with gamma and contrast applied
+   */
   materials: (NodeMaterial | undefined)[];
   /** The page's version that was uploaded */
   version: number;
 }
+
+/** The offset of the corrected materials in a page's list (see GpuPage) */
+const D2D_CORRECTED = 3;
 
 let pass: Draw2DPass | null = null;
 
@@ -115,6 +125,8 @@ function createPass(): Draw2DPass {
     camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     meshes: [],
     uSize: uniform(new THREE.Vector2(1, 1)),
+    uGamma: uniform(1),
+    uContrast: uniform(1),
     posRange: { start: 0, count: 0 },
     uvRange: { start: 0, count: 0 },
     colorRange: { start: 0, count: 0 },
@@ -156,7 +168,7 @@ function gpuPage(id: number): GpuPage | null {
     gpu = {
       texture: rTargetFor(page).texture,
       target: true,
-      materials: [undefined, undefined, undefined],
+      materials: [],
       version: page.version,
     };
     gpuPages[id] = gpu;
@@ -178,7 +190,7 @@ function gpuPage(id: number): GpuPage | null {
     gpu = {
       texture,
       target: false,
-      materials: [undefined, undefined, undefined],
+      materials: [],
       version: page.version,
     };
     gpuPages[id] = gpu;
@@ -394,7 +406,8 @@ export function rDraw2DXRHud(): XRHudSource | null {
 /**
  * Draws the frame's 2D command list over the finished 3D view: into the canvas,
  * or in WebXR into the HUD target. Call it once the view is finished (after
- * endFrame: gamma and the water warp are the 3D view's only).
+ * endFrame). The water warp is the 3D view's only; gamma and contrast are
+ * applied to each quad here (d2dSetBrightness), outside WebXR.
  */
 export function rDraw2D(): void {
   const r = vidState.renderer;
@@ -417,6 +430,18 @@ export function rDraw2D(): void {
 
   const p = pass === null ? createPass() : pass;
   p.uSize.value.set(d2dList.width, d2dList.height);
+  // Gamma and contrast reach the 2D layer as they do in QuakeSpasm and
+  // Ironwail, which correct the finished frame. Here each quad is corrected
+  // before it blends (exact where it is opaque, approximate where it is not),
+  // and by materials that do it only when a setting is off 1, so the pass costs
+  // nothing at the defaults. In WebXR the HUD is a layer in the world, which
+  // the gamma pass doesn't reach either.
+  const gamma = rGammaValue(d2dList.gamma);
+  const contrast = rContrastValue(d2dList.contrast);
+  const corrected = xr === false && (gamma !== 1 || contrast !== 1);
+  p.uGamma.value = gamma;
+  p.uContrast.value = contrast;
+  const correctedOffset = corrected ? D2D_CORRECTED : 0;
   if (quads > 0) {
     upload(p.pos, p.posRange, quads * 8);
     upload(p.uv, p.uvRange, quads * 8);
@@ -495,15 +520,16 @@ export function rDraw2D(): void {
     }
 
     const blend = batches[o + D2D_B_BLEND];
-    let material = gpu.materials[blend];
+    let material = gpu.materials[blend + correctedOffset];
     if (material === undefined) {
       material = glCreateDraw2DMaterial(
         gpu.texture,
         p.uSize,
         blend,
         gpu.target,
+        corrected ? p : null,
       );
-      gpu.materials[blend] = material;
+      gpu.materials[blend + correctedOffset] = material;
     }
     const mesh = batchMesh(p, _groupCount++);
     mesh.material = material;

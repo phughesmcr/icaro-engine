@@ -466,6 +466,13 @@ export interface Qcvm {
    */
   warnedRotatingBmodel: boolean;
   /**
+   * The progs has asked checkextension for DP_SV_PRECACHEANYTIME, or has been
+   * warned of precaching after loading, so it isn't warned again. Cleared
+   * when a progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.precacheanytime
+   */
+  precacheAnyTime: boolean;
+  /**
    * The progs is the 2021 rerelease's (it has `ex_centerprint` and no
    * `centerprint`), whose builtin numbers clash with some extensions', so
    * checkextension declines those. Set when a server progs loads.
@@ -475,7 +482,8 @@ export interface Qcvm {
   /**
    * The progs means the 2021 rerelease's lights by effect bits 16, 32 and 64,
    * so the server sends its quad and pent as `EF_BLUE` and `EF_RED`. Cleared
-   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`.
+   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`, which only keeps
+   * its bits 64 and 128 raw (entity_send.ts svWireEffects).
    * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokeneffects
    */
   brokenEffects: boolean;
@@ -644,6 +652,7 @@ function prNewQCVM(edictTable: EdictTable): Qcvm {
     prXfunction: null,
     prXstatement: 0,
     prEffectsMask: -1,
+    precacheAnyTime: false,
     rotatingBmodel: false,
     warnedRotatingBmodel: false,
     qexProgs: false,

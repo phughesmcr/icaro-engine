@@ -1,17 +1,18 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Server. save, load and the server's autosave write.
 
-import {
-  svLoadParticlePrecaches,
-  svSaveParticlePrecaches,
-} from "../builtins/particles.ts";
+import { svLoadExtended, svSaveExtended } from "../precache.ts";
 import {
   storageGetSetting,
   storageRequestPersistence,
 } from "../../platform/ports/storage_port.ts";
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
-import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
+import {
+  MAX_LIGHTSTYLES,
+  MAX_SV_LIGHTSTYLES,
+  SAVEGAME_COMMENT_LENGTH,
+} from "../../sim/limits.ts";
 import { prEdictNum } from "../../vm/edict_mem.ts";
 import { prGlobalStruct, progsDeps, serverSkill } from "../../vm/progs.ts";
 import { edClearEdict } from "../../vm/edict.ts";
@@ -189,7 +190,7 @@ function hostWriteSave(name: string): boolean {
     edWrite(lines, prEdictNum(i));
   }
 
-  svSaveParticlePrecaches(lines);
+  svSaveExtended(lines);
 
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
@@ -292,6 +293,10 @@ export function svLoadSave(save: SaveToLoad): boolean {
     sv.lightstyles[i] = allLines[lineIdx] ?? "";
     lineIdx++;
   }
+  // the styles past them are in the extended block (svLoadExtended)
+  for (let i = MAX_LIGHTSTYLES; i < MAX_SV_LIGHTSTYLES; i++) {
+    sv.lightstyles[i] = null;
+  }
 
   // load the edicts out of the savegame file. The rest of the file is
   // parsed as one token stream, as in C, so a } inside a quoted value
@@ -334,7 +339,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
   // QuakeSpasm and Ironwail leave it as the game before had it.
   svs.serverflags = prGlobalStruct().serverflags;
 
-  svLoadParticlePrecaches(allLines);
+  svLoadExtended(allLines);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
   // last one, so none is left in the world (id leaves them linked).

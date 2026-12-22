@@ -10,7 +10,12 @@ import {
 } from "../../support/assert.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
-import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
+import { sv_gameplayfix_setmodelrealbox } from "../../../src/sim/phys_cvars.ts";
+import {
+  mod_alias,
+  mod_brush,
+  mod_sprite,
+} from "../../../src/sim/model/types.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -34,7 +39,7 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
-import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { prEdictNum, prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -42,7 +47,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
 import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
+import { MAX_SOUNDS, SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
   svServerinfoInit,
@@ -69,11 +74,12 @@ import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
-import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
+import { MAX_SV_LIGHTSTYLES } from "../../../src/sim/limits.ts";
 import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
 import { makeHull } from "../../support/hull.ts";
+import { writeIqm } from "../../support/iqm_writer.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -96,6 +102,7 @@ const { clParseServerMessage } = await import(
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const {
   comAddPakSequence,
+  comEnsureFile,
   comFindFile,
   comSetLazyPakSize,
 } = await import("../../../src/fs/game_files.ts");
@@ -646,6 +653,7 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
 // PR_spawnfunc_misc_model; FTEQW pr_cmds.c PR_FallbackSpawn_Func_Detail
 Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entities the progs lacks", async () => {
   const ROOM = "maps/fallback/room.bsp";
+  const IQM = "progs/prop.iqm";
   const url = "http://pak.test/fallback/pak0.pak";
   const room = Room_Build(Room_Parse("room", {
     title: "room",
@@ -680,7 +688,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   comSetLazyPakSize(0);
-  globalThis.fetch = stubFetch(makePak([[ROOM, room]]), url);
+  globalThis.fetch = stubFetch(makePak([[ROOM, room], [IQM, writeIqm()]]), url);
   try {
     assert(await comAddPakSequence(url) === 1, "pak added");
     progs.prProfile.headerCrc = 5927;
@@ -715,10 +723,15 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
       { "classname" "misc_model" "model" "progs/format.md3" }
       { "classname" "misc_model" "model" "${ROOM}" }
       { "classname" "func_detail" "model" "${ROOM}" }
+      { "classname" "misc_model" "model" "${IQM}" }
     `);
 
     assertEqual(qcvm.prGlobalsFloat[total], 11, "spawn functions run");
-    assertEqual(sv.modelPrecache.join(), "," + ROOM, "precached once");
+    assertEqual(
+      sv.modelPrecache.join(),
+      "," + ROOM + "," + IQM,
+      "precached once",
+    );
     assertEqual(signon.data[0], svc_icaro_static, "misc_model is static");
 
     const left = sv.edicts.slice(2, sv.numEdicts).filter((e) => !e.free);
@@ -729,9 +742,13 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     assertEqual(detail[0].v.solid, SOLID_BSP, "solid");
     assertEqual(detail[0].v.movetype, MOVETYPE_PUSH, "movetype");
     assertEqual(detail[0].v.modelindex, 1, "modelindex");
-    assert(
-      !left.some((e) => pr_strings.prGetString(e.v.classname) === "misc_model"),
-      "misc_models freed",
+    const props = left.filter((e) =>
+      pr_strings.prGetString(e.v.classname) === "misc_model"
+    );
+    assertEqual(
+      props.length,
+      0,
+      "misc_models freed (a static one is sent, not kept)",
     );
   } finally {
     comSetLazyPakSize(COM_LAZY_PAK_SIZE);
@@ -758,6 +775,7 @@ const PF_VTOS = 27;
 const PF_LIGHTSTYLE = 35;
 
 const PF_SETMODEL = 3;
+const PF_SETSIZE = 4;
 
 const PF_INFOKEY = 80;
 
@@ -793,7 +811,7 @@ function setupGlobals(qcGlobals) {
   };
 }
 
-Deno.test("PF_lightstyle ignores out-of-range styles", () => {
+Deno.test("PF_lightstyle takes styles up to 255 and ignores the rest", () => {
   const restore = setupGlobals({});
   const oldState = sv.state;
   const oldLightstyles = sv.lightstyles;
@@ -805,12 +823,12 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
     szAlloc(message, 64);
     serverState.sv = sv;
     sv.state = ss_active;
-    sv.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
+    sv.lightstyles = new Array(MAX_SV_LIGHTSTYLES).fill(null);
     svs.clients = [{ active: true, spawned: true, message }];
     svs.maxclients = 1;
     prSetStringsData(new TextEncoder().encode("\0mmnmmommommnonmmonqnmmo\0"));
 
-    for (const style of [-1, MAX_LIGHTSTYLES, 1000]) {
+    for (const style of [-1, MAX_SV_LIGHTSTYLES, 1000]) {
       qcvm.prGlobalsFloat[OFS_PARM0] = style;
       qcvm.prGlobalsInt[OFS_PARM1] = 1;
       qcvm.prBuiltins[PF_LIGHTSTYLE]();
@@ -819,7 +837,7 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
 
     assertEqual(
       sv.lightstyles.length,
-      MAX_LIGHTSTYLES,
+      MAX_SV_LIGHTSTYLES,
       "sv.lightstyles not grown",
     );
     assertEqual(
@@ -828,14 +846,15 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
       "sv.lightstyles untouched",
     );
 
-    qcvm.prGlobalsFloat[OFS_PARM0] = MAX_LIGHTSTYLES - 1;
+    qcvm.prGlobalsFloat[OFS_PARM0] = MAX_SV_LIGHTSTYLES - 1;
     qcvm.prBuiltins[PF_LIGHTSTYLE]();
     assertEqual(
-      sv.lightstyles[MAX_LIGHTSTYLES - 1],
+      sv.lightstyles[MAX_SV_LIGHTSTYLES - 1],
       "mmnmmommommnonmmonqnmmo",
       "last style set",
     );
     assertEqual(message.cursize > 0, true, "last style sent");
+    assertEqual(MAX_SV_LIGHTSTYLES, 256, "svc_lightstyle's whole byte");
   } finally {
     sv.state = oldState;
     sv.lightstyles = oldLightstyles;
@@ -1161,15 +1180,21 @@ function setmodel(name, models) {
   }
 }
 
-// QuakeSpasm and Ironwail's PF_setmodel ("johnfitz -- correct physics
-// cullboxes for bmodels"). id copies mins and maxs for every type, and gave
-// alias models +/-16.
-Deno.test("setmodel gives an alias model its bounds and a brush model its clip box", () => {
+// Quakespasm-Spiked's PF_sv_setmodel: "johnfitz -- correct physics cullboxes
+// for bmodels" gives a brush model its clip box; an alias model keeps id's
+// +/-16 unless sv_gameplayfix_setmodelrealbox is 1. The client QuakeC's
+// setmodel calls the same modSetmodelBox.
+Deno.test("setmodel gives an alias model +/-16 (its bounds under sv_gameplayfix_setmodelrealbox), a brush model its clip box and a sprite its size", () => {
   const models = {
     "progs/thing.mdl": {
       type: mod_alias,
       mins: new Float32Array([-10, -4, -24]),
       maxs: new Float32Array([0, 13, 24]),
+    },
+    "sprites/s.spr": {
+      type: mod_sprite,
+      mins: new Float32Array([-4, -4, -3]),
+      maxs: new Float32Array([4, 4, 3]),
     },
     "*1": {
       type: mod_brush,
@@ -1179,16 +1204,37 @@ Deno.test("setmodel gives an alias model its bounds and a brush model its clip b
       clipmaxs: new Float32Array([64, 80, 8]),
     },
   };
+  assertEqual(sv_gameplayfix_setmodelrealbox.value, 0, "default 0");
   assertEqual(
     setmodel("progs/thing.mdl", models),
-    "-10,-4,-24 / 0,13,24 / 10,17,48",
-    "alias model: its bounds",
+    "-16,-16,-16 / 16,16,16 / 32,32,32",
+    "alias model: id's box",
+  );
+  assertEqual(
+    setmodel("sprites/s.spr", models),
+    "-4,-4,-3 / 4,4,3 / 8,8,6",
+    "sprite: its size",
   );
   assertEqual(
     setmodel("*1", models),
     "-72,-64,0 / 64,80,8 / 136,144,8",
     "brush model: its clip box",
   );
+  sv_gameplayfix_setmodelrealbox.value = 1;
+  try {
+    assertEqual(
+      setmodel("progs/thing.mdl", models),
+      "-10,-4,-24 / 0,13,24 / 10,17,48",
+      "alias model, setmodelrealbox 1: its bounds",
+    );
+    assertEqual(
+      setmodel("*1", models),
+      "-72,-64,0 / 64,80,8 / 136,144,8",
+      "brush model unchanged",
+    );
+  } finally {
+    sv_gameplayfix_setmodelrealbox.value = 0;
+  }
 });
 
 // infokey( EDICT_NUM( entnum ), key ), or infokeyf, with three client slots;
@@ -1552,7 +1598,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
   }
 });
 
-Deno.test("a precache after loading accepts a name already precached", () => {
+Deno.test("a precache after loading accepts a name already precached, and adds a new one for the clients", () => {
   const saved = {
     builtins: qcvm.prBuiltins,
     numbuiltins: qcvm.prNumbuiltins,
@@ -1561,6 +1607,8 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     strings: qcvm.prStringsData,
     state: server.sv.state,
     precache: server.sv.soundPrecache,
+    late: server.sv.latePrecache,
+    anytime: qcvm.precacheAnyTime,
   };
 
   try {
@@ -1574,14 +1622,35 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     const precache = qcvm.prBuiltins[19];
     server.sv.state = ss_active;
     server.sv.soundPrecache = new Array(256).fill(null);
+    server.sv.soundPrecache[0] = "";
     server.sv.soundPrecache[1] = "misc/talk.wav";
+    server.sv.latePrecache = [];
+    qcvm.precacheAnyTime = true;
 
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     precache();
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 1, "returns the name");
+    assertEqual(server.sv.latePrecache.length, 0, "nothing new to tell");
     qcvm.prGlobalsInt[OFS_PARM0] = 15;
-    assertThrows(precache, /./, "a new name");
-    assertEqual(server.sv.soundPrecache[2], null, "not added");
+    precache();
+    assertEqual(server.sv.soundPrecache[2], "misc/new.wav", "added");
+    assertEqual(
+      JSON.stringify(server.sv.latePrecache),
+      JSON.stringify([{ code: 0x8000 | 2, name: "misc/new.wav" }]),
+      "a sound, number 2, for the clients",
+    );
+    precache();
+    assertEqual(server.sv.latePrecache.length, 1, "told once");
+
+    // a full list during play refuses the name; it ends the map as it loads
+    server.sv.soundPrecache = new Array(MAX_SOUNDS).fill("x");
+    qcvm.prGlobalsInt[OFS_PARM0] = 15;
+    server.sv.soundPrecache[1] = "other.wav";
+    server.sv.soundPrecache[2] = "other.wav";
+    precache();
+    assertEqual(server.sv.latePrecache.length, 1, "nothing told");
+    server.sv.state = ss_loading;
+    assertThrows(precache, /Program error/, "overflow as it loads");
   } finally {
     qcvm.prBuiltins = saved.builtins;
     qcvm.prNumbuiltins = saved.numbuiltins;
@@ -1590,6 +1659,121 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     pr_strings.prSetStringsData(saved.strings);
     server.sv.state = saved.state;
     server.sv.soundPrecache = saved.precache;
+    server.sv.latePrecache = saved.late;
+    qcvm.precacheAnyTime = saved.anytime;
+  }
+});
+
+// A model a lazily opened pak has yet to fetch, precached during play: the
+// frame neither waits for it nor ends the map, and the model is there once it
+// is fetched
+Deno.test("precache_model during play doesn't wait for a file its pak has yet to fetch", async () => {
+  const LATE = "maps/late_rock.bsp";
+  const brush = Room_Build(Room_Parse("rock", {
+    title: "rock",
+    size: [1536, 1536, 256],
+    light: [64, 176],
+    start: { origin: [96, 96, 24], angle: 0 },
+  }));
+  assert(
+    brush.length > 32 * 1024,
+    "over 32k, so the pak leaves it: " + brush.length,
+  );
+  const pak = makePak([[LATE, brush]]);
+  const wasModified = comArgsState.comModified;
+  const realFetch = globalThis.fetch;
+  const old = {
+    builtins: qcvm.prBuiltins,
+    numbuiltins: qcvm.prNumbuiltins,
+    globalsFloat: qcvm.prGlobalsFloat,
+    globalsInt: qcvm.prGlobalsInt,
+    strings: qcvm.prStringsData,
+    sv: serverState.sv,
+    state: sv.state,
+    precache: sv.modelPrecache,
+    models: sv.models,
+    late: sv.latePrecache,
+    anytime: qcvm.precacheAnyTime,
+    numEdicts: sv.numEdicts,
+    edicts: sv.edicts,
+    maxEdicts: sv.maxEdicts,
+  };
+  comSetLazyPakSize(0);
+  globalThis.fetch = stubFetch(pak);
+  try {
+    assert(await comAddPakSequence(PAK_URL) === 1, "pak added");
+    assert(comFindFile(LATE) === null, "unfetched");
+    const globals = new ArrayBuffer(64 * 4);
+    qcvm.prGlobalsFloat = new Float32Array(globals);
+    qcvm.prGlobalsInt = new Int32Array(globals);
+    pr_strings.prSetStringsData(
+      new TextEncoder().encode("\0" + LATE + "\0other.mdl\0"),
+    );
+    prInitBuiltins();
+    serverState.sv = sv;
+    sv.state = ss_active;
+    sv.modelPrecache = ["", "maps/world.bsp"];
+    sv.models = [null, null];
+    sv.latePrecache = [];
+    qcvm.precacheAnyTime = true;
+    qcvm.prGlobalsInt[OFS_PARM0] = 1;
+    qcvm.prBuiltins[PF_PRECACHE_MODEL]();
+    // 1 had setmodel only; 2 had setmodel then a point setsize; 3 was freed;
+    // 4 had setmodel to a name that isn't numbered, during play
+    sv.edicts = prAllocEdicts(5, 105);
+    sv.numEdicts = 5;
+    sv.maxEdicts = 5;
+    const setmodel = (n: number, str: number) => {
+      prEdictNum(n).free = false;
+      qcvm.prGlobalsInt[OFS_PARM0] = n;
+      qcvm.prGlobalsInt[OFS_PARM1] = str;
+      qcvm.prBuiltins[PF_SETMODEL]();
+    };
+    for (const n of [1, 2, 3]) setmodel(n, 1);
+    qcvm.prGlobalsInt.fill(0, OFS_PARM1, OFS_PARM1 + 9); // a point box
+    qcvm.prGlobalsInt[OFS_PARM0] = 2;
+    qcvm.prBuiltins[PF_SETSIZE]();
+    prEdictNum(3).free = true;
+    setmodel(4, 1);
+    setmodel(4, 12);
+    assertEqual(
+      prEdictNum(4).v.modelindex,
+      0,
+      "refused name: model 0, no error",
+    );
+
+    assertEqual(sv.modelPrecache[2], LATE, "numbered");
+    assertEqual(sv.models[2], null, "not loaded yet, and no error");
+    assertEqual(
+      JSON.stringify(sv.latePrecache),
+      JSON.stringify([{ code: 2, name: LATE }]),
+      "the clients are told at once",
+    );
+    await comEnsureFile(LATE);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert(sv.models[2] !== null && sv.models[2].numsurfaces > 0, "loaded");
+    assert(prEdictNum(1).v.size[0] > 0, "setmodel-only entity gets the box");
+    assertEqual(prEdictNum(2).v.size[0], 0, "a setsize entity is left alone");
+    assertEqual(prEdictNum(3).v.size[0], 0, "a freed entity is left alone");
+    assertEqual(prEdictNum(4).v.size[0], 0, "a later setmodel drops the mark");
+  } finally {
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    comArgsState.comModified = wasModified;
+    qcvm.prBuiltins = old.builtins;
+    qcvm.prNumbuiltins = old.numbuiltins;
+    qcvm.prGlobalsFloat = old.globalsFloat;
+    qcvm.prGlobalsInt = old.globalsInt;
+    pr_strings.prSetStringsData(old.strings);
+    serverState.sv = old.sv;
+    sv.state = old.state;
+    sv.modelPrecache = old.precache;
+    sv.models = old.models;
+    sv.latePrecache = old.late;
+    sv.numEdicts = old.numEdicts;
+    sv.edicts = old.edicts;
+    sv.maxEdicts = old.maxEdicts;
+    qcvm.precacheAnyTime = old.anytime;
   }
 });
 

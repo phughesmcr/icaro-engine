@@ -10,10 +10,10 @@
 // "bind F11 zoom_in" is left out: F11 is the browser's fullscreen key. The
 // zoom_in and zoom_out aliases stay, for a bind of the player's own; the web
 // defaults (host.ts) bind z to +zoom.
-// "contrast 1.2" is left out too: the gamma pass (gamma.ts) covers only
-// the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
-// the two.
-// "gamma 0.95" is "gamma 1", id's default: the gamma pass does nothing at 1.
+// "contrast 1.2" is left out too: Icaro's default look is the unadjusted
+// picture, and contrast above 1 brightens every pixel of it (gamma and
+// contrast reach the HUD, menus and console as well as the view; draw2d_pass.ts).
+// "gamma 0.95" is "gamma 1", id's default: the pass does nothing at 1.
 
 /** @see Ironwail Quake/default_cfg.h default_cfg */
 export const defaultCfg = "unbindall\n" +

@@ -8,6 +8,7 @@ import { cvarFindVar, cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   sv_gameplayfix_maxvelocitylength,
+  sv_gameplayfix_setmodelrealbox,
   sv_gravity,
   sv_maxvelocity,
 } from "./phys_cvars.ts";
@@ -98,9 +99,9 @@ export const sv_sound_watersplash = new Cvar("sv_sound_watersplash", "");
  */
 export const sv_sound_land = new Cvar("sv_sound_land", "");
 // johnfitz (FitzQuake, kept by QuakeSpasm and Ironwail): noclip flies where
-// you look at sv_maxspeed. Deliberate deviation: Ironwail defaults it to 1;
-// the port defaults to 0, id's noclip
-export const sv_altnoclip = new Cvar("sv_altnoclip", "0", true);
+// you look at sv_maxspeed. Defaults to 1 as in QuakeSpasm and Ironwail (id's
+// noclip is 0): it flies where you look, which helps mappers and testers.
+export const sv_altnoclip = new Cvar("sv_altnoclip", "1", true);
 /** 0 turns lag compensation off */
 export const sv_antilag = new Cvar("sv_antilag", "1");
 /**
@@ -162,6 +163,7 @@ export function registerServerCvars(sounds: PhysicsSounds | null): void {
   cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
+  cvarRegisterVariable(sv_gameplayfix_setmodelrealbox);
   cvarRegisterVariable(sv_gameplayfix_elevators);
   cvarRegisterVariable(sv_holdtime);
   cvarRegisterVariable(sv_holdtime_closed);
