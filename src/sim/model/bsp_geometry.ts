@@ -790,6 +790,14 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
       // extents). A liquid face a compiler lit (no TEX_SPECIAL) keeps its
       // real extents and gets a lightmap, which water.ts uses while
       // r_litwater is on; with samples, it marks the map as having lit water.
+      // Deliberate deviation: the C's GL_SubdivideSurface stops the engine
+      // (Sys_Error "numverts") on a face this large, when the map is drawn
+      if (numedges > 60) {
+        comHostError(
+          "Mod_LoadFaces: liquid face " + surfnum + " has " + numedges +
+            " edges in " + loadmodel.name,
+        );
+      }
       flags |= SURF_DRAWTURB | modLiquidFlagFromName(tex.name);
       if (texinfos !== null && (texinfos.flags[texinfon] & TEX_SPECIAL) !== 0) {
         flags |= SURF_DRAWTILED;

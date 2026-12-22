@@ -175,6 +175,23 @@ Deno.test("a damaged .bsp is a Host_Error naming the file, whatever the byte of 
   randomEdits(writeMap("2psb", smallMap()), ".bsp", 1746, 100);
 });
 
+Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk that never ends", () => {
+  for (const format of [false, true, "2psb"]) {
+    const valid = writeMap(format, smallMap());
+    assertEquals(tryLoad(valid, ".bsp"), "ok", "the map as written");
+    for (
+      const [lump, what] of [[5, "nodes"], [9, "clipnodes"], [10, "leafs"]]
+    ) {
+      const bad = valid.slice();
+      // the lump table follows the version; each entry is offset and length
+      new DataView(bad.buffer).setInt32(4 + lump * 8 + 4, 0, true);
+      const result = tryLoad(bad, ".bsp");
+      assertEquals(result !== "ok", true, "no " + what + " (" + format + ")");
+      assertEquals(result.includes("fuzz/"), true, "names the file: " + result);
+    }
+  }
+});
+
 Deno.test("a damaged model that failed loads when the file is mended", () => {
   const valid = validMdl();
   const bad = valid.slice();
