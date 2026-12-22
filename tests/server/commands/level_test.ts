@@ -26,6 +26,7 @@ import {
 import { loopbackPeer, serverPeer } from "../../support/net_driver.ts";
 import {
   svc_cutscene,
+  svc_disconnect,
   svc_finale,
   svc_intermission,
   svc_print,
@@ -42,6 +43,11 @@ import {
 } from "../../../src/server/commands/level.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
 import { prSetGlobalInt, qcvm } from "../../../src/vm/progs.ts";
+import * as net from "../../../src/net/socket.ts";
+import { netState } from "../../../src/net/globals.ts";
+import { openSocket } from "../../support/net_sockets.ts";
+import { handPack } from "../../support/hand_pack.ts";
+import { comAddPack } from "../../../src/fs/game_files.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone
@@ -261,6 +267,82 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
   // A new game starts normally afterwards
   spawnMap(GD_BASE_MAPS.hub);
   assert(sv.active === true, "no new game");
+});
+
+Deno.test("changelevel to a damaged map tells the players, who wait for its level", () => {
+  const quake2 = new Uint8Array(200);
+  quake2.set(new TextEncoder().encode("IBSP"));
+  // BSP29, with a lump that isn't a whole number of records
+  const lumps = new Uint8Array(200);
+  const view = new DataView(lumps.buffer);
+  view.setInt32(0, 29, true);
+  for (let i = 0; i < 15; i++) {
+    view.setInt32(4 + i * 8, 124, true);
+    view.setInt32(8 + i * 8, 7, true);
+  }
+  const maps = {
+    short: new Uint8Array(3), // no model
+    noversion: new Uint8Array(200).fill(9), // a Host_Error
+    quake2, // a warning
+    lumps, // a Sys_Error
+  };
+  const files = Object.entries(maps).map(([name, data]) => ({
+    name: "maps/" + name + ".bsp",
+    filepos: 0,
+    filelen: data.length,
+    data,
+  }));
+  comAddPack(handPack({ filename: "damaged.pak", files }));
+  const player = svs.clients[0];
+  const connection = player.netconnection;
+  for (const name of Object.keys(maps)) {
+    spawnMap(GD_BASE_MAPS.hub);
+    const sent = [];
+    const sock = openSocket({ driver: 0, lastMessageTime: Infinity });
+    const saved = net.netDrivers[0];
+    net.netDrivers[0] = {
+      initialized: true,
+      canSendMessage: () => true,
+      canSendUnreliableMessage: () => true,
+      qSendMessage: (_sock, data) => {
+        sent.push(...data.data.subarray(0, data.cursize));
+        return 1;
+      },
+      sendUnreliableMessage: () => 1,
+      qGetMessage: () => 0,
+      checkNewConnections: () => null,
+      close() {},
+    };
+    try {
+      netState.netActiveConnections++;
+      player.netconnection = sock;
+      svConnectClient(0);
+      player.spawned = player.knowntoqc = true; // in the last level
+      sent.length = 0;
+      netState.netRefusedSecrets.push(new Uint8Array(1)); // a kicked player
+      cbufAddText("changelevel " + name + "\n");
+      let threw = null;
+      const original = console.error;
+      console.error = () => {};
+      try {
+        frame();
+      } catch (e) {
+        threw = e;
+      } finally {
+        console.error = original;
+      }
+      assertEqual(threw !== null, name === "lumps", name + ": " + threw);
+      assert(sv.active === false, name + ": still running");
+      assert(player.active === false, name + ": the player still waits");
+      assertEqual(sent.at(-1), svc_disconnect, name + ": not told");
+      assertEqual(netState.netRefusedSecrets.length, 0, name + ": still out");
+    } finally {
+      net.netDrivers[0] = saved;
+    }
+  }
+  player.netconnection = connection;
+  // and the next game starts
+  spawnMap(GD_BASE_MAPS.hub);
 });
 
 Deno.test("a server with a map list plays the next map, whatever QuakeC asks for", () => {

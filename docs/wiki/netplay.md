@@ -248,7 +248,9 @@ connect or a kick (a browser-hosted room refuses a kicked player, below); id's
 hangs. Starting a local
 game stops the retries. In a local game, `reconnect` is on [server](server.md). A
 `reconnect` that a remote server sends at a level change only waits for the level: a
-server can't make the client connect anywhere.
+server can't make the client connect anywhere. If that level can't start (a damaged
+map), a server in a browser ends the game and tells every client; a dedicated room
+exits, and its clients see a lost connection.
 
 ### Holding a place
 

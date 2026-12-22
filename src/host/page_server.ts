@@ -64,7 +64,7 @@ export const pageServer: HostServer = {
       cmdAddCommand(name, () => cmdForwardToServer(), CLIENT_OK);
     }
   },
-  active: () => false,
+  toShutdown: () => false,
   shutdown() {},
 };
 
