@@ -159,14 +159,6 @@ import { viewCopyEndFrame } from "./view_copy.ts";
 // glquake.h constants
 
 /**
- * gl_farclip, from QuakeSpasm and Ironwail (gl_rmain.c): the far clip
- * distance, 65536 by default as theirs. id's R_SetupGL hard-codes 4096, which
- * cuts off sky and wall surfaces farther away (lq_e1m4's sky in demo1): with
- * gl_clear 0 those pixels keep an earlier frame, even an earlier map's. With
- * zNear 4 the far plane barely changes depth precision: a 24-bit depth step
- * at distance z is about z * z / ( 4 * 2^24 ) units whatever the far plane.
- */
-/**
  * Draws see-through entities back to front (Ironwail gl_rmain.c r_alphasort).
  * Deviation: Ironwail's 0 orders them by the leaf they were first seen in;
  * here 0 leaves them in the order their meshes joined the scene.
@@ -178,6 +170,14 @@ export const r_alphasort: CvarDesc = {
   archive: true,
 };
 
+/**
+ * gl_farclip, from QuakeSpasm and Ironwail (gl_rmain.c): the far clip
+ * distance, 65536 by default as theirs. id's R_SetupGL hard-codes 4096, which
+ * cuts off sky and wall surfaces farther away (lq_e1m4's sky in demo1): with
+ * gl_clear 0 those pixels keep an earlier frame, even an earlier map's. With
+ * zNear 4 the far plane barely changes depth precision: a 24-bit depth step
+ * at distance z is about z * z / ( 4 * 2^24 ) units whatever the far plane.
+ */
 export const gl_farclip: CvarDesc = {
   name: "gl_farclip",
   string: "65536",

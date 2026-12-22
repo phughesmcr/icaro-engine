@@ -501,6 +501,10 @@ export function rDrawAliasModel(
       geometry.boundingSphere.radius = data.cullRadius;
     }
 
+    // Box3.setFromObject keeps geometry.boundingBox once computed; drop it so
+    // rSortEntities measures the attributes set below, not the first ones
+    geometry.boundingBox = null;
+
     if (skel !== null) {
       geometry.setAttribute("position", skel.posAttr);
       geometry.setAttribute("normal", skel.normalAttr);
