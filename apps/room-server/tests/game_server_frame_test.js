@@ -14,6 +14,7 @@ import {
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
 import { comEnsureFile } from "../../../src/fs/game_files.ts";
+import { comFetchThen } from "../../../src/fs/late_files.ts";
 import { hostInitCommands } from "../../../src/host/commands/register.ts";
 import { icaroGame } from "../../../src/games/icaro/game.ts";
 import { modInit, rInitTextures } from "../../../src/sim/model/load.ts";
@@ -106,6 +107,14 @@ async function roomTicks() {
   assertEqual(ran, 1, "no server: the command buffer");
   assert(netState.netTime >= 0, "no server: the net wasn't polled");
   assertEqual(netAtCommand, -1, "the command buffer runs before the net");
+
+  // what a fetched file was for
+  let found = null;
+  comFetchThen("no/such.file", (there) => found = there);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assertEqual(found, null, "before the tick");
+  Room_RunFrame(undefined, 0.1);
+  assertEqual(found, false, "in the tick");
 
   svSpawnServer(map);
 

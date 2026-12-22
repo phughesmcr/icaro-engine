@@ -6,6 +6,7 @@ import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
 import { cbufExecute, cbufIsEmpty } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
+import { comRunFetched } from "../fs/late_files.ts";
 import { netPoll } from "../net/driver.ts";
 import { localServer } from "./local_server.ts";
 import { host_maxfps, serverprofile } from "../sim/rules_cvars.ts";
@@ -181,6 +182,9 @@ function _hostFrameBeforeServer(time: number): boolean {
 
   // process console commands
   cbufExecute();
+
+  // Web-only: the files fetched during play that have arrived
+  comRunFetched();
 
   // Web-only: once quake.rc and the saved config have run (apps/web/src/main.ts: a URL's
   // ?cfg. settings go on top of them)

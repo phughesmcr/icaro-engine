@@ -15,9 +15,10 @@ import {
   msgWriteString,
 } from "../net/msg_write.ts";
 import { svcdp_precache } from "../net/protocol/protocol_defs.ts";
-import { sv, svs, svServer } from "./state.ts";
+import { sv, svServer } from "./state.ts";
 import type { Client } from "./state.ts";
-import { comEnsureFile, comFileUnfetched } from "../fs/game_files.ts";
+import { comFileUnfetched } from "../fs/game_files.ts";
+import { comFetchThen } from "../fs/late_files.ts";
 import { modForName } from "../sim/model/load.ts";
 import { modSetmodelBox } from "../sim/model/setmodel_box.ts";
 import type { Model } from "../sim/model/types.ts";
@@ -177,9 +178,24 @@ export function svMarkBoundsPending(e: Edict, index: number): void {
   else boundsPending.delete(e);
 }
 
-/** Drops every mark: a new level's entities are not the last one's. */
-export function svClearBoundsPending(): void {
+/**
+ * Which level's models are being loaded. Not svs.spawncount, which a level
+ * raises only once its entities, and what they precache, have loaded.
+ */
+let loadingLevel = 0;
+
+/** Drops every mark: a loaded game's entities have their saved boxes. */
+export function svDropBoundsMarks(): void {
   boundsPending.clear();
+}
+
+/**
+ * Drops every mark, and every fetch still going: a new level's entities and
+ * models are not the last one's.
+ */
+export function svClearBoundsPending(): void {
+  loadingLevel++;
+  svDropBoundsMarks();
 }
 
 /**
@@ -194,26 +210,24 @@ export function svLoadModel(index: number, name: string, required: boolean) {
   const sv = svServer();
   sv.models[index] = null;
   if (required === false && comFileUnfetched(name)) {
-    const level = svs.spawncount;
-    comEnsureFile(name).then((found) => {
-      if (svs.spawncount !== level) return; // the new level cleared its marks
+    const level = loadingLevel;
+    comFetchThen(name, (found) => {
+      if (loadingLevel !== level) return; // the new level cleared its marks
       // every mark for this index ends here, fetched or not; one whose
       // edict was freed (or reused) since is dropped unused
       const mod = found === true && sv.modelPrecache[index] === name ?
         modForName(name, false) :
         null;
       if (mod !== null) sv.models[index] = mod;
+      else if (sv.modelPrecache[index] === name) {
+        conWarning("Mod_LoadModel: " + name + " not found\n");
+      }
       for (const [e, marked] of boundsPending) {
         if (marked !== index) continue;
         boundsPending.delete(e);
         if (mod === null || e.free || e.v.modelindex !== index) continue;
         svSetModelBounds(e, mod);
         svLinkEdict(sv.world, e, false);
-      }
-    }, () => {
-      if (svs.spawncount !== level) return;
-      for (const [e, marked] of boundsPending) {
-        if (marked === index) boundsPending.delete(e);
       }
     });
     return;

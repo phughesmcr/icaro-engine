@@ -4,6 +4,7 @@
 import { conPrintf } from "../console/print.ts";
 import { cbufExecute } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
+import { comRunFetched } from "../fs/late_files.ts";
 import { netPoll } from "../net/driver.ts";
 import { svShutdownServer, svToShutdown } from "./host.ts";
 import { svCheckForNewClients } from "./signon.ts";
@@ -65,6 +66,7 @@ export function hostWorkerFrame(frametime: number): boolean {
     hostTiming.hostFrametime = frametime;
     hostTiming.hostNetframetime = frametime;
     cbufExecute();
+    comRunFetched(); // after the commands: an error here mustn't delay a map
     netPoll();
     if (sv.active) hostServerFrame();
     hostTiming.hostTime += frametime;

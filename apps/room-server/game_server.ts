@@ -19,6 +19,7 @@ import {
   comModDirs,
   comSetLooseFileBasePaths,
 } from "../../src/fs/game_files.ts";
+import { comRunFetched } from "../../src/fs/late_files.ts";
 import { comGameSettings } from "../../src/fs/game_settings.ts";
 import {
   GAME_SETTINGS_FILE,
@@ -586,6 +587,7 @@ function roomFrame(step: number) {
 
   // host.c _Host_Frame: the command buffer and the net, then the server
   cbufExecute();
+  comRunFetched();
   netPoll();
   if (!sv.active) return;
   serverFrame();

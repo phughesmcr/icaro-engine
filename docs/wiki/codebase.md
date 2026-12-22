@@ -79,6 +79,9 @@ it), and only `apps/` give the engine a renderer.
   needs a reference engine that refuses it too, or a reason in a comment and the
   PR. Damaged content is a `comHostError`, which the player can recover from,
   unless the reference quits.
+- What uses a file fetched during play and can fail, such as loading a model, goes
+  through `comFetchThen` (`src/fs/late_files.ts`), not a promise's `then`: it runs
+  in the next frame, which catches a `Host_Error`.
 - Keep `declare` on the fields of hot structs (`Cvar`, `Edict`, `Entity`, the BSP
   and model ones). Without it TypeScript writes initialisers that change how V8
   lays the object out.
