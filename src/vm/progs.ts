@@ -466,6 +466,13 @@ export interface Qcvm {
    */
   warnedRotatingBmodel: boolean;
   /**
+   * The progs has asked checkextension for DP_SV_PRECACHEANYTIME, or has been
+   * warned of precaching after loading, so it isn't warned again. Cleared
+   * when a progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.precacheanytime
+   */
+  precacheAnyTime: boolean;
+  /**
    * The progs is the 2021 rerelease's (it has `ex_centerprint` and no
    * `centerprint`), whose builtin numbers clash with some extensions', so
    * checkextension declines those. Set when a server progs loads.
@@ -645,6 +652,7 @@ function prNewQCVM(edictTable: EdictTable): Qcvm {
     prXfunction: null,
     prXstatement: 0,
     prEffectsMask: -1,
+    precacheAnyTime: false,
     rotatingBmodel: false,
     warnedRotatingBmodel: false,
     qexProgs: false,

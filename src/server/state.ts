@@ -187,6 +187,13 @@ export class Server implements EdictTable {
    * @see Quakespasm-Spiked Quake/server.h server_t.particle_precache
    */
   declare particlePrecache: (string | null)[];
+  /**
+   * The models and sounds precached after loading, in order, as the
+   * svcdp_precache code (kind in bits 14-15, index below) and name: sent to
+   * a client signing on again (svSendLatePrecaches), as it got the lists
+   * before them.
+   */
+  declare latePrecache: { code: number; name: string }[];
   declare lightstyles: (string | null)[];
   /** @see WinQuake/server.h server_t.num_edicts */
   declare numEdicts: number;
@@ -267,6 +274,7 @@ export class Server implements EdictTable {
     this.modelPrecache = new Array(MAX_MODELS).fill(null); // NULL terminated
     this.models = new Array(MAX_MODELS).fill(null);
     this.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);
+    this.latePrecache = [];
     this.soundPrecache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
     this.lightstyles = new Array(MAX_SV_LIGHTSTYLES).fill(null);
     this.numEdicts = 0;
@@ -708,6 +716,8 @@ export class Client {
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
+  /** the next sv.latePrecache entry to send */
+  declare lateidx: number;
   /** @see WinQuake/server.h client_t.last_message */
   declare lastMessage: number;
   declare netconnection: NetSocket | null;
@@ -774,6 +784,7 @@ export class Client {
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
+    this.lateidx = 0;
 
     this.lastMessage = 0; // reliable messages must be sent periodically
 

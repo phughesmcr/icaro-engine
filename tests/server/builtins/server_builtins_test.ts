@@ -39,7 +39,7 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
-import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { prEdictNum, prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -47,7 +47,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
 import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
+import { MAX_SOUNDS, SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
   svServerinfoInit,
@@ -102,6 +102,7 @@ const { clParseServerMessage } = await import(
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const {
   comAddPakSequence,
+  comEnsureFile,
   comFindFile,
   comSetLazyPakSize,
 } = await import("../../../src/fs/game_files.ts");
@@ -774,6 +775,7 @@ const PF_VTOS = 27;
 const PF_LIGHTSTYLE = 35;
 
 const PF_SETMODEL = 3;
+const PF_SETSIZE = 4;
 
 const PF_INFOKEY = 80;
 
@@ -1596,7 +1598,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
   }
 });
 
-Deno.test("a precache after loading accepts a name already precached", () => {
+Deno.test("a precache after loading accepts a name already precached, and adds a new one for the clients", () => {
   const saved = {
     builtins: qcvm.prBuiltins,
     numbuiltins: qcvm.prNumbuiltins,
@@ -1605,6 +1607,8 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     strings: qcvm.prStringsData,
     state: server.sv.state,
     precache: server.sv.soundPrecache,
+    late: server.sv.latePrecache,
+    anytime: qcvm.precacheAnyTime,
   };
 
   try {
@@ -1618,14 +1622,35 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     const precache = qcvm.prBuiltins[19];
     server.sv.state = ss_active;
     server.sv.soundPrecache = new Array(256).fill(null);
+    server.sv.soundPrecache[0] = "";
     server.sv.soundPrecache[1] = "misc/talk.wav";
+    server.sv.latePrecache = [];
+    qcvm.precacheAnyTime = true;
 
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     precache();
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 1, "returns the name");
+    assertEqual(server.sv.latePrecache.length, 0, "nothing new to tell");
     qcvm.prGlobalsInt[OFS_PARM0] = 15;
-    assertThrows(precache, /./, "a new name");
-    assertEqual(server.sv.soundPrecache[2], null, "not added");
+    precache();
+    assertEqual(server.sv.soundPrecache[2], "misc/new.wav", "added");
+    assertEqual(
+      JSON.stringify(server.sv.latePrecache),
+      JSON.stringify([{ code: 0x8000 | 2, name: "misc/new.wav" }]),
+      "a sound, number 2, for the clients",
+    );
+    precache();
+    assertEqual(server.sv.latePrecache.length, 1, "told once");
+
+    // a full list during play refuses the name; it ends the map as it loads
+    server.sv.soundPrecache = new Array(MAX_SOUNDS).fill("x");
+    qcvm.prGlobalsInt[OFS_PARM0] = 15;
+    server.sv.soundPrecache[1] = "other.wav";
+    server.sv.soundPrecache[2] = "other.wav";
+    precache();
+    assertEqual(server.sv.latePrecache.length, 1, "nothing told");
+    server.sv.state = ss_loading;
+    assertThrows(precache, /Program error/, "overflow as it loads");
   } finally {
     qcvm.prBuiltins = saved.builtins;
     qcvm.prNumbuiltins = saved.numbuiltins;
@@ -1634,6 +1659,121 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     pr_strings.prSetStringsData(saved.strings);
     server.sv.state = saved.state;
     server.sv.soundPrecache = saved.precache;
+    server.sv.latePrecache = saved.late;
+    qcvm.precacheAnyTime = saved.anytime;
+  }
+});
+
+// A model a lazily opened pak has yet to fetch, precached during play: the
+// frame neither waits for it nor ends the map, and the model is there once it
+// is fetched
+Deno.test("precache_model during play doesn't wait for a file its pak has yet to fetch", async () => {
+  const LATE = "maps/late_rock.bsp";
+  const brush = Room_Build(Room_Parse("rock", {
+    title: "rock",
+    size: [1536, 1536, 256],
+    light: [64, 176],
+    start: { origin: [96, 96, 24], angle: 0 },
+  }));
+  assert(
+    brush.length > 32 * 1024,
+    "over 32k, so the pak leaves it: " + brush.length,
+  );
+  const pak = makePak([[LATE, brush]]);
+  const wasModified = comArgsState.comModified;
+  const realFetch = globalThis.fetch;
+  const old = {
+    builtins: qcvm.prBuiltins,
+    numbuiltins: qcvm.prNumbuiltins,
+    globalsFloat: qcvm.prGlobalsFloat,
+    globalsInt: qcvm.prGlobalsInt,
+    strings: qcvm.prStringsData,
+    sv: serverState.sv,
+    state: sv.state,
+    precache: sv.modelPrecache,
+    models: sv.models,
+    late: sv.latePrecache,
+    anytime: qcvm.precacheAnyTime,
+    numEdicts: sv.numEdicts,
+    edicts: sv.edicts,
+    maxEdicts: sv.maxEdicts,
+  };
+  comSetLazyPakSize(0);
+  globalThis.fetch = stubFetch(pak);
+  try {
+    assert(await comAddPakSequence(PAK_URL) === 1, "pak added");
+    assert(comFindFile(LATE) === null, "unfetched");
+    const globals = new ArrayBuffer(64 * 4);
+    qcvm.prGlobalsFloat = new Float32Array(globals);
+    qcvm.prGlobalsInt = new Int32Array(globals);
+    pr_strings.prSetStringsData(
+      new TextEncoder().encode("\0" + LATE + "\0other.mdl\0"),
+    );
+    prInitBuiltins();
+    serverState.sv = sv;
+    sv.state = ss_active;
+    sv.modelPrecache = ["", "maps/world.bsp"];
+    sv.models = [null, null];
+    sv.latePrecache = [];
+    qcvm.precacheAnyTime = true;
+    qcvm.prGlobalsInt[OFS_PARM0] = 1;
+    qcvm.prBuiltins[PF_PRECACHE_MODEL]();
+    // 1 had setmodel only; 2 had setmodel then a point setsize; 3 was freed;
+    // 4 had setmodel to a name that isn't numbered, during play
+    sv.edicts = prAllocEdicts(5, 105);
+    sv.numEdicts = 5;
+    sv.maxEdicts = 5;
+    const setmodel = (n: number, str: number) => {
+      prEdictNum(n).free = false;
+      qcvm.prGlobalsInt[OFS_PARM0] = n;
+      qcvm.prGlobalsInt[OFS_PARM1] = str;
+      qcvm.prBuiltins[PF_SETMODEL]();
+    };
+    for (const n of [1, 2, 3]) setmodel(n, 1);
+    qcvm.prGlobalsInt.fill(0, OFS_PARM1, OFS_PARM1 + 9); // a point box
+    qcvm.prGlobalsInt[OFS_PARM0] = 2;
+    qcvm.prBuiltins[PF_SETSIZE]();
+    prEdictNum(3).free = true;
+    setmodel(4, 1);
+    setmodel(4, 12);
+    assertEqual(
+      prEdictNum(4).v.modelindex,
+      0,
+      "refused name: model 0, no error",
+    );
+
+    assertEqual(sv.modelPrecache[2], LATE, "numbered");
+    assertEqual(sv.models[2], null, "not loaded yet, and no error");
+    assertEqual(
+      JSON.stringify(sv.latePrecache),
+      JSON.stringify([{ code: 2, name: LATE }]),
+      "the clients are told at once",
+    );
+    await comEnsureFile(LATE);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert(sv.models[2] !== null && sv.models[2].numsurfaces > 0, "loaded");
+    assert(prEdictNum(1).v.size[0] > 0, "setmodel-only entity gets the box");
+    assertEqual(prEdictNum(2).v.size[0], 0, "a setsize entity is left alone");
+    assertEqual(prEdictNum(3).v.size[0], 0, "a freed entity is left alone");
+    assertEqual(prEdictNum(4).v.size[0], 0, "a later setmodel drops the mark");
+  } finally {
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    comArgsState.comModified = wasModified;
+    qcvm.prBuiltins = old.builtins;
+    qcvm.prNumbuiltins = old.numbuiltins;
+    qcvm.prGlobalsFloat = old.globalsFloat;
+    qcvm.prGlobalsInt = old.globalsInt;
+    pr_strings.prSetStringsData(old.strings);
+    serverState.sv = old.sv;
+    sv.state = old.state;
+    sv.modelPrecache = old.precache;
+    sv.models = old.models;
+    sv.latePrecache = old.late;
+    sv.numEdicts = old.numEdicts;
+    sv.edicts = old.edicts;
+    sv.maxEdicts = old.maxEdicts;
+    qcvm.precacheAnyTime = old.anytime;
   }
 });
 

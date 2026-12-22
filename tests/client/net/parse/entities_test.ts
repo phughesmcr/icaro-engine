@@ -11,7 +11,7 @@ const {
   clParseServerMessage,
 } = await import("../../../../src/client/net/parse/message.ts");
 const { clEntityNum } = await import("../../../../src/client/slots.ts");
-const { cls } = await import("../../../../src/client/session.ts");
+const { cl, cls } = await import("../../../../src/client/session.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
 const msgIo = await import("../../../../src/net/msg_write.ts");
@@ -211,4 +211,13 @@ Deno.test("a model index past MAX_MODELS is a host error, in a packet entity or 
       () => clParseServerMessage(),
     );
   }, "CL_ParseModel: bad modnum");
+});
+
+// A model precached after loading: its svcdp_precache may arrive after the
+// update that names it
+Deno.test("an update naming a model the client has yet to be told of gives the entity no model", () => {
+  cl.modelPrecache[40] = undefined;
+  // U_MOREBITS, then U_MODEL in the second byte, entity 5, model 40
+  withServerBytes(15, [0x81, 0x04, 5, 40], () => clParseServerMessage());
+  assertEqual(clEntityNum(5).model, null, "no model, not undefined");
 });

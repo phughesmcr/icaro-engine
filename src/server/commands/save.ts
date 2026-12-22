@@ -1,10 +1,7 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Server. save, load and the server's autosave write.
 
-import {
-  svLoadParticlePrecaches,
-  svSaveParticlePrecaches,
-} from "../builtins/particles.ts";
+import { svLoadExtended, svSaveExtended } from "../precache.ts";
 import {
   storageGetSetting,
   storageRequestPersistence,
@@ -193,15 +190,7 @@ function hostWriteSave(name: string): boolean {
     edWrite(lines, prEdictNum(i));
   }
 
-  // styles past the 64 lines, in the extended block as Quakespasm-Spiked
-  const extraStyles: string[] = [];
-  for (let i = MAX_LIGHTSTYLES; i < MAX_SV_LIGHTSTYLES; i++) {
-    const style = sv.lightstyles[i];
-    // a pattern that would end the string or the comment is not stored
-    if (!style || /["\n]|\*\//.test(style)) continue;
-    extraStyles.push(`sv.lightstyles ${i} "${style}"`);
-  }
-  svSaveParticlePrecaches(lines, extraStyles);
+  svSaveExtended(lines);
 
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
@@ -304,7 +293,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
     sv.lightstyles[i] = allLines[lineIdx] ?? "";
     lineIdx++;
   }
-  // the styles past them are in the extended block (svLoadParticlePrecaches)
+  // the styles past them are in the extended block (svLoadExtended)
   for (let i = MAX_LIGHTSTYLES; i < MAX_SV_LIGHTSTYLES; i++) {
     sv.lightstyles[i] = null;
   }
@@ -350,7 +339,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
   // QuakeSpasm and Ironwail leave it as the game before had it.
   svs.serverflags = prGlobalStruct().serverflags;
 
-  svLoadParticlePrecaches(allLines);
+  svLoadExtended(allLines);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
   // last one, so none is left in the world (id leaves them linked).

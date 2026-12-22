@@ -12,8 +12,14 @@ import { conDPrintf, conWarning } from "../../console/print.ts";
 import { edAlloc, edFree } from "../../vm/edict.ts";
 import { edCopyentity, prCheckpvs } from "../../vm/builtins/entities.ts";
 import { edFindString } from "../../vm/edict_find.ts";
-import { modForName } from "../../sim/model/load.ts";
-import { modSetmodelBox } from "../../sim/model/setmodel_box.ts";
+import {
+  PRECACHE_MODEL,
+  PRECACHE_SOUND,
+  svLatePrecache,
+  svLoadModel,
+  svMarkBoundsPending,
+  svSetModelBounds,
+} from "../precache.ts";
 import {
   prEdictNum,
   prEdicts,
@@ -41,12 +47,7 @@ import { prRunError } from "../../vm/exec.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 import { svLinkEdict } from "../../sim/world.ts";
 import { svs, svServer } from "../state.ts";
-import {
-  vec3Origin,
-  vectorCopy,
-  vectorLength,
-  vectorSubtract,
-} from "../../sim/mathlib.ts";
+import { vectorCopy, vectorLength, vectorSubtract } from "../../sim/mathlib.ts";
 
 /**
  * setorigin (entity, origin)
@@ -79,6 +80,7 @@ export function pfSetsize(): void {
   vectorCopy(min, e.v.mins);
   vectorCopy(max, e.v.maxs);
   vectorSubtract(max, min, e.v.size);
+  svMarkBoundsPending(e, 0);
 
   svLinkEdict(svServer().world, e, false);
 }
@@ -103,6 +105,18 @@ export function pfSetmodel(): void {
       i >= svServer().modelPrecache.length ||
       svServer().modelPrecache[i] == null
     ) {
+      // Deviation: during play, a precache_model that overflowed (or one a
+      // mod never made) leaves the entity with model 0 and a warning; while
+      // the map loads it is still the error, to catch a missing precache.
+      if (svServer().state !== ss_loading) {
+        conWarning("PF_setmodel: no precache: " + m + "\n");
+        e.v.model = 0;
+        e.v.modelindex = 0;
+        svSetModelBounds(e, null);
+        svMarkBoundsPending(e, 0);
+        svLinkEdict(svServer().world, e, false);
+        return;
+      }
       prRunError("no precache: " + m + "\n");
     }
   }
@@ -115,14 +129,11 @@ export function pfSetmodel(): void {
   // bmodels", a brush model's clip box. An alias model's box stays id's +/-16
   // unless sv_gameplayfix_setmodelrealbox is 1 (modSetmodelBox).
   // @see Quakespasm-Spiked Quake/pr_cmds.c PF_sv_setmodel
-  const mod = svServer().models[i];
-  if (mod !== null) {
-    modSetmodelBox(mod, e.v.mins, e.v.maxs, e.v.size);
-  } else {
-    vectorCopy(vec3Origin, e.v.mins);
-    vectorCopy(vec3Origin, e.v.maxs);
-    vectorCopy(vec3Origin, e.v.size);
-  }
+  const mod = svServer().models[i] ?? null;
+  svSetModelBounds(e, mod);
+  // a model still being fetched gives its box when it arrives, unless a
+  // setsize has set one by then
+  svMarkBoundsPending(e, mod === null ? i : 0);
 
   svLinkEdict(svServer().world, e, false);
 }
@@ -299,13 +310,21 @@ function prCheckEmptyString(s: string | null): void {
   }
 }
 
-// After loading, only a name already precached is accepted: a client has no
-// way to learn a new one (Quakespasm-Spiked pr_cmds.c adds it and sends
-// svcdp_precache). id errors for both.
-function prCheckLatePrecache(names: (string | null)[], name: string): void {
-  if (svServer().state !== ss_loading && !names?.includes(name)) {
-    prRunError("PF_Precache_*: Precache can only be done in spawn functions");
-  }
+/**
+ * After loading, a precache adds its name and tells the clients
+ * (svLatePrecache), as Quakespasm-Spiked's does; id's raises an error that
+ * ends the map. A progs that hasn't asked for DP_SV_PRECACHEANYTIME is warned
+ * once, as there.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c PF_sv_precache_model
+ */
+function svWarnLatePrecache(what: string, name: string): void {
+  if (qcvm.precacheAnyTime === true) return;
+  conWarning(
+    what + '("' + name +
+      "\"): 'DP_SV_PRECACHEANYTIME' not checked, so precaches should only be done in spawn functions\n",
+  );
+  // once; Quakespasm-Spiked warns every time with developer on
+  qcvm.precacheAnyTime = true;
 }
 
 /** @see WinQuake/pr_cmds.c PF_precache_file */
@@ -320,40 +339,55 @@ export function pfPrecacheSound(): void {
   prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
   prCheckEmptyString(s);
 
-  prCheckLatePrecache(svServer().soundPrecache, s);
-
-  if (svServer().soundPrecache) {
+  const sv = svServer();
+  const late = sv.state !== ss_loading;
+  if (sv.soundPrecache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
-      if (svServer().soundPrecache[i] == null) {
-        svServer().soundPrecache[i] = s;
+      if (sv.soundPrecache[i] == null) {
+        if (late) {
+          svWarnLatePrecache("PF_precache_sound", s);
+          svLatePrecache(PRECACHE_SOUND, i, s);
+        }
+        sv.soundPrecache[i] = s;
         return;
       }
 
-      if (svServer().soundPrecache[i] === s) {
+      if (sv.soundPrecache[i] === s) {
         return;
       }
     }
 
+    // A full list ends the map as it loads, as id's does; a precache during
+    // play is refused, as a sound that is not precached is
+    if (late) {
+      conWarning("PF_precache_sound: overflow, " + s + " not precached\n");
+      return;
+    }
     prRunError("PF_precache_sound: overflow");
   }
 }
 
 // Precaches the model, or finds it, and gives its index
 function svPrecacheModel(s: string): number {
-  const precache = svServer().modelPrecache;
-  prCheckLatePrecache(precache, s);
+  const sv = svServer();
+  const precache = sv.modelPrecache;
   if (precache === null || precache === undefined) return 0;
+  const late = sv.state !== ss_loading;
   for (let i = 0; i < MAX_MODELS; i++) {
     if (precache[i] === null || precache[i] === undefined) {
+      if (late) svWarnLatePrecache("PF_precache_model", s);
       precache[i] = s;
       // Quakespasm-Spiked: only the world (model 1) has to load
-      svServer().models[i] = modForName(s, i === 1);
-      if (svServer().models[i] === null) {
-        conWarning("Mod_LoadModel: " + s + " not found\n");
-      }
+      svLoadModel(i, s, i === 1);
+      if (late) svLatePrecache(PRECACHE_MODEL, i, s);
       return i;
     }
     if (precache[i] === s) return i;
+  }
+  // As for a sound: during play it is refused, with model 0, which has none
+  if (late) {
+    conWarning("PF_precache_model: overflow, " + s + " not precached\n");
+    return 0;
   }
   prRunError("PF_precache_model: overflow");
 }

@@ -647,6 +647,8 @@ export function clParseSvcdpPrecache(_cmd: number) {
     cl.particlePrecache[index] = name.toLowerCase();
     clientEffects.pscriptPrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
+    // a sound in a pak not yet fetched is fetched, decoded and let go by
+    // sLoadSound; the slot holds its Sfx at once
     cl.soundPrecache[index] = sPrecacheSound(name);
   }
 }

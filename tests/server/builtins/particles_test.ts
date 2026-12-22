@@ -39,10 +39,11 @@ const {
   svEmitEffect,
   svParseEffectKey,
   svTrailEffect,
-  svLoadParticlePrecaches,
-  svSaveParticlePrecaches,
   svSendParticlePrecaches,
 } = await import("../../../src/server/builtins/particles.ts");
+const { svLoadExtended, svSaveExtended } = await import(
+  "../../../src/server/precache.ts"
+);
 const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
 const { prExtfields } = await import("../../../src/vm/edict.ts");
 const { MAX_PARTICLETYPES } = await import(
@@ -234,17 +235,21 @@ Deno.test("an effectinfo name numbers the whole file", () => {
 Deno.test("savegames keep the effect numbers", () => {
   level(ss_loading);
   const lines = ["}"];
-  svSaveParticlePrecaches(lines);
-  assertEqual(lines.length, 1, "nothing to keep, nothing written");
+  svSaveExtended(lines);
+  assertEqual(
+    lines.some((l) => l.startsWith("sv.particle_")),
+    false,
+    "nothing to keep",
+  );
   effectnum("spark.puff");
   effectnum("TE_PUFF");
-  svSaveParticlePrecaches(lines);
+  svSaveExtended(lines);
   level(ss_loading);
-  svLoadParticlePrecaches(lines);
+  svLoadExtended(lines);
   assertEqual(sv.particlePrecache[2], "TE_PUFF", "restored by number");
   assertEqual(sv.particlePrecache[3], null, "no more");
   level(ss_loading);
-  svLoadParticlePrecaches(["}"]);
+  svLoadExtended(["}"]);
   assertEqual(sv.particlePrecache[1], null, "a save without them");
 });
 

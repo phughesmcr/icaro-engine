@@ -264,6 +264,7 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
 
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
+  qcvm.precacheAnyTime = false;
   qcvm.rotatingBmodel = false;
   qcvm.warnedRotatingBmodel = false;
   // Quakespasm-Spiked PR_EnableExtensions: the rerelease's progs declares

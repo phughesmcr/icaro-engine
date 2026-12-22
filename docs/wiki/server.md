@@ -161,7 +161,6 @@ rerelease save goes to the game it names, over the running base.
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
 | Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
-| Quakespasm-Spiked's additions to a save: model and sound precaches | QSS | missing | light styles above 63 (up to 255) and particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
 | A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 
