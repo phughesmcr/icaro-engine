@@ -72,7 +72,14 @@
 	<link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/2064x2752.png">
 	<link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2752x2064.png">
 	<!-- /splash -->
+	<link rel="preload" href="static/icaro.woff" as="font" type="font/woff" crossorigin>
 	<style>
+		/* The menu's letters (content/base/gen/webfont.js), 8 pixels tall: text in
+		them is a multiple of 8 px */
+		@font-face {
+			font-family: Pixel;
+			src: url("static/icaro.woff") format("woff");
+		}
 		* {
 			margin: 0;
 			padding: 0;
@@ -121,28 +128,29 @@
 			z-index: 100;
 			background: #000;
 			color: #f3ece0;
-			font-family: ui-sans-serif, system-ui, sans-serif;
+			font-family: Pixel, ui-monospace, monospace;
 			/* Covers the canvas during the pak fetch, so a pinch lands here. */
 			touch-action: none;
 		}
-		/* Same mark as static/icon.svg, cropped to the sun and wings. */
+		/* static/icon.svg's mark as the game's pictures have it, a pixel to 8 of
+		its units; the launcher and Game data copy it (src/page_ui.ts). */
 		.loading-mark {
-			width: 168px;
+			width: 147px;
 			height: auto;
 		}
 		.loading-name {
-			font-size: 13px;
-			font-weight: 600;
+			font-size: 24px;
+			font-weight: 400;
 			line-height: 1;
-			letter-spacing: 0.46em;
-			text-indent: 0.46em;
+			letter-spacing: 8px;
+			text-indent: 8px;
 		}
 		.loading-line {
 			max-width: 22rem;
 			padding: 0 24px;
 			color: #9a9388;
-			font-size: 13px;
-			line-height: 1.45;
+			font-size: 16px;
+			line-height: 1.5;
 			text-align: center;
 		}
 		#loading-progress {
@@ -174,14 +182,19 @@
 </head>
 <body>
 	<div id="loading">
-		<svg class="loading-mark" viewBox="48 92 416 328" aria-hidden="true">
-			<g transform="translate(0 36)">
-				<circle cx="256" cy="140" r="72" fill="#f2a531"/>
-				<g fill="#f3ece0">
-					<path d="M236 268 L60 176 L84 250 L112 244 L132 300 L162 294 L186 346 L236 372 Z"/>
-					<path d="M276 268 L452 176 L428 250 L400 244 L380 300 L350 294 L326 346 L276 372 Z"/>
-				</g>
-			</g>
+		<svg class="loading-mark" viewBox="0 0 49 34" shape-rendering="crispEdges" aria-hidden="true">
+			<path fill="#fff31b" d="M20 0h9v1h-9zM19 1h11v1h-11zM18 2h13v1h-13z"/>
+			<path fill="#efdf17" d="M17 3h15v1h-15zM16 4h17v1h-17z"/>
+			<path fill="#dbcb13" d="M16 5h17v1h-17zM16 6h17v1h-17z"/>
+			<path fill="#cbb70f" d="M16 7h17v1h-17zM16 8h17v1h-17z"/>
+			<path fill="#bba70f" d="M16 9h17v1h-17zM16 10h17v1h-17z"/>
+			<path fill="#ab970b" d="M16 11h17v1h-17zM16 12h17v1h-17z"/>
+			<path fill="#ffffff" d="M0 13h1v1h-1zM48 13h1v1h-1zM0 14h3v1h-3zM46 14h3v1h-3zM1 15h4v1h-4zM44 15h4v1h-4zM1 16h6v1h-6zM42 16h6v1h-6zM1 17h8v1h-8zM40 17h8v1h-8zM2 18h9v1h-9zM38 18h9v1h-9zM2 19h10v1h-10zM37 19h10v1h-10zM2 20h12v1h-12zM35 20h12v1h-12z"/>
+			<path fill="#9b8307" d="M17 13h15v1h-15zM18 14h13v1h-13z"/>
+			<path fill="#8b7307" d="M19 15h11v1h-11zM20 16h9v1h-9z"/>
+			<path fill="#ebebeb" d="M3 21h13v1h-13zM33 21h13v1h-13zM7 22h11v1h-11zM31 22h11v1h-11zM7 23h13v1h-13zM29 23h13v1h-13zM8 24h14v1h-14zM27 24h14v1h-14zM8 25h14v1h-14zM27 25h14v1h-14zM8 26h14v1h-14zM27 26h14v1h-14z"/>
+			<path fill="#dbdbdb" d="M9 27h13v1h-13zM27 27h13v1h-13zM13 28h9v1h-9zM27 28h9v1h-9zM14 29h8v1h-8zM27 29h8v1h-8zM14 30h8v1h-8zM27 30h8v1h-8z"/>
+			<path fill="#bbbbbb" d="M14 31h8v1h-8zM27 31h8v1h-8zM15 32h7v1h-7zM27 32h7v1h-7zM15 33h7v1h-7zM27 33h7v1h-7z"/>
 		</svg>
 		<p class="loading-name">ICARO</p>
 		<p class="loading-line">A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.</p>
