@@ -265,8 +265,8 @@ function parseBspFormat(version: number, modName: string): BspFormat {
     case BSP2VERSION_BSP2:
       return BSP_FORMAT_BSP2;
     default:
-      // Deliberate deviation (id, QuakeSpasm: Sys_Error): any file that is no
-      // model ends up here, such as one a damaged savegame names, so it drops
+      // Deliberate deviation (id, QuakeSpasm: Sys_Error): most files that are
+      // no model end up here, such as one a damaged savegame names, so it drops
       // to the console instead of ending the program
       comHostError(
         "Mod_LoadBrushModel: " + modName +
