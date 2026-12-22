@@ -740,7 +740,8 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 
     // Deviation from id ("FIXME: do this right", then +/-16): the bounds of
     // every pose, as QuakeSpasm and Ironwail. Outside the uploader block, so
-    // a dedicated or headless server's setmodel gets them too.
+    // a dedicated or headless server has them; its setmodel uses them only under
+    // sv_gameplayfix_setmodelrealbox 1, else +/-16 as id's.
     calcAliasBounds(mod, header, bytes, ctx.poseOffsets);
 
     // Not in the C: a host with no renderer never draws, and nothing else reads
