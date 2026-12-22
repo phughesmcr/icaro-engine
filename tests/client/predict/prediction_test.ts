@@ -38,6 +38,7 @@ import {
   PUSHSTOP_UNCAPPED,
 } from "../../../src/games/shared/protocol.ts";
 import { PacketEntities } from "../../../src/net/protocol/packet_entities.ts";
+import { PS_MAXS, PS_MINS } from "../../../src/net/protocol/snapshot_state.ts";
 
 import {
   cl_nopred,
@@ -1534,7 +1535,7 @@ function brushModel(axis, reach) {
  * One server message in parse/message.ts's order: its time, the view player's
  * state, then the packet entities holding brush entity 2 at brush
  */
-function brushMessage(seq, time, player, brush) {
+function brushMessage(seq, time, player, brush, box = null) {
   cl.mtime[1] = cl.mtime[0];
   cl.mtime[0] = time;
   clSetServerState(player, [0, 0, 0], true);
@@ -1547,6 +1548,28 @@ function brushMessage(seq, time, player, brush) {
   state.solid = PS_BSP;
   state.origin.set(brush);
   pak.store(0, state);
+  if (box !== null) {
+    const fields = new Float32Array(64);
+    fields.set(box[0], PS_MINS);
+    fields.set(box[1], PS_MAXS);
+    clSetPlayerInfo(
+      cl.playerentity - 1,
+      player,
+      [0, 0, 0],
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      1,
+      0,
+      0,
+      fields,
+      0,
+    );
+  }
   // the client frame that reads the message predicts from it
   clPredictMove();
 }
@@ -1758,6 +1781,37 @@ Deno.test("a closing door is predicted to push the player", () => {
     assertNear(idleThree()[0], player[0] + 8.4, 0.1);
     assertNear(idleThree()[2], player[2], 0.1);
   });
+});
+
+// a door face whose hulls are the three the compiler makes: the box of a player
+// 16, 32 or 64 wide reaches that far either side of the face
+function doorModel() {
+  const door = brushModel(0, 16);
+  door.hulls.push(brushModel(0, 32).hulls[1]);
+  return door;
+}
+
+Deno.test("a closing door pushes a player in the hull that fits their box", () => {
+  const closing = (box, x) => {
+    let moved = null;
+    withBrush(doorModel(), worldmodel, () => {
+      const player = [x, 0, 24.03125];
+      brushMessage(1, 1, player, [-10, 0, 0], box);
+      brushMessage(2, 1.05, player, [0, 0, 0], box);
+      moved = idleThree()[0] - x;
+    });
+    return moved;
+  };
+  const small = [[-8, -8, -24], [8, 8, 32]];
+  const large = [[-32, -32, -24], [32, 32, 32]];
+  // the door's face goes 0 to 8.4 in the 42 ms predicted. A 16 wide box
+  // has its edge at x - 8: 10 units clear of the face at 0, so no push
+  assertNear(closing(small, 18.03125), 0, 0.1, "small, clear of the face");
+  // 64 wide: the edge x - 32 is 2 units from the face at 0, which ends
+  // 6.4 units into the box, so it is pushed with the door's 8.4
+  assertNear(closing(large, 34.03125), 8.4, 0.1, "large, pushed");
+  // the standard box, as before: touching, pushed 8.4
+  assertNear(closing(null, 16.03125), 8.4, 0.1, "standard");
 });
 
 /**

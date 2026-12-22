@@ -21,7 +21,7 @@ import {
   pmGetWaterType,
 } from "../../sim/pmove/pmove_state.ts";
 import { playerMove, pmoveInit, pmPlayerMove } from "../../sim/pmove/pmove.ts";
-import { pmHullPointContents } from "../../sim/pmove/pmove_hull.ts";
+import { pmHullFor, pmHullPointContents } from "../../sim/pmove/pmove_hull.ts";
 import type { PlayerMove, PmUsercmd } from "../../sim/pmove/pmove_state.ts";
 import { nqDropPunchAngle } from "../../sim/nq_move.ts";
 import { moveSteps } from "../../sim/pmove/move_steps.ts";
@@ -940,6 +940,7 @@ const _moverBase = new Float32Array(3 * MAX_PHYSENTS);
 const _moverLimit = new Float64Array(MAX_PHYSENTS); // msec it is moved on
 let _moverCount = 0;
 const _moverPoint = new Float32Array(3);
+const _moverOffset = new Float32Array(3);
 
 function clResetMovers() {
   _brushCount[0] = 0;
@@ -1102,8 +1103,14 @@ function clRunMovers(from: number, to: number) {
     clPlaceMover(i, to);
     const pent = clientMove.physents[index];
     if (!carried) {
-      const hull = pent.model!.hulls[1];
-      vectorSubtract(clientMove.origin, pent.origin, _moverPoint);
+      // the hull that fits the player's box, as pmove clips it
+      const hull = pmHullFor(
+        pent,
+        clientMove.mins,
+        clientMove.maxs,
+        _moverOffset,
+      );
+      vectorSubtract(clientMove.origin, _moverOffset, _moverPoint);
       if (
         pmHullPointContents(hull, hull.firstclipnode, _moverPoint) !==
           CONTENTS_SOLID
@@ -1647,9 +1654,8 @@ const _crossStep = new Float64Array(4);
  * adds (the program's own solids, csqc/input.ts). The movetype is pmove's
  * (PM_MOVETYPE_*); dead entities don't jump or swim up.
  *
- * Deviation: the hull is the standard player's, as in prediction. Quakespasm-
- * Spiked's PF_both_pmove sizes it from the entity's mins and maxs, but the
- * BSP hulls here are fixed (pmove.ts).
+ * The hull is sized from `mins` and `maxs`, as Quakespasm-Spiked's
+ * PF_both_pmove does (pmHullFor).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
  */
 export function clRunPlayerPhysics(
@@ -2694,6 +2700,8 @@ export function clResetPrediction(): void {
   for (let i = 0; i < MAX_CLIENTS; i++) {
     const pplayer = predictedPlayers[i];
     pplayer.active = false;
+    vectorCopy(playerMins, pplayer.mins); // not the last map's box
+    vectorCopy(playerMaxs, pplayer.maxs);
     pplayer.serverSequence = -1;
     pplayer.modelindex = 0;
     pplayer.flags = 0;
