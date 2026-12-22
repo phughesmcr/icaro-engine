@@ -14,7 +14,12 @@
 //
 // Limits: the game's tics and the wall time are capped (a run that reaches
 // one ends, and its result says which), the process's heap is capped (running
-// out of memory ends only that process), and Math.random is seeded. The
+// out of memory ends only that process) and the typed arrays and buffers it
+// may hold outside the heap (exec_runner.js), and Math.random is seeded. What
+// an earlier run could leave, or the machine could tell a run, is closed: no
+// storage globals (and an environment with no folder to keep them in), frozen
+// clocks, seeded random bytes, no path in a result. Runners are killed when the
+// server closes its sessions or is signalled, and end themselves when it dies. The
 // result carries the calls, the tics and the state hash the last result ends
 // with, so a run can be repeated: the same seed, map, skill and calls give the
 // same state. The child clamps nothing: the server limits each call's tics to
@@ -23,6 +28,7 @@
 //
 // This module imports no engine: the server hands it the session.
 
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
 
@@ -56,6 +62,13 @@ const TEXT_CHARS = 20_000; // of one call's text, as the program sees it
 const LINE_BYTES = 1 << 20; // of one line from the process
 const HEAP_MB = 64;
 const STDERR_BYTES = 4096;
+
+// Deno keeps localStorage and caches on disk, under its cache folder: a folder
+// that can't exist leaves them nowhere to be written, as the runner has no
+// grant to write anywhere else (and no storage globals: exec_runner.js)
+const NO_DENO_DIR = Deno.build.os === "windows" ?
+  "NUL\\deno" :
+  "/dev/null/deno";
 
 const RUNNER = new URL("./exec_runner.js", import.meta.url);
 const IMPORT_MAP = new URL("./exec_import_map.json", import.meta.url);
@@ -105,6 +118,8 @@ export type ExecResult = {
   logs_dropped?: number;
   calls: ExecCall[]; // the first EXEC_MAX_CALLS
   calls_total: number;
+  // false when the list is cut or an argument is: the calls don't repeat it
+  replayable: boolean;
   tics: number; // the game's tics the calls ran
   ms: number;
   seed: number;
@@ -224,6 +239,75 @@ async function tail(stream: ReadableStream<Uint8Array>): Promise<string> {
 
 const MEMORY = /out of memory|heap limit|allocation failed|OOM/i;
 
+// The runners alive now: a server that ends must not leave one looping
+const runners = new Set<Deno.ChildProcess>();
+
+/** Kills every runner at once (the server ending, or closing its sessions) */
+export function kill_runners(): void {
+  for (const proc of runners) {
+    try {
+      proc.kill("SIGKILL");
+    } catch {
+      // already ended
+    }
+  }
+  runners.clear();
+}
+
+// What names this machine: where the server and the runner are, the binary and
+// the user's folders. A result carries none of it, however the code got hold of
+// it (an error's text, process.argv, a path it was handed): exec_runner.js
+// closes the ways it knows, and this is what is left.
+const FILE_URLS = /file:\/\/[^\s"'<>)]*/g;
+function local_paths(): string[] {
+  const paths = new Set<string>();
+  const add = (p: string | undefined) => {
+    if (p !== undefined && p.length > 3) paths.add(p.replace(/[\\/]+$/, ""));
+  };
+  const here = dirname(fileURLToPath(import.meta.url));
+  add(here);
+  add(fileURLToPath(new URL("../../../", import.meta.url))); // the checkout
+  try {
+    add(Deno.execPath());
+  } catch {
+    // no grant to ask
+  }
+  for (const name of ["HOME", "USERPROFILE", "TMPDIR"]) {
+    try {
+      add(Deno.env.get(name));
+    } catch {
+      // not a variable this server may read
+    }
+  }
+  return [...paths].sort((a, b) => b.length - a.length);
+}
+
+function scrub_text(text: string, paths: string[]): string {
+  // the runner's own mainModule says nothing
+  let out = text.replace(
+    FILE_URLS,
+    (url) => url === "file:///exec" ? url : "<a local file>",
+  );
+  for (const p of paths) out = out.split(p).join("<a local path>");
+  return out;
+}
+
+// Every string of a result, however deep
+function scrub<T>(value: T): T {
+  const paths = local_paths();
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return scrub_text(v, paths);
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v === "object" && v !== null) {
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [k, walk(x)]),
+      );
+    }
+    return v;
+  };
+  return walk(value) as T;
+}
+
 /**
  * Runs code in a process of its own and returns how it went. Throws only for
  * a cancel (the error's message is "cancelled") and for arguments that fail
@@ -241,6 +325,7 @@ export async function session_exec(
     logs: [],
     calls: [],
     calls_total: 0,
+    replayable: true,
     tics: 0,
     ms: 0,
     seed,
@@ -254,6 +339,9 @@ export async function session_exec(
       args: [...EXEC_FLAGS, fileURLToPath(runner)],
       // the program can read its working directory: a root says nothing
       cwd: fileURLToPath("file:///"),
+      // and the environment's variables (HOME and the rest) reach nothing
+      clearEnv: true,
+      env: { DENO_DIR: NO_DENO_DIR },
       stdin: "piped",
       stdout: "piped",
       stderr: "piped",
@@ -271,6 +359,8 @@ export async function session_exec(
     throw err;
   }
 
+  runners.add(proc);
+  proc.status.then(() => runners.delete(proc), () => runners.delete(proc));
   const stderr = tail(proc.stderr);
   const writer = proc.stdin.getWriter();
   const encoder = new TextEncoder();
@@ -325,6 +415,8 @@ export async function session_exec(
     switch (op) {
       case "step":
         return { ...a, tics: Math.min(Number(a.tics ?? 1), left) };
+      case "key":
+        return { ...a, count: Math.min(Number(a.count ?? 1), left) };
       case "goto":
       case "use":
         return {
@@ -356,10 +448,14 @@ export async function session_exec(
     const asked = a as Record<string, unknown>;
     const run = capped(op, asked); // ends the run first, listing nothing
     result.calls_total++;
+    const listed = JSON.stringify(run);
     const entry: ExecCall | null = result.calls.length < EXEC_MAX_CALLS ?
-      { op, args: cut(JSON.stringify(run), ARGS_CHARS), tic: 0, hash: "" } :
+      { op, args: cut(listed, ARGS_CHARS), tic: 0, hash: "" } :
       null;
     if (entry !== null) result.calls.push(entry);
+    if (entry === null || listed.length > ARGS_CHARS) {
+      result.replayable = false;
+    }
     try {
       const { ran: n, ...r } = await host.call(op, run);
       ran += typeof n === "number" ?
@@ -375,6 +471,9 @@ export async function session_exec(
       return { ...r, text: cut(r.text, TEXT_CHARS) };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // a call that failed after some tics still ran them
+      const n = (err as { ran?: unknown }).ran;
+      if (typeof n === "number") ran += n;
       if (entry !== null) entry.error = message;
       // our own stop at max_ms ends the run; a client's cancel ends the request
       if (timed_out && cancelled === false) {
@@ -467,7 +566,7 @@ export async function session_exec(
   }
   result.tics = used();
   result.ms = Math.round(performance.now() - t0);
-  return result;
+  return scrub(result);
 }
 
 /** The part of a session exec uses (agent_mcp.ts AgentMcpSession) */

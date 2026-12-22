@@ -83,10 +83,21 @@ failed call throws. The server starts the code in a Deno process of its
 own (not the session's child, which has no `--allow-run`: Deno gives a
 subprocess no less than it asks for, and a child loads maps and mods from
 anyone), with no permissions: no files, network, environment or other processes, the
-heap capped at 64 MB, and no `import()` of a file, a URL or a package (an import
-map and `--no-remote --no-npm` refuse them, since Deno loads a local file
-without a read grant). Running out of memory, or looping, kills only that
-process. It reaches the game over its pipes: the server sends each call to the
+heap capped at 64 MB, and no `import()` of a file, a URL, a package or a Node
+module (an import map and `--no-remote --no-npm` refuse them, since Deno loads a
+local file without a read grant). It starts with an empty environment and a
+cache folder that can't exist, and with no `localStorage`, `sessionStorage`,
+`caches`, `process`, `Buffer`, `SharedArrayBuffer` or `WebAssembly` (Deno keeps
+the first three on disk with no grant, where a later run would read them), and
+its typed arrays and buffers may hold 64 MB in all, which the heap cap doesn't
+count. `Deno.execPath()` says `deno`, and a result has no path of this machine:
+the server replaces the checkout's, the binary's and the user's folders, and
+file URLs, in every string of it. Running out of memory, or looping, kills only
+that process; the server kills it when it closes a session or is signalled, and
+it ends itself when the server dies, even by SIGKILL (a Worker's timer watches
+its parent while the code loops). Memory the code can still ask of the host
+outside the runner's wrappers (a stream with a large `autoAllocateChunkSize`, say) is not
+capped. It reaches the game over its pipes: the server sends each call to the
 session's child as a tool's request, and it goes through `session_child_run`,
 so the child's fair-play check is the tools': `truth` and the map tier need a
 local server, and the server refuses a name off the list, whatever the process
@@ -95,12 +106,15 @@ the game's tics in all: the server cuts a step or a macro to the tics left
 before it sends it, counts the tics each result says it ran (`ran`), and ends
 the run at the next call that advances the game. `max_ms` (default 30,000, at most
 55,000) caps the wall time, under the 60 s that clients allow a call. `Math.random`
-is seeded (`seed`, default 1), and `console.log` lines come back. The result is
+and `crypto.getRandomValues` are seeded (`seed`, default 1), `Date.now()`,
+`new Date()` and `performance.now()` are frozen (`Intl` formatting of "now"
+isn't), and `console.log` lines come back. The result is
 text first: how the run ended (`returned`, `error`, `tics`, `time`, `memory` or
 `crashed`, with what to do next), the returned value (cut at 8,000 characters),
 the console, the first 200 calls with the tic and hash after each, and the
 limits used. Run again from the same seed and map, the calls give the same
-hashes. A cancel ends the run. Play and dev list `exec`, in a headless session
+hashes, unless the result says `replayable: false` (over 200 calls, or an
+argument cut at 200 characters). A cancel ends the run, wherever it is. Play and dev list `exec`, in a headless session
 only; benchmark's tool list refuses it, and no child has an op for it.
 
 `guide {topic}` says how to play: `overview`, `observation`, `moving`,

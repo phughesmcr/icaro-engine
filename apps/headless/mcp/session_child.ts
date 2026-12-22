@@ -730,7 +730,16 @@ export async function session_child_run(
   ) => Promise<string> | string;
   e.report = {};
   const tics0 = e.agent.agentTics();
-  const text = await run(e, a);
+  let text: string;
+  try {
+    text = await run(e, a);
+  } catch (err) {
+    // an op that failed after some tics (a cancel) still ran them
+    if (err instanceof Error) {
+      (err as { ran?: number }).ran = e.agent.agentTics() - tics0;
+    }
+    throw err;
+  }
   const ran = e.agent.agentTics() - tics0;
   const hash = await e.agent.agentStateHashNow();
   const result: SessionResult = { text, tic: tic_now(e), hash, ran };
@@ -832,9 +841,11 @@ async function serve(): Promise<void> {
         e.agent.agentCancel(false);
       }
     } catch (err) {
+      const ran = (err as { ran?: unknown }).ran;
       reply(id, {
         ok: false,
         error: err instanceof Error ? err.message : String(err),
+        ...(typeof ran === "number" ? { ran } : {}),
       });
     }
   };

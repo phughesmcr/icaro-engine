@@ -20,13 +20,22 @@
 // fields and text, tic and hash), so it ends with `return` of what it wants
 // to see. exec.ts checks every call against its own allowlist: nothing here is
 // trusted, and the process has no file, network, environment, run, ffi or
-// system access to abuse. Math.random is seeded; console.* is collected.
+// system access to abuse. What the code could still use to leave a mark or to
+// differ between runs is closed here before it runs: the storage that Deno
+// keeps on disk, the clocks, the random bytes, and memory outside the heap.
+// Math.random is seeded; console.* is collected.
 
 const MAX_LOGS = 50;
 const MAX_LOG_CHARS = 300;
 // The prefix of a permission error: they name local paths, which a result
 // must not
 const DENIED = /^Requires (?:\w+) access/;
+// A file URL in an error's text names where the runner is
+const FILE_URL = /file:\/\/[^\s"'<>)]*/g;
+// Typed arrays and buffers may hold this much in all (the heap has its own cap)
+const MAX_BYTES = 64 * 1024 * 1024;
+// Date.now(), new Date() and performance.now() say this: 2000-01-01
+const EPOCH = 946684800000;
 
 const encoder = new TextEncoder();
 const send = (message) => {
@@ -67,15 +76,227 @@ const first = await next_line();
 if (first === null) Deno.exit(2);
 const { code, seed, api } = JSON.parse(first);
 
+// If the process that started this one dies, so does this: a loop that never
+// reads stdin would not see it end. A Worker's timer runs while the main
+// thread loops, and a process may kill itself with no grant. Its parent is 1
+// (or another process) once the first is gone.
+try {
+  const watch = "const first = " + Deno.ppid +
+    "; setInterval(() => { if (Deno.ppid !== first) Deno.kill(Deno.pid, 'SIGKILL'); }, 500);";
+  new Worker(
+    URL.createObjectURL(new Blob([watch], { type: "text/javascript" })),
+    { type: "module" },
+  );
+} catch {
+  console.error("exec_runner: no watchdog");
+  Deno.exit(2);
+}
+
+// What the code can't have, because it outlives the run, reaches memory the
+// heap cap doesn't count, or is the machine's: a global missing is a
+// ReferenceError, and one that stays is a failed start
+for (
+  const name of [
+    "localStorage", // Deno keeps these on disk, which no grant is needed for
+    "sessionStorage",
+    "caches",
+    "SharedArrayBuffer", // off the heap, and shared (Atomics, which Deno's own
+    // timers need, can do nothing without one)
+    "WebAssembly",
+    "process", // Node's: execPath, argv, and Buffer below
+    "Buffer",
+  ]
+) {
+  delete globalThis[name];
+  if (name in globalThis) {
+    console.error("exec_runner: " + name + " stays");
+    Deno.exit(2);
+  }
+}
+// no grant is needed for the binary's path either
+Object.defineProperty(Deno, "execPath", { value: () => "deno" });
+
 // mulberry32: the same seed gives the same Math.random() sequence
 let state = seed >>> 0;
-Math.random = () => {
+const random = () => {
   state = (state + 0x6D2B79F5) >>> 0;
   let t = state;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+Math.random = random;
+
+// The clocks and the random bytes are the same in every run of the same code:
+// a program that branches on them would not repeat
+const RealDate = Date;
+RealDate.now = () => EPOCH;
+const FrozenDate = new Proxy(RealDate, {
+  construct: (target, args, newTarget) =>
+    Reflect.construct(target, args.length === 0 ? [EPOCH] : args, newTarget),
+  apply: () => new RealDate(EPOCH).toString(),
+});
+Object.defineProperty(RealDate.prototype, "constructor", {
+  value: FrozenDate,
+  writable: true,
+  configurable: true,
+});
+Object.defineProperty(globalThis, "Date", {
+  value: FrozenDate,
+  writable: true,
+  configurable: true,
+});
+Object.defineProperty(globalThis, "performance", {
+  value: Object.freeze({ now: () => 0, timeOrigin: EPOCH }),
+  writable: true,
+  configurable: true,
+});
+const byte = () => Math.floor(random() * 256);
+Object.defineProperty(globalThis, "crypto", {
+  value: Object.freeze({
+    getRandomValues(array) {
+      if (
+        ArrayBuffer.isView(array) === false || array instanceof Float32Array ||
+        array instanceof Float64Array || array instanceof DataView
+      ) {
+        throw new TypeError("crypto.getRandomValues: an integer typed array");
+      }
+      if (array.byteLength > 65536) {
+        throw new RangeError("crypto.getRandomValues: at most 65536 bytes");
+      }
+      const bytes = new Uint8Array(
+        array.buffer,
+        array.byteOffset,
+        array.byteLength,
+      );
+      for (let i = 0; i < bytes.length; i++) bytes[i] = byte();
+      return array;
+    },
+    randomUUID() {
+      const b = Array.from({ length: 16 }, byte);
+      b[6] = (b[6] & 0x0f) | 0x40;
+      b[8] = (b[8] & 0x3f) | 0x80;
+      const h = b.map((x) => x.toString(16).padStart(2, "0")).join("");
+      return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) +
+        "-" + h.slice(16, 20) + "-" + h.slice(20);
+    },
+  }),
+  writable: true,
+  configurable: true,
+});
+
+// ArrayBuffer and the typed arrays allocate outside the heap, where its cap
+// doesn't reach: a budget on what they hold in all. A constructor is wrapped
+// where the code finds it (the global, and the prototype's constructor, which
+// is what species and `x.constructor` read), so the original is out of reach.
+// What a garbage collection frees is given back.
+let held = 0;
+const freed = new FinalizationRegistry((n) => {
+  held -= n;
+});
+function reserve(n) {
+  if (held + n > MAX_BYTES) {
+    throw new RangeError(
+      "exec: typed arrays and buffers may hold " + MAX_BYTES / 1048576 +
+        " MB in all (" + Math.ceil(held / 1048576) +
+        " MB are held): keep less in them",
+    );
+  }
+  held += n;
+}
+const index = (v) => {
+  const n = Math.trunc(Number(v));
+  return n > 0 ? n : 0; // a NaN or a negative throws in the constructor
+};
+function guard(name, bytes_of) {
+  const Original = globalThis[name];
+  const proxy = new Proxy(Original, {
+    construct(target, args, newTarget) {
+      // a length is charged before the memory is asked for; anything else (an
+      // array, an iterable) exists already, so its copy is charged after
+      const before = bytes_of(args);
+      if (before !== null) reserve(before);
+      let made;
+      try {
+        made = Reflect.construct(target, args, newTarget);
+      } catch (err) {
+        if (before !== null) held -= before;
+        throw err;
+      }
+      const owned = before ?? (ArrayBuffer.isView(made) ? made.byteLength : 0);
+      if (before === null && owned > 0) reserve(owned);
+      if (owned > 0) freed.register(made, owned);
+      return made;
+    },
+  });
+  Object.defineProperty(Original.prototype, "constructor", {
+    value: proxy,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, name, {
+    value: proxy,
+    writable: true,
+    configurable: true,
+  });
+}
+const isBuffer = (v) =>
+  Object.prototype.toString.call(v) === "[object ArrayBuffer]";
+guard("ArrayBuffer", ([length, options]) =>
+  Math.max(
+    index(length),
+    typeof options === "object" && options !== null ?
+      index(options.maxByteLength) :
+      0,
+  ));
+for (
+  const name of [
+    "Int8Array",
+    "Uint8Array",
+    "Uint8ClampedArray",
+    "Int16Array",
+    "Uint16Array",
+    "Int32Array",
+    "Uint32Array",
+    "Float16Array",
+    "Float32Array",
+    "Float64Array",
+    "BigInt64Array",
+    "BigUint64Array",
+  ]
+) {
+  if (typeof globalThis[name] !== "function") continue;
+  const size = globalThis[name].BYTES_PER_ELEMENT;
+  guard(
+    name,
+    ([first]) =>
+      first === undefined ?
+        0 :
+        typeof first === "object" || typeof first === "function" ?
+        (isBuffer(first) ? 0 : null) : // a view of a buffer holds nothing more
+        index(first) * size,
+  );
+}
+for (const method of ["transfer", "transferToFixedLength"]) {
+  const original = ArrayBuffer.prototype[method];
+  if (typeof original !== "function") continue;
+  Object.defineProperty(ArrayBuffer.prototype, method, {
+    value: function (length) {
+      const n = length === undefined ? this.byteLength : index(length);
+      reserve(n);
+      try {
+        const made = original.call(this, length);
+        freed.register(made, n);
+        return made;
+      } catch (err) {
+        held -= n;
+        throw err;
+      }
+    },
+    writable: true,
+    configurable: true,
+  });
+}
 
 // Replies come in order, one call at a time, but a program may start several
 const waiting = new Map();
@@ -127,7 +348,8 @@ function describe(err) {
     return "this code has no access to files, the network, the environment or other processes: use the play functions (" +
       api.join(", ") + ")";
   }
-  return name + ": " + message.split("\n")[0];
+  return name + ": " +
+    message.split("\n")[0].replace(FILE_URL, "<a local file>");
 }
 
 // A promise the code dropped and that failed ends the run, as a throw does

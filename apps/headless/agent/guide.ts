@@ -131,9 +131,9 @@ quit ends the game, not the session: start begins another.`
       "exec is not in the benchmark profile." :
       `exec {session, code} runs JavaScript against the play functions in one call, for a loop that needs no thinking between calls: walk until something shows, shoot until it dies, press on until you are hurt. Its code is the body of an async function. start, step, goto, use, turn_to, attack, observe, cmd, key and menu are its parameters: each takes its tool's arguments as one object, without session, and resolves with the observation's fields (status, entities, events, ...) and its text, tic and hash. A call that fails throws. End with return of what you want to see (a number, a few fields, o.text): it is cut at 8,000 characters.
 Example: let o = await observe(); for (let n = 0; n < 20 && o.status.hp > 50; n++) { o = await step({buttons: "forward", tics: 18}); } return [o.status.hp, o.text];
-The code has no files, network or environment, and console.log lines come back. Math.random is seeded: seed, default 1.
+The code has no files, network or environment, and console.log lines come back. Math.random and crypto.getRandomValues are seeded (seed, default 1); Date.now(), new Date() and performance.now() are frozen, so use step's tics for time. Typed arrays and buffers may hold 64 MB in all.
 Limits: max_tics, the game's tics in all (default 7200 = 100 s of game time), and max_ms, wall time (default 30000, at most 55000). A run that reaches one stops with the game where it is, and says so: call exec again.
-Every call goes through the rules of the tools, so nothing is allowed here that they refuse. The result lists the first 200 calls, each with the tic and hash after it: the same seed, map, skill and calls give the same hashes, so the list repeats the run.`,
+Every call goes through the rules of the tools, so nothing is allowed here that they refuse. The result lists the first 200 calls, each with the tic and hash after it: the same seed, map, skill and calls give the same hashes, so the list repeats the run, unless it says replayable: false (over 200 calls, or an argument cut at 200 characters).`,
 } as const;
 
 export type GuideTopic = keyof typeof TOPICS;

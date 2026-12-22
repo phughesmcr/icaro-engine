@@ -183,6 +183,9 @@ const exec = output("icaro.exec/1", {
     error: z.string().optional(),
   })).describe("The first 200 calls"),
   calls_total: z.number().int(),
+  replayable: z.boolean().describe(
+    "false when the list is cut (over 200 calls) or an argument is: the calls don't repeat the run",
+  ),
   tics: z.number().int().describe("Tics the calls ran"),
   ms: z.number().int(),
   seed: z.number().int().describe("Math.random's"),
@@ -365,6 +368,7 @@ export function exec_answer(json: string): Answer {
       error?: string;
     }[];
     calls_total: number;
+    replayable: boolean;
     tics: number;
     ms: number;
     seed: number;
@@ -407,6 +411,9 @@ export function exec_answer(json: string): Answer {
     ),
     "tics=" + r.tics + "/" + r.max_tics + " ms=" + r.ms + "/" + r.max_ms +
       " seed=" + r.seed,
+    ...(r.replayable === false ?
+      ["replayable: false (the list is cut, so its calls don't repeat the run)"] :
+      []),
   );
   return { text: lines.join("\n"), data: r };
 }

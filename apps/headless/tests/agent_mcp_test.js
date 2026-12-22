@@ -1446,6 +1446,7 @@ Deno.test("agent_mcp: exec's result is text first with the same facts structured
     assert(o.logs.join() === "hp " + o.value.hp && text.includes("hp "), text);
     assert(o.calls.length === 5 && o.calls_total === 5, JSON.stringify(o));
     assert(o.seed === 9 && o.max_tics === 7200 && o.max_ms === 30000);
+    assert(o.replayable === true, "five short calls repeat the run");
     assert(o.tics > 72 && text.includes("tics=" + o.tics + "/7200"), text);
     // the footer is the run's end; each call's tic and hash are listed
     assert(text.endsWith("tic=" + o.tic + " hash=" + o.hash), text);

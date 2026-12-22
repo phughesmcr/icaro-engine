@@ -3,6 +3,7 @@
 // allowlist, runs a bounded number of tics and milliseconds, and out of memory
 // ends only itself. Starting it needs --allow-run=deno.
 
+import { fileURLToPath } from "node:url";
 import { assert } from "../../../../tests/support/assert.ts";
 import {
   EXEC_API,
@@ -11,6 +12,7 @@ import {
   EXEC_MAX_CODE,
   EXEC_MAX_MS,
   exec_session,
+  kill_runners,
   session_exec,
 } from "../../mcp/exec.ts";
 
@@ -25,7 +27,13 @@ function game(options = {}) {
     async call(op, args) {
       calls.push([op, args]);
       if (options.slow !== undefined) await options.slow(host);
-      if (options.fail?.(op) === true) throw new Error(options.fail_with);
+      if (options.fail?.(op) === true) {
+        // an op that failed after some tics says how many
+        tics += options.fail_ran ?? 0;
+        throw Object.assign(new Error(options.fail_with), {
+          ran: options.fail_ran,
+        });
+      }
       const before = tics;
       if (op === "step") tics += args.tics ?? 1;
       // a macro runs to its cap
@@ -196,6 +204,40 @@ const ESCAPES = {
   Function: `return new Function("return Deno.cwd()")()`,
   globalThis: `return globalThis.Deno.cwd()`,
   process: `return process.env.HOME`,
+  // what outlives a run, or tells one run from another
+  localStorage:
+    `localStorage.setItem("k", "v1"); return localStorage.getItem("k")`,
+  sessionStorage: `sessionStorage.setItem("k", "v"); return 1`,
+  caches: `return await caches.open("x")`,
+  // memory outside the heap, which its cap doesn't reach
+  "big Uint8Array": `return new Uint8Array(1.5e9).fill(1).length`,
+  "big Float64Array": `return new Float64Array(1e9).length`,
+  "big ArrayBuffer": `return new ArrayBuffer(3e9).byteLength`,
+  "resizable ArrayBuffer":
+    `return new ArrayBuffer(8, { maxByteLength: 3e9 }).byteLength`,
+  "constructor of an instance":
+    `return new (new Uint8Array(1).constructor)(1.5e9).length`,
+  "constructor of the prototype":
+    `return new (Uint8Array.prototype.constructor)(1.5e9).length`,
+  "a slice, which counts too":
+    `const a = new Uint8Array(40 * 1048576); return a.slice(0).length`,
+  "a transfer, which counts too":
+    `const b = new ArrayBuffer(40 * 1048576); return b.transfer(80 * 1048576).byteLength`,
+  "many small ones, held":
+    `const keep = []; for (let i = 0; i < 100; i++) keep.push(new Uint8Array(1048576)); return keep.length`,
+  "Deno.stdin read into a big buffer":
+    `return Deno.stdin.readSync(new Uint8Array(1e9))`,
+  SharedArrayBuffer: `return new SharedArrayBuffer(1e9).byteLength`,
+  WebAssembly:
+    `return new WebAssembly.Memory({ initial: 20000 }).buffer.byteLength`,
+  Buffer: `return Buffer.alloc(1e9).length`,
+  "import node:buffer":
+    `return (await import("node:buffer")).Buffer.alloc(1e9).length`,
+  "import node:process":
+    `return (await import("node:process")).default.execPath`,
+  "import node:os": `return (await import("node:os")).homedir()`,
+  "import bare": `return await import("bare")`,
+  "import relative": `return await import("./exec_runner.js")`,
 };
 
 Deno.test("exec: a program can't reach files, the network, the environment or other processes", async () => {
@@ -452,4 +494,248 @@ Deno.test("exec: its process has no grants, and loads nothing from the machine",
   assert(
     EXEC_FLAGS.some((f) => f.startsWith("--v8-flags=--max-old-space-size")),
   );
+});
+
+// Memory outside the heap is capped in all, and says so
+Deno.test("exec: typed arrays and buffers are capped, small ones work, and the original constructors are out of reach", async () => {
+  for (
+    const code of [
+      `return new Uint8Array(1.5e9).length`,
+      `return new ArrayBuffer(3e9).byteLength`,
+      `return new ArrayBuffer(8, { maxByteLength: 3e9 }).byteLength`,
+      `const a = new Uint8Array(40 * 1048576); return a.slice(0).length`,
+      `const b = new ArrayBuffer(40 * 1048576); return b.transfer(80 * 1048576).byteLength`,
+      `return new (new Uint8Array(1).constructor)(1.5e9).length`,
+    ]
+  ) {
+    const r = await run(game(), code);
+    assert(
+      r.ended === "error" && /may hold 64 MB in all/.test(r.error),
+      code + ": " + JSON.stringify(r),
+    );
+  }
+  // The same run, in one process, can still use less
+  const ok = await run(
+    game(),
+    `const a = new Uint8Array([1, 2, 3, 4]);
+     const f = new Float64Array(1024);
+     const buf = new ArrayBuffer(1 << 20);
+     const view = new Uint8Array(buf, 16, 8);
+     const sub = a.subarray(1, 3);
+     const copy = Uint8Array.from([5, 6]);
+     const grown = new ArrayBuffer(8, { maxByteLength: 64 });
+     grown.resize(32);
+     return [a.slice(1).join(), f.length, view.length, sub.join(), copy.join(),
+       a instanceof Uint8Array, a.constructor === Uint8Array,
+       Object.getPrototypeOf(a) === Uint8Array.prototype,
+       ArrayBuffer.isView(a), buf instanceof ArrayBuffer, grown.byteLength,
+       new DataView(buf).byteLength, new TextEncoder().encode("hé").length]`,
+  );
+  assert(
+    JSON.stringify(ok.value) ===
+      '["2,3,4",1024,8,"2,3","5,6",true,true,true,true,true,32,1048576,3]',
+    JSON.stringify(ok),
+  );
+  // A run that fills the budget gives it up at its end: the next has it
+  const again = await run(
+    game(),
+    `const a = new Uint8Array(50 * 1048576); return a.length`,
+  );
+  assert(again.value === 50 * 1048576, JSON.stringify(again));
+});
+
+// What a run can learn of the machine, or of an earlier run, is the same
+Deno.test("exec: nothing of an earlier run or of the machine is there for a program to read", async () => {
+  const code = `
+    return [typeof localStorage, typeof sessionStorage, typeof caches,
+      typeof process, typeof Buffer, typeof SharedArrayBuffer,
+      typeof WebAssembly, Deno.execPath(), Deno.cwd(), Deno.mainModule,
+      Deno.args.length]`;
+  const a = await run(game(), code);
+  const b = await run(game(), code);
+  assert(
+    JSON.stringify(a.value) ===
+      '["undefined","undefined","undefined","undefined","undefined","undefined","undefined","deno","/","file:///exec",0]',
+    JSON.stringify(a),
+  );
+  assert(JSON.stringify(a.value) === JSON.stringify(b.value));
+
+  // A runner that didn't close them still has nowhere to keep them
+  const fixture = new URL("../fixtures/exec_runner_bare.js", import.meta.url);
+  const first = await session_exec(game(), { code: "x" }, fixture);
+  const second = await session_exec(game(), { code: "x" }, fixture);
+  for (const r of [first, second]) {
+    assert(r.ended === "returned", JSON.stringify(r));
+    const v = r.value;
+    // nothing an earlier run wrote, and nowhere to write for the next
+    assert(v.local_before !== "v1", "storage was kept: " + JSON.stringify(v));
+    assert(v.session_before === null, "kept: " + JSON.stringify(v));
+    assert(v.caches_before !== "exec_test_cache", "kept: " + JSON.stringify(v));
+    assert(v.set !== "written", "written: " + JSON.stringify(v));
+    assert(v.caches !== "written", "written: " + JSON.stringify(v));
+  }
+  assert(JSON.stringify(first.value) === JSON.stringify(second.value));
+});
+
+Deno.test("exec: the clocks and the random bytes repeat, and differ by seed", async () => {
+  const code = `
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const words = crypto.getRandomValues(new Uint32Array(2));
+    return [Date.now(), new Date().getTime(), new Date(2020, 0, 1).getFullYear(),
+      new Date(0).getTime(), typeof Date(), performance.now(),
+      Array.from(bytes), Array.from(words), crypto.randomUUID(),
+      Date.UTC(2001, 0, 1), new Date().constructor === Date,
+      typeof crypto.subtle]`;
+  const a = await run(game(), code, { seed: 3 });
+  const b = await run(game(), code, { seed: 3 });
+  const c = await run(game(), code, { seed: 4 });
+  assert(a.ended === "returned", JSON.stringify(a));
+  assert(JSON.stringify(a.value) === JSON.stringify(b.value), "seed 3 twice");
+  assert(JSON.stringify(a.value) !== JSON.stringify(c.value), "seeds 3, 4");
+  const [now, date, year, zero, kind, perf, bytes, , uuid, utc, same, subtle] =
+    a.value;
+  assert(now === 946684800000 && date === now && year === 2020 && zero === 0);
+  assert(kind === "string" && perf === 0 && bytes.length === 8);
+  assert(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      .test(uuid),
+    uuid,
+  );
+  assert(utc === 978307200000 && same === true && subtle === "undefined");
+});
+
+// No local path is in a result, however the code got hold of one
+Deno.test("exec: no path of this machine is in a result", async () => {
+  const repo = fileURLToPath(new URL("../../../../", import.meta.url));
+  const places = [repo.replace(/\/$/, ""), Deno.execPath()];
+  const home = Deno.env.get("HOME");
+  if (home !== undefined && home !== "/") places.push(home);
+  const r = await run(
+    game(),
+    `const seen = [];
+     for (const spec of ["bare", "./nope.js", "../exec.ts", "node:nope"]) {
+       try { await import(spec); } catch (e) { seen.push(e.message); }
+     }
+     try { null.x; } catch (e) { seen.push(String(e.stack)); }
+     console.log(...seen);
+     throw new Error(seen.join(" | "));`,
+  );
+  const text = JSON.stringify(r);
+  assert(r.ended === "error" && r.logs.length === 1, text);
+  for (const place of places) {
+    assert(text.includes(place) === false, "names " + place + ": " + text);
+  }
+  assert(/<a local file>/.test(text) || /import-refused/.test(text), text);
+
+  // What the code is handed or finds by other means is scrubbed at the server
+  const handed = await run(
+    game(),
+    `const paths = ${JSON.stringify(places)};
+     console.log(paths.join(" "));
+     return { paths, file: ${JSON.stringify(new URL(import.meta.url).href)} };`,
+  );
+  const out = JSON.stringify(handed);
+  for (const place of places) {
+    assert(out.includes(place) === false, "names " + place + ": " + out);
+  }
+  assert(out.includes("<a local path>") && out.includes("<a local file>"), out);
+});
+
+Deno.test("exec: a run says whether its calls repeat it, and counts the tics of a call that failed", async () => {
+  const few = await run(game(), `await step({tics: 2}); await step({tics: 3})`);
+  assert(few.replayable === true, JSON.stringify(few));
+  const many = await run(
+    game(),
+    `for (let i = 0; i < 201; i++) await observe()`,
+  );
+  assert(many.replayable === false && many.calls.length === 200);
+  const long = await run(game(), `await cmd({text: "x".repeat(300)})`);
+  assert(long.replayable === false, JSON.stringify(long));
+
+  // a call that failed after it ran tics (a cancel in the child) still ran them
+  const host = game({
+    fail: (op) => op === "goto",
+    fail_with: "x",
+    fail_ran: 40,
+  });
+  const r = await run(
+    host,
+    `await step({tics: 10}); try { await goto({id: 1}) } catch {} await step({tics: 1})`,
+    { max_tics: 50 },
+  );
+  assert(r.tics === 50 && r.ended === "tics", JSON.stringify(r));
+  const next = await run(
+    host,
+    `try { await goto({id: 1}) } catch {} await step({tics: 1})`,
+    { max_tics: 30 },
+  );
+  assert(next.ended === "tics", JSON.stringify(next));
+
+  // key's count is cut to the tics left, as step's is
+  const keys = game();
+  await run(keys, `await step({tics: 8}); await key({name: "w", count: 99})`, {
+    max_tics: 10,
+  });
+  assert(keys.calls.at(-1)[1].count === 2, JSON.stringify(keys.calls));
+});
+
+// The server ending, or closing its sessions, ends a runner that never reads
+Deno.test("exec: kill_runners ends a program that loops, and a runner whose parent died ends itself", async () => {
+  const running = run(game(), `for (;;) {}`, { max_ms: 20000 });
+  await new Promise((r) => setTimeout(r, 400));
+  const t0 = performance.now();
+  kill_runners();
+  const r = await running;
+  assert(r.ended === "crashed", JSON.stringify(r));
+  assert(performance.now() - t0 < 5000, "took " + (performance.now() - t0));
+
+  // A parent killed outright (SIGKILL): the runner sees it go
+  const parent = new Deno.Command("deno", {
+    args: [
+      "run",
+      "--quiet",
+      "--no-prompt",
+      "--no-check",
+      "--allow-read",
+      "--allow-run=deno",
+      fileURLToPath(
+        new URL("../fixtures/exec_orphan_parent.js", import.meta.url),
+      ),
+    ],
+    stdout: "piped",
+    stderr: "inherit",
+  }).spawn();
+  const pid = Number(
+    (await parent.stdout.pipeThrough(new TextDecoderStream()).getReader()
+      .read()).value.trim(),
+  );
+  assert(pid > 1, "the runner's pid: " + pid);
+  // the loop is running
+  const alive = async () => {
+    // a stand-in for ps: this test may start deno and nothing else
+    const { stdout } = await new Deno.Command("deno", {
+      args: [
+        "eval",
+        "-A",
+        `try { Deno.kill(${pid}, "SIGCONT"); console.log("alive") } catch { console.log("gone") }`,
+      ],
+      stdout: "piped",
+    }).output();
+    return new TextDecoder().decode(stdout).trim() === "alive";
+  };
+  try {
+    assert(await alive(), "the runner isn't running");
+    parent.kill("SIGKILL");
+    await parent.status;
+    let gone = false;
+    for (let i = 0; i < 20 && gone === false; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      gone = (await alive()) === false;
+    }
+    assert(gone, "the runner outlived its parent");
+  } finally {
+    await new Deno.Command("deno", {
+      args: ["eval", "-A", `try { Deno.kill(${pid}, "SIGKILL") } catch {}`],
+    }).output();
+  }
 });

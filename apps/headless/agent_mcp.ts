@@ -148,6 +148,7 @@ import {
   EXEC_MAX_MS,
   EXEC_MAX_TICS,
   exec_session,
+  kill_runners,
 } from "./mcp/exec.ts";
 import {
   agent_guide,
@@ -862,6 +863,7 @@ export class AgentMcpSessions {
    * once all the processes have ended.
    */
   close_all(): Promise<void> {
+    kill_runners(); // a loop in exec's process would see nothing else end
     const entries = [...this.#entries.values(), ...this.#closing.values()];
     return Promise.all(entries.map((e) => this.#end(e))).then(() => {});
   }
@@ -1281,7 +1283,11 @@ async function serve_process_stdio(
     });
   };
   // A second signal doesn't wait for the children: they see stdin end
-  const signalled = () => exiting === true ? Deno.exit(1) : exit();
+  const signalled = () => {
+    if (exiting === false) return exit();
+    kill_runners();
+    Deno.exit(1);
+  };
   Deno.addSignalListener("SIGINT", signalled);
   if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", signalled);
 
