@@ -244,17 +244,23 @@ Deno.test("a map with more submodels than the table can spare is a Host_Error", 
   assertEquals(error.constructor.name, "HostError");
 });
 
-Deno.test("a bad node in the world names the world model", () => {
-  const loaded = loadBsp(
+Deno.test("a bad node names the .bsp whose hull is walked", () => {
+  const world = loadBsp(
     false,
     withClipnodes([[0, CONTENTS_EMPTY, CONTENTS_SOLID]]),
   );
-  const world = new World({ worldmodel: loaded } as never);
-  svClearWorld(world);
-  const error = assertThrows(
-    () => svHullPointContents(loaded.hulls[1], 5000, new Float32Array(3)),
-    Error,
-    "bad node number in " + loaded.name,
+  const brush = loadBsp(
+    false,
+    withClipnodes([[0, CONTENTS_EMPTY, CONTENTS_SOLID]]),
   );
-  assertEquals(error.constructor.name, "HostError");
+  svClearWorld(new World({ worldmodel: world } as never));
+  for (const [model, other] of [[brush, world], [world, brush]]) {
+    const error = assertThrows(
+      () => svHullPointContents(model.hulls[1], 5000, new Float32Array(3)),
+      Error,
+      "bad node number in " + model.name,
+    );
+    assertEquals(error.constructor.name, "HostError");
+    assertEquals(error.message.includes(other.name), false);
+  }
 });

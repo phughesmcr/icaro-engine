@@ -23,7 +23,7 @@ import {
   touchHullTrace,
 } from "./world_link.ts";
 import { contentsTrace, svPointContentsImpl } from "./world_contents.ts";
-import { svHullSetWorldName, svInitBoxHull } from "./world_hull.ts";
+import { svInitBoxHull } from "./world_hull.ts";
 
 /** @see WinQuake/world.c SV_ClearWorld */
 export function svClearWorld(world: World): void {
@@ -49,7 +49,6 @@ export function svClearWorld(world: World): void {
   world.portalEdicts = new Link();
 
   const worldmodel = world.source.worldmodel;
-  svHullSetWorldName(worldmodel ? worldmodel.name : "");
   if (worldmodel && worldmodel.mins && worldmodel.maxs) {
     svCreateAreaNode(world, 0, worldmodel.mins, worldmodel.maxs);
   } else {
