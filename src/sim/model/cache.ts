@@ -58,6 +58,15 @@ const IQMHEADER = 0x45544e49;
 /** Maximum number of cached model slots allowed in a `ModelCache`. */
 export const MAX_MOD_KNOWN: number = 4096;
 
+/**
+ * Most submodels ("*N") one .bsp may have. Each takes a slot in the table, and
+ * names repeat from map to map, so a map this big still leaves the other half
+ * for the world, the precached models and the last map's. The largest known
+ * map has 1096.
+ * Deliberate deviation: the reference engines stop with Sys_Error at the table's end.
+ */
+export const MAX_SUBMODELS: number = MAX_MOD_KNOWN / 2;
+
 /** Number of `Model` slots pre-allocated when a `ModelCache` is constructed. */
 const INITIAL_MOD_KNOWN = 512;
 

@@ -20,6 +20,9 @@ const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { svHullPointContents } = await import(
   "../../../src/sim/world_hull.ts"
 );
+const { svClearWorld } = await import("../../../src/sim/world.ts");
+const { World } = await import("../../../src/sim/world_state.ts");
+const { MAX_SUBMODELS } = await import("../../../src/sim/model/cache.ts");
 await import("../../support/model_bind.ts");
 
 type SyntheticMap = ReturnType<typeof smallMap>;
@@ -227,4 +230,31 @@ Deno.test("submodel headnodes outside the trees, and hull 3's, still load", () =
       "Host_Error: " + error,
     );
   }
+});
+
+Deno.test("a map with more submodels than the table can spare is a Host_Error", () => {
+  const models = (n: number) =>
+    Array.from({ length: n }, () => submodel([0, 0, 0, 0]));
+  loadBsp(false, { ...smallMap(), models: models(MAX_SUBMODELS) });
+  const error = assertThrows(
+    () => loadBsp(false, { ...smallMap(), models: models(MAX_SUBMODELS + 1) }),
+    Error,
+    "submodels in maps/__bsp_tree_",
+  );
+  assertEquals(error.constructor.name, "HostError");
+});
+
+Deno.test("a bad node in the world names the world model", () => {
+  const loaded = loadBsp(
+    false,
+    withClipnodes([[0, CONTENTS_EMPTY, CONTENTS_SOLID]]),
+  );
+  const world = new World({ worldmodel: loaded } as never);
+  svClearWorld(world);
+  const error = assertThrows(
+    () => svHullPointContents(loaded.hulls[1], 5000, new Float32Array(3)),
+    Error,
+    "bad node number in " + loaded.name,
+  );
+  assertEquals(error.constructor.name, "HostError");
 });
