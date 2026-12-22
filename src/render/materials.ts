@@ -1865,7 +1865,17 @@ function _aliasShape(kind: number): AliasShape {
   // lit * (1 - a) + rgb, as Quakespasm-Spiked's r_alias.c adds the glow.
   const fbScale = hasFullbright.mul(_uFullbrights);
   const fbAlpha = fullbright.a.mul(fbScale);
-  const fbEncoded = _toSRGB(fullbright.rgb).mul(fbScale);
+  // A filtered or mipmapped layer holds f * colour and f (the covered share)
+  // in linear light, so the colour is encoded from rgb / a and scaled by a:
+  // a texel covering f adds f of its colour on screen, as GLQuake does. A
+  // glow image (alpha 0) is encoded as it is.
+  const fbEncoded = select(
+    greaterThan(fullbright.a, 0.0001),
+    _toSRGB(min(fullbright.rgb.div(max(fullbright.a, 0.0001)), vec3(1.0))).mul(
+      fullbright.a,
+    ),
+    _toSRGB(fullbright.rgb),
+  ).mul(fbScale);
   const finalEncoded = min(
     modulated.mul(float(1.0).sub(fbAlpha)).add(fbEncoded),
     vec3(1.0),

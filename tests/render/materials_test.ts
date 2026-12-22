@@ -535,12 +535,22 @@ Deno.test({
         aliasMesh(dark, layer(0, 0, 255, 0)), // a glow image: its colour is added
         aliasMesh(colour(255, 0, 0), layer(0, 255, 0, 255)), // an 8-bit fullbright texel
         aliasMesh(colour(255, 0, 0), layer(0, 0, 0, 0)), // none
+        // a filtered 30% of a red fullbright texel: linear 0.3 in the rgb
+        // (149 encoded) and 0.3 alpha, which adds 30% on screen
+        aliasMesh(dark, layer(149, 0, 0, 77)),
       ], { count: 0 });
       const hue = (i) =>
         pixels.slice(i * 4, i * 4 + 3).map((v) => v >> 6).join();
       assertEqual(hue(0), "0,0,3", "the glow's colour on a dark skin");
       assertEqual(hue(1), "0,3,0", "the layer replaces the lit skin");
       assertEqual(hue(2), "3,0,0", "no layer: the skin");
+      // the readback is linear light: 0.3 on screen is 0.07, 19 of 255 (the
+      // layer's colour encoded whole would read 77)
+      assertEqual(
+        Math.abs(pixels[12] - 19) <= 2,
+        true,
+        "a covered share adds that share: " + pixels[12],
+      );
     }),
 });
 
