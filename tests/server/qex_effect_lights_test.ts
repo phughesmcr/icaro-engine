@@ -165,7 +165,8 @@ Deno.test("PR_FindSupportedEffects keeps bit 32 only for a progs that defines EF
   const additive = ["EF_ADDITIVE", ev_float, 32];
   const kept = -1 & ~STRIPPED_BITS | 32;
   assert(withGlobals([additive], prFindSupportedEffects) === kept, "defined");
-  // Arcane Dimensions' explosions use 32 and define no EF_ADDITIVE
+  // a progs that doesn't define EF_ADDITIVE loses bit 32 (Arcane Dimensions
+  // does define it, so it keeps the bit)
   assert(
     withGlobals([], prFindSupportedEffects) === (-1 & ~STRIPPED_BITS),
     "undefined",

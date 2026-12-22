@@ -73,7 +73,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | `bf` with a colour | QSS | missing | always id's gold flash |
 | Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
 | Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
-| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | partial | effects are a long on the wire (revision 22). Fullbright lights alias models only, not brush models; `EF_ADDITIVE` (32) is the rerelease's pent light, so the server sends it only to a progs that defines `EF_ADDITIVE` as 32 (not Arcane Dimensions, which uses it for explosions), and the client draws it only from an Icaro server |
+| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | partial | effects are a long on the wire (revision 22). Fullbright lights alias models only, not brush models; `EF_ADDITIVE` (32) is the rerelease's pent light, so the server sends it only to a progs that defines `EF_ADDITIVE` as 32 (Arcane Dimensions does, for its explosion sprites), and the client draws it only from an Icaro server and only on alias models: sprites still draw with normal blending |
 | Menu QuakeC (`menu.dat`) | QSS, FTE | not planned | it doesn't serve link-shared multiplayer web games (owner, 21 December 2026) |
 | `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |

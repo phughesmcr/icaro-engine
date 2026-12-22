@@ -202,12 +202,6 @@ function at_node(flag, fn, nth = 0) {
   }
 }
 
-function map_at_node(flag, truth) {
-  const text = at_node(flag, () => agentMap(9, truth).rows.join("\n"));
-  assert(text !== null, "no node with flag " + flag);
-  return text;
-}
-
 Deno.test({
   name: "agent map: truth names brush entities; without it they are walls",
   ...ENGINE_TEST,
@@ -249,14 +243,21 @@ Deno.test({
     ) {
       // the cells follow the view's yaw, and a thin box lands between their
       // centres at some headings: look from each of eight
-      let truth = "";
-      for (let yaw = 0; yaw < 360 && !truth.includes(glyph); yaw += 45) {
-        truth = at_node(flag, () => map_at(yaw, 9, true).rows.join("\n"));
+      let seen = false;
+      for (let yaw = 0; yaw < 360; yaw += 45) {
+        const truth = at_node(flag, () => map_at(yaw, 9, true).rows.join("\n"));
         assert(truth !== null, "no node with flag " + flag);
+        const blind = at_node(
+          flag,
+          () => map_at(yaw, 9, false).rows.join("\n"),
+        );
+        assert(
+          !blind.includes(glyph),
+          glyph + " without truth at yaw " + yaw + ":\n" + blind,
+        );
+        seen ||= truth.includes(glyph);
       }
-      assert(truth.includes(glyph), glyph + " with truth:\n" + truth);
-      const blind = map_at_node(flag, false);
-      assert(!blind.includes(glyph), glyph + " without truth:\n" + blind);
+      assert(seen, glyph + " never drawn with truth");
     }
   },
 });

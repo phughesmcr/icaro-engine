@@ -47,11 +47,11 @@ packet. The entity messages of 1015 can then change without changing recordings.
 | The local player | the origin the server sent, never the predicted one |
 | `svc_clientdata` | the parsed values, in FitzQuake's layout (`SU_WEAPON2` for a model above 255, `SU_ARMOR2` to `SU_CELLS2` for a count above 255, stopping at 65535) |
 | Scale, alpha and lerp finish | `U_SCALE`, `U_ALPHA` and `U_LERPFINISH` |
-| Other messages that both protocols have | their own bytes, with the coordinates doubled |
+| Other messages that both protocols have | their own bytes, with the coordinates converted to 1/16 units |
 
 For the last row the reader notes where each coordinate began while it parses, so
-the recorder needs no second parser. `svc_setangle`'s angles are
-widened in the same way.
+the recorder needs no second parser. `svc_setangle`'s angles are shorts
+already and are copied unchanged.
 
 Only listed messages are written. Both engines stop with an error at a message they
 don't know, so one that isn't on the list is left out.

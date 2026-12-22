@@ -38,6 +38,7 @@ import {
   IT_SUIT,
   IT_SUPER_NAILGUN,
   IT_SUPER_SHOTGUN,
+  RIT_AXE,
 } from "./constants.ts";
 import { quakeArgsState } from "./content.ts";
 
@@ -232,7 +233,9 @@ function mapGlyph(kind: string): number {
 }
 
 function weaponLimit(): AgentWeaponLimit {
-  return cl.stats[STAT_ACTIVEWEAPON] === IT_AXE ? "melee" : "ammo";
+  // Rogue's bit 4096 is the lava nailgun; its axe is 2048
+  const axe = quakeArgsState.rogue === true ? RIT_AXE : IT_AXE;
+  return cl.stats[STAT_ACTIVEWEAPON] === axe ? "melee" : "ammo";
 }
 
 /** Quake's RegisteredGame.agent (client_registry.ts). */
