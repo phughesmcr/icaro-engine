@@ -23,7 +23,7 @@ const gl_mesh = await import("../../../src/render/mesh.ts");
 const { aliasTable, cacheOf, drawAlias, drawShadow, setupFrame } = await import(
   "../../support/alias_row.ts"
 );
-const { instanceKey, LerpData } = await import(
+const { instanceKey, instancesWriteAlias, LerpData } = await import(
   "../../../src/render/frontend/instances.ts"
 );
 const { newInstanceTable } = await import(
@@ -82,7 +82,7 @@ function md5mesh(shader, opts = {}) {
   const counts = opts.counts !== undefined ?
     opts.counts :
     [[0, 1], [1, 1], [2, 1]];
-  const mesh = `mesh {
+  const meshOf = (shader) => `mesh {
 	shader "${shader}"
 	numverts 3
 	vert 0 ( 0 0 ) ${counts[0][0]} ${counts[0][1]}
@@ -103,7 +103,10 @@ joints {
 	"root" -1 ( 0 0 0 ) ( 0 0 0 )
 	"child" 0 ( 0 0 10 ) ( 0 0 0 )
 }
-` + mesh.repeat(nummeshes);
+` + Array.from(
+    { length: nummeshes },
+    (_, i) => meshOf(i === 0 ? shader : shader + "_" + i),
+  ).join("");
 }
 
 // Two frames: child 10 up, then 20 up (positions are relative to the parent)
@@ -204,7 +207,11 @@ function addModel(opts = {}) {
   if (opts.mesh !== null) {
     entries.push([
       name + ".md5mesh",
-      encoder.encode(opts.mesh !== undefined ? opts.mesh : md5mesh(shader)),
+      encoder.encode(
+        opts.mesh !== undefined ?
+          opts.mesh :
+          md5mesh(shader, { nummeshes: opts.nummeshes }),
+      ),
     ]);
   }
   if (opts.anim !== null) {
@@ -223,6 +230,10 @@ function addModel(opts = {}) {
       ])
     )
   );
+  // more files, named from the shader (an image skin)
+  if (opts.files !== undefined) {
+    for (const [file, body] of opts.files(shader)) entries.push([file, body]);
+  }
   addPack(entries);
   return name;
 }
@@ -259,6 +270,78 @@ Deno.test("MD5_ParseModel reads joints, mesh and every anim frame as a pose", ()
   assertNear(md5.xyz[8], 10, 1e-4, "v2 z (child joint)");
   assertEqual(md5.maxinfluences, 1, "maxinfluences");
 });
+
+Deno.test("MD5_ParseModel reads every mesh, the later ones as extra", () => {
+  const md5 = gl_md5.md5ParseModel(
+    "progs/x.md5mesh",
+    md5mesh("x", { nummeshes: 3 }),
+    MD5ANIM,
+  );
+  assertEqual(md5.shader, "x", "first shader");
+  assertEqual(md5.extra.length, 2, "two more");
+  assertEqual(md5.extra[0].shader, "x_1", "second shader");
+  assertEqual(md5.extra[1].shader, "x_2", "third shader");
+  assertEqual(md5.extra[1].numverts, 3, "its own vertices");
+  assertEqual(md5.extra[1].posedata, md5.posedata, "the poses are shared");
+  assertEqual(
+    gl_md5.md5ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM).extra,
+    undefined,
+    "one mesh has none",
+  );
+});
+
+Deno.test("MD5 skins: an image skin of any format, and each mesh's own skins", () =>
+  withEnhanced(1, () => {
+    const name = addModel({
+      nummeshes: 2,
+      skins: [[3]], // the first mesh's is an .lmp
+      files: (shader) => [
+        // the second mesh's is a .png, with a glow image beside it
+        ["progs/" + shader + "_1_00_00.png", new Uint8Array(8)],
+        ["progs/" + shader + "_1_00_00_glow.tga", new Uint8Array(8)],
+      ],
+    });
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    assertEqual(hdr.numskins, 1, "numskins");
+    assertEqual(hdr.surfaces.length, 1, "one more mesh");
+    const second = hdr.surfaces[0];
+    assertEqual(second.mesh !== hdr.mesh, true, "a mesh of its own");
+    const slot = second.glTextureNum[0][0];
+    assertEqual(slot >= 0, true, "the image's texture, grey until it loads");
+    assertEqual(second.glTextureNum[0][3], slot, "fills the four slots");
+    assertEqual(slot !== hdr.glTextureNum[0][0], true, "not the first's");
+    assertEqual(second.glTextureNum[1][0], -1, "and no second skin");
+
+    // each mesh is a row, with its own key, mesh and skin
+    const t = newInstanceTable(4);
+    const e = buildEntity(mod);
+    const row = instancesWriteAlias(t, e, hdr, 1, false, 0);
+    assertEqual(row, 0, "the first row");
+    assertEqual(t.count, 2, "a row for each mesh");
+    assertEqual(t.mesh[0], hdr.mesh, "first mesh");
+    assertEqual(t.mesh[1], second.mesh, "second mesh");
+    assertEqual(t.key[0] !== t.key[1], true, "own draw cache");
+    assertEqual(t.modelSkin[1], slot, "own skin");
+    assertEqual(t.kind[1], 1, "skeletal");
+    const again = newInstanceTable(4);
+    instancesWriteAlias(again, e, hdr, 1, false, 0);
+    assertEqual(again.key[1], t.key[1], "the key stays with the entity");
+  }));
+
+Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", () =>
+  withEnhanced(1, () => {
+    const name = addModel({
+      skins: [],
+      files: (shader) => [["progs/" + shader + "_00_00.tga", new Uint8Array(8)]],
+    });
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    assertEqual(hdr.numskins, 1, "the image is a skin");
+    assertEqual(hdr.glTextureNum[0][0] >= 0, true, "with a texture");
+    assertEqual(hdr.texels[0], 0, "no texels for player colours");
+    assertEqual(hdr.skinwidth, 1, "no .lmp size");
+  }));
 
 Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   const md5 = gl_md5.md5ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
@@ -319,10 +402,9 @@ Deno.test("MD5 vertices keep their four strongest weights, renormalised", () => 
   }
 });
 
-Deno.test("MD5_ParseModel rejects a missing anim, extra meshes and bad indices", () => {
+Deno.test("MD5_ParseModel rejects a missing anim and bad indices", () => {
   const cases = [
     [md5mesh("x"), null, "has no poses"],
-    [md5mesh("x", { nummeshes: 2 }), MD5ANIM, "only one is supported"],
     [
       md5mesh("x", {
         counts: [[0, 1], [1, 1], [2, 1]],
@@ -501,9 +583,7 @@ Deno.test("r_enhancedmodels 0 draws the .mdl, and 1 loads the MD5 when first dra
 Deno.test("a bad or incomplete MD5 leaves the .mdl, with a warning", () =>
   withEnhanced(1, () => {
     for (
-      const opts of [{ anim: null }, { mesh: "MD5Version 10 numJoints" }, {
-        mesh: md5mesh("x", { nummeshes: 2 }),
-      }]
+      const opts of [{ anim: null }, { mesh: "MD5Version 10 numJoints" }]
     ) {
       const name = addModel(opts);
       const mod = model_mod.modForName(name + ".mdl", true);
