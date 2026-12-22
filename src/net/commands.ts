@@ -2,22 +2,14 @@
 // The net console commands, the server list search and the net clock.
 
 import { sysFloatTime } from "../platform/sys.ts";
+import { netLobbyServer, netQueryRooms, netUnconfirmedLobby } from "./rooms.ts";
+import { netPrintable, type NetRoom, netValidRooms } from "./room_list.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarSet } from "../console/cvar.ts";
-import { hostcache, netCounts, netDrivers } from "./socket.ts";
+import { netCounts, netDrivers } from "./socket.ts";
 import { netState } from "./globals.ts";
-
-let slistStartTime = 0;
-
-let slistLastShown = 0;
-
-// When netPoll next runs slistSend and slistPoll (C: PollProcedures, which
-// its UDP, IPX and modem code schedules too)
-export let slistSendTime = Infinity;
-
-export let slistPollTime = Infinity;
 
 /** @see WinQuake/net_main.c SetNetTime */
 export function setNetTime(): number {
@@ -122,105 +114,77 @@ export function netPortF() {
   }
 }
 
-/** @see WinQuake/net_main.c PrintSlistHeader */
-function printSlistHeader() {
-  conPrintf("Server          Map             Users\n");
-  conPrintf("--------------- --------------- -----\n");
-  slistLastShown = 0;
+// `slist` lists the rooms the lobby lists, the ones the Join Game menu shows.
+// Names, maps and codes come from other players: netPrintable keeps them to
+// printable ASCII before they reach the console.
+const SLIST_NAME = 15;
+const SLIST_MAP = 15;
+const SLIST_CODE = 8;
+const SLIST_ERROR = 60;
+
+/** Whether a lobby query is out, so a second `slist` waits for it */
+let slistAsking = false;
+
+function printSlistHeader(): void {
+  conPrintf("Room            Map             Users Code\n");
+  conPrintf("--------------- --------------- ----- --------\n");
 }
 
-/** @see WinQuake/net_main.c PrintSlist */
-function printSlist() {
-  const count = netState.hostCacheCount;
-  for (let n = slistLastShown; n < count; n++) {
-    if (hostcache[n].maxusers) {
-      conPrintf(
-        "%-15.15s %-15.15s %2u/%2u\n",
-        hostcache[n].name,
-        hostcache[n].map,
-        hostcache[n].users,
-        hostcache[n].maxusers,
-      );
-    } else {
-      conPrintf(
-        "%-15.15s %-15.15s\n",
-        hostcache[n].name,
-        hostcache[n].map,
-      );
-    }
-  }
-
-  slistLastShown = netState.hostCacheCount;
-}
-
-/** @see WinQuake/net_main.c PrintSlistTrailer */
-function printSlistTrailer() {
-  if (netState.hostCacheCount) {
-    conPrintf("== end list ==\n\n");
-  } else {
-    conPrintf("No Quake servers found.\n\n");
+function printSlist(rooms: readonly NetRoom[]): void {
+  for (const room of rooms) {
+    conPrintf(
+      "%-15.15s %-15.15s %2d/%2d %s\n",
+      netPrintable(room.name, SLIST_NAME),
+      netPrintable(room.map, SLIST_MAP),
+      Math.trunc(room.playerCount),
+      Math.trunc(room.maxPlayers),
+      netPrintable(room.id, SLIST_CODE),
+    );
   }
 }
 
 /**
- * Deviation: C's `slistSilent` (the menu's search sets it to print nothing) and
- * `slistLocal` (false skips driver 0, the loopback driver, in Slist_Send and
- * Slist_Poll) are dropped. Only the `slist` command starts a search here, so
- * it always prints and asks every driver.
+ * Deviation: C's NET_Slist_f broadcast to every driver and polled for answers.
+ * No driver here can find a server that way, so `slist` asks the lobby
+ * for its rooms (as the Join Game menu does) and prints them. With no lobby (a
+ * headless or dedicated build, a page without one, or a ?server= lobby not yet
+ * accepted) it says so. A room's name, map and code are untrusted text.
  * @see WinQuake/net_main.c NET_Slist_f
  */
 export function netSlistF(): void {
-  if (netState.slistInProgress) {
+  if (slistAsking) return;
+
+  const lobby = netLobbyServer();
+  if (lobby === null) {
+    conPrintf(
+      netUnconfirmedLobby() !== null ?
+        "The page's lobby has not been accepted yet: no rooms to list.\n" :
+        "No lobby configured: no rooms to list.\n",
+    );
     return;
   }
 
-  conPrintf("Looking for Quake servers...\n");
-  printSlistHeader();
-
-  netState.slistInProgress = true;
-  slistStartTime = sysFloatTime();
-
-  slistSendTime = slistStartTime;
-  slistPollTime = slistStartTime + 0.1;
-
-  netState.hostCacheCount = 0;
-}
-
-/** @see WinQuake/net_main.c Slist_Send */
-export function slistSend() {
-  const numdrivers = netState.netNumDrivers;
-  for (let i = 0; i < numdrivers; i++) {
-    if (netDrivers[i].initialized === false) {
-      continue;
+  conPrintf("Asking the lobby for rooms...\n");
+  slistAsking = true;
+  netQueryRooms(lobby).then((reply) => {
+    if (reply.publicRooms === false) {
+      conPrintf("This lobby doesn't list rooms.\n");
+      return;
     }
-    netDrivers[i].searchForHosts(true);
-  }
-
-  const time = sysFloatTime();
-  slistSendTime = time - slistStartTime < 0.5 ? time + 0.75 : Infinity;
-}
-
-/** @see WinQuake/net_main.c Slist_Poll */
-export function slistPoll() {
-  const numdrivers = netState.netNumDrivers;
-  for (let i = 0; i < numdrivers; i++) {
-    if (netDrivers[i].initialized === false) {
-      continue;
-    }
-    netDrivers[i].searchForHosts(false);
-  }
-
-  printSlist();
-
-  const time = sysFloatTime();
-  if (time - slistStartTime < 1.5) {
-    slistPollTime = time + 0.1;
-    return;
-  }
-  slistPollTime = Infinity;
-
-  printSlistTrailer();
-  netState.slistInProgress = false;
+    const rooms = netValidRooms(reply.rooms);
+    printSlistHeader();
+    printSlist(rooms);
+    conPrintf(
+      rooms.length !== 0 ? "== end list ==\n\n" : "No rooms found.\n\n",
+    );
+  }, (error) => {
+    conPrintf(
+      "Room fetch error: %s\n",
+      netPrintable(error instanceof Error ? error.message : "", SLIST_ERROR),
+    );
+  }).finally(() => {
+    slistAsking = false;
+  });
 }
 
 /**

@@ -129,7 +129,7 @@ Deno.test("a dead connection flags the socket lost", () => {
 Deno.test("NET_Shutdown closes the open sockets, newest first", () => {
   const restoreSockets = useSockets(3);
   try {
-    withStubDrivers(null, null, (_s0, s1) => {
+    withStubDrivers((_s0, s1) => {
       const closed = [];
       s1.driver.close = (sock) => closed.push(sock.address);
       s1.driver.shutdown = () => closed.push("driver");

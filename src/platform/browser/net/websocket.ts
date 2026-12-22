@@ -309,10 +309,6 @@ export function wsShutdown(): void {
 export function wsListen(_state: boolean): void {
 }
 
-/** No broadcast discovery: the menu asks the lobby (wsQueryRooms) */
-export function wsSearchForHosts(_xmit: boolean): void {
-}
-
 /** Browser clients don't accept connections */
 export function wsCheckNewConnections(): null {
   return null;
@@ -951,7 +947,6 @@ export function wsTransport() {
       initialized: false,
       init: wsInit,
       listen: wsListen,
-      searchForHosts: wsSearchForHosts,
       connect: wsConnect,
       checkNewConnections: wsCheckNewConnections,
       qGetMessage: wsQGetMessage,
