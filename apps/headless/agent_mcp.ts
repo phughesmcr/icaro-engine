@@ -152,6 +152,7 @@ import {
 import {
   type Answer,
   cmd_page,
+  mcp_hints,
   OBSERVATION_SCHEMA,
   OBSERVATION_URI,
   op_answer,
@@ -480,8 +481,9 @@ export async function agent_mcp_open_child(
     await session.close();
     throw new Error(
       o?.protocol !== SESSION_PROTOCOL ?
-        "open: the session child speaks another protocol" :
-        "open: the session child runs another profile",
+        "open: the session child speaks another protocol, so this checkout " +
+        "has changed since agent-mcp started: restart agent-mcp" :
+        "open: the session child runs another profile: restart agent-mcp",
     );
   }
   return session;
@@ -519,12 +521,6 @@ function open_answer(id: string, content: AgentMcpContent): Answer {
   };
 }
 
-// The browser hints in api.ts's text name window.icaro calls
-function mcp_text(text: string): string {
-  return text.replaceAll('icaro.new_game("lq_e1m1", 1)', "the start tool")
-    .replaceAll("icaro.cmd", "the cmd tool");
-}
-
 type Reply = {
   content: { type: "text"; text: string }[];
   structuredContent?: Record<string, unknown>;
@@ -534,7 +530,7 @@ type Reply = {
 // A tool's reply: the text, and the same as structured output
 function reply(tool: string, { text, data }: Answer): Reply {
   return {
-    content: [{ type: "text", text: mcp_text(text) }],
+    content: [{ type: "text", text }],
     structuredContent: result_data(tool, data),
   };
 }
@@ -576,7 +572,7 @@ export function agent_mcp_scrub(text: string): string {
 function reply_error(err: unknown): Reply {
   const text = "error: " + (err instanceof Error ? err.message : String(err));
   return {
-    content: [{ type: "text", text: mcp_text(agent_mcp_scrub(text)) }],
+    content: [{ type: "text", text: mcp_hints(agent_mcp_scrub(text)) }],
     isError: true,
   };
 }

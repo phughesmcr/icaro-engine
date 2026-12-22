@@ -246,7 +246,17 @@ export function result_data(
   return { schema: schema.value, ...data };
 }
 
-/** A page of cmd's output from a character on, ending at a line's end */
+// A cut at end, or one before when end would split a character that takes two
+// code units (a UTF-16 surrogate pair)
+function whole_cut(text: string, end: number): number {
+  const last = text.charCodeAt(end - 1);
+  return end < text.length && last >= 0xd800 && last <= 0xdbff ? end - 1 : end;
+}
+
+/**
+ * A page of cmd's output from a character on, ending at a line's end. Only the
+ * output is capped: the note on the rest and the footer come after it.
+ */
 export function cmd_page(all: string, from: number): Answer {
   if (from !== 0 && from >= all.length) {
     throw new Error(
@@ -257,7 +267,7 @@ export function cmd_page(all: string, from: number): Answer {
   let end = Math.min(all.length, from + PAGE_CHARS);
   if (end < all.length) {
     const line = all.lastIndexOf("\n", end - 1) + 1;
-    if (line > from) end = line;
+    end = line > from ? line : whole_cut(all, end);
   }
   const page = all.slice(from, end);
   const next = end < all.length ? end : null;
@@ -285,8 +295,8 @@ function log_page(text: string): Answer {
       if (entries.length === 0) {
         entries.push({
           ...entry,
-          text: entry.text.slice(0, PAGE_CHARS / 2) + " (cut from " +
-            entry.text.length + " characters)",
+          text: entry.text.slice(0, whole_cut(entry.text, PAGE_CHARS / 2)) +
+            " (cut from " + entry.text.length + " characters)",
         });
       }
       break;
@@ -298,6 +308,15 @@ function log_page(text: string): Answer {
   const next = more > 0 ? entries[entries.length - 1].seq + 1 : all.next;
   const data = { next, more, entries };
   return { text: JSON.stringify(data), data };
+}
+
+/**
+ * The hints in the agent API's own text (text.ts, macros.ts) name window.icaro
+ * calls: here they name the tools
+ */
+export function mcp_hints(text: string): string {
+  return text.replaceAll('icaro.new_game("lq_e1m1", 1)', "the start tool")
+    .replaceAll("icaro.cmd", "the cmd tool");
 }
 
 /** A tool's answer from its op's result, before the footer; cmd's is cmd_page */
@@ -317,5 +336,8 @@ export function op_answer(
   }
   const data: Record<string, unknown> = { ...r.data };
   if (args.format === "json") data.exact = JSON.parse(r.text);
-  return { text: r.text, data };
+  // The hints stand on an observation's state and ui lines, which data has as
+  // fields. The rest is the game's text, the same in both.
+  const text = r.text.replace(/^(?:state=|ui=console).*$/gm, mcp_hints);
+  return { text, data };
 }

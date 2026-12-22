@@ -52,3 +52,23 @@ Deno.test("results: log's pages hold whole entries, and next reads on", () => {
   assert(since === log.length && seen.length === log.length, "every entry");
   assert(seen.every((seq, i) => seq === i), "in order, once");
 });
+
+Deno.test("results: no page ends within a character", () => {
+  const face = "\u{1f600}";
+  const all = "a".repeat(PAGE_CHARS - 1) + face + "b";
+  const first = cmd_page(all, 0).data;
+  assert(first.output.isWellFormed(), "cmd's first page");
+  assert(first.next === PAGE_CHARS - 1, "it stops before: " + first.next);
+  assert(cmd_page(all, first.next).data.output === face + "b", "cmd's next");
+
+  const text = "a".repeat(PAGE_CHARS / 2 - 1) + face + "b".repeat(PAGE_CHARS);
+  const { data } = op_answer("log", {}, {
+    text: JSON.stringify({
+      next: 1,
+      entries: [{ seq: 0, kind: "console", text }],
+    }),
+    tic: 0,
+    hash: "",
+  });
+  assert(data.entries[0].text.isWellFormed(), "log's cut entry");
+});

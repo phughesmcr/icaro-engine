@@ -68,7 +68,8 @@ for it (`types.ts` `AgentEnding`).
 have a cursor, the footer's `next=C`. `observe` shows the events that no call
 that acts has returned yet, and leaves them for that call; `since: C` shows those
 after an earlier `next`. The last 256 are kept, and a result says how many
-earlier ones are gone. `cmd` and `log` answer at most 8,000 characters a page:
+earlier ones are gone. `cmd` and `log`, and no other tool, cap their output at
+8,000 characters a page; `cmd`'s note on the rest and the footer come on top.
 `cmd {from: N}` reads on in the last `text`'s output without running anything,
 and `log {since}` in the log.
 

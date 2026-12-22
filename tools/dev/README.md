@@ -465,9 +465,11 @@ them.
 `map` is `start` (with `map`, `skill` and a `seed`, headless), `mark` is
 `open`'s and `log`'s cursor, and `shot` and `stats` are `screenshot`, which
 returns `{ path, width, height, luminance }`, so a black view shows in its
-reply. A `log` answers at most 8,000 characters of whole entries: `more` counts
-those left, and `log` with `since` at its `next` reads on. `cmd` answers as much,
-and its `from` reads on. Every result ends `tic=N hash=H`, with ` next=C` (the
+reply. `log` caps its output at 8,000 characters of whole entries: `more` counts
+those left, and `log` with `since` at its `next` reads on. `cmd` caps its at as
+many, and its `from` reads on; its note on the rest and the footer come on top.
+Nothing else is paged: `dev_read`, `dev_write` and `step`'s `exact` answer
+whole, so ask for the fields you need. Every result ends `tic=N hash=H`, with ` next=C` (the
 events' cursor) on an observation, and ` written` after a `dev_write` until the
 next `start`. Its structured output has the same facts; `step`'s with
 `format: "json"` has the unrounded object as `exact`. A browser session has `start` (no seed or truth),
