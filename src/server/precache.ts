@@ -184,13 +184,18 @@ export function svMarkBoundsPending(e: Edict, index: number): void {
  */
 let loadingLevel = 0;
 
+/** Drops every mark: a loaded game's entities have their saved boxes. */
+export function svDropBoundsMarks(): void {
+  boundsPending.clear();
+}
+
 /**
  * Drops every mark, and every fetch still going: a new level's entities and
  * models are not the last one's.
  */
 export function svClearBoundsPending(): void {
   loadingLevel++;
-  boundsPending.clear();
+  svDropBoundsMarks();
 }
 
 /**

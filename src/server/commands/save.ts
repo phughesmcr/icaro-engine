@@ -1,7 +1,11 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Server. save, load and the server's autosave write.
 
-import { svLoadExtended, svSaveExtended } from "../precache.ts";
+import {
+  svDropBoundsMarks,
+  svLoadExtended,
+  svSaveExtended,
+} from "../precache.ts";
 import {
   storageGetSetting,
   storageRequestPersistence,
@@ -284,6 +288,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
     conPrintf("Couldn't load map\n");
     return false;
   }
+  svDropBoundsMarks();
 
   sv.paused = true; // pause until all clients connect
   sv.loadgame = true;
