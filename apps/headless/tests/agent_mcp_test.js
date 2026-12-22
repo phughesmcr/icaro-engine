@@ -27,17 +27,24 @@ import {
   AGENT_MCP_TASKS,
 } from "../agent_mcp.ts";
 import { play_backend, play_spawn } from "../mcp/sessions.ts";
+import {
+  OBSERVATION_SCHEMA,
+  OBSERVATION_URI,
+  PAGE_CHARS,
+} from "../mcp/results.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
 import { GD_DATA_DIR, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 
 const TOOL_NAMES = [
+  "guide",
   "open",
   "close",
   "start",
   "step",
   "goto",
+  "use",
   "turn_to",
   "attack",
   "observe",
@@ -48,6 +55,7 @@ const TOOL_NAMES = [
 
 // The benchmark profile's: no macros, no cmd
 const BENCH_TOOL_NAMES = [
+  "guide",
   "open",
   "close",
   "start",
@@ -79,7 +87,7 @@ async function raw(name, args) {
 }
 
 function footer(text) {
-  const m = /\ntic=([0-9]+) hash=([0-9a-f]{8})$/.exec(text);
+  const m = /\ntic=([0-9]+) hash=([0-9a-f]{8})( next=[0-9]+)?$/.exec(text);
   assert(m !== null, "no tic/hash footer in: " + text);
   return { tic: Number(m[1]), hash: m[2] };
 }
@@ -215,8 +223,13 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
         t.name + " takes unknown arguments",
       );
       assert(
-        t.name === "open" || t.inputSchema.required?.includes("session"),
+        t.name === "open" || t.name === "guide" ||
+          t.inputSchema.required?.includes("session"),
         t.name + " doesn't require a session",
+      );
+      assert(
+        /^icaro\.\w+\/1$/.test(t.outputSchema.properties.schema.const),
+        t.name + "'s output: " + JSON.stringify(t.outputSchema).slice(0, 200),
       );
     }
 
@@ -241,7 +254,15 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
     c.notify("notifications/initialized");
     const ping = await c.request("ping", {});
     assert(JSON.stringify(ping.result) === "{}", "ping");
-    const bad = await c.request("resources/list", {});
+    const { resources } = (await c.request("resources/list", {})).result;
+    assert(resources.length === 1 && resources[0].uri === OBSERVATION_URI);
+    const read = await c.request("resources/read", { uri: OBSERVATION_URI });
+    assert(
+      JSON.parse(read.result.contents[0].text).properties.schema.const ===
+        "icaro.observation/1",
+      "the observation's schema",
+    );
+    const bad = await c.request("prompts/list", {});
     assert(bad.error.code === -32601, "method not found");
     const unknown = await c.request("tools/call", { name: "fly" });
     assert(
@@ -294,7 +315,15 @@ Deno.test("agent_mcp: the benchmark profile lists only its tools, with no truth 
     try {
       const tools = (await p.request("tools/list", {})).result.tools;
       for (
-        const name of ["start", "step", "goto", "turn_to", "attack", "observe"]
+        const name of [
+          "start",
+          "step",
+          "goto",
+          "use",
+          "turn_to",
+          "attack",
+          "observe",
+        ]
       ) {
         const t = tools.find((x) => x.name === name);
         assert(
@@ -370,6 +399,21 @@ Deno.test("agent_mcp: a benchmark result has its record's lines before the foote
       (t + 1) + " impulse=2\ntic=" + (t + 4) + " hash=";
     assert(text.includes(lines), "record: " + text);
     footer(text);
+
+    // observe reads the record, and leaves it for the next call that acts
+    await s.raw("step", { impulse: 255 });
+    const refused = "record tic=" + (t + 4) + " impulse=255 refused\n";
+    for (const name of ["observe", "observe", "step"]) {
+      const { content, structuredContent } = await s.raw(name, { ents: 64 });
+      assert(content[0].text.includes(refused), name + content[0].text);
+      const checked = OBSERVATION_SCHEMA.parse(structuredContent);
+      assert(checked.record.length === 1, name + "'s record");
+      assert(
+        checked.entities.every((e) => !e.hidden && e.hp === undefined),
+        name + " shows more than is in sight",
+      );
+    }
+    assert(!(await s.call("observe")).includes("record "), "the record stays");
   } finally {
     await s.close();
   }
@@ -1155,6 +1199,97 @@ Deno.test({
 });
 
 // A cancelled call that doesn't stop ends its session with its process
+Deno.test("agent_mcp: structured output has the text's facts, and observe changes nothing", async () => {
+  const s = await mcp_session();
+  // The text, checked against the structured output that came with it
+  const both = async (name, args = {}) => {
+    const { content, structuredContent, isError } = await s.raw(name, args);
+    const { text } = content[0];
+    assert(isError !== true, name + ": " + text);
+    const o = OBSERVATION_SCHEMA.parse(structuredContent);
+    const end = footer(text);
+    assert(o.tic === end.tic && o.hash === end.hash, name + "'s footer");
+    assert(text.endsWith(" next=" + o.next), name + "'s cursor");
+    const { status } = o;
+    for (
+      const fact of [
+        status.map + " t=" + status.time.toFixed(1),
+        " hp=" + status.hp + " ",
+        " kills=" + status.kills + "/" + status.total_kills + " ",
+        " pos=" + status.pos.join() + " yaw=" + status.yaw,
+        ...o.entities.map((e) => "\n#" + e.id + " " + e.kind + " " + e.dist),
+        ...o.events.map((e) => "\n" + e),
+        ...(o.map?.rows ?? []).map((row) => row.trim()),
+      ]
+    ) assert(text.includes(fact), name + " doesn't say " + fact + ":\n" + text);
+    const lines = text.split("\n").filter((l) => /^#\d+ /.test(l));
+    assert(lines.length === o.entities.length, name + "'s entities");
+    if (o.outcome !== undefined) {
+      const { call, target, reason, tics } = o.outcome;
+      assert(call === name && text.startsWith(call + " " + target), text);
+      assert(text.split("\n")[0].includes(": " + reason), text);
+      assert(name === "turn_to" || text.includes("(" + tics + " tics)"), text);
+    }
+    return { text, o };
+  };
+  try {
+    const started = await both("start", { seed: 1 });
+    assert(started.o.events.length > 0, "no events from a start");
+    const seen = await both("step", { tics: 0, truth: true, ents: 64, map: 9 });
+    assert(seen.o.events.length === 0 && seen.o.map.size === 9, seen.text);
+
+    // events no call that acts has returned: observe leaves them unread
+    await s.raw("key", { name: "escape" });
+    const ui = (await s.raw("key", { name: "escape" })).structuredContent;
+    assert(ui.schema === "icaro.ui/1" && ui.ui.menu === null, "key's ui");
+    const missed = await s.raw("goto", { id: 65535 });
+    assert(missed.isError === true && missed.structuredContent === undefined);
+    const first = await both("observe");
+    assert((await both("observe")).text === first.text, "observe changed it");
+    const again = await both("observe", { since: 0 });
+    assert(
+      JSON.stringify(again.o.events) === JSON.stringify(started.o.events),
+      "since 0: " + again.text,
+    );
+    const past = await s.raw("observe", { since: again.o.next + 1 });
+    assert(
+      past.content[0].text.startsWith("error: observe: since"),
+      past.content[0].text,
+    );
+
+    // the macros' outcomes
+    const door = seen.o.entities.find((e) => e.kind === "button");
+    const used = await both("use", { id: door.id, max_tics: 5 });
+    assert(used.o.outcome.ended !== "facing", used.text);
+    const turned = await both("turn_to", { yaw: 90 });
+    assert(turned.o.outcome.ended === "facing", turned.text);
+    const { x, y, z } = (await both("observe", { map: 5 })).o.map;
+    const walked = await both("goto", { pos: [x, y, z] });
+    assert(walked.o.outcome.ended === "arrived", walked.text);
+    const foe = seen.o.entities.find((e) => e.hp !== undefined);
+    const shot = await both("attack", { id: foe.id, max_tics: 5 });
+    assert(shot.o.outcome.target === "#" + foe.id, shot.text);
+
+    // cmd: a page at a time, without running anything
+    const page = await s.raw("cmd", { text: "cvarlist;cvarlist;cmdlist" });
+    let { output, next, total, tic } = page.structuredContent;
+    assert(output.length <= PAGE_CHARS && next === output.length, "a page");
+    while (next !== null) {
+      const more = await s.raw("cmd", { from: next });
+      assert(more.structuredContent.tic === tic, "reading a page ran a tic");
+      output += more.structuredContent.output;
+      next = more.structuredContent.next;
+    }
+    assert(output.length === total && total > PAGE_CHARS, "the pages");
+    assert(output.match(/ cvars\n/g).length === 2, "all of both lists");
+    for (const args of [{}, { text: "echo", from: 0 }, { from: total }]) {
+      assert((await s.raw("cmd", args)).isError === true, "cmd takes one");
+    }
+  } finally {
+    await s.close();
+  }
+});
+
 Deno.test("agent_mcp: a cancelled call that doesn't stop ends its session", async () => {
   const c = await mcp_client({
     open: stand_in_open("hang-after-open"),

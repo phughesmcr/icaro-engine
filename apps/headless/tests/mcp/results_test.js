@@ -1,0 +1,54 @@
+// apps/headless/mcp/results.ts: the pages of cmd's and log's output.
+
+import { assert } from "../../../../tests/support/assert.ts";
+import { cmd_page, op_answer, OUTPUTS, PAGE_CHARS } from "../../mcp/results.ts";
+
+Deno.test("results: cmd's pages end at lines, and join to the whole", () => {
+  const lines = Array.from({ length: 900 }, (_, i) => "line " + i + " of it");
+  for (const all of [lines.join("\n"), "x".repeat(PAGE_CHARS * 2 + 5)]) {
+    let from = 0, joined = "", pages = 0;
+    while (from !== null) {
+      const { text, data } = cmd_page(all, from);
+      assert(data.output.length <= PAGE_CHARS, "a page over the cap");
+      assert(text.startsWith(data.output), "the text has the page");
+      if (data.next !== null) {
+        assert(
+          text.endsWith("cmd {from: " + data.next + "})"),
+          text.slice(-80),
+        );
+        assert(all.includes("\n") === false || data.output.endsWith("\n"));
+      }
+      joined += data.output;
+      from = data.next;
+      pages++;
+    }
+    assert(joined === all && pages > 1, pages + " pages");
+  }
+  assert(cmd_page("short", 0).text === "short", "a short output is itself");
+});
+
+Deno.test("results: log's pages hold whole entries, and next reads on", () => {
+  const log = Array.from({ length: 300 }, (_, seq) => ({
+    seq,
+    kind: "console",
+    // one entry alone is over the cap
+    text: seq === 200 ? "y".repeat(PAGE_CHARS * 2) : "entry " + seq,
+  }));
+  const seen = [];
+  let since = 0, more = 1;
+  while (more > 0) {
+    const reply = { next: log.length, entries: log.slice(since) };
+    const { text, data } = op_answer("log", {}, {
+      text: JSON.stringify(reply),
+      tic: 0,
+      hash: "",
+    });
+    assert(text.length < PAGE_CHARS + 100, "a page of " + text.length);
+    assert(text === JSON.stringify(data), "the text has the page");
+    OUTPUTS.log.parse({ schema: "icaro.log/1", ...data, tic: 0 });
+    seen.push(...data.entries.map((e) => e.seq));
+    ({ next: since, more } = data);
+  }
+  assert(since === log.length && seen.length === log.length, "every entry");
+  assert(seen.every((seq, i) => seq === i), "in order, once");
+});

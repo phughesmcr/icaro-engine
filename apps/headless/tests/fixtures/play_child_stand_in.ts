@@ -48,18 +48,23 @@ for await (const line of lines) {
   const { id, op } = JSON.parse(line);
   if (mode === "silent") continue;
   if (mode === "answer-all") {
-    const result = { text: "ran " + op, tic: 0, hash: "", protocol: 1 };
+    const result = {
+      text: JSON.stringify("ran " + op),
+      tic: 0,
+      hash: "",
+      protocol: 2,
+    };
     console.log(JSON.stringify({ id, ok: true, result }));
     continue;
   }
   if (mode === "hang-after-open") {
     if (answered++ === 0) {
-      console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));
+      console.log(JSON.stringify({ id, ok: true, result: { protocol: 2 } }));
     }
     continue;
   }
   if (mode === "die-after-open" && answered === 0) {
-    console.log(JSON.stringify({ id, ok: true, result: { protocol: 1 } }));
+    console.log(JSON.stringify({ id, ok: true, result: { protocol: 2 } }));
     answered++;
     continue;
   }

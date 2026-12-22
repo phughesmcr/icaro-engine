@@ -194,7 +194,9 @@ needs a separate reviewer.
       and output caps;
     - `exec`;
     - Tasks and Events;
-    - images from `screenshot`.
+    - images from `screenshot`;
+    - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
+      `skill://` resources.
 
     The last of them deletes this file.
 

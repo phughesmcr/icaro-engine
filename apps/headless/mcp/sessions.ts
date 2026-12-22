@@ -8,7 +8,7 @@
  * The protocol, which every backend's child speaks:
  *
  *   parent: {"id": 1, "op": "open", "args": [options]}
- *   child:  {"id": 1, "ok": true, "result": {"protocol": 1, ...}}
+ *   child:  {"id": 1, "ok": true, "result": {"protocol": 2, ...}}
  *   parent: {"id": 2, "op": "step", "args": [{"tics": 10}]}
  *   child:  {"id": 2, "ok": true, "result": {"text": "...", "tic": 10, "hash": "..."}}
  *           {"id": 3, "ok": false, "error": "message"}
@@ -57,6 +57,7 @@ export type DevLog = { next: number; entries: DevLogEntry[] };
  */
 export type DevResult = {
   text: string;
+  data?: Record<string, unknown>; // session_child.ts SessionResult.data
   tic: number;
   hash: string;
   written?: boolean;
@@ -77,7 +78,7 @@ export type DevStep = {
 };
 
 /** What every child's open answers: a parent refuses another protocol */
-export const SESSION_PROTOCOL = 1;
+export const SESSION_PROTOCOL = 2;
 
 /** open's options. A backend refuses one it doesn't know. */
 export type DevOpenOptions = {

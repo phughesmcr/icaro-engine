@@ -14,6 +14,7 @@ import {
   type AgentAction,
   type AgentEntities,
   agentEvents,
+  type AgentFacts,
   type AgentObservation,
   type AgentObserveOpts,
   agentPushEvent,
@@ -39,12 +40,15 @@ import {
 } from "./clock.ts";
 import {
   agentEntities,
+  agentEntityFacts,
   agentEntityLine,
   agentLevel,
   agentPlayer,
   agentState,
+  agentStatus,
   agentStatusText,
   agentUI,
+  agentUIFacts,
   agentUIText,
 } from "./text.ts";
 import { agentMap, agentMapText } from "./ascii_map.ts";
@@ -195,8 +199,10 @@ export function agentEventsSince(seq: number): string[] {
 /**
  * opts: { ents: max entities (default 10, 0 for none), events: true,
  * truth: true, seen: false, map: false | true | cells across (agentMap; true is 21),
- * format: 'text' | 'json' }. Text is the compact default; json returns the
- * same facts as fields for programs (AgentObservation), the player's not rounded.
+ * since: a cursor or 'unread', to leave the events unread, report: an object to
+ * fill with the text's facts, format: 'text' | 'json' }. Text is the compact
+ * default; json returns the same facts as fields for programs
+ * (AgentObservation), the player's not rounded.
  */
 export function agentObserve(
   opts: AgentObserveOpts & { format: "json" },
@@ -220,10 +226,22 @@ export function agentObserve(
   const ents: AgentEntities = max > 0 ?
     agentEntities(max, opts.truth !== false, opts.seen === true) :
     [];
-  const events = opts.events === false ?
-    [] :
-    agentEventsSince(agentStore.eventRead);
-  if (opts.events !== false) agentStore.eventRead = agentStore.eventSeq;
+  const next = agentStore.eventSeq;
+  const { since = "unread" } = opts;
+  const from = since === "unread" ? agentStore.eventRead : since;
+  if (from > next) {
+    throw new Error(
+      "observe: since " + from + " is past the last event (next is " + next +
+        ")",
+    );
+  }
+  const events = opts.events === false ? [] : agentEventsSince(from);
+  const missed = opts.events === false ?
+    0 :
+    Math.max(0, next - EVENT_MAX - from);
+  if (opts.events !== false && opts.since === undefined) {
+    agentStore.eventRead = next;
+  }
   const wantMap = opts.map === true ||
     (typeof opts.map === "number" && opts.map > 0);
   const map = wantMap ?
@@ -232,6 +250,21 @@ export function agentObserve(
       opts.truth !== false,
     ) :
     null;
+
+  if (opts.report !== undefined) {
+    const facts: AgentFacts = {
+      state: agentState(),
+      status: agentStatus(opts.truth !== false),
+      ui: agentUIFacts(),
+      map,
+      entities: ents.map(agentEntityFacts),
+      more: ents.more ?? 0,
+      missed,
+      events,
+      next,
+    };
+    Object.assign(opts.report, facts);
+  }
 
   if (opts.format === "json") {
     return {
@@ -256,6 +289,7 @@ export function agentObserve(
   if (map !== null) s += "\n" + agentMapText(map);
   for (const e of ents) s += "\n" + agentEntityLine(e);
   if ((ents.more ?? 0) > 0) s += "\n(+" + ents.more + " farther)";
+  if (missed > 0) s += "\n(" + missed + " earlier events are gone)";
   for (const ev of events) s += "\n" + ev;
   return s;
 }

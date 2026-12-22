@@ -131,6 +131,13 @@ export async function mcp_client(options = {}) {
     if (r.result === undefined) {
       throw new Error(name + ": " + JSON.stringify(r));
     }
+    // Every answer has structured output of a named version, as its tool says
+    if (
+      r.result.isError !== true &&
+      !/^icaro\.\w+\/1$/.test(r.result.structuredContent?.schema)
+    ) {
+      throw new Error(name + " has no structured output: " + JSON.stringify(r));
+    }
     return r.result;
   }
 

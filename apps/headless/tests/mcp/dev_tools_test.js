@@ -11,6 +11,7 @@ import { assert, assertJson } from "../../../../tests/support/assert.ts";
 import { mcp_client } from "../../../../tests/support/agent_mcp_client.ts";
 import * as dev from "../../mcp/dev_tools.ts";
 import { dev_call_check, DEV_READS, DEV_WRITES } from "../../mcp/dev_calls.ts";
+import { OBSERVATION_SCHEMA } from "../../mcp/results.ts";
 import {
   dev_open,
   dev_root,
@@ -25,14 +26,16 @@ const ROOT = decodeURIComponent(
 // The dev profile's tools, in order, and their annotations (R read-only, D
 // destructive, I idempotent): play's, then the dev tools
 const DEV_TOOLS = [
+  ["guide", "R I"],
   ["open", ""],
   ["close", "D I"],
-  ["start", ""],
+  ["start", "D"],
   ["step", ""],
   ["goto", ""],
+  ["use", ""],
   ["turn_to", "I"],
   ["attack", ""],
-  ["observe", "R"],
+  ["observe", "R I"],
   ["cmd", "D"],
   ["key", ""],
   ["menu", ""],
@@ -168,7 +171,10 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
     }
 
     const started = await c.call("start", { session: id, seed: 1 });
-    assert(/\ntic=\d+ hash=[0-9a-f]+$/.test(started), "start: " + started);
+    assert(
+      /\ntic=\d+ hash=[0-9a-f]+ next=\d+$/.test(started),
+      "start: " + started,
+    );
     const read = await c.call("dev_read", {
       session: id,
       module: "edicts",
@@ -194,6 +200,9 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
         false,
       "a start clears it",
     );
+    // the guide has the dev tools' topic, and only here
+    const guide = await c.call("guide", { topic: "building" });
+    assert(/dev_write/.test(guide), "building: " + guide);
     const log = JSON.parse(
       (await c.call("log", { session: id, since: 0 })).split("\ntic=")[0],
     );
@@ -215,6 +224,14 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
         (await c.call("step", { session: id, format: "json", ...args }))
           .split("\ntic=")[0],
       );
+    const { structuredContent } = await c.raw("step", {
+      session: id,
+      format: "json",
+    });
+    assert(
+      OBSERVATION_SCHEMA.parse(structuredContent).exact.player.hp === 100,
+      "a json step's object is in its structured output",
+    );
     const obs = await json_step({ face: 0, ents: 3, map: 5 });
     assert(obs.entities.length <= 3, "a json step lists at most ents");
     for (const e of obs.entities) {
@@ -385,7 +402,10 @@ Deno.test("dev profile: the server refuses a call off the table, whatever the ch
       ...dev,
       dev_session_open: async (_args, signal) => ({
         session: (await play_spawn(stand_in, {}, { signal })).session,
-        text: (id) => "session " + id,
+        answer: (id) => ({
+          text: "session " + id,
+          data: { session: id, content: "headless", map: "start" },
+        }),
       }),
     },
   });
@@ -397,7 +417,7 @@ Deno.test("dev profile: the server refuses a call off the table, whatever the ch
       fn: "get",
       args: ["skill"],
     });
-    assert(ran.startsWith("ran dev_read"), "a listed call goes on: " + ran);
+    assert(ran.startsWith('"ran dev_read"'), "a listed call goes on: " + ran);
     for (
       const [tool, module, fn, refusal] of [
         ["dev_read", "guard", "devCheckWrite", /no module "guard"/],

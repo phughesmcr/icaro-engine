@@ -447,9 +447,10 @@ stdio, for a client that would rather call tools than write a script.
 deno task agent-mcp-dev
 ```
 
-It lists play's tools (`start`, `step`, `goto`, `turn_to`, `attack`,
-`observe`, `cmd`, `key`, `menu`; [agent](../../docs/wiki/agent.md)), on the
-play child's ops, and these:
+It lists play's tools (`guide`, `start`, `step`, `goto`, `use`, `turn_to`,
+`attack`, `observe`, `cmd`, `key`, `menu`; [agent](../../docs/wiki/agent.md)), on
+the play child's ops, and these. `guide {topic: "building"}` says how to use
+them.
 
 | Tool         | Arguments after `session`                                                                 |
 | ------------ | ----------------------------------------------------------------------------------------- |
@@ -464,9 +465,13 @@ play child's ops, and these:
 `map` is `start` (with `map`, `skill` and a `seed`, headless), `mark` is
 `open`'s and `log`'s cursor, and `shot` and `stats` are `screenshot`, which
 returns `{ path, width, height, luminance }`, so a black view shows in its
-reply. Every result ends `tic=N hash=H`, and ` written` after a `dev_write`
-until the next `start`. A browser session has `start` (no seed or truth),
-`step`, `observe`, `cmd` and the dev tools, not the macros, `key` or `menu`.
+reply. A `log` answers at most 8,000 characters of whole entries: `more` counts
+those left, and `log` with `since` at its `next` reads on. `cmd` answers as much,
+and its `from` reads on. Every result ends `tic=N hash=H`, with ` next=C` (the
+events' cursor) on an observation, and ` written` after a `dev_write` until the
+next `start`. Its structured output has the same facts; `step`'s with
+`format: "json"` has the unrounded object as `exact`. A browser session has `start` (no seed or truth),
+`step`, `observe`, `cmd`, `guide` and the dev tools, not the macros, `key` or `menu`.
 
 `dev_read` and `dev_write` call only the functions of
 `apps/headless/mcp/dev_calls.ts`'s table, which writes their descriptions:
@@ -533,7 +538,10 @@ reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they ar
 `apps/headless/mcp/sessions.ts` describes it: one JSON object per line on the child's pipes,
 `{ id, op, args }` answered by `{ id, ok, result | error }`. A backend is an
 entry in `DEV_BACKENDS` that says what command to spawn, and its child answers
-`open` (with the options), the methods above and `close`. The one listener on
+`open` (with the options), the methods above and `close`. A result is
+`{ text, tic, hash }`, with `written` after a write and `data`, an observation's
+facts as fields. `SESSION_PROTOCOL` is 2 since `data` and `observe`'s `since`; a
+child that speaks another is refused. The one listener on
 the network is the browser backend's Vite server, on `127.0.0.1`; the headless
 child has no network permission. The browser's context refuses HTTP and
 WebSocket off this machine (`Dev_BlockOffLoopback`, and `Dev_OffLoopbackProxy`
