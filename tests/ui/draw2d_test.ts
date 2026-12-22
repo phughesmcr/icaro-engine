@@ -176,12 +176,17 @@ Deno.test("the part of a source outside its picture draws nothing", () => {
   assertEqual(d2dList.quads, 1, "nothing for a source past the edge");
 });
 
-Deno.test("a negative size covers the rectangle it spans, unmirrored", () => {
+Deno.test("a negative size covers the rectangle it spans, mirrored", () => {
   const a = d2dCreateImage(8, 8);
   d2dBeginFrame(100, 80);
   d2dDrawImage(a, 0, 0, 8, 8, 20, 10, -8, 8, D2D_WHITE);
   assertEqual(quadPos(0).join(), "12,10,20,10,20,18,12,18", "positions");
-  assertEqual(d2dList.uv[0] < d2dList.uv[2], true, "u runs forward");
+  assertEqual(d2dList.uv[0] > d2dList.uv[2], true, "u runs backward");
+  assertEqual(d2dList.uv[1] < d2dList.uv[5], true, "v runs forward");
+  d2dDrawImage(a, 0, 0, 8, 8, 20, 18, 8, -8, D2D_WHITE);
+  assertEqual(d2dList.uv[9] > d2dList.uv[13], true, "v runs backward");
+  d2dDrawImage(a, 8, 0, -8, 8, 20, 10, -8, 8, D2D_WHITE);
+  assertEqual(d2dList.uv[16] < d2dList.uv[18], true, "two negatives cancel");
 });
 
 Deno.test("a full list drops the rest and keeps what it has", () => {

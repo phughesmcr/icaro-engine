@@ -323,8 +323,7 @@ export function drawConsoleBackground(lines: number): void {
  * Ironwail gl_draw.c Draw_SubPic (the port's Draw_SubPic is the main menu's):
  * the part of the pic at (s1, t1) of size (sw, th), all in fractions of the
  * pic, scaled to (x, y, w, h). drawpic is the whole pic: 0, 0, 1, 1.
- *
- * Deviation: a negative size does not mirror the picture.
+ * A negative size mirrors the picture.
  */
 export function drawSubPicScaled(
   x: number,
