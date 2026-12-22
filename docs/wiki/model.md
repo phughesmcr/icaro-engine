@@ -65,7 +65,7 @@ textures and meshes.
 
 - The server and the client know a model's real size from every one of its poses,
   as Ironwail does, so `setmodel` gives an entity the right box.
-- The cache holds 2,048 models: GLQuake has 512, QuakeSpasm and Ironwail 4,096.
+- The cache holds 4,096 models, as QuakeSpasm and Ironwail do (GLQuake has 512).
 - A skin taller than 480 pixels warns, as in QuakeSpasm and Ironwail; in id's it
   ends the game.
 - Which models glow (flames, Chthon) is listed by the game module, not the engine.
