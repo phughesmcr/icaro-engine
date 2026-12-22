@@ -400,9 +400,11 @@ Portals:
 
 Other:
 
-- See-through things aren't sorted by distance, and there is no `r_oit` or
-  `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
-  them (`sortObjects` is false). See-through liquids don't write depth, as in
+- See-through alias and brush entities are drawn back to front by the distance
+  from the eye to their bounding box (`r_alphasort`, default 1, as in
+  Ironwail; 0 keeps the order their meshes joined the scene in). Particles stay
+  last. World liquids, sprites and surfaces within one model aren't sorted, and
+  there is no `r_oit`. See-through liquids don't write depth, as in
   QuakeSpasm and Ironwail (GLQuake's do), so a particle under the surface, drawn
   after it, shows over it untinted.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to

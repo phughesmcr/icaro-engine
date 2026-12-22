@@ -38,6 +38,11 @@ import { r_softemu, r_softemu_metric } from "./software_emulation.ts";
 import { rDrawDebugLines, rShowTris } from "./debug_view.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
+import {
+  ENTALPHA_DEFAULT,
+  ENTALPHA_ONE,
+  ENTALPHA_ZERO,
+} from "../sim/limits.ts";
 import { angleVectors, scaleFov } from "../sim/mathlib.ts";
 import {
   rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
@@ -161,6 +166,18 @@ import { viewCopyEndFrame } from "./view_copy.ts";
  * zNear 4 the far plane barely changes depth precision: a 24-bit depth step
  * at distance z is about z * z / ( 4 * 2^24 ) units whatever the far plane.
  */
+/**
+ * Draws see-through entities back to front (Ironwail gl_rmain.c r_alphasort).
+ * Deviation: Ironwail's 0 orders them by the leaf they were first seen in;
+ * here 0 leaves them in the order their meshes joined the scene.
+ */
+export const r_alphasort: CvarDesc = {
+  name: "r_alphasort",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
 export const gl_farclip: CvarDesc = {
   name: "gl_farclip",
   string: "65536",
@@ -473,6 +490,73 @@ export function rDrawEntitiesOnList(): void {
         rDrawSpriteModel(t, row);
         break;
     }
+  }
+}
+
+// rSortEntities' scratch: the see-through entities' objects and their
+// distances from the eye (grown, never shrunk)
+let _sortObjects: THREE.Object3D[] = [];
+let _sortDist = new Float64Array(0);
+const _sortBox = new THREE.Box3();
+
+/**
+ * Puts the scene's see-through alias and brush entities last, back to front,
+ * so they blend in that order whatever order their meshes joined the scene
+ * in. The distance is the eye's to the entity's bounding box, as Ironwail's
+ * R_SortEntities takes it. Particles, coronas and polys are put after them
+ * (rAddLast), and sprites ignore alpha, so neither is touched here.
+ * @see Ironwail Quake/gl_rmain.c R_SortEntities
+ */
+export function rSortEntities(): void {
+  const scene = rState.scene;
+  if (scene === null || r_alphasort.value === 0) return;
+  const t = threeScene.tables.instances;
+  const eye = threeScene.tables.view.origin;
+  const scale = scene.scale.x;
+  if (_sortDist.length < t.count) {
+    _sortDist = new Float64Array(t.count);
+    _sortObjects = new Array(t.count);
+  }
+  let n = 0;
+  for (let row = 0; row < t.count; row++) {
+    const alpha = t.alpha[row];
+    if (
+      alpha === ENTALPHA_DEFAULT || alpha === ENTALPHA_ONE ||
+      alpha === ENTALPHA_ZERO ||
+      (t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY)) !== 0
+    ) {
+      continue;
+    }
+    const kind = t.kind[row];
+    let object: THREE.Object3D | null = null;
+    if (kind === INSTANCE_ALIAS || kind === INSTANCE_SKELETAL) {
+      object = drawCache(t.key[row]).aliasMesh;
+    } else if (kind === INSTANCE_BRUSH) {
+      object = drawCache(t.key[row]).brushGroup;
+    }
+    if (object === null || object.parent !== scene) continue;
+    _sortBox.setFromObject(object);
+    let d = 0;
+    for (let a = 0; a < 3; a++) {
+      const e = eye[a] * scale;
+      const lo = _sortBox.min.getComponent(a);
+      const hi = _sortBox.max.getComponent(a);
+      const delta = Math.min(Math.max(e, lo), hi) - e;
+      d += delta * delta;
+    }
+    // insertion sort, farthest first: few entities are see-through
+    let at = n++;
+    while (at > 0 && _sortDist[at - 1] < d) {
+      _sortDist[at] = _sortDist[at - 1];
+      _sortObjects[at] = _sortObjects[at - 1];
+      at--;
+    }
+    _sortDist[at] = d;
+    _sortObjects[at] = object;
+  }
+  for (let i = 0; i < n; i++) {
+    rAddLast(scene, _sortObjects[i]);
+    _sortObjects[i] = null as unknown as THREE.Object3D;
   }
 }
 
@@ -1036,6 +1120,7 @@ function rRenderScene(inSkyRoom = false): void {
   }
 
   rDrawEntitiesOnList();
+  rSortEntities();
   // after the entities: a brush one drawn for the first time samples its page
   rBlendLightmaps();
   if (rState.camera !== null) {
@@ -1444,6 +1529,7 @@ export function rInit(): void {
   cvarRegisterVariable(gl_ztrick);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   cvarRegisterVariable(gl_farclip);
+  cvarRegisterVariable(r_alphasort); // Ironwail registers it in gl_rmisc.c R_Init
   cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
   cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
   cvarRegisterVariable(r_softemu_metric);

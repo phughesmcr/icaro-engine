@@ -39,7 +39,8 @@ Ironwail that Icaro lacks:
 | `r_waterquality` | QS | not planned | liquids are warped for each pixel, so there is no warp image to tessellate |
 | Other drawing: `gl_zfix`, `r_lightmapwide`, `r_quadparticles`, `r_vfog`, `r_dither`, `gl_lodbias`, `gl_compress_textures`, `external_textures` | QS, IW | missing | |
 | `r_stereo*` | QS | missing | |
-| `r_alphasort`, `r_oit` | IW | not planned | Three.js sorts see-through surfaces ([renderer](renderer.md)) |
+| `r_alphasort` | IW | done | Back to front for see-through entities; 0 leaves them unsorted ([renderer](renderer.md)) |
+| `r_oit` | IW | not planned | Order-independent blending; entities are sorted instead ([renderer](renderer.md)) |
 | Debug views: `r_showbboxes_*`, `r_showfields*`, `r_showskel` | IW | missing | |
 | Ironwail's software look: `r_softemu_*` | IW | missing | |
 | `gl_texturemode` | QS, IW | partial | a command, as in id, so it isn't saved and has no value to complete |
