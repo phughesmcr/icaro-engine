@@ -4,17 +4,13 @@
 // module imports nothing from server/.
 
 import { modLoaders } from "../sim/model/load.ts";
-import { hostCmdInstall, hostServerCmds } from "../host/commands/deps.ts";
+import { hostCmdInstall } from "../host/commands/deps.ts";
 
 import { defaultModelCache } from "../sim/model/known.ts";
-import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
+import { cbufAddText } from "../console/cmd.ts";
 import { conPrintf as consolePrintf } from "../console/console.ts";
-import { cvarSet, cvarWriteVariables } from "../console/cvar.ts";
-import {
-  keyDestMenu,
-  keyGetDest,
-  keyWriteBindings,
-} from "../console/keys/keys.ts";
+import { cvarSet } from "../console/cvar.ts";
+import { keyDestMenu } from "../console/keys/keys.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
 import {
   comAddVirtualFile,
@@ -54,7 +50,7 @@ import {
   type UserdataDriver,
   userdataInstall,
 } from "../platform/ports/userdata_port.ts";
-import { hostConfigKey, hostGameDirs, hostShutdown } from "../host/startup.ts";
+import { hostGameDirs, hostShutdown } from "../host/startup.ts";
 import { hostError, hostShutdownServer } from "../host/abort.ts";
 
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
@@ -143,13 +139,7 @@ export function wireHostPorts(
     comSetUserPaks,
     conPrintf: consolePrintf,
     cbufAddText,
-    cmdAddCommand,
-    getKeyDest: keyGetDest,
-    keyWriteBindings,
-    cvarWriteVariables,
-    configKey: hostConfigKey,
     gameDirs: hostGameDirs,
-    invalidateSave: (slot) => hostServerCmds.invalidateSave(slot),
   });
   userdataInstall(client.userdata);
   hostHiddenInstall({

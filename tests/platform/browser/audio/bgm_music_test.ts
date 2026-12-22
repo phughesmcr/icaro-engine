@@ -15,6 +15,9 @@ const cd_audio = await import(
 const bgm_tracker = await import(
   "../../../../src/platform/browser/audio/bgm_tracker.ts"
 );
+const { MUSIC_HANDLERS } = await import(
+  "../../../../src/platform/browser/audio/music_formats.ts"
+);
 const snd_dma = await import("../../../../src/audio/output.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../../../src/wire/server.ts"
@@ -47,7 +50,7 @@ const ALL = [
 
 Deno.test("the music handlers keep bgmusic.c's order", () => {
   assertEqual(
-    cd_audio.MUSIC_HANDLERS.map((h) => h.ext).join(" "),
+    MUSIC_HANDLERS.map((h) => h.ext).join(" "),
     ALL.join(" "),
     "wanted_handlers order",
   );

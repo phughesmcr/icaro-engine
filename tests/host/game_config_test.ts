@@ -29,15 +29,13 @@ const { comAddGameDirectory } = await import("../../src/fs/game_files.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const {
   hostAddPageListeners,
+  hostConfigKey,
   hostQueueStartupConfigs,
   hostShutdown,
   hostWriteConfiguration,
 } = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
 const { saveSetContent } = await import("../../src/platform/save_names.ts");
-const { storagePort } = await import(
-  "../../src/platform/ports/userdata_port.ts"
-);
 const menu = await import("../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../src/ui/menu/dispatch.ts"
@@ -174,7 +172,7 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
     quake_config_hipnotic: 'bind "w" "impulse 2"\nbind "a" "+lookup"\n',
   };
   startup(stored, () => {
-    assertJson(storagePort.configKey(), "quake_config", "key");
+    assertJson(hostConfigKey(), "quake_config", "key");
     assertJson(bind("w"), "impulse 1", "the existing saved bind");
     assertJson(bind("a"), "+moveleft", "nothing from hipnotic");
     assertJson(written(hostWriteConfiguration), true, "written");
@@ -197,14 +195,14 @@ Deno.test("each base has its own saved config and writeconfig files, and reads n
     // icaro_files_, as id's data's writeconfig files are icaro_file_
     saveSetContent("static/icaro");
     startup(stored, () => {
-      assertJson(storagePort.configKey(), "icaro_config", "key");
+      assertJson(hostConfigKey(), "icaro_config", "key");
       assertJson(bind("w"), "impulse 2", "its own config");
       run("exec keys.cfg\n");
       assertJson(bind("a"), "impulse 4", "its own writeconfig file");
     });
     saveSetContent("static/librequake");
     startup(stored, () => {
-      assertJson(storagePort.configKey(), "librequake_config", "key");
+      assertJson(hostConfigKey(), "librequake_config", "key");
       assertJson(bind("w"), "+forward", "none of id's or Icaro's");
     });
   } finally {
@@ -220,13 +218,13 @@ Deno.test("a key the player unbinds stays unbound at the next start, unless cfg_
     startup({}, () => {
       run("unbind t\nunbind w\n");
       written(hostWriteConfiguration);
-      saved = localStorage.getItem(storagePort.configKey()) ?? "";
+      saved = localStorage.getItem(hostConfigKey()) ?? "";
     });
     return saved;
   };
   const next = (saved) => {
     let binds = [];
-    startup({ [storagePort.configKey()]: saved }, () => {
+    startup({ [hostConfigKey()]: saved }, () => {
       binds = [bind("t"), bind("w"), bind("a")];
     });
     return binds;
@@ -263,7 +261,7 @@ Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () =>
 Deno.test("a mission pack's binds don't reach id1", () => {
   const id1 = 'bind "w" "impulse 1"\n';
   startup({ quake_config: id1 }, () => {
-    assertJson(storagePort.configKey(), "quake_config_hipnotic", "key");
+    assertJson(hostConfigKey(), "quake_config_hipnotic", "key");
     // with no config of its own, id1's, as exec finds it in C
     assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
@@ -293,7 +291,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     };
     startup(stored, () => {
       assertJson(
-        storagePort.configKey(),
+        hostConfigKey(),
         "librequake_config_hipnotic",
         "key over librequake",
       );
@@ -347,7 +345,7 @@ Deno.test("hiding or leaving the page, or quitting, saves the config, but not be
     doc.visibilityState = "hidden";
     doc.dispatchEvent(new Event("visibilitychange"));
   };
-  const saved = () => localStorage.getItem(storagePort.configKey());
+  const saved = () => localStorage.getItem(hostConfigKey());
   const leave = () => win.dispatchEvent(new Event("pagehide"));
   const initialized = hostState.hostInitialized;
 
@@ -355,7 +353,7 @@ Deno.test("hiding or leaving the page, or quitting, saves the config, but not be
     hostState.hostInitialized = true;
     try {
       // queued but not yet run, as between hostInit and the first frame
-      localStorage.setItem(storagePort.configKey(), stored);
+      localStorage.setItem(hostConfigKey(), stored);
       hostQueueStartupConfigs();
       hide();
       leave();
@@ -366,12 +364,12 @@ Deno.test("hiding or leaving the page, or quitting, saves the config, but not be
 
       for (const [name, fire] of [["hidden", hide], ["pagehide", leave]]) {
         keys.keySetBinding("w".charCodeAt(0), "impulse 9");
-        localStorage.removeItem(storagePort.configKey());
+        localStorage.removeItem(hostConfigKey());
         fire();
         assertJson(saved()?.includes("impulse 9"), true, name);
       }
 
-      localStorage.removeItem(storagePort.configKey());
+      localStorage.removeItem(hostConfigKey());
       doc.visibilityState = "visible";
       doc.dispatchEvent(new Event("visibilitychange"));
       assertJson(saved(), null, "becoming visible");
