@@ -21,8 +21,8 @@ import { prGlobalString } from "../../vm/progs_strings.ts";
 import { svLocalSound, svStartSound } from "../messages.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import {
+  svc_icaro_stopsound,
   svc_spawnstaticsound2,
-  svc_stopsound,
 } from "../../net/protocol/protocol_defs.ts";
 import { svs, svServer } from "../state.ts";
 import { pfSignon } from "./write.ts";
@@ -119,9 +119,10 @@ export function pfLocalsound(): void {
  * the entity plays on the channel.
  * Deviation: NetQuake's svc_stopsound packs the entity and the channel into
  * a short (4095 entities, channels 0 to 7), so a sound() on a higher channel
- * or entity couldn't be stopped. Icaro's sends the entity as a short and the
- * channel as a byte, as sound() can start them (FTEQW's PF_StopSound has no
- * such limit either).
+ * or entity couldn't be stopped. This sends svc_icaro_stopsound, the entity as
+ * a short and the channel as a byte, as sound() can start them (FTEQW's
+ * PF_StopSound has no such limit either). svc_stopsound itself keeps NetQuake's
+ * layout for the progs that write it with WriteShort.
  * @see FTEQW engine/server/pr_cmds.c PF_StopSound
  */
 export function pfStopsound(): void {
@@ -134,7 +135,7 @@ export function pfStopsound(): void {
     return;
   }
   const msg = svServer().reliableDatagram;
-  msgWriteByte(msg, svc_stopsound);
+  msgWriteByte(msg, svc_icaro_stopsound);
   msgWriteShort(msg, num);
   msgWriteByte(msg, channel);
 }

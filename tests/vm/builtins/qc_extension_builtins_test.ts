@@ -1835,8 +1835,8 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     );
     assertEqual(
       Array.from(sv.reliableDatagram.data.subarray(0, 4)).join(),
-      "16,2,0,3",
-      "svc_stopsound: the entity a short, the channel a byte",
+      "105,2,0,3",
+      "svc_icaro_stopsound: the entity a short, the channel a byte",
     );
     // any channel sound() can start: Icaro's own message has the room
     call(
@@ -1846,7 +1846,7 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     );
     assertEqual(
       Array.from(sv.reliableDatagram.data.subarray(4, 8)).join(),
-      "16,2,0,200",
+      "105,2,0,200",
       "channel 200",
     );
     const sent = sv.reliableDatagram.cursize;

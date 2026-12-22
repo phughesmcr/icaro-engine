@@ -65,17 +65,14 @@ interface MsgState {
   /** Active angle encoding mode (`MSG_ANGLE_*`). */
   msgAngleMode: MsgAngleMode;
   /**
-   * Not in C: while true, `msgReadCoord` notes where each value began (`msgNotePos`, with `MSG_NOTE_*` in `msgNoteKind`), for the demo
+   * Not in C: while true, `msgReadCoord` notes where each value began (`msgNotePos`), for the demo
    * recorder to rewrite them (client/net/record.ts).
    */
   msgNoteOn: boolean;
   msgNoteCount: number;
   msgNotePos: Int32Array;
-  msgNoteKind: Uint8Array;
 }
 
-/** `msgNoteKind`: a coordinate */
-const MSG_NOTE_COORD = 0 as const;
 /** The most values one message's `msgNotePos` holds */
 const MSG_NOTE_MAX = 64;
 
@@ -101,7 +98,6 @@ function createMsgState(
     msgNoteOn: false,
     msgNoteCount: 0,
     msgNotePos: new Int32Array(MSG_NOTE_MAX),
-    msgNoteKind: new Uint8Array(MSG_NOTE_MAX),
   };
 }
 
@@ -288,13 +284,12 @@ export function msgReadString(): string {
  * Notes where a value begins, for the demo recorder. A read again from an
  * earlier place (a handler that rewinds) is not noted twice.
  */
-function msgNote(kind: typeof MSG_NOTE_COORD): void {
+function msgNote(): void {
   const n = msgState.msgNoteCount;
   const at = msgState.msgReadCount;
   if (n > 0 && at <= msgState.msgNotePos[n - 1]) return;
   if (n === MSG_NOTE_MAX) return;
   msgState.msgNotePos[n] = at;
-  msgState.msgNoteKind[n] = kind;
   msgState.msgNoteCount = n + 1;
 }
 
@@ -303,7 +298,7 @@ function msgNote(kind: typeof MSG_NOTE_COORD): void {
  * @see WinQuake/common.c MSG_ReadCoord
  */
 export function msgReadCoord(): number {
-  if (msgState.msgNoteOn) msgNote(MSG_NOTE_COORD);
+  if (msgState.msgNoteOn) msgNote();
   const mode = msgState.msgCoordMode;
   switch (mode) {
     case MSG_COORD_16:

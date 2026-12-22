@@ -442,6 +442,10 @@ export const svc_playerinfo = 96;
 // empty state (FTEQW sv_ents.c SVFTE_EmitBaseline), in the signon
 export const svc_icaro_baseline = 100; // [short] entity, then the delta
 export const svc_icaro_static = 101; // the delta
+// stopsound()'s own message: [short] entity, [byte] channel, as svc_sound's
+// SND_LARGEENTITY form starts a sound. NetQuake's 16 (a packed short) is left
+// as QuakeC writes it with WriteShort.
+export const svc_icaro_stopsound = 105;
 
 // playerinfo flags from server (revision 21). The header is the svc, the
 // slot, a short of bits, PF_EXTEND's byte of bits 16 to 23 and PF_EXTEND2's

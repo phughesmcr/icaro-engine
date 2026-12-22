@@ -978,7 +978,7 @@ Deno.test("only what both engines read is written, with coordinates in sixteenth
       w.byte(14);
       w.long(2);
     });
-    // a setangle: byte angles become shorts; a bad sound; a good one
+    // a setangle (shorts, copied as they are); a bad sound; a good one
     send((w) => {
       w.byte(protocol.svc_setangle);
       w.short(16384);
@@ -1036,7 +1036,7 @@ Deno.test("only what both engines read is written, with coordinates in sixteenth
   assertEqual(
     msgs.find((m) => m.setangle).setangle.map(norm).join(),
     [90, 180, 0].join(),
-    "byte angles widened",
+    "angles copied unchanged",
   );
   const sounds = msgs.filter((m) => m.cmds.includes(6)).length;
   assertEqual(sounds, 1, "the sound 999 has no flag for is left out");
@@ -1174,21 +1174,25 @@ Deno.test("sounds, local sounds and static entities past what the engines hold a
   );
 });
 
-Deno.test("svc_stopsound is 999's packed short, and a channel or entity it can't hold is dropped", () => {
+Deno.test("svc_icaro_stopsound becomes 999's packed short, and a channel or entity it can't hold is dropped; svc_stopsound is copied", () => {
   const demo = withRecording(() => {
     rec.recServerInfo(2, 1, "t", ["m"], ["", "a.wav"]);
     rec.recEndMessage();
     for (const [entity, channel] of [[7, 2], [7, 200], [5000, 1], [4095, 7]]) {
       const w = writer();
-      w.byte(protocol.svc_stopsound);
+      w.byte(protocol.svc_icaro_stopsound);
       w.short(entity);
       w.byte(channel);
       parse(w.b);
     }
+    const w = writer();
+    w.byte(protocol.svc_stopsound);
+    w.short(19);
+    parse(w.b);
   });
   assertEqual(
     readDemo(demo.data).flatMap((m) => m.stopsounds ?? []).join(),
-    "58,32767",
+    "58,32767,19",
     "stopsounds",
   );
 });

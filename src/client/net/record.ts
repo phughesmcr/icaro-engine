@@ -64,6 +64,7 @@ import {
   svc_fog,
   svc_icaro_baseline,
   svc_icaro_static,
+  svc_icaro_stopsound,
   svc_packetentities,
   svc_playerinfo,
   svc_serverinfo,
@@ -437,6 +438,15 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
       }
       break;
     }
+    case svc_icaro_stopsound: { // 999's entity and channel share a short
+      const entity = src[start + 1] | (src[start + 2] << 8);
+      const channel = src[start + 3];
+      if (entity >= 4096 || channel >= 8) break;
+      room(3);
+      wb(16);
+      ws((entity << 3) | channel);
+      break;
+    }
     case svc_icaro_static:
     case svc_spawnstatic:
     case svc_spawnstatic2:
@@ -467,15 +477,6 @@ function copyCmd(
   }
   // what a command may carry that the other engines don't read
   switch (cmd) {
-    case 16: { // svc_stopsound: 999's entity and channel share a short
-      const entity = src[start + 1] | (src[start + 2] << 8);
-      const channel = src[start + 3];
-      if (entity >= 4096 || channel >= 8) return;
-      room(4);
-      wb(16);
-      ws((entity << 3) | channel);
-      return;
-    }
     case 6: { // svc_sound: Icaro's SND_LOOPING and the FTE flags are not in 999
       const mask = src[start + 1];
       if ((mask & ~0x1b) !== 0) return;
@@ -520,7 +521,10 @@ function copyCmd(
     while (from < where) out[pos++] = src[from++];
     // a coordinate (the angles are shorts in both layouts): Icaro's float
     // becomes 999's int32 in 1/16
-    _coordBytes.set(src.subarray(from, from + 4));
+    _coordBytes[0] = src[from];
+    _coordBytes[1] = src[from + 1];
+    _coordBytes[2] = src[from + 2];
+    _coordBytes[3] = src[from + 3];
     from += 4;
     wl(coord16(_coordView.getFloat32(0, true)));
   }
