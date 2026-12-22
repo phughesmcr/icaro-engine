@@ -43,8 +43,8 @@ import type { Edict } from "./edict_mem.ts";
 // prStringsData is written through prSetStringsData (progs_strings.ts), which keeps
 // prStringsSize in step with it. Every other field is written directly.
 
-// Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
-// (progs.h), so deeply recursive mods don't hit "stack overflow"
+// Deliberate deviation from id (32 and 2048): Ironwail's and
+// Quakespasm-Spiked's limits (progs.h; QuakeSpasm has 64 and 2048), so deeply recursive mods don't hit "stack overflow"
 export const MAX_STACK_DEPTH = 1024;
 
 export const LOCALSTACK_SIZE = 16384;

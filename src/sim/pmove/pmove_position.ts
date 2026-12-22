@@ -32,7 +32,8 @@ const _unroundPoint = new Float32Array(3);
  * neighbours 1/8 away along each axis that is; the origin as it was if none
  * is. With snap, the same around the origin the wire would send, rounded to
  * the nearest 1/8 unit (msgWriteCoord's rounding), as Quakespasm-Spiked's
- * PM_NudgePosition does for 1/8-unit coordinates (Icaro's wire).
+ * PM_NudgePosition does for 1/8-unit coordinates (Icaro's wire for entities
+ * other than players; a player's origin is floats since #1486).
  * Deviation: QW's snap is overwritten before it is tested, so QW moves from
  * the origin as it was. pmove's own arm snaps a step that starts still and in
  * a solid (stillAndStuck: the wire rounded a player into a plat's floor),

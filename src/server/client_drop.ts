@@ -181,8 +181,9 @@ export function svDropClient(
  * (a timeout, a closed transport), for sv_holdtime seconds: the socket is
  * closed and the slot stops being active, but the edict stays in the level as
  * the progs left it, solid and shootable, and ClientDisconnect runs only when
- * svDropClient frees it. Frozen where it stood, as any silent client is here
- * (a player moves only by the moves it sends). True if held; false when it
+ * svDropClient frees it. Frozen where it stood: its movement is cleared
+ * below, where a silent client's last movement would otherwise go on
+ * (svFillMoves moves one after SV_MOVE_LAG, 0.25 s). True if held; false when it
  * can't be (no hold time, never spawned, no secret, the local client), and
  * the caller drops it.
  * @see FTEQW engine/server/sv_main.c SV_DropClient cs_zombie

@@ -314,9 +314,9 @@ export function sbarDrawNumWith(
   digits: number,
   color: number,
 ): void {
-  // Deviation (QuakeSpasm/Ironwail): cap high values at 999 instead of
-  // truncating to the rightmost digits as id does. Negatives are not
-  // clamped there either, so -1250 still shows its rightmost digits.
+  // Deviation (QuakeSpasm/Ironwail, not id): cap high values at 999 instead of
+  // truncating to the rightmost digits. Negatives are not clamped there
+  // either, so -1250 still shows its rightmost digits.
   // Sbar_itoa: integer to decimal, with a leading '-' for negatives
   const str = String(Math.min(999, Math.trunc(num)));
   const l = str.length;

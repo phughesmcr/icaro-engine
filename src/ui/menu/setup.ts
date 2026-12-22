@@ -58,9 +58,10 @@ let setupTop = 0;
 /** @see WinQuake/menu.c setup_bottom */
 let setupBottom = 0;
 // Deliberate deviation (MENU-4): C's setup menu has a Hostname row first
-// (NUM_SETUP_CMDS 5, menu.c M_Setup_Draw). The browser can't host a network
-// server: Start Game's room request sends cl_name as the host name, and the
-// hostname cvar never leaves this browser. So the row is left out, and the
+// (NUM_SETUP_CMDS 5, menu.c M_Setup_Draw). A room's host is a player's
+// browser (rooms.ts), but not through this row: Start Game's room request
+// sends cl_name as the host name, and the hostname cvar never leaves this
+// browser. So the row is left out, and the
 // cursor table, Accept and the mouse hit-test use 4 rows.
 const NUM_SETUP_CMDS = 4;
 const SETUP_LABELS = [

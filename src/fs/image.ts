@@ -420,8 +420,8 @@ export function imageLoadTGA(
   const columns = width;
   const rows = height;
 
-  // Deliberate deviation: QuakeSpasm reads past the end (as here, padding
-  // with 0) and allocates whatever the header says. Before sizing the buffer
+  // Deliberate deviation: QuakeSpasm reads past the end (its Buf_GetC gives
+  // EOF; here it is 0, as above) and allocates whatever the header says. Before sizing the buffer
   // from the header, refuse a file shorter than its pixels would be even as
   // run-length packets of 128 (a header byte and one pixel each), or, for a
   // tiny image, as raw pixels. A truncated file longer than that still loads.

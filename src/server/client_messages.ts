@@ -150,8 +150,8 @@ function svQCParseClientCommand(client: Client, s: string): boolean {
  * the client's player as self (CSEv_<name> with none). False when the message
  * is bad, which drops the client; an event the progs has no function for is
  * a line printed to the client. Only a spawned client's event runs.
- * Deviations: the 64-bit and double types QSS reads are a bad message here,
- * the VM having none, and a bad entity number is the world as in QSS.
+ * Deviation: the 64-bit and double types QSS reads are a bad message here,
+ * the VM having none. A bad entity number is the world, as in QSS.
  * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadQCRequest
  */
 export function svReadQcRequest(client: Client): boolean {

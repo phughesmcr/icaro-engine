@@ -153,8 +153,9 @@ export function msgWriteCoord16(sb: SizeBufLike, f: number): void {
 
 /**
  * Writes an 8-bit angle (256 steps per 360 degrees, `Q_rint` rounded).
- * Deviation: WinQuake truncates (`(int)(f * 256 / 360) & 255`); this follows
- * QuakeSpasm, which rounds with `Q_rint`.
+ * Deviation: WinQuake truncates to whole degrees first
+ * (`((int)f*256/360) & 255`); this follows QuakeSpasm, which rounds with
+ * `Q_rint`.
  * @see WinQuake/common.c MSG_WriteAngle
  * @see QuakeSpasm Quake/common.c MSG_WriteAngle
  */

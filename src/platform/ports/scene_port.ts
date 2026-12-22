@@ -60,14 +60,13 @@ export const INSTANCE_SHADOW = 2;
 export const INSTANCE_MIRROR_ONLY = 4;
 /**
  * cl.viewent, the weapon: Ironwail's fov scale and cl_gun offsets, and the
- * gun's light floors. Deviation from the contract, which has one viewmodel
- * flag: a CSQC program's RF_VIEWMODEL entities are drawn in front of the
- * world but aren't scaled or moved as the gun is.
+ * gun's light floors. A CSQC program's RF_VIEWMODEL entities are drawn in
+ * front of the world but aren't scaled or moved as the gun is.
  */
 export const INSTANCE_GUN = 8;
 /**
- * Sprite: SPR_ORIENTED, drawn with a polygon offset (a decal). Not in the
- * contract's flags: the backend picks the sprite's material by it.
+ * Sprite: SPR_ORIENTED, drawn with a polygon offset (a decal): the backend
+ * picks the sprite's material by it.
  */
 export const INSTANCE_DECAL = 16;
 /** Alias: an MF_HOLEY model, whose skin is alpha-tested. */
@@ -99,9 +98,9 @@ export interface InstanceTable {
   /**
    * Sprite: the frame's texture handle. Alias: the player's or the CSQC
    * program's coloured skin, in place of the model's; -1 for the model's.
-   * Deviation from the contract, which has one skin column: the coloured and
-   * the model's own are apart, since the backend keeps a material an entity for
-   * the first and one a model for the second.
+   * The coloured skin and the model's own are in apart columns, since the
+   * backend keeps a material an entity for the first and one a model for the
+   * second.
    */
   readonly skin: Int32Array;
   /**
@@ -134,15 +133,15 @@ export interface InstanceTable {
   readonly pose1: Int32Array; // alias
   readonly pose2: Int32Array; // alias
   /**
-   * Alias, from pose1 to pose2. Deviation from the contract's Float32Array:
-   * the shadow lerps its vertices on the CPU in doubles, as it did before.
+   * Alias, from pose1 to pose2. Doubles, not floats: the shadow lerps its
+   * vertices on the CPU in doubles, as it did before.
    */
   readonly blend: Float64Array;
   /**
    * Alias: the pose a CSQC program built for the entity (12 floats a joint), in
-   * place of pose1 and pose2; null for the model's poses. Deviation from the
-   * contract's pool and boneOffset: the entity keeps its matrices, and the row
-   * refers to them, so nothing is copied.
+   * place of pose1 and pose2; null for the model's poses. The entity keeps its
+   * matrices, and the row refers to them (there is no pool of bones with
+   * offsets), so nothing is copied.
    */
   readonly bones: (Float32Array | null)[];
   /**
@@ -153,8 +152,7 @@ export interface InstanceTable {
   readonly shadedots: Int32Array;
   /**
    * Alias, 3 per row: QuakeSpasm's lightcolor, what the shadedots are
-   * multiplied by. Deviation from the contract's Float32Array `light`: it is
-   * worked out in doubles.
+   * multiplied by. Doubles, not floats: it is worked out in doubles.
    */
   readonly shade: Float64Array;
   /** Alias, 3 per row: the direction the light is taken to come from. */
@@ -506,8 +504,8 @@ export const POSEVERT_MISSING = 255;
  * An .mdl's streams, made by the front-end (frontend/alias_mesh.ts). Its
  * poses are the header's packed vertexes, decoded by the backend the first
  * time each is drawn: every pose as floats up front costs about 26 MB on
- * lq_e1m1 (deliberate deviation from the contract's float position and
- * normal per pose).
+ * lq_e1m1 (a deliberate deviation from a float position and normal per
+ * pose).
  */
 export interface MdlMeshDesc {
   readonly kind: "mdl";

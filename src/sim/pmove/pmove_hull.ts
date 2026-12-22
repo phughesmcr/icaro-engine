@@ -66,7 +66,7 @@ export function pointContents(p: Vec3Read): number {
     return CONTENTS_EMPTY;
   }
 
-  // water, slime, lava or sky brush entities, as world.ts svEntityContents
+  // water, slime, lava or sky brush entities, as world_contents.ts svEntityContents
   for (let i = 1; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
     let contents = pe.contents;
@@ -139,7 +139,7 @@ export let testInHole = false;
  * model or box is not, unless `ignorePortals`. Sets testInHole.
  *
  * Deviation: FTE cuts the holes out of every brush physent; here only out of
- * the world, as the server's traces do (world.ts svClipToPortals), so a door
+ * the world, as the server's traces do (world_clip.ts svClipToPortals), so a door
  * in a hole still blocks.
  * @see QW/client/pmovetst.c PM_TestPlayerPosition
  * @see FTEQW engine/common/pmovetst.c PM_TestPlayerPosition
@@ -190,7 +190,7 @@ export function testPlayerPosition(
  * its model's point hull, or its box.
  *
  * Deviation: FTE grows a portal with no model by the player's box, as any
- * box, and so does the server here (world.ts svClipMoveToEntity). The
+ * box, and so does the server here (world_clip.ts svClipMoveToEntity). The
  * player then stops before the portal's plane and can't pass; FTE's comment
  * on SOLID_PORTAL says that traces against a portal are point-sized.
  */
@@ -274,7 +274,7 @@ export function cutPortalHoles(
     ) {
       hit = j;
     } else if (trace.fraction === 1 && !trace.startsolid) {
-      hit = -1; // let through: it hits nothing (world.ts svClipToPortals)
+      hit = -1; // let through: it hits nothing (world_clip.ts svClipToPortals)
     }
   }
   return hit;

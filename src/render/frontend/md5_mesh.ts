@@ -9,8 +9,9 @@
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
 // alias.ts modLoadMD5Replacement decides when and calls in here.
 //
-// Deliberate deviations from Ironwail, all in how the model is drawn rather
-// than what is drawn:
+// Deliberate deviations from Ironwail, all in how the model is drawn except
+// the one mesh per file, which draws the .mdl instead of a model with more
+// surfaces:
 // - Ironwail blends the two poses' bone matrices in the vertex shader from a
 //   buffer of every pose; here the poses are a float texture (skeleton_draw.ts),
 //   which the shader (materials.ts AliasMaterial, skinned) blends the

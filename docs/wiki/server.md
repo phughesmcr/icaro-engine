@@ -160,7 +160,7 @@ rerelease save goes to the game it names, over the running base.
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
-| Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
+| Armour, ammo and shells above 255 on the HUD | QS, IW | done | the counts are sent whole since #1486 (`svc_clientdata`'s are shorts) |
 | Quakespasm-Spiked's additions to a save: precaches and light styles above 63 | QSS | missing | particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
 | A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
@@ -238,10 +238,9 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
   out instead).
 
-Positions travel in eighths of a unit, so a player can be a hair inside a wall on
-one side and not on the other (a float would take the same 4 bytes: see
-[netplay](netplay.md#open-issues)). A step that starts still and inside a
-solid therefore starts from the rounded position, as Quakespasm-Spiked's
+A player's position travels as floats since #1486 ([netplay](netplay.md)); other
+entities' travel in eighths of a unit. `pmove` still rounds to that grid a step
+that starts still and inside a solid, so it starts from the rounded position, as Quakespasm-Spiked's
 `PM_NudgePosition` does. A player held by a corner's rounding but clear of it is
 freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
 the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across

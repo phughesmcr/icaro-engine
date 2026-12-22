@@ -16,8 +16,8 @@
  * - a reply over 1 MB is cut off;
  * - the status is -1 for a network error, as DarkPlaces' negative codes;
  * - FTE's string buffer form of `uri_post` (a buffer argument) is not
- *   supported: Icaro has no string buffers on the client (PR 28 adds
- *   DarkPlaces' arguments).
+ *   supported, though client programs have string buffers (`buf_create`
+ *   and the rest, shared.ts).
  * @module
  */
 

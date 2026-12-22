@@ -26,11 +26,13 @@ export const SV_RATE_DEFAULT = 100000;
 // - coordinates are int32 in 1/8 units (msgWriteCoord), not shorts, so
 //   positions past +-4096 don't wrap; the 1/8 grid prediction snaps to is
 //   unchanged;
-// - model indexes are shorts in svc_spawnbaseline2, svc_spawnstatic2, the
+// - model indexes are shorts in the packet entity deltas (PE_MODEL) that
+//   svc_icaro_baseline and svc_icaro_static carry (since revision 20 the
+//   server sends no svc_spawnbaseline2 or svc_spawnstatic2), the
 //   svc_clientdata weapon model and svc_playerinfo (MAX_MODELS 4096), and
 //   svc_spawnstaticsound2 sends a short sound index (MAX_SOUNDS 2048);
-// - svc_spawnbaseline2 and svc_spawnstatic2 send the frame as a short
-//   (Ironwail B_LARGEFRAME) and end with an alpha byte (ENTALPHA_ENCODE);
+// - those deltas send the frame as a short (PE_FRAME2, Ironwail's
+//   B_LARGEFRAME) and an alpha byte (PE_ALPHA, ENTALPHA_ENCODE);
 // - svc_clientdata sends Ironwail's SU_EXTEND1/SU_EXTEND2 bytes, with
 //   SU_WEAPONFRAME2 and SU_WEAPONALPHA;
 // - svc_playerinfo sends the frame and weaponframe as shorts and the

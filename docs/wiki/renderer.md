@@ -166,11 +166,12 @@ otherwise, where there is one.
 
 - Open after the Three.js pass (see [Decisions](#decisions)), from the draws
   counted on 21 December 2026 ([perf](perf.md#measurements)):
-  - Alias models are a draw each, lit on the CPU by a trace through the map for
-    each entity in each view. Instancing them hasn't been tried. On
-    `ad_sepulcher` they are up to 192 draws a view and about 0.8 ms of the
+  - Alias models were a draw each before `alias_batch.ts` (#1687) instanced
+    those of one `.mdl`, skin and pair of poses; they are still lit on the CPU
+    by a trace through the map for each entity in each view. Before batching,
+    on `ad_sepulcher` they were up to 192 draws a view and about 0.8 ms of the
     frame's CPU time; on `lq_e1m1` up to 14 and 0.1 ms. That is all of their
-    work, light and poses included, so instancing would save less.
+    work, light and poses included, so instancing saved less.
   - Brush entities are a draw for each entity and texture or light map page: up
     to 38 a view on `lq_e1m1` and 188 on `ad_sepulcher`. On `lq_e1m1` most of
     their CPU time (0.5 of 0.6 ms at the views that cost most) goes to the ones

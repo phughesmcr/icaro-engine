@@ -9,8 +9,8 @@
  * hooks that call into the program (the frame, the mouse) are in program.ts.
  * Deviations from Quakespasm-Spiked, each noted where it is: the program's
  * angles reach the wire, a HUD-only program's getinputstate fills no
- * globals, the physics run on the standard player hull, and the cursor's
- * `effective` mode is its request.
+ * globals, and the physics run on the standard player hull. (The cursor's
+ * `effective` mode is its request: only FTEQW differs.)
  *
  * Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/cl_input.c
  *
@@ -483,9 +483,9 @@ function pfSetcursormode(): void {
 
 /**
  * getcursormode: (effective) whether the program holds the cursor.
- * Deviation: `effective` is not told apart. FTEQW answers whether the
- * mouse is free then; so does the request here, which the browser grants
- * on the next move.
+ * `effective` is not told apart, as in Quakespasm-Spiked, which ignores the
+ * argument. Deviation from FTEQW, which answers whether the mouse is free
+ * then; the request does here, which the browser grants on the next move.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getcursormode
  */
 function pfGetcursormode(): void {

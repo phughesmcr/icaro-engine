@@ -22,13 +22,14 @@
 // The server decides solidity for each client (physents.ts physentSolid),
 // so the local player's own missiles are never hit, as in prediction.
 //
+// Same as Quakespasm-Spiked: a box is clipped as the trace's box, never
+// MOVE_MISSILE's, since the client isn't told which are monsters.
+//
 // Deviations from Quakespasm-Spiked:
 // - the nearer hit is kept, and one the trace starts in only adds the
 //   startsolid and allsolid flags, as FTEQW. QSS, and the server for its
 //   boxes (svClipToTouch), take the one started in, which would let a trace
 //   from inside a monster or a player pass through walls;
-// - a box is clipped as the trace's box, never MOVE_MISSILE's, as in QSS:
-//   the client isn't told which are monsters;
 // - a brush entity's angles are not used, as the server's own clip does not
 //   rotate brush models either;
 // - entities outside the move's box are skipped (QSS culls none, FTEQW does);
