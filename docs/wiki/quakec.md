@@ -274,7 +274,7 @@ full and draws its own view.
 | Drawing the view (`CSQC_UpdateView`), up to four views a frame | partial | a skyroom outside what the server sends shows nothing; only the first view in VR |
 | Its own entities and models | partial | `colormod`, `RF_DEPTHHACK`, `RF_ADDITIVE`, `RF_USEAXIS`, `RF_NOSHADOW`; tags (`gettagindex`, `gettaginfo`, `rotatevectorsbytag`); `pushmove`, `getlight`, `frameforname`, `loadfromdata`; colliding with the server's entities |
 | Entities the server sends it (`SendEntity`, `CSQC_Ent_Update`), and messages both ways | done | `CSQC_Event`, and `F`, `I` and `U` in `sendevent` |
-| Watching the engine's entities (`deltalisten`, `getentity`) | partial | solidity, speed, glow and tags; turning off the engine's lights and trails |
+| Watching the engine's entities (`deltalisten`, `getentity`) | partial | solidity, speed, glow and tags; `RSES_NOLIGHTS` is ignored (FTEQW never reads it) |
 | Sound, lights and particles | partial | DarkPlaces' particle spawner, `adddecal`, `boxparticles`, `getsoundtime`, `getchannellevel`, `soundupdate`, `getsoundindex`, `soundnameforindex`, `particleeffectquery`, `effect`, and `te_*` such as `te_blood`, `te_explosionrgb`, `te_bloodshower` and `te_particlecube` |
 | Input and player movement | partial | `getmousepos`, `setmousepos`, `input_cursor_*`, `input_clienttime`, gyro and VR input, the `pmove_*` and `movevar_*` variables, rumble |
 | Polygons, lines and turned pictures | partial | repeating textures, `addtrisoup_simple`, DarkPlaces' guess between 2D and 3D |

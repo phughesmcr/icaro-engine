@@ -1582,10 +1582,10 @@ function csqcDeltaStartHook(): void {
 
 /**
  * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
- * the engine's entity, so the engine does not
+ * the engine's entity (DELTA_TAKEN), so the engine does not
  */
-function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
-  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): number {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return 0;
   prSwitchQCVM(clQcvm);
   try {
     return csqcDeltaUpdate(ent, entnum);

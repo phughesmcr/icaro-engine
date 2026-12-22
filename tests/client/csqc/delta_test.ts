@@ -39,6 +39,8 @@ import {
   GE_SKIN,
   MASK_DELTA,
   RSES_NOLERP,
+  RSES_NOLIGHTS,
+  RSES_NOTRAILS,
 } from "../../../src/client/csqc/delta.ts";
 import { clRelinkEntities } from "../../../src/client/connection.ts";
 import {
@@ -222,7 +224,7 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
       csqcDeltaEnd();
       return r;
     });
-    assertEqual(took, true, "a true return means the program draws it");
+    assertEqual(took, 1, "a true return means the program draws it");
     assertEqual(p.calls(), 1);
     assertEqual(p.news(), 1, "isnew");
     assert(mirror !== undefined && mirror !== null, "no mirror edict");
@@ -242,7 +244,7 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
 
     // a false return leaves the entity to the engine
     p.answer(0);
-    assertEqual(mirrorOf(p, ent, 7), false);
+    assertEqual(mirrorOf(p, ent, 7), 0);
   }));
 
 Deno.test("deltalisten: an entity left out of a frame loses its mirror through CSQC_Ent_Remove", () =>
@@ -280,7 +282,7 @@ Deno.test("deltalisten: a model without a listener, and a flag of RSES_NOLERP", 
     bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOLERP);
     p.answer(1);
     const other = engineEntity(9, OTHER);
-    assertEqual(mirrorOf(p, other, 9), false, "no listener for the zombie");
+    assertEqual(mirrorOf(p, other, 9), 0, "no listener for the zombie");
     assertEqual(p.calls(), 0);
 
     const ent = engineEntity(7);
@@ -297,13 +299,25 @@ Deno.test("deltalisten: a model without a listener, and a flag of RSES_NOLERP", 
     assertEqual(mirror.v.angles[1], 100);
   }));
 
+Deno.test("deltalisten: RSES_NOTRAILS is told with the entity taken, RSES_NOLIGHTS is ignored", () =>
+  withProgram((p) => {
+    bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOTRAILS);
+    p.answer(1);
+    assertEqual(mirrorOf(p, engineEntity(7), 7), 1 | 2, "taken, no trails");
+    p.answer(0);
+    assertEqual(mirrorOf(p, engineEntity(7), 7), 0, "not taken, no flags");
+    bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOLIGHTS);
+    p.answer(1);
+    assertEqual(mirrorOf(p, engineEntity(7), 7), 1, "the lights flag is no-op");
+  }));
+
 Deno.test("deltalisten: a program that isn't a full one may not listen or read", () =>
   withProgram((p) => {
     inVM(() => csqcDeltaLoad(false));
     bi(N.deltalisten, { s: "*" }, { i: p.listener }, 0);
     p.answer(1);
     const ent = engineEntity(7);
-    assertEqual(mirrorOf(p, ent, 7), false);
+    assertEqual(mirrorOf(p, ent, 7), 0);
     assertEqual(p.calls(), 0);
     cl.numEntities = 10;
     assertEqual(bi(N.getentity, 7, GE_ACTIVE).f, 0);
@@ -315,7 +329,7 @@ Deno.test("deltalisten: a bad function number is refused", () =>
     bi(N.deltalisten, { s: "*" }, { i: 0 }, 0);
     bi(N.deltalisten, { s: "*" }, { i: 99999 }, 0);
     p.answer(1);
-    assertEqual(mirrorOf(p, engineEntity(7), 7), false);
+    assertEqual(mirrorOf(p, engineEntity(7), 7), 0);
     assertEqual(p.calls(), 0);
   }));
 

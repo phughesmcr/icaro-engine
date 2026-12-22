@@ -4,7 +4,11 @@
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { openSocket, useSockets } from "../support/net_sockets.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
-import { clState } from "../../src/client/client_state.ts";
+import {
+  clState,
+  DELTA_NOTRAILS,
+  DELTA_TAKEN,
+} from "../../src/client/client_state.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 
 await import("../support/server_calls.ts");
@@ -627,27 +631,63 @@ Deno.test("an FTE delta's trail and emit effects are drawn on the NetQuake path"
   }, rocket);
 });
 
-Deno.test("deltalisten takes a NetQuake entity after its lights, before its trail", () => {
+Deno.test("deltalisten takes a NetQuake entity before its lights and keeps its trail unless RSES_NOTRAILS", () => {
   const rocket = { name: "progs/missile.mdl", flags: 1, synctype: 0 };
-  withNqEntity((ent) => {
-    const offered = [];
-    let rockets = 0;
-    cl_frame.clParticles.rocketTrail = () => rockets++;
-    clState.csqcDeltaUpdate = (_e, num) => (offered.push(num), true);
-    ent.effects = 0x0008; // EF_DIMLIGHT
-    clRelinkEntities();
-    assertEqual(offered.join(), "3", "offered");
-    const dl = light3();
-    assert(dl !== undefined, "the dim light is spawned");
-    assertNear(
-      dl.die,
-      cl.time + 0.001,
-      1e-6,
-      "the dim light, not the rocket's",
-    );
-    assertEqual(rockets, 0, "no trail");
-    assertEqual(clState.clNumvisedicts, 0, "the program draws it");
-  }, rocket);
+  // [what the hook answers, lights, rocket trails, entities drawn]
+  const cases = [
+    [0, 1, 1, 1], // not taken: as before, the dim light, trail and rocket light
+    [DELTA_TAKEN, 0, 1, 0], // taken: no engine lights, the trail stays
+    [DELTA_TAKEN | DELTA_NOTRAILS, 0, 0, 0],
+  ];
+  for (const [answer, lights, trails, drawn] of cases) {
+    withNqEntity((ent) => {
+      const offered = [];
+      let rockets = 0;
+      cl_frame.clParticles.rocketTrail = () => rockets++;
+      clState.csqcDeltaUpdate = (_e, num) => (offered.push(num), answer);
+      ent.effects = 0x0008; // EF_DIMLIGHT
+      clRelinkEntities();
+      assertEqual(offered.join(), "3", "offered");
+      const dl = light3();
+      assertEqual(dl !== undefined, lights === 1, "a light for " + answer);
+      if (lights === 1) {
+        // the rocket's own light (radius 200) is the last one set
+        assertEqual(dl.radius, 200, "the rocket's light, as before");
+      }
+      assertEqual(rockets, trails, "trail for " + answer);
+      assertEqual(clState.clNumvisedicts, drawn, "drawn for " + answer);
+    }, rocket);
+  }
+});
+
+Deno.test("deltalisten takes a packet entity before its lights and keeps its trail unless RSES_NOTRAILS", () => {
+  const rocket = { name: "progs/missile.mdl", flags: 1, synctype: 0 };
+  const hook = clState.csqcDeltaUpdate;
+  const rocketTrail = cl_frame.clParticles.rocketTrail;
+  const cases = [
+    [0, 1, 1],
+    [DELTA_TAKEN, 0, 1],
+    [DELTA_TAKEN | DELTA_NOTRAILS, 0, 0],
+  ];
+  try {
+    for (const [answer, lights, trails] of cases) {
+      withPacketClient(() => {
+        for (const dl of clientSession.clDlights) dl.die = 0;
+        let rockets = 0;
+        cl_frame.clParticles.rocketTrail = () => rockets++;
+        clState.csqcDeltaUpdate = () => answer;
+        snapshot(1, 0);
+        clGetEntityFrame(1).packetEntities.effects[1] = 0x0008;
+        clRelinkEntities();
+        assertEqual(light3() !== undefined, lights === 1, "light " + answer);
+        // both packet entities have the rocket model
+        assertEqual(rockets, trails * 2, "trail " + answer);
+      }, { model: rocket });
+    }
+  } finally {
+    clState.csqcDeltaUpdate = hook;
+    cl_frame.clParticles.rocketTrail = rocketTrail;
+  }
 });
 
 // A packet of the entities `list` ([number, x, modelindex] each)

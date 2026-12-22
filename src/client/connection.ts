@@ -141,7 +141,7 @@ import {
 import { rRemoveEfrags } from "../render/frontend/efrags.ts";
 import { traceLine } from "./view/chase.ts";
 import { clParticles } from "./frame.ts";
-import { clState } from "./client_state.ts";
+import { clState, DELTA_NOTRAILS, DELTA_TAKEN } from "./client_state.ts";
 import {
   clAllocDlight,
   clEntityEmitEffect,
@@ -1398,21 +1398,18 @@ function clLinkPacketEntities(frac: number): boolean {
       clParticles.entityParticles(ent);
     }
 
-    clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
-
-    // the program's deltalisten listener draws it instead (delta.ts)
-    if (
-      clState.csqcDeltaUpdate !== null &&
-      clState.csqcDeltaUpdate(ent, s1.number)
-    ) {
-      ent.forcelink = false;
-      continue;
-    }
+    // the program's deltalisten listener draws it instead (delta.ts): before
+    // the lights, which it gets none of, and it keeps the model's trail
+    const delta = clState.csqcDeltaUpdate !== null ?
+      clState.csqcDeltaUpdate(ent, s1.number) :
+      0;
+    const taken = (delta & DELTA_TAKEN) !== 0;
+    if (!taken) clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
 
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
-      model != null &&
+      model != null && (delta & DELTA_NOTRAILS) === 0 &&
       (model.flags !== 0 || trailEffect !== 0 ||
         clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
@@ -1435,10 +1432,12 @@ function clLinkPacketEntities(frac: number): boolean {
           // drawn in place of id's
         } else if (model.flags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
-          const dl = clAllocDlight(s1.number);
-          vectorCopy(ent.origin, dl.origin);
-          dl.radius = 200;
-          dl.die = cl.time + 0.01;
+          if (!taken) {
+            const dl = clAllocDlight(s1.number);
+            vectorCopy(ent.origin, dl.origin);
+            dl.radius = 200;
+            dl.die = cl.time + 0.01;
+          }
         } else if (model.flags & 0x02) { // EF_GRENADE
           trail("tr_grenade", 1, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x04) { // EF_GIB
@@ -1456,6 +1455,7 @@ function clLinkPacketEntities(frac: number): boolean {
     }
 
     ent.forcelink = false;
+    if (taken) continue;
 
     const emitEffect = clEntityEmitEffect(s1.number);
     if (model != null) {
@@ -1491,11 +1491,12 @@ const _lpTrailOrg = Array.from(
 );
 
 /** A player's own trail and emit effects, as clLinkPacketEntities draws */
-function clPlayerEffects(num: number, ent: Entity): void {
+function clPlayerEffects(num: number, ent: Entity, noTrail: boolean): void {
   const old = _lpTrailOrg[num - 1];
   const trailEffect = clEntityTrailEffect(num);
   if (
-    trailEffect !== 0 && Math.abs(old[0] - ent.origin[0]) <= 128 &&
+    noTrail === false && trailEffect !== 0 &&
+    Math.abs(old[0] - ent.origin[0]) <= 128 &&
     Math.abs(old[1] - ent.origin[1]) <= 128 &&
     Math.abs(old[2] - ent.origin[2]) <= 128
   ) {
@@ -1601,10 +1602,10 @@ function clLinkPlayers(frac: number): void {
 
     // spawn light flashes, even ones coming from invisible objects
     // (WinQuake cl_main.c CL_RelinkEntities, which does this for every
-    // entity including cl.viewentity)
-    clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
-
+    // entity including cl.viewentity). A player with a model has them after
+    // the program's deltalisten listener has been offered it, below.
     if (pplayer.modelindex <= 0) {
+      clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
       if (isView) {
         ent.model = null;
         clViewEntityRoll(ent, isLocal && usePrediction === false);
@@ -1619,6 +1620,7 @@ function clLinkPlayers(frac: number): void {
     }
     ent.model = model;
     if (ent.model == null) {
+      clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
       continue;
     }
 
@@ -1655,7 +1657,17 @@ function clLinkPlayers(frac: number): void {
     // Mark as updated
     ent.msgtime = cl.mtime[0];
 
-    clPlayerEffects(j + 1, ent); // the view entity's too (QSS)
+    // the program's deltalisten listener draws it instead (delta.ts): before
+    // the lights, which it gets none of, and the trail it keeps unless
+    // RSES_NOTRAILS. The camera's own player is offered only when drawn.
+    const delta = clState.csqcDeltaUpdate !== null &&
+        (isView === false || chase) ?
+      clState.csqcDeltaUpdate(ent, j + 1) :
+      0;
+    if ((delta & DELTA_TAKEN) === 0) {
+      clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
+    }
+    clPlayerEffects(j + 1, ent, (delta & DELTA_NOTRAILS) !== 0); // the view entity's too (QSS)
 
     // the player object never gets added (the local player is the camera),
     // unless the chase camera is on (cl_main.c: i == cl.viewentity && !chase_active.value).
@@ -1665,13 +1677,7 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
-    // the program's deltalisten listener draws it instead (delta.ts)
-    if (
-      clState.csqcDeltaUpdate !== null &&
-      clState.csqcDeltaUpdate(ent, j + 1)
-    ) {
-      continue;
-    }
+    if ((delta & DELTA_TAKEN) !== 0) continue;
 
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for rMirror.
@@ -1819,17 +1825,13 @@ export function clRelinkEntities(): void {
       clParticles.entityParticles(ent);
     }
 
-    clEffectLights(ent.effects, i, ent.origin, ent.angles);
-
-    // the program's deltalisten listener draws it instead (delta.ts), after
-    // the lights as in clLinkPacketEntities
-    if (
-      clState.csqcDeltaUpdate !== null && i !== cl.viewentity &&
-      clState.csqcDeltaUpdate(ent, i)
-    ) {
-      ent.forcelink = false;
-      continue;
-    }
+    // the program's deltalisten listener draws it instead (delta.ts), before
+    // the lights and keeping the trail, as in clLinkPacketEntities
+    const delta = clState.csqcDeltaUpdate !== null && i !== cl.viewentity ?
+      clState.csqcDeltaUpdate(ent, i) :
+      0;
+    const taken = (delta & DELTA_TAKEN) !== 0;
+    if (!taken) clEffectLights(ent.effects, i, ent.origin, ent.angles);
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1842,7 +1844,7 @@ export function clRelinkEntities(): void {
     // Particle trails: the entity's own (an FTE delta's traileffect, as in
     // QSS), else its model's. Ported from WinQuake/cl_main.c:587-606
     const trailEffect = clEntityTrailEffect(i);
-    if (ent.model != null) {
+    if (ent.model != null && (delta & DELTA_NOTRAILS) === 0) {
       if (trailEffect !== 0) {
         ownTrail(trailEffect, i, _relinkOldorg, ent.origin);
       } else if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
@@ -1857,10 +1859,12 @@ export function clRelinkEntities(): void {
         trail("tr_knightspike", 5, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
         trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
-        const dl = clAllocDlight(i);
-        vectorCopy(ent.origin, dl.origin);
-        dl.radius = 200;
-        dl.die = cl.time + 0.01;
+        if (!taken) {
+          const dl = clAllocDlight(i);
+          vectorCopy(ent.origin, dl.origin);
+          dl.radius = 200;
+          dl.die = cl.time + 0.01;
+        }
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
         trail("tr_grenade", 1, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x80) { // EF_TRACER3
@@ -1869,6 +1873,7 @@ export function clRelinkEntities(): void {
     }
 
     ent.forcelink = false;
+    if (taken) continue;
 
     const emitEffect = clEntityEmitEffect(i);
     if (ent.model != null) {

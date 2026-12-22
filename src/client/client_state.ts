@@ -143,12 +143,13 @@ interface ClState {
   /**
    * Not in C: the frame's engine entities offered to the program's
    * `deltalisten` listeners (delta.ts): the start, each entity about
-   * to be added to the scene (true when the program draws it), the end.
+   * to be added to the scene (0, or the DELTA_ bits: the program draws it),
+   * the end.
    * Set for a full program.
    * @see FTEQW engine/client/pr_csqc.c CSQC_DeltaStart
    */
   csqcDeltaStart: (() => void) | null;
-  csqcDeltaUpdate: ((ent: Entity, entnum: number) => boolean) | null;
+  csqcDeltaUpdate: ((ent: Entity, entnum: number) => number) | null;
   csqcDeltaEnd: (() => void) | null;
   /**
    * Not in C: CSQC_Parse_Event, which reads the rest of its svcfte_cgamepacket
@@ -172,6 +173,11 @@ interface ClState {
 function clNotInitialised(): void {}
 
 /** The client state (WinQuake cl_main.c and QW cl_parse.c globals). */
+/** What `csqcDeltaUpdate` answers: the program draws the entity */
+export const DELTA_TAKEN = 1;
+/** The program draws it, and the engine draws no trail (RSES_NOTRAILS) */
+export const DELTA_NOTRAILS = 2;
+
 export const clState: ClState = {
   clNumvisedicts: 0,
   clPlayerindex: -1,
