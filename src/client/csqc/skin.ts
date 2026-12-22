@@ -6,9 +6,9 @@
  * entity wears instead of its model's own skin.
  *
  * What is drawn: `replace "surface" "image"` (an image in the paks, in place
- * of the model's skin: the empty surface name is the fallback, and a model
- * here has one surface, so the first `replace` is used when none is named
- * `""`), and `q1upper` and `q1lower` (the top and bottom colours of a
+ * of the model's skin: a surface is an IQM's mesh name, and the empty surface
+ * name is the fallback for the meshes no line names. A model of one surface
+ * wears the fallback, or else the first `replace`), and `q1upper` and `q1lower` (the top and bottom colours of a
  * player's skin, as `0xRRGGBB` or a colour 0 to 13). Read and ignored, with
  * one warning each: `compose`, `geomset`, `meshgroup`, `qwskin`, `h2class` and
  * the legacy `surface,shader` lines.
@@ -52,8 +52,12 @@ export interface CsqcSkin {
   readonly id: number;
   /** File name of a registered skin, "" for one a program gave as text */
   readonly name: string;
-  /** The image of `replace`, "" for none */
+  /** The image of `replace` for a model of one surface, "" for none */
   readonly image: string;
+  /** The images of `replace` lines that name a surface, by name */
+  readonly surfaces: ReadonlyMap<string, string>;
+  /** The image of the `replace` that names no surface, "" for none */
+  readonly fallback: string;
   /** `q1upper` and `q1lower`: SKIN_RGB + 0xRRGGBB, a colour 0 to 13, or SKIN_NO_COLOR */
   readonly upper: number;
   readonly lower: number;
@@ -86,6 +90,8 @@ function parseColor(token: string): number {
 
 interface Parsed {
   image: string;
+  surfaces: Map<string, string>;
+  fallback: string;
   upper: number;
   lower: number;
 }
@@ -94,6 +100,7 @@ interface Parsed {
 function parseSkin(text: string): Parsed {
   let first = "";
   let fallback = "";
+  const surfaces = new Map<string, string>();
   let upper = SKIN_NO_COLOR;
   let lower = SKIN_NO_COLOR;
   for (const line of text.split(/\r?\n/)) {
@@ -104,7 +111,11 @@ function parseSkin(text: string): Parsed {
       case "replace":
         if (t.length >= 3) {
           if (t[1] === "") fallback = t[2];
-          else if (first === "") first = t[2];
+          else {
+            if (first === "") first = t[2];
+            // the first line of a surface wins, as FTEQW's search finds it
+            if (surfaces.has(t[1]) === false) surfaces.set(t[1], t[2]);
+          }
         }
         break;
       case "q1upper":
@@ -126,7 +137,13 @@ function parseSkin(text: string): Parsed {
         break;
     }
   }
-  return { image: fallback !== "" ? fallback : first, upper, lower };
+  return {
+    image: fallback !== "" ? fallback : first,
+    surfaces,
+    fallback,
+    upper,
+    lower,
+  };
 }
 
 function addSkin(name: string, text: string): CsqcSkin | null {
@@ -140,6 +157,8 @@ function addSkin(name: string, text: string): CsqcSkin | null {
     id: nextId++,
     name,
     image: p.image,
+    surfaces: p.surfaces,
+    fallback: p.fallback,
     upper: p.upper,
     lower: p.lower,
     refs: 1,

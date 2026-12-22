@@ -24,7 +24,7 @@ import {
 } from "../../platform/ports/scene_port.ts";
 import { INSTANCE_CAPACITY } from "../shared/tables.ts";
 import type { RenderFrame } from "../../platform/ports/view_port.ts";
-import type { Entity } from "../../sim/entity_types.ts";
+import type { Entity, EntityCustomSkin } from "../../sim/entity_types.ts";
 import {
   EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
@@ -60,7 +60,7 @@ import {
   SPR_VP_PARALLEL_UPRIGHT,
 } from "../../sim/model/types_sprite.ts";
 import { modEnhancedAliasHeader } from "../../sim/model/alias.ts";
-import { skelExplicitPose } from "../../sim/model/skeleton.ts";
+import { skelExplicitPose, type SkelModel } from "../../sim/model/skeleton.ts";
 import { aliasSkinHandle } from "./player_skin.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { brushModelFirstRow } from "./brush_models.ts";
@@ -466,6 +466,30 @@ export function instanceOwners(): readonly Entity[] {
   return _owners;
 }
 
+/**
+ * The image of a custom skin's `replace` for one surface of a model: that of
+ * a mesh name the surface draws, else the skin's fallback (the empty surface
+ * name). A model without mesh names, or with one surface of one mesh (`only`),
+ * takes the skin's one image as before.
+ * @see FTEQW engine/common/com_mesh.c Mod_LoadAliasShaders
+ */
+function surfaceSkinImage(
+  skin: EntityCustomSkin,
+  surface: SkelModel | null,
+  only: boolean,
+): string {
+  const names = surface?.meshNames;
+  if (
+    names === undefined || skin.surfaces === undefined ||
+    (only && names.length <= 1)
+  ) return skin.image;
+  for (let n = 0; n < names.length; n++) {
+    const image = skin.surfaces.get(names[n]);
+    if (image !== undefined) return image;
+  }
+  return skin.fallback ?? "";
+}
+
 // The keys of the entity's meshes after the first (an .md5mesh with several),
 // by the entity's own key: mesh k is _surfaceKeys.get(key)[k - 1]. Each mesh
 // is a row of its own, so each has a draw cache of its own.
@@ -656,7 +680,13 @@ export function instancesWriteAlias(
   );
   t.mesh[row] = hdr.mesh;
   instanceModelSkin(t, row, hdr, e.skinnum, time);
-  if (e.customSkin !== null) t.skinImage[row] = e.customSkin.image;
+  if (e.customSkin !== null) {
+    t.skinImage[row] = surfaceSkinImage(
+      e.customSkin,
+      hdr.md5 ?? null,
+      hdr.surfaces === undefined,
+    );
+  }
   t.bones[row] = e.skelBones;
   t.originZ[row] = e.origin[2];
   writeVec3(t.origin, row, _lerp.origin);
@@ -664,22 +694,24 @@ export function instancesWriteAlias(
   t.pose1[row] = _lerp.pose1;
   t.pose2[row] = _lerp.pose2;
   t.blend[row] = _lerp.blend;
-  // an .md5mesh's other meshes: a row each, posed as the first. No shadow
-  // (the first's covers its own mesh), and not the mirror's body (its row
-  // has to be the table's last).
-  if (hdr.surfaces !== undefined && (flags & INSTANCE_MIRROR_ONLY) === 0) {
+  // the model's other surfaces (an .md5mesh's meshes, an IQM's materials): a
+  // row each, posed as the first and with its flags (so each casts its own
+  // shadow and the mirror's body has them all, after its first row)
+  if (hdr.surfaces !== undefined) {
     for (let k = 0; k < hdr.surfaces.length; k++) {
       const surface = hdr.surfaces[k];
-      const extra = beginRow(
-        t,
-        e,
-        INSTANCE_SKELETAL,
-        flags & ~INSTANCE_SHADOW,
-      );
+      const extra = beginRow(t, e, INSTANCE_SKELETAL, flags);
       if (extra < 0) break;
       t.key[extra] = surfaceKey(e, k + 1);
       t.mesh[extra] = surface.mesh;
       instanceSkinSlots(t, extra, surface.glTextureNum, e.skinnum, time);
+      if (e.customSkin !== null) {
+        t.skinImage[extra] = surfaceSkinImage(
+          e.customSkin,
+          hdr.md5?.extra?.[k] ?? null,
+          false,
+        );
+      }
       t.bones[extra] = e.skelBones;
       t.originZ[extra] = e.origin[2];
       writeVec3(t.origin, extra, _lerp.origin);

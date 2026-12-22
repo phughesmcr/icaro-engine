@@ -1456,19 +1456,17 @@ function rMirror() {
   // chase camera has already drawn it this frame. It is drawn at the view
   // entity's origin, the server's (clLinkPlayers): with client prediction
   // the reflection trails the predicted camera by about one round trip.
-  // The front-end adds its row last (instancesAddMirrorBody), unless the view
-  // already has one.
-  const last = t.count - 1;
-  const row = last >= 0 && (t.flags[last] & INSTANCE_MIRROR_ONLY) !== 0 ?
-    last :
-    -1;
-  let playerMesh = null;
-  let shadowMesh = null;
-  if (row >= 0) {
+  // The front-end adds its rows last (instancesAddMirrorBody), unless the
+  // view already has them.
+  // A model of several surfaces has a row each, the body's rows being the
+  // last ones of the table.
+  let body = t.count;
+  while (body > 0 && (t.flags[body - 1] & INSTANCE_MIRROR_ONLY) !== 0) body--;
+  _mirrorBody.length = 0;
+  for (let row = body; row < t.count; row++) {
     rDrawAliasModel(t, row);
     const cache = drawCache(t.key[row]);
-    playerMesh = cache.aliasMesh;
-    shadowMesh = cache.aliasShadowMesh;
+    _mirrorBody.push(cache.aliasMesh, cache.aliasShadowMesh);
   }
 
   rMirrorPass(
@@ -1482,13 +1480,18 @@ function rMirror() {
   );
 
   _mirrorHide.length = 0;
-  _rMirrorRemovePlayerMesh(playerMesh);
-  _rMirrorRemovePlayerMesh(shadowMesh);
+  for (let i = 0; i < _mirrorBody.length; i++) {
+    _rMirrorRemovePlayerMesh(_mirrorBody[i]);
+  }
+  _mirrorBody.length = 0;
 }
 
+// The meshes and shadows of the player's body rows, for rMirror
+const _mirrorBody: (THREE.Mesh | null | undefined)[] = [];
+
 /**
- * Fills `out` with the meshes of the player's gun, every row of it (an
- * .md5mesh has one per mesh), which its mirror image doesn't show (a CSQC
+ * Fills `out` with the meshes of the player's gun, every row of it (a model of
+ * several surfaces has one each), which its mirror image doesn't show (a CSQC
  * program's weapon models are shown), and returns `out`: empty when this
  * view has none.
  */

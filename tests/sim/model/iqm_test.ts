@@ -5,7 +5,11 @@
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_Rng } from "../../support/fuzz.ts";
-import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.ts";
+import {
+  iqmDefaultModel,
+  iqmThreeMeshModel,
+  writeIqm,
+} from "../../support/iqm_writer.ts";
 import {
   IQMError,
   iqmParseModel,
@@ -455,4 +459,56 @@ Deno.test("an extension list that does not hold up leaves the events out, not th
       throw new Error(label + ": events were read");
     }
   }
+});
+
+Deno.test("an IQM's meshes of one material are one surface; the others are extra", () => {
+  const skel = parse(writeIqm(iqmThreeMeshModel()));
+  assertEqual(skel.shader, "a", "the first material");
+  assertEqual(skel.meshNames.join(), "body,arm", "the meshes it draws");
+  assertEqual(skel.numverts, 6, "body and arm's vertices");
+  assertEqual(skel.numtris, 2, "body and arm's triangles");
+  // vertices are numbered as the triangles reach them, wound as a .mdl:
+  // the file's vertex 0, 2, 1
+  assertEqual(skel.indexes.join(), "0,1,2,3,4,5", "renumbered");
+  assertEqual(skel.xyz[skel.indexes[1] * 3 + 2], 10, "the second is the top");
+  assertEqual(skel.xyz[3 * 3], 200, "arm's first vertex follows body's");
+  assertConsistent(skel, "first surface");
+  assertEqual(skel.extra.length, 1, "one more surface");
+  const b = skel.extra[0];
+  assertEqual(b.shader, "b", "its material");
+  assertEqual(b.meshNames.join(), "head", "its mesh");
+  assertEqual(b.numverts, 3, "its own vertices");
+  assertEqual(b.xyz[0], 100, "head's vertex 0 is at x 100");
+  assertEqual(b.indexes.join(), "0,1,2", "its triangle, numbered by use");
+  assertConsistent(b, "extra surface");
+  assertEqual(b.posedata, skel.posedata, "the poses are shared");
+  assertEqual(b.numjoints, skel.numjoints, "and the bones");
+});
+
+Deno.test("an IQM of one material stays one surface, whatever its meshes", () => {
+  const m = iqmThreeMeshModel();
+  for (const x of m.meshes) x.material = "a";
+  const skel = parse(writeIqm(m));
+  assertEqual(skel.extra, undefined, "no extra");
+  assertEqual(skel.numverts, 9, "every vertex");
+  assertEqual(skel.numtris, 3, "every triangle");
+  assertEqual(skel.meshNames.join(), "body,head,arm", "every mesh");
+});
+
+Deno.test("an IQM's bounds hold the meshes of every surface", () => {
+  const mod = new Model();
+  mod.name = "progs/__iqm_bounds.iqm";
+  modLoadIQMModel(mod, writeIqm(iqmThreeMeshModel()).buffer);
+  assertEqual(mod.type, mod_alias, "loaded");
+  // head, the second surface, is at x 100 to 110 and arm at 200 to 210
+  assertEqual(mod.maxs[0] >= 210, true, "arm's end");
+  const hdr = mod.cache.data;
+  assertEqual(hdr.numverts, 9, "the header counts every surface");
+  assertEqual(hdr.numtris, 3, "triangles too");
+});
+
+Deno.test("an IQM mesh outside the file's triangles is refused", () => {
+  const m = iqmThreeMeshModel();
+  m.meshes[1].numTris = 5;
+  assertThrowsIQM(writeIqm(m), /mesh 1 has triangles/, "mesh range");
 });
