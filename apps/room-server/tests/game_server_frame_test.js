@@ -13,7 +13,10 @@ import {
 } from "../../../src/console/cmd.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { comEnsureFile } from "../../../src/fs/game_files.ts";
+import {
+  comAddVirtualFile,
+  comEnsureFile,
+} from "../../../src/fs/game_files.ts";
 import { comFetchThen } from "../../../src/fs/late_files.ts";
 import { hostInitCommands } from "../../../src/host/commands/register.ts";
 import { icaroGame } from "../../../src/games/icaro/game.ts";
@@ -108,13 +111,14 @@ async function roomTicks() {
   assert(netState.netTime >= 0, "no server: the net wasn't polled");
   assertEqual(netAtCommand, -1, "the command buffer runs before the net");
 
-  // what a fetched file was for
+  // what a fetched file was for: one in memory, so no disk to wait for
   let found = null;
-  comFetchThen("no/such.file", (there) => found = there);
+  comAddVirtualFile("late.file", new Uint8Array(1));
+  comFetchThen("late.file", (there) => found = there);
   await new Promise((resolve) => setTimeout(resolve, 5));
   assertEqual(found, null, "before the tick");
   Room_RunFrame(undefined, 0.1);
-  assertEqual(found, false, "in the tick");
+  assertEqual(found, true, "in the tick");
 
   svSpawnServer(map);
 

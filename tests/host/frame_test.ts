@@ -10,6 +10,7 @@ const { host_speeds } = await import("../../src/host/frame_cvars.ts");
 const { hostFrame, hostFrameBegin, hostFrameEnd, hostSetConfigDoneCallback } =
   await import("../../src/host/frame.ts");
 const { comFetchThen } = await import("../../src/fs/late_files.ts");
+const { comAddVirtualFile } = await import("../../src/fs/game_files.ts");
 const { HostError } = await import("../../src/util/host_error.ts");
 const { hostTiming } = await import("../../src/sim/frame_clock.ts");
 const { host_maxfps, serverprofile } = await import(
@@ -141,15 +142,17 @@ Deno.test("hostFrameStep marks its frame stepped, and only its frame", async () 
 
 Deno.test("hostFrame runs what a fetched file was for, and catches its Host_Error", async () => {
   const ran = [];
-  comFetchThen("no/such.file", (found) => {
-    ran.push(found);
+  // in memory, so both arrive at once and in order, however slow the disk is
+  comAddVirtualFile("late.file", new Uint8Array(1));
+  comFetchThen("late.file", () => {
+    ran.push("first");
     throw new HostError("Host_Error: caught");
   });
-  comFetchThen("no/such.file", (found) => ran.push(found));
+  comFetchThen("late.file", () => ran.push("second"));
   await new Promise((resolve) => setTimeout(resolve, 5));
   assertEqual(ran.length, 0, "before the frame");
   output(() => hostFrame(0.1));
-  assertEqual(ran.join(), "false", "the frame that caught it");
+  assertEqual(ran.join(), "first", "the frame that caught it");
   output(() => hostFrame(0.1));
-  assertEqual(ran.join(), "false,false", "the rest in the next frame");
+  assertEqual(ran.join(), "first,second", "the rest in the next frame");
 });
