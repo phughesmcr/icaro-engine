@@ -90,7 +90,7 @@ export function csqcPolyClear(): void {
 }
 
 /** The blend of FTE's flags (`flags & 3`): only 1 and 2 are drawn */
-export function flagBlend(flags: number): number {
+function flagBlend(flags: number): number {
   const mode = flags & 3;
   return mode === DRAWFLAG_ADDITIVE ?
     D2D_BLEND_ADD :
