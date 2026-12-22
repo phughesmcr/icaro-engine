@@ -55,7 +55,9 @@ const TOPICS = {
     } An intermission needs a press of attack to go on, and so does a death.
 4. close ends the session and its process.
 ${FROZEN(bench)}
-Calls to one session run one at a time, in the order they arrive; sessions run side by side. A long call can be cancelled: ${
+Calls to one session run one at a time, in the order they arrive; sessions run side by side. ${
+      bench ? "step" : "step, goto, use and attack"
+    } stop after about a minute: the answer starts "paused" and carries the call that goes on, with what is left (paused.resume); calling it is the same run as one long call. A client that declares MCP Tasks gets a task instead, with progress in its status message, and a client with MCP Events can read each long call's status line (icaro.progress) as it runs, nothing more than an observation shows. A long call can be cancelled: ${
       bench ? "step stops at its" : "step, goto, use and attack stop at their"
     } next tic and the session runs on, but the run no longer repeats. A cancelled call that doesn't stop within 2 s (${
       bench ? "start" : "start, cmd"

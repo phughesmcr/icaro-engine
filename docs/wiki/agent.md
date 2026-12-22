@@ -124,6 +124,30 @@ session runs on from there, so that run no longer replays. A call that hasn't
 stopped within 2 s (`start`, `cmd`) ends its session with its process. The
 child stops a call through `agentCancel`, which `agentTic` checks.
 
+A call is bounded. `step`, `goto`, `use` and `attack` run for at most 55 s of
+wall time (`AGENT_MCP_CALL_BUDGET`, set with `call_budget` in tests). At the
+budget the child stops the call as a cancel does, answers the observation there,
+and adds a `paused` field and a first line, `step paused after N tics: ... call
+step with {...}`. `paused.resume` is that call, with the tics still to run; calls
+that act at the start (turn, face, impulse) aren't repeated. A paused call and
+its resume end on the same tic and hash as one unbroken call. A call that
+declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol
+2026-07-28, becomes a Task instead (ttl 1 h, poll 1 s) with a budget of 5 min
+(`AGENT_MCP_TASK_BUDGET`); the task's status message follows the game
+(`step: tic N hp=H pos=...`) and `tasks/cancel` stops it as a cancel does. Over
+stdio the task id is its only guard. The Tasks and Events extensions come from
+the SDK (`ext/tasks`, `ext/events`), in `mcp/long_calls.ts`.
+
+The events extension (2026-07-28 only) lists one event, `icaro.progress`, with
+the session's id, the call, a phase (`running` or `ended`) and the status of an
+observation without truth, about every second while a long call runs. An
+`ended` event says how: `done`, `paused`, `cancelled` or `failed`. Poll it with `events/list` (a cursor, starting at
+now), or push it with `events/stream` over stdio; there are no webhooks. A
+benchmark agent sees nothing in it that its observation doesn't: the child
+makes the status, and the server drops any progress line that isn't exactly a
+status. A call that `exec` brings adds its op to `LONG_OPS`
+(`mcp/session_child.ts`) and reports through the same hook.
+
 There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In
 **realtime** it runs as for a player. A page runs its server in a Worker, so it
@@ -181,8 +205,7 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: an `exec` tool, Tasks and Events for long actions, images from
-  `screenshot`, and the guide as Skills
+- Planned: an `exec` tool, images from `screenshot`, and the guide as Skills
   ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.

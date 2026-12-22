@@ -44,6 +44,18 @@
 // hasn't stopped within AGENT_MCP_CANCEL_GRACE (start, cmd) is ended with its
 // process, and the session with it. The SDK sends no reply to a cancelled
 // call.
+//
+// Long calls (mcp/long_calls.ts): step, goto, use and attack run for at most
+// AGENT_MCP_CALL_BUDGET (55 s of wall time). A call that runs out of it stops
+// where it is, answers the observation there with a paused field and the call
+// that goes on, and a resumed run is the same run. A request that declares the
+// io.modelcontextprotocol/tasks extension (protocol 2026-07-28 only) instead
+// becomes a Task, with AGENT_MCP_TASK_BUDGET (5 min) and its status message
+// following the game's progress; tasks/cancel stops it as a cancel does. The
+// events extension (the SDK's ext/events, polling and events/stream over stdio,
+// no webhooks) lists one event, icaro.progress, from a long call or a task: its
+// status line only, so a benchmark agent learns from it what its observation
+// shows.
 // This process runs no game: it holds the tools, the sessions and their queues,
 // and of the engine imports only src/platform/sys.ts, for open's name check
 // (comGameDirIsValid, through mcp/content.ts).
@@ -118,7 +130,7 @@
 // page reaches only this machine (tools/dev/browser_backend.js
 // Dev_BlockOffLoopback).
 
-import { McpServer } from "@modelcontextprotocol/server";
+import { McpServer, type ServerContext } from "@modelcontextprotocol/server";
 import {
   serveStdio,
   StdioServerTransport,
@@ -166,6 +178,12 @@ import {
   session_record_line,
   type SessionOp,
 } from "./mcp/session_child.ts";
+import {
+  LONG_TOOLS,
+  LongCalls,
+  type LongCallsOptions,
+  paused_answer,
+} from "./mcp/long_calls.ts";
 import { play_open, type PlayProfile } from "./mcp/sessions.ts";
 import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
 
@@ -447,6 +465,8 @@ export type AgentMcpSession = {
   cancel(): void;
   // Why no more calls can run (its first line names no local path), or null
   readonly ended: string | null;
+  // where a long call's progress lines go (mcp/long_calls.ts watch), or null
+  onprogress?: ((progress: unknown) => void) | null;
 };
 
 /** Starts a session on content. An abort ends the process it is starting. */
@@ -862,23 +882,71 @@ function stamped({ text, data }: Answer, r: OpResult, next = ""): Answer {
 }
 
 // Runs a play op in the session's child (or in dev a dev op, named as its
-// tool). The schema has checked that session is a string.
+// tool). The schema has checked that session is a string. A long op (step,
+// goto, use, attack) runs under a time budget, and past it answers where it
+// stopped; a request that declares Tasks gets a task instead, which runs on
+// with a longer budget. Its progress becomes events (mcp/long_calls.ts).
 function tool(
   sessions: AgentMcpSessions,
   op: SessionOp | string,
+  long: LongCalls,
   check?: (args: Record<string, unknown>) => void,
 ) {
-  return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
-    sessions.call(session as string, op, async (s) => {
-      check?.(args);
-      const r = await s.request(op, args) as OpResult;
-      const next = r.data?.next;
-      return stamped(
-        op_answer(op, args, r),
-        r,
-        next !== undefined ? " next=" + next : "",
-      );
-    }, ctx.mcpReq.signal);
+  const bounded = LONG_TOOLS.has(op);
+  // the answer to an op's result, with the footer
+  const answer = (
+    id: string,
+    args: Record<string, unknown>,
+    r: OpResult,
+    budget: number,
+  ): Answer => {
+    let a = op_answer(op, args, r);
+    if (r.paused !== undefined) {
+      const p = paused_answer(op, id, r.paused, budget);
+      a = { text: p.line + "\n" + a.text, data: { ...a.data, ...p.data } };
+    }
+    const next = r.data?.next;
+    return stamped(a, r, next !== undefined ? " next=" + next : "");
+  };
+  return (
+    { session, ...args }: Record<string, unknown>,
+    ctx: ServerContext,
+  ) => {
+    const id = session as string;
+    const run = (
+      signal: AbortSignal,
+      budget: number,
+      status?: (message: string) => void,
+    ) =>
+      sessions.call(id, op, async (s) => {
+        check?.(args);
+        if (bounded === false) {
+          return answer(id, args, await s.request(op, args) as OpResult, 0);
+        }
+        const unwatch = long.watch(s, id, op, status);
+        try {
+          const r = await s.request(op, args, {
+            budget_ms: budget,
+          }) as OpResult;
+          long.ended(id, op, r.paused === undefined ? "done" : "paused", r.tic);
+          return answer(id, args, r, budget);
+        } catch (err) {
+          long.ended(
+            id,
+            op,
+            err instanceof Error && err.message === "cancelled" ?
+              "cancelled" :
+              "failed",
+          );
+          throw err;
+        } finally {
+          unwatch();
+        }
+      }, signal);
+    if (bounded === false) return run(ctx.mcpReq.signal, 0);
+    if (long.wants_task(ctx)) return long.task(ctx, run);
+    return run(ctx.mcpReq.signal, long.call_budget);
+  };
 }
 
 // cmd: runs text, and keeps what it printed until the next, for from to read
@@ -941,7 +1009,7 @@ function play_tools(
   const bench = profile === "benchmark";
   const step: ToolSpec = {
     description:
-      "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. A cancel stops it at its next tic.",
+      "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
     inputSchema: bench ?
       BENCH_STEP_ARGS :
       dev !== null ?
@@ -988,13 +1056,13 @@ function play_tools(
     ["step", step],
     ["goto", {
       description:
-        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. A cancel stops it at its next tic.",
+        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
     ["use", {
       description:
-        "Presses a button or opens a door (#id, or the one you face or can reach): walks into it, or shoots one that is shot, then returns the observation. The first line says how it ended: fired, already pressed, already moving, didn't fire or doesn't open by touch (and what opens it), or as goto ends. A cancel stops it at its next tic.",
+        "Presses a button or opens a door (#id, or the one you face or can reach): walks into it, or shoots one that is shot, then returns the observation. The first line says how it ended: fired, already pressed, already moving, didn't fire or doesn't open by touch (and what opens it), or as goto ends. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
       inputSchema: USE_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
@@ -1006,7 +1074,7 @@ function play_tools(
     }],
     ["attack", {
       description:
-        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. A cancel stops it at its next tic.",
+        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
@@ -1036,16 +1104,21 @@ export function agent_mcp_server(
   sessions: AgentMcpSessions,
   profile: AgentMcpProfile = "play",
   dev: DevTools | null = null,
+  limits: LongCallsOptions = {},
 ): McpServer {
   if ((profile === "dev") !== (dev !== null)) {
     throw new Error("agent_mcp_server: the dev tools are the dev profile's");
   }
   const words: GuideProfile = profile === "benchmark" ? "benchmark" : "play";
+  const long = new LongCalls({ scrub: agent_mcp_scrub, ...limits });
   const server = new McpServer(SERVER_INFO, {
     instructions: dev !== null ?
       dev.DEV_INSTRUCTIONS :
       agent_instructions(words),
+    // Tasks and Events, served to 2026-07-28 clients only
+    extensions: long.extensions,
   });
+  server.server.onclose = () => long.close();
 
   const topics = [
     ...GUIDE_TOPICS,
@@ -1124,14 +1197,18 @@ export function agent_mcp_server(
         cmd_tool(sessions),
       );
     } else {
-      server.registerTool(op, { ...spec, outputSchema }, tool(sessions, op));
+      server.registerTool(
+        op,
+        { ...spec, outputSchema },
+        tool(sessions, op, long),
+      );
     }
   }
   for (const [op, { check, ...spec }] of dev?.DEV_TOOLS ?? []) {
     server.registerTool(
       op,
       { ...spec, outputSchema: OUTPUTS[op] },
-      tool(sessions, op, check),
+      tool(sessions, op, long, check),
     );
   }
   return server;
@@ -1144,6 +1221,8 @@ export type AgentMcpServeOptions = {
   open?: AgentMcpOpener; // how a play session starts (default: a child of the profile)
   max_sessions?: number; // open at once (default AGENT_MCP_MAX_SESSIONS)
   cancel_grace?: number; // ms (default AGENT_MCP_CANCEL_GRACE)
+  call_budget?: number; // ms a long call runs (default AGENT_MCP_CALL_BUDGET)
+  task_budget?: number; // ms one as a task runs (default AGENT_MCP_TASK_BUDGET)
   onclose?: () => void; // after the connection has closed
 };
 
@@ -1170,8 +1249,18 @@ export function agent_mcp_serve(
     options.cancel_grace,
   );
   const handle = serveStdio(() => {
-    const server = agent_mcp_server(sessions, profile, dev);
+    const server = agent_mcp_server(sessions, profile, dev, {
+      ...(options.call_budget !== undefined ?
+        { call_budget: options.call_budget } :
+        {}),
+      ...(options.task_budget !== undefined ?
+        { task_budget: options.task_budget } :
+        {}),
+    });
+    // agent_mcp_server's own onclose ends the tasks
+    const ended = server.server.onclose;
     server.server.onclose = () => {
+      ended?.();
       sessions.close_all().finally(() => options.onclose?.());
     };
     return server;

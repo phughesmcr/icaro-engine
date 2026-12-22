@@ -33,10 +33,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /** A request line */
 export type DevRequest = { id: number; op: string; args: unknown[] };
 
-/** A reply line */
+/**
+ * A reply line, or a progress line: a long op's, unasked, about once a second
+ * while it runs (session_child.ts SessionProgress)
+ */
 export type DevReply =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string }
+  | { progress: unknown };
 
 /**
  * A line of a session's log. kind: "console" (the engine's console and
@@ -352,6 +356,9 @@ export class DevSession {
   #closing: Promise<void> | null = null;
   #inflight: number | null = null; // the request sent and not yet answered
 
+  /** Called with each progress line the child sends, while a long op runs */
+  onprogress: ((progress: unknown) => void) | null = null;
+
   constructor(child: Deno.ChildProcess, dir: string | null, timeout: number) {
     this.#child = child;
     this.#dir = dir;
@@ -375,6 +382,14 @@ export class DevSession {
         reply = JSON.parse(line);
       } catch {
         this.#keep(line); // something wrote to stdout past the protocol
+        continue;
+      }
+      if (reply !== null && typeof reply === "object" && "progress" in reply) {
+        try {
+          this.onprogress?.(reply.progress);
+        } catch {
+          // a listener's failure is not the child's
+        }
         continue;
       }
       const waiting = this.#waiting.get(reply?.id);

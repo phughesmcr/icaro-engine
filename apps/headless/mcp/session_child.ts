@@ -32,6 +32,15 @@
 // fails with "cancelled". start, cmd and the other ops don't stop: the
 // parent kills a child that doesn't answer soon after (agent_mcp.ts).
 //
+// A long op (LONG_OPS: step, goto, use, attack) takes a second argument,
+// {"budget_ms": N}: past N ms of wall time it stops at its next tic as a
+// cancel does, but answers the observation and how to go on (SessionResult
+// paused) instead of failing. While it runs, the child also writes a line of
+// its own, unasked, about once a second (PROGRESS_MS):
+// {"progress": {"tic": 120, "status": {...}}}. The status is the one an
+// observation without truth has, so a benchmark child's shows what its
+// observations show and no more. mcp/sessions.ts hands the lines on.
+//
 // The arguments are the MCP tools' (agent_mcp.ts checks them against its
 // schemas and starts a child per session, through sessions.ts play_open, with
 // PLAY_BACKENDS's flags). session_child_open and session_child_run also run
@@ -68,6 +77,7 @@
 // impulses sent and the loads tried, with their tics (SessionRecord).
 
 import type { AgentAction, AgentReport } from "../agent/api.ts";
+import type { AgentStatus } from "../agent/types.ts";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
 import {
   agent_mcp_content_names,
@@ -134,7 +144,57 @@ export type SessionResult = {
   // a dev session's, once a write (dev_write, eval) has changed the game
   // since its start: the hash is then no replay's
   written?: boolean;
+  // a long op that ran out of its budget: the tics it ran, and the arguments
+  // of the op that goes on from there
+  paused?: SessionPaused;
 };
+
+/** A long op that stopped at its budget: the tics it ran, and how to go on */
+export type SessionPaused = { done: number; resume: Record<string, unknown> };
+
+/** What a long op reports about once a second: where it is, as an observation shows it */
+export type SessionProgress = { tic: number; status: AgentStatus | null };
+
+/** The ops that take a budget and report progress */
+export const LONG_OPS: ReadonlySet<string> = new Set([
+  "step",
+  "goto",
+  "use",
+  "attack",
+]);
+
+/** The wait between two progress reports, ms */
+export const PROGRESS_MS = 1000;
+
+/** The longest budget an op may be given, ms */
+const BUDGET_MAX = 3_600_000;
+
+/** What the caller of an op may add: a time budget, and where progress goes */
+export type SessionCall = {
+  budget_ms?: number;
+  progress?: (p: SessionProgress) => void;
+};
+
+// A call's options from the request's second argument, which is {budget_ms},
+// or none, and the function that sends progress on
+function session_call(
+  value: unknown,
+  progress?: SessionCall["progress"],
+): SessionCall {
+  if (value === undefined) return { progress };
+  const budget = (value as { budget_ms?: unknown } | null)?.budget_ms;
+  if (
+    typeof value !== "object" || value === null || Array.isArray(value) ||
+    Object.keys(value).some((k) => k !== "budget_ms") ||
+    (budget !== undefined &&
+      (typeof budget !== "number" || budget > BUDGET_MAX || !(budget >= 1)))
+  ) {
+    throw new Error(
+      "the second argument is {budget_ms}, a number from 1 to " + BUDGET_MAX,
+    );
+  }
+  return { progress, ...(budget !== undefined ? { budget_ms: budget } : {}) };
+}
 
 /** A record entry as the MCP server's footer shows it, one line each */
 export function session_record_line(r: SessionRecord): string {
@@ -695,6 +755,7 @@ export async function session_child_run(
   op: string,
   args: unknown,
   ops: SessionOpTable = SESSION_OPS,
+  call: { options?: unknown; progress?: SessionCall["progress"] } = {},
 ): Promise<SessionResult> {
   const table: SessionOpTable = e.profile === "benchmark" ? BENCHMARK_OPS : ops;
   if (
@@ -710,6 +771,7 @@ export async function session_child_run(
     throw new Error(op + ": the arguments are one object");
   }
   const a = (args ?? {}) as Args;
+  const limits = session_call(call.options, call.progress);
   if (e.profile === "benchmark") {
     benchmark_gate(op, a);
     no_autoload(e);
@@ -720,15 +782,106 @@ export async function session_child_run(
     args: Args,
   ) => Promise<string> | string;
   e.report = {};
-  const text = await run(e, a);
+  const { text, paused } = await run_long(e, op, a, limits, () => run(e, a));
   const hash = await e.agent.agentStateHashNow();
   const result: SessionResult = { text, tic: tic_now(e), hash };
+  if (paused !== undefined) result.paused = paused;
   if (Object.keys(e.report).length > 0) result.data = e.report;
   if (e.profile === "benchmark") {
     result.record = record;
     if (op !== "observe") record = [];
   }
   return result;
+}
+
+// LONG OPS
+
+// The arguments of the op that goes on from where a paused one stopped: its
+// own, less what it has done (a step's yaw, pitch and impulse, a count of
+// tics), with the tics left
+export function session_resume_args(
+  op: string,
+  a: Args,
+  done: number,
+): Args {
+  const keep = [
+    ...(op === "step" ? ["buttons", "hold", "format"] : []),
+    ...(op === "goto" ? ["id", "pos", "stop_on_damage", "stop_on_enemy"] : []),
+    ...(op === "use" ? ["id", "stop_on_damage", "stop_on_enemy"] : []),
+    ...(op === "attack" ? ["id", "stop_on_enemy"] : []),
+    "ents",
+    "map",
+    "truth",
+  ];
+  const out: Args = {};
+  for (const key of keep) if (a[key] !== undefined) out[key] = a[key];
+  const asked = op === "step" ?
+    (a.tics as number | undefined) ?? 1 :
+    (a.max_tics as number | undefined) ??
+      (op === "attack" ? ATTACK_DEFAULT_TICS : GOTO_DEFAULT_TICS);
+  out[op === "step" ? "tics" : "max_tics"] = Math.max(1, asked - done);
+  return out;
+}
+
+// Where the game is, as an observation without truth shows it. It reads, so
+// that it can run between two tics.
+function progress_sample(e: SessionEngine): SessionProgress {
+  const report: AgentReport = {};
+  e.agent.agentObserve({
+    ents: 0,
+    events: false,
+    truth: false,
+    map: 0,
+    since: 0,
+    report,
+  });
+  return { tic: tic_now(e), status: report.status ?? null };
+}
+
+// Runs a long op under the call's budget and progress. Past the budget the op
+// is cancelled, which stops it at its next tic, and answers the observation
+// as it ended up, with how to go on.
+async function run_long(
+  e: SessionEngine,
+  op: string,
+  a: Args,
+  call: SessionCall,
+  run: () => Promise<string> | string,
+): Promise<{ text: string; paused?: SessionPaused }> {
+  const { budget_ms, progress } = call;
+  if (
+    LONG_OPS.has(op) === false ||
+    (budget_ms === undefined && progress === undefined)
+  ) {
+    return { text: await run() };
+  }
+  const tic0 = tic_now(e);
+  const stop = { paused: false }; // set by the timer
+  const budget = budget_ms === undefined ? undefined : setTimeout(() => {
+    stop.paused = true;
+    e.agent.agentCancel();
+  }, budget_ms);
+  const ticker = progress === undefined ?
+    undefined :
+    setInterval(() => progress(progress_sample(e)), PROGRESS_MS);
+  try {
+    return { text: await run() };
+  } catch (err) {
+    if (
+      stop.paused === false || !(err instanceof Error) ||
+      err.message !== e.agent.AGENT_CANCELLED
+    ) throw err;
+    const done = tic_now(e) - tic0;
+    return {
+      text: e.agent.agentObserve(session_view(e, a)),
+      paused: { done, resume: session_resume_args(op, a, done) },
+    };
+  } finally {
+    clearTimeout(budget);
+    clearInterval(ticker);
+    // the op may have ended before it saw the cancel
+    if (stop.paused === true) e.agent.agentCancel(false);
+  }
 }
 
 // THE PROCESS
@@ -812,9 +965,14 @@ async function serve(): Promise<void> {
       e.agent.agentCancel(false);
       running = id;
       try {
+        const call = {
+          options: args[1],
+          progress: (progress: SessionProgress) =>
+            reply(undefined, { progress }),
+        };
         reply(id, {
           ok: true,
-          result: await session_child_run(e, op, args[0]),
+          result: await session_child_run(e, op, args[0], SESSION_OPS, call),
         });
       } finally {
         running = null;

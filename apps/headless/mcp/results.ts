@@ -13,7 +13,7 @@
 
 import * as z from "zod";
 import type { AgentEnding, AgentReport } from "../agent/types.ts";
-import type { SessionRecord } from "./session_child.ts";
+import type { SessionPaused, SessionRecord } from "./session_child.ts";
 
 /** The most characters of cmd's or log's output that one result holds */
 export const PAGE_CHARS = 8000;
@@ -149,6 +149,16 @@ export const OBSERVATION_SCHEMA = z.strictObject({
   exact: z.looseObject({}).optional().describe(
     "Dev's step with format json: the text's object",
   ),
+  paused: z.strictObject({
+    tics: z.number().int().describe("Tics the call ran"),
+    limit: z.number().describe("The call's time limit, in seconds"),
+    resume: z.strictObject({
+      tool: z.string(),
+      arguments: z.record(z.string(), z.unknown()),
+    }).describe("The call that goes on from here"),
+  }).optional().describe(
+    "A call that ran out of time (step, goto, use, attack): the observation is where it stopped",
+  ),
   ...STAMP,
 });
 
@@ -235,6 +245,7 @@ export type OpResult = {
   hash: string;
   record?: SessionRecord[];
   written?: boolean;
+  paused?: SessionPaused;
 };
 
 /** Structured output, with its schema's name first */
@@ -335,7 +346,10 @@ export function op_answer(
       return { text: r.text, data: JSON.parse(r.text) };
   }
   const data: Record<string, unknown> = { ...r.data };
-  if (args.format === "json") data.exact = JSON.parse(r.text);
+  // a paused step's text is the plain observation, whatever format it asked
+  if (args.format === "json" && r.paused === undefined) {
+    data.exact = JSON.parse(r.text);
+  }
   // The hints stand on an observation's state and ui lines, which data has as
   // fields. The rest is the game's text, the same in both.
   const text = r.text.replace(/^(?:state=|ui=console).*$/gm, mcp_hints);

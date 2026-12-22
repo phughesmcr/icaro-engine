@@ -35,16 +35,25 @@ function spawn(profile = "play") {
   let next = 1;
   return {
     child,
+    // the progress lines a long op sent, unasked, since the last call
+    progress: [],
     async call(op, ...args) {
       const id = next++;
+      this.progress = [];
       await writer.write(
         encoder.encode(JSON.stringify({ id, op, args }) + "\n"),
       );
-      const { value, done } = await lines.next();
-      assert(done !== true, op + ": the child ended");
-      const reply = JSON.parse(value);
-      assert(reply.id === id, op + ": reply " + value);
-      return reply;
+      for (;;) {
+        const { value, done } = await lines.next();
+        assert(done !== true, op + ": the child ended");
+        const reply = JSON.parse(value);
+        if (reply.progress !== undefined) {
+          this.progress.push(reply.progress);
+          continue;
+        }
+        assert(reply.id === id, op + ": reply " + value);
+        return reply;
+      }
     },
     // The text of an op that must succeed, with its tic and hash
     async ok(op, args = {}) {
@@ -102,6 +111,66 @@ Deno.test("session_child: a seeded run gives the same hash twice, in one process
     assert(d.end.hash !== a.end.hash, "seed 99 ends as seed 1234 does");
   } finally {
     await Promise.all([one.end(), two.end()]);
+  }
+});
+
+Deno.test("session_child: a long op past its budget stops at a tic and answers where it is; one under it is untouched; it reports progress meanwhile", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    const before = await s.ok("observe", { ents: 0 });
+
+    // the budget's own arguments are checked
+    for (const bad of [{ budget_ms: 0 }, { budget_ms: "9" }, { x: 1 }]) {
+      const r = await s.call("step", { tics: 1 }, bad);
+      assert(
+        r.ok === false && /second argument is \{budget_ms\}/.test(r.error),
+        JSON.stringify(bad) + ": " + JSON.stringify(r),
+      );
+    }
+
+    // under its budget: no pause, but it is a call that reports progress
+    const quick = await s.ok("step", { tics: 10, ents: 0 });
+    assert(quick.paused === undefined && quick.tic === before.tic + 10);
+
+    // over it: the observation as the game stands, and the call that goes on
+    const args = { tics: 4320, buttons: "forward", yaw: 5, ents: 0 };
+    const r = await s.call("step", args, { budget_ms: 2500 });
+    assert(r.ok === true, JSON.stringify(r));
+    const progress = s.progress;
+    const { paused, tic, text } = r.result;
+    assert(paused !== undefined, "no pause in " + text);
+    assert(tic === before.tic + 10 + paused.done, "the game stopped at " + tic);
+    assert(paused.done > 0 && paused.done < 4320, "done " + paused.done);
+    assert(
+      JSON.stringify(paused.resume) === JSON.stringify({
+        buttons: "forward",
+        ents: 0,
+        tics: 4320 - paused.done,
+      }),
+      JSON.stringify(paused.resume),
+    );
+    assert(/^lq_e1m1 t=/.test(text), "the observation: " + text);
+    assert(/^[0-9a-f]{8}$/.test(r.result.hash), "a hash");
+
+    // the session runs on from there, with its buttons let go
+    const after = await s.ok("step", { tics: 1, ents: 0 });
+    assert(after.tic === tic + 1, "runs on: " + after.tic);
+
+    // progress: about one line a second, each the status of an observation
+    assert(progress.length >= 1, "no progress lines");
+    const status = (await s.ok("observe", { ents: 0 })).data.status;
+    for (const p of progress) {
+      assert(p.tic > before.tic && p.tic <= tic, "progress tic " + p.tic);
+      assert(
+        Object.keys(p.status).sort().join() ===
+          Object.keys(status).sort().join(),
+        "progress status: " + Object.keys(p.status),
+      );
+    }
+  } finally {
+    await s.end();
   }
 });
 
