@@ -8,6 +8,7 @@ import {
   msgWriteAngle,
   msgWriteByte,
   msgWriteCoord,
+  msgWriteLong,
   msgWriteShort,
 } from "../net/msg_write.ts";
 import { MAX_EDICTS } from "../sim/limits.ts";
@@ -51,7 +52,7 @@ import { type Edict, prEdictNum } from "../vm/edict_mem.ts";
 import { physentSolid } from "../sim/pmove/physents.ts";
 
 /** The most bytes svWriteDeltaFields writes: every PE_* field */
-export const SV_DELTA_MAX_BYTES = 60;
+export const SV_DELTA_MAX_BYTES = 66;
 
 /**
  * Writes `state` as a delta from an empty one, without its number: a baseline
@@ -105,7 +106,7 @@ function svDeltaBits(from: EntityState, to: EntityState): number {
 
   for (let i = 0; i < 3; i++) {
     const miss = to.origin[i] - from.origin[i];
-    if (miss < -0.1 || miss > 0.1) {
+    if (miss < -1 / 32 || miss > 1 / 32) {
       bits |= PE_ORIGIN1 << i;
     }
   }
@@ -214,7 +215,7 @@ function svWriteDeltaFields(
     msgWriteByte(msg, to.skin);
   }
   if (bits & PE_EFFECTS) {
-    msgWriteByte(msg, to.effects);
+    msgWriteLong(msg, to.effects);
   }
   if (bits & PE_ORIGIN1) {
     msgWriteCoord(msg, to.origin[0]);
@@ -320,20 +321,21 @@ export function svSetStateSolid(
 }
 
 // Largest single entry svWriteDelta can write: entity number short + 2
-// bytes of bits + model short + frame, colormap, skin, effects + 3 coords
-// (4 bytes each, msgWriteCoord) + 3 angles + PE_SOLID byte and box
+// bytes of bits + model short + frame, colormap, skin, effects (a long) + 3
+// coords (4 bytes each, msgWriteCoord) + 3 angles (shorts) + PE_SOLID byte and box
 // (6 coords) + alpha + frame high byte (PE_FRAME2) + the third byte of bits,
 // scale and four shorts (PE_EXTEND2)
-const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 4 + 3 * 4 + 3 + 1 + 6 * 4 + 1 + 1 +
+const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 7 + 3 * 4 + 3 * 2 + 1 + 6 * 4 + 1 +
+  1 +
   1 + 1 + 4 * 2;
 
 // Largest svc_playerinfo svWritePlayersToClient can write: svc + num + flags
 // + PF_EXTEND's and PF_EXTEND2's bytes + origin + frame short + usercmd (bits,
 // 3 angle16, 3 moves, buttons, impulse) + msec + velocity + weaponframe short
-// + effects + model short + skin + alpha + teleport time + scale + three
-// shorts
+// + effects (a long) + model short + skin + alpha + teleport time + scale +
+// three shorts
 export const MAX_PLAYERINFO_BYTES = 1 + 1 + 2 + 2 + 3 * 4 + 2 +
-  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 1 + 3 * 2 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 3 * 2;
+  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 1 + 3 * 2 + 2 + 4 + 2 + 1 + 1 + 1 + 1 + 3 * 2;
 
 // An empty packetentities: svc_deltapacketentities + sequence + terminator
 export const MIN_PACKETENTITIES_BYTES = 2 + 2;

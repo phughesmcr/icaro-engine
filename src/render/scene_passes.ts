@@ -106,6 +106,7 @@ import {
 } from "./portal_pass.ts";
 import { rBlendLightmaps } from "./lightmap.ts";
 import {
+  INSTANCE_ADDITIVE,
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
@@ -689,7 +690,12 @@ export function rVrectToViewport(
 function rDrawAliasModel(t: InstanceTable, row: number): void {
   const mesh = rDrawAliasModelMesh(t, row);
   if (mesh != null) {
-    rEntAlphaApplyMesh(t.alpha[row], mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
+    rEntAlphaApplyMesh(
+      t.alpha[row],
+      mesh,
+      drawCache(t.key[row]),
+      (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
+    ); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
       QUAKE_LABEL_GUN :
       t.label[row];
@@ -731,7 +737,7 @@ function rDrawBrushModel(t: InstanceTable, row: number): void {
   const cache = drawCache(t.key[row]);
   rDrawBrushModelRsurf(t, row, cache);
   if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = t.label[row];
-  rEntAlphaApply(t.alpha[row], cache); //johnfitz -- entity alpha (gl_entalpha.ts)
+  rEntAlphaApply(t.alpha[row], cache, (t.flags[row] & INSTANCE_ADDITIVE) !== 0); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
 // rDrawSpriteModel

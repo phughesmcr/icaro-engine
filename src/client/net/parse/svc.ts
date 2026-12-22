@@ -266,6 +266,13 @@ export function clParseSvcSound(_cmd: number) {
 }
 
 export function clParseSvcStopsound(_cmd: number) {
+  if (cl.protocol === PROTOCOL_ICARO) {
+    // Not in C: the entity whole and the channel a byte, as svc_sound's
+    // SND_LARGEENTITY form sends them
+    const entity = msgReadShort() & 0xFFFF;
+    sStopSound(entity, msgReadByte());
+    return;
+  }
   const i = msgReadShort();
   sStopSound(i >> 3, i & 7);
 }

@@ -28,7 +28,6 @@ import {
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
-  MSG_COORD_INT32_8,
   msgState,
 } from "../../../src/net/msg_read.ts";
 import { svUser } from "../../../src/server/state.ts";
@@ -308,11 +307,15 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     assertEqual(msgModule.msgReadCoord(), 4095.875, "short coord");
     assertEqual(msgState.msgReadCount, 4, "two bytes per short coord");
   } finally {
-    msgState.msgCoordMode = MSG_COORD_INT32_8;
-    msgState.msgAngleMode = MSG_ANGLE_8;
+    msgState.msgCoordMode = MSG_COORD_FLOAT;
+    msgState.msgAngleMode = MSG_ANGLE_16;
     msgState.netMessage = saved;
   }
 });
+
+// NetQuake's, Fitz's and RMQ's angle: a byte (msgWriteAngle is Icaro's 16 bits)
+const byteAngle = (m, a) =>
+  msgIo.msgWriteByte(m, Math.round(a * 256 / 360) & 255);
 
 Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", () => {
   clientParse(PROTOCOL_VERSION, (m) => {
@@ -325,7 +328,7 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
     msgIo.msgWriteByte(m, 1); // skin
     for (let i = 0; i < 3; i++) {
       msgIo.msgWriteCoord16(m, -4000 + i);
-      msgIo.msgWriteAngle(m, 90);
+      byteAngle(m, 90);
     }
 
     // and back to PROTOCOL_ICARO in the same message
@@ -703,7 +706,7 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
     ],
     [PROTOCOL_RMQ, PRFL_INT32COORD | PRFL_24BITCOORD, MSG_COORD_INT32_16, 0],
     [PROTOCOL_VERSION, 0, MSG_COORD_16, MSG_ANGLE_8],
-    [PROTOCOL_ICARO, 0, MSG_COORD_INT32_8, MSG_ANGLE_8],
+    [PROTOCOL_ICARO, 0, MSG_COORD_FLOAT, MSG_ANGLE_16],
   ];
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {
@@ -741,7 +744,7 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
   };
   clientParse(PROTOCOL_RMQ, (m) => {
     write(m, 40, (m, i) => writeCoord24(m, -9000 + i, 51), (m, i) => {
-      msgIo.msgWriteAngle(m, i * 90);
+      byteAngle(m, i * 90);
     });
   }, () => {
     const b = clEntities[40].baseline;
@@ -821,7 +824,7 @@ Deno.test("svc_spawnstatic2 and svc_spawnstaticsound2 under PROTOCOL_FITZQUAKE",
     msgIo.msgWriteByte(m, 1);
     for (let i = 0; i < 3; i++) {
       msgIo.msgWriteCoord16(m, -4000.5);
-      msgIo.msgWriteAngle(m, 90);
+      byteAngle(m, 90);
     }
     msgIo.msgWriteByte(m, entAlphaEncode(0.25));
     msgIo.msgWriteByte(m, 8); // scale 0.5
@@ -984,7 +987,10 @@ Deno.test("svc_fog, svc_bf and svc_skybox under FitzQuake's and Icaro's protocol
       // coordinates and angles (whose width follows the protocol) around them
       clientParse(protocol, (m) => {
         msgIo.msgWriteByte(m, 10); // svc_setangle
-        for (const a of [45, 90, 135]) msgIo.msgWriteAngle(m, a);
+        for (const a of [45, 90, 135]) {
+          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteAngle(m, a);
+          else byteAngle(m, a);
+        }
         msgIo.msgWriteByte(m, 41); // svc_fog
         msgIo.msgWriteByte(m, 51); // density
         msgIo.msgWriteByte(m, 255);
@@ -995,12 +1001,18 @@ Deno.test("svc_fog, svc_bf and svc_skybox under FitzQuake's and Icaro's protocol
         msgIo.msgWriteByte(m, 37); // svc_skybox
         msgIo.msgWriteString(m, "night");
         msgIo.msgWriteByte(m, svc_spawnstaticsound);
-        for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 100 + i);
+        for (let i = 0; i < 3; i++) {
+          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteCoord(m, 100 + i);
+          else msgIo.msgWriteCoord16(m, 100 + i);
+        }
         msgIo.msgWriteByte(m, 1);
         msgIo.msgWriteByte(m, 255);
         msgIo.msgWriteByte(m, 64);
         msgIo.msgWriteByte(m, 10); // svc_setangle again, after them all
-        for (const a of [90, 135, 45]) msgIo.msgWriteAngle(m, a);
+        for (const a of [90, 135, 45]) {
+          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteAngle(m, a);
+          else byteAngle(m, a);
+        }
       }, () => {
         const fog = fogGetState();
         assertEqual(fog.density, 51 / 255, "fog density");

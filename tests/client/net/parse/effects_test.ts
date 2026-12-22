@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
-import { MSG_COORD_INT32_8, msgState } from "../../../../src/net/msg_read.ts";
+import { MSG_COORD_FLOAT, msgState } from "../../../../src/net/msg_read.ts";
 import { withSound } from "../../../support/fake_audio.ts";
 import { withServerBytes } from "../../../support/server_messages.ts";
 
@@ -106,7 +106,7 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
   const savedCoordMode = msgState.msgCoordMode;
   try {
     msgState.netMessage = net_framing.netMessage;
-    msgState.msgCoordMode = MSG_COORD_INT32_8;
+    msgState.msgCoordMode = MSG_COORD_FLOAT;
     net_framing.netMessage.data = new Uint8Array(64);
     net_framing.netMessage.maxsize = 64;
     for (const sound_num of [2048, 0xffff]) {

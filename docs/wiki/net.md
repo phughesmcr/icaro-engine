@@ -260,6 +260,10 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 ## Decisions
 
+- Revision 22 sends what Icaro's own protocol had no reason to round: entity
+  coordinates are floats, angles (entities, `svc_setangle`, the teleport turn)
+  are 16 bits, effects are a long, the active weapon is the whole `.weapon` and
+  `svc_stopsound` is a short entity and a byte channel, as `svc_sound` can start them.
 - Revision 21's deltas keep velocity in `svc_clientdata`, keep the `from` byte of
   `svc_deltapacketentities`, send `PF_*`'s extension byte while a rare value bit
   is set, and keep float origins (owner, 21 December 2026).

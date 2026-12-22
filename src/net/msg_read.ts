@@ -16,19 +16,19 @@ import { netMessage, type SizeBufLike } from "./framing.ts";
 
 /** NetQuake's 13.3 fixed-point short (Ironwail `MSG_ReadCoord16`). */
 export const MSG_COORD_16 = 0 as const;
-/** Icaro's int32 in 1/8 units (`PROTOCOL_ICARO`, `msgWriteCoord`). */
-export const MSG_COORD_INT32_8 = 1 as const;
 /** RMQ's `PRFL_24BITCOORD`: 16.8 fixed point (Ironwail `MSG_ReadCoord24`). */
 export const MSG_COORD_24 = 2 as const;
-/** RMQ's `PRFL_FLOATCOORD`: a 32-bit float (Ironwail `MSG_ReadCoord32f`). */
+/**
+ * RMQ's `PRFL_FLOATCOORD`: a 32-bit float (Ironwail `MSG_ReadCoord32f`), and
+ * Icaro's own (`PROTOCOL_ICARO`, `msgWriteCoord`).
+ */
 export const MSG_COORD_FLOAT = 3 as const;
-/** RMQ's `PRFL_INT32COORD`: an int32 in 1/16 units (not Icaro's 1/8). */
+/** RMQ's `PRFL_INT32COORD`: an int32 in 1/16 units. */
 export const MSG_COORD_INT32_16 = 4 as const;
 
 /** Coordinate encoding mode used by `msgReadCoord`. */
 export type MsgCoordMode =
   | typeof MSG_COORD_16
-  | typeof MSG_COORD_INT32_8
   | typeof MSG_COORD_24
   | typeof MSG_COORD_FLOAT
   | typeof MSG_COORD_INT32_16;
@@ -65,8 +65,7 @@ interface MsgState {
   /** Active angle encoding mode (`MSG_ANGLE_*`). */
   msgAngleMode: MsgAngleMode;
   /**
-   * Not in C: while true, `msgReadCoord` and `msgReadAngle` note where each
-   * value began (`msgNotePos`, with `MSG_NOTE_*` in `msgNoteKind`), for the demo
+   * Not in C: while true, `msgReadCoord` notes where each value began (`msgNotePos`, with `MSG_NOTE_*` in `msgNoteKind`), for the demo
    * recorder to rewrite them (client/net/record.ts).
    */
   msgNoteOn: boolean;
@@ -75,9 +74,8 @@ interface MsgState {
   msgNoteKind: Uint8Array;
 }
 
-/** `msgNoteKind`: a coordinate, and an angle of one byte */
+/** `msgNoteKind`: a coordinate */
 const MSG_NOTE_COORD = 0 as const;
-export const MSG_NOTE_ANGLE8 = 1 as const;
 /** The most values one message's `msgNotePos` holds */
 const MSG_NOTE_MAX = 64;
 
@@ -98,8 +96,8 @@ function createMsgState(
     msgReadCount: 0,
     msgBadRead: false,
     netMessage,
-    msgCoordMode: MSG_COORD_INT32_8,
-    msgAngleMode: MSG_ANGLE_8,
+    msgCoordMode: MSG_COORD_FLOAT,
+    msgAngleMode: MSG_ANGLE_16,
     msgNoteOn: false,
     msgNoteCount: 0,
     msgNotePos: new Int32Array(MSG_NOTE_MAX),
@@ -290,7 +288,7 @@ export function msgReadString(): string {
  * Notes where a value begins, for the demo recorder. A read again from an
  * earlier place (a handler that rewinds) is not noted twice.
  */
-function msgNote(kind: typeof MSG_NOTE_COORD | typeof MSG_NOTE_ANGLE8): void {
+function msgNote(kind: typeof MSG_NOTE_COORD): void {
   const n = msgState.msgNoteCount;
   const at = msgState.msgReadCount;
   if (n > 0 && at <= msgState.msgNotePos[n - 1]) return;
@@ -308,8 +306,6 @@ export function msgReadCoord(): number {
   if (msgState.msgNoteOn) msgNote(MSG_NOTE_COORD);
   const mode = msgState.msgCoordMode;
   switch (mode) {
-    case MSG_COORD_INT32_8:
-      return msgReadLong() * (1.0 / 8);
     case MSG_COORD_16:
       return msgReadShort() * (1.0 / 8);
     case MSG_COORD_24:
@@ -332,7 +328,6 @@ export function msgReadCoord(): number {
  */
 export function msgReadAngle(): number {
   const mode = msgState.msgAngleMode;
-  if (msgState.msgNoteOn && mode === MSG_ANGLE_8) msgNote(MSG_NOTE_ANGLE8);
   switch (mode) {
     case MSG_ANGLE_8:
       return msgReadChar() * (360.0 / 256);

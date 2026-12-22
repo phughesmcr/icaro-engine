@@ -1,6 +1,10 @@
 // Wire-format message writing (msg_write.ts)
 import { assertEquals } from "@std/assert";
-import { msgWriteAngle, msgWriteString } from "../../src/net/msg_write.ts";
+import {
+  msgWriteAngle,
+  msgWriteCoord,
+  msgWriteString,
+} from "../../src/net/msg_write.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 
 function buf(size = 64) {
@@ -37,9 +41,18 @@ Deno.test("msgWriteString writes Latin-1 bytes and a lone NUL for an empty strin
   assertEquals([...sb.data.subarray(0, sb.cursize)], [0xe9, 0, 0]);
 });
 
-Deno.test("msgWriteAngle rounds (QuakeSpasm Q_rint), not truncates", () => {
+Deno.test("msgWriteAngle writes 16 bits: 65536 steps to a turn", () => {
   const sb = buf();
-  msgWriteAngle(sb, 1.9 * 360 / 256);
-  msgWriteAngle(sb, -1.9 * 360 / 256);
-  assertEquals([...sb.data.subarray(0, sb.cursize)], [2, 254]);
+  msgWriteAngle(sb, 90);
+  msgWriteAngle(sb, -90);
+  assertEquals([...sb.data.subarray(0, sb.cursize)], [0, 64, 0, 192]);
+});
+
+Deno.test("msgWriteCoord writes the float, so no coordinate is rounded", () => {
+  const sb = buf();
+  msgWriteCoord(sb, 1 / 3);
+  msgWriteCoord(sb, -4097.0625);
+  const view = new DataView(sb.data.buffer, sb.data.byteOffset, 8);
+  assertEquals(view.getFloat32(0, true), Math.fround(1 / 3));
+  assertEquals(view.getFloat32(4, true), -4097.0625);
 });

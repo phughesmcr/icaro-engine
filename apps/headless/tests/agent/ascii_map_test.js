@@ -247,7 +247,13 @@ Deno.test({
     for (
       const [flag, glyph] of [[NAV_NODE_EXIT, "E"], [NAV_NODE_TELEPORT, "T"]]
     ) {
-      const truth = map_at_node(flag, true);
+      // the cells follow the view's yaw, and a thin box lands between their
+      // centres at some headings: look from each of eight
+      let truth = "";
+      for (let yaw = 0; yaw < 360 && !truth.includes(glyph); yaw += 45) {
+        truth = at_node(flag, () => map_at(yaw, 9, true).rows.join("\n"));
+        assert(truth !== null, "no node with flag " + flag);
+      }
       assert(truth.includes(glyph), glyph + " with truth:\n" + truth);
       const blind = map_at_node(flag, false);
       assert(!blind.includes(glyph), glyph + " without truth:\n" + blind);

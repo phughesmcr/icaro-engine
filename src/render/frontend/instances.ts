@@ -8,6 +8,7 @@
 // reads nothing of their entities.
 
 import {
+  INSTANCE_ADDITIVE,
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
@@ -38,6 +39,7 @@ import {
 } from "../../sim/limits.ts";
 import { type AliasHdr } from "../../sim/model/types_alias.ts";
 import {
+  EF_NOSHADOW,
   MF_HOLEY,
   mod_alias,
   mod_brush,
@@ -513,7 +515,7 @@ function beginRow(
   t.count = row + 1;
   _rowEntity[row] = e;
   t.kind[row] = kind;
-  t.flags[row] = flags;
+  t.flags[row] = e.additive === true ? flags | INSTANCE_ADDITIVE : flags;
   t.key[row] = instanceKey(e);
   t.label[row] = e._entityIndex !== undefined ? e._entityIndex : 0;
   t.mesh[row] = -1;
@@ -618,7 +620,8 @@ export function instancesWriteAlias(
   if (e.model!.doublesize) flags |= INSTANCE_DOUBLESIZE;
   // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
   if (
-    r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun
+    r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun &&
+    (e.effects & EF_NOSHADOW) === 0
   ) {
     flags |= INSTANCE_SHADOW;
   }

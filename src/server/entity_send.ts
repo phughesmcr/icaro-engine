@@ -8,6 +8,7 @@ import { conPrintf } from "../console/print.ts";
 import {
   msgWriteByte,
   msgWriteFloat,
+  msgWriteLong,
   msgWriteShort,
 } from "../net/msg_write.ts";
 import {
@@ -458,7 +459,7 @@ export function svWritePlayersToClient(
       ti[tat + PS_VELOCITY + i] = wireShort(ent.v.velocity[i] | 0);
     }
     ti[tat + PS_WEAPONFRAME] = self ? (ent.v.weaponframe | 0) & 0xFFFF : 0;
-    ti[tat + PS_EFFECTS] = svWireEffects(ent.v.effects) & 0xFF;
+    ti[tat + PS_EFFECTS] = svWireEffects(ent.v.effects);
     ti[tat + PS_MODEL] = (ent.v.modelindex | 0) & 0xFFFF;
     ti[tat + PS_SKIN] = (ent.v.skin | 0) & 0xFF;
     svUpdateEntAlpha(ent);
@@ -569,7 +570,7 @@ export function svWritePlayersToClient(
     if (pflags & PF_WEAPONFRAME) {
       msgWriteShort(msg, ti[tat + PS_WEAPONFRAME]); // QW: a byte
     }
-    if (pflags & PF_EFFECTS) msgWriteByte(msg, ti[tat + PS_EFFECTS]);
+    if (pflags & PF_EFFECTS) msgWriteLong(msg, ti[tat + PS_EFFECTS]);
     if (pflags & PF_MODEL) {
       msgWriteShort(msg, ti[tat + PS_MODEL]); // QW: a byte (MAX_MODELS 4096 here)
     }

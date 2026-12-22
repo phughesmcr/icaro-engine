@@ -134,12 +134,23 @@ function decode(msg, oldp, baselines) {
     pos += 2;
     return v;
   };
-  // msgReadCoord under PROTOCOL_ICARO: int32 of eighths
+  // msgReadCoord under PROTOCOL_ICARO: a float
   const coord = () => {
+    const v = new DataView(msg.data.buffer, msg.data.byteOffset + pos, 4)
+      .getFloat32(0, true);
+    pos += 4;
+    return v;
+  };
+  // msgReadAngle under PROTOCOL_ICARO: 16 bits
+  const angle = () => {
+    const v = (short() << 16 >> 16) * (360 / 65536);
+    return v;
+  };
+  const long = () => {
     const v = msg.data[pos] | (msg.data[pos + 1] << 8) |
       (msg.data[pos + 2] << 16) | (msg.data[pos + 3] << 24);
     pos += 4;
-    return v / 8;
+    return v;
   };
 
   const cmd = byte();
@@ -170,13 +181,13 @@ function decode(msg, oldp, baselines) {
     if (bits & PE_FRAME) to.frame = byte();
     if (bits & PE_COLORMAP) to.colormap = byte();
     if (bits & PE_SKIN) to.skin = byte();
-    if (bits & PE_EFFECTS) to.effects = byte();
+    if (bits & PE_EFFECTS) to.effects = long();
     if (bits & PE_ORIGIN1) to.origin[0] = coord();
-    if (bits & PE_ANGLE1) to.angles[0] = byte();
+    if (bits & PE_ANGLE1) to.angles[0] = angle();
     if (bits & PE_ORIGIN2) to.origin[1] = coord();
-    if (bits & PE_ANGLE2) to.angles[1] = byte();
+    if (bits & PE_ANGLE2) to.angles[1] = angle();
     if (bits & PE_ORIGIN3) to.origin[2] = coord();
-    if (bits & PE_ANGLE3) to.angles[2] = byte();
+    if (bits & PE_ANGLE3) to.angles[2] = angle();
     if (bits & PE_SOLID) {
       to.solid = byte();
       if (to.solid & PS_BOX) {
@@ -512,7 +523,8 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         assert(lastUpdated.has(n), `entity ${n} was never sent`);
       }
       assert(
-        worstGap <= 8,
+        // 8 before revision 22, when a changed entity took 7 bytes fewer
+        worstGap <= 10,
         `an entity went ${worstGap} frames without an update`,
       );
     });

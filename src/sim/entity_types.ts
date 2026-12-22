@@ -185,6 +185,11 @@ export class Entity {
   colormap = 0;
   /** Active entity effect flags (`EF_*`). */
   effects = 0;
+  /**
+   * Drawn additively: `EF_ADDITIVE` from a server whose bit 32 means that
+   * (Icaro's, not the rerelease's pent light), set when the client links it.
+   */
+  additive = false;
   /** Active alias skin index. */
   skinnum = 0;
   /** `ENTALPHA_*` alpha byte (`0` = opaque). */

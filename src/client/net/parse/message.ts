@@ -4,8 +4,8 @@
 import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
-  MSG_ANGLE_8,
-  MSG_COORD_INT32_8,
+  MSG_ANGLE_16,
+  MSG_COORD_FLOAT,
   msgBeginReading,
   msgReadByte,
   msgReadLong,
@@ -756,10 +756,10 @@ function clSharedHandlers(): [number, SvcHandler][] {
   ];
 }
 
-/** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.ts) */
+/** PROTOCOL_ICARO: float coordinates and 16-bit angles (protocol_defs.ts) */
 function clSetCoordModesIcaro(_flags: number) {
-  msgState.msgCoordMode = MSG_COORD_INT32_8;
-  msgState.msgAngleMode = MSG_ANGLE_8;
+  msgState.msgCoordMode = MSG_COORD_FLOAT;
+  msgState.msgAngleMode = MSG_ANGLE_16;
 }
 
 // FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's

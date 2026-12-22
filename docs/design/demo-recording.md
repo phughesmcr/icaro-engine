@@ -25,8 +25,12 @@ Engine facts below were read in QuakeSpasm at `13f16f2` and Ironwail at `d5979e2
 
 - `svc_serverinfo` names protocol 999 with the flags `PRFL_INT32COORD` and
   `PRFL_SHORTANGLE`, which both engines use for their own 999 servers.
-- 999's coordinates are 32-bit in 1/16 units. Icaro's are in 1/8, so each is
-  doubled, with no loss. Its byte angles widen to shorts.
+- 999's coordinates are 32-bit in 1/16 units. Icaro's are floats, so each is
+  rounded to the nearest 1/16. Its angles are shorts already, as 999's.
+- The active weapon is a byte in 999 (a bit number in a mission pack); a value
+  that doesn't fit is sent again whole in `svc_updatestat`, as Ironwail's server
+  does. `svc_stopsound` goes as 999's entity and channel in one short; one that
+  doesn't fit is left out.
 - The file is id's: the CD track line, then a length, the view angles and the
   bytes of each message.
 
@@ -78,8 +82,9 @@ don't know, so one that isn't on the list is left out.
 - Entities and events that a client program (`csprogs.dat`) draws itself.
 - The moves in `svc_playerinfo`: playback already doesn't predict.
 - Nehahra's pictures, which Icaro doesn't draw either.
-- Effect bits above the eighth: effects are one byte in 999, so the higher bits
-  are cut (`effects & 255`), and so are Icaro's trails and emitters.
+- Effect bits above the eighth, and `EF_ADDITIVE`: effects are one byte in 999,
+  so the higher bits are cut (`effects & 255`), and bit 32 means the rerelease's
+  pent light there. Icaro's trails and emitters go too.
 - Entities numbered 8192 and up, which QuakeSpasm's default `max_edicts` can't hold.
 - Stufftext other than whole lines of allowed statements. A line is split at
   each `;` outside quotes, as `Cbuf_Execute` does, and kept only if every

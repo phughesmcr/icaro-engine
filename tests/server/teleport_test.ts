@@ -192,7 +192,7 @@ Deno.test("svc_icaro_teleport is written until the moves have seen the turn", ()
   // header, then the set (kind, Euler delta, angles) and the crossing (kind,
   // its move, quaternion)
   assert(
-    msg.cursize === 3 + (1 + 12 + 3) + (1 + 2 + 16),
+    msg.cursize === 3 + (1 + 12 + 6) + (1 + 2 + 16),
     `size ${msg.cursize}`,
   );
   assert(msg.data[0] === svc_icaro_teleport, "svc");
@@ -201,9 +201,9 @@ Deno.test("svc_icaro_teleport is written until the moves have seen the turn", ()
   const view = new DataView(msg.data.buffer);
   // half a turn of yaw
   assertNear(view.getFloat32(4 + 4, true), 180, 1e-6, "delta");
-  assert(msg.data[4 + 12 + 1] === 128, "angles set");
-  assert(msg.data[4 + 12 + 3] === TURN_PORTAL, "second kind");
-  assert(view.getUint16(4 + 12 + 4, true) === 2, "the crossing's move");
+  assert(view.getUint16(4 + 12 + 2, true) === 32768, "angles set, 16 bits");
+  assert(msg.data[4 + 12 + 6] === TURN_PORTAL, "second kind");
+  assert(view.getUint16(4 + 12 + 7, true) === 2, "the crossing's move");
 
   svTeleportTurn(client, 2, 0, new Float32Array(3));
   msg.cursize = 0;

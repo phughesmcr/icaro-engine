@@ -522,9 +522,9 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   const long = (v) => (m) => msgWriteLong(m, v);
   const text = (v) => (m) => msgWriteString(m, v);
   const float = (v) => (m) => msgIo.msgWriteFloat(m, v);
-  const coord = icaro ? long(64 * 8) : int32 ? long(64 * 16) : short(64 * 8);
+  const coord = icaro ? float(64) : int32 ? long(64 * 16) : short(64 * 8);
   const coord3 = [coord, coord, coord];
-  const angle = shortAngle ? short(8192) : byte(32);
+  const angle = shortAngle || icaro ? short(8192) : byte(32);
   const angle3 = [angle, angle, angle];
   const command = (...fields) =>
     fuzz.FZ_Bytes((m) => fields.flat().forEach((field) => field(m)));
@@ -550,7 +550,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_lightstyle", byte(3), text("amza")),
     svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_sound", byte(3), byte(200), byte(64), short(8), byte(1), coord3),
-    svc("svc_stopsound", short(8)),
+    svc("svc_stopsound", icaro ? [short(8), byte(1)] : short(8)),
     svc("svc_updatename", byte(0), text("fuzz")),
     svc("svc_updatefrags", byte(0), short(3)),
     svc("svc_updatecolors", byte(0), byte(0x4d)),
