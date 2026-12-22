@@ -175,9 +175,9 @@ const SKYBOX_STRETCH_MAX = 2048;
  * { size, faces } with faces the six RGBA faces in cubemapOrder (null for a
  * missing one, which is drawn black), or null when no face loaded.
  *
- * gl_max_size caps the faces' size (and a stretched box has a cap of
- * SKYBOX_STRETCH_MAX of its own), as Ironwail's glShrinkImage does (gl_picmip
- * doesn't apply to a box). Faces that aren't all square and the same size are
+ * gl_max_size caps the faces' size, as Ironwail's TexMgr_SafeTextureSize does
+ * (it rounds the cap up to a power of two; gl_picmip doesn't apply to a box),
+ * and a stretched box has a cap of its own, SKYBOX_STRETCH_MAX. Faces that aren't all square and the same size are
  * each stretched to one square, the largest side among them: Ironwail draws
  * them as six separate quads, each face over its side of the cube; stretched
  * to a cube map they look the same, and the box keeps one draw path.
