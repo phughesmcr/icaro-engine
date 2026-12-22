@@ -704,6 +704,8 @@ export class ModelCache {
     // fill it in; call the appropriate loader
     mod.needload = false;
 
+    // Deviation: the loaders raise Host_Error, not Sys_Error, for a fault in the
+    // file, so a damaged model ends the game and not the engine.
     // Not in C, which keeps a half-built model marked as loaded: a Host_Error
     // for a damaged file returns to the console, so the next use tries again
     let loaded = false;

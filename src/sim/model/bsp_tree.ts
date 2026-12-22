@@ -19,7 +19,6 @@ import {
   NUM_AMBIENTS,
   SIZEOF_DLEAF,
 } from "./bspfile.ts";
-import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
 import { DModel } from "./types.ts";
@@ -90,7 +89,7 @@ export function loadPlanes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DPLANE !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DPLANE;
@@ -161,7 +160,7 @@ export function loadLeafs(
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -425,7 +424,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -439,7 +438,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const planes = loadmodel.planes;
   const leafs = loadmodel.leafs;
   if (count > 0 && (planes === null || leafs === null)) {
-    sysError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
+    comHostError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
   }
 
   for (let i = 0; i < count; i++) {
@@ -450,7 +449,9 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
       // Deliberate deviation: Mod_LoadClipnodes' check, which the C's
       // Mod_LoadNodes lacks (it points past the planes)
       if (planenum < 0 || planenum >= loadmodel.numplanes) {
-        comHostError("Mod_LoadNodes: planenum out of bounds");
+        comHostError(
+          "Mod_LoadNodes: planenum out of bounds in " + loadmodel.name,
+        );
       }
       out.setPlane(i, planes, planenum);
     }
@@ -576,7 +577,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -619,7 +620,9 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
     // Deliberate deviation (QuakeSpasm Mod_LoadClipnodes): bounds check,
     // with Host_Error as Ironwail has it
     if (planenum < 0 || planenum >= loadmodel.numplanes) {
-      comHostError("Mod_LoadClipnodes: planenum out of bounds");
+      comHostError(
+        "Mod_LoadClipnodes: planenum out of bounds in " + loadmodel.name,
+      );
     }
 
     switch (ctx.format) {
@@ -683,7 +686,7 @@ export function loadSubmodels(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DMODEL !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DMODEL;

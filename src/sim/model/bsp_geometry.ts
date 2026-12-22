@@ -19,7 +19,6 @@ import {
   MIPLEVELS,
   TEX_SPECIAL,
 } from "./bspfile.ts";
-import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
 import { FLT_MAX } from "../mathlib.ts";
@@ -99,11 +98,14 @@ function linkAnimRing(
   count: number,
   alternate: Texture | null,
   baseName: string,
+  modelName: string,
 ): void {
   for (let j = 0; j < count; j++) {
     const tx = frames[j];
     if (tx === null) {
-      sysError("Missing frame " + j + " of " + baseName);
+      comHostError(
+        "Missing frame " + j + " of " + baseName + " in " + modelName,
+      );
     }
     tx.animTotal = count * ANIM_CYCLE;
     tx.animMin = j * ANIM_CYCLE;
@@ -122,6 +124,7 @@ function linkAnimRing(
 function sequenceAnimatedTextures(
   textures: readonly (Texture | null)[],
   nummiptex: number,
+  modelName: string,
   quake64 = false,
 ): void {
   for (let i = 0; i < nummiptex; i++) {
@@ -162,7 +165,7 @@ function sequenceAnimatedTextures(
           altmax = num + 1;
         }
       } else {
-        sysError("Bad animating texture " + tx.name);
+        comHostError("Bad animating texture " + tx.name + " in " + modelName);
       }
     }
 
@@ -171,8 +174,20 @@ function sequenceAnimatedTextures(
     if (quake64 && anims.slice(0, max).includes(null)) continue;
 
     // link them all together
-    linkAnimRing(anims, max, altmax !== 0 ? altanims[0] : null, tx.name);
-    linkAnimRing(altanims, altmax, max !== 0 ? anims[0] : null, tx.name);
+    linkAnimRing(
+      anims,
+      max,
+      altmax !== 0 ? altanims[0] : null,
+      tx.name,
+      modelName,
+    );
+    linkAnimRing(
+      altanims,
+      altmax,
+      max !== 0 ? anims[0] : null,
+      tx.name,
+      modelName,
+    );
   }
 }
 
@@ -204,11 +219,11 @@ export function loadTextures(ctx: BspLoadContext, lump: Lump): void {
   // reads undefined instead, so reject a lump too short for its own
   // directory and drop miptexes whose header lies outside the lump.
   if (filelen < 4) {
-    sysError("Mod_LoadTextures: funny lump size in " + loadmodel.name);
+    comHostError("Mod_LoadTextures: funny lump size in " + loadmodel.name);
   }
   const nummiptex = view.getInt32(fileofs, true);
   if (nummiptex < 0 || 4 + nummiptex * 4 > filelen) {
-    sysError(
+    comHostError(
       "Mod_LoadTextures: bad miptex count " + nummiptex + " in " +
         loadmodel.name,
     );
@@ -338,7 +353,7 @@ export function loadTextures(ctx: BspLoadContext, lump: Lump): void {
     }
   }
 
-  sequenceAnimatedTextures(textures, nummiptex, quake64);
+  sequenceAnimatedTextures(textures, nummiptex, loadmodel.name, quake64);
 }
 
 /**
@@ -360,7 +375,7 @@ export function loadVertexes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DVERTEX !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DVERTEX;
@@ -399,7 +414,7 @@ export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -434,7 +449,7 @@ export function loadSurfedges(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % 4 !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / 4;
@@ -457,7 +472,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_TEXINFO !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_TEXINFO;
@@ -479,7 +494,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: Lump): void {
 
     const miptex = view.getInt32(base + 32, true);
     if (textures !== null && miptex >= loadmodel.numtextures) {
-      sysError("miptex >= loadmodel->numtextures");
+      comHostError("miptex >= numtextures in " + loadmodel.name);
     }
     const tex = textures !== null && miptex >= 0 ? textures[miptex] : null;
     if (tex === null) {
@@ -527,7 +542,7 @@ function calcSurfaceExtents(
     edges === null ||
     vertexes === null
   ) {
-    sysError(
+    comHostError(
       "CalcSurfaceExtents: missing surface geometry in " + loadmodel.name,
     );
   }
@@ -546,14 +561,18 @@ function calcSurfaceExtents(
     const e = surfedges[firstedge + i];
     const edge = e >= 0 ? e : -e;
     if (edge >= numedges) {
-      comHostError("CalcSurfaceExtents: bad edge " + e);
+      comHostError(
+        "CalcSurfaceExtents: bad edge " + e + " in " + loadmodel.name,
+      );
     }
     const vnum = edges[edge * 2 + (e >= 0 ? 0 : 1)];
     // the renderer reads edge 0's end (surfaceVertex), so check both of its
     if (
       vnum >= numvertexes || (e === 0 && edges[1] >= numvertexes)
     ) {
-      comHostError("CalcSurfaceExtents: bad vertex in edge " + e);
+      comHostError(
+        "CalcSurfaceExtents: bad vertex in edge " + e + " in " + loadmodel.name,
+      );
     }
     const x = vertexes[vnum * 3];
     const y = vertexes[vnum * 3 + 1];
@@ -592,7 +611,7 @@ function calcSurfaceExtents(
     if (special) continue;
     if (face.lmshift === 4) {
       if (face.extents[i] > MAX_SURFACE_EXTENTS) {
-        sysError("Bad surface extents");
+        comHostError("Bad surface extents in " + loadmodel.name);
       }
     } else if (bmaxs - bmins >= MAX_LIGHTMAP_SAMPLES) {
       // Quakespasm-Spiked shrinks the face's lightmap and carries on
@@ -631,7 +650,7 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -647,7 +666,9 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
   const planes = loadmodel.planes;
   const texinfos = loadmodel.texinfo;
   if (count > 0 && (planes === null || texinfos === null)) {
-    sysError("Mod_LoadFaces: missing planes or texinfo in " + loadmodel.name);
+    comHostError(
+      "Mod_LoadFaces: missing planes or texinfo in " + loadmodel.name,
+    );
   }
   const numplanes = loadmodel.numplanes;
   const numtexinfo = texinfos !== null ? texinfos.length : 0;
@@ -704,16 +725,23 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
     // point past the planes, texinfo or surfedges; FTEQW rejects a bad
     // texinfo. The edge and vertex numbers are checked in calcSurfaceExtents.
     if (planenum < 0 || planenum >= numplanes) {
-      comHostError("Mod_LoadFaces: bad planenum " + planenum);
+      comHostError(
+        "Mod_LoadFaces: bad planenum " + planenum + " in " + loadmodel.name,
+      );
     }
     if (texinfon < 0 || texinfon >= numtexinfo) {
-      comHostError("Mod_LoadFaces: bad texinfo " + texinfon);
+      comHostError(
+        "Mod_LoadFaces: bad texinfo " + texinfon + " in " + loadmodel.name,
+      );
     }
     if (
       firstedge < 0 || numedges < 0 ||
       firstedge + numedges > numsurfedges
     ) {
-      comHostError("Mod_LoadFaces: bad surfedges in face " + surfnum);
+      comHostError(
+        "Mod_LoadFaces: bad surfedges in face " + surfnum + " in " +
+          loadmodel.name,
+      );
     }
     out.firstedge[surfnum] = firstedge;
     out.numedges[surfnum] = numedges;
@@ -824,7 +852,9 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: Lump): void {
       for (let i = 0; i < count; i++) {
         const j = view.getUint16(fileofs + i * 2, true);
         if (j >= loadmodel.numsurfaces) {
-          comHostError("Mod_ParseMarksurfaces: bad surface number");
+          comHostError(
+            "Mod_ParseMarksurfaces: bad surface number in " + loadmodel.name,
+          );
         }
         out[i] = j;
       }
@@ -834,7 +864,9 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: Lump): void {
       for (let i = 0; i < count; i++) {
         const j = view.getUint32(fileofs + i * 4, true);
         if (j >= loadmodel.numsurfaces) {
-          comHostError("Mod_ParseMarksurfaces: bad surface number");
+          comHostError(
+            "Mod_ParseMarksurfaces: bad surface number in " + loadmodel.name,
+          );
         }
         out[i] = j;
       }

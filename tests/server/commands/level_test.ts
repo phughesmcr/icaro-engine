@@ -284,7 +284,7 @@ Deno.test("changelevel to a damaged map tells the players, who wait for its leve
     short: new Uint8Array(3), // no model
     noversion: new Uint8Array(200).fill(9), // a Host_Error
     quake2, // a warning
-    lumps, // a Sys_Error
+    lumps, // a Host_Error, which once was a Sys_Error
   };
   const files = Object.entries(maps).map(([name, data]) => ({
     name: "maps/" + name + ".bsp",
@@ -331,7 +331,7 @@ Deno.test("changelevel to a damaged map tells the players, who wait for its leve
       } finally {
         console.error = original;
       }
-      assertEqual(threw !== null, name === "lumps", name + ": " + threw);
+      assertEqual(threw, null, name + ": " + threw);
       assert(sv.active === false, name + ": still running");
       assert(player.active === false, name + ": the player still waits");
       assertEqual(sent.at(-1), svc_disconnect, name + ": not told");

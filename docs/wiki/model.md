@@ -58,10 +58,15 @@ textures and meshes.
 - `RGBLIGHTING` has been tried only with made-up files. (unchecked)
 - Replacement skins haven't been tried with a real one. (unchecked)
 - It isn't known which published maps need `LMSHIFT` and not `RGBLIGHTING`.
-- The size of an MD5 model's poses isn't limited, as an IQM's is, so a bad file
-  can ask for a lot of memory.
 
 ## Decisions
+
+- A fault in a model file's content (a count, an offset, a frame, a texture
+  cycle, a triangle that names a missing vertex) is a Host_Error that names the
+  file; the C stops the whole program. It ends the game and the next map starts,
+  and the model stays unloaded, so the next use reads the file again. Only a
+  fault of the engine (no loader registered) or of `gfx.wad` is a Sys_Error. An
+  .md5anim and an IQM may ask for 4M floats of poses at most.
 
 - The server and the client know a model's real size from every one of its poses,
   as Ironwail does, for drawing and culling. `setmodel` gives an alias model id's
