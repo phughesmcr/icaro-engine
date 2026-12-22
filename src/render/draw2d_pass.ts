@@ -406,7 +406,8 @@ export function rDraw2DXRHud(): XRHudSource | null {
 /**
  * Draws the frame's 2D command list over the finished 3D view: into the canvas,
  * or in WebXR into the HUD target. Call it once the view is finished (after
- * endFrame: gamma and the water warp are the 3D view's only).
+ * endFrame). The water warp is the 3D view's only; gamma and contrast are
+ * applied to each quad here (d2dSetBrightness), outside WebXR.
  */
 export function rDraw2D(): void {
   const r = vidState.renderer;

@@ -295,7 +295,9 @@ Light and colour:
 - Gamma and contrast change the HUD, menus and console as well as the 3D view,
   as in QuakeSpasm and Ironwail, but each 2D quad is corrected before it blends,
   not the finished frame: the same for opaque pixels, a little different for
-  translucent ones. Nothing runs at gamma and contrast 1. In VR neither the view
+  translucent ones. A multiply-blend quad (CSQC's DRAWFLAG_MODULATE) uses gamma
+  alone, exact at contrast 1; above it the picture under it is already clamped to
+  1, where QuakeSpasm multiplies first. Nothing runs at gamma and contrast 1. In VR neither the view
   nor the HUD layer is corrected.
 - Fog is FitzQuake's, by depth, so the middle of the view is a little denser than
   in Ironwail.
