@@ -36,18 +36,23 @@ export function Client_ItchLeftOut(path) {
 }
 
 /**
- * The built index.html for itch: without the manifest's <link>, and saying it
- * is on itch (PAGE_ITCH_META).
+ * The built index.html for itch: without the manifest's <link>, and naming the
+ * game's itch page (PAGE_ITCH_META), which join.js made the canonical address.
  */
 export function Client_ItchPage(page) {
   const links = page.match(/[ \t]*<link rel="manifest"[^>]*>\n/g) ?? [];
   if (links.length !== 1) {
     throw new Error("index.html has no single manifest <link>");
   }
+  // copied as it is written there, escaped for an attribute
+  const url = /<link rel="canonical" href="([^"]+)">/.exec(page)?.[1];
+  if (url === undefined) {
+    throw new Error("index.html has no canonical address");
+  }
   return Client_ReplaceOnce(
     page.replace(links[0], ""),
     "</head>",
-    '<meta name="' + PAGE_ITCH_META + '" content="1">\n</head>',
+    '<meta name="' + PAGE_ITCH_META + '" content="' + url + '">\n</head>',
     "index.html has no single </head>",
   );
 }

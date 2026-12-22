@@ -14,8 +14,9 @@ export const PAGE_NAME_META = "icaro-name";
 export const PAGE_LOBBY_META = "icaro-lobby";
 
 /**
- * The <meta name> of a page packaged for itch.io (tools/client-build/itch.js):
- * it has no service worker, and itch's games share one origin.
+ * The <meta name> of a page packaged for itch.io (tools/client-build/itch.js),
+ * holding the address of the game's itch page, icaro.json's url. It has no
+ * service worker, and itch's games share one origin.
  */
 export const PAGE_ITCH_META = "icaro-itch";
 
@@ -30,11 +31,21 @@ export function pageSetting(
   return content === "" ? null : content;
 }
 
+/**
+ * The game's page on itch.io, whose frame shows this one, or null on a page not
+ * packaged for itch.io
+ */
+export function pageItchURL(
+  doc: Document | undefined = globalThis.document,
+): string | null {
+  return pageSetting(PAGE_ITCH_META, doc);
+}
+
 /** Whether the page is packaged for itch.io, where no player's data is kept */
 export function pageOnItch(
   doc: Document | undefined = globalThis.document,
 ): boolean {
-  return pageSetting(PAGE_ITCH_META, doc) !== null;
+  return pageItchURL(doc) !== null;
 }
 
 /**
