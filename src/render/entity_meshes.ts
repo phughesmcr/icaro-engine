@@ -25,6 +25,15 @@ export const spriteDecalMaterials = new Map<
   QuakeTexture,
   MeshBasicNodeMaterial
 >();
+/** EF_ADDITIVE sprites, and their decals */
+export const spriteAdditiveMaterials = new Map<
+  QuakeTexture,
+  MeshBasicNodeMaterial
+>();
+export const spriteAdditiveDecalMaterials = new Map<
+  QuakeTexture,
+  MeshBasicNodeMaterial
+>();
 
 function _disposeEntityGeometry(
   geometry: THREE.BufferGeometry | null | undefined,
@@ -115,7 +124,14 @@ export function rDisposeEntityMeshes(): void {
 
   entityMeshesInScene.clear();
   entityMeshesThisFrame.clear();
-  for (const cache of [spriteMaterials, spriteDecalMaterials]) {
+  for (
+    const cache of [
+      spriteMaterials,
+      spriteDecalMaterials,
+      spriteAdditiveMaterials,
+      spriteAdditiveDecalMaterials,
+    ]
+  ) {
     for (const material of cache.values()) {
       if (materials.has(material) === false) {
         materials.add(material);

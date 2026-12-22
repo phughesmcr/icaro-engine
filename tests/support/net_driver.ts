@@ -235,7 +235,6 @@ export async function serverPeer(
     checkNewConnections: () => null,
     connect: () => null,
     listen() {},
-    searchForHosts() {},
     shutdown() {},
     close() {},
   };

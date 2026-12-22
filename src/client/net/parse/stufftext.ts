@@ -13,6 +13,7 @@ import {
 } from "../../../console/cmd.ts";
 import { cvarFindVar } from "../../../console/cvar.ts";
 import { cl, cls } from "../../session.ts";
+import { SIGNONS } from "../../../host/client_port.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clState } from "../../client_state.ts";
 import { localServer } from "../../../host/local_server.ts";
@@ -231,6 +232,7 @@ function clSetServerinfoLine(text: string, update: boolean): void {
   if (update === false) {
     // Q_strncpy into the 8192-byte cl.serverinfo
     cl.serverinfo = first.substring(0, MAX_SERVERINFO_STRING - 1);
+    clServerinfoChanged();
     return;
   }
   const value = clReadStatToken(text) ? clStatToken : "";
@@ -240,6 +242,18 @@ function clSetServerinfoLine(text: string, update: boolean): void {
     first,
     value,
   );
+  clServerinfoChanged();
+}
+
+/**
+ * CSQC_ServerInfoChanged for a change once the client has joined; before that
+ * clCSQCSignonBegun makes the one call.
+ * @see FTEQW engine/client/cl_main.c CL_CheckServerInfo
+ */
+function clServerinfoChanged(): void {
+  if (cls.signon === SIGNONS && clState.csqcServerInfoChanged !== null) {
+    clState.csqcServerInfoChanged();
+  }
 }
 
 /**

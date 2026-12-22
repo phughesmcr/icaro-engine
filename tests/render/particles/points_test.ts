@@ -344,3 +344,33 @@ Deno.test("particles move by the whole client time step, however long", () => {
     );
   }
 });
+
+Deno.test("a view without the world takes the particles out, the next view with it puts them back", () => {
+  const scene = new THREE.Scene();
+  rInitParticles();
+  rSetParticleScene(scene);
+  rClearParticles();
+  rRocketTrail(new Float32Array([0, 0, 0]), new Float32Array([2, 0, 0]), 3);
+  TR_DrawParticles();
+  assertEqual(scene.children.length, 1, "drawn");
+  const mesh = scene.children[0];
+  const count = mesh.count;
+
+  r_part.rHideParticles();
+  assertEqual(scene.children.length, 0, "hidden");
+  r_part.rShowParticles();
+  assertEqual(scene.children[0], mesh, "back for the next view");
+  assertEqual(mesh.count, count, "what was uploaded is kept");
+
+  // r_particles 0 removes them, and a view must not bring them back
+  r_part.rHideParticles();
+  const saved = r_part.r_particles.value;
+  r_part.r_particles.value = 0;
+  try {
+    TR_DrawParticles();
+    r_part.rShowParticles();
+    assertEqual(scene.children.length, 0, "r_particles 0");
+  } finally {
+    r_part.r_particles.value = saved;
+  }
+});

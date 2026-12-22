@@ -37,7 +37,6 @@ import {
   loopInit,
   loopIsDead,
   loopListen,
-  loopSearchForHosts,
   loopSendMessage,
   loopSendUnreliableMessage,
   loopShutdown,
@@ -60,10 +59,6 @@ import {
   netSlistF,
   netStatsF,
   setNetTime,
-  slistPoll,
-  slistPollTime,
-  slistSend,
-  slistSendTime,
 } from "./commands.ts";
 import {
   net_fakejitter,
@@ -428,7 +423,6 @@ export function netInit(): void {
     initialized: false,
     init: loopInit,
     listen: loopListen,
-    searchForHosts: loopSearchForHosts,
     connect: loopConnect,
     checkNewConnections: loopCheckNewConnections,
     qGetMessage: loopGetMessage,
@@ -497,7 +491,4 @@ export function netPoll(): void {
   setNetTime();
 
   netLinkPoll();
-
-  if (slistSendTime <= netState.netTime) slistSend();
-  if (slistPollTime <= netState.netTime) slistPoll();
 }

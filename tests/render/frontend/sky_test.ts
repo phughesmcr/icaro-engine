@@ -29,6 +29,7 @@ import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
 import { cmdExecuteString } from "../../../src/console/cmd_system.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
+import { gl_max_size } from "../../../src/render/shared/cvars.ts";
 import { handPack } from "../../support/hand_pack.ts";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
@@ -374,7 +375,55 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => 
   assertEqual(partial.faces[2], null, "missing up face");
   assertEqual(partial.faces[0][0], 4, "ft still loaded");
   assertEqual(await boxFaces("__test_none/n_"), null, "no faces");
-  assertEqual(await boxFaces("__test_c/c_"), null, "mixed sizes");
+
+  // faces that aren't all square and the same size are stretched to one
+  // square, the largest side: the lf face is 1 x 2
+  const mixed = await boxFaces("__test_c/c_");
+  assertEqual(mixed.size, 2, "mixed size");
+  assertEqual(mixed.faces[5].length, 2 * 2 * 4, "lf stretched");
+  assertEqual(mixed.faces[5][0], SUF.indexOf("lf") + 1, "lf colour kept");
+  assertEqual(mixed.faces[5][4], SUF.indexOf("lf") + 1, "lf second column");
+  assertEqual(mixed.faces[0][0], SUF.indexOf("ft") + 1, "ft as it was");
+});
+
+Deno.test("Sky_LoadSkyBoxFaces keeps the faces within gl_max_size", async () => {
+  const old = gl_max_size.value;
+  try {
+    gl_max_size.value = 1;
+    const loaded = await boxFaces("__test_a/a_");
+    assertEqual(loaded.size, 1, "size");
+    for (let i = 0; i < 6; i++) {
+      assertEqual(loaded.faces[i].length, 4, "face " + i);
+    }
+    assertEqual(loaded.faces[0][0], SUF.indexOf("ft") + 1, "colour kept");
+
+    gl_max_size.value = 0; // no cap
+    assertEqual((await boxFaces("__test_a/a_")).size, 2, "uncapped");
+  } finally {
+    gl_max_size.value = old;
+  }
+});
+
+Deno.test("Sky_LoadSkyBoxFaces caps a stretched box whatever gl_max_size is", () => {
+  const old = gl_max_size.value;
+  try {
+    gl_max_size.value = 0; // no cap
+    // 16384x1 faces would else become 16384x16384
+    const thin = { width: 16384, height: 1, data: new Uint8Array(16384 * 4) };
+    const loaded = skyLoadSkyBoxFaces("x", [
+      thin,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    assertEqual(loaded.size, 2048, "capped");
+    const face = loaded.faces.find((f) => f !== null);
+    assertEqual(face.length, 2048 * 2048 * 4, "one face");
+  } finally {
+    gl_max_size.value = old;
+  }
 });
 
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {
@@ -470,8 +519,8 @@ Deno.test("the box's calls: made once, hidden before it is freed, a late one nev
     assertEqual(take(), "show -1, free 50, create 2 6 51, show 51", "changed");
 
     // a box that can't load leaves the scrolling sky and the cached box
-    await skyLoadSkyBox("__test_c/c_");
-    assertEqual(take(), "show -1, show -1", "faces of mixed sizes");
+    await skyLoadSkyBox("__test_none/n_");
+    assertEqual(take(), "show -1, show -1", "no faces");
     await skyLoadSkyBox("__test_b/b_");
     assertEqual(take(), "show 51", "the last box is still cached");
 

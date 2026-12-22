@@ -80,6 +80,12 @@ export interface SkelModel {
   maxinfluences: number;
   /** An IQM's animations; an MD5 has none. */
   anims?: SkelAnim[];
+  /**
+   * An .md5mesh's meshes after the first (Ironwail draws each as a surface of
+   * its own): each has its own material and streams, and shares this
+   * model's joints and poses.
+   */
+  extra?: SkelModel[];
 }
 
 /** An influence count per vertex, Ironwail's `iqmvert_t` */

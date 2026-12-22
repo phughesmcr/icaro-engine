@@ -61,8 +61,9 @@ depth buffer, and `gamma.ts` draws it to the canvas in one pass: the view's tint
 (damage, powerups, water; `gl_polyblend 1`), gamma, contrast, `r_softemu` and
 the underwater ripple. The tint is a term of that shader, not a quad drawn into
 the view, which on WebGPU would be a pass more that stores the target and loads
-it back; VR still draws the quad. It is blended in linear light, where GLQuake
-and QuakeSpasm blend display values. `draw2d_pass.ts` then draws the 2D layer
+it back; VR still draws the quad, blended in linear light, so a tint looks
+stronger there. The screen's is blended in display values, as GLQuake
+and QuakeSpasm do, and `gl_polyblend 0` turns it off. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it
 to the canvas after every pass. VR keeps that path. Three.js r188 also makes that
@@ -160,7 +161,7 @@ otherwise, where there is one.
 | Refraction in see-through water (`r_waterstyle 2`) | FTE | done | off by default (`r_waterstyle 1`); water and slime only, with alpha below 1 (FTE refracts any opacity, mixes by fresnel; lava and teleporters stay as FTE's defaults); styles 0, 3, 4 and 5 are missing; not in WebXR |
 | Normal and gloss maps on walls (`_norm`, `_gloss`) | FTE | planned | after 1.0 |
 | Shadow maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
-| Antialiasing (`vid_fsaa`) | QS, IW | not planned | Quake had none |
+| Antialiasing (`vid_fsaa`) | QS, IW | done | 0 by default (off), 2 or 4 samples on the 3D view's target, "Antialiasing" in the menu; changes show at once, with no reload. WebGPU has only 1 and 4 samples, so 2 is 4 there. Off in WebXR (no view target), and while water refracts (`r_waterstyle 2`: three can't copy a multisampled depth on WebGPU). The HUD and menu are not multisampled. Costs memory more than time: a half-float target with 4 samples is about 4 times the colour memory ([perf](perf.md)) |
 
 ## In flight and planned
 
@@ -289,9 +290,6 @@ Light and colour:
 - Shadow maps are not planned: they don't serve link-shared multiplayer web games
   (owner, 21 December 2026). The lightmap already holds the world's shadows, and
   `r_shadows` draws Quake's simple ones under models.
-- `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
-  with the gamma as WinQuake did; other engines drop them. To turn them off, use
-  `gl_cshiftpercent 0`. In VR, 0 does drop them.
 - Gamma and contrast change the HUD, menus and console as well as the 3D view,
   as in QuakeSpasm and Ironwail, but each 2D quad is corrected before it blends,
   not the finished frame: the same for opaque pixels, a little different for
@@ -299,8 +297,8 @@ Light and colour:
   alone, exact at contrast 1; above it the picture under it is already clamped to
   1, where QuakeSpasm multiplies first. Nothing runs at gamma and contrast 1. In VR neither the view
   nor the HUD layer is corrected.
-- Fog is FitzQuake's, by depth, so the middle of the view is a little denser than
-  in Ironwail.
+- Fog is Ironwail's: by distance from the eye, with its 0.85 factor. QuakeSpasm
+  fogs by depth, so its maps are a little clearer in the middle of the view here.
 
 Movement:
 
@@ -350,8 +348,12 @@ Replacement images:
   80 ms slower on a simulated 170 ms, 9 Mbit/s link (the header reads: one
   round trip).
 - `gl_picmip` and `gl_max_size` shrink those of walls, water and models when they
-  load, and not those of skyboxes, particles or 2D pictures. In the other engines
+  load; `gl_max_size` alone shrinks a skybox's faces (as Ironwail does; `gl_picmip`
+  doesn't). Particles and 2D pictures keep their size. In the other engines
   `gl_max_size` shrinks all of them.
+- A skybox whose faces aren't all square and the same size has each face stretched
+  to one square, the largest side, at most 2048 whatever `gl_max_size` is. Ironwail draws six separate quads instead; the
+  picture is the same and the box keeps one cube-map path.
 - Each loader picks between formats as the engine it came from: `.png` before
   `.tga` for walls and skyboxes (Ironwail), the reverse for particles
   (Quakespasm-Spiked).
@@ -406,9 +408,11 @@ Portals:
 
 Other:
 
-- See-through things aren't sorted by distance, and there is no `r_oit` or
-  `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
-  them (`sortObjects` is false). See-through liquids don't write depth, as in
+- See-through alias and brush entities are drawn back to front by the distance
+  from the eye to their bounding box (`r_alphasort`, default 1, as in
+  Ironwail; 0 keeps the order their meshes joined the scene in). Particles stay
+  last. World liquids, sprites and surfaces within one model aren't sorted, and
+  there is no `r_oit`. See-through liquids don't write depth, as in
   QuakeSpasm and Ironwail (GLQuake's do), so a particle under the surface, drawn
   after it, shows over it untinted.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to

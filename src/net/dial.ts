@@ -2,7 +2,7 @@
 // Connecting to a server: quiet and abandoned connects.
 
 import { conPrintf } from "../console/print.ts";
-import { hostcache, netDrivers, NetSocket } from "./socket.ts";
+import { netDrivers, NetSocket } from "./socket.ts";
 import { netState } from "./globals.ts";
 import {
   _browser,
@@ -65,18 +65,10 @@ type NetAddress =
   | { kind: "local" | "none"; host: string | null }
   | { kind: "rtc" | "ws"; host: string };
 
-/** Reads host once: the hostcache name is replaced by its address here */
+/** Reads host once */
 function netParseAddress(host: string | null): NetAddress {
   if (host === null || host.length === 0) return { kind: "none", host };
   if (host.toLowerCase() === "local") return { kind: "local", host };
-
-  const count = netState.hostCacheCount;
-  for (let n = 0; n < count; n++) {
-    if (host.toLowerCase() === hostcache[n].name.toLowerCase()) {
-      host = hostcache[n].cname;
-      break;
-    }
-  }
 
   // rtc:<ROOMCODE> joins a browser-hosted room over WebRTC
   const isRtcRoom = _browser.rtc !== null ?

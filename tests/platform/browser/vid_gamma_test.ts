@@ -121,7 +121,6 @@ function gammaRenderer() {
         contrast: u.uContrastValue.value,
         time: u.uWarpTime.value,
         blend: u.uBlendColor.value.toArray(),
-        polyBlend: u.uPolyBlend.value.toArray(),
         kind: mesh.material.userData.kind,
         camera,
       });
@@ -313,7 +312,7 @@ Deno.test("a view without the world is blended over the canvas, with no blend or
   }
 });
 
-Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
+Deno.test("gl_polyblend 1 applies the view blend in the gamma pass, 0 does not", () => {
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
   const oldBlend = Array.from(clFrame.vBlend);
@@ -327,32 +326,23 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     clFrame.vBlend.set([1, 0, 0, 0.5]);
     TR_FillView();
 
-    // gl_polyblend 1: blended in linear light, the quad's way, not as display
-    // values; Quake's red 1 and 0.5 grey are 1 and 0.214 there
+    // gl_polyblend 1: Quake's palette colour and alpha, which the shader
+    // blends in display values, as GLQuake does
     gl_polyblend.value = 1;
-    renderView(r, 64, 48);
-    rGammaCorrect(0);
-    const quad = r.renders.pop();
-    assertEqual(quad.blend[3], 0, "gl_polyblend 1: no display blend");
-    assertEqual(quad.polyBlend.join(), "1,0,0,0.5", "gl_polyblend 1: linear");
-    clFrame.vBlend.set([0.5, 0.5, 0.5, 0.25]);
-    TR_FillView();
-    renderView(r, 64, 48);
-    rGammaCorrect(0);
-    const grey = r.renders.pop().polyBlend;
-    assertEqual(Math.abs(grey[0] - 0.2140) < 1e-3, true, "sRGB to linear");
-    assertEqual(grey[3], 0.25, "its alpha");
-    clFrame.vBlend.set([1, 0, 0, 0.5]);
-    TR_FillView();
-
-    gl_polyblend.value = 0;
     renderView(r, 64, 48);
     // the next view's record is filled before this one is presented
     threeTables.view.vBlend.set([0, 1, 0, 0]);
     rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "drawn to the canvas");
     assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
-    assertEqual(r.renders[0].polyBlend[3], 0, "not blended twice");
+    r.renders.length = 0;
+    TR_FillView();
+
+    // gl_polyblend 0: no tint, as in every GL engine
+    gl_polyblend.value = 0;
+    renderView(r, 64, 48);
+    rGammaCorrect(0);
+    assertEqual(r.renders[0].blend.join(), "0,0,0,0", "gl_polyblend 0: none");
   } finally {
     vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
@@ -365,7 +355,7 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
   }
 });
 
-Deno.test("r_softemu applies the view blend in the palette pass whatever gl_polyblend is", () => {
+Deno.test("r_softemu applies the view blend in the palette pass only with gl_polyblend 1, as Ironwail's does", () => {
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
   const oldSoftemu = r_softemu.value;
@@ -381,7 +371,6 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     clFrame.vBlend.set([0, 1, 0, 0.25]);
     TR_FillView();
 
-    // Ironwail blends only with gl_polyblend 1; Icaro's pass also does for 0
     for (const polyblend of [1, 0]) {
       gl_polyblend.value = polyblend;
       renderView(r, 64, 48);
@@ -394,7 +383,7 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
       );
       assertEqual(
         r.renders[before].blend.join(),
-        "0,1,0,0.25",
+        polyblend === 1 ? "0,1,0,0.25" : "0,0,0,0",
         `gl_polyblend ${polyblend}: the blend`,
       );
     }

@@ -309,10 +309,6 @@ export function wsShutdown(): void {
 export function wsListen(_state: boolean): void {
 }
 
-/** No broadcast discovery: the menu asks the lobby (wsQueryRooms) */
-export function wsSearchForHosts(_xmit: boolean): void {
-}
-
 /** Browser clients don't accept connections */
 export function wsCheckNewConnections(): null {
   return null;
@@ -489,7 +485,12 @@ export async function wsQueryRooms(serverUrl: string): Promise<LobbyRooms> {
     conDPrintf("Got " + list.rooms.length + " rooms\n");
     return { publicRooms: list.publicRooms, rooms: list.rooms };
   } catch (e) {
-    conPrintf("WS_QueryRooms error: " + netErrorMessage(e) + "\n");
+    // the lobby's text is untrusted: a line, an escape or a colour byte in
+    // it must not reach the console
+    conPrintf(
+      "WS_QueryRooms error: %s\n",
+      netErrorMessage(e).slice(0, 120).replace(/[^\x20-\x7e]/g, "?"),
+    );
     throw e;
   }
 }
@@ -951,7 +952,6 @@ export function wsTransport() {
       initialized: false,
       init: wsInit,
       listen: wsListen,
-      searchForHosts: wsSearchForHosts,
       connect: wsConnect,
       checkNewConnections: wsCheckNewConnections,
       qGetMessage: wsQGetMessage,

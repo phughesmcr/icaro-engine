@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import { ENTALPHA_DEFAULT, ENTALPHA_ONE } from "../sim/limits.ts";
 import {
+  INSTANCE_ADDITIVE,
   INSTANCE_ALIAS,
   INSTANCE_GUN,
   INSTANCE_MIRROR_ONLY,
@@ -120,7 +121,8 @@ function batchable(t: InstanceTable, row: number): boolean {
   if (t.kind[row] !== INSTANCE_ALIAS) return false;
   if (
     (t.flags[row] &
-      (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN)) !==
+      (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY | INSTANCE_GUN |
+        INSTANCE_ADDITIVE)) !==
       0
   ) return false;
   const alpha = t.alpha[row];

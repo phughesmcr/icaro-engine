@@ -8,10 +8,11 @@
  */
 
 /**
- * The longest step a move runs as, in ms: the server's longest frame
- * (_hostFilterTime clamps hostFrametime to 0.1 s)
+ * The longest step a move runs as, in ms: QuakeWorld's limit (sv_user.c
+ * SV_RunCmd, cl_pred.c CL_PredictUsercmd). A long frame then jumps as high as a
+ * short one, nearly: 100 ms steps lose height at low frame rates.
  */
-export const MOVE_STEP_MSEC = 100;
+export const MOVE_STEP_MSEC = 50;
 
 /**
  * How many equal steps a move of msec runs as: halved, in float, until a
@@ -19,8 +20,7 @@ export const MOVE_STEP_MSEC = 100;
  * length that isn't over the limit (0, NaN) is one step. The caller bounds
  * msec; Infinity would halve forever.
  *
- * Deviation from QW: CL_PredictUsercmd (cl_pred.c) halves above 50 ms in
- * whole msec, which the server here never did.
+ * Deviation from QW: it halves in float, where QW halves whole msec.
  */
 export function moveSteps(msec: number): number {
   let step = msec;

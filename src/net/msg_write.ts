@@ -134,12 +134,13 @@ export function msgWriteString(
 }
 
 /**
- * Writes an Icaro 32-bit fixed-point coordinate in 1/8 units (`Q_rint` rounded).
+ * Writes an Icaro coordinate: a float, so that positions are exact.
+ * Deviation: Quake's are 13.3 fixed point (shorts); Icaro's own protocol has
+ * no reason to round them.
  * @see WinQuake/common.c MSG_WriteCoord
  */
 export function msgWriteCoord(sb: SizeBufLike, f: number): void {
-  const x = f * 8;
-  msgWriteLong(sb, (x > 0 ? x + 0.5 : x - 0.5) | 0);
+  msgWriteFloat(sb, f);
 }
 
 /**
@@ -152,15 +153,12 @@ export function msgWriteCoord16(sb: SizeBufLike, f: number): void {
 }
 
 /**
- * Writes an 8-bit angle (256 steps per 360 degrees, `Q_rint` rounded).
- * Deviation: WinQuake truncates (`(int)(f * 256 / 360) & 255`); this follows
- * QuakeSpasm, which rounds with `Q_rint`.
+ * Writes an Icaro angle: 16 bits (65536 steps per 360 degrees), as
+ * msgWriteAngle16. Deviation: Quake's are a byte.
  * @see WinQuake/common.c MSG_WriteAngle
- * @see QuakeSpasm Quake/common.c MSG_WriteAngle
  */
 export function msgWriteAngle(sb: SizeBufLike, f: number): void {
-  const x = f * 256 / 360;
-  msgWriteByte(sb, ((x > 0 ? x + 0.5 : x - 0.5) | 0) & 255);
+  msgWriteAngle16(sb, f);
 }
 
 /**

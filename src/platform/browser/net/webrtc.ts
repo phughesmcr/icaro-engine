@@ -704,10 +704,6 @@ export function rtcAdoptPeer(
   };
 }
 
-/** No broadcast discovery: rooms are listed by the lobby */
-export function rtcSearchForHosts(_xmit: boolean): void {
-}
-
 /** How many of each the driver holds, for tests (rtcGetStatsForTest). */
 interface RTCStatsForTest {
   peers: number;

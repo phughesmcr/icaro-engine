@@ -23,7 +23,7 @@ export const PS_BUTTONS = 10; // byte
 export const PS_IMPULSE = 11; // byte
 export const PS_VELOCITY = 12; // three signed shorts
 export const PS_WEAPONFRAME = 15; // unsigned short
-export const PS_EFFECTS = 16; // byte
+export const PS_EFFECTS = 16; // long
 export const PS_MODEL = 17; // unsigned short
 export const PS_SKIN = 18; // byte
 export const PS_ALPHA = 19; // byte
@@ -73,7 +73,7 @@ export const CD_ARMOR = 11; // unsigned short
 export const CD_WEAPON = 12; // unsigned short, the weapon model
 export const CD_AMMO = 13; // unsigned short
 export const CD_SHELLS = 14; // four unsigned shorts, shells to cells
-export const CD_ACTIVEWEAPON = 18; // byte
+export const CD_ACTIVEWEAPON = 18; // long, the weapon whole
 export const CD_WEAPONALPHA = 19; // byte
 /** The quake profile's client data fields */
 export const QUAKE_CLIENTDATA_FIELDS = 20;
