@@ -281,6 +281,8 @@ const LAUNCHER_STYLE = `
   --gold: linear-gradient(#fff31b 37.5%, #efdf17 37.5% 75%, #dbcb13 75%); }
 .intro-plaque h1.intro-tall { display: flex; flex-direction: column; gap: 8px;
   font-size: 3.5rem; line-height: 1; }
+.intro-plaque h1.intro-mid { font-size: 1.5rem; }
+.intro-plaque h1.intro-tiny { font-size: 1rem; }
 .intro-rule { width: 100%; height: 4px; background: var(--edge);
   box-shadow: 0 4px #1b1b27; }
 .intro-menu { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -322,6 +324,7 @@ const LAUNCHER_STYLE = `
   .intro-plaque .ui-mark { width: 196px; }
   .intro-plaque h1.intro-tall { flex-direction: row; gap: 12px;
     font-size: 3rem; }
+  .intro-plaque h1.intro-mid, .intro-plaque h1.intro-tiny { font-size: 1.5rem; }
   .intro-rule { display: none; }
   .ui button.intro-lead { min-height: 136px; padding: 12px 16px; }
   .intro-word { font-size: 5rem; }
@@ -365,6 +368,8 @@ interface Launcher {
   readonly padPress: Map<Element, () => void>;
   /** What its B does */
   padBack: () => void;
+  /** Says beside a download's progress that something must wait for it */
+  sayWait: (text: string) => void;
   /** Leaves the page to start a base; the click counts as having played */
   finish(base: string | null): void;
 }
@@ -422,7 +427,12 @@ function openPage(
   if (name === "Icaro") {
     title.className = "intro-tall";
     for (const letter of "ICARO") uiLetters(doc, title, letter);
-  } else uiLetters(doc, title, name);
+  } else {
+    // the plaque is 152 px wide, and a letter up to 7/8 of the text's size
+    const longest = Math.max(...name.split(/\s+/).map((word) => word.length));
+    if (longest > 6) title.className = longest > 8 ? "intro-tiny" : "intro-mid";
+    uiLetters(doc, title, name);
+  }
   uiEl(doc, "div", null, plaque, "intro-rule");
 
   const page: Launcher = {
@@ -437,6 +447,7 @@ function openPage(
     up: true,
     padPress: new Map(),
     padBack: () => {},
+    sayWait: () => {},
     finish(base) {
       page.started = true;
       env.set(INTRO_PLAYED_KEY, "1");
@@ -561,6 +572,13 @@ function mainMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
     play.button;
 }
 
+// The code of the room a link joins, or null. engine_start.ts reads the link's
+// ?room= as written, and knows a room's code in upper case only
+function linkRoom(params: URLSearchParams): string | null {
+  const room = introRoomCode(params.get("room"));
+  return params.get("room") === room ? room : null;
+}
+
 // A link's page, with its content here or free to download
 function linkMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
   const { params, want } = r;
@@ -587,14 +605,10 @@ function linkMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
     return main;
   }
 
-  const room = introRoomCode(params.get("room"));
+  const room = linkRoom(params);
   const content = introDescribe(params, site);
   const why = introJoins(params) ?
-    // engine_start.ts reads the link's ?room= as written, and knows a room's
-    // code in upper case only
-    (room !== null && params.get("room") === room ?
-      "Room " + room + "." :
-      introWhy(params, want, site)) :
+    (room !== null ? "Room " + room + "." : introWhy(params, want, site)) :
     site !== null && content === site.name ?
     site.description ?? "" :
     want.base === "icaro" && urlCfgGames(params).length === 0 ?
@@ -643,8 +657,11 @@ function linkMod(params: URLSearchParams): string | null {
 function missingMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
   const { doc } = page;
   const { params } = r;
+  const room = linkRoom(params);
   const what =
-    (params.has("room") ?
+    (room !== null ?
+      "Room " + room + " runs " :
+      params.has("room") ?
       "This link's room runs " :
       params.has("connect") ?
       "This link's game runs " :
@@ -679,6 +696,10 @@ function missingMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
       missing.length > 0 ? "Add files" : introJoins(params) ? "Join" : "Play",
       why(missing),
     );
+    // the large button has the focus by now, so its new words aren't read out
+    picker.status.textContent += missing.length > 0 ?
+      "\nStill needed: " + missing.join(", and ") + "." :
+      "\nEverything it needs is here.";
   });
   picker.help.open = mod !== null;
   const choose = page.padPress.get(lead.button);
@@ -797,6 +818,7 @@ async function download(
     page.finish("librequake");
   } catch (e) {
     pause.hidden = true;
+    page.sayWait("");
     setBusy(page, false);
     pressed.focus();
     if (udErrorField(e, "name") === "AbortError") {
@@ -895,6 +917,7 @@ function addLibreQuake(
   );
   // a line of its own, which a download's progress doesn't overwrite
   const aside = uiStatus(doc, section, "intro-aside");
+  page.sayWait = (text) => aside.textContent = text;
   page.padPress.set(more, () => {
     padNeedsPress(
       more,
@@ -931,7 +954,10 @@ function addPicker(
     button,
     refuses: /\.(?:cfg|sav|dem)$/i,
     canDrop: () => env.canDrop(),
-    isBusy: () => page.working,
+    held: (text) => {
+      if (page.working) page.sayWait(text);
+      return page.working;
+    },
     showing,
     busy: (on) => {
       if (on) env.persist();

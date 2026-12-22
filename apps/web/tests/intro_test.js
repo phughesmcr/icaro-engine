@@ -703,8 +703,16 @@ Deno.test("Intro_Gate: a mission pack link waits for the pack's pak too", async 
         "Scourge of Armagon.",
     why(env),
   );
+  const said = () =>
+    env.document.getElementById("intro-add-status").textContent;
+  assert(
+    said() ===
+      "pak0.pak: added\nStill needed: the files of Scourge of Armagon.",
+    said(),
+  );
   await add("hipnotic/pak0.pak");
   assert(focusedName(env) === "Play", "now");
+  assert(said().endsWith("\nEverything it needs is here."), said());
   env.document.focused.click();
   assert(await gate.done === null, "id's data");
 });
@@ -1375,7 +1383,7 @@ Deno.test("Intro_Gate: a room link says what the room needs, and starts once it 
     await settle();
     assert(
       why(env).startsWith(
-        "This link's room runs " + content + ". It needs " + first + ", and ",
+        "Room ABCD2345 runs " + content + ". It needs " + first + ", and ",
       ) || (adds.length === 1 && why(env).endsWith("It needs " + first + ".")),
       why(env),
     );
@@ -1987,8 +1995,17 @@ Deno.test("Intro_Gate: a row can't be closed over a download", async () => {
   env.document.button(/^Download and play/).click();
   row.children[0].click();
   assert(row.open, "its progress stays in view");
+  env.document.body.children[0].listeners.get("drop")({
+    preventDefault: () => {},
+    dataTransfer: { files: [{ name: "pak0.pak" }] },
+  });
+  const other = rowOf(env, "Your files");
+  assert(other.open === false, "a dropped file opens no other row");
+  const aside = env.document.getElementById("intro-aside");
+  assert(aside.textContent.startsWith("Wait for this"), aside.textContent);
   fail(new DOMException("paused", "AbortError"));
   await settle();
+  assert(aside.textContent === "", "and no longer once it has stopped");
   row.children[0].click();
   assert(row.open === false, "closes again");
 });

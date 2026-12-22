@@ -322,8 +322,11 @@ interface UIPickerOpts {
   readonly refuses?: RegExp;
   /** Whether files can be dragged here (a mouse or trackpad) */
   canDrop(): boolean;
-  /** Whether something else is running, which an import must wait for */
-  isBusy?(): boolean;
+  /**
+   * While something else is running, which an import must wait for: says so where
+   * that shows, and returns true
+   */
+  held?(text: string): boolean;
   /** Called before the status line says something of files that were chosen */
   showing?(): void;
   /** Called with true as an import starts and false once it is done */
@@ -397,12 +400,13 @@ export function uiPicker(opts: UIPickerOpts): UIPicker {
 
   const add = async (chosen: File[]) => {
     if (chosen.length === 0) return;
-    opts.showing?.();
-    if (controller !== null || opts.isBusy?.() === true) {
-      status.textContent =
-        "Wait for this to finish, then drop the files again.";
+    const wait = "Wait for this to finish, then drop the files again.";
+    if (controller !== null) {
+      status.textContent = wait;
       return;
     }
+    if (opts.held?.(wait) === true) return;
+    opts.showing?.();
     const files = chosen.filter((f) => opts.refuses?.test(f.name) !== true);
     if (files.length === 0) {
       status.textContent = "Choose .pak, .zip or .bsp files.";
