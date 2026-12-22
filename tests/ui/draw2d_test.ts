@@ -189,6 +189,15 @@ Deno.test("a negative size covers the rectangle it spans, mirrored", () => {
   assertEqual(d2dList.uv[16] < d2dList.uv[18], true, "two negatives cancel");
 });
 
+Deno.test("a mirrored source that runs off the picture is trimmed at the matching edge", () => {
+  const a = d2dCreateImage(8, 8);
+  d2dBeginFrame(100, 80);
+  d2dDrawImage(a, -4, 0, 8, 8, 20, 0, -8, 8, D2D_WHITE);
+  assertEqual(quadPos(0).join(), "12,0,16,0,16,8,12,8", "past the left edge");
+  d2dDrawImage(a, 4, 0, 8, 8, 20, 0, -8, 8, D2D_WHITE);
+  assertEqual(quadPos(1).join(), "16,0,20,0,20,8,16,8", "past the right edge");
+});
+
 Deno.test("a full list drops the rest and keeps what it has", () => {
   d2dBeginFrame(100, 80);
   const warn = console.warn;

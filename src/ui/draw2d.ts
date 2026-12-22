@@ -570,25 +570,28 @@ export function d2dDrawImage(
   // is drawn into the matching part of the destination
   const fx = w / sw;
   const fy = h / sh;
+  // a mirrored axis has its destination edges the other way round
   if (sx < 0) {
-    x -= sx * fx;
+    if (!flipX) x -= sx * fx;
     w += sx * fx;
     sw += sx;
     sx = 0;
   }
   if (sy < 0) {
-    y -= sy * fy;
+    if (!flipY) y -= sy * fy;
     h += sy * fy;
     sh += sy;
     sy = 0;
   }
   if (sx + sw > image.width) {
     const over = sx + sw - image.width;
+    if (flipX) x += over * fx;
     w -= over * fx;
     sw -= over;
   }
   if (sy + sh > image.height) {
     const over = sy + sh - image.height;
+    if (flipY) y += over * fy;
     h -= over * fy;
     sh -= over;
   }

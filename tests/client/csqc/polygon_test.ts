@@ -49,8 +49,15 @@ import {
   SPR_TWOSIDED,
 } from "../../../src/platform/ports/scene_port.ts";
 
+import {
+  csqcFontClear,
+  csqcFontLoad,
+  csqcFontSetBackend,
+} from "../../../src/client/csqc/font.ts";
+
 await import("../../../src/render/world_surfaces.ts");
 const pfDraw = await import("../../../src/client/csqc/draw.ts");
+const { csqcDrawLoad } = pfDraw;
 const { drawBeginFrame, drawGetUIScale } = await import(
   "../../../src/ui/canvas.ts"
 );
@@ -319,8 +326,58 @@ Deno.test("drawcolorcodedstring draws with its flag", () =>
     assertEqual(blendOf(0), D2D_BLEND_ADD, "additive");
     call(...args(0));
     assertEqual(blendOf(d2dList.batchCount - 1), D2D_BLEND_ALPHA, "plain");
+    call(...args(2));
+    assertEqual(
+      blendOf(d2dList.batchCount - 1),
+      D2D_BLEND_ALPHA,
+      "modulate is plain text, as in FTEQW",
+    );
     assertEqual(call(...args(4)), -2, "a flag out of range");
   }));
+
+Deno.test("drawcolorcodedstring in a font skips a leading prefix as stringwidth does", async () => {
+  load();
+  let finish = null;
+  csqcFontSetBackend({
+    load: () => new Promise((resolve) => (finish = () => resolve(true))),
+    glyph: (_family, px) => ({
+      width: 4,
+      height: 4,
+      left: 0,
+      top: 4,
+      advance: px / 2,
+      rgba: new Uint8Array(64),
+    }),
+    ascent: (_family, px) => px,
+  });
+  const kind = clQcvm.prHeaderKind;
+  try {
+    pak.comAddVirtualFile("fonts/poly.ttf", new Uint8Array([1, 2, 3]));
+    const slot = csqcFontLoad("poly", "fonts/poly", "16", -1);
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    const off = 3 * 40;
+    csqcDrawLoad(off);
+    clQcvm.prGlobalsFloat[off] = slot;
+    clQcvm.prHeaderKind = "fte";
+    drawBeginFrame();
+    bi(326, { v: [0, 0, 0] }, { s: "\x01ab" }, { v: [16, 16, 0] }, 1, 0);
+    assertEqual(d2dList.quads, 2, "a and b, no glyph for the prefix");
+    assertEqual(bi(327, { s: "\x01ab" }, 1, { v: [16, 16, 0] }), 16, "as wide");
+    assertEqual(
+      bi(327, { s: "^1ab" }, 1, { v: [16, 16, 0] }),
+      16,
+      "codes left out",
+    );
+  } finally {
+    clQcvm.prHeaderKind = kind;
+    csqcDrawLoad(-1);
+    csqcFontClear();
+    csqcFontSetBackend(null);
+    clShutdownCSProgs();
+  }
+});
 
 Deno.test("drawline, the turned pictures and the drawflag argument draw into the 2D list", () =>
   withProgram(() => {
