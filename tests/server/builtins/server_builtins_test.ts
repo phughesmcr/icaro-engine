@@ -10,7 +10,12 @@ import {
 } from "../../support/assert.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
-import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
+import { sv_gameplayfix_setmodelrealbox } from "../../../src/sim/phys_cvars.ts";
+import {
+  mod_alias,
+  mod_brush,
+  mod_sprite,
+} from "../../../src/sim/model/types.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -1173,15 +1178,21 @@ function setmodel(name, models) {
   }
 }
 
-// QuakeSpasm and Ironwail's PF_setmodel ("johnfitz -- correct physics
-// cullboxes for bmodels"). id copies mins and maxs for every type, and gave
-// alias models +/-16.
-Deno.test("setmodel gives an alias model its bounds and a brush model its clip box", () => {
+// Quakespasm-Spiked's PF_sv_setmodel: "johnfitz -- correct physics cullboxes
+// for bmodels" gives a brush model its clip box; an alias model keeps id's
+// +/-16 unless sv_gameplayfix_setmodelrealbox is 1. The client QuakeC's
+// setmodel calls the same modSetmodelBox.
+Deno.test("setmodel gives an alias model +/-16 (its bounds under sv_gameplayfix_setmodelrealbox), a brush model its clip box and a sprite its size", () => {
   const models = {
     "progs/thing.mdl": {
       type: mod_alias,
       mins: new Float32Array([-10, -4, -24]),
       maxs: new Float32Array([0, 13, 24]),
+    },
+    "sprites/s.spr": {
+      type: mod_sprite,
+      mins: new Float32Array([-4, -4, -3]),
+      maxs: new Float32Array([4, 4, 3]),
     },
     "*1": {
       type: mod_brush,
@@ -1191,16 +1202,37 @@ Deno.test("setmodel gives an alias model its bounds and a brush model its clip b
       clipmaxs: new Float32Array([64, 80, 8]),
     },
   };
+  assertEqual(sv_gameplayfix_setmodelrealbox.value, 0, "default 0");
   assertEqual(
     setmodel("progs/thing.mdl", models),
-    "-10,-4,-24 / 0,13,24 / 10,17,48",
-    "alias model: its bounds",
+    "-16,-16,-16 / 16,16,16 / 32,32,32",
+    "alias model: id's box",
+  );
+  assertEqual(
+    setmodel("sprites/s.spr", models),
+    "-4,-4,-3 / 4,4,3 / 8,8,6",
+    "sprite: its size",
   );
   assertEqual(
     setmodel("*1", models),
     "-72,-64,0 / 64,80,8 / 136,144,8",
     "brush model: its clip box",
   );
+  sv_gameplayfix_setmodelrealbox.value = 1;
+  try {
+    assertEqual(
+      setmodel("progs/thing.mdl", models),
+      "-10,-4,-24 / 0,13,24 / 10,17,48",
+      "alias model, setmodelrealbox 1: its bounds",
+    );
+    assertEqual(
+      setmodel("*1", models),
+      "-72,-64,0 / 64,80,8 / 136,144,8",
+      "brush model unchanged",
+    );
+  } finally {
+    sv_gameplayfix_setmodelrealbox.value = 0;
+  }
 });
 
 // infokey( EDICT_NUM( entnum ), key ), or infokeyf, with three client slots;

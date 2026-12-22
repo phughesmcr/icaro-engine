@@ -64,7 +64,11 @@ textures and meshes.
 ## Decisions
 
 - The server and the client know a model's real size from every one of its poses,
-  as Ironwail does, so `setmodel` gives an entity the right box.
+  as Ironwail does, for drawing and culling. `setmodel` gives an alias model id's
+  +/-16 box, as Quakespasm-Spiked and FTEQW do, so a mod that never calls
+  `setsize` plays as it was written; `sv_gameplayfix_setmodelrealbox 1` gives the
+  real bounds, as QuakeSpasm and Ironwail. A brush model gives its clip box, a
+  sprite its size.
 - The cache holds 2,048 models: GLQuake has 512, QuakeSpasm and Ironwail 4,096.
 - A skin taller than 480 pixels warns, as in QuakeSpasm and Ironwail; in id's it
   ends the game.
