@@ -482,7 +482,8 @@ export interface Qcvm {
   /**
    * The progs means the 2021 rerelease's lights by effect bits 16, 32 and 64,
    * so the server sends its quad and pent as `EF_BLUE` and `EF_RED`. Cleared
-   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`.
+   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`, which only keeps
+   * its bits 64 and 128 raw (entity_send.ts svWireEffects).
    * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokeneffects
    */
   brokenEffects: boolean;

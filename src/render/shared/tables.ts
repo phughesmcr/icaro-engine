@@ -31,7 +31,7 @@ export function newInstanceTable(rows: number): InstanceTable {
   return {
     count: 0,
     kind: new Uint8Array(rows),
-    flags: new Uint8Array(rows),
+    flags: new Uint16Array(rows),
     key: new Int32Array(rows),
     label: new Int32Array(rows),
     mesh: new Int32Array(rows),

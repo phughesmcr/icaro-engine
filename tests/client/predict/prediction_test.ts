@@ -1359,22 +1359,22 @@ function predictChain(lengths, spectator) {
   return Array.from(from.origin);
 }
 
-Deno.test("both modes cut a 60 ms and a 120 ms move into the server's steps", () => {
+Deno.test("both modes cut a 40 ms and a 100 ms move into the server's steps", () => {
   withClient(() => {
-    // false: NetQuake's prediction; true: QW's, which halved over 50 ms
+    // false: NetQuake's prediction; true: QW's
     for (const spectator of [false, true]) {
       const mode = spectator ? "QW" : "NQ";
-      // 60 ms is one step: not the two 30 ms steps QW's rule ran
-      const sixty = predictChain([60], spectator);
+      // 40 ms is one step
+      const sixty = predictChain([40], spectator);
       assert(
-        sixty[0] !== predictChain([30, 30], spectator)[0],
-        `${mode}: 60 ms ran as halves`,
+        sixty[0] !== predictChain([20, 20], spectator)[0],
+        `${mode}: 40 ms ran as halves`,
       );
-      // 120 ms is two of 60 ms, as svRunCmd runs it
+      // 100 ms is two of 50 ms, as svRunCmd runs it
       assertJson(
-        predictChain([120], spectator),
-        predictChain([60, 60], spectator),
-        `${mode}: 120 ms`,
+        predictChain([100], spectator),
+        predictChain([50, 50], spectator),
+        `${mode}: 100 ms`,
       );
     }
   });
@@ -1439,14 +1439,9 @@ Deno.test("each move replays for its own length", () => {
     runMove(150);
     clPredictMove();
     const t = 1000 / 72;
-    // the replay starts 1/32 off the floor, as the server's origin was before
-    // the wire rounded it (pmUnroundOrigin); moved() starts on it. Neither is
-    // stuck, so neither snaps (nudgePosition)
-    const expected = (...lengths) => {
-      const origin = Array.from(moved(...lengths).origin);
-      origin[2] = START[2] + 1 / 32;
-      return origin;
-    };
+    // the replay starts from the server's origin as it came, exact (nothing
+    // unrounds it), as moved() does
+    const expected = (...lengths) => Array.from(moved(...lengths).origin);
     assertJson(originOf(1), expected(t));
     assertJson(originOf(4), expected(t, t, t, t));
     assertJson(originOf(5), expected(t, t, t, t, 150));
@@ -2140,7 +2135,7 @@ Deno.test("CL_QuantizeAngle matches the MSG_WriteAngle16 / MSG_ReadAngle16 round
   }
 });
 
-Deno.test("a split runs a 255 ms command as the server does, 4 steps of 63.75 ms, and keeps a fractional msec", () => {
+Deno.test("a split runs a 255 ms command as the server does, 8 steps of 31.875 ms, and keeps a fractional msec", () => {
   const oldNumPhysent = clientMove.numphysent;
   try {
     clientMove.numphysent = 0; // open space: no collisions
@@ -2149,7 +2144,7 @@ Deno.test("a split runs a 255 ms command as the server does, 4 steps of 63.75 ms
     from.velocity.set([100, 0, 0]);
     const cmd = stillCmd(255);
     clPredictUsercmd(from, to, cmd, false, false);
-    // 4 x 63.75 ms of free fall (QW's whole-msec halves ran 8 x 31 ms,
+    // 8 x 31.875 ms of free fall (QW's whole-msec halves ran 8 x 31 ms,
     // 248 ms): x = 100 * 0.255; vz = -800 * 0.255
     assertNear(to.origin[0], 100 * 0.255, 0.001, "distance covered");
     assertNear(to.velocity[2], -800 * 0.255, 0.001, "gravity applied");
@@ -2172,7 +2167,7 @@ Deno.test("the teleport time and punchangle run down per step, as on the server,
     from.origin.set([0, 0, 1000]);
     from.teleporttime = 0.5;
     from.punchangle.set([-4, 0, 0]);
-    clPredictUsercmd(from, to, stillCmd(250), false, false); // 3 of 83 ms
+    clPredictUsercmd(from, to, stillCmd(250), false, false); // 8 of 31.25 ms
     assertNear(to.teleporttime, 0.25, 0.001, "teleporttime after 250 ms");
     // DropPunchAngle: 10 degrees a second
     assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");

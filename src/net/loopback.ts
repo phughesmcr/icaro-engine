@@ -4,10 +4,9 @@
 import { conPrintf } from "../console/print.ts";
 import { szClear, szWrite } from "./sizebuf.ts";
 import { sysError } from "../platform/sys.ts";
-import { hostcache, hostname, type NetSocket } from "./socket.ts";
+import { type NetSocket } from "./socket.ts";
 import { NET_MAXMESSAGE, netMessage } from "./framing.ts";
 import type { NetReceived, NetSent, SizeBufLike } from "./framing.ts";
-import { netState } from "./globals.ts";
 import { netFreeQSocket, netNewQSocket } from "./socket_pool.ts";
 
 let localconnectpending = false;
@@ -58,25 +57,6 @@ export function loopShutdown(): void {
 
 /** @see WinQuake/net_loop.c Loop_Listen */
 export function loopListen(_state: boolean): void {
-}
-
-/** @see WinQuake/net_loop.c Loop_SearchForHosts */
-export function loopSearchForHosts(_xmit: boolean): void {
-  const { sv, svs } = netState;
-  if (sv === null || !sv.active) {
-    return;
-  }
-
-  netState.hostCacheCount = 1;
-  if (hostname.string === "UNNAMED") {
-    hostcache[0].name = "local";
-  } else {
-    hostcache[0].name = hostname.string;
-  }
-  hostcache[0].map = sv.name;
-  hostcache[0].users = netState.netActiveConnections;
-  hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
-  hostcache[0].cname = "local";
 }
 
 /**

@@ -3,6 +3,7 @@
 
 import { LERP_RESETANIM, MAX_EDICTS, MAX_SOUNDS } from "../../../sim/limits.ts";
 import { Entity } from "../../../sim/entity_types.ts";
+import { EF_ADDITIVE } from "../../../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
   msgReadByte,
@@ -14,6 +15,7 @@ import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
   PEXT2_REPLACEMENTDELTAS,
+  PROTOCOL_ICARO,
   SND_ATTENUATION,
   SND_FTE_MOREFLAGS,
   SND_LARGEENTITY,
@@ -197,6 +199,8 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   ent.colormap = 0; // vid.colormap
   ent.skinnum = ent.baseline.skin;
   ent.effects = ent.baseline.effects;
+  ent.additive = cl.protocol === PROTOCOL_ICARO &&
+    (ent.baseline.effects & EF_ADDITIVE) !== 0;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
 

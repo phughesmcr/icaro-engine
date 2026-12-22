@@ -338,6 +338,65 @@ export function drawColorCodedStringEx(
   }
 }
 
+/**
+ * The runs of str that drawColorCodedStringEx draws in one colour: emit gets
+ * each run's text without its codes, and the rgb and alpha it is drawn with
+ * (valid during the call only). For a font that draws a run at a time.
+ */
+export function drawColorCodedRuns(
+  str: string,
+  rgb: ArrayLike<number>,
+  alpha: number,
+  emit: (run: string, rgb: ArrayLike<number>, alpha: number) => void,
+): void {
+  let curRgb: ArrayLike<number> = rgb;
+  let curAlpha = alpha;
+  // the text since the last code, as slices of str: a run with no `^^` in it
+  // is one slice
+  let run = "";
+  let seg = 0;
+  for (let i = 0; i < str.length; i++) {
+    const length = _colourCodeLength(str, i);
+    if (length === 2 || length === 5) {
+      run += str.slice(seg, i);
+      if (run !== "") emit(run, curRgb, curAlpha);
+      run = "";
+      seg = i + length;
+      if (length === 2) {
+        const k = str.charCodeAt(i + 1) - 48;
+        if (k === 7) {
+          curRgb = rgb;
+          curAlpha = alpha;
+        } else {
+          _runRgb[0] = COLOUR_CODES[k * 4];
+          _runRgb[1] = COLOUR_CODES[k * 4 + 1];
+          _runRgb[2] = COLOUR_CODES[k * 4 + 2];
+          curRgb = _runRgb;
+          curAlpha = alpha * COLOUR_CODES[k * 4 + 3];
+        }
+      } else {
+        for (let c = 0; c < 3; c++) {
+          _runRgb[c] = _hexDigit(str.charCodeAt(i + 2 + c)) / 15;
+        }
+        curRgb = _runRgb;
+        curAlpha = alpha;
+      }
+      i += length - 1;
+      continue;
+    }
+    if (str.charCodeAt(i) === 94 && str.charCodeAt(i + 1) === 94) {
+      run += str.slice(seg, i + 1);
+      seg = i + 2;
+      i++;
+    }
+  }
+  run += str.slice(seg);
+  if (run !== "") emit(run, curRgb, curAlpha);
+}
+
+/** The colour of a run a code set, for drawColorCodedRuns */
+const _runRgb = new Float32Array(3);
+
 /** The characters of str that drawColorCodedStringEx draws */
 export function drawColorCodedLength(str: string): number {
   let count = 0;

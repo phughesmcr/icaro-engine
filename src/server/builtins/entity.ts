@@ -126,9 +126,9 @@ export function pfSetmodel(): void {
 
   // Set mins/maxs from model if available. Deviation from id, which copies
   // mod.mins/maxs for every type: "johnfitz -- correct physics cullboxes for
-  // bmodels", a brush model's clip box, and an alias model's box is its real
-  // bounds (Mod_LoadAliasModel), not id's +/-16.
-  // @see Ironwail Quake/pr_cmds.c PF_setmodel
+  // bmodels", a brush model's clip box. An alias model's box stays id's +/-16
+  // unless sv_gameplayfix_setmodelrealbox is 1 (modSetmodelBox).
+  // @see Quakespasm-Spiked Quake/pr_cmds.c PF_sv_setmodel
   const mod = svServer().models[i] ?? null;
   svSetModelBounds(e, mod);
   // a model still being fetched gives its box when it arrives, unless a

@@ -14,6 +14,7 @@ import type {
 import type {
   drawCharacterEx,
   drawColorCodedLength,
+  drawColorCodedRuns,
   drawColorCodedStringEx,
   drawGetStringWidth,
   drawMarkupStringEx,
@@ -49,6 +50,7 @@ export interface CsqcDraw {
   drawCharacterEx: typeof drawCharacterEx;
   drawClearCachePicQC: typeof drawClearCachePicQC;
   drawColorCodedLength: typeof drawColorCodedLength;
+  drawColorCodedRuns: typeof drawColorCodedRuns;
   drawColorCodedStringEx: typeof drawColorCodedStringEx;
   drawFillEx: typeof drawFillEx;
   drawGetCanvasScale: typeof drawGetCanvasScale;
@@ -81,6 +83,7 @@ export const csqcDraw: CsqcDraw = {
   drawCachePicQC: () => unwired("drawCachePicQC"),
   drawCharacterEx: () => unwired("drawCharacterEx"),
   drawClearCachePicQC: () => unwired("drawClearCachePicQC"),
+  drawColorCodedRuns: () => unwired("drawColorCodedRuns"),
   drawColorCodedLength: () => unwired("drawColorCodedLength"),
   drawColorCodedStringEx: () => unwired("drawColorCodedStringEx"),
   drawFillEx: () => unwired("drawFillEx"),

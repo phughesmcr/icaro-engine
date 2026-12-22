@@ -27,7 +27,6 @@ Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and
     side: "client",
     init: () => true,
     listen: () => {},
-    searchForHosts: () => {},
     connect: () => null,
     checkNewConnections: () => null,
     qGetMessage: () => 0,

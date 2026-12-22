@@ -12,8 +12,9 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
-import { type RendererLike } from "../platform/vid_state.ts";
+import { type RendererLike, vid_fsaa } from "../platform/vid_state.ts";
 import { viewCopyView } from "./view_copy.ts";
+import { threeTables } from "./scene_tables.ts";
 
 /** A view's target, and whether this frame has drawn into it. */
 interface ViewTarget {
@@ -29,12 +30,26 @@ const targets: ViewTarget[] = [];
 // The target of this frame's view while it isn't on the canvas yet
 let source: RenderTarget | null = null;
 
+// The views' sample count for vid_fsaa: 0 (off), 2 or 4. WebGPU has only 1 and
+// 4, so there any antialiasing is 4. Deviation: none while water refracts
+// (r_waterstyle 2): view_copy.ts copies the view's depth, which three can't do
+// from a multisampled target on WebGPU (a validation error).
+function _fsaaSamples(r: RendererLike | null): number {
+  const v = vid_fsaa.value;
+  if (r === null || !(v >= 2) || threeTables.view.refractWater === true) {
+    return 0;
+  }
+  if (r.backend.isWebGPUBackend === true) return 4;
+  return v >= 3 ? 4 : 2;
+}
+
 // hard: sampled with Nearest, so a view drawn below the canvas's size is
 // stretched back with hard pixel edges (vid_state.ts vidViewHardPixels)
 function _createTarget(
   width: number,
   height: number,
   hard: boolean,
+  samples = 0,
 ): RenderTarget {
   const filter = hard ? THREE.NearestFilter : THREE.LinearFilter;
   return new RenderTarget(width, height, {
@@ -46,6 +61,7 @@ function _createTarget(
     generateMipmaps: false,
     minFilter: filter,
     magFilter: filter,
+    samples,
   });
 }
 
@@ -53,19 +69,20 @@ function _viewTarget(
   width: number,
   height: number,
   hard: boolean,
+  samples: number,
 ): RenderTarget {
   const filter = hard ? THREE.NearestFilter : THREE.LinearFilter;
   for (let i = 0; i < targets.length; i++) {
     const { target } = targets[i];
     if (
       target.width === width && target.height === height &&
-      target.texture.magFilter === filter
+      target.texture.magFilter === filter && target.samples === samples
     ) {
       targets[i].used = true;
       return target;
     }
   }
-  const target = _createTarget(width, height, hard);
+  const target = _createTarget(width, height, hard, samples);
   targets.push({ target, used: true });
   return target;
 }
@@ -86,8 +103,17 @@ let warmupTarget: RenderTarget | null = null;
  * pipelines for: three builds a pipeline for the formats it draws into, and a
  * material's program for the type and colour space of the texture it samples.
  */
-export function rPostprocessWarmupTarget(): RenderTarget {
-  if (warmupTarget === null) warmupTarget = _createTarget(1, 1, false);
+export function rPostprocessWarmupTarget(
+  r: RendererLike | null = null,
+): RenderTarget {
+  const samples = _fsaaSamples(r);
+  if (warmupTarget !== null && warmupTarget.samples !== samples) {
+    warmupTarget.dispose();
+    warmupTarget = null;
+  }
+  if (warmupTarget === null) {
+    warmupTarget = _createTarget(1, 1, false, samples);
+  }
   return warmupTarget;
 }
 
@@ -109,7 +135,7 @@ export function rPostprocessBeginView(
   if (r === null || wanted === false || width <= 0 || height <= 0) {
     return;
   }
-  source = _viewTarget(width, height, hard);
+  source = _viewTarget(width, height, hard, _fsaaSamples(r));
   viewCopyView(source.width, source.height);
   r.setRenderTarget(source);
 }

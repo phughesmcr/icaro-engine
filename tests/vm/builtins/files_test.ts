@@ -917,6 +917,7 @@ Deno.test("search_begin lists matching files without case, and refuses patterns 
     comAddVirtualFile("srchtest/a.txt", enc.encode("alpha"));
     comAddVirtualFile("srchtest/B.TXT", enc.encode("be"));
     comAddVirtualFile("srchtest/c.dat", enc.encode("c"));
+    comAddVirtualFile("srchtest/d./e.dat", enc.encode("e"));
 
     const handle = call(pfSearchBegin, "SrchTest/*.txt", 0, 1);
     assertEqual(handle >= 0, true);
@@ -953,6 +954,12 @@ Deno.test("search_begin lists matching files without case, and refuses patterns 
     ) {
       assertEqual(call(pfSearchBegin, pattern, 0, 1), -1, pattern);
     }
+    // a relative pattern is refused even when it names a listed file
+    assertEqual(
+      call(pfSearchBegin, "srchtest/d./e.dat", 0, 1),
+      -1,
+      "a pattern with ./",
+    );
 
     // sixteen at a time
     const open16 = [];

@@ -475,9 +475,7 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
  * carried from the last predicted step, and until one has run (nqvalid
  * false) this frame's angles stand in for it.
  *
- * nudgePosition runs first, as in QW pmove: PROTOCOL_ICARO sends origins in
- * eighths, and the rounding can leave a player that the server has clear
- * just inside a wall.
+ * nudgePosition runs first, as in QW pmove.
  *
  * Not modelled, because the client is never told the inputs:
  * 	- QC changes after the last update: to punchangle, teleport_time,
@@ -513,7 +511,7 @@ export function pmNQPlayerMove() {
     return;
   }
 
-  nudgePosition(false); // NetQuake's server doesn't snap
+  nudgePosition();
 
   // v_angle is the command's angles
   vectorCopy(pmove.cmd.angles, pmove.angles);

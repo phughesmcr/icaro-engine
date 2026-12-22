@@ -6,8 +6,6 @@ import { type NetDriver, type QSocket } from "./framing.ts";
 
 export type { NetDriver };
 
-export const HOSTCACHESIZE = 8;
-
 export const MAX_NET_DRIVERS = 8;
 
 /**
@@ -57,25 +55,6 @@ export class NetSocket implements QSocket {
   maxdatagram = 0;
 }
 
-// HostCache - server browser cache entry
-
-/** @see WinQuake/net.h hostcache_t */
-class HostCache {
-  declare name: string;
-  declare map: string;
-  declare cname: string;
-  declare users: number;
-  declare maxusers: number;
-
-  constructor() {
-    this.name = "";
-    this.map = "";
-    this.cname = "";
-    this.users = 0;
-    this.maxusers = 0;
-  }
-}
-
 // Network globals. The mutable ones (netActiveSockets, netTime and the
 // rest) are fields of netState (globals.ts).
 
@@ -101,8 +80,3 @@ export const netCounts = {
   fakeDroppedSent: 0,
   fakeDroppedReceived: 0,
 };
-
-export const hostcache: HostCache[] = new Array(HOSTCACHESIZE);
-for (let i = 0; i < HOSTCACHESIZE; i++) {
-  hostcache[i] = new HostCache();
-}

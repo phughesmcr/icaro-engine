@@ -121,6 +121,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     player.v.angles[0] = -10;
     player.v.angles[1] = 90;
     const before = server.sv.numEdicts;
+    server.sv.lightstyles[200] = "azaz"; // past the 64 fixed lines
 
     assertEqual(persistCalls, 0, "no persist request before a save");
     output(() => cmd.cmdExecuteString("save t1", cmd_state.srcCommand));
@@ -129,6 +130,13 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     const lines = store.get("quake_save_t1").split("\n");
     assertEqual(lines[1].startsWith("two_lines"), true, "comment: " + lines[1]);
     assertEqual(lines[2].length > 0, true, "spawn parms on the next line");
+    assertEqual(
+      saveDecode(store.get("quake_save_t1"))!.split("\n").includes(
+        'sv.lightstyles 200 "azaz"',
+      ),
+      true,
+      "a style past 63 in the extended block",
+    );
 
     client.cl.levelname = "";
     output(() => cmd.cmdExecuteString("save t2", cmd_state.srcCommand));
@@ -156,6 +164,8 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     output(() => cmd.cmdExecuteString("load t1", cmd_state.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, before, "every edict loaded");
+    assertEqual(server.sv.lightstyles[200], "azaz", "style 200 loaded");
+    assertEqual(server.sv.lightstyles[70], null, "an unset style stays unset");
     assertEqual(
       pr_strings.prGetString(edict_mem.prEdictNum(1).v.netname),
       "a } b",
@@ -190,7 +200,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
-    const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
+    const want = [svc_setangle, 85, 21, 0, 64, 0, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
     saveSetGameDir(null);

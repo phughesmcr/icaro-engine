@@ -3,7 +3,12 @@
 // loading (Quakespasm-Spiked's, DP_SV_PRECACHEANYTIME).
 
 import { sysError } from "../platform/sys.ts";
-import { MAX_MODELS, MAX_SOUNDS } from "../sim/limits.ts";
+import {
+  MAX_LIGHTSTYLES,
+  MAX_MODELS,
+  MAX_SOUNDS,
+  MAX_SV_LIGHTSTYLES,
+} from "../sim/limits.ts";
 import {
   msgWriteByte,
   msgWriteShort,
@@ -14,11 +19,11 @@ import { sv, svs, svServer } from "./state.ts";
 import type { Client } from "./state.ts";
 import { comEnsureFile, comFileUnfetched } from "../fs/game_files.ts";
 import { modForName } from "../sim/model/load.ts";
-import { mod_brush } from "../sim/model/types.ts";
+import { modSetmodelBox } from "../sim/model/setmodel_box.ts";
 import type { Model } from "../sim/model/types.ts";
 import type { Edict } from "../vm/edict_mem.ts";
 import { svLinkEdict } from "../sim/world.ts";
-import { vec3Origin, vectorCopy, vectorSubtract } from "../sim/mathlib.ts";
+import { vec3Origin, vectorCopy } from "../sim/mathlib.ts";
 import {
   svLoadParticlePrecache,
   svParticleSaveLines,
@@ -80,7 +85,7 @@ export function svSendLatePrecaches(client: Client): boolean {
   return true;
 }
 
-/** The name at an index, or null if there is none a savegame can hold */
+/** The name or light style at an index, or null if there is none a savegame can hold */
 function numbered(names: readonly (string | null)[], i: number): string | null {
   const name = names[i];
   return name === null || name === undefined || name.length === 0 ||
@@ -93,15 +98,19 @@ function numbered(names: readonly (string | null)[], i: number): string | null {
 export const SAVE_BLOCK = "// QuakeSpasm extended savegame";
 
 /**
- * The savegame lines that keep the numbered names: models, sounds and the
- * lines the particle effects give (entity fields and QC globals hold the
- * numbers). None when nothing is numbered. A model or sound that a spawn
- * function precaches is written too, as Quakespasm-Spiked does, so one
- * precached later keeps its number.
+ * The savegame lines that keep the light styles past the 64 fixed lines and
+ * the numbered names: models, sounds and the lines the particle effects give
+ * (entity fields and QC globals hold the numbers). None when there are none.
+ * A model or sound that a spawn function precaches is written too, as
+ * Quakespasm-Spiked does, so one precached later keeps its number.
  * @see Quakespasm-Spiked Quake/host_cmd.c Host_Savegame_f sv.model_precache
  */
 export function svSaveExtended(lines: string[]): void {
   const block: string[] = [];
+  for (let i = MAX_LIGHTSTYLES; i < MAX_SV_LIGHTSTYLES; i++) {
+    const style = numbered(sv.lightstyles, i);
+    if (style !== null) block.push(`sv.lightstyles ${i} "${style}"`);
+  }
   for (let i = 1; i < MAX_MODELS; i++) {
     const name = numbered(sv.modelPrecache, i);
     // a brush model of the world's (*1) comes with the map
@@ -118,14 +127,20 @@ export function svSaveExtended(lines: string[]): void {
 }
 
 /**
- * Restores the names a savegame's block numbers, from the last block in it.
- * Stops at the first line it doesn't know.
+ * Restores the light styles and the names a savegame's block numbers, from the
+ * last block in it. Stops at the first line it doesn't know.
  * @see Quakespasm-Spiked Quake/host_cmd.c Host_Loadgame_f
  */
 export function svLoadExtended(lines: readonly string[]): void {
   const start = lines.lastIndexOf(SAVE_BLOCK);
   if (start < 0) return;
   for (const line of lines.slice(start + 1)) {
+    const ls = /^sv\.lightstyles (\d+) "([^"]*)"/.exec(line);
+    if (ls !== null) {
+      const style = Number(ls[1]);
+      if (style < MAX_SV_LIGHTSTYLES) sv.lightstyles[style] = ls[2];
+      continue;
+    }
     const m = /^sv\.(model|sound|particle)_precache (\d+) "([^"]*)"/.exec(line);
     if (m === null) break;
     const index = Number(m[2]);
@@ -136,16 +151,13 @@ export function svLoadExtended(lines: readonly string[]): void {
 
 /**
  * An edict's box from its model, as setmodel sets it: a brush model's clip
- * box, an alias model's own bounds (Ironwail), nothing without a model.
- * @see Ironwail Quake/pr_cmds.c PF_setmodel
+ * box, an alias model's +/-16 or its real bounds (modSetmodelBox), nothing
+ * without a model.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c PF_sv_setmodel
  */
 export function svSetModelBounds(e: Edict, mod: Model | null): void {
   if (mod !== null) {
-    const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
-    const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
-    vectorCopy(mins, e.v.mins);
-    vectorCopy(maxs, e.v.maxs);
-    vectorSubtract(maxs, mins, e.v.size);
+    modSetmodelBox(mod, e.v.mins, e.v.maxs, e.v.size);
   } else {
     vectorCopy(vec3Origin, e.v.mins);
     vectorCopy(vec3Origin, e.v.maxs);

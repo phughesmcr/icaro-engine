@@ -23,6 +23,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../src/vm/progs_strings.ts";
+import { ComParser } from "../../src/util/tokenize.ts";
 import {
   pfArgescape,
   pfArgvEndIndex,
@@ -196,6 +197,12 @@ Deno.test("common builtins: strtrim, instr and argescape", () =>
     assertEqual(str(), '"plain"', "a plain string");
     call(pfArgescape, 'say "hi"\n');
     assertEqual(str(), '\\"say \\"hi\\"\\n"', "quotes and line ends");
+    for (const t of ['say "hi" now', "a\\\"b $x\n\t'q'", "\\", '"']) {
+      call(pfArgescape, t);
+      const p = new ComParser(str() + " tail", true);
+      assert(p.next() && p.token === t, "round trip of " + JSON.stringify(t));
+      assert(p.next() && p.token === "tail" && !p.next(), "one token only");
+    }
   }));
 
 Deno.test("common builtins: crc16 is Quake's CRC, and digest_hex FTEQW's", () =>

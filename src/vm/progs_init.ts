@@ -557,7 +557,15 @@ export function prFindSupportedEffects(): number {
     prHasGlobal("EF_QUADLIGHT", EF_QEX_QUADLIGHT) &&
       (prHasGlobal("EF_PENTLIGHT", EF_QEX_PENTALIGHT) ||
         prHasGlobal("EF_PENTALIGHT", EF_QEX_PENTALIGHT));
-  return isqex ? -1 : -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT);
+  if (isqex) return -1;
+  // Not in Ironwail: bit 32 is Quakespasm-Spiked's EF_ADDITIVE for a progs
+  // that defines it so, which the rerelease's progs don't (they have
+  // EF_PENTLIGHT there, isqex above). Arcane Dimensions defines EF_ADDITIVE as 32
+  // (its explosion sprites use it), so the bit is kept for it.
+  const additive = prHasGlobal("EF_ADDITIVE", EF_QEX_PENTALIGHT) ?
+    EF_QEX_PENTALIGHT :
+    0;
+  return -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT) | additive;
 }
 
 /** @see WinQuake/pr_exec.c PR_Profile_f */

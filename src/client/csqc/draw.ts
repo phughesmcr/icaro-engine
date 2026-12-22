@@ -26,13 +26,15 @@ import {
 } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import {
+  D2D_BLEND_ADD,
+  D2D_BLEND_ALPHA,
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
 } from "../../platform/ports/draw_flags.ts";
 import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { csqcFontDraw, csqcFontWidth } from "./font.ts";
-import { csqcDrawFlagged } from "./polygon.ts";
+import { csqcDrawFlagged, DRAWFLAG_ADDITIVE } from "./polygon.ts";
 import { csqcDraw } from "./draw_calls.ts";
 
 /** the float global `drawfont` (DarkPlaces): the font slot drawstring uses */
@@ -132,8 +134,10 @@ function pfClDrawstring(): void {
  * drawcolorcodedstring #326 of a program built for FTE's or DarkPlaces'
  * header, which both give the number to it, where QSS gives it to
  * `drawstring`: (pos, text, size, [rgb,] alpha, flag), the colour being white
- * with five arguments. `^` codes change the colour. Deviation: the flag
- * (additive, modulate) is checked and not drawn with.
+ * with five arguments. `^` codes change the colour; the flag picks additive
+ * blending or not (FTEQW's PF_SelectDPDrawFlag draws the other flags as
+ * plain text, as drawstring does here), and the text is drawn in the program's `drawfont` when it has one, a run
+ * of one colour at a time.
  * @see DarkPlaces clvm_cmds.c VM_drawcolorcodedstring
  * @see FTEQW engine/client/pr_csqc.c PF_CL_drawcolouredstring
  */
@@ -153,18 +157,67 @@ export function pfClDrawcolorcodedstring(): void {
   prSetGlobalFloat(OFS_RETURN, 1);
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
-  csqcDraw.drawColorCodedStringEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    text,
-    six ? prGlobalVector(OFS_PARM3) : WHITE,
-    prGlobalFloat(six ? OFS_PARM4 : OFS_PARM3),
+  const rgb = six ? prGlobalVector(OFS_PARM3) : WHITE;
+  const alpha = prGlobalFloat(six ? OFS_PARM4 : OFS_PARM3);
+  csqcDraw.drawSetBlend(
+    (flag & 3) === DRAWFLAG_ADDITIVE ? D2D_BLEND_ADD : D2D_BLEND_ALPHA,
   );
+  try {
+    const slot = csqcDrawfont();
+    if (csqcFontWidth(slot, size[0], size[1], "", 0) < 0) {
+      csqcDraw.drawColorCodedStringEx(
+        pos[0],
+        pos[1],
+        size[0],
+        size[1],
+        text,
+        rgb,
+        alpha,
+      );
+      return;
+    }
+    const first = text.charCodeAt(0);
+    run.slot = slot;
+    run.pen = pos[0];
+    run.y = pos[1];
+    run.w = size[0];
+    run.h = size[1];
+    // a leading \1 or \2 is a prefix and not drawn, as in stringwidth
+    run.skip = first === 1 || first === 2 ? 1 : 0;
+    csqcDraw.drawColorCodedRuns(text, rgb, alpha, drawRun);
+  } finally {
+    csqcDraw.drawSetBlend(D2D_BLEND_ALPHA);
+  }
 }
 
 const WHITE = new Float32Array([1, 1, 1]);
+
+/** What drawRun needs of the call it draws for, so the call makes no closure */
+const run = { slot: 0, pen: 0, y: 0, w: 0, h: 0, skip: 0 };
+
+/** Draws one run of drawcolorcodedstring and moves the pen past it */
+function drawRun(text: string, rgb: ArrayLike<number>, alpha: number): void {
+  csqcFontDraw(
+    run.slot,
+    run.pen,
+    run.y,
+    run.w,
+    run.h,
+    text,
+    rgb,
+    alpha,
+    run.skip,
+  );
+  run.pen += csqcFontWidth(run.slot, run.w, run.h, text, run.skip);
+  run.skip = 0;
+}
+
+/** The text of a stringwidth with its `^` codes left out */
+let stripped = "";
+
+function stripRun(text: string): void {
+  stripped += text;
+}
 
 /**
  * stringwidth #327 (text, usecolours, fontsize='8 8'). With FTE's or
@@ -177,11 +230,23 @@ function pfClStringwidth(): void {
   const text = prGlobalString(OFS_PARM0);
   const colours = prGlobalFloat(OFS_PARM1) !== 0;
   const first = text.charCodeAt(0);
+  // only a font measures the stripped text, so only then is it made
+  const slot = csqcDrawfont();
+  let measured = text;
+  if (
+    colours && qcvm.prHeaderKind !== "profile" &&
+    csqcFontWidth(slot, charWidth, charHeight, "", 0) >= 0
+  ) {
+    stripped = "";
+    csqcDraw.drawColorCodedRuns(text, WHITE, 1, stripRun);
+    measured = stripped;
+    stripped = "";
+  }
   const inFont = csqcFontWidth(
-    csqcDrawfont(),
+    slot,
     charWidth,
     charHeight,
-    text,
+    measured,
     colours && (first === 1 || first === 2) ? 1 : 0,
   );
   if (inFont >= 0) {

@@ -198,7 +198,14 @@ export function clParseClientdata(bits: number): void {
   for (let i = 0; i < 4; i++) {
     w[CD_SHELLS + i] = msgReadByte();
   }
-  w[CD_ACTIVEWEAPON] = msgReadByte();
+  // NetQuake's byte: a bit number in a mission pack (no weapon is 255, which
+  // no bit has), else the weapon cut to 8 bits
+  const active = msgReadByte();
+  w[CD_ACTIVEWEAPON] = comArgsState.missionPack === false ?
+    active :
+    active < 32 ?
+    1 << active :
+    0;
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & SU_WEAPON2) {
@@ -293,7 +300,7 @@ export function clParseClientdataIcaro(): void {
       from[CD_SHELLS + i];
   }
   to[CD_ACTIVEWEAPON] = (bits & SU_ACTIVEWEAPON) !== 0 ?
-    msgReadByte() :
+    msgReadLong() :
     from[CD_ACTIVEWEAPON];
   to[CD_WEAPONALPHA] = (bits & SU_ICARO_WEAPONALPHA) !== 0 ?
     msgReadByte() :
@@ -365,13 +372,7 @@ function clApplyClientdata(
     cl.stats[STAT_SHELLS + i] = w[CD_SHELLS + i];
   }
 
-  const active = w[CD_ACTIVEWEAPON];
-  if (comArgsState.missionPack === false) {
-    cl.stats[STAT_ACTIVEWEAPON] = active;
-  } else {
-    // Not in C: 255 is no weapon (the server sends it for weapon 0)
-    cl.stats[STAT_ACTIVEWEAPON] = active < 32 ? 1 << active : 0;
-  }
+  cl.stats[STAT_ACTIVEWEAPON] = w[CD_ACTIVEWEAPON];
   cl.viewent.alpha = w[CD_WEAPONALPHA];
 
   // Ironwail CL_SetHudStat
@@ -502,7 +503,7 @@ export function clParsePlayerInfo() {
     msgReadShort() & 0xFFFF : // QW: a byte
     fi[fat + PS_WEAPONFRAME];
   ti[tat + PS_EFFECTS] = (flags & PF_EFFECTS) !== 0 ?
-    msgReadByte() :
+    msgReadLong() :
     fi[fat + PS_EFFECTS];
   if (flags & PF_MODEL) { // a short (MAX_MODELS 4096); only Icaro servers send playerinfo
     const modelindex = msgReadShort() & 0xFFFF;

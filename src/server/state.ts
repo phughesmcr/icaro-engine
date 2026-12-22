@@ -6,11 +6,11 @@ import {
   MAX_CL_STATS,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_MSGLEN,
   MAX_PARTICLETYPES,
   MAX_SOUNDS,
+  MAX_SV_LIGHTSTYLES,
 } from "../sim/limits.ts";
 import {
   ICARO_PACKET_BURST,
@@ -276,7 +276,7 @@ export class Server implements EdictTable {
     this.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);
     this.latePrecache = [];
     this.soundPrecache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
-    this.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
+    this.lightstyles = new Array(MAX_SV_LIGHTSTYLES).fill(null);
     this.numEdicts = 0;
     this.maxEdicts = 0;
     this.edicts = null; // edict_t * -- can NOT be array indexed (variable sized)

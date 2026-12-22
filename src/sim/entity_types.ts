@@ -3,7 +3,7 @@
 // Imports no renderer or game module, so core and dedicated servers can
 // import it.
 
-import type { AliasHdr } from "./model/types_alias.ts";
+import { type AliasHdr, ST_FRAMETIME, ST_RAND } from "./model/types_alias.ts";
 import type { Model } from "./model/types.ts";
 import { ENTSCALE_DEFAULT, LERP_RESETANIM, LERP_RESETMOVE } from "./limits.ts";
 
@@ -171,7 +171,7 @@ export class Entity {
   efrag: Efrag | null = null;
   /** Current animation frame index. */
   frame = 0;
-  /** Random animation phase offset for `ST_RAND` models. */
+  /** Random animation phase offset for `ST_RAND` models, minus the start time of an `ST_FRAMETIME` animation. */
   syncbase = 0;
   /**
    * Whose shirt and pants colours the alias skin wears: a scoreboard slot
@@ -185,6 +185,11 @@ export class Entity {
   colormap = 0;
   /** Active entity effect flags (`EF_*`). */
   effects = 0;
+  /**
+   * Drawn additively: `EF_ADDITIVE` from a server whose bit 32 means that
+   * (Icaro's, not the rerelease's pent light), set when the client links it.
+   */
+  additive = false;
   /** Active alias skin index. */
   skinnum = 0;
   /** `ENTALPHA_*` alpha byte (`0` = opaque). */
@@ -299,5 +304,24 @@ export class Entity {
     this.currentorigin = new Float32Array(slab, 7 * VEC3_BYTES, 3);
     this.previousangles = new Float32Array(slab, 8 * VEC3_BYTES, 3);
     this.currentangles = new Float32Array(slab, 9 * VEC3_BYTES, 3);
+  }
+}
+
+/**
+ * The `syncbase` of an entity that has a new model: a random phase for
+ * `ST_RAND`, `-time` for `ST_FRAMETIME` (the animation starts now; the sign
+ * matches Ironwail and Quakespasm-Spiked, so every model adds `syncbase`), else 0.
+ * @see QuakeSpasm Quake/cl_parse.c CL_ParseUpdate
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseEntityUpdate
+ */
+export function entSyncBaseForModel(model: Model, time: number): number {
+  if (model.synctype === ST_RAND) return (Math.random() * 0x7fff | 0) / 0x7fff;
+  return model.synctype === ST_FRAMETIME ? -time : 0.0;
+}
+
+/** An `ST_FRAMETIME` model's animation starts again when its frame changes. */
+export function entRestartSyncOnFrame(ent: Entity, time: number): void {
+  if (ent.model !== null && ent.model.synctype === ST_FRAMETIME) {
+    ent.syncbase = -time;
   }
 }

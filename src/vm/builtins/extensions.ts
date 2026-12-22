@@ -261,7 +261,9 @@ function prExtensionGateOpen(gate: QcExtensionGate): boolean {
  * trusts it would get rotating doors that collide unrotated.
  *
  * Asking for DP_EF_RED or DP_EF_BLUE says the progs means those lights by
- * bits 128 and 64, so the server stops translating the rerelease's bits.
+ * bits 128 and 64, so the server stops translating those. A rerelease progs
+ * still has its 16 and 32 sent as blue and red (svWireEffects; Quakespasm-Spiked
+ * sends them raw).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_Can_EF_Red_Blue

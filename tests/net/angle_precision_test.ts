@@ -58,22 +58,12 @@ function roundTrip(write, read, f) {
 const angle8 = (f) => roundTrip(msgWriteAngle, msgReadAngle, f);
 const angle16 = (f) => roundTrip(msgWriteAngle16, msgReadAngle16, f);
 
-Deno.test("MSG_WriteAngle rounds to the nearest 1/256 of a turn", () => {
-  const step = 360 / 256;
+Deno.test("MSG_WriteAngle is Icaro's 16 bits, read by the protocol's own mode", () => {
+  const step = 360 / 65536;
   for (let f = -720; f <= 720; f += 0.173) {
-    const err = angleDiff(angle8(f), f);
-    assertNear(err, 0, step / 2 + 1e-9, `angle ${f}`);
+    assertNear(angleDiff(angle8(f), f), 0, step, `angle ${f}`);
   }
-
-  // the old code dropped the fraction first: 45.9 went out as step 32
-  // (45 deg, 0.9 short); 45.9 * 256 / 360 = 32.64 rounds to step 33
-  assertNear(angle8(45.9), 33 * step, 0, "45.9");
-  assertNear(angle8(1.3), step, 0, "1.3 (was 0)");
-  // Q_rint rounds halves away from zero, on both sides
-  assertNear(angle8(step / 2), step, 0, "positive half step");
-  assertNear(angle8(-step / 2), -step, 0, "negative half step");
-  assertNear(angle8(-1.3), -step, 0, "-1.3");
-  assertNear(angle8(179.9), -180, 0, "179.9 wraps to -180");
+  assertNear(angle8(1.3), 1.3, step, "1.3 (a byte made it 0 or 1.4)");
 });
 
 Deno.test("MSG_WriteAngle16 keeps the fraction of a degree", () => {
