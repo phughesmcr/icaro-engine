@@ -324,26 +324,35 @@ function onMenuPointerUp(touch: PointerEvent): void {
   if (menuDragging || menuTouchCallback == null) return;
 
   // Tap: pass coordinates relative to the surface the menu is drawn into
+  const rect = touchSurfaceRect();
+  menuTouchCallback(
+    touch.clientX - rect.left,
+    touch.clientY - rect.top,
+    rect.width,
+    rect.height,
+  );
+}
+
+/** The box of the canvas the menus and the HUD are drawn into, else the page's */
+export function touchSurfaceRect(): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
   const surface = menuSurfaceGetter !== null ? menuSurfaceGetter() : null;
   if (
     surface != null &&
     typeof surface.getBoundingClientRect === "function"
   ) {
-    const rect = surface.getBoundingClientRect();
-    menuTouchCallback(
-      touch.clientX - rect.left,
-      touch.clientY - rect.top,
-      rect.width,
-      rect.height,
-    );
-  } else {
-    menuTouchCallback(
-      touch.clientX,
-      touch.clientY,
-      window.innerWidth,
-      window.innerHeight,
-    );
+    return surface.getBoundingClientRect();
   }
+  return {
+    left: 0,
+    top: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  };
 }
 
 /** Show menu touch overlay (and the Back / keyboard bar) */

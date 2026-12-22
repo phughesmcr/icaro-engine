@@ -25,6 +25,11 @@ import {
 import { stickControl } from "./touch_stick.ts";
 import { lookControl } from "./touch_look.ts";
 import { onGameTouchEnd } from "./touch_gesture.ts";
+import {
+  programControl,
+  touchProgramLift,
+  touchProgramOffer,
+} from "./touch_program.ts";
 
 /** How far past its drawn edge a button can be touched, at touch_size 1 */
 const TOUCH_HIT_SLOP = 8;
@@ -79,6 +84,7 @@ const pauseControl: TouchControl = {
   down: () => pressKey(K_ESCAPE),
   move: () => {},
   up: () => {},
+  system: true,
 };
 
 /** The FIRE or JUMP drawn under (x, y), or null */
@@ -117,8 +123,12 @@ function controlAt(x: number, y: number): TouchControl {
 
   for (const b of holdButtons) add(b.el, true, holdControl(b));
   for (const b of tapButtons) {
-    if (barButtons.some((bar) => bar === b)) add(b.el, false, tapControl(b));
-    else add(b.el, true, b === weaponNextButton ? wheelControl : tapControl(b));
+    if (barButtons.some((bar) => bar === b)) {
+      add(b.el, false, { ...tapControl(b), system: true });
+    } else {
+      const control = b === weaponNextButton ? wheelControl : tapControl(b);
+      add(b.el, true, control);
+    }
   }
   for (const b of customButtons) add(b.el, true, customControl(b));
   add(touchEls.pauseButton, false, pauseControl);
@@ -138,6 +148,7 @@ function touchReleasePointer(id: number, e: PointerEvent | null): void {
   if (control === undefined) return;
   pointers.delete(id);
   control.up(id, e);
+  touchProgramLift(id, e, control === programControl);
 }
 
 /** Lets go of everything (focus loss, a menu, the layout editor) */
@@ -152,7 +163,15 @@ function onPointerDown(e: PointerEvent): void {
   touchPort.sUnlockAudio();
   touchReleasePointer(e.pointerId, null); // an id whose end never arrived
 
-  const control = controlAt(e.clientX, e.clientY);
+  // Client QuakeC comes before all but the bar, the menu button and an open
+  // weapon row
+  let control = controlAt(e.clientX, e.clientY);
+  if (
+    control.system !== true && !touchWheelTakes(e.clientX, e.clientY) &&
+    touchProgramOffer(e)
+  ) {
+    control = programControl;
+  }
   if (control !== wheelControl) touchWheelLeave(); // and the tap does its job
   pointers.set(e.pointerId, control);
   // To the overlay, so hiding the element under the finger loses nothing

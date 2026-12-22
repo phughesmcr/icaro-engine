@@ -58,6 +58,9 @@ import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/canvas.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
+import { touchPort } from "../../../src/platform/ports/touch_port.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
+import { key_game, key_menu } from "../../../src/platform/key_codes.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
@@ -129,6 +132,7 @@ function load({ full = true } = {}) {
   const clientframe = w.global("clientcommandframe", ev_float, 1);
   const eventType = w.global("event_type", ev_float, 1);
   const eventPos = w.global("event_pos", ev_vector, 3);
+  const eventDevice = w.global("event_device", ev_float, 1);
   const move = vec(100, 0, 0);
   const five = w.float(5);
   const seven = w.float(7);
@@ -147,6 +151,7 @@ function load({ full = true } = {}) {
     [OP_STORE_F, OFS_PARM0, eventType],
     [OP_STORE_F, OFS_PARM0 + 3, eventPos],
     [OP_STORE_F, OFS_PARM0 + 6, eventPos + 1],
+    [OP_STORE_F, OFS_PARM0 + 9, eventDevice],
     [OP_RETURN, one],
   ]);
   const data = w.build({ crc: PROGHEADER_CRC });
@@ -175,6 +180,7 @@ function load({ full = true } = {}) {
     viewAngles: () => inVM(() => Array.from(prGlobalVector(viewAngles))),
     eventType: () => g(eventType),
     eventPos: () => [g(eventPos), g(eventPos + 1)],
+    eventDevice: () => g(eventDevice),
     buttons: () => g(buttons),
     movevalues: () => g(movevalues),
     angles: () => inVM(() => Array.from(prGlobalVector(angles))),
@@ -364,7 +370,42 @@ Deno.test("the mouse's events reach CSQC_InputEvent: its move, its cursor in 2D 
     assertEqual(inWebPort.csqcMouse(3, 640, 360, 1280, 720), true);
     assertEqual(program.eventType(), 3);
     assertEqual(program.eventPos()[0], width / 2, "in the surface's units");
+    assertEqual(program.eventDevice(), 0, "the mouse");
   }));
+
+Deno.test("a finger reaches CSQC_InputEvent as a mouse of its own, for a full program that holds the cursor", () => {
+  withProgram((program) => {
+    const savedDest = keyState.keyDest;
+    try {
+      keyState.keyDest = key_game;
+      assertEqual(touchPort.csqcCursor(), false, "not asked for");
+      bi(N.setcursormode, 1);
+      assertEqual(touchPort.csqcCursor(), true);
+
+      touchPort.csqcPointer(2, 640, 360, 1280, 720);
+      assertEqual(program.eventType(), 3);
+      assertEqual(program.eventPos()[0], drawGetVirtualWidth() / 2);
+      assertEqual(program.eventDevice(), 2);
+      assertEqual(touchPort.csqcPress(true, 2), true, "swallowed");
+      assertEqual(program.eventType(), 0, "a key down");
+      assertEqual(program.eventPos()[0], 512, "K_MOUSE1");
+      assertEqual(program.eventDevice(), 2);
+
+      // outside the game only a release is offered, as for a key
+      keyState.keyDest = key_menu;
+      assertEqual(touchPort.csqcPress(true, 1), false);
+      assertEqual(program.eventDevice(), 2, "not told of the press");
+      touchPort.csqcPress(false, 2);
+      assertEqual(program.eventType(), 1, "a key up");
+    } finally {
+      keyState.keyDest = savedDest;
+    }
+  });
+  withProgram(() => {
+    bi(N.setcursormode, 1);
+    assertEqual(touchPort.csqcCursor(), false, "a HUD-only program");
+  }, { full: false });
+});
 
 Deno.test("runstandardplayerphysics runs the client's physics on the entity and puts the state back", () =>
   withProgram((program) => {
