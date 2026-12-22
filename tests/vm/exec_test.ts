@@ -18,6 +18,7 @@ import {
 } from "../../src/vm/progs_strings.ts";
 import {
   ev_entity,
+  ev_float,
   ev_function,
   ev_string,
   OP_ADD_F,
@@ -1423,7 +1424,10 @@ Deno.test("a trace of a version 7 progs names each statement's opcode", () => {
 
 // A sleeping thread in a savegame: a program with a string and an entity in
 // its locals, which wakes after the save is made and loaded again
-function sleeperProgs(extra = false) {
+function sleeperProgs(
+  extra = false,
+  mode: "typed" | "none" | "mixed" = "typed",
+) {
   const p = new ProgsWriter();
   const half = p.float(0.5);
   const out = p.global("out", ev_string);
@@ -1433,7 +1437,12 @@ function sleeperProgs(extra = false) {
   const slots = [];
   const f = p.function("sleeper", { locals: 3 }, (s) => {
     slots.push(...s);
-    p.globaldefs.push({ type: ev_string, ofs: s[0], name: p.string("str") });
+    if (mode !== "none") {
+      p.globaldefs.push({ type: ev_string, ofs: s[0], name: p.string("str") });
+    }
+    if (mode === "mixed") {
+      p.globaldefs.push({ type: ev_float, ofs: s[0], name: p.string("flt") });
+    }
     p.globaldefs.push({ type: ev_entity, ofs: s[1], name: p.string("ent") });
     return [
       [OP_STORE_F, half, 4], // OFS_PARM0
@@ -1447,6 +1456,43 @@ function sleeperProgs(extra = false) {
   });
   return { p, out, outEnt, done, slots, f };
 }
+
+Deno.test("a savegame keeps a string local that no def types, and a float that shares a string's slot", () => {
+  for (const mode of ["none", "mixed"] as const) {
+    const a = sleeperProgs(false, mode);
+    const lines: string[] = [];
+    withProgs(a.p, () => {
+      prInitBuiltins();
+      prGlobalStruct().time = 10;
+      const word = mode === "none" ?
+        prSetTempString("untyped text") :
+        new Int32Array(new Float32Array([7.5]).buffer)[0];
+      qcvm.prGlobalsInt[a.slots[0]] = word;
+      prExecuteProgram(a.f.number);
+      prThreadsSave(lines);
+      const text = lines.some((l) => l.includes('"untyped text"'));
+      assert(
+        text === (mode === "none"),
+        mode + ": text saved only for a string",
+      );
+    }, { bits: 16 });
+    withProgs(sleeperProgs(false, mode).p, () => {
+      prInitBuiltins();
+      prThreadsClear();
+      prThreadsLoad(lines, 10);
+      assert(qcvm.prThreads.length === 1, mode + ": it is back");
+      const w = qcvm.prThreads[0].frames[0].locals[0];
+      if (mode === "none") {
+        assert(prGetString(w) === "untyped text", "the string came back");
+      } else {
+        assert(
+          new Float32Array(new Int32Array([w]).buffer)[0] === 7.5,
+          "the float kept",
+        );
+      }
+    }, { bits: 16 });
+  }
+});
 
 Deno.test("a savegame keeps a sleeping thread, with its strings and entities", () => {
   const a = sleeperProgs();

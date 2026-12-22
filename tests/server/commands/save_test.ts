@@ -255,6 +255,17 @@ Deno.test("a damaged save loads the game and leaves out what it can't read", () 
   assert(printed.some((l) => l.includes("damaged")), "and the player is told");
 });
 
+Deno.test("a save with a few hundred thousand buffer strings is written", () => {
+  newGame();
+  for (let b = 0; b < 4; b++) {
+    const buf = num(pfBufCreate);
+    for (let i = 0; i < 50000; i++) call(pfBufstrAdd, buf, "s" + i, 1);
+  }
+  cbufRun("save many");
+  assert(localStorage.getItem("quake_save_many") !== null, "stored");
+  localStorage.removeItem("quake_save_many");
+});
+
 Deno.test("a save that does not fit fails with the usual message", () => {
   newGame();
   const buf = num(pfBufCreate);

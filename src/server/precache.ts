@@ -132,7 +132,12 @@ export function svSaveExtended(lines: string[]): void {
   block.push(...svParticleSaveLines());
   prStrbufSave(block);
   prThreadsSave(block);
-  if (block.length > 0) lines.push("/*", SAVE_BLOCK, ...block, "*/");
+  if (block.length > 0) {
+    // one at a time: a spread of this many lines overflows the call stack
+    lines.push("/*", SAVE_BLOCK);
+    for (let i = 0; i < block.length; i++) lines.push(block[i]);
+    lines.push("*/");
+  }
 }
 
 /**
