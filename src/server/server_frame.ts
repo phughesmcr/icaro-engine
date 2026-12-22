@@ -4,6 +4,7 @@
 import { conPrintf } from "../console/print.ts";
 import { cbufExecute } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
+import { comRunFetched } from "../fs/late_files.ts";
 import { netPoll } from "../net/driver.ts";
 import { svCheckForNewClients } from "./signon.ts";
 import { svClearDatagram, svSendClientMessages } from "./datagram.ts";
@@ -63,6 +64,7 @@ export function hostWorkerFrame(frametime: number): boolean {
     hostTiming.realtime += frametime;
     hostTiming.hostFrametime = frametime;
     hostTiming.hostNetframetime = frametime;
+    comRunFetched();
     cbufExecute();
     netPoll();
     if (sv.active) hostServerFrame();

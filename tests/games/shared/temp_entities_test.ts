@@ -1,6 +1,7 @@
 // temp_entities.ts: beams and temporary entities.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertThrows } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { clState } from "../../../src/client/client_state.ts";
@@ -420,13 +421,18 @@ Deno.test("a lightning beam's model from a stored pak is drawn from the next bea
     "../../../src/games/shared/temp_entities.ts"
   );
   const { addStoredPak } = await import("../../support/stored_pak.ts");
+  const { comRunFetched } = await import("../../../src/fs/late_files.ts");
   const { comFindFile, comFileUnfetched } = await import(
     "../../../src/fs/game_files.ts"
   );
   await TD_MountBase();
   // player.mdl's bytes under a name nothing else has, in a pak that holds no model
   const name = "progs/stored_beam.mdl";
-  await addStoredPak([[name, comFindFile("progs/player.mdl").data.slice()]]);
+  const damaged = "maps/__damaged_beam.bsp";
+  await addStoredPak([
+    [name, comFindFile("progs/player.mdl").data.slice()],
+    [damaged, new Uint8Array(40000).fill(9)],
+  ]);
   assertEqual(comFileUnfetched(name), true, "not read at mount");
   const args = {
     pos: new Float32Array([0, 0, 64]),
@@ -453,9 +459,16 @@ Deno.test("a lightning beam's model from a stored pak is drawn from the next bea
     cl.time = 40;
     assertEqual(drawn(), false, "the first beam waits for the read");
     await new Promise((resolve) => setTimeout(resolve, 0));
+    comRunFetched(); // the next frame
     assertEqual(comFileUnfetched(name), true, "the file is let go again");
     assertEqual(drawn(), true, "the next beam has it");
     assertEqual(drawn(), true, "and so does every one after");
+
+    args.model = damaged;
+    assertEqual(drawn(), false, "the first beam of a damaged model");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertThrows(comRunFetched, Error, "unsupported version number");
+    assertEqual(comFileUnfetched(damaged), true, "let go all the same");
   } finally {
     for (const b of client.clBeams) b.model = null;
     cl.time = saved.time;

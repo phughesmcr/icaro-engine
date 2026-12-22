@@ -17,7 +17,8 @@ import {
 import { svcdp_precache } from "../net/protocol/protocol_defs.ts";
 import { sv, svs, svServer } from "./state.ts";
 import type { Client } from "./state.ts";
-import { comEnsureFile, comFileUnfetched } from "../fs/game_files.ts";
+import { comFileUnfetched } from "../fs/game_files.ts";
+import { comFetchThen } from "../fs/late_files.ts";
 import { modForName } from "../sim/model/load.ts";
 import { modSetmodelBox } from "../sim/model/setmodel_box.ts";
 import type { Model } from "../sim/model/types.ts";
@@ -195,7 +196,7 @@ export function svLoadModel(index: number, name: string, required: boolean) {
   sv.models[index] = null;
   if (required === false && comFileUnfetched(name)) {
     const level = svs.spawncount;
-    comEnsureFile(name).then((found) => {
+    comFetchThen(name, (found) => {
       if (svs.spawncount !== level) return; // the new level cleared its marks
       // every mark for this index ends here, fetched or not; one whose
       // edict was freed (or reused) since is dropped unused
@@ -203,17 +204,15 @@ export function svLoadModel(index: number, name: string, required: boolean) {
         modForName(name, false) :
         null;
       if (mod !== null) sv.models[index] = mod;
+      else if (sv.modelPrecache[index] === name) {
+        conWarning("Mod_LoadModel: " + name + " not found\n");
+      }
       for (const [e, marked] of boundsPending) {
         if (marked !== index) continue;
         boundsPending.delete(e);
         if (mod === null || e.free || e.v.modelindex !== index) continue;
         svSetModelBounds(e, mod);
         svLinkEdict(sv.world, e, false);
-      }
-    }, () => {
-      if (svs.spawncount !== level) return;
-      for (const [e, marked] of boundsPending) {
-        if (marked === index) boundsPending.delete(e);
       }
     });
     return;

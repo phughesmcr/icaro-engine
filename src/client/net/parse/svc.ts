@@ -44,11 +44,8 @@ import {
 import { vectorCopy } from "../../../sim/mathlib.ts";
 import { vParseDamage } from "../../view/view.ts";
 import { modForName } from "../../../sim/model/load.ts";
-import {
-  comEnsureFile,
-  comFileUnfetched,
-  comReleaseFile,
-} from "../../../fs/game_files.ts";
+import { comFileUnfetched, comReleaseFile } from "../../../fs/game_files.ts";
+import { comFetchThen } from "../../../fs/late_files.ts";
 import { clTeleportNote } from "../../predict/prediction.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clientEffects } from "../../effect_calls.ts";
@@ -635,10 +632,13 @@ export function clParseSvcdpPrecache(_cmd: number) {
     if (comFileUnfetched(name)) {
       // unset until the file is read; the level may be gone by then
       const world = cl.modelPrecache[1];
-      comEnsureFile(name).then((found) => {
+      comFetchThen(name, (found) => {
         if (!found || cl.modelPrecache[1] !== world) return;
-        cl.modelPrecache[index] = modForName(name, false);
-        comReleaseFile(name);
+        try {
+          cl.modelPrecache[index] = modForName(name, false);
+        } finally {
+          comReleaseFile(name);
+        }
       });
     } else {
       cl.modelPrecache[index] = modForName(name, false);

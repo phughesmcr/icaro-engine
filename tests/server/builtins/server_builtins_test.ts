@@ -106,6 +106,7 @@ const {
   comFindFile,
   comSetLazyPakSize,
 } = await import("../../../src/fs/game_files.ts");
+const { comRunFetched } = await import("../../../src/fs/late_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
@@ -1751,6 +1752,7 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
     );
     await comEnsureFile(LATE);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    comRunFetched(); // the next frame
     assert(sv.models[2] !== null && sv.models[2].numsurfaces > 0, "loaded");
     assert(prEdictNum(1).v.size[0] > 0, "setmodel-only entity gets the box");
     assertEqual(prEdictNum(2).v.size[0], 0, "a setsize entity is left alone");

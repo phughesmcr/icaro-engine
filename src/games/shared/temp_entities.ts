@@ -72,11 +72,8 @@ import { sPrecacheSound, sStartSound } from "../../audio/output.ts";
 import { clParticles } from "../../client/frame.ts";
 import { clState } from "../../client/client_state.ts";
 import { modForName } from "../../sim/model/load.ts";
-import {
-  comEnsureFile,
-  comFileUnfetched,
-  comReleaseFile,
-} from "../../fs/game_files.ts";
+import { comFileUnfetched, comReleaseFile } from "../../fs/game_files.ts";
+import { comFetchThen } from "../../fs/late_files.ts";
 import type { Model } from "../../sim/model/types.ts";
 import type { Sfx } from "../../audio/channels.ts";
 import type {
@@ -239,10 +236,13 @@ function clExplosionLight(a: TempEntityArgs) {
 function clBeamModel(name: string): Model | null {
   const model = modForName(name, false);
   if (model !== null || !comFileUnfetched(name)) return model;
-  comEnsureFile(name).then((found) => {
+  comFetchThen(name, (found) => {
     if (!found) return;
-    modForName(name, false);
-    comReleaseFile(name);
+    try {
+      modForName(name, false);
+    } finally {
+      comReleaseFile(name);
+    }
   });
   return null;
 }

@@ -68,6 +68,7 @@ const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
 const { comFileUnfetched } = await import("../../../../src/fs/game_files.ts");
 const { addStoredPak } = await import("../../../support/stored_pak.ts");
+const { comRunFetched } = await import("../../../../src/fs/late_files.ts");
 
 /** Runs fn as during demo playback, the only stream 15, 666 and 999 come in */
 function inDemo(fn) {
@@ -307,6 +308,7 @@ Deno.test("a stored pak is read for what a precache names, then let go", async (
     clParseServerMessage();
     for (let i = 0; i < 200 && cl.modelPrecache[3] === null; i++) {
       await new Promise((resolve) => setTimeout(resolve, 5));
+      comRunFetched(); // the next frame
     }
     assertEqual(cl.modelPrecache[3]?.name, late, "late model loaded");
   });
