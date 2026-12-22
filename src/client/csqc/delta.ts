@@ -16,15 +16,18 @@
  *
  * Only a full program may use either builtin (`csqc_nogameaccess`).
  *
+ * As in FTEQW the hook runs before the engine's lights, after the origin is
+ * lerped. An entity the program takes gets none of them, and its model's trail
+ * (a player's own trail effect) is drawn unless `RSES_NOTRAILS`.
+ *
  * Deviations from FTEQW:
- * - The hook is where the client adds an entity to the scene, after the
- *   engine's own lights (and, for a player sent in `svc_playerinfo`, its
- *   trail and emit effects): they are spawned for an entity the program
- *   takes, as for one it does not. FTEQW offers it before any of them and
- *   spawns none, but draws the model's trail unless `RSES_NOTRAILS`; Icaro
- *   draws no other trail for a taken entity. The relink has no
- *   `RSES_NOLIGHTS` or `RSES_NOTRAILS` to honour, so those two flags are kept
- *   and ignored; `RSES_NOLERP` and `RSES_NOROTATE` are honoured.
+ * - `RSES_NOLIGHTS` is kept and ignored, as FTEQW defines it and never reads
+ *   it; `RSES_NOLERP`, `RSES_NOROTATE` and `RSES_NOTRAILS` are honoured.
+ * - The view entity is offered by the packet-entity loop always, by the player
+ *   loop only when it is drawn (the chase camera), and by the NetQuake loop
+ *   never.
+ * - A taken player (`svc_playerinfo`) still gets the engine's emitted effects
+ *   (`clPlayerEffects`), which a taken packet entity does not.
  * - A mirror holds the entity's number, model, origin, angles, frame, skin,
  *   effects, colormap, alpha and scale. The solid, movetype, velocity,
  *   colormod, glowmod, fatness and tag fields are left as the program set
@@ -71,6 +74,7 @@ import { prGlobalString } from "../../vm/progs_strings.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import { cl, clEntities } from "../session.ts";
 import { csqcNet } from "./net.ts";
+import { DELTA_NOTRAILS, DELTA_TAKEN } from "../client_state.ts";
 
 /** `deltalisten`'s `flags` */
 export const RSES_NOLERP = 1;
@@ -247,17 +251,18 @@ export function csqcDeltaStart(): void {
 /**
  * Whether the program draws the engine's entity entnum, with its state
  * (lerped, as the relink made it) in ent: runs the listener of its model
- * on the mirror.
+ * on the mirror. 0 when it does not, else DELTA_TAKEN, with DELTA_NOTRAILS
+ * when the listener's flags have RSES_NOTRAILS.
  * @see FTEQW engine/client/pr_csqc.c CSQC_DeltaUpdate
  */
-export function csqcDeltaUpdate(ent: Entity, entnum: number): boolean {
+export function csqcDeltaUpdate(ent: Entity, entnum: number): number {
   const model = ent.model;
   const listener = model === null ? null : byName.get(model.name) ?? everyModel;
   if (listener === null || listener === undefined) {
     if (mirrors !== 0) removeMirror(entnum);
-    return false;
+    return 0;
   }
-  if (entnum >= MAX_EDICTS) return false;
+  if (entnum >= MAX_EDICTS) return 0;
   grow(entnum);
   const ext = qcvm.extfields;
 
@@ -299,7 +304,10 @@ export function csqcDeltaUpdate(ent: Entity, entnum: number): boolean {
   prSetGlobalFloat(OFS_PARM0, isnew ? 1 : 0);
   csqcNet.execute(listener.func);
   g.self = self;
-  return prGlobalFloat(OFS_RETURN) !== 0;
+  if (prGlobalFloat(OFS_RETURN) === 0) return 0;
+  return (listener.flags & RSES_NOTRAILS) !== 0 ?
+    DELTA_TAKEN | DELTA_NOTRAILS :
+    DELTA_TAKEN;
 }
 
 /**
