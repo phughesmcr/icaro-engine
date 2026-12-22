@@ -49,6 +49,8 @@ import { netState } from "../../../src/net/globals.ts";
 import { openSocket } from "../../support/net_sockets.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { comAddPack } from "../../../src/fs/game_files.ts";
+import { comLoadFile } from "../../../src/fs/game_files.ts";
+import { svMapProblem } from "../../../src/server/spawn.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone
@@ -578,4 +580,34 @@ Deno.test("a room that can't load any map, its own included, tells its players a
   assert(said.includes("Can't load map " + hub), said);
   assert(said.includes("No map can be loaded"), said);
   assert(sv.active === false, "the game goes on with nothing to play");
+});
+
+Deno.test("svMapProblem refuses a world whose headnode is past its hull", () => {
+  const good = new Uint8Array(
+    comLoadFile("maps/" + GD_BASE_MAPS.next + ".bsp")!,
+  );
+  const view = (bytes) => new DataView(bytes.buffer);
+  const modelsAt = view(good).getInt32(4 + 14 * 8, true);
+  const make = (name, hull, headnode) => {
+    const bad = good.slice();
+    view(bad).setInt32(modelsAt + 36 + hull * 4, headnode, true);
+    const data = bad;
+    comAddPack(handPack({
+      filename: name + ".pak",
+      files: [{
+        name: "maps/" + name + ".bsp",
+        data,
+        filepos: 0,
+        filelen: data.length,
+      }],
+    }));
+  };
+  make("roomhead0", 0, 30000);
+  make("roomhead1", 1, 30000);
+  make("roomhead2", 2, 30000);
+  assertEqual(svMapProblem(GD_BASE_MAPS.next), null, "the map as shipped");
+  for (let h = 0; h < 3; h++) {
+    const why = svMapProblem("roomhead" + h);
+    assert(why !== null && why.includes("hull " + h), "hull " + h + ": " + why);
+  }
 });
