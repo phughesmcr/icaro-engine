@@ -200,10 +200,6 @@ export class Model {
   doublesize = false;
   /** True if the active game module lists this model in `fullLightModels`. */
   fulllight = false;
-  /** Snapshot of `r_nolerp_list` from which `MOD_NOLERP` was last computed. */
-  extraFlagsList: string | null = null;
-  /** Snapshot of `r_noshadow_list` from which `MOD_NOSHADOW` was last computed. */
-  extraNoShadowList: string | null = null;
 
   // alias model: the .md5mesh replacement (modLoadMD5Replacement)
   /** Lifecycle state of the `.md5mesh` replacement lookup (`MD5_*`). */

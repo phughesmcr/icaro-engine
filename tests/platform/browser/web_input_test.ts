@@ -2747,6 +2747,17 @@ Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves i
       cmd.cbufExecute();
       await flush();
       assertEqual(left, 1, "vid_windowed in a window does nothing");
+
+      // An imported QS or IW config's "vid_fullscreen 0" leaves, "1" enters
+      cmd.cbufAddText("vid_fullscreen 1\n");
+      cmd.cbufExecute();
+      await flush();
+      assertEqual(entered, 2, "vid_fullscreen 1 enters fullscreen");
+      cmd.cbufAddText('vid_fullscreen "0"\n');
+      cmd.cbufExecute();
+      await flush();
+      assertEqual(entered, 2, "vid_fullscreen 0 doesn't ask for fullscreen");
+      assertEqual(left, 2, "vid_fullscreen 0 leaves fullscreen");
     } finally {
       dom.document.fullscreenElement = null;
       dom.document.fire("fullscreenchange", {});

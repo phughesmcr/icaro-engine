@@ -44,9 +44,10 @@ const {
   LERP_RESETMOVE,
 } = await import("../../src/sim/limits.ts");
 const { MOD_NOLERP, mod_alias } = await import("../../src/sim/model/types.ts");
-const { modSetExtraFlags, nameInList } = await import(
+const { modSetAllExtraFlags, modSetExtraFlags, nameInList } = await import(
   "../../src/sim/model/alias.ts"
 );
+const { modFindName } = await import("../../src/sim/model/known.ts");
 const { gameClientState, NO_CLIENT_ASSETS } = await import(
   "../../src/host/game_client.ts"
 );
@@ -93,7 +94,11 @@ function makeHdr() {
 
 function makeEntity(name = "progs/ogre.mdl") {
   const e = new Entity();
-  e.model = { name, type: mod_alias, flags: 0, extraFlagsList: null };
+  // a known model, as the callback of the list cvars reaches
+  const model = modFindName(name);
+  model.type = mod_alias;
+  model.flags = 0;
+  e.model = model;
   return e;
 }
 
@@ -256,6 +261,7 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
     withLerp(1, 0, () => {
       const hdr = makeHdr();
       const e = makeEntity("progs/flame2.mdl");
+      modSetAllExtraFlags();
       const ld = new LerpData();
       frame(e, hdr, 0, 10.0, ld);
       frame(e, hdr, 1, 10.05, ld);
@@ -270,9 +276,10 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
       assertEqual(ld.pose1, 1, "nolerp model at 2 pose1");
       assertNear(ld.blend, 0, 1e-4, "nolerp model at 2 lerps");
 
-      // a changed list takes effect without a reload
+      // a changed list takes effect without a reload: its callback reflags
       setCvar(r_lerpmodels, 1);
       r_nolerp_list.string = "progs/flame.mdl";
+      modSetAllExtraFlags();
       frame(e, hdr, 1, 10.3, ld);
       assertEqual(
         e.model.flags & MOD_NOLERP,
@@ -298,6 +305,7 @@ Deno.test("r_noshadow_list models get MOD_NOSHADOW, and a changed list takes eff
     const laser = makeEntity("progs/laser.mdl");
     const soldier = makeEntity("progs/soldier.mdl");
     const ld = new LerpData();
+    modSetAllExtraFlags();
     frame(laser, hdr, 0, 10.0, ld);
     frame(soldier, hdr, 0, 10.0, ld);
     assertEqual(
@@ -312,6 +320,7 @@ Deno.test("r_noshadow_list models get MOD_NOSHADOW, and a changed list takes eff
     );
 
     r_noshadow_list.string = "progs/soldier.mdl";
+    modSetAllExtraFlags();
     frame(laser, hdr, 0, 10.1, ld);
     frame(soldier, hdr, 0, 10.1, ld);
     assertEqual(laser.model.flags & MOD_NOSHADOW, 0, "laser off the list");

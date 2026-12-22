@@ -119,6 +119,8 @@ export function wireInput(menu: InWebMenuPort | null): void {
     checkParm: comCheckParm,
     cbufAddText,
     cmdAddCommand,
+    cmdArgc,
+    cmdArgv,
     cvarRegisterVariable,
     conPrintf,
     sBlockSound,

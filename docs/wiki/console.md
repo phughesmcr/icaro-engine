@@ -71,7 +71,7 @@ A link's settings last for that page load and are never saved.
 | `in_bind`, `in_unbind`, `in_bindmap` | QSS, DP | missing | the bind maps exist for client QuakeC; configs can't set them |
 | Cvar descriptions in `apropos`, completion and queries | FTE, DP | missing | |
 | `-condebug`, which logs to `qconsole.log` | id, QS | done | on the game server, in its game directory. A browser keeps no log and says so; `condump` saves the console |
-| `vid_fullscreen`, `vid_windowed` | id | done | commands, as in id; QS and IW have a `vid_fullscreen` cvar, so a QS or IW config's `vid_fullscreen "0"` asks for full screen. A browser may refuse them from a config, because it wants a click |
+| `vid_fullscreen`, `vid_windowed` | id | done | commands, as in id; QS and IW have a `vid_fullscreen` cvar, so `vid_fullscreen 0` is `vid_windowed`, and any other value or none asks for full screen. A browser may refuse them from a config, because it wants a click |
 | `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
 | `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
 | Keypad key names (`KP_*`) | QS, IW | done | QS's 16 names and IW's `KP_NUMLOCK` (written back as `NUMLOCK`); NumLock changes nothing. In the menus, the console and chat the keypad is the arrows, Enter, Ins, Del and `+ - * / 5`, as before; a menu binding a key gets the `KP_*` key. In game an unbound keypad key still sends its old key, so `default.cfg`'s arrow binds still move the player |

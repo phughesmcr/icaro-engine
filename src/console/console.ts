@@ -24,7 +24,6 @@ import {
   conDrawConsole as drawConsole,
   type ConDrawExternals,
   conDrawNotify as drawNotify,
-  conNotifyBox as drawNotifyBox,
   conScroll as scrollBy,
   conScrollTop as scrollToTop,
 } from "./console_draw.ts";
@@ -445,12 +444,4 @@ export function conDrawNotify(): void {
  */
 export function conDrawConsole(lines: number, drawinput: boolean): void {
   drawConsole(conState.conBuffer, conState, ext, lines, drawinput, keyState);
-}
-
-/**
- * Prints a framed startup notification box to the console (WinQuake `console.c`).
- * @see WinQuake/console.c Con_NotifyBox
- */
-export function conNotifyBox(text: string): void {
-  drawNotifyBox(conPrintf, text);
 }

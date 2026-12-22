@@ -8,6 +8,9 @@ import {
   csqcViewBeginFrame,
   csqcViewEndFrame,
 } from "../../src/client/csqc/view.ts";
+import { conSetPrintFunctions } from "../../src/console/print.ts";
+import { hostMaxEdictsChanged } from "../../src/host/startup.ts";
+import { setLocalServer } from "../../src/host/local_server.ts";
 import { cl } from "../../src/client/session.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { GD_MAPS } from "../../src/platform/deno/game_data.ts";
@@ -40,4 +43,23 @@ Deno.test("a new map lets go of the last one on the client", async () => {
   await headlessMap(GD_MAPS.next);
   await frames(5);
   assertEquals(await keptAfterGc(last), [], "still reachable");
+});
+
+// Ironwail host.c Max_Edicts_f
+Deno.test("max_edicts prints when it takes effect, only while a server runs", () => {
+  const lines: string[] = [];
+  conSetPrintFunctions((fmt: string) => lines.push(fmt), () => {});
+  try {
+    setLocalServer({ active: false } as never);
+    hostMaxEdictsChanged();
+    assertEquals(lines, [], "no server, no notice");
+
+    setLocalServer({ active: true } as never);
+    hostMaxEdictsChanged();
+    assertEquals(lines.length, 1);
+    assertEquals(lines[0].includes("next time a map is loaded"), true);
+  } finally {
+    setLocalServer(null);
+    conSetPrintFunctions(null, null);
+  }
 });

@@ -316,7 +316,7 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
       modalKeyEvent(key, down, wasDown, text);
     }
 
-    return; // just catching keys for conNotifyBox
+    return; // just catching keys
   }
 
   // Update auto-repeat status.

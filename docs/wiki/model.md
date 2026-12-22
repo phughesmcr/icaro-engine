@@ -69,7 +69,7 @@ textures and meshes.
   `setsize` plays as it was written; `sv_gameplayfix_setmodelrealbox 1` gives the
   real bounds, as QuakeSpasm and Ironwail. A brush model gives its clip box, a
   sprite its size.
-- The cache holds 2,048 models: GLQuake has 512, QuakeSpasm and Ironwail 4,096.
+- The cache holds 4,096 models, as QuakeSpasm and Ironwail do (GLQuake has 512).
 - A skin taller than 480 pixels warns, as in QuakeSpasm and Ironwail; in id's it
   ends the game.
 - Which models glow (flames, Chthon) is listed by the game module, not the engine.

@@ -59,10 +59,7 @@ import {
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
 } from "../../sim/model/types_sprite.ts";
-import {
-  modEnhancedAliasHeader,
-  modSetExtraFlags,
-} from "../../sim/model/alias.ts";
+import { modEnhancedAliasHeader } from "../../sim/model/alias.ts";
 import { skelExplicitPose } from "../../sim/model/skeleton.ts";
 import { aliasSkinHandle } from "./player_skin.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
@@ -87,8 +84,6 @@ import {
   r_drawviewmodel,
   r_lerpmodels,
   r_lerpmove,
-  r_nolerp_list,
-  r_noshadow_list,
   r_shadows,
   rOrigin,
   vpn,
@@ -213,14 +208,7 @@ export function aliasSetupFrame(
     }
   }
 
-  // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
   const model = e.model!; // C: currententity->model, never NULL when drawn
-  if (
-    model.extraFlagsList !== r_nolerp_list.string ||
-    model.extraNoShadowList !== r_noshadow_list.string
-  ) {
-    modSetExtraFlags(model);
-  }
 
   //set up values
   if (
