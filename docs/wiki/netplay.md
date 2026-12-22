@@ -438,13 +438,14 @@ Prediction, in units, with lag as each way:
   worst error 4.4 before and 0.18 after; lifts and trains (`movers.js`, 150 and
   400, 100 ms) did not change.
 
-Revision 25 predicts a player of any size (`PF_SIZE`; before, a resized player was
-`PF_NOPREDICT` and not predicted at all). On `lqdm7`, 50 ms, seed 1000, mean and
-95th percentile of the per-run error in units: standard walk 0.0065 and 0.0187
-before, 0.0063 and 0.0185 after (8 runs); crouching (32x32x36) 0.0069 and 0.0185;
-small (16x16x32) 0.0071 and 0.0189; 64 wide 0.0059 and 0.0168 (3 to 8 runs). A
-single 16-unit error appears in one seeded run, the same before and after; its
-cause wasn't looked into.
+- Revision 25 predicts a player of any size (`PF_SIZE`; before, a resized player was
+  `PF_NOPREDICT` and not predicted at all). On 22 December 2026 (the base game's
+  `start`, 50 ms, seed 1000, two runs each, with a QuakeC change that sets the box)
+  the average and 95th percentile error were 0.019 to 0.021 and 0.048 to 0.049 for a
+  standard player, 0.020 to 0.021 and 0.048 to 0.051 crouching (32x32x36), 0.020 to
+  0.023 and 0.050 to 0.053 small (16x16x32), and 0.017 to 0.018 and 0.047 to 0.049
+  for one 64 wide. A single 16-unit error appears in one seeded run on `lqdm7` for a
+  standard player, the same before and after; its cause wasn't looked into.
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit
