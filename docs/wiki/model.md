@@ -65,7 +65,10 @@ textures and meshes.
   cycle, a triangle that names a missing vertex) is a Host_Error that names the
   file; the C stops the whole program. It ends the game and the next map starts,
   and the model stays unloaded, so the next use reads the file again. Only a
-  fault of the engine (no loader registered) or of `gfx.wad` is a Sys_Error. An
+  fault of the engine (no loader registered) or of `gfx.wad` is a Sys_Error. A
+  .bsp may have 2048 submodels at most (the largest known map has 1096); each
+  takes a slot in the 4096-entry model table, and the rest is for the world and
+  the precached models. More is a Host_Error before any slot is taken. An
   .md5anim and an IQM may ask for 4M floats of poses at most. A brush model
   with no clipnodes (a compiler's `-noclip`) or a headnode outside its hull
   loads; walking that hull (a player or a monster in the world) is a Host_Error,

@@ -31,7 +31,7 @@ import {
   SURF_UNDERWATER,
 } from "./types_brush.ts";
 import { modAllocVisBuffers, modHasUploader } from "./known.ts";
-import { readString } from "./cache.ts";
+import { MAX_SUBMODELS, readString } from "./cache.ts";
 import {
   assertNeverFormat,
   BSP_FORMAT_29,
@@ -702,6 +702,12 @@ export function loadSubmodels(ctx: BspLoadContext, lump: Lump): void {
   }
 
   const count = filelen / SIZEOF_DMODEL;
+  if (count > MAX_SUBMODELS) {
+    comHostError(
+      "Mod_LoadSubmodels: " + count + " submodels in " + loadmodel.name +
+        " (max " + MAX_SUBMODELS + ")",
+    );
+  }
   const view = ctx.view;
   const out = new Array<DModel>(count);
 

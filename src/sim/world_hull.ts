@@ -110,9 +110,22 @@ export function svHullForEntity(
 // Deliberate deviation: the C's Sys_Error on a bad node number is a Host_Error,
 // as it is a damaged or unusual map's fault (a headnode outside its hull).
 // pmove's walk logs the node and goes on, and prints nothing
+
+// the world's name for the message: set when the world is cleared, so the walk
+// itself allocates nothing (the string is only built on the error path)
+let svHullWorldName = "";
+
+/** Names the server's world model in a bad-node error (svClearWorld sets it). */
+export function svHullSetWorldName(name: string): void {
+  svHullWorldName = name;
+}
+
 const svHullHooks: HullHooks = {
   badNode(where: string): void {
-    comHostError("SV_" + where + ": bad node number");
+    comHostError(
+      "SV_" + where + ": bad node number in " +
+        (svHullWorldName === "" ? "the world model" : svHullWorldName),
+    );
   },
   debug: conDPrintf,
 };
