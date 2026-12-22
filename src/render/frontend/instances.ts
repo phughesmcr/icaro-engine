@@ -168,10 +168,10 @@ export function aliasSetupFrame(
 
   if (numposes > 1) {
     e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
-    // Deviation: an ST_FRAMETIME (IQM) animation counts from syncbase, the
+    // Deviation: an ST_FRAMETIME (IQM) animation counts from -syncbase, the
     // time its frame or model began. Quakespasm-Spiked does the same.
     const animTime = e.model !== null && e.model.synctype === ST_FRAMETIME ?
-      Math.max(time - e.syncbase, 0) :
+      Math.max(time + e.syncbase, 0) :
       time;
     posenum += ((animTime / e.lerptime) | 0) % numposes;
   } else {

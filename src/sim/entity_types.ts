@@ -171,7 +171,7 @@ export class Entity {
   efrag: Efrag | null = null;
   /** Current animation frame index. */
   frame = 0;
-  /** Random animation phase offset for `ST_RAND` models, the start time of an `ST_FRAMETIME` animation. */
+  /** Random animation phase offset for `ST_RAND` models, minus the start time of an `ST_FRAMETIME` animation. */
   syncbase = 0;
   /**
    * Whose shirt and pants colours the alias skin wears: a scoreboard slot
@@ -304,18 +304,19 @@ export class Entity {
 
 /**
  * The `syncbase` of an entity that has a new model: a random phase for
- * `ST_RAND`, `time` for `ST_FRAMETIME` (the animation starts now), else 0.
+ * `ST_RAND`, `-time` for `ST_FRAMETIME` (the animation starts now; the sign
+ * matches Ironwail and Quakespasm-Spiked, so every model adds `syncbase`), else 0.
  * @see QuakeSpasm Quake/cl_parse.c CL_ParseUpdate
  * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseEntityUpdate
  */
 export function entSyncBaseForModel(model: Model, time: number): number {
   if (model.synctype === ST_RAND) return (Math.random() * 0x7fff | 0) / 0x7fff;
-  return model.synctype === ST_FRAMETIME ? time : 0.0;
+  return model.synctype === ST_FRAMETIME ? -time : 0.0;
 }
 
 /** An `ST_FRAMETIME` model's animation starts again when its frame changes. */
 export function entRestartSyncOnFrame(ent: Entity, time: number): void {
   if (ent.model !== null && ent.model.synctype === ST_FRAMETIME) {
-    ent.syncbase = time;
+    ent.syncbase = -time;
   }
 }

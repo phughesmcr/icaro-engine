@@ -9,9 +9,10 @@ import { snapshotFields } from "../support/sv_client_fixtures.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
 
-const { aliasSetupFrame, aliasSetupTransform, LerpData } = await import(
-  "../../src/render/frontend/instances.ts"
-);
+const { aliasSetupFrame, aliasSetupTransform, LerpData, spriteFrame } =
+  await import(
+    "../../src/render/frontend/instances.ts"
+  );
 const { clRelinkEntities } = await import("../../src/client/connection.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
 // The front-end's lerp takes cl.time and whether e is the gun
@@ -19,9 +20,8 @@ const rSetupAliasFrame = (e, hdr, f, ld) =>
   aliasSetupFrame(e, hdr, f, cl.time, ld);
 const rSetupEntityTransform = (e, ld) =>
   aliasSetupTransform(e, cl.time, e === cl.viewent, ld);
-const { Entity, EntityState } = await import(
-  "../../src/sim/entity_types.ts"
-);
+const entityTypes = await import("../../src/sim/entity_types.ts");
+const { Entity, EntityState } = entityTypes;
 const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
@@ -142,12 +142,12 @@ Deno.test("an ST_FRAMETIME model's animation counts from syncbase", () =>
     const ld = new LerpData();
     // frame 2: two poses, 0.2 s each. A .mdl's animation runs from time 0.
     const mdl = makeEntity();
-    mdl.syncbase = 10.1; // not used by an alias model that isn't ST_FRAMETIME
+    mdl.syncbase = -10.1; // not used by an alias model that isn't ST_FRAMETIME
     frame(mdl, hdr, 2, 10.25, ld);
     assertEqual(ld.pose1, 3, "mdl: 10.25 / 0.2 = 51, odd, the second pose");
     const iqm = makeEntity("progs/a.iqm");
     iqm.model.synctype = 2;
-    iqm.syncbase = 10.1;
+    iqm.syncbase = -10.1;
     frame(iqm, hdr, 2, 10.25, ld);
     assertEqual(ld.pose1, 2, "iqm: 0.15 s after it started, the first pose");
     frame(iqm, hdr, 2, 10.35, ld);
@@ -155,6 +155,34 @@ Deno.test("an ST_FRAMETIME model's animation counts from syncbase", () =>
     frame(iqm, hdr, 2, 9.0, ld);
     assertEqual(ld.pose1, 2, "before syncbase is the first pose");
   }));
+
+Deno.test("an ST_FRAMETIME sprite group plays from its first frame when it appears", () => {
+  const { entSyncBaseForModel } = entityTypes;
+  const frames = [0, 1, 2, 3].map((i) => ({ i }));
+  const model = {
+    synctype: 2,
+    cache: {
+      data: {
+        numframes: 1,
+        frames: [{
+          type: 1,
+          frameptr: { numframes: 4, intervals: [0.1, 0.2, 0.3, 0.4], frames },
+        }],
+      },
+    },
+  };
+  const e = new Entity();
+  e.model = model;
+  e.frame = 0;
+  for (const start of [10.1, 10.25]) {
+    e.syncbase = entSyncBaseForModel(model, start);
+    assertEqual(
+      spriteFrame(e, start + 0.01),
+      frames[0],
+      "first frame at " + start,
+    );
+  }
+});
 
 Deno.test("R_SetupAliasFrame with r_lerpmodels 0 draws id's pose", () =>
   withLerp(0, 0, () => {

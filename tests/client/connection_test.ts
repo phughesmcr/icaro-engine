@@ -463,7 +463,7 @@ Deno.test("an ST_FRAMETIME model restarts its animation at a new frame or model"
   withPacketClient(() => {
     snapshot(1, 0);
     clRelinkEntities();
-    assertEqual(clEntities[2].syncbase, cl.time, "starts with its model");
+    assertEqual(clEntities[2].syncbase, -cl.time, "starts with its model");
     const started = clEntities[2].syncbase;
     snapshot(2, 10);
     clRelinkEntities();
@@ -472,7 +472,7 @@ Deno.test("an ST_FRAMETIME model restarts its animation at a new frame or model"
     clGetEntityFrame(3).packetEntities.frame[0] = 5;
     clRelinkEntities();
     assertEqual(clEntities[2].frame, 5);
-    assertEqual(clEntities[2].syncbase, cl.time, "a new frame restarts it");
+    assertEqual(clEntities[2].syncbase, -cl.time, "a new frame restarts it");
   }, { model: { name: "progs/a.iqm", flags: 0, synctype: 2 } });
 });
 

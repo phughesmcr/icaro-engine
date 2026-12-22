@@ -21,9 +21,9 @@ export const ST_RAND = 1 as const;
 
 /**
  * An animation that starts at 0 when the entity's frame or model changes
- * (`syncbase` holds the start time). Deviation: not in id's synctype_t; it is
- * Quakespasm-Spiked's ST_FRAMETIME, which Icaro gives to IQM models only, so
- * .mdl files keep their timing.
+ * (`syncbase` holds minus the start time). Deviation: not in id's synctype_t; it
+ * is Quakespasm-Spiked's ST_FRAMETIME. Icaro gives it to IQM models; a .mdl or
+ * .spr file that stores synctype 2 gets it too, as in Quakespasm-Spiked.
  * @see Quakespasm-Spiked Quake/r_alias.c R_SetupAliasFrame
  */
 export const ST_FRAMETIME = 2 as const;
