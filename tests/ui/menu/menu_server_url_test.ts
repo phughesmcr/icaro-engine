@@ -136,14 +136,25 @@ Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, a
       );
       assertEqual(
         sys.sysPageURL(null),
-        "https://example.test/play/?game=rogue" + server,
-        "cleared room keeps game and server",
+        "https://example.test/play/?base=id1&game=rogue" + server,
+        "cleared room keeps base, game and server",
+      );
+      sys.sysSetPageContent("icaro", ["mygame"]);
+      assertEqual(
+        sys.sysPageURL(null),
+        "https://example.test/play/?base=icaro&game=mygame" + server,
+        "a game over Icaro's base: a reload doesn't ask for id's data",
       );
       sys.sysSetPageContent("librequake");
       assertEqual(
         sys.sysPageURL("AB12"),
         "https://example.test/play/?room=AB12&base=librequake" + server,
         "LibreQuake played without the address's pack: the link has none",
+      );
+      assertEqual(
+        sys.sysPageURL(null),
+        "https://example.test/play/?" + server.slice(1),
+        "no game directory: the launcher's own pick stands",
       );
     } finally {
       sys.sysSetPageContent(null);

@@ -300,18 +300,19 @@ export function sysPageLink(query: string): string {
 }
 
 /**
- * The page URL to put in the address bar: room= and base= (a launcher choice
- * isn't in the current URL) when roomId is given, game= for what the page
- * mounted (a launch can leave out the current URL's) and the current URL's
- * server=, since whoever opens a shared link needs the same game and lobby.
- * server= is kept only when it is a valid lobby address. Other parameters are
- * dropped.
+ * The page URL to put in the address bar: room= when roomId is given, game=
+ * for what the page mounted (a launch can leave out the current URL's), base=
+ * (a launcher choice isn't in the current URL) with either, since game= alone
+ * means id's data, and the current URL's server=: whoever opens a shared link
+ * needs the same game and lobby. server= is kept only when it is a valid lobby
+ * address. Other parameters are dropped.
  */
 export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
-  if (roomId !== null && roomId !== undefined && roomId !== "") {
-    params.set("room", roomId);
-    if (pageBase !== null) params.set("base", pageBase);
+  const inRoom = roomId !== null && roomId !== undefined && roomId !== "";
+  if (inRoom) params.set("room", roomId);
+  if (pageBase !== null && (inRoom || pageGames.length > 0)) {
+    params.set("base", pageBase);
   }
   for (const game of pageGames) params.append("game", game);
   const server = sysPageParam("server");
