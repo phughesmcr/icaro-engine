@@ -7,7 +7,8 @@
 //
 // Lines, one JSON object each:
 //
-//   exec:   {"code": "...", "seed": 1, "api": ["step", ...]}      (first, once)
+//   runner: {"ready": true}                            it watches its parent (first, once)
+//   exec:   {"code": "...", "seed": 1, "api": ["step", ...]}      (the answer, once)
 //   runner: {"id": 1, "call": "step", "args": {...}}   a play function's call
 //   exec:   {"id": 1, "ok": true, "result": {...}}  or  {"id": 1, "ok": false, "error": "..."}
 //   runner: {"log": "text"}                            a console line
@@ -72,14 +73,12 @@ try {
   // a Deno that won't: the path is the only thing it gives away
 }
 
-const first = await next_line();
-if (first === null) Deno.exit(2);
-const { code, seed, api } = JSON.parse(first);
-
 // If the process that started this one dies, so does this: a loop that never
 // reads stdin would not see it end. A Worker's timer runs while the main
 // thread loops, and a process may kill itself with no grant. Its parent is 1
-// (or another process) once the first is gone.
+// (or another process) once the first is gone. The code comes only after
+// "ready", so a parent that died before its pid was read here sent none: stdin
+// ends instead.
 try {
   const watch = "const first = " + Deno.ppid +
     "; setInterval(() => { if (Deno.ppid !== first) Deno.kill(Deno.pid, 'SIGKILL'); }, 500);";
@@ -91,6 +90,10 @@ try {
   console.error("exec_runner: no watchdog");
   Deno.exit(2);
 }
+send({ ready: true });
+const first = await next_line();
+if (first === null) Deno.exit(2);
+const { code, seed, api } = JSON.parse(first);
 
 // What the code can't have, because it outlives the run, reaches memory the
 // heap cap doesn't count, or is the machine's: a global missing is a
