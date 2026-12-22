@@ -8,6 +8,7 @@ import { handPack } from "../../support/hand_pack.ts";
 import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
+import { HostError } from "../../../src/util/host_error.ts";
 import { svUser } from "../../../src/server/state.ts";
 import { saveDecode, saveEncode } from "../../../src/platform/save_store.ts";
 import "../../support/host_commands_client.ts";
@@ -506,6 +507,23 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.numEdicts, 3, "world, player and the empty one");
     assertEqual(server.sv.edicts[2].free, true, "the empty block is free");
+
+    // a damaged save whose block names a file that is no model is an error at
+    // the console (Host_Error), not one that ends the program (Sys_Error)
+    putSave(
+      "kex",
+      KEX_SAVE + "/*\n// QuakeSpasm extended savegame\n" +
+        'sv.model_precache 9 "progs.dat"\n*/\n',
+    );
+    let error = null;
+    output(() => {
+      try {
+        cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand);
+      } catch (e) {
+        error = e;
+      }
+    });
+    assert(error instanceof HostError, "a Host_Error: " + error);
   } finally {
     localStorage.removeItem("quake_save_kex");
     hostShutdownServer(false);

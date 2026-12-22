@@ -235,6 +235,12 @@ export function svRestorePrecache(
   name: string,
 ): void {
   const sv = svServer();
+  // Not in Quakespasm-Spiked, which looks "" up: no save has one, so the line
+  // is damaged
+  if (name === "") {
+    conWarning(`savegame names no ${kind} at ${index}\n`);
+    return;
+  }
   if (kind === "model" && index >= 1 && index < MAX_MODELS) {
     if (sv.modelPrecache[index] === name) return;
     sv.modelPrecache[index] = name;

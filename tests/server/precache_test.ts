@@ -8,6 +8,7 @@ import { Client } from "../../src/server/state.ts";
 import {
   PRECACHE_MODEL,
   PRECACHE_SOUND,
+  SAVE_BLOCK,
   svLatePrecache,
   svLoadExtended,
   svSaveExtended,
@@ -110,4 +111,16 @@ Deno.test("a savegame keeps the names a precache after loading numbered", () => 
   level();
   svLoadExtended(["}"]);
   assertEqual(sv.modelPrecache[3], undefined, "a save without them");
+
+  // a damaged save's empty names are passed over, and the lines after them read
+  level();
+  svLoadExtended([
+    SAVE_BLOCK,
+    'sv.model_precache 3 ""',
+    'sv.sound_precache 2 ""',
+    'sv.sound_precache 3 "misc/new.wav"',
+  ]);
+  assertEqual(sv.modelPrecache[3], undefined, "no model without a name");
+  assertEqual(sv.soundPrecache[2], undefined, "no sound without a name");
+  assertEqual(sv.soundPrecache[3], "misc/new.wav", "the next line");
 });

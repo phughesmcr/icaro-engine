@@ -42,7 +42,6 @@ import {
   LUMP_VISIBILITY,
   MAX_MAP_HULLS,
 } from "./bspfile.ts";
-import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conDPrintf } from "../../console/print.ts";
 import { vectorCopy, vectorLength } from "../mathlib.ts";
@@ -266,7 +265,10 @@ function parseBspFormat(version: number, modName: string): BspFormat {
     case BSP2VERSION_BSP2:
       return BSP_FORMAT_BSP2;
     default:
-      sysError(
+      // Deliberate deviation (id, QuakeSpasm: Sys_Error): any file that is no
+      // model ends up here, such as one a damaged savegame names, so it drops
+      // to the console instead of ending the program
+      comHostError(
         "Mod_LoadBrushModel: " + modName +
           " has unsupported version number (" + version + ")",
       );
