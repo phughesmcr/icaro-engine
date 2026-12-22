@@ -111,7 +111,8 @@
 // (icaro.observation/1); the whole observation schema is one resource, not
 // repeated on each tool. observe changes nothing: it reads events by cursor and
 // leaves them for the next call that acts. cmd and log answer a page at a time
-// (PAGE_CHARS). guide answers agent/guide.ts's topics, with no session.
+// (PAGE_CHARS). guide answers agent/guide.ts's topics, with no session; the
+// same text is the Skills extension's skill://icaro files (mcp/skills.ts).
 //
 // A child that ends (a crash, or a call with no reply in sessions.ts's
 // timeout, after which it is killed) fails that call and every later one with
@@ -166,12 +167,9 @@ import {
   kill_runners,
 } from "./mcp/exec.ts";
 import {
-  agent_guide,
-  agent_guide_topics,
   agent_instructions,
   GUIDE_BUTTONS,
   type GuideProfile,
-  type GuideTopic,
 } from "./agent/guide.ts";
 import {
   type Answer,
@@ -198,6 +196,12 @@ import {
   paused_answer,
 } from "./mcp/long_calls.ts";
 import { play_open, type PlayProfile } from "./mcp/sessions.ts";
+import {
+  guide_skills,
+  guide_text,
+  guide_topics,
+  type GuideExtra,
+} from "./mcp/skills.ts";
 import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
@@ -1242,20 +1246,22 @@ export function agent_mcp_server(
     throw new Error("agent_mcp_server: the dev tools are the dev profile's");
   }
   const words: GuideProfile = profile === "benchmark" ? "benchmark" : "play";
+  // the profile's own topic, for the guide tool and the skill alike
+  const extra: GuideExtra | null = dev !== null ?
+    { topic: dev.DEV_GUIDE_TOPIC, text: dev.DEV_GUIDE } :
+    null;
   const long = new LongCalls({ scrub: agent_mcp_scrub, ...limits });
   const server = new McpServer(SERVER_INFO, {
     instructions: dev !== null ?
       dev.DEV_INSTRUCTIONS :
       agent_instructions(words),
-    // Tasks and Events, served to 2026-07-28 clients only
-    extensions: long.extensions,
+    // Tasks and Events, served to 2026-07-28 clients only, and the guide as
+    // a skill, served to clients that ask for the Skills extension
+    extensions: [...long.extensions, guide_skills(words, extra)],
   });
   server.server.onclose = () => long.close();
 
-  const topics = [
-    ...agent_guide_topics(words),
-    ...(dev !== null ? [dev.DEV_GUIDE_TOPIC] : []),
-  ];
+  const topics = guide_topics(words, extra);
   server.registerTool("guide", {
     description: "How to play" + (dev !== null ? " or build" : "") +
       ", by topic. Needs no session.",
@@ -1265,10 +1271,7 @@ export function agent_mcp_server(
     outputSchema: OUTPUTS.guide,
     annotations: READ,
   }, ({ topic = "overview" }: { topic?: string }) => {
-    const text = dev !== null && topic === dev.DEV_GUIDE_TOPIC ?
-      dev.DEV_GUIDE :
-      agent_guide(topic as GuideTopic, words) +
-      (topic === "overview" ? "\nTopics: " + topics.join(", ") + "." : "");
+    const text = guide_text(topic, words, extra);
     return reply("guide", { text, data: { topic, text } });
   });
 

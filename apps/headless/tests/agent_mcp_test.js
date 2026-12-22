@@ -1822,3 +1822,105 @@ Deno.test({
     assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
   },
 });
+
+// The guide's text is also the Skills extension's skill://icaro files
+// (mcp/skills.ts), for the clients that have it; the guide tool is for the
+// rest. Each profile has only its own text, and the two are the same text.
+Deno.test("agent_mcp: each profile serves its own guide as skill:// resources, the same text as the guide tool", async () => {
+  const dev = await import("../mcp/dev_tools.ts");
+  const NOT_BENCH = /\b(exec|goto|use \{|turn_to|attack \{|cmd|truth|map: N)\b/;
+  const NOT_PLAY = /\b(dev_read|dev_write|screenshot|building)\b/;
+  for (const profile of ["play", "benchmark", "dev"]) {
+    const c = mcp_connect(profile === "dev" ? { profile, dev } : { profile });
+    try {
+      const init = await c.request("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "icaro-test", version: "1" },
+      });
+      assert(
+        init.result.capabilities.extensions?.[
+          "io.modelcontextprotocol/skills"
+        ] !== undefined,
+        profile + " doesn't declare the skills extension",
+      );
+      c.notify("notifications/initialized");
+
+      // the same one skill in each, found by skills/list, with its files
+      const listed = (await c.request("skills/list", {})).result.skills;
+      assert(listed.length === 1, profile + ": " + JSON.stringify(listed));
+      assert(listed[0].uri === "skill://icaro/SKILL.md", listed[0].uri);
+      const uris = listed[0].resources.map((r) => r.uri);
+      const topics = ["observation", "moving", "fighting", "menus"];
+      if (profile !== "benchmark") topics.push("exec");
+      if (profile === "dev") topics.push("building");
+      assertJson(
+        uris.sort(),
+        ["skill://icaro/SKILL.md"].concat(
+          topics.map((t) => `skill://icaro/references/${t}.md`),
+        ).sort(),
+        profile + "'s skill files",
+      );
+
+      // each file reads, and is what the guide tool answers
+      for (const uri of uris) {
+        const read = await c.request("resources/read", { uri });
+        const { text, mimeType } = read.result.contents[0];
+        assert(mimeType === "text/markdown", uri);
+        const topic = uri.endsWith("/SKILL.md") ?
+          "overview" :
+          uri.slice(uri.lastIndexOf("/") + 1, -3);
+        const guide = await c.request("tools/call", {
+          name: "guide",
+          arguments: { topic },
+        });
+        const said = guide.result.structuredContent.text;
+        assert(guide.result.content[0].text === said, uri);
+        assert(
+          topic === "overview" ?
+            text.startsWith("---\nname: icaro\ndescription: ") &&
+            text.endsWith("\n---\n" + said) :
+            text === said,
+          profile + " " + uri + " differs from the guide: " + text,
+        );
+        assert(
+          profile === "dev" || NOT_PLAY.test(text) === false,
+          profile + " " + uri + " names a dev tool",
+        );
+        assert(
+          profile !== "benchmark" || NOT_BENCH.test(text) === false,
+          "benchmark " + uri + " names a tool it lacks",
+        );
+      }
+
+      // what the profile lacks isn't served, and the error names no path
+      const missing = profile === "dev" ?
+        "skill://icaro/references/nothing.md" :
+        "skill://icaro/references/building.md";
+      for (
+        const uri of [
+          missing,
+          "skill://other/SKILL.md",
+          "skill://icaro/../../etc/passwd",
+          "skill://icaro/references/",
+        ]
+      ) {
+        const bad = await c.request("resources/read", { uri });
+        assert(bad.error?.code === -32602, uri + ": " + JSON.stringify(bad));
+        assert(
+          !/\/Users\/|\/home\/|\.ts\b|\bC:\\/.test(bad.error.message),
+          "a path in: " + bad.error.message,
+        );
+      }
+
+      // the observation schema is still the only listed resource
+      const { resources } = (await c.request("resources/list", {})).result;
+      assert(
+        resources.length === 1 && resources[0].uri === OBSERVATION_URI,
+        profile + " lists " + JSON.stringify(resources),
+      );
+    } finally {
+      await c.close();
+    }
+  }
+});

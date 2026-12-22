@@ -192,9 +192,7 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - images from `screenshot`;
-    - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
-      `skill://` resources.
+    - images from `screenshot`.
 
     The last of them deletes this file.
 

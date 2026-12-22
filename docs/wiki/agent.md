@@ -130,6 +130,15 @@ exact first calls, whether cheats are allowed, how it would turn off what a huma
 can't see, how to show that the run repeats, whether it can see the picture, and
 which rule is missing. A wrong or guessed answer is a fault in the text.
 
+The same text is the MCP Skills extension's one skill, `skill://icaro/SKILL.md`
+(the overview) with `references/<topic>.md` for the other topics
+(`mcp/skills.ts`, on the SDK's `ext/skills`): `skills/list` finds it and
+`resources/read` reads it, in either protocol era. It is built from the guide's
+text in memory, not from files, and each profile has only its own topics. It
+adds nothing to `resources/list`, so a client without the extension sees what it
+saw before and has the `guide` tool. A URI the skill doesn't have gives
+"Resource not found" and its URI, with no path.
+
 In play, `truth: true` adds what only the game's server knows: monster health,
 doors, buttons, lifts, exits and teleporters. Every tool that returns an
 observation takes it, and it is off unless asked for. Off, the entity list still
@@ -269,8 +278,8 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: images from `screenshot`, and the guide as Skills
-  ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
+- Planned: images from `screenshot` ([agent-mcp](../design/agent-mcp.md)). It
+  replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
