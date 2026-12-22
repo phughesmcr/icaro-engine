@@ -499,6 +499,52 @@ function colour(r, g, b) {
 }
 
 Deno.test({
+  name:
+    "an alias skin's fullbright layer replaces the lit skin by its alpha and adds its colour",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer) => {
+      const alias = square({
+        position: [3, null],
+        normal: [3, 0],
+        uv: [2, null],
+        pose1: [3, null],
+        normal1: [3, 0],
+      });
+      const layer = (r, g, b, a) => {
+        const t = new THREE.DataTexture(
+          new Uint8Array([r, g, b, a]),
+          1,
+          1,
+          THREE.RGBAFormat,
+        );
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.minFilter = THREE.NearestMipmapNearestFilter;
+        t.magFilter = THREE.NearestFilter;
+        t.needsUpdate = true;
+        return t;
+      };
+      const aliasMesh = (map, fullbrightMap) => {
+        const material = glCreateAliasMaterial({ map, fullbrightMap });
+        material.setLighting(1, 1, 1, 0, 0, 0, true);
+        material.side = THREE.DoubleSide;
+        return new THREE.Mesh(alias, material);
+      };
+      const dark = colour(0, 0, 0);
+      const pixels = await drawRow(renderer, [
+        aliasMesh(dark, layer(0, 0, 255, 0)), // a glow image: its colour is added
+        aliasMesh(colour(255, 0, 0), layer(0, 255, 0, 255)), // an 8-bit fullbright texel
+        aliasMesh(colour(255, 0, 0), layer(0, 0, 0, 0)), // none
+      ], { count: 0 });
+      const hue = (i) =>
+        pixels.slice(i * 4, i * 4 + 3).map((v) => v >> 6).join();
+      assertEqual(hue(0), "0,0,3", "the glow's colour on a dark skin");
+      assertEqual(hue(1), "0,3,0", "the layer replaces the lit skin");
+      assertEqual(hue(2), "3,0,0", "no layer: the skin");
+    }),
+});
+
+Deno.test({
   name: "materials of one kind draw their own textures from one node build",
   ignore: adapter === null,
   fn: () =>
