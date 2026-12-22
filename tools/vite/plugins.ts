@@ -100,13 +100,16 @@ export function icaroHtmlRestorePlugin(): Plugin {
 
 /**
  * apps/web/src/main.ts loads the engine (apps/web/src/engine_start.ts and everything it pulls in,
- * three.js included) with a dynamic import() so the intro page doesn't wait
- * for it. Vite adds modulepreload links only for static imports, so this adds
- * links for the engine chunk and its static imports to the built index.html:
+ * three.js included) and the games (client_registry.ts) with a dynamic import()
+ * so the intro page doesn't wait for them. Vite adds modulepreload links only
+ * for static imports, so this adds links for every chunk the entry imports
+ * dynamically, all of which every start awaits, and their static imports to the
+ * built index.html:
  * - the browser fetches them while it fetches the entry chunk, not after
  *   running it;
  * - tools/client-build/bundle.js reads modulepreload links to fill sw.js's SHELL,
- *   so the install step precaches the engine and offline play still works.
+ *   so the install step precaches them all and offline play still works, also on
+ *   the first visit after a deploy.
  */
 export function icaroEnginePreloadPlugin(): Plugin {
   return {
@@ -134,7 +137,15 @@ export function icaroEnginePreloadPlugin(): Plugin {
           files.push(name);
           for (const dep of chunk.imports) visit(dep);
         };
-        visit(engine.fileName);
+        for (const item of Object.values(bundle)) {
+          if (item.type !== "chunk" || item.isEntry === false) continue;
+          for (const name of item.dynamicImports) visit(name);
+        }
+        if (files.includes(engine.fileName) === false) {
+          throw new Error(
+            "icaro-engine-preload: the entry has no engine_start",
+          );
+        }
         const links = files
           .filter((file) =>
             html.includes(`href="./${file}"`) === false &&

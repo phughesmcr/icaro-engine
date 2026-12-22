@@ -645,6 +645,89 @@ Deno.test("sw: activate drops other icaro caches only", async () => {
   if (!names.includes("someone-else")) fail("foreign cache deleted");
 });
 
+// An old deploy's worker with a tab open, then the next deploy's activates.
+// The tab's build is no longer on the server.
+async function deployOverTab() {
+  const chunk = SCOPE + "assets/server_worker-OldBuild.js";
+  const old = "icaro-v2-oldbuild1234";
+  const w = loadWorker(FILES);
+  await (await w.caches.open(old)).put(chunk, new Response("old chunk"));
+  w.windows.open = ["old-tab"];
+  w.windows.controlled = ["old-tab"];
+  await w.lifecycle("install");
+  await w.lifecycle("activate");
+  const pageLoaded = (worker) =>
+    worker.lifecycle("message", { data: { type: "cache-urls", urls: [] } });
+  return { w, chunk, old, pageLoaded };
+}
+
+Deno.test("sw: a tab open across a deploy still gets its build's chunks", async () => {
+  const { w, chunk, old, pageLoaded } = await deployOverTab();
+  await expectResponse(
+    await w.fetch(new Request(chunk), "old-tab"),
+    200,
+    "old chunk",
+  );
+
+  // another page loads the new build beside it, and the worker restarts
+  w.windows.open = ["old-tab", "new-tab"];
+  const restarted = loadWorker(FILES, w.caches);
+  restarted.windows.open = w.windows.open;
+  await pageLoaded(restarted);
+  if (!(await w.caches.keys()).includes(old)) fail("dropped under an open tab");
+
+  // the old tab has closed: the next page load drops its build
+  restarted.windows.open = ["new-tab"];
+  await pageLoaded(restarted);
+  if ((await w.caches.keys()).includes(old)) fail("kept with no tab to use it");
+});
+
+Deno.test("sw: a second deploy keeps every build a tab may still run", async () => {
+  const { w, chunk, old, pageLoaded } = await deployOverTab();
+  const next = loadWorker(
+    FILES,
+    w.caches,
+    Client_ServiceWorker(SW_SOURCE, ["assets/index-abcdefgh.js"], "next"),
+  );
+  next.windows.open = ["old-tab", "new-tab"];
+  await next.lifecycle("activate");
+  await expectResponse(
+    await next.fetch(new Request(chunk), "old-tab"),
+    200,
+    "old chunk",
+  );
+
+  next.windows.open = ["reloaded"];
+  await pageLoaded(next);
+  const names = await w.caches.keys();
+  if (names.includes(old) || names.includes(w.self.SW_CACHE_NAME)) {
+    fail("old builds kept: " + names.join(", "));
+  }
+  if (!names.includes(next.self.SW_CACHE_NAME)) fail("own cache dropped");
+});
+
+Deno.test("sw: an unchanged chunk a new page takes from an old build outlives it", async () => {
+  const { w, chunk, pageLoaded } = await deployOverTab();
+  await w.fetch(new Request(chunk), "new-tab");
+  w.windows.open = ["new-tab"];
+  await pageLoaded(w);
+  w.net.online = false;
+  await expectResponse(await w.fetch(new Request(chunk)), 200, "old chunk");
+});
+
+Deno.test("sw: with no room to note the open tabs, old builds go at once", async () => {
+  const w = loadWorker(FILES);
+  await w.caches.open("icaro-v2-oldbuild1234");
+  w.windows.open = ["old-tab"];
+  const own = await w.caches.open(w.self.SW_CACHE_NAME);
+  own.put = () =>
+    Promise.reject(new DOMException("full", "QuotaExceededError"));
+  await w.lifecycle("activate");
+  if ((await w.caches.keys()).includes("icaro-v2-oldbuild1234")) {
+    fail("a full origin kept an old build");
+  }
+});
+
 Deno.test("sw: a server error falls back to the stored copy, if there is one", async () => {
   const w = loadWorker(BASE_FILES);
   await w.fetch(new Request(SCOPE + "src/host.js"));

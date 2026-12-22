@@ -50,6 +50,7 @@ import {
   Client_ItchZip,
 } from "../../../tools/client-build/itch.js";
 import { Client_JoinGame } from "../../../tools/client-build/join.js";
+import { icaroEnginePreloadPlugin } from "../../../tools/vite/plugins.ts";
 import {
   pageHasRooms,
   pageOnItch,
@@ -1473,6 +1474,58 @@ Deno.test("client build: every Worker and worklet is precached, and a missing on
     );
     assert(without.missing.join() === name, `${name}: ${without.missing}`);
   }
+});
+
+Deno.test("client build: every chunk a start awaits is linked, so sw.js precaches it", () => {
+  const chunk = (fileName, facade, more = {}) => ({
+    type: "chunk",
+    fileName,
+    facadeModuleId: facade === null ? null : "/repo/" + facade,
+    isEntry: false,
+    isDynamicEntry: false,
+    imports: [],
+    dynamicImports: [],
+    ...more,
+  });
+  const engine = chunk("assets/engine-a1.js", "apps/web/src/engine_start.ts", {
+    isDynamicEntry: true,
+    imports: ["assets/three-c3.js"],
+    dynamicImports: ["assets/tracker-d4.js"],
+  });
+  const chunks = [
+    chunk("assets/index-e5.js", "apps/web/index.html", {
+      isEntry: true,
+      dynamicImports: ["assets/engine-a1.js", "assets/games-b2.js"],
+    }),
+    engine,
+    chunk("assets/games-b2.js", "src/games/client_registry.ts", {
+      isDynamicEntry: true,
+      imports: ["assets/three-c3.js"],
+    }),
+    chunk("assets/three-c3.js", null),
+    // the engine's own: loaded when a tracker file is found
+    chunk("assets/tracker-d4.js", "vendor/tracker.js", {
+      isDynamicEntry: true,
+    }),
+  ];
+  const bundle = Object.fromEntries(chunks.map((c) => [c.fileName, c]));
+  const html =
+    '<head><script type="module" src="./assets/index-e5.js"></script></head>';
+  const { handler } = icaroEnginePreloadPlugin().transformIndexHtml;
+  const assets = Client_IndexAssets(handler(html, { bundle }));
+  assert(
+    assets.join() ===
+      "assets/index-e5.js,assets/engine-a1.js,assets/three-c3.js," +
+        "assets/games-b2.js",
+    assets.join(),
+  );
+
+  chunks[0].dynamicImports = ["assets/games-b2.js"];
+  assertThrows(
+    () => handler(html, { bundle }),
+    /the entry has no engine_start/,
+    "an entry without the engine passed",
+  );
 });
 
 Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed bundles and build id", async () => {
