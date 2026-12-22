@@ -290,7 +290,13 @@ Light and colour:
 - Shadow maps are not planned: they don't serve link-shared multiplayer web games
   (owner, 21 December 2026). The lightmap already holds the world's shadows, and
   `r_shadows` draws Quake's simple ones under models.
-- Gamma changes the 3D view, not the 2D layer or VR.
+- Gamma and contrast change the HUD, menus and console as well as the 3D view,
+  as in QuakeSpasm and Ironwail, but each 2D quad is corrected before it blends,
+  not the finished frame: the same for opaque pixels, a little different for
+  translucent ones. A multiply-blend quad (CSQC's DRAWFLAG_MODULATE) uses gamma
+  alone, exact at contrast 1; above it the picture under it is already clamped to
+  1, where QuakeSpasm multiplies first. Nothing runs at gamma and contrast 1. In VR neither the view
+  nor the HUD layer is corrected.
 - Fog is Ironwail's: by distance from the eye, with its 0.85 factor. QuakeSpasm
   fogs by depth, so its maps are a little clearer in the middle of the view here.
 
