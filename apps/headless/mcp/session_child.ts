@@ -798,11 +798,14 @@ export async function session_child_run(
 
 // The arguments of the op that goes on from where a paused one stopped: its
 // own, less what it has done (a step's yaw, pitch and impulse, a count of
-// tics), with the tics left
+// tics), with the tics left. What the step was stopped before it did (left:
+// its look, an impulse not sent) goes on. A json step's moved counts from where
+// it goes on.
 export function session_resume_args(
   op: string,
   a: Args,
   done: number,
+  left: { look: boolean; impulse: number } = { look: false, impulse: 0 },
 ): Args {
   const keep = [
     ...(op === "step" ? ["buttons", "hold", "format"] : []),
@@ -820,22 +823,23 @@ export function session_resume_args(
     (a.max_tics as number | undefined) ??
       (op === "attack" ? ATTACK_DEFAULT_TICS : GOTO_DEFAULT_TICS);
   out[op === "step" ? "tics" : "max_tics"] = Math.max(1, asked - done);
+  if (op === "step") {
+    if (left.look) {
+      for (const key of ["yaw", "pitch", "face"]) {
+        if (a[key] !== undefined) out[key] = a[key];
+      }
+    }
+    if (left.impulse !== 0) out.impulse = left.impulse;
+  }
   return out;
 }
 
-// Where the game is, as an observation without truth shows it. It reads, so
-// that it can run between two tics.
+// Where the game is, as an observation without truth shows it. It only reads
+// (agentObserve would push stat events, read the event log and rebuild a level's
+// graph), so that it can run between two tics, or during one, without changing
+// what the game or the next observation shows.
 function progress_sample(e: SessionEngine): SessionProgress {
-  const report: AgentReport = {};
-  e.agent.agentObserve({
-    ents: 0,
-    events: false,
-    truth: false,
-    map: 0,
-    since: 0,
-    report,
-  });
-  return { tic: tic_now(e), status: report.status ?? null };
+  return { tic: tic_now(e), status: e.agent.agentStatus(false) };
 }
 
 // Runs a long op under the call's budget and progress. Past the budget the op
@@ -874,7 +878,15 @@ async function run_long(
     const done = tic_now(e) - tic0;
     return {
       text: e.agent.agentObserve(session_view(e, a)),
-      paused: { done, resume: session_resume_args(op, a, done) },
+      paused: {
+        done,
+        resume: session_resume_args(
+          op,
+          a,
+          done,
+          op === "step" ? e.agent.agentStepLeft() : undefined,
+        ),
+      },
     };
   } finally {
     clearTimeout(budget);

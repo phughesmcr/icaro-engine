@@ -934,9 +934,7 @@ function tool(
           long.ended(
             id,
             op,
-            err instanceof Error && err.message === "cancelled" ?
-              "cancelled" :
-              "failed",
+            signal.aborted ? "cancelled" : "failed",
           );
           throw err;
         } finally {

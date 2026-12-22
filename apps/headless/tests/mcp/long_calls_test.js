@@ -120,6 +120,25 @@ Deno.test("long_calls: the call that goes on has the tics left, and none of what
     same(step, { buttons: "forward", hold: true, ents: 0, tics: 200 }),
     JSON.stringify(step),
   );
+  // what the step was stopped before it did goes on
+  const left = session_resume_args(
+    "step",
+    { tics: 10, yaw: 30, face: 90, impulse: 2 },
+    0,
+    { look: true, impulse: 2 },
+  );
+  assert(
+    same(left, { tics: 10, yaw: 30, face: 90, impulse: 2 }),
+    JSON.stringify(left),
+  );
+  assert(
+    session_resume_args("goto", { id: 4, yaw: 3 }, 1, {
+      look: true,
+      impulse: 1,
+    })
+      .yaw === undefined,
+    "only a step's look and impulse go on",
+  );
   assert(
     session_resume_args("step", {}, 0).tics === 1,
     "a step's default is 1",
@@ -560,13 +579,14 @@ Deno.test({
 
 // A session that isn't a process: its request answers, and sends the progress
 // lines it is given first
-function stand_in(lines) {
+function stand_in(lines, delay = 0) {
   return {
     ended: null,
     onprogress: null,
-    request(op, _args, _call) {
+    async request(op, _args, _call) {
       if (op === "step") { for (const line of lines) this.onprogress?.(line); }
-      return Promise.resolve({
+      if (delay > 0) await sleep(delay);
+      return await Promise.resolve({
         text: op,
         data: { next: 0 },
         tic: 9,
@@ -596,6 +616,41 @@ const STATUS = {
   water: false,
   noclip: false,
 };
+
+Deno.test("long_calls: a task whose call ends after tasks/cancel stays cancelled, and the server goes on", async () => {
+  const errors = [];
+  const c = mcp_connect({
+    open: () => Promise.resolve(stand_in([], 400)), // ignores the cancel
+  });
+  const origin = console.error;
+  console.error = (m) => errors.push(String(m));
+  try {
+    const call = (name, args, meta = MODERN_META) =>
+      c.request("tools/call", { name, arguments: args, _meta: meta });
+    const get = (taskId) =>
+      c.request("tasks/get", { taskId, _meta: TASKS_META });
+    await call("open", {});
+    const made = (await call("step", { session: "s1", tics: 2 }, TASKS_META))
+      .result;
+    assert(made.resultType === "task", JSON.stringify(made));
+    const cancelled = await c.request("tasks/cancel", {
+      taskId: made.taskId,
+      _meta: TASKS_META,
+    });
+    assert(cancelled.error === undefined, JSON.stringify(cancelled));
+    await sleep(900); // the call ends, as a completed one
+    const task = (await get(made.taskId)).result;
+    assert(task.status === "cancelled", JSON.stringify(task));
+    assert(task.result === undefined, "a cancelled task has no result");
+    // the server answers, and nothing was reported as an error
+    const after = await call("step", { session: "s1", tics: 1 });
+    assert(after.result.isError !== true, JSON.stringify(after));
+    assert(errors.length === 0, "reported: " + errors.join("|"));
+  } finally {
+    console.error = origin;
+    await c.close();
+  }
+});
 
 Deno.test("long_calls: an event carries an observation's status and nothing the game didn't show", async () => {
   const lines = [

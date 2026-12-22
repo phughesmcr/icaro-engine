@@ -134,7 +134,10 @@ its resume end on the same tic and hash as one unbroken call. A call that
 declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol
 2026-07-28, becomes a Task instead (ttl 1 h, poll 1 s) with a budget of 5 min
 (`AGENT_MCP_TASK_BUDGET`); the task's status message follows the game
-(`step: tic N hp=H pos=...`) and `tasks/cancel` stops it as a cancel does. Over
+(`step: tic N hp=H pos=...`) and `tasks/cancel` stops it as a cancel does. A task holds its session as a running call does: the
+calls after it, `observe` too (it has side effects), wait until it ends or is
+cancelled, so its progress is read from the task or the events. A plain call's
+budget starts when it runs, not when it waits in the queue. Over
 stdio the task id is its only guard. The Tasks and Events extensions come from
 the SDK (`ext/tasks`, `ext/events`), in `mcp/long_calls.ts`.
 
@@ -145,7 +148,11 @@ observation without truth, about every second while a long call runs. An
 now), or push it with `events/stream` over stdio; there are no webhooks. A
 benchmark agent sees nothing in it that its observation doesn't: the child
 makes the status, and the server drops any progress line that isn't exactly a
-status. A call that `exec` brings adds its op to `LONG_OPS`
+status. The sampler only reads (`agentStatus(false)`), so it changes no event and
+no state, and may run between two tics. A paused `step` goes on with what it
+hadn't done: an impulse not sent yet (after a map change it waits for the first
+tic that sends a move) and a look not yet applied. A json step's `moved` counts
+from where it goes on. A call that `exec` brings adds its op to `LONG_OPS`
 (`mcp/session_child.ts`) and reports through the same hook.
 
 There are two clocks. In **lockstep** the game stands still until the agent

@@ -91,6 +91,20 @@ export function agentStep(
     agentRendering(opts.render, () => agentStepNow(action, tics, opts))
   );
 }
+// What the last step hadn't done when it stopped: its look, and the impulse it
+// hadn't sent
+const stepLeft = { look: false, impulse: 0 };
+
+/**
+ * What the last step did not do before it was cancelled or failed: look is
+ * whether its yaw, pitch and face went unapplied, impulse the one it hadn't
+ * sent (0 for none). A step that goes on asks for them again. It is valid
+ * until the next step starts.
+ */
+export function agentStepLeft(): Readonly<{ look: boolean; impulse: number }> {
+  return stepLeft;
+}
+
 async function agentStepNow(
   action: AgentAction,
   tics: number,
@@ -100,6 +114,12 @@ async function agentStepNow(
   if (agentStore.mode === "lockstep") agentCheckRemote();
   tics = Math.max(0, Math.min(72 * 60, Math.floor(Number(tics) || 0)));
 
+  const impulse = Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
+      action.impulse! < 256 ?
+    action.impulse! :
+    0;
+  stepLeft.look = true;
+  stepLeft.impulse = impulse;
   if (agentLoading()) await agentSettle();
 
   // A step that names no buttons leaves the held ones as they are: none, or
@@ -108,10 +128,7 @@ async function agentStepNow(
     null :
     agentParseButtons(action.buttons);
   agentApplyLook(action);
-  const impulse = Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
-      action.impulse! < 256 ?
-    action.impulse! :
-    0;
+  stepLeft.look = false;
   // id's CL_SendMove drops a level's first two moves (cl.movemessages), and
   // an impulse goes out in one move only: in lockstep it waits for the first
   // tic whose move is sent, so a step right after a map doesn't lose it
@@ -119,6 +136,7 @@ async function agentStepNow(
   if (impulseDue !== 0 && agentStore.mode !== "lockstep") {
     cmdExecuteString("impulse " + impulseDue, srcCommand);
     impulseDue = 0;
+    stepLeft.impulse = 0;
   }
   if (names !== null) agentSetButtons(names);
 
@@ -135,6 +153,7 @@ async function agentStepNow(
         if (impulseDue !== 0 && cl.movemessages >= 2) {
           cmdExecuteString("impulse " + impulseDue, srcCommand);
           impulseDue = 0;
+          stepLeft.impulse = 0;
         }
         await agentTic();
         // A level change mid-step: finish loading before counting on
@@ -153,11 +172,13 @@ async function agentStepNow(
     }
   } catch (err) {
     // cancelled (agentCancel) or failed mid-step: let go as a finished step would
+    stepLeft.impulse = impulseDue;
     if (names !== null && action.hold !== true) agentReleaseButtons();
     throw err;
   }
 
   // too few tics for a move to go out: it goes with the next one sent
+  stepLeft.impulse = 0;
   if (impulseDue !== 0) {
     cmdExecuteString("impulse " + impulseDue, srcCommand);
     agentPushEvent("impulse " + impulseDue + ": not sent yet, step on");

@@ -174,6 +174,96 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
   }
 });
 
+Deno.test("session_child: sampling the progress of a long op changes nothing the game or the events show", async () => {
+  // One long step, which samples about once a second, against the same tics in
+  // calls of 60 that sample never (a call under a second sends no progress)
+  const run = async (chunk) => {
+    const s = spawn();
+    try {
+      await s.ok("open", CONTENT);
+      await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 11 });
+      let sampled = 0;
+      const total = 4320;
+      for (let done = 0; done < total; done += chunk) {
+        await s.ok("step", {
+          tics: chunk,
+          buttons: "forward",
+          yaw: done === 0 ? 7 : 0,
+          hold: true,
+          ents: 0,
+        });
+        sampled += s.progress.length;
+      }
+      const end = await s.ok("observe", { ents: 0, since: 0 });
+      return { sampled, text: end.text, hash: end.hash, tic: end.tic };
+    } finally {
+      await s.end();
+    }
+  };
+  const long = await run(4320);
+  const short = await run(60);
+  assert(long.sampled >= 1, "the long step sent no progress");
+  assert(short.sampled === 0, "the short ones sent " + short.sampled);
+  assert(
+    long.tic === short.tic && long.hash === short.hash,
+    "the game differs",
+  );
+  assert(
+    long.text === short.text,
+    "the events differ:\n" + long.text + "\n" + short.text,
+  );
+});
+
+Deno.test("session_child: a step paused before its impulse went out asks for it again, and ends as an unbroken one does", async () => {
+  const end = async (first, budget_ms) => {
+    const s = spawn();
+    try {
+      await s.ok("open", CONTENT);
+      await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 5 });
+      await s.ok("cmd", { text: "map " + GD_MAPS.level });
+      let args = { tics: 60, impulse: 2, yaw: 20, ents: 0 };
+      let r;
+      let pauses = 0;
+      let carried = 0;
+      for (let i = 0; i < 300; i++) {
+        const reply = await s.call("step", args, {
+          budget_ms: i === 0 ? first : budget_ms,
+        });
+        assert(reply.ok === true, JSON.stringify(reply));
+        r = reply.result;
+        if (r.paused === undefined) break;
+        pauses++;
+        args = r.paused.resume;
+        if (args.impulse !== undefined) carried++;
+        // an impulse the step stopped before it sent comes back, with what is left
+        assert(
+          (args.impulse === undefined || args.impulse === 2) &&
+            (args.yaw === undefined || args.yaw === 20),
+          JSON.stringify(args),
+        );
+      }
+      assert(r.paused === undefined, "never finished");
+      return { pauses, carried, tic: r.tic, hash: r.hash, text: r.text };
+    } finally {
+      await s.end();
+    }
+  };
+  const whole = await end(60000, 60000);
+  assert(whole.pauses === 0, "the unbroken one paused");
+  // Where the first call stops is the clock's: after a tic or so, with the map
+  // just changed, it is before the impulse went out about as often as not. Each
+  // run ends as the unbroken one does; one of them carried the impulse on.
+  let carried = 0;
+  for (let attempt = 0; attempt < 6 && carried === 0; attempt++) {
+    const cut = await end(1, 15);
+    assert(cut.pauses >= 1, "the budget never ran out");
+    assert(cut.tic === whole.tic, cut.tic + " != " + whole.tic);
+    assert(cut.hash === whole.hash, "the cut run differs: " + cut.text);
+    carried = cut.carried;
+  }
+  assert(carried >= 1, "no resume carried the impulse");
+});
+
 Deno.test("session_child: the map tier and truth need a local server; the protocol's refusals", async () => {
   const s = spawn();
   try {

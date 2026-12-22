@@ -53,6 +53,7 @@ export {
   agentMenu,
   agentPlayer,
   agentState,
+  agentStatus,
   agentStatusText,
   agentUI,
   agentUIFacts,
@@ -72,6 +73,7 @@ export {
   agentObserve,
   agentStateHashNow,
   agentStep,
+  agentStepLeft,
 } from "./observe.ts";
 export {
   agentServerActive,
