@@ -50,6 +50,8 @@ export interface InWebPort {
   checkParm: (parm: string) => number;
   cbufAddText: (text: string) => void;
   cmdAddCommand: (name: string, fn: () => void) => void;
+  cmdArgc: () => number;
+  cmdArgv: (i: number) => string;
   cvarRegisterVariable: (v: CvarDesc) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   sBlockSound: () => void;
@@ -125,6 +127,8 @@ export const inWebDefaults: Readonly<InWebPort> = Object.freeze({
   checkParm: (_parm: string) => 0,
   cbufAddText: (_text: string) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
+  cmdArgc: () => 0,
+  cmdArgv: (_i: number) => "",
   cvarRegisterVariable: (_v: CvarDesc) => {},
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   sBlockSound: () => {},
