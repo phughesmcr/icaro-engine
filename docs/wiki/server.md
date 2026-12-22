@@ -201,7 +201,7 @@ Defaults:
   use 0.05. Rooms use it, in a browser (the page's value) and in Deno.
 - `sv_aim` is 1, which turns vertical autoaim off, as in QuakeSpasm and Ironwail.
   id's is 0.93.
-- `sv_altnoclip` is 0; QuakeSpasm and Ironwail use 1.
+- `sv_altnoclip` is 1, as in QuakeSpasm and Ironwail: noclip flies where you look.
 
 Old physics bugs that id, QuakeSpasm and Ironwail keep, from Quake Info Pool's
 list. A fix that no map or mod depends on is always on, with no cvar:

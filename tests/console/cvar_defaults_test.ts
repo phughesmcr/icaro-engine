@@ -28,7 +28,11 @@ import {
   sv_autosave_interval,
   sys_ticrate,
 } from "../../src/sim/rules_cvars.ts";
-import { sv_aim, sv_autoload } from "../../src/sim/server_cvars.ts";
+import {
+  sv_aim,
+  sv_altnoclip,
+  sv_autoload,
+} from "../../src/sim/server_cvars.ts";
 import { max_edicts, nomonsters } from "../../src/vm/edict.ts";
 
 const SAVED = true;
@@ -59,6 +63,8 @@ const TABLE: [
   [sv_autoload, "sv_autoload", "2", SAVED],
   // QuakeSpasm's: autoaim is off, so a shot goes where the player looks
   [sv_aim, "sv_aim", "1", NOT_SAVED],
+  // QuakeSpasm's and Ironwail's: noclip flies where the player looks
+  [sv_altnoclip, "sv_altnoclip", "1", SAVED],
   [sys_ticrate, "sys_ticrate", String(1 / 60), NOT_SAVED],
   [nomonsters, "nomonsters", "0", NOT_SAVED],
   [max_edicts, "max_edicts", "16384", NOT_SAVED],
