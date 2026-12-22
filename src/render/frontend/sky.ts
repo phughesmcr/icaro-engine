@@ -14,8 +14,8 @@
 // - The faces are fetched on demand (game_files.ts defers image files), so the box
 //   appears once they arrive; the scrolling sky shows until then.
 // - Ironwail draws faces that aren't all square and the same size as six
-//   separate box sides. The rerelease add-ons ship only square, same-size
-//   faces, so such a set warns and keeps the scrolling sky.
+//   separate box sides. Here each is stretched to one square, so the box
+//   keeps its single cube-map path (see skyLoadSkyBoxFaces).
 // - Ironwail keeps every box loaded since the last map unload; this keeps
 //   only the current one, and drops it on a map that doesn't use it.
 // - A box's wind file is fetched, so it may arrive after the box does. A box
@@ -44,6 +44,7 @@ import {
 import type { SceneResources } from "../../platform/ports/scene_port.ts";
 import { skyroom, skyRoomSet, skySkyRoomCommandF } from "./sky_room.ts";
 import { r_skywind, rRefdef } from "./refdef.ts";
+import { gl_max_size } from "../shared/cvars.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -104,29 +105,103 @@ function skySkyBoxFilename(name: string, i: number): string {
 }
 
 /**
+ * A face of width by height RGBA texels at size by size: averaged when it
+ * shrinks, bilinear when it grows. Not a hot path: a box loads once.
+ */
+function skyResizeFace(image: DecodedImage, size: number): Uint8Array {
+  const { data, width, height } = image;
+  const out = new Uint8Array(size * size * 4);
+  const xs = width / size;
+  const ys = height / size;
+  for (let y = 0; y < size; y++) {
+    const y0 = y * ys;
+    const y1 = y0 + ys;
+    for (let x = 0; x < size; x++) {
+      const x0 = x * xs;
+      const x1 = x0 + xs;
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      if (xs > 1 || ys > 1) {
+        // shrinking an axis: the mean of the texels it covers
+        for (
+          let sy = Math.floor(y0);
+          sy < Math.min(height, Math.ceil(y1));
+          sy++
+        ) {
+          for (
+            let sx = Math.floor(x0);
+            sx < Math.min(width, Math.ceil(x1));
+            sx++
+          ) {
+            const p = (sy * width + sx) * 4;
+            r += data[p];
+            g += data[p + 1];
+            b += data[p + 2];
+            a += data[p + 3];
+            n++;
+          }
+        }
+        const o = (y * size + x) * 4;
+        out[o] = r / n + 0.5;
+        out[o + 1] = g / n + 0.5;
+        out[o + 2] = b / n + 0.5;
+        out[o + 3] = a / n + 0.5;
+      } else {
+        // growing: bilinear between the four nearest texel centres
+        const fx = Math.min(Math.max((x0 + x1) / 2 - 0.5, 0), width - 1);
+        const fy = Math.min(Math.max((y0 + y1) / 2 - 0.5, 0), height - 1);
+        const ix = Math.floor(fx), iy = Math.floor(fy);
+        const jx = Math.min(ix + 1, width - 1),
+          jy = Math.min(iy + 1, height - 1);
+        const tx = fx - ix, ty = fy - iy;
+        const o = (y * size + x) * 4;
+        for (let k = 0; k < 4; k++) {
+          const top = data[(iy * width + ix) * 4 + k] * (1 - tx) +
+            data[(iy * width + jx) * 4 + k] * tx;
+          const bot = data[(jy * width + ix) * 4 + k] * (1 - tx) +
+            data[(jy * width + jx) * 4 + k] * tx;
+          out[o + k] = top * (1 - ty) + bot * ty + 0.5;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The most a box with faces of different shapes is stretched to, a side. */
+const SKYBOX_STRETCH_MAX = 2048;
+
+/**
  * The image part of skyLoadSkyBox, from the faces already read. Returns
  * { size, faces } with faces the six RGBA faces in cubemapOrder (null for a
- * missing one, which is drawn black), or null when no face loaded or they
- * aren't all square and the same size.
+ * missing one, which is drawn black), or null when no face loaded.
+ *
+ * gl_max_size caps the faces' size, as Ironwail's TexMgr_SafeTextureSize does
+ * (it rounds the cap up to a power of two; gl_picmip doesn't apply to a box),
+ * and a stretched box has a cap of its own, SKYBOX_STRETCH_MAX. Faces that aren't all square and the same size are
+ * each stretched to one square, the largest side among them: Ironwail draws
+ * them as six separate quads, each face over its side of the cube; stretched
+ * to a cube map they look the same, and the box keeps one draw path.
+ * @see Ironwail Quake/gl_sky.c Sky_LoadSkyBox
  */
 export function skyLoadSkyBoxFaces(
   name: string,
   data: readonly (DecodedImage | null)[],
 ): SkyBoxFaces | null {
   let numloaded = 0;
-  let samesize = 0;
+  let size = 0;
+  let samesize = true;
 
   for (let i = 0; i < 6; i++) {
     const image = data[i];
     if (image !== null) {
       numloaded++;
-      if (image.width !== image.height) {
-        samesize = -1;
-      } else if (samesize === 0) {
-        samesize = image.width;
-      } else if (samesize !== image.width) {
-        samesize = -1;
+      if (
+        image.width !== image.height || (size !== 0 && size !== image.width)
+      ) {
+        samesize = false;
       }
+      if (size === 0) size = image.width;
+      size = Math.max(size, image.width, image.height);
     } else {
       conPrintf("Couldn't load " + skySkyBoxFilename(name, i) + "\n");
     }
@@ -136,20 +211,27 @@ export function skyLoadSkyBoxFaces(
     return null;
   }
 
-  if (samesize <= 0) {
-    conPrintf(
-      "Skybox " + name + ": the faces are not all square and the same size\n",
-    );
-    return null;
-  }
+  // 0 sets no cap
+  const maxSize = gl_max_size.value | 0;
+  if (maxSize > 0 && size > maxSize) size = maxSize;
+  // A box that has to be stretched to a square is capped whatever gl_max_size
+  // is: a 16384x1 face would else become a 1 GB square. (Sets that are all
+  // square and one size are passed on as they are.)
+  if (!samesize && size > SKYBOX_STRETCH_MAX) size = SKYBOX_STRETCH_MAX;
 
   const faces: (Uint8Array | null)[] = new Array(6);
   for (let i = 0; i < 6; i++) {
     const image = data[cubemapOrder[i]];
-    faces[i] = image !== null ? image.data : null;
+    if (image === null) {
+      faces[i] = null;
+    } else if (samesize && image.width === size) {
+      faces[i] = image.data;
+    } else {
+      faces[i] = skyResizeFace(image, size);
+    }
   }
 
-  return { size: samesize, faces };
+  return { size, faces };
 }
 
 /** Makes `sky` the box the backend draws, or null for the scrolling sky. */

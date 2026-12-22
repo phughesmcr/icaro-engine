@@ -344,8 +344,12 @@ Replacement images:
   80 ms slower on a simulated 170 ms, 9 Mbit/s link (the header reads: one
   round trip).
 - `gl_picmip` and `gl_max_size` shrink those of walls, water and models when they
-  load, and not those of skyboxes, particles or 2D pictures. In the other engines
+  load; `gl_max_size` alone shrinks a skybox's faces (as Ironwail does; `gl_picmip`
+  doesn't). Particles and 2D pictures keep their size. In the other engines
   `gl_max_size` shrinks all of them.
+- A skybox whose faces aren't all square and the same size has each face stretched
+  to one square, the largest side, at most 2048 whatever `gl_max_size` is. Ironwail draws six separate quads instead; the
+  picture is the same and the box keeps one cube-map path.
 - Each loader picks between formats as the engine it came from: `.png` before
   `.tga` for walls and skyboxes (Ironwail), the reverse for particles
   (Quakespasm-Spiked).
