@@ -33,7 +33,7 @@ export const GUIDE_MAP = [
 const SEED =
   'Repeatable runs: give start a seed. The same content, map, skill, seed and calls then give the same "tic=N hash=H" at the end of each result, so your list of calls and its hashes are the proof of a run.';
 const FAIR_PLAY =
-  "Fair play: nothing here stops a cheat, so in a run meant to be fair, or to be compared, use no cheats (cmd's god, give, noclip, notarget, fly, setpos and map; impulse 9, 11 and 255), and don't act on an entity marked hidden, which is behind a wall. Don't pass truth: true (it adds hpN and what only the server knows) or map: N (a map around you) to a call that returns an observation: both are off unless a call asks. goto, use, turn_to and attack are allowed, but they aim and find the way for you: say so if you used them.";
+  "Fair play: nothing here stops a cheat, so in a run meant to be fair, or to be compared, use no cheats (cmd's god, give, noclip, notarget, fly, setpos and map; impulse 9, 11 and 255), and don't act on an entity marked hidden, which is behind a wall. Don't pass truth: true (it adds hpN and what only the server knows) or map: N (a map around you) to a call that returns an observation: both are off unless a call asks. goto, use, turn_to and attack are allowed, but they aim and find the way for you: say so if you used them. exec runs the same calls in a loop, under the same rules, and its result lists them with their hashes.";
 const FAIR_BENCHMARK =
   "Fair play is enforced: raw input, the menus, and only what is in your line of sight. An impulse off the game's list is refused (Quake's is 1-8, 10 and 12: no cheats such as 9 or 255), and so are the console and loading a save. Saving isn't, and dying restarts the level.";
 const SCORE =
@@ -127,10 +127,26 @@ ${
         `cmd {text} runs console text ("map <name>", "sensitivity 5") and returns what it printed, a page at a time. Its last line then says how to read on: cmd {from: N}, which runs nothing. In a game, cmd takes a tic or two.
 quit ends the game, not the session: start begins another.`
     }`,
+  // Play and dev only: benchmark has no exec (agent_guide_topics leaves it out)
+  exec: (bench: boolean) =>
+    bench ?
+      "exec is not in the benchmark profile." :
+      `exec {session, code} runs JavaScript against the play functions in one call, for a loop that needs no thinking between calls: walk until something shows, shoot until it dies, press on until you are hurt. Its code is the body of an async function. start, step, goto, use, turn_to, attack, observe, cmd, key and menu are its parameters: each takes its tool's arguments as one object, without session, and resolves with the observation's fields (status, entities, events, ...) and its text, tic and hash. A call that fails throws. End with return of what you want to see (a number, a few fields, o.text): it is cut at 8,000 characters.
+Example: let o = await observe(); for (let n = 0; n < 20 && o.status.hp > 50; n++) { o = await step({buttons: "forward", tics: 18}); } return [o.status.hp, o.text];
+The code has no files, network or environment, and console.log lines come back. Math.random and crypto.getRandomValues are seeded (seed, default 1); Date.now(), new Date() and performance.now() are frozen, so use step's tics for time. Typed arrays and buffers may hold 64 MB in all.
+Limits: max_tics, the game's tics in all (default 7200 = 100 s of game time), and max_ms, wall time (default 30000, at most 55000). A run that reaches one stops with the game where it is, and says so: call exec again.
+Every call goes through the rules of the tools, so nothing is allowed here that they refuse. The result lists the first 200 calls, each with the tic and hash after it: the same seed, map, skill and calls give the same hashes, so the list repeats the run, unless it says replayable: false (over 200 calls, or an argument cut at 200 characters).`,
 } as const;
 
 export type GuideTopic = keyof typeof TOPICS;
 export const GUIDE_TOPICS = Object.keys(TOPICS) as GuideTopic[];
+
+/** The topics a profile's guide has: benchmark has no exec */
+export function agent_guide_topics(profile: GuideProfile): GuideTopic[] {
+  return profile === "benchmark" ?
+    GUIDE_TOPICS.filter((t) => t !== "exec") :
+    GUIDE_TOPICS;
+}
 
 /** A topic of the guide, for a profile's tools */
 export function agent_guide(topic: GuideTopic, profile: GuideProfile): string {
@@ -147,9 +163,11 @@ export function agent_instructions(profile: GuideProfile): string {
   return `Plays Quake with no screen, in sessions${
     bench ? ", by a benchmark's rules" : ""
   }. Call open first: it returns a session id, which every other tool but guide takes, and the start map. Then start {session, map: <the start map>, skill: 1, seed: 1}, and play with ${
-    bench ? "step" : "goto, use, attack, turn_to and step"
+    bench ?
+      "step" :
+      "goto, use, attack, turn_to and step (exec loops over them)"
   }. Each result is a text observation. close ends a session. guide {topic} explains the rest; topics: ${
-    GUIDE_TOPICS.join(", ")
+    agent_guide_topics(profile).join(", ")
   }.
 ${SEED}
 ${bench ? FAIR_BENCHMARK : FAIR_PLAY}

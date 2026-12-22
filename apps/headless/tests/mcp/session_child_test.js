@@ -37,6 +37,15 @@ function spawn(profile = "play") {
     child,
     // the progress lines a long op sent, unasked, since the last call
     progress: [],
+    // One line to the child, and the next line from it
+    async send(message) {
+      await writer.write(encoder.encode(JSON.stringify(message) + "\n"));
+    },
+    async read() {
+      const { value, done } = await lines.next();
+      assert(done !== true, "the child ended");
+      return JSON.parse(value);
+    },
     async call(op, ...args) {
       const id = next++;
       this.progress = [];
@@ -686,4 +695,62 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
   e.cvar.cvarSet("sv_autoload", "2");
   await run("observe", { ents: 0 });
   assert(e.serverCvars.sv_autoload.value === 0, "sv_autoload came back");
+});
+
+// exec runs in the agent-mcp server, which sends its calls as the tools'
+// requests: the child has no op for it, in any profile, and says how many tics
+// each op ran, which the server's tic cap counts
+Deno.test("session_child: exec is no op here, and a result says the tics it ran", async () => {
+  for (const profile of ["play", "benchmark"]) {
+    const s = spawn(profile);
+    try {
+      await s.ok("open", CONTENT);
+      const r = await s.call("exec", { code: "return 1" });
+      assert(
+        r.ok === false && /unknown op "exec"/.test(r.error),
+        profile + ": " + JSON.stringify(r),
+      );
+    } finally {
+      await s.end();
+    }
+  }
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    const stepped = await s.ok("step", { tics: 10 });
+    assert(stepped.ran === 10, "step 10 ran " + stepped.ran);
+    const seen = await s.ok("observe", { ents: 0 });
+    assert(seen.ran === 0, "observe ran " + seen.ran);
+  } finally {
+    await s.end();
+  }
+});
+
+// A cancelled step failed after it ran some tics, and its error says so, for
+// exec's cap
+Deno.test("session_child: a cancelled op's error says the tics it ran", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { seed: 1 });
+    const id = 100;
+    await s.send({ id, op: "step", args: [{ tics: 72 * 60 }] });
+    await new Promise((r) => setTimeout(r, 300));
+    await s.send({ op: "cancel", args: [id] });
+    const reply = await s.read();
+    assert(
+      reply.id === id && reply.ok === false && reply.error === "cancelled",
+      JSON.stringify(reply),
+    );
+    assert(
+      Number.isInteger(reply.ran) && reply.ran > 0 && reply.ran < 72 * 60,
+      "ran " + reply.ran,
+    );
+    // an error before any op runs says none, and the child answers on
+    const bad = await s.call("nope", {});
+    assert(bad.ok === false && (bad.ran ?? 0) === 0, JSON.stringify(bad));
+  } finally {
+    await s.end();
+  }
 });

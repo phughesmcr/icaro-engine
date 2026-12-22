@@ -240,7 +240,7 @@ const optionsRows: readonly OptionsRow[] = [
   // Web-only: the Advanced pages (mAdvanced*) for cvars that phone and
   // tablet players could otherwise only set from the console
   { id: "options.advanced", label: "              Advanced" },
-  // Web-only: the Game data panel (src/platform/browser/userdata.ts), where a
+  // Web-only: the Game data panel (apps/web/src/game_data_panel.ts), where a
   // player adds
   // their own registered or mission-pack paks and moves saves and demos
   { id: "options.game_data", label: "             Game data" },

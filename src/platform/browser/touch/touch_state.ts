@@ -9,6 +9,8 @@ export interface TouchControl {
   move(e: PointerEvent): void;
   /** e: the pointerup; null when the pointer was cancelled or lost */
   up(id: number, e: PointerEvent | null): void;
+  /** Client QuakeC is never offered the finger (touch_program.ts) */
+  system?: boolean;
 }
 
 /** What more than one touch module writes */

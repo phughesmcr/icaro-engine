@@ -117,7 +117,7 @@ const SHELL = [
   "static/backdrop-tall.png",
 ];
 
-// The formats the game plays: the extensions of cd_audio.ts MUSIC_HANDLERS,
+// The formats the game plays: the extensions of music_formats.ts MUSIC_HANDLERS,
 // copied because this classic worker imports nothing (apps/web/tests/sw_test.js checks
 // that the two agree)
 const MUSIC_EXTENSIONS = [

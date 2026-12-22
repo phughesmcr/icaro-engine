@@ -65,6 +65,13 @@
 // runs here, in session_child_run, for every op. No bot joins a public room:
 // headlessInit registers no remote transports, and the child has no network.
 //
+// exec (mcp/exec.ts) runs model-written JS in a Deno process with no grants,
+// started by the agent-mcp server, not by this child: this child has no
+// --allow-run, since Deno doesn't limit what a subprocess may do and a child
+// loads maps and mods from anyone. Its calls reach this child as the tools'
+// requests do, so this gate and the tic count and hash are the tools'. It has
+// no op here, and benchmark's tool list has none.
+//
 // Benchmark (docs/wiki/agent.md): raw input, the menus and the observation,
 // with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto, use,
 // turn_to, attack or cmd); truth: true and the map tier are refused even with
@@ -145,6 +152,8 @@ export type SessionResult = {
   data?: AgentReport;
   tic: number;
   hash: string;
+  // the game's tics the op ran (exec's cap counts them)
+  ran?: number;
   record?: SessionRecord[];
   // a dev session's, once a write (dev_write, eval) has changed the game
   // since its start: the hash is then no replay's
@@ -810,9 +819,20 @@ export async function session_child_run(
     e: SessionEngine,
     args: Args,
   ) => Promise<string> | string;
-  const out = await run_long(e, op, a, limits, resumed, () => run(e, a));
+  const tics0 = e.agent.agentTics();
+  let out;
+  try {
+    out = await run_long(e, op, a, limits, resumed, () => run(e, a));
+  } catch (err) {
+    // an op that failed after some tics (a cancel) still ran them
+    if (err instanceof Error) {
+      (err as { ran?: number }).ran = e.agent.agentTics() - tics0;
+    }
+    throw err;
+  }
+  const ran = e.agent.agentTics() - tics0;
   const hash = await e.agent.agentStateHashNow();
-  const result: SessionResult = { text: out.text, tic: tic_now(e), hash };
+  const result: SessionResult = { text: out.text, tic: tic_now(e), hash, ran };
   if (out.paused !== undefined) result.paused = out.paused;
   if (dropped !== undefined) result.dropped = dropped;
   // a paused call's facts are those of the observation it answered; the op's
@@ -1018,9 +1038,11 @@ async function serve(): Promise<void> {
         e.agent.agentCancel(false);
       }
     } catch (err) {
+      const ran = (err as { ran?: unknown }).ran;
       reply(id, {
         ok: false,
         error: err instanceof Error ? err.message : String(err),
+        ...(typeof ran === "number" ? { ran } : {}),
       });
     }
   };

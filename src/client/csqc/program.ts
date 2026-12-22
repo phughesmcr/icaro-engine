@@ -1832,15 +1832,21 @@ function csqcConsoleLink(fnum: number, text: string, info: string): boolean {
 }
 
 /**
- * CSQC_InputEvent(type, key, unicode, 0) for a key press or release: true when
- * the program swallowed it. `unicode` is the character a press types, 0 for a
+ * CSQC_InputEvent(type, key, unicode, device) for a key press or release: true
+ * when the program swallowed it. `device` is 0, or the number of the finger
+ * whose K_MOUSE1 this is. `unicode` is the character a press types, 0 for a
  * release or a key that types none; deviation: Quakespasm-Spiked always gives 0,
  * FTEQW gives the character, which csqctest's light editor reads to type a
  * value.
  * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
  * @see FTEQW engine/client/pr_csqc.c CSQC_KeyPress
  */
-function csqcKeyEvent(down: boolean, key: number, unicode: number): boolean {
+function csqcKeyEvent(
+  down: boolean,
+  key: number,
+  unicode: number,
+  device = 0,
+): boolean {
   if (csqcCanHook(csqc.inputevent) === false) return false;
 
   prSwitchQCVM(clQcvm);
@@ -1849,7 +1855,7 @@ function csqcKeyEvent(down: boolean, key: number, unicode: number): boolean {
     // x: the key, y: its character
     for (let p = 1; p <= 3; p++) {
       const v = prGlobalVector(OFS_PARM0 + p * 3);
-      v[0] = p === 1 ? keyNativeToQC(key) : p === 2 ? unicode : 0;
+      v[0] = p === 1 ? keyNativeToQC(key) : p === 2 ? unicode : device;
       v[1] = 0;
       v[2] = 0;
     }
@@ -1892,7 +1898,8 @@ const _cursor = new Float32Array(2);
 /**
  * CSQC_InputEvent for the mouse (types 2 and 3): the move of the mouse in
  * counts, or the cursor in the 2D surface's own units (width and height are
- * the CSS size of the pointer's surface). True when the program swallowed it.
+ * the CSS size of the pointer's surface). device is 0 for the mouse, or a
+ * finger's number from 1. True when the program swallowed it.
  * @see Quakespasm-Spiked Quake/in_sdl.c IN_MouseMove
  */
 export function csqcMouseEvent(
@@ -1901,6 +1908,7 @@ export function csqcMouseEvent(
   b: number,
   width = 0,
   height = 0,
+  device = 0,
 ): boolean {
   if (csqc.full === false || csqcCanHook(csqc.inputevent) === false) {
     return false;
@@ -1919,7 +1927,7 @@ export function csqcMouseEvent(
     prSetGlobalFloat(OFS_PARM0, type);
     for (let p = 1; p <= 3; p++) {
       const v = prGlobalVector(OFS_PARM0 + p * 3);
-      v[0] = p === 1 ? a : p === 2 ? b : 0;
+      v[0] = p === 1 ? a : p === 2 ? b : device;
       v[1] = 0;
       v[2] = 0;
     }

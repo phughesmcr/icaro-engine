@@ -125,8 +125,10 @@ model round trip. That is the reason to have it; with under 20 tools, schema
 size is not. An `act` tool that takes any macro would still need a model turn for
 every decision, so there is no `act` tool.
 
-- **It runs in a Deno subprocess with no permissions,** started by the session
-  child. That is about 16 ms when cached, and running out of memory kills only
+- **It runs in a Deno subprocess with no permissions,** started by the server,
+  not the session child: Deno gives a subprocess no less than it asks for, so a
+  child that could run `deno` could run `deno -A`, and a child loads maps and
+  mods from anyone. That is about 16 ms when cached, and running out of memory kills only
   that process. A Worker with narrowed permissions needs
   `--unstable-worker-options`, and its out-of-memory crash killed the host.
 - **It reaches only an allowlist of play functions,** over IPC, through the same
@@ -190,7 +192,6 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - `exec`;
     - images from `screenshot`;
     - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
       `skill://` resources.

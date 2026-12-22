@@ -591,6 +591,121 @@ const STATUS = {
   noclip: false,
 };
 
+// exec runs in the server, not in the child: its time is its own max_ms, and
+// it is never parked. Its calls make progress events, and it can be a task.
+const EXEC_LOOP = `
+  let o;
+  for (let i = 0; i < 60; i++) o = await step({ buttons: "forward", tics: 100 });
+  return o.status.hp;`;
+
+Deno.test({
+  name:
+    "long_calls: exec is a task only when its request declares Tasks, and reports progress as events and as the task's status",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const m = modern();
+    try {
+      await m.begin();
+      const p0 = await m.c.request("events/poll", {
+        name: PROGRESS_EVENT,
+        _meta: MODERN_META,
+      });
+      const args = { session: "s1", code: EXEC_LOOP, max_tics: 7200 };
+
+      // without the declaration it is a call, whose events still come
+      const plain = (await m.call("exec", args)).result;
+      assert(plain.isError !== true, JSON.stringify(plain));
+      assert(plain.resultType !== "task", "a task without the declaration");
+      assert(
+        plain.structuredContent.ended === "returned",
+        plain.content[0].text,
+      );
+      const p1 = await m.c.request("events/poll", {
+        name: PROGRESS_EVENT,
+        cursor: p0.result.cursor,
+        _meta: MODERN_META,
+      });
+      const plain_events = polled(p1).filter((e) => e.call === "exec");
+      assert(
+        plain_events.some((e) => e.phase === "running" && e.status !== null) &&
+          plain_events.at(-1).phase === "ended" &&
+          plain_events.at(-1).ended === "done",
+        JSON.stringify(plain_events),
+      );
+      for (const e of plain_events.filter((e) => e.phase === "running")) {
+        assert(
+          e.session === "s1" && typeof e.tic === "number",
+          JSON.stringify(e),
+        );
+      }
+
+      // with it: a task, settled with the call's result, its status following
+      const made = (await m.call("exec", args, TASKS_META)).result;
+      assert(made.resultType === "task", JSON.stringify(made));
+      let message = "";
+      for (let i = 0; i < 200 && !/^exec: tic \d+ hp=/.test(message); i++) {
+        const t = (await m.get(made.taskId)).result;
+        message = t.statusMessage ?? "";
+        if (t.status !== "working") break;
+        await sleep(50);
+      }
+      assert(/^exec: tic \d+ hp=/.test(message), "status message: " + message);
+      const done = await m.settled(made.taskId);
+      assert(done.status === "completed", JSON.stringify(done));
+      assert(
+        done.result.structuredContent.ended === "returned",
+        JSON.stringify(done.result.content),
+      );
+      const p2 = await m.c.request("events/poll", {
+        name: PROGRESS_EVENT,
+        cursor: p1.result.cursor,
+        _meta: MODERN_META,
+      });
+      const task_events = polled(p2).filter((e) => e.call === "exec");
+      assert(
+        task_events.some((e) => e.phase === "running") &&
+          task_events.at(-1).ended === "done",
+        JSON.stringify(task_events),
+      );
+    } finally {
+      await m.c.close();
+    }
+  },
+});
+
+Deno.test({
+  name:
+    "long_calls: tasks/cancel stops an exec task between its calls, and the session runs on",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const m = modern();
+    try {
+      const tic0 = await m.begin();
+      const made = (await m.call("exec", {
+        session: "s1",
+        code: EXEC_LOOP,
+        max_tics: 7200,
+      }, TASKS_META)).result;
+      assert(made.resultType === "task", JSON.stringify(made));
+      await sleep(400);
+      const cancelled = await m.c.request("tasks/cancel", {
+        taskId: made.taskId,
+        _meta: TASKS_META,
+      });
+      assert(cancelled.error === undefined, JSON.stringify(cancelled));
+      assert((await m.get(made.taskId)).result.status === "cancelled");
+      // the next call waits for the run to let go, then runs
+      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      const tic1 = tic_of(seen.content[0].text);
+      assert(tic1 > tic0 && tic1 < tic0 + 6000, tic0 + " -> " + tic1);
+      const next = (await m.call("step", { session: "s1", tics: 1 })).result;
+      assert(tic_of(next.content[0].text) === tic1 + 1, "the session runs on");
+    } finally {
+      await m.c.close();
+    }
+  },
+});
+
 Deno.test("long_calls: a task whose call ends after tasks/cancel stays cancelled, and the server goes on", async () => {
   const errors = [];
   const c = mcp_connect({

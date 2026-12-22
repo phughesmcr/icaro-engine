@@ -34,9 +34,11 @@
 // events therefore show what its observations show. Clients poll (events/poll)
 // or stream (events/stream) them, over stdio, on 2026-07-28. Webhooks need
 // outbound https and a principal, so they are off: no sender is given.
-// A call's progress also becomes its task's statusMessage. exec, when it
-// lands, reports the same way: its op joins session_child.ts LONG_OPS and
-// this file's LONG_TOOLS needs no change.
+// A call's progress also becomes its task's statusMessage. exec runs in the
+// server, from its own max_ms (at most a call's budget), and is never parked:
+// agent_mcp.ts exec_tool watches it, hands the child's progress lines of the
+// long calls it makes on, adds a report after a call once a second, and lets it
+// be a Task like the rest.
 
 import type {
   CallToolResult,
@@ -69,7 +71,7 @@ export const AGENT_MCP_TASK_BUDGET = 300_000;
 const TASK_TTL_MS = 3_600_000;
 const TASK_POLL_MS = 1000;
 
-/** The tools that run long: the child's ops of that name */
+/** The tools that run long in the child, and park there; exec isn't one */
 export const LONG_TOOLS: ReadonlySet<string> = LONG_OPS;
 
 /** The one event type */
@@ -200,26 +202,37 @@ export class LongCalls {
     call: string,
     status?: (message: string) => void,
   ): () => void {
-    s.onprogress = (raw) => {
-      const p = CHILD_PROGRESS.safeParse(raw);
-      if (p.success === false) {
-        this.#onerror(new Error("dropped a progress line that isn't a status"));
-        return;
-      }
-      const { tic, status: st } = p.data;
-      this.emit({ session, call, phase: "running", tic, status: st });
-      if (status !== undefined) {
-        status(
-          call + ": tic " + tic +
-            (st !== null ?
-              " hp=" + st.hp + " pos=" + (st.pos?.join(",") ?? "?") :
-              ""),
-        );
-      }
-    };
+    s.onprogress = (raw) => this.report(session, call, raw, status);
     return () => {
       s.onprogress = null;
     };
+  }
+
+  /**
+   * Publishes one progress report, {tic, status}, as an event and to status.
+   * One that isn't an observation's tic and status is dropped.
+   */
+  report(
+    session: string,
+    call: string,
+    raw: unknown,
+    status?: (message: string) => void,
+  ): void {
+    const p = CHILD_PROGRESS.safeParse(raw);
+    if (p.success === false) {
+      this.#onerror(new Error("dropped a progress line that isn't a status"));
+      return;
+    }
+    const { tic, status: st } = p.data;
+    this.emit({ session, call, phase: "running", tic, status: st });
+    if (status !== undefined) {
+      status(
+        call + ": tic " + tic +
+          (st !== null ?
+            " hp=" + st.hp + " pos=" + (st.pos?.join(",") ?? "?") :
+            ""),
+      );
+    }
   }
 
   /** Publishes that a call is over: how, and the tic it left the game at */
