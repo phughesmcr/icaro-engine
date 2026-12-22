@@ -1494,6 +1494,29 @@ Deno.test("a savegame keeps a string local that no def types, and a float that s
   }
 });
 
+Deno.test("a savegame keeps an integer in an untyped local that is not a string's start", () => {
+  const a = sleeperProgs(false, "none");
+  const lines: string[] = [];
+  let word = 0;
+  withProgs(a.p, () => {
+    prInitBuiltins();
+    prGlobalStruct().time = 10;
+    prSetTempString("some text");
+    // inside the dynamic strings, but in the middle of a string
+    word = qcvm.progs!.numstrings + 3;
+    qcvm.prGlobalsInt[a.slots[0]] = word;
+    prExecuteProgram(a.f.number);
+    prThreadsSave(lines);
+  }, { bits: 16 });
+  withProgs(sleeperProgs(false, "none").p, () => {
+    prInitBuiltins();
+    prThreadsClear();
+    prThreadsLoad(lines, 10);
+    assert(qcvm.prThreads.length === 1, "it is back");
+    assert(qcvm.prThreads[0].frames[0].locals[0] === word, "the integer kept");
+  }, { bits: 16 });
+});
+
 Deno.test("a savegame keeps a sleeping thread, with its strings and entities", () => {
   const a = sleeperProgs();
   const lines = [];

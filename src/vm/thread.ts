@@ -342,6 +342,7 @@ export function prThreadsSave(lines: string[]): void {
   const slots = slotTypes(vm);
   const numstrings = vm.progs!.numstrings;
   const stringsEnd = vm.prStringsSize;
+  const data = vm.prStringsData;
   const functions = new Map<DFunction, number>();
   vm.prFunctions.forEach((f, i) => functions.set(f, i));
 
@@ -357,9 +358,11 @@ export function prThreadsSave(lines: string[]): void {
         const slot = slots.get(frame.f.parmStart + i) ?? 0;
         // a string that is not progs.dat's own (and not 0, the empty one)
         // (a slot with no def at all, as an optimising compiler leaves a
-        // local, counts: as a float a word in this range is a denormal)
-        line += (slot === 0 || (slot & SLOT_STRING) !== 0) &&
-            w >= numstrings && w < stringsEnd ?
+        // local, counts only if the word starts a non-empty string: an
+        // integer in this range that happens to do so is still misread)
+        line += w >= numstrings && w < stringsEnd &&
+            ((slot & SLOT_STRING) !== 0 ||
+              (slot === 0 && data[w] !== 0 && data[w - 1] === 0)) ?
           " " + saveQuote(prGetString(w)) :
           " " + saveWord(w);
       }
