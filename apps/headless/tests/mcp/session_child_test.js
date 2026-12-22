@@ -143,7 +143,7 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
     assert(paused !== undefined, "no pause in " + text);
     assert(tic === before.tic + 10 + paused.done, "the game stopped at " + tic);
     assert(paused.done > 0 && paused.done < 4320, "done " + paused.done);
-    assert(/^[0-9a-f]{8}$/.test(paused.resume), "a handle: " + paused.resume);
+    assert(paused.resume.length === 36, "a handle: " + paused.resume);
     assert(/^lq_e1m1 t=/.test(text), "the observation: " + text);
     assert(/^[0-9a-f]{8}$/.test(r.result.hash), "a hash");
 
@@ -226,16 +226,24 @@ const LONG_CASES = [
     id: 157,
     max_tics: 400,
   }],
+  // without god: the macros' own stops (a monster sighted, damage taken) are
+  // crossed by pauses
+  ["goto", [], { id: 158, max_tics: 1500 }, false],
+  ["goto", [["goto", { id: 158, max_tics: 1500 }]], {
+    id: 158,
+    max_tics: 900,
+  }, false],
+  ["use", [], { id: 146, max_tics: 900 }, false],
 ];
 
 // The case played with a first budget and then the rest's: how many times the
 // op paused, and what it ended as
-async function long_case(op, before, args, first, rest) {
+async function long_case(op, before, args, first, rest, god = true) {
   const s = spawn();
   try {
     await s.ok("open", CONTENT);
     await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
-    await s.ok("cmd", { text: "god" });
+    if (god) await s.ok("cmd", { text: "god" });
     for (const [name, a] of before) await s.ok(name, a);
     const tic0 = (await s.ok("observe", { ents: 0 })).tic;
     let call = args;
@@ -250,7 +258,7 @@ async function long_case(op, before, args, first, rest) {
       if (r.paused === undefined) break;
       pauses++;
       assert(pauses < 500, op + " never ends");
-      assert(/^[0-9a-f]{8}$/.test(r.paused.resume), r.paused.resume);
+      assert(r.paused.resume.length === 36, r.paused.resume);
       call = { resume: r.paused.resume };
     }
     // every event of the game, which the pauses' observations read in parts
@@ -268,18 +276,18 @@ async function long_case(op, before, args, first, rest) {
   }
 }
 
-for (const [op, before, args] of LONG_CASES) {
+for (const [op, before, args, god = true] of LONG_CASES) {
   Deno.test(
-    "session_child: a " + op +
+    "session_child: a " + op + (god ? "" : " without god " + args.id) +
       " parked and resumed is the same run as one call",
     async () => {
-      const whole = await long_case(op, before, args, 600000, 600000);
+      const whole = await long_case(op, before, args, 600000, 600000, god);
       assert(whole.pauses === 0, "the unbroken call paused");
       assert(whole.ran >= 60, op + " ran only " + whole.ran + " tics");
       // parked once, at its first tic or so, then run to the end
-      const once = await long_case(op, before, args, 1, 600000);
+      const once = await long_case(op, before, args, 1, 600000, god);
       // parked every few tics
-      const many = await long_case(op, before, args, 15, 15);
+      const many = await long_case(op, before, args, 15, 15, god);
       assert(once.pauses === 1, "paused " + once.pauses + " times");
       assert(many.pauses >= 2, "paused " + many.pauses + " times");
       for (const cut of [once, many]) {

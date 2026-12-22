@@ -245,10 +245,12 @@ export async function agentTic(): Promise<void> {
     // waits here, between two tics, with the call's own state kept
     const arrived = parkAsk;
     parkAsk = null;
+    const since = performance.now();
     await new Promise<void>((release) => {
       parkRelease = release;
       arrived();
     });
+    parkedMs += performance.now() - since;
     agentCheckCancel(); // a call that agentCancel dropped while it waited
   }
   const server = agentServerWorker();
@@ -266,6 +268,9 @@ export async function agentTic(): Promise<void> {
 // PARKING
 
 let parkAsk: (() => void) | null = null;
+// Wall time spent parked, which no wait counts against its timeout: a call
+// parked in one ends as it would have had it not been
+let parkedMs = 0;
 let parkRelease: (() => void) | null = null;
 
 /**
@@ -362,9 +367,11 @@ export async function agentWaitFor(
   timeoutMs = 15000,
 ): Promise<boolean> {
   const start = performance.now();
+  const parked0 = parkedMs;
   let tics = 0;
   while (
-    done() === false && performance.now() - start < timeoutMs &&
+    done() === false &&
+    performance.now() - start - (parkedMs - parked0) < timeoutMs &&
     tics < AGENT_WAIT_TICS
   ) {
     if (agentStore.mode === "lockstep") {

@@ -135,8 +135,10 @@ step with {...}`. `paused.resume` is a handle: calling the same tool with
 call and its resumes end on the same tic, hash, stop reason and events as one
 unbroken call (tested for each of the four). Any other call to the session
 first drops the parked one, as a cancel at its tic does, and says so (a first
-line and `dropped`); so does a resume with a stale or another handle, which is
-an error that says to send the call again. A parked call holds only memory, so
+line and `dropped`); so does a resume with another handle, and one with a stale
+handle is an error that says to send the call again. A wait the call is parked
+in (`agentWaitFor`, a settle after a level change) doesn't count the time parked
+against its timeout. A parked call holds only memory, so
 `close` and the session's end drop it. In dev, a json step's resume answers the JSON as text, without `exact`.
 A call that
 declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol

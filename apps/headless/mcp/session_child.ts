@@ -850,9 +850,8 @@ async function park_drop(e: SessionEngine, held: Parked): Promise<string> {
   try {
     await held.ended;
   } catch {
-    // cancelled, as asked
+    // cancelled, as asked: the op's next tic took the flag with it
   }
-  e.agent.agentCancel(false);
   return held.op;
 }
 
@@ -907,7 +906,7 @@ async function run_long(
     }
     const first = await Promise.race([ended, parked]);
     if (first !== PARKED) return { text: first };
-    const handle = crypto.randomUUID().slice(0, 8);
+    const handle = crypto.randomUUID();
     const view = resumed?.args ?? a;
     parks.set(e, { handle, op, args: view, ended });
     ended.catch(() => {}); // a parked op that is dropped ends in an error

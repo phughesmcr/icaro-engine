@@ -345,7 +345,7 @@ const START_ARGS = z.strictObject({
 const STEP_ARGS = z.strictObject({
   session: SESSION,
   resume: z.string().optional().describe(
-    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else. A wrong handle, or any other call to the session, drops the paused call",
   ),
   buttons: z.string().optional().describe(BUTTONS_DESC),
   yaw: z.number().optional().describe(
@@ -372,7 +372,7 @@ const STEP_ARGS = z.strictObject({
 const GOTO_ARGS = z.strictObject({
   session: SESSION,
   resume: z.string().optional().describe(
-    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else. A wrong handle, or any other call to the session, drops the paused call",
   ),
   id: int(1, 65535).optional().describe(
     "Entity number, as #id in the observation",
@@ -396,7 +396,7 @@ const GOTO_ARGS = z.strictObject({
 const USE_ARGS = z.strictObject({
   session: SESSION,
   resume: z.string().optional().describe(
-    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else. A wrong handle, or any other call to the session, drops the paused call",
   ),
   id: int(1, 65535).optional().describe(
     "The button's or door's number, as #id in the observation (default: the one you face or can reach)",
@@ -423,7 +423,7 @@ const TURN_TO_ARGS = z.strictObject({
 const ATTACK_ARGS = z.strictObject({
   session: SESSION,
   resume: z.string().optional().describe(
-    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else. A wrong handle, or any other call to the session, drops the paused call",
   ),
   id: int(1, 65535).optional().describe(
     "Entity number, as #id in the observation (needed unless resume)",

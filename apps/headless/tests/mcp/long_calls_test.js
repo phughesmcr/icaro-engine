@@ -132,7 +132,7 @@ Deno.test({
       assert(tic_of(text) === start + p.tics, "the game stopped at " + text);
       assert(
         p.resume.tool === "step" && p.resume.arguments.session === "s1" &&
-          /^[0-9a-f]{8}$/.test(p.resume.arguments.resume) &&
+          p.resume.arguments.resume.length === 36 &&
           Object.keys(p.resume.arguments).length === 2,
         "the handle alone: " + JSON.stringify(p.resume),
       );
@@ -339,7 +339,7 @@ Deno.test({
       const { paused } = done.result.structuredContent;
       assert(
         paused !== undefined && paused.limit === 0.3 &&
-          /^[0-9a-f]{8}$/.test(paused.resume.arguments.resume),
+          paused.resume.arguments.resume.length === 36,
         JSON.stringify(done.result.structuredContent.paused),
       );
     } finally {
