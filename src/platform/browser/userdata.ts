@@ -1335,8 +1335,10 @@ function udOpenPanel(): void {
     });
   }
   // closed by the browser (Android's back gesture); close comes late, so
-  // only for the panel still open
+  // only for the panel still open. The file input's own cancel, when its picker
+  // is dismissed, bubbles here
   const closed = (e: Event) => {
+    if (e.target !== panel) return;
     e.preventDefault();
     if (udPanel === panel) udClose();
   };

@@ -818,6 +818,19 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
   });
 });
 
+Deno.test("the browser closes the Game data panel, but a dismissed file picker doesn't", async () => {
+  await withPanel({}, async ({ find, open }) => {
+    await open();
+    const panel = find((e) => e.className === "ud-panel");
+    const cancel = (target) =>
+      panel.fire("cancel", { target, preventDefault() {} });
+    cancel(find((e) => e.type === "file"));
+    assertEqual(panel.parent !== null, true, "the picker's cancel, bubbling");
+    cancel(panel);
+    assertEqual(panel.parent, null, "its own, as Android's Back sends");
+  });
+});
+
 Deno.test("the Game data panel says when it can't read what is stored", async () => {
   const unread = "Could not read the stored files.";
   const files = { "demos/a.dem": new Blob(["demo"]) };
