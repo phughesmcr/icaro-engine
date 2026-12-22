@@ -278,8 +278,10 @@ const TREE_DONE = 4;
  * Refuses a tree in which a walk from one of `roots` never ends (a child leads
  * back to a node above it) or leaves the tree (a child at or past `count`).
  * Node `n`'s children are `front[n * stride]` and `back[n * stride]`; a
- * negative one ends the walk. Two parents may share a child, nodes that no root
- * reaches aren't read, and a root outside the tree is left alone. Linear in
+ * negative one ends the walk. Two parents may share a child only with
+ * `mayShare`: a walk that takes both sides of a node takes every path down to a
+ * shared one, twice as many at each such node. Nodes that no root reaches
+ * aren't read, and a root outside the tree is left alone. Linear in
  * `count`, and iterative: a damaged map's tree can be as deep as it is large.
  *
  * Deliberate deviation: no reference checks this. They hang in their hull walks
@@ -293,9 +295,11 @@ function checkTree(
   roots: ArrayLike<number>,
   errPrefix: string,
   name: string,
+  mayShare: boolean,
 ): void {
   const state = new Uint8Array(count);
   const path = new Int32Array(count);
+  const claimed = mayShare ? null : new Uint8Array(count);
 
   for (let r = 0; r < roots.length; r++) {
     const root = roots[r];
@@ -319,11 +323,21 @@ function checkTree(
       if (child >= count) {
         comHostError(errPrefix + ": bad child " + child + " in " + name);
       }
+      if (state[child] !== TREE_NEW && state[child] !== TREE_DONE) {
+        comHostError(errPrefix + ": looping tree in " + name);
+      }
+      // not the state: a root seen first has no parent yet
+      if (claimed !== null) {
+        if (claimed[child] !== 0) {
+          comHostError(
+            errPrefix + ": node " + child + " has two parents in " + name,
+          );
+        }
+        claimed[child] = 1;
+      }
       if (state[child] === TREE_NEW) {
         state[child] = TREE_FRONT;
         path[depth++] = child;
-      } else if (state[child] !== TREE_DONE) {
-        comHostError(errPrefix + ": looping tree in " + name);
       }
     }
   }
@@ -344,27 +358,40 @@ function checkNodes(
     roots,
     "Mod_LoadNodes",
     name,
+    false,
   );
 }
 
 /**
- * Links each node and leaf below `node` (a child number: `~leaf` when
- * negative) to its parent (`Mod_SetParent`). A server stores nothing. The tree
- * below `node` must have passed `checkTree`: a loop never ends here.
+ * Links each node and leaf below node 0 to its parent (`Mod_SetParent`), node
+ * 0's being -1. A server stores nothing. The tree must have passed
+ * `checkNodes`, so that each node is reached once. Iterative, where the C
+ * recurses: a damaged map's chain of nodes can be as deep as it is large.
  */
-function setParent(
-  nodes: NodeTable,
-  leafs: LeafTable,
-  node: number,
-  parent: number,
-): void {
-  if (node < 0) {
-    leafs.parent[~node] = parent;
-    return;
+function setParent(nodes: NodeTable, leafs: LeafTable): void {
+  const { children } = nodes;
+  // child numbers still to link (`~leaf` when negative), and their parents;
+  // each node adds two and takes one away
+  const pending = new Int32Array(nodes.length + 1);
+  const parents = new Int32Array(nodes.length + 1);
+  parents[0] = -1;
+  let top = 1;
+
+  while (top > 0) {
+    const node = pending[--top];
+    const parent = parents[top];
+    if (node < 0) {
+      leafs.parent[~node] = parent;
+      continue;
+    }
+    nodes.parent[node] = parent;
+    // the front child last, to link it first as the C does: a leaf under
+    // several nodes keeps the parent linked last
+    pending[top] = children[node * 2 + 1];
+    parents[top++] = node;
+    pending[top] = children[node * 2];
+    parents[top++] = node;
   }
-  nodes.parent[node] = parent;
-  setParent(nodes, leafs, nodes.children[node * 2], node);
-  setParent(nodes, leafs, nodes.children[node * 2 + 1], node);
 }
 
 /**
@@ -517,7 +544,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
 
   if (count > 0 && leafs !== null) {
     checkNodes(out, [0], loadmodel.name);
-    setParent(out, leafs, 0, -1);
+    setParent(out, leafs);
   }
 }
 
@@ -730,6 +757,7 @@ function checkSubmodelTrees(
       roots,
       "Mod_LoadClipnodes",
       name,
+      true,
     );
   }
 }

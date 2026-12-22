@@ -124,13 +124,12 @@ Deno.test("a loop that only a submodel reaches is refused", () => {
   );
 });
 
-Deno.test("two clipnodes and two nodes may share a child", () => {
+Deno.test("two clipnodes may share a child", () => {
   const map = withClipnodes([[0, 1, 2], [1, 2, CONTENTS_SOLID], [
     2,
     CONTENTS_EMPTY,
     CONTENTS_SOLID,
   ]]);
-  map.nodes[0].children = [1, 1];
   for (const format of FORMATS) {
     const { hulls } = loadBsp(format, map);
     assertEquals(
@@ -138,6 +137,59 @@ Deno.test("two clipnodes and two nodes may share a child", () => {
       CONTENTS_EMPTY,
     );
   }
+});
+
+// A walk that takes both sides visits 2 to the power of the depth paths. Keep
+// the depth small: a load that walks them all must fail here, not hang.
+Deno.test("nodes that share a child are refused", () => {
+  const depth = 24;
+  const map = smallMap();
+  map.nodes = Array.from({ length: depth }, (_, i) => ({
+    ...map.nodes[0],
+    children: i < depth - 1 ? [i + 1, i + 1] : [-1 - 1, -1 - 2],
+  }));
+  for (const format of FORMATS) {
+    assertThrows(
+      () => loadBsp(format, map),
+      Error,
+      "Mod_LoadNodes: node " + (depth - 1) + " has two parents",
+    );
+  }
+});
+
+Deno.test("a node under two submodels' nodes is refused", () => {
+  const map = smallMap();
+  map.nodes.push({ ...map.nodes[0], children: [1, -1] });
+  assertThrows(
+    () =>
+      loadBsp(false, {
+        ...map,
+        models: [submodel([0, 0, 0, 0]), submodel([2, 0, 0, 0])],
+      }),
+    Error,
+    "Mod_LoadNodes: node 1 has two parents",
+  );
+});
+
+Deno.test("parents are linked front first, and a shared leaf takes the last", () => {
+  const map = smallMap();
+  map.nodes[0].children = [1, -1];
+  map.nodes[1].children = [-1 - 2, -1];
+  const { nodes, leafs } = loadBsp(false, map);
+  assertEquals(Array.from(nodes!.parent), [-1, 0]);
+  assertEquals(Array.from(leafs!.parent.subarray(0, 3)), [0, -1, 1]);
+});
+
+Deno.test("a chain of nodes too deep to recurse into loads", () => {
+  const depth = 60000;
+  const map = smallMap();
+  map.nodes = Array.from({ length: depth }, (_, i) => ({
+    ...map.nodes[0],
+    children: [i < depth - 1 ? i + 1 : -1 - 1, -1 - 2],
+  }));
+  const { nodes, leafs } = loadBsp(true, map);
+  assertEquals(nodes!.parent[depth - 1], depth - 2);
+  assertEquals(leafs!.parent[1], depth - 1);
 });
 
 Deno.test("loops and bad children that no root reaches still load", () => {
