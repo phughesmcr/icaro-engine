@@ -293,8 +293,8 @@ Light and colour:
   with the gamma as WinQuake did; other engines drop them. To turn them off, use
   `gl_cshiftpercent 0`. In VR, 0 does drop them.
 - Gamma changes the 3D view, not the 2D layer or VR.
-- Fog is FitzQuake's, by depth, so the middle of the view is a little denser than
-  in Ironwail.
+- Fog is Ironwail's: by distance from the eye, with its 0.85 factor. QuakeSpasm
+  fogs by depth, so its maps are a little clearer in the middle of the view here.
 
 Movement:
 
