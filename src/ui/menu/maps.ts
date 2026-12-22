@@ -59,7 +59,7 @@ import {
   type MState,
   setKeyDest,
 } from "./menu_state.ts";
-import { mEndLocalGame, mInGame, mKeydown, mUpdateHover } from "./dispatch.ts";
+import { mInGame, mKeydown, mUpdateHover } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
   mDrawCharacter,
@@ -71,6 +71,7 @@ import {
   mRowAt,
 } from "./draw.ts";
 import { mTapConfirm } from "./big_rows.ts";
+import { mLaunchMap, mMenuSkillF } from "./skill.ts";
 
 // LEVELS AND MODS MENUS
 //
@@ -79,7 +80,8 @@ import { mTapConfirm } from "./big_rows.ts";
 //
 // Deviations: both are laid out inside the 320x200 menu (at most 38 columns
 // and 19 rows), where taps outside it go back; Ironwail uses the whole screen.
-// There is no Skill menu, so choosing a map starts it at the current skill.
+// A game without skills (MapsMenuGame.hasSkills) skips the Skill menu and
+// starts the map at the current skill.
 // Level titles come from the game (MapsMenuGame), not each map's worldspawn
 // message, and the dots between a name and its title are left out. Mods can't be
 // downloaded.
@@ -90,6 +92,8 @@ import { mTapConfirm } from "./big_rows.ts";
 
 /** What the two menus show that depends on the game's content. */
 export interface MapsMenuGame {
+  /** Whether the game has skills: choosing a map asks for one first */
+  hasSkills(): boolean;
   /** A menu is opening: the mounted data may have changed */
   recheck(): void;
   /** Heads the base's levels when others are listed above them */
@@ -101,6 +105,7 @@ export interface MapsMenuGame {
 }
 
 let mapsGame: MapsMenuGame = {
+  hasSkills: () => true,
   recheck() {},
   baseHeading: () => "Base levels",
   levelTitle: () => "",
@@ -543,10 +548,16 @@ function mMapsInit() {
 
 /**
  * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
- * goes on to its Skill menu; here the map is only selected.
+ * goes on to its Skill menu; here the map is only selected, so a script or
+ * test can open the list at a map. Choosing one in the list asks for the skill.
  * @see Ironwail Quake/menu.c M_Menu_Maps_f
  */
 export function mMenuMapsF(map: string | null = null): void {
+  mMapsOpen(map);
+}
+
+// Opens the list, with the cursor on a map when one is named
+function mMapsOpen(map: string | null): void {
   setKeyDest(key_menu);
   menuState.mState = m_maps;
   menuState.mEntersound = true;
@@ -566,23 +577,16 @@ export function mMenuMapsF(map: string | null = null): void {
   }
 }
 
+// A map was chosen: the skill, then the game
+function mMapsChosen(name: string): void {
+  if (mapsGame.hasSkills()) mMenuSkillF(name, () => mMapsOpen(name));
+  else mLaunchMap(name);
+}
+
 // The command reads its argument here: the Maps row opens the menu with
 // whatever the last command left in cmdArgv
 export function mMenuMapsCmd(): void {
   mMenuMapsF(cmdArgc() >= 2 ? cmdArgv(1) : null);
-}
-
-// What Ironwail's Skill menu sends, at the current skill
-function mMapsLaunch(name: string) {
-  setKeyDest(key_game);
-  menuState.mState = m_none;
-  qcServices.inRequestPointerLock();
-  mEndLocalGame();
-  cbufAddText("maxplayers 1\n");
-  cbufAddText("deathmatch 0\n");
-  cbufAddText("coop 0\n");
-  cbufAddText("campaign 0\n");
-  cbufAddText('map "' + name + '"\n');
 }
 
 /** @see Ironwail Quake/menu.c M_Maps_Key */
@@ -598,7 +602,7 @@ function mMapsKey(key: number) {
       if (item === null) {
         qcServices.sLocalSound("misc/menu3.wav");
       } else {
-        mMapsLaunch(item.name);
+        mMapsChosen(item.name);
       }
       break;
     }
