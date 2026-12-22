@@ -137,7 +137,8 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
       () => {
         const stats = server.WS_GetSessionStatsForTest();
         return stats.handshaking === 0 && stats.live === 0 &&
-          stats.pending === 0 && stats.sessionsByIp === 0;
+          stats.pending === 0 && stats.sessionsByIp === 0 &&
+          stats.sockets === 0;
       },
       3000,
       "server sessions to close",
@@ -152,6 +153,14 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
 }
 
 let nextAddress = 1;
+
+// Finishes the handshake of a fake pair's session.
+function sendHello(pair) {
+  pair.client.readyState = OPEN;
+  pair.client.send(
+    net_framing.netBuildHello(crypto.getRandomValues(new Uint8Array(16))),
+  );
+}
 
 // A fake pair whose server end goes straight to the server driver.
 function openServerSession(url = "ws://127.0.0.1:4433/") {
@@ -656,29 +665,30 @@ Deno.test("WS: per-IP session limit", async () => {
     config: { maxSessionsPerIp: 2 },
   });
   try {
-    await captureOutput(() => {
-      const a = createFakeWebSocketPair();
-      const b = createFakeWebSocketPair();
+    await captureOutput(async () => {
+      for (let i = 1; i <= 2; i++) {
+        const pair = createFakeWebSocketPair();
+        assertEqual(
+          server.WS_AcceptSocketForTest(
+            pair.server,
+            "10.9.9.9:" + i,
+            "10.9.9.9",
+          ),
+          true,
+          "session " + i,
+        );
+        sendHello(pair);
+        await waitFor(
+          () => server.WS_GetSessionStatsForTest().handshaking === 0,
+          2000,
+          "handshake " + i,
+        );
+      }
       const c = createFakeWebSocketPair();
-      assertEqual(
-        server.WS_AcceptSocketForTest(a.server, "10.9.9.9:1", "10.9.9.9"),
-        true,
-        "first",
-      );
-      assertEqual(
-        server.WS_AcceptSocketForTest(b.server, "10.9.9.9:2", "10.9.9.9"),
-        true,
-        "second",
-      );
       assertEqual(
         server.WS_AcceptSocketForTest(c.server, "10.9.9.9:3", "10.9.9.9"),
         false,
         "third refused",
-      );
-      assertEqual(
-        server.WS_GetSessionStatsForTest().handshaking,
-        2,
-        "two handshaking",
       );
     });
   } finally {
@@ -700,7 +710,7 @@ Deno.test("WS: WS_HandleRequest counts a local proxy's players by the forwarded 
     remoteAddr: { hostname, port: 5000, transport: "tcp" },
   });
   try {
-    await captureOutput(() => {
+    await captureOutput(async () => {
       // 198.51.100.7 already has its one session
       const a = createFakeWebSocketPair();
       assertEqual(
@@ -711,6 +721,12 @@ Deno.test("WS: WS_HandleRequest counts a local proxy's players by the forwarded 
         ),
         true,
         "first session",
+      );
+      sendHello(a);
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().handshaking === 0,
+        2000,
+        "handshake",
       );
 
       // A non-loopback peer is the address, whatever it forwards, so the
@@ -1577,22 +1593,41 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
 
     // The limits: no address, which nothing else in the log would show
     await lines(async () => {
-      const first = open("10.2.0.6");
+      const player = open("10.2.0.6");
+      sendHello(player);
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().handshaking === 0,
+        2000,
+        "handshake",
+      );
       open("10.2.0.6");
-      const second = open("10.2.0.7");
-      open("10.2.0.8");
-      first.client.close();
-      second.client.close();
+      player.client.close();
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "session gone",
+      );
+      while (server.WS_CheckNewConnections() !== null) { /* drain */ }
+    }, [
+      "Join refused: too many connections from one address (1 open)",
+      "Join dropped: 10.2.0.6:1: closed before the server took the connection",
+    ]);
+    await lines(async () => {
+      open("10.2.0.7");
+      const second = open("10.2.0.7"); // its address's one handshake
+      const third = open("10.2.0.8");
+      const fourth = open("10.2.0.11"); // all of the two
+      for (const pair of [second, third, fourth]) pair.client.close();
       await waitFor(
         () => server.WS_GetSessionStatsForTest().live === 0,
         2000,
         "sessions gone",
       );
     }, [
-      "Join refused: too many connections from one address (1 open)",
-      "Join refused: too many connections still handshaking (2 open)",
-      "Join dropped: 10.2.0.6:1: closed before the handshake",
-      "Join dropped: 10.2.0.7:1: closed before the handshake",
+      "Join dropped: 10.2.0.7:1: made room for a newer connection",
+      "Join dropped: 10.2.0.7:1: made room for a newer connection",
+      "Join dropped: 10.2.0.8:1: closed before the handshake",
+      "Join dropped: 10.2.0.11:1: closed before the handshake",
     ]);
 
     // A handshake the server loop never takes, and one that leaves first
@@ -1657,4 +1692,91 @@ Deno.test("isDead: each WebSocket driver says when its own connection is gone", 
   assertEqual(server.WS_IsDead(sock({ connected: true })), false);
   assertEqual(server.WS_IsDead(sock({ connected: false })), true);
   assertEqual(server.WS_IsDead(sock({ connected: true, dead: true })), true);
+});
+
+Deno.test("WS: silent connections are dropped for newer ones, players are not", async () => {
+  const teardown = setupServer({
+    maxclients: 4,
+    sockets: 10,
+    config: { handshakeTimeoutMs: 10000 },
+  });
+  try {
+    await captureOutput(async () => {
+      const { sock, serverSock } = await connectClient();
+      const silent = [];
+      const open = (ip) => {
+        const pair = createFakeWebSocketPair();
+        silent.push(pair);
+        return server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
+      };
+      for (let i = 0; i < 16; i++) open("10.3.0." + i);
+      // one that the upgrade hasn't finished opening when it is dropped
+      silent[1].server.readyState = 0;
+      assertEqual(open("198.51.100.7"), true, "newcomer");
+      assertEqual(open("198.51.100.8"), true, "second newcomer");
+      for (let i = 0; i < 100; i++) open("10.4.0." + i);
+      const stats = server.WS_GetSessionStatsForTest();
+      assertEqual(stats.handshaking, 16, "handshaking");
+      assertEqual(stats.live, 17, "the player and 16 handshakes");
+      assertEqual(stats.sessionsByIp, 17, "sessions");
+
+      silent[1].server.open();
+      await waitFor(
+        () => silent[1].server.readyState === CLOSED,
+        2000,
+        "closed once open",
+      );
+      await waitFor(
+        () => silent[0].server.readyState === CLOSED,
+        2000,
+        "the oldest closed",
+      );
+      assertEqual(server.WS_QGetMessage(serverSock), 0, "the player stays");
+      client.wsClose(sock);
+    });
+  } finally {
+    await captureOutput(() => teardown());
+  }
+});
+
+Deno.test("WS: a socket counts against its address until it has closed", async () => {
+  const teardown = setupServer({ config: { maxSessionsPerIp: 1 } });
+  const sockets = () => server.WS_GetSessionStatsForTest().sockets;
+  try {
+    await captureOutput(async () => {
+      // peers that never answer close()
+      const pairs = [];
+      const open = () => {
+        const pair = createFakeWebSocketPair();
+        const close = pair.server.close.bind(pair.server);
+        pair.server.close = () => {
+          pair.server.readyState = 2;
+        };
+        pairs.push({ pair, close });
+        return server.WS_AcceptSocketForTest(
+          pair.server,
+          "203.0.113.5:" + pairs.length,
+          "203.0.113.5",
+        );
+      };
+      // each one drops the one before it
+      for (let i = 0; i < 4; i++) assertEqual(open(), true, "open " + i);
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "all dropped",
+      );
+      assertEqual(sockets(), 4, "still open");
+      assertEqual(open(), false, "refused");
+
+      // their TCP connections end
+      for (const { pair, close } of pairs) {
+        pair.server.readyState = OPEN;
+        close();
+      }
+      await waitFor(() => sockets() === 0, 2000, "closed");
+    });
+  } finally {
+    await captureOutput(() => teardown());
+  }
 });

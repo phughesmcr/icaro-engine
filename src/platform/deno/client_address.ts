@@ -5,7 +5,8 @@
 
 const IP_TEXT = /^[0-9A-Fa-f:.]{2,45}$/;
 
-function _isLoopback(hostname: string): boolean {
+/** Whether hostname is this machine's own address. */
+export function isLoopback(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   return host === "::1" || host.startsWith("127.") ||
     host.startsWith("::ffff:127.");
@@ -27,7 +28,7 @@ export function WS_ClientAddress(
   headers: Headers,
   remoteHostname: string,
 ): string {
-  if (_isLoopback(remoteHostname)) {
+  if (isLoopback(remoteHostname)) {
     const ip = (headers.get("cf-connecting-ip") ?? "").trim();
     if (IP_TEXT.test(ip)) return ip;
   }

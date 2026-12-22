@@ -81,7 +81,9 @@ export interface WebSocketLike {
   close(code?: number, reason?: string): void;
 }
 
+const WS_CONNECTING = 0;
 const WS_OPEN = 1;
+const WS_CLOSED = 3;
 
 interface ClientConnection {
   socket: WebSocketLike;
@@ -106,6 +108,7 @@ interface ClientConnection {
   lastWrittenSequence: number;
   oversizedInboundLogged: boolean;
   releaseSession: (() => void) | null;
+  socketClosed(): void;
 }
 
 // Every connection from upgrade until its close finishes
@@ -263,6 +266,7 @@ export function WS_HandleRequest(
     upgraded = Deno.upgradeWebSocket(req);
   } catch (error) {
     slot.release();
+    slot.socketClosed();
     joinLog(
       "Join refused",
       "",
@@ -311,8 +315,21 @@ function _acceptSocket(
     lastWrittenSequence: -1,
     oversizedInboundLogged: false,
     releaseSession: () => slot.release(),
+    socketClosed: () => slot.socketClosed(),
   };
   liveConnections.add(conn);
+
+  // A newer connection took this one's handshake slot: close at once, as the
+  // socket has at most a refusal left to send
+  slot.onEvict = () => {
+    joinLog(
+      "Join dropped",
+      address,
+      "made room for a newer connection",
+    );
+    conn.closing = true;
+    _finishClose(conn);
+  };
 
   conn.handshakeTimer = setTimeout(() => {
     conn.handshakeTimer = null;
@@ -571,11 +588,21 @@ function _finishClose(conn: ClientConnection): void {
 
   const socket = conn.socket;
   socket.onmessage = null;
-  socket.onclose = null;
+  // Counted until it has really closed: for a peer that doesn't answer
+  // close(), when its TCP connection ends
+  socket.onclose = () => conn.socketClosed();
   socket.onerror = null;
-  try {
-    socket.close(1000);
-  } catch { /* ignore */ }
+  if (socket.readyState === WS_CONNECTING) {
+    // Deno drops a close() made before the upgrade finishes: the socket opens
+    // anyway, so close it then
+    socket.onopen = () => socket.close(1000);
+  } else {
+    try {
+      socket.close(1000);
+    } catch { /* ignore */ }
+  }
+
+  if (socket.readyState === WS_CLOSED) conn.socketClosed();
 
   liveConnections.delete(conn);
   const release = conn.releaseSession;
