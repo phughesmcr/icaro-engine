@@ -33,7 +33,7 @@ function tokenizeqc(str: string): number {
   qctoken.length = 0;
   qcvm.qctokenStart.length = 0;
   qcvm.qctokenEnd.length = 0;
-  const parser = new ComParser(str);
+  const parser = new ComParser(str, true);
   for (;;) {
     if (qctoken.length >= MAXQCTOKENS) break;
     // tokenizeqc skips the characters up to a space before it parses

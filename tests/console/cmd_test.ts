@@ -63,6 +63,65 @@ cmd.cmdAddCommand(
   () => ran.push(cmd.cmdArgs() === null ? "" : cmd.cmdArgs()),
 );
 
+const argv1 = [];
+cmd.cmdAddCommand(
+  "zz_argv",
+  () => argv1.push(cmd.cmdArgv(1) + "#" + cmd.cmdArgc()),
+);
+
+Deno.test("an argescape string is one argument of one command, whatever it holds", () => {
+  const texts = [
+    "plain",
+    'say "hi" now',
+    'a"; zz_record evil; "b',
+    'x\\"; zz_record evil //',
+    "line\nbreak\r\ttab $cvar 'q'",
+    '"',
+    "\\",
+    'a\\"b;c',
+  ];
+  for (const t of texts) {
+    const escaped = /[\r\n"]/.test(t) ?
+      '\\"' + t.replace(/[\n\r\t'"\\$]/g, (c) =>
+        ({
+          "\n": "\\n",
+          "\r": "\\r",
+          "\t": "\\t",
+          "'": "\\'",
+          '"': '\\"',
+          "\\": "\\\\",
+          $: "\\$",
+        })[c]) +
+      '"' :
+      '"' + t + '"';
+    argv1.length = 0;
+    ran.length = 0;
+    cmd.cbufAddText("zz_argv " + escaped + "; zz_argv next\n");
+    cmd.cbufExecute();
+    assertEqual(argv1.join("|"), t + "#2|next#2", JSON.stringify(t));
+    assertEqual(ran.length, 0, "no injected command: " + JSON.stringify(t));
+  }
+});
+
+Deno.test("argescape strings joined without a space stay inside their command", () => {
+  const e = (t) => '\\"' + t.replace(/[\\"]/g, (c) => "\\" + c) + '"';
+  const s = 'x"; zz_record evil; "y';
+  const joined = [
+    "zz_argv " + e(s) + e(s),
+    'zz_argv "pre"' + e(s),
+    "zz_argv (" + e(s) + ")",
+    "zz_argv k:" + e(s),
+  ];
+  for (const line of joined) {
+    argv1.length = 0;
+    ran.length = 0;
+    cmd.cbufAddText(line + "; zz_argv next\n");
+    cmd.cbufExecute();
+    assertEqual(ran.length, 0, "no injected command: " + line);
+    assertEqual(argv1.length, 2, line);
+  }
+});
+
 function execute(text) {
   ran.length = 0;
   cmd.cbufAddText(text);
