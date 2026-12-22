@@ -88,6 +88,7 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
   const restore = snapshot();
 
   try {
+    cvar.cvarSet("gamma", "0.5");
     assertEqual(
       comFindFile("default.cfg"),
       null,
@@ -97,7 +98,7 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
     const out = exec("exec default.cfg\n");
 
     assertEqual(out, "execing default.cfg\n", "console output");
-    assertEqual(cvar.cvarVariableString("gamma"), "0.95", "gamma");
+    assertEqual(cvar.cvarVariableString("gamma"), "1", "gamma");
     assertEqual(cvar.cvarVariableString("viewsize"), "110", "viewsize");
     assertEqual(
       keyState.keybindings[keyStringToKeynum("1")],

@@ -39,7 +39,7 @@ bind F6 "echo Quicksaving...; wait; save quick"
 bind F9 "echo Quickloading...; wait; load quick"
 bind F10 quit
 bind F12 screenshot
-gamma 0.95
+gamma 1
 volume 0.7
 sensitivity 3
 viewsize 110

@@ -13,6 +13,7 @@
 // "contrast 1.2" is left out too: the gamma pass (gamma.ts) covers only
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
+// "gamma 0.95" is "gamma 1", id's default: the gamma pass does nothing at 1.
 
 /** @see Ironwail Quake/default_cfg.h default_cfg */
 export const defaultCfg = "unbindall\n" +
@@ -76,7 +77,7 @@ export const defaultCfg = "unbindall\n" +
   'bind RSHOULDER "impulse 10"\n' +
   "bind LTRIGGER +jump\n" +
   "bind RTRIGGER +attack\n" +
-  "gamma 0.95\n" +
+  "gamma 1\n" +
   "volume 0.7\n" +
   "sensitivity 3\n" +
   "viewsize 110\n" +
