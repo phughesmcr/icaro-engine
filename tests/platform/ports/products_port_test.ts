@@ -12,7 +12,7 @@ import {
   udClassifyPak,
   udPlayOptions,
 } from "../../../src/platform/browser/userdata.ts";
-import { introDescribe } from "../../../apps/web/src/intro.ts";
+import { introDescribe } from "../../../apps/web/src/launcher.ts";
 
 Deno.test("Products_Get and platform readers throw before Products_Set", () => {
   assertThrows(() => productsGet(), /Products_Set/);

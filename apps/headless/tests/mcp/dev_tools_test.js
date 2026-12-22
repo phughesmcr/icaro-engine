@@ -39,6 +39,7 @@ const DEV_TOOLS = [
   ["cmd", "D"],
   ["key", ""],
   ["menu", ""],
+  ["exec", "D"],
   ["screenshot", ""],
   ["log", "R I"],
   ["dev_read", "R I"],
@@ -651,6 +652,34 @@ Deno.test("dev profile: screenshot's image follows its text", async () => {
       const r = await c.raw("screenshot", { session: id, scale });
       assert(r.isError === true, "scale " + scale + " ran");
     }
+  } finally {
+    await c.close();
+  }
+});
+
+// exec in a dev session: the dev child's own step and cmd, and no dev function
+Deno.test("dev profile: exec runs on a headless session's play ops, and reaches no dev function", async () => {
+  const c = await dev_client();
+  try {
+    const id = await c.open({ base: "icaro" });
+    await c.raw("start", { session: id, seed: 3 });
+    const r = await c.raw("exec", {
+      session: id,
+      code: `
+        const o = await step({ buttons: "forward", tics: 20 });
+        return [o.tic, typeof dev_write, typeof dev_read, typeof screenshot];`,
+    });
+    assert(r.isError !== true, r.content[0].text);
+    const o = r.structuredContent;
+    assert(o.ended === "returned", r.content[0].text);
+    assert(
+      JSON.stringify(o.value.slice(1)) ===
+        '["undefined","undefined","undefined"]',
+      JSON.stringify(o.value),
+    );
+    assert(
+      o.hash === r.structuredContent.calls.at(-1).hash && o.written !== true,
+    );
   } finally {
     await c.close();
   }

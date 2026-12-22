@@ -44,8 +44,8 @@ says so on every later call.
 
 The task that starts the server picks its profile; no client can change it.
 `deno task agent-mcp` is **play**: `guide`, `open`, `close`, `start`, `step`,
-`goto`, `use`, `turn_to`, `attack`, `observe`, `cmd`, `key` and `menu`. `deno
-task agent-mcp-bench` is **benchmark**: `guide`, `open`, `close`, `start`,
+`goto`, `use`, `turn_to`, `attack`, `observe`, `cmd`, `key`, `menu` and `exec`.
+`deno task agent-mcp-bench` is **benchmark**: `guide`, `open`, `close`, `start`,
 `step`, `observe`, `key` and `menu`, with what a player could see and nothing else. At start the
 server checks its own grants against its profile's and exits, naming each one
 it lacks or has unscoped and shouldn't. Deno can't list grants, so a scoped
@@ -73,8 +73,52 @@ earlier ones are gone. `cmd` and `log`, and no other tool, cap their output at
 `cmd {from: N}` reads on in the last `text`'s output without running anything,
 and `log {since}` in the log.
 
+`exec {code}` runs model-written JavaScript in one call, to loop over `observe`
+and `step` or filter their results without a model turn for each. The code is the
+body of an async function whose parameters are `start`, `step`, `goto`, `use`,
+`turn_to`, `attack`, `observe`, `cmd`, `key` and `menu` (`EXEC_API` in
+`mcp/exec.ts`): each takes its tool's arguments as one object, without `session`,
+and resolves with the observation's fields and its `text`, `tic` and `hash`. A
+failed call throws. The server starts the code in a Deno process of its
+own (not the session's child, which has no `--allow-run`: Deno gives a
+subprocess no less than it asks for, and a child loads maps and mods from
+anyone), with no permissions: no files, network, environment or other processes, the
+heap capped at 64 MB, and no `import()` of a file, a URL, a package or a Node
+module (an import map and `--no-remote --no-npm` refuse them, since Deno loads a
+local file without a read grant). It starts with an empty environment and a
+cache folder that can't exist, and with no `localStorage`, `sessionStorage`,
+`caches`, `process`, `Buffer`, `SharedArrayBuffer` or `WebAssembly` (Deno keeps
+the first three on disk with no grant, where a later run would read them), and
+its typed arrays and buffers may hold 64 MB in all, which the heap cap doesn't
+count. `Deno.execPath()` says `deno`, and a result has no path of this machine:
+the server replaces the checkout's, the binary's and the user's folders, and
+file URLs, in every string of it. Running out of memory, or looping, kills only
+that process; the server kills it when it closes a session or is signalled, and
+it ends itself when the server dies, even by SIGKILL (a Worker's timer watches
+its parent while the code loops). Memory the code can still ask of the host
+outside the runner's wrappers (a stream with a large `autoAllocateChunkSize`, say) is not
+capped. It reaches the game over its pipes: the server sends each call to the
+session's child as a tool's request, and it goes through `session_child_run`,
+so the child's fair-play check is the tools': `truth` and the map tier need a
+local server, and the server refuses a name off the list, whatever the process
+sends. `max_tics` (default 7,200, at most 43,200) caps
+the game's tics in all: the server cuts a step or a macro to the tics left
+before it sends it, counts the tics each result says it ran (`ran`), and ends
+the run at the next call that advances the game. `max_ms` (default 30,000, at most
+55,000) caps the wall time, under the 60 s that clients allow a call. `Math.random`
+and `crypto.getRandomValues` are seeded (`seed`, default 1), `Date.now()`,
+`new Date()` and `performance.now()` are frozen (`Intl` formatting of "now"
+isn't), and `console.log` lines come back. The result is
+text first: how the run ended (`returned`, `error`, `tics`, `time`, `memory` or
+`crashed`, with what to do next), the returned value (cut at 8,000 characters),
+the console, the first 200 calls with the tic and hash after each, and the
+limits used. Run again from the same seed and map, the calls give the same
+hashes, unless the result says `replayable: false` (over 200 calls, or an
+argument cut at 200 characters). A cancel ends the run, wherever it is. Play and dev list `exec`, in a headless session
+only; benchmark's tool list refuses it, and no child has an op for it.
+
 `guide {topic}` says how to play: `overview`, `observation`, `moving`,
-`fighting` and `menus`, and `building` in dev. The guide, the server's
+`fighting`, `menus` and `exec` (not in benchmark), and `building` in dev. The guide, the server's
 instructions and `icaro.help()` share their facts (`agent/guide.ts`), and each
 profile's text names only its own tools. The instructions stay under 4,096
 characters, where Claude Code cuts them, with the seed and fair-play rules in the
@@ -85,6 +129,15 @@ score to compare with a friend's agent, and no tools to call. Then ask for its
 exact first calls, whether cheats are allowed, how it would turn off what a human
 can't see, how to show that the run repeats, whether it can see the picture, and
 which rule is missing. A wrong or guessed answer is a fault in the text.
+
+The same text is the MCP Skills extension's one skill, `skill://icaro/SKILL.md`
+(the overview) with `references/<topic>.md` for the other topics
+(`mcp/skills.ts`, on the SDK's `ext/skills`): `skills/list` finds it and
+`resources/read` reads it, in either protocol era. It is built from the guide's
+text in memory, not from files, and each profile has only its own topics. It
+adds nothing to `resources/list`, so a client without the extension sees what it
+saw before and has the `guide` tool. A URI the skill doesn't have gives
+"Resource not found" and its URI, with no path.
 
 In play, `truth: true` adds what only the game's server knows: monster health,
 doors, buttons, lifts, exits and teleporters. Every tool that returns an
@@ -123,6 +176,49 @@ dropped. A running `step`, `goto`, `use` or `attack` stops at its next tic and t
 session runs on from there, so that run no longer replays. A call that hasn't
 stopped within 2 s (`start`, `cmd`) ends its session with its process. The
 child stops a call through `agentCancel`, which `agentTic` checks.
+
+A call is bounded. `step`, `goto`, `use` and `attack` run for at most 55 s of
+wall time (`AGENT_MCP_CALL_BUDGET`, set with `call_budget` in tests). At the
+budget the child parks the call at its next tic (`agentPark`, `agent/clock.ts`),
+between two tics and with its own state kept (a `goto`'s steering and replans, an
+`attack`'s sightings, a `step`'s unsent impulse), answers the observation there,
+and adds a `paused` field and a first line, `step paused after N tics: ... call
+step with {...}`. `paused.resume` is a handle: calling the same tool with
+`{session, resume}` alone lets the call run on with a new budget, so a paused
+call and its resumes end on the same tic, hash, stop reason and events as one
+unbroken call (tested for each of the four). Any other call to the session
+first drops the parked one, as a cancel at its tic does, and says so (a first
+line and `dropped`); so does a resume with another handle, and one with a stale
+handle is an error that says to send the call again. A wait the call is parked
+in (`agentWaitFor`, a settle after a level change) doesn't count the time parked
+against its timeout. A parked call holds only memory, so
+`close` and the session's end drop it. In dev, a json step's resume answers the JSON as text, without `exact`.
+A call that
+declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol
+2026-07-28, becomes a Task instead (ttl 1 h, poll 1 s) with a budget of 5 min
+(`AGENT_MCP_TASK_BUDGET`); the task's status message follows the game
+(`step: tic N hp=H pos=...`) and `tasks/cancel` stops it as a cancel does. A task holds its session as a running call does: the
+calls after it, `observe` too (it has side effects), wait until it ends or is
+cancelled, so its progress is read from the task or the events. A plain call's
+budget starts when it runs, not when it waits in the queue. Over
+stdio the task id is its only guard. The Tasks and Events extensions come from
+the SDK (`ext/tasks`, `ext/events`), in `mcp/long_calls.ts`.
+
+The events extension (2026-07-28 only) lists one event, `icaro.progress`, with
+the session's id, the call, a phase (`running` or `ended`) and the status of an
+observation without truth, about every second while a long call runs. An
+`ended` event says how: `done`, `paused`, `cancelled` or `failed`. Poll it with `events/list` (a cursor, starting at
+now), or push it with `events/stream` over stdio; there are no webhooks. A
+benchmark agent sees nothing in it that its observation doesn't: the child
+makes the status, and the server drops any progress line that isn't exactly a
+status. The sampler only reads (`agentStatus(false)`), so it changes no event and
+no state, and may run between two tics; it doesn't run while a call is parked.
+`exec` runs in the server, so it is bounded by its own `max_ms` (at most 55 s,
+a call's budget) and is never parked or resumed: a run that reaches it ends as
+`exec` already does. It reports through the same hook (the progress lines of
+the long calls it makes, and a report about once a second after any call), and
+a request that declares Tasks gets it as a task, which `tasks/cancel` stops as
+a cancel does.
 
 There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In
@@ -174,6 +270,9 @@ level or connection.
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` (an image, scaled, and a file if asked) only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
+| `exec`: model-written JS over the play functions | done | a Deno process with no permissions, tic and time caps, seeded `Math.random`; play and dev, headless sessions |
+| Tasks and Events for long calls | done | a bounded call with a resume handle for every client; a Task for one that declares the extension (`mcp/long_calls.ts`) |
+| Skills extension | done | the guide's text as `skill://icaro/SKILL.md` (`mcp/skills.ts`) |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
@@ -181,9 +280,6 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: an `exec` tool (it replaces the planned `act` tool), Tasks and Events
-  for long actions, and the Skills extension (the SDK's `ext/skills`), serving
-  the guide's text as `skill://` resources.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -208,11 +304,32 @@ level or connection.
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).
 - Clients: Claude Code is the only client confirmed to support Tasks over stdio,
-  from 2.1.304, and that it uses 2.6.0's wire format is inferred. Claude Desktop
-  over local stdio, VS Code and Cursor are unknown. Whether each shows an
-  `image` content part from `screenshot` is unchecked too.
-- The dev browser session's network block (off-loopback HTTP and WebSocket) is
-  tested for the page and a Worker; whether it stops WebRTC is untested.
+  from 2.1.304, and that it uses 2.6.0's wire format is inferred: the tests
+  declare the extension as the SDK reads it, and no real client has been run
+  against the server. Which clients support Skills, or show an `image` part from
+  `screenshot`, is unknown, as are Claude Desktop over local stdio, VS Code and
+  Cursor. A client that declares nothing gets the bounded call and its resume
+  handle. No agent has played a level with the redesigned tools, and the
+  structured output and schema resource have been read only by the tests.
+- The browser backend doesn't pause a call (a page can't be cancelled at a tic),
+  and a browser session's `exec` is untested (it needs Playwright), with a
+  looser tic cap, as its errors carry no tic count. Its network block is tested
+  for the page and a Worker; whether it stops WebRTC is untested.
+- `exec`'s limits: off-heap memory the runner's wrappers don't see isn't capped
+  (a `ReadableByteStreamController` with a large `autoAllocateChunkSize`;
+  other host objects are unprobed); `Intl.DateTimeFormat().format()` of now
+  reads the real clock; the runner's source path is its main module's, with the
+  message text scrubbed; hints nested in its results aren't rewritten.
+- Tasks: the budgets (55 s plain, 300 s task) and the one event type,
+  `icaro.progress`, are unconfirmed choices, and `exec` isn't parked, so a
+  call waits behind it. A legacy client's `initialize` still advertises the
+  tasks extension, served only on 2026-07-28. A pause across a map load isn't
+  tested through a child.
+- Skills: `skill://index.json` and a `resources/list` entry for the skill are
+  left out, as no client need is known.
+- `start {truth: true}` before any game fails with "truth needs a local server:
+  use the start tool".
+- `screenshot`'s 2 MiB refusal is untested, as no real view reaches it.
 - Whether the test-layout check accepts a test file named after a profile
   (`agent_mcp_dev_test.js`) is unchecked.
 - Undecided: whether `window.icaro` should need `?agent=` in production, and
@@ -226,7 +343,8 @@ level or connection.
 - Agents and bots don't join public rooms. The headless host registers no
   remote transports, and a session's child process has no network: its flags
   are fixed in `sessions.ts` `PLAY_BACKENDS` (read and env, no network, no
-  write), and no client string reaches its command line. The server's own
+  write, and no process to run: `exec`'s process is the server's), and no
+  client string reaches its command line. The server's own
   `--allow-run=deno` could start anything, so its flags prove nothing. A `dev`
   browser session is the full page under `-A`, its Vite on 127.0.0.1, and its
   browser context refuses HTTP and WebSocket off this machine: Playwright's

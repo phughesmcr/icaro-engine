@@ -44,8 +44,11 @@ export {
   agentDetach,
   agentLockstep,
   agentMode,
+  agentPark,
+  agentParkWithdraw,
   agentSerial,
   agentTics,
+  agentUnpark,
 } from "./clock.ts";
 export {
   agentEntities,
@@ -53,6 +56,7 @@ export {
   agentMenu,
   agentPlayer,
   agentState,
+  agentStatus,
   agentStatusText,
   agentUI,
   agentUIFacts,

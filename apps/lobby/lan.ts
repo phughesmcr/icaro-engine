@@ -199,7 +199,9 @@ if (import.meta.main) {
         console.log("  http://%s:%d", address, port);
       }
       console.log(
-        (home !== null ? "Press Play LibreQuake, then Online. " : "") +
+        (home !== null ?
+          "Open LibreQuake, press Play LibreQuake, then Online. " :
+          "") +
           "A room hosted with Listed: Public\nshows in everyone's " +
           "Join Game list. Ctrl+C stops it.",
       );

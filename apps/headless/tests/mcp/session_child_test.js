@@ -35,16 +35,34 @@ function spawn(profile = "play") {
   let next = 1;
   return {
     child,
+    // the progress lines a long op sent, unasked, since the last call
+    progress: [],
+    // One line to the child, and the next line from it
+    async send(message) {
+      await writer.write(encoder.encode(JSON.stringify(message) + "\n"));
+    },
+    async read() {
+      const { value, done } = await lines.next();
+      assert(done !== true, "the child ended");
+      return JSON.parse(value);
+    },
     async call(op, ...args) {
       const id = next++;
+      this.progress = [];
       await writer.write(
         encoder.encode(JSON.stringify({ id, op, args }) + "\n"),
       );
-      const { value, done } = await lines.next();
-      assert(done !== true, op + ": the child ended");
-      const reply = JSON.parse(value);
-      assert(reply.id === id, op + ": reply " + value);
-      return reply;
+      for (;;) {
+        const { value, done } = await lines.next();
+        assert(done !== true, op + ": the child ended");
+        const reply = JSON.parse(value);
+        if (reply.progress !== undefined) {
+          this.progress.push(reply.progress);
+          continue;
+        }
+        assert(reply.id === id, op + ": reply " + value);
+        return reply;
+      }
     },
     // The text of an op that must succeed, with its tic and hash
     async ok(op, args = {}) {
@@ -102,6 +120,269 @@ Deno.test("session_child: a seeded run gives the same hash twice, in one process
     assert(d.end.hash !== a.end.hash, "seed 99 ends as seed 1234 does");
   } finally {
     await Promise.all([one.end(), two.end()]);
+  }
+});
+
+Deno.test("session_child: a long op past its budget stops at a tic and answers where it is; one under it is untouched; it reports progress meanwhile", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    const before = await s.ok("observe", { ents: 0 });
+
+    // the budget's own arguments are checked
+    for (const bad of [{ budget_ms: 0 }, { budget_ms: "9" }, { x: 1 }]) {
+      const r = await s.call("step", { tics: 1 }, bad);
+      assert(
+        r.ok === false && /second argument is \{budget_ms\}/.test(r.error),
+        JSON.stringify(bad) + ": " + JSON.stringify(r),
+      );
+    }
+
+    // under its budget: no pause, but it is a call that reports progress
+    const quick = await s.ok("step", { tics: 10, ents: 0 });
+    assert(quick.paused === undefined && quick.tic === before.tic + 10);
+
+    // over it: the observation as the game stands, and the call that goes on
+    const args = { tics: 4320, buttons: "forward", yaw: 5, ents: 0 };
+    const r = await s.call("step", args, { budget_ms: 2500 });
+    assert(r.ok === true, JSON.stringify(r));
+    const progress = s.progress;
+    const { paused, tic, text } = r.result;
+    assert(paused !== undefined, "no pause in " + text);
+    assert(tic === before.tic + 10 + paused.done, "the game stopped at " + tic);
+    assert(paused.done > 0 && paused.done < 4320, "done " + paused.done);
+    assert(paused.resume.length === 36, "a handle: " + paused.resume);
+    assert(/^lq_e1m1 t=/.test(text), "the observation: " + text);
+    assert(/^[0-9a-f]{8}$/.test(r.result.hash), "a hash");
+
+    // another call drops the parked step, which lets go its buttons, and the
+    // session runs on from there
+    const after = await s.ok("step", { tics: 1, ents: 0 });
+    assert(after.dropped === "step", "dropped " + after.dropped);
+    assert(after.tic === tic + 1, "runs on: " + after.tic);
+
+    // progress: about one line a second, each the status of an observation
+    assert(progress.length >= 1, "no progress lines");
+    const status = (await s.ok("observe", { ents: 0 })).data.status;
+    for (const p of progress) {
+      assert(p.tic > before.tic && p.tic <= tic, "progress tic " + p.tic);
+      assert(
+        Object.keys(p.status).sort().join() ===
+          Object.keys(status).sort().join(),
+        "progress status: " + Object.keys(p.status),
+      );
+    }
+  } finally {
+    await s.end();
+  }
+});
+
+Deno.test("session_child: sampling the progress of a long op changes nothing the game or the events show", async () => {
+  // One long step, which samples about once a second, against the same tics in
+  // calls of 60 that sample never (a call under a second sends no progress)
+  const run = async (chunk) => {
+    const s = spawn();
+    try {
+      await s.ok("open", CONTENT);
+      await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 11 });
+      let sampled = 0;
+      const total = 4320;
+      for (let done = 0; done < total; done += chunk) {
+        await s.ok("step", {
+          tics: chunk,
+          buttons: "forward",
+          yaw: done === 0 ? 7 : 0,
+          hold: true,
+          ents: 0,
+        });
+        sampled += s.progress.length;
+      }
+      const end = await s.ok("observe", { ents: 0, since: 0 });
+      return { sampled, text: end.text, hash: end.hash, tic: end.tic };
+    } finally {
+      await s.end();
+    }
+  };
+  const long = await run(4320);
+  const short = await run(60);
+  assert(long.sampled >= 1, "the long step sent no progress");
+  assert(short.sampled < long.sampled, "the short ones sent " + short.sampled);
+  assert(
+    long.tic === short.tic && long.hash === short.hash,
+    "the game differs",
+  );
+  assert(
+    long.text === short.text,
+    "the events differ:\n" + long.text + "\n" + short.text,
+  );
+});
+
+// Each long op, as one call and as the same call parked and resumed: the same
+// game, the same way to end and the same events. A pause parks the op between
+// two tics with all of its own state (steering, replans, what it has seen).
+const LONG_CASES = [
+  ["step", [], {
+    tics: 400,
+    buttons: "forward,attack",
+    yaw: 30,
+    impulse: 2,
+    ents: 3,
+  }],
+  ["goto", [], { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false }],
+  ["use", [], { id: 146, max_tics: 900 }],
+  ["attack", [["goto", { id: 157, max_tics: 720, stop_on_enemy: false }]], {
+    id: 157,
+    max_tics: 400,
+  }],
+  // without god: the macros' own stops (a monster sighted, damage taken) are
+  // crossed by pauses
+  ["goto", [], { id: 158, max_tics: 1500 }, false],
+  ["goto", [["goto", { id: 158, max_tics: 1500 }]], {
+    id: 158,
+    max_tics: 900,
+  }, false],
+  ["use", [], { id: 146, max_tics: 900 }, false],
+];
+
+// The case played with a first budget and then the rest's: how many times the
+// op paused, and what it ended as
+async function long_case(op, before, args, first, rest, god = true) {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    if (god) await s.ok("cmd", { text: "god" });
+    for (const [name, a] of before) await s.ok(name, a);
+    const tic0 = (await s.ok("observe", { ents: 0 })).tic;
+    let call = args;
+    let pauses = 0;
+    let r;
+    for (;;) {
+      const reply = await s.call(op, call, {
+        budget_ms: pauses === 0 ? first : rest,
+      });
+      assert(reply.ok === true, op + ": " + JSON.stringify(reply));
+      r = reply.result;
+      if (r.paused === undefined) break;
+      pauses++;
+      assert(pauses < 500, op + " never ends");
+      assert(r.paused.resume.length === 36, r.paused.resume);
+      call = { resume: r.paused.resume };
+    }
+    // every event of the game, which the pauses' observations read in parts
+    const log = await s.ok("observe", { ents: 0, since: 0 });
+    return {
+      pauses,
+      ran: r.tic - tic0,
+      tic: r.tic,
+      hash: r.hash,
+      reason: r.text.split("\n")[0],
+      log: log.text.split("\n").slice(1).join("\n"),
+    };
+  } finally {
+    await s.end();
+  }
+}
+
+for (const [op, before, args, god = true] of LONG_CASES) {
+  Deno.test(
+    "session_child: a " + op + (god ? "" : " without god " + args.id) +
+      " parked and resumed is the same run as one call",
+    async () => {
+      const whole = await long_case(op, before, args, 600000, 600000, god);
+      assert(whole.pauses === 0, "the unbroken call paused");
+      assert(whole.ran >= 60, op + " ran only " + whole.ran + " tics");
+      // parked once, at its first tic or so, then run to the end
+      const once = await long_case(op, before, args, 1, 600000, god);
+      // parked every few tics
+      const many = await long_case(op, before, args, 15, 15, god);
+      assert(once.pauses === 1, "paused " + once.pauses + " times");
+      assert(many.pauses >= 2, "paused " + many.pauses + " times");
+      for (const cut of [once, many]) {
+        assert(
+          cut.tic === whole.tic,
+          op + ": tic " + cut.tic + " != " + whole.tic,
+        );
+        assert(
+          cut.hash === whole.hash,
+          op + ": hash " + cut.hash + " != " + whole.hash,
+        );
+        assert(
+          cut.reason === whole.reason,
+          op + ": " + cut.reason + " != " + whole.reason,
+        );
+        assert(
+          cut.log === whole.log,
+          op + ": the events differ:\n" + cut.log + "\n---\n" + whole.log,
+        );
+      }
+    },
+  );
+}
+
+Deno.test("session_child: any other call drops a parked op and says so; a resume needs its own handle", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    await s.ok("cmd", { text: "god" });
+    const args = { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false };
+    const pause = async (op = "goto", a = args) => {
+      const r = await s.call(op, a, { budget_ms: 1 });
+      assert(r.ok === true && r.result.paused !== undefined, JSON.stringify(r));
+      return r.result;
+    };
+    const first = await pause();
+    // the game stands where the parked op is, whatever is asked in between
+    const tic = first.tic;
+
+    // another op first drops it, and the answer says so
+    const seen = await s.call("observe", { ents: 0 });
+    assert(
+      seen.ok === true && seen.result.dropped === "goto",
+      JSON.stringify(seen),
+    );
+    assert(seen.result.tic === tic, "a drop runs no tic");
+    // its handle is now stale, and says what to do
+    const stale = await s.call("goto", { resume: first.paused.resume });
+    assert(
+      stale.ok === false && /nothing is paused/.test(stale.error) &&
+        /Send the call again/.test(stale.error),
+      JSON.stringify(stale),
+    );
+
+    // a resume of another op, another handle, or with more is refused, and drops it
+    for (
+      const [op, a] of [
+        ["step", (h) => ({ resume: h })],
+        ["goto", () => ({ resume: "00000000" })],
+        ["goto", (h) => ({ resume: h, max_tics: 5 })],
+      ]
+    ) {
+      const parked = await pause();
+      const r = await s.call(op, a(parked.paused.resume));
+      assert(
+        r.ok === false && /nothing is paused/.test(r.error),
+        op + ": " + JSON.stringify(r),
+      );
+    }
+
+    // start, a call that does not run tics, drops one too; the game goes on
+    const parked = await pause();
+    const again = await s.ok("start", {
+      map: GD_MAPS.level,
+      skill: 1,
+      seed: 3,
+    });
+    assert(
+      again.dropped === "goto" && parked.paused.done >= 0,
+      JSON.stringify(again),
+    );
+    const done = await s.ok("goto", args);
+    assert(done.paused === undefined && done.dropped === undefined, done.text);
+  } finally {
+    await s.end();
   }
 });
 
@@ -414,4 +695,62 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
   e.cvar.cvarSet("sv_autoload", "2");
   await run("observe", { ents: 0 });
   assert(e.serverCvars.sv_autoload.value === 0, "sv_autoload came back");
+});
+
+// exec runs in the agent-mcp server, which sends its calls as the tools'
+// requests: the child has no op for it, in any profile, and says how many tics
+// each op ran, which the server's tic cap counts
+Deno.test("session_child: exec is no op here, and a result says the tics it ran", async () => {
+  for (const profile of ["play", "benchmark"]) {
+    const s = spawn(profile);
+    try {
+      await s.ok("open", CONTENT);
+      const r = await s.call("exec", { code: "return 1" });
+      assert(
+        r.ok === false && /unknown op "exec"/.test(r.error),
+        profile + ": " + JSON.stringify(r),
+      );
+    } finally {
+      await s.end();
+    }
+  }
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
+    const stepped = await s.ok("step", { tics: 10 });
+    assert(stepped.ran === 10, "step 10 ran " + stepped.ran);
+    const seen = await s.ok("observe", { ents: 0 });
+    assert(seen.ran === 0, "observe ran " + seen.ran);
+  } finally {
+    await s.end();
+  }
+});
+
+// A cancelled step failed after it ran some tics, and its error says so, for
+// exec's cap
+Deno.test("session_child: a cancelled op's error says the tics it ran", async () => {
+  const s = spawn();
+  try {
+    await s.ok("open", CONTENT);
+    await s.ok("start", { seed: 1 });
+    const id = 100;
+    await s.send({ id, op: "step", args: [{ tics: 72 * 60 }] });
+    await new Promise((r) => setTimeout(r, 300));
+    await s.send({ op: "cancel", args: [id] });
+    const reply = await s.read();
+    assert(
+      reply.id === id && reply.ok === false && reply.error === "cancelled",
+      JSON.stringify(reply),
+    );
+    assert(
+      Number.isInteger(reply.ran) && reply.ran > 0 && reply.ran < 72 * 60,
+      "ran " + reply.ran,
+    );
+    // an error before any op runs says none, and the child answers on
+    const bad = await s.call("nope", {});
+    assert(bad.ok === false && (bad.ran ?? 0) === 0, JSON.stringify(bad));
+  } finally {
+    await s.end();
+  }
 });

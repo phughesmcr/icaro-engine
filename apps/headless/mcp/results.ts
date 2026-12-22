@@ -13,7 +13,7 @@
 
 import * as z from "zod";
 import type { AgentEnding, AgentReport } from "../agent/types.ts";
-import type { SessionRecord } from "./session_child.ts";
+import type { SessionPaused, SessionRecord } from "./session_child.ts";
 
 /** The most characters of cmd's or log's output that one result holds */
 export const PAGE_CHARS = 8000;
@@ -149,6 +149,19 @@ export const OBSERVATION_SCHEMA = z.strictObject({
   exact: z.looseObject({}).optional().describe(
     "Dev's step with format json: the text's object",
   ),
+  paused: z.strictObject({
+    tics: z.number().int().describe("Tics the call ran"),
+    limit: z.number().describe("The call's time limit, in seconds"),
+    resume: z.strictObject({
+      tool: z.string(),
+      arguments: z.record(z.string(), z.unknown()),
+    }).describe("The call that goes on from here"),
+  }).optional().describe(
+    "A call that ran out of time (step, goto, use, attack): it is parked where it stopped, and the observation is there",
+  ),
+  dropped: z.string().optional().describe(
+    "The paused call that this call dropped by running first (step, goto, use or attack)",
+  ),
   ...STAMP,
 });
 
@@ -165,6 +178,34 @@ const observation = z.looseObject({
   tic: STAMP.tic,
   hash: STAMP.hash,
 }).describe("The full schema is the resource " + OBSERVATION_URI);
+
+const exec = output("icaro.exec/1", {
+  ended: z.enum(["returned", "error", "tics", "time", "memory", "crashed"])
+    .describe(
+      "returned: the code ran to its end; error: it threw or returned too much; tics, time: it reached max_tics or max_ms; memory, crashed: its process ended",
+    ),
+  value: z.unknown().optional().describe("What the code returned"),
+  error: z.string().optional(),
+  logs: z.array(z.string()).describe("console lines"),
+  logs_dropped: z.number().int().optional(),
+  calls: z.array(z.strictObject({
+    op: z.string(),
+    args: z.string().describe("JSON, cut at 200 characters"),
+    tic: z.number().int().describe("Tics since start, after the call"),
+    hash: z.string().describe("The state hash after the call"),
+    error: z.string().optional(),
+  })).describe("The first 200 calls"),
+  calls_total: z.number().int(),
+  replayable: z.boolean().describe(
+    "false when the list is cut (over 200 calls) or an argument is: the calls don't repeat the run",
+  ),
+  tics: z.number().int().describe("Tics the calls ran"),
+  ms: z.number().int(),
+  seed: z.number().int().describe("Math.random's"),
+  max_tics: z.number().int(),
+  max_ms: z.number().int(),
+  ...STAMP,
+});
 
 const ui = output("icaro.ui/1", { ui: MENU_UI, ...STAMP });
 const value = output("icaro.value/1", {
@@ -201,6 +242,7 @@ export const OUTPUTS: Record<string, z.ZodObject> = {
   }),
   key: ui,
   menu: ui,
+  exec,
   screenshot: output("icaro.screenshot/1", {
     path: z.string().optional().describe(
       "Where file was written, in the checkout; left out when none was asked for",
@@ -244,6 +286,8 @@ export type OpResult = {
   hash: string;
   record?: SessionRecord[];
   written?: boolean;
+  paused?: SessionPaused;
+  dropped?: string;
   image?: string; // screenshot's PNG, base64
 };
 
@@ -320,6 +364,85 @@ function log_page(text: string): Answer {
   return { text: JSON.stringify(data), data };
 }
 
+// What to do next, by how a run ended (the error says the rest)
+const EXEC_NEXT: Record<string, string> = {
+  tics: "the game is where it stopped: call exec again, or raise max_tics",
+  time:
+    "the game is where it stopped: call exec again, raise max_ms, or do less per call",
+  memory: "the game is where it stopped: keep less in variables",
+  crashed: "the game is where it stopped: observe, then try again",
+};
+
+/**
+ * exec's answer from its op's JSON (mcp/exec.ts ExecResult): the first line
+ * says how it ended and what it returned, then the console, the calls, and
+ * the limits and the seed, which repeat the run with the footer's hash.
+ */
+export function exec_answer(json: string): Answer {
+  const r = JSON.parse(json) as Record<string, unknown> & {
+    ended: string;
+    value?: unknown;
+    error?: string;
+    logs: string[];
+    logs_dropped?: number;
+    calls: {
+      op: string;
+      args: string;
+      tic: number;
+      hash: string;
+      error?: string;
+    }[];
+    calls_total: number;
+    replayable: boolean;
+    tics: number;
+    ms: number;
+    seed: number;
+    max_tics: number;
+    max_ms: number;
+  };
+  const lines: string[] = [];
+  if (r.ended === "returned") {
+    lines.push(
+      r.value === undefined ?
+        "exec returned (no value: return what you want to see)" :
+        "exec returned " + JSON.stringify(r.value),
+    );
+  } else {
+    lines.push(
+      "exec " + r.ended + ": " + (r.error ?? "") +
+        (r.ended in EXEC_NEXT ? " (" + EXEC_NEXT[r.ended] + ")" : ""),
+    );
+  }
+  if (r.logs.length > 0) {
+    lines.push(
+      "console:",
+      ...r.logs,
+      ...(r.logs_dropped !== undefined ?
+        ["(" + r.logs_dropped + " more lines dropped)"] :
+        []),
+    );
+  }
+  lines.push(
+    "calls " + r.calls_total +
+      (r.calls_total > r.calls.length ?
+        " (first " + r.calls.length + " listed)" :
+        "") +
+      ":",
+    ...r.calls.map((c, i) =>
+      (i + 1) + " " + c.op + " " + c.args +
+      (c.error !== undefined ?
+        " error: " + c.error :
+        " tic=" + c.tic + " hash=" + c.hash)
+    ),
+    "tics=" + r.tics + "/" + r.max_tics + " ms=" + r.ms + "/" + r.max_ms +
+      " seed=" + r.seed,
+    ...(r.replayable === false ?
+      ["replayable: false (the list is cut, so its calls don't repeat the run)"] :
+      []),
+  );
+  return { text: lines.join("\n"), data: r };
+}
+
 /**
  * The hints in the agent API's own text (text.ts, macros.ts) name window.icaro
  * calls: here they name the tools
@@ -347,9 +470,14 @@ export function op_answer(
         data: JSON.parse(r.text),
         ...(r.image !== undefined ? { image: r.image } : {}),
       };
+    case "exec":
+      return exec_answer(r.text);
   }
   const data: Record<string, unknown> = { ...r.data };
-  if (args.format === "json") data.exact = JSON.parse(r.text);
+  // a paused step's text is the plain observation, whatever format it asked
+  if (args.format === "json" && r.paused === undefined) {
+    data.exact = JSON.parse(r.text);
+  }
   // The hints stand on an observation's state and ui lines, which data has as
   // fields. The rest is the game's text, the same in both.
   const text = r.text.replace(/^(?:state=|ui=console).*$/gm, mcp_hints);

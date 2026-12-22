@@ -18,12 +18,19 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 
 ## In the code
 
-- `apps/web/`: the page. `src/main.ts` is the entry, `src/intro.ts` the launcher,
-  `src/engine_start.ts` starts the engine, `src/server_worker.ts` runs the
-  server, and `sw.js` is the service worker.
+- `apps/web/`: the page. `src/main.ts` is the entry, `src/intro.ts` decides
+  what a launch starts and whether to ask first, `src/launcher.ts` is the page
+  that asks, `src/engine_start.ts` starts the engine, `src/game_data_panel.ts` is
+  the Game data panel, `src/server_worker.ts` runs the server, and `sw.js` is the
+  service worker. `src/page_ui.ts` is what the launcher and Game data share: the
+  look, the file picker and the list of games. The launcher and what it imports
+  are one chunk; the engine is another, with the panel and all audio code in it,
+  which the launcher must not import.
 - `src/platform/browser/`: `librequake.ts` (download and install),
-  `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
-  storing maps and mods), `url_config.ts` (URL parameters),
+  `userdata.ts` (the player's own files: storing, importing and mounting them,
+  with no UI), `mod_install.ts` (unpacking and
+  storing maps and mods), `url_config.ts` (URL parameters), `pad_nav.ts` (a gamepad
+  on the launcher and in Game data),
   `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
@@ -45,9 +52,12 @@ commit it was built from. `tools/client-build/licences.js` makes it from
 
 ## How a launch works
 
-The launcher is drawn before the engine loads. It offers Icaro's base in one
-press, LibreQuake (the full download of 116 MB or the lite one of 56 MB), the
-player's own data, and joining a room by its code. Someone who has played on the
+The launcher is drawn before the engine loads. Its one large button plays Icaro's
+base. Under it a row each opens for LibreQuake (the full download of 116 MB or
+the lite one of 56 MB), the player's own files and the games they start, and
+joining a room by its code. A link has a large button of its own: Play or Join,
+Download when it needs LibreQuake, or Add files when it needs the player's.
+Someone who has played on the
 device before skips it when nothing needs downloading; `?launcher=1` shows it
 anyway.
 
@@ -133,9 +143,12 @@ URL parameters:
   [official servers](netplay.md#official-servers).
 
 The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
-(8788, the built site) and `lobby` (4433). The launcher's art is drawn by
+(8788, the built site) and `lobby` (4433). The launcher's art, and the font that
+it, Game data and the loading screen use, are made by
 `content/base/gen/launcher_art.js` and never committed; restart the dev server
-after changing its sources. The Vite dev server's page registers no service
+after changing their sources. The font (`content/base/gen/webfont.js`, 2.4 KB) is
+the menu's small lettering, 8 pixels tall: set text in multiples of 8 px. It has
+ASCII and "…"; anything else falls back to the system's monospace. The Vite dev server's page registers no service
 worker (offline play is tried on the built site); `?sw=off` removes one
 registered before.
 
@@ -144,7 +157,8 @@ registered before.
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Launcher, and LibreQuake full or lite | done | |
-| Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data; paks, mods, saves and demos can be removed there |
+| Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data; Game data has a row for each game, and Remove there takes all of its files |
+| A gamepad on the launcher and in Game data | done | the D-pad or left stick moves, A or Start presses, B closes Game data and pauses the launcher's download. Browsers don't let a pad open a file picker, so A there asks for a key, click or tap |
 | Maps and mods as a `.zip` or loose files in those pickers | done | mods need the registered Quake, maps alone don't; folders can't be picked or dropped |
 | Offline play and fast repeat launches | done | |
 | Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |
@@ -181,7 +195,8 @@ registered before.
 - The deployed site's policy, compression and CDN caching haven't been checked, nor
   LibreQuake's download from it since 27 November 2026, nor offline play on a
   device since the libraries were bundled. (unchecked)
-- Not tried: a real gamepad or VoiceOver on the launcher, and sound after a
+- Not tried: a real gamepad on the launcher or in Game data, VoiceOver on the
+  launcher, and sound after a
   start made with a gamepad alone, where nothing asks for a tap or a key.
   (unchecked)
 

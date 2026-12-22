@@ -241,6 +241,18 @@ export function agentRequireLockstep(call: string): void {
 export async function agentTic(): Promise<void> {
   agentCheckRemote(); // a connect made in lockstep
   agentCheckCancel();
+  if (parkAsk !== null) {
+    // waits here, between two tics, with the call's own state kept
+    const arrived = parkAsk;
+    parkAsk = null;
+    const since = performance.now();
+    await new Promise<void>((release) => {
+      parkRelease = release;
+      arrived();
+    });
+    parkedMs += performance.now() - since;
+    agentCheckCancel(); // a call that agentCancel dropped while it waited
+  }
   const server = agentServerWorker();
   if (server === null) {
     agentCheckUnlinkedWorker();
@@ -251,6 +263,37 @@ export async function agentTic(): Promise<void> {
   }
   agentStore.tics++;
   agentStatEvents();
+}
+
+// PARKING
+
+let parkAsk: (() => void) | null = null;
+// Wall time spent parked, which no wait counts against its timeout: a call
+// parked in one ends as it would have had it not been
+let parkedMs = 0;
+let parkRelease: (() => void) | null = null;
+
+/**
+ * Asks the call running to wait at its next tic, between two tics, and resolves
+ * when it does: it keeps its place and its state, and goes on at agentUnpark.
+ * A call that ends first never resolves it (agentParkWithdraw).
+ */
+export function agentPark(): Promise<void> {
+  return new Promise((arrived) => {
+    parkAsk = arrived;
+  });
+}
+
+/** Withdraws agentPark's ask, as before a call that may not be asked again */
+export function agentParkWithdraw(): void {
+  parkAsk = null;
+}
+
+/** Lets the call that agentPark parked go on (or, after agentCancel, stop) */
+export function agentUnpark(): void {
+  const release = parkRelease;
+  parkRelease = null;
+  if (release !== null) release();
 }
 
 /** Thrown at the next tic of a call that agentCancel stopped */
@@ -324,9 +367,11 @@ export async function agentWaitFor(
   timeoutMs = 15000,
 ): Promise<boolean> {
   const start = performance.now();
+  const parked0 = parkedMs;
   let tics = 0;
   while (
-    done() === false && performance.now() - start < timeoutMs &&
+    done() === false &&
+    performance.now() - start - (parkedMs - parked0) < timeoutMs &&
     tics < AGENT_WAIT_TICS
   ) {
     if (agentStore.mode === "lockstep") {

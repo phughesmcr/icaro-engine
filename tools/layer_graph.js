@@ -95,6 +95,8 @@ export const LAYERS = {
   // Page scripts that start without the engine, held to platform/browser/'s
   // rules.
   "apps/web/src/intro.ts": "browser",
+  "apps/web/src/launcher.ts": "browser",
+  "apps/web/src/page_ui.ts": "browser",
   "apps/web/src/pwa_launch.ts": "browser",
   // Composes the single player Worker, so it wires browser transports in.
   "src/host/server_worker_link.ts": "app",

@@ -29,8 +29,8 @@ deno task lan
 
 If the computer's firewall asks, let Deno accept connections. The command prints
 an address such as `http://192.168.1.5:8137`. Everyone opens that address, the
-person who ran it included (not `localhost`), and presses Play LibreQuake. To
-host, choose Online, Start Game, set Listed to Public and begin; the others find
+person who ran it included (not `localhost`), opens LibreQuake and presses Play
+LibreQuake. To host, choose Online, Start Game, set Listed to Public and begin; the others find
 the room under Online, Join Game. The room ends when its host leaves. Use it
 only on a network you trust: the page is plain `http://`, so browsers draw with
 WebGL2 and leave out a few extras such as offline play and keeping the screen

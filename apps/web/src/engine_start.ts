@@ -18,7 +18,7 @@ import {
 } from "../../../src/console/args.ts";
 import { perfMark, perfMeasure } from "../../../src/platform/perf_marks.ts";
 import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
-import { hostInit } from "../../../src/host/startup.ts";
+import { hostConfigKey, hostInit } from "../../../src/host/startup.ts";
 import { hostSetConfigDoneCallback } from "../../../src/host/frame.ts";
 import { hostSetGameSwitcher } from "../../../src/host/commands/game_switch.ts";
 import {
@@ -36,7 +36,10 @@ import type {
   GameChoice,
 } from "../../../src/game-api/game_module.ts";
 import { hostGuardCreate } from "./host_guard.ts";
-import { cvarSetTransient } from "../../../src/console/cvar.ts";
+import {
+  cvarSetTransient,
+  cvarWriteVariables,
+} from "../../../src/console/cvar.ts";
 import { conPrintf } from "../../../src/console/console.ts";
 import {
   COM_ENGINE_PAK_URL,
@@ -62,7 +65,10 @@ import {
   autosaveUrlBlocksOffer,
 } from "../../../src/platform/browser/autosave.ts";
 import { web_autosave } from "../../../src/host/commands/save_page.ts";
-import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
+import {
+  storageGetSetting,
+  storageSetSetting,
+} from "../../../src/platform/ports/storage_port.ts";
 import { saveKey, saveSetContent } from "../../../src/platform/save_names.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
@@ -81,10 +87,14 @@ import {
   glResumeCommands,
 } from "../../../src/platform/browser/context_loss.ts";
 import { hostSkipContinueOffer } from "../../../src/host/commands/save_page.ts";
+import { hostServerCmds } from "../../../src/host/commands/deps.ts";
 import { lossHostAgain, lossLeave } from "./loss_resume.ts";
 import { clSetPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { keyModalActive } from "../../../src/console/keys/keys.ts";
+import {
+  keyModalActive,
+  keyWriteBindings,
+} from "../../../src/console/keys/keys.ts";
 import { key_menu } from "../../../src/platform/key_codes.ts";
 import {
   ca_connected,
@@ -106,7 +116,11 @@ import {
   a11yServerPrint,
 } from "../../../src/platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../../../src/platform/browser/a11y_mirror.ts";
-import { cbufAddText, cbufIsEmpty } from "../../../src/console/cmd.ts";
+import {
+  cbufAddText,
+  cbufIsEmpty,
+  cmdAddCommand,
+} from "../../../src/console/cmd.ts";
 import {
   netAcceptLobby,
   netLobbyJoinURL,
@@ -128,10 +142,12 @@ import {
 import { drawCachePicFromPNG } from "../../../src/ui/pics.ts";
 import { xrInit } from "../../../src/platform/browser/webxr.ts";
 import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
-import { udInit, udMountPaks } from "../../../src/platform/browser/userdata.ts";
+import { udMountPaks } from "../../../src/platform/browser/userdata.ts";
+import { udInit } from "./game_data_panel.ts";
 import { fontCanvasBackend } from "../../../src/platform/browser/font_canvas.ts";
 import { csqcFontSetBackend } from "../../../src/client/csqc/font.ts";
 import {
+  cdAudioSetStoredTracks,
   cdAudioSetTrackURLProvider,
   cdAudioTrackURLs,
 } from "../../../src/platform/browser/audio/cd_audio.ts";
@@ -444,7 +460,7 @@ export async function engineStart(
   // With the server in its Worker, the page needs a stored pak's sounds,
   // models and maps only while a level loads
   comSetOnDemandBlobs(typeof serverWorker !== "string");
-  await udMountPaks();
+  await udMountPaks(cdAudioSetStoredTracks);
   perfMark("paks-start");
 
   // Icaro's own files, below every game's (a missing one only warns)
@@ -578,7 +594,19 @@ export async function engineStart(
     null;
   if (playerMap !== null || resumesGame) cls.demonum = -1;
   perfMeasure("host-init", "host-init-start");
-  udInit();
+  udInit({
+    addCommand: cmdAddCommand,
+    conPrintf,
+    addText: cbufAddText,
+    menuOpen: () => keyState.keyDest === key_menu,
+    saveConfig: () => {
+      // what hostWriteConfiguration keeps (host/startup.ts)
+      const text = keyWriteBindings() + cvarWriteVariables();
+      storageSetSetting(hostConfigKey(), text);
+      return text;
+    },
+    invalidateSave: (slot) => hostServerCmds.invalidateSave(slot),
+  });
   csqcFontSetBackend(fontCanvasBackend); // CSQC's loadfont
 
   // Remove loading overlay

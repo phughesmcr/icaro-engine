@@ -77,16 +77,17 @@ Software's art.
 - **The Icaro mark: `apps/web/static/icon.svg`.** The page icon, a sun above two raised
   wings. Drawn for Icaro; Icaro's own, under the repository's licence
   ([LICENSE](LICENSE)).
-- **Other icons, launch images and the launcher's backdrops:**
+- **Other icons, launch images, and the launcher's backdrops and font:**
   `static/icon.png`, `static/icon-192.png`, `static/icon-maskable-512.png`,
-  `static/apple-touch-icon.png`, `static/splash/*.png` and
-  `static/backdrop-{wide,tall}.png` are not in the repository: the build and the
+  `static/apple-touch-icon.png`, `static/splash/*.png`,
+  `static/backdrop-{wide,tall}.png` and `static/icaro.woff` are not in the repository: the build and the
   development server draw them
   ([content/base/gen/launcher_art.js](content/base/gen/launcher_art.js)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start map through the base's palette,
-  `content/base/gfx/palette.lmp`, which is Quake's (above).
+  `content/base/gfx/palette.lmp`, which is Quake's (above). The font is the
+  base's own small lettering (`content/base/gen/webfont.js`), drawn for Icaro.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
