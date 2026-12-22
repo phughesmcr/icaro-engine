@@ -172,12 +172,12 @@ interface ClState {
 
 function clNotInitialised(): void {}
 
-/** The client state (WinQuake cl_main.c and QW cl_parse.c globals). */
 /** What `csqcDeltaUpdate` answers: the program draws the entity */
 export const DELTA_TAKEN = 1;
 /** The program draws it, and the engine draws no trail (RSES_NOTRAILS) */
 export const DELTA_NOTRAILS = 2;
 
+/** The client state (WinQuake cl_main.c and QW cl_parse.c globals). */
 export const clState: ClState = {
   clNumvisedicts: 0,
   clPlayerindex: -1,

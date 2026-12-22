@@ -23,8 +23,11 @@
  * Deviations from FTEQW:
  * - `RSES_NOLIGHTS` is kept and ignored, as FTEQW defines it and never reads
  *   it; `RSES_NOLERP`, `RSES_NOROTATE` and `RSES_NOTRAILS` are honoured.
- * - The view entity is offered only when it is drawn (the chase camera), as
- *   before.
+ * - The view entity is offered by the packet-entity loop always, by the player
+ *   loop only when it is drawn (the chase camera), and by the NetQuake loop
+ *   never.
+ * - A taken player (`svc_playerinfo`) still gets the engine's emitted effects
+ *   (`clPlayerEffects`), which a taken packet entity does not.
  * - A mirror holds the entity's number, model, origin, angles, frame, skin,
  *   effects, colormap, alpha and scale. The solid, movetype, velocity,
  *   colormod, glowmod, fatness and tag fields are left as the program set
