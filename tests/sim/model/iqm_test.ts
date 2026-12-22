@@ -507,6 +507,15 @@ Deno.test("an IQM's bounds hold the meshes of every surface", () => {
   assertEqual(hdr.numtris, 3, "triangles too");
 });
 
+Deno.test("an IQM whose meshes overlap past its triangles is refused", () => {
+  const m = iqmThreeMeshModel();
+  for (const x of m.meshes) {
+    x.firstTri = 0;
+    x.numTris = 3;
+  }
+  assertThrowsIQM(writeIqm(m), /more triangles than the model/, "overlap");
+});
+
 Deno.test("an IQM mesh outside the file's triangles is refused", () => {
   const m = iqmThreeMeshModel();
   m.meshes[1].numTris = 5;

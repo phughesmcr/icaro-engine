@@ -705,12 +705,10 @@ export function instancesWriteAlias(
       t.key[extra] = surfaceKey(e, k + 1);
       t.mesh[extra] = surface.mesh;
       instanceSkinSlots(t, extra, surface.glTextureNum, e.skinnum, time);
-      if (e.customSkin !== null) {
-        t.skinImage[extra] = surfaceSkinImage(
-          e.customSkin,
-          hdr.md5?.extra?.[k] ?? null,
-          false,
-        );
+      // an .md5mesh's other meshes (no names) keep their own skins
+      const extraModel = hdr.md5?.extra?.[k] ?? null;
+      if (e.customSkin !== null && extraModel?.meshNames !== undefined) {
+        t.skinImage[extra] = surfaceSkinImage(e.customSkin, extraModel, false);
       }
       t.bones[extra] = e.skelBones;
       t.originZ[extra] = e.origin[2];

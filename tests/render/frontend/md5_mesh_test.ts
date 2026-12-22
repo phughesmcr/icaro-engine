@@ -328,6 +328,19 @@ Deno.test("MD5 skins: an image skin of any format, and each mesh's own skins", (
     const again = newInstanceTable(4);
     instancesWriteAlias(again, e, hdr, 1, false, 0);
     assertEqual(again.key[1], t.key[1], "the key stays with the entity");
+
+    // a custom skin's image is the first mesh's; the others keep their own
+    e.customSkin = {
+      image: "body.png",
+      surfaces: new Map([["body", "body.png"]]),
+      fallback: "",
+      upper: -1,
+      lower: -1,
+    };
+    const custom = newInstanceTable(4);
+    instancesWriteAlias(custom, e, hdr, 1, false, 0);
+    assertEqual(custom.skinImage[0], "body.png", "first mesh wears it");
+    assertEqual(custom.skinImage[1], "", "the second keeps its own");
   }));
 
 Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", () =>

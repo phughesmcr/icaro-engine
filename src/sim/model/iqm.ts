@@ -279,6 +279,8 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     ranges: number[];
   }
   const groups: Group[] = [];
+  // Overlapping meshes would make each group copy its range again
+  let meshTris = 0;
   for (let m = 0; m < num_meshes; m++) {
     const o = ofs_meshes + m * IQM_MESH_SIZE;
     const material = u32(o + 4);
@@ -289,6 +291,10 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     }
     if (firstTri + numTris > num_triangles) {
       fail("mesh " + m + " has triangles outside the model");
+    }
+    meshTris += numTris;
+    if (meshTris > num_triangles) {
+      fail("its meshes have more triangles than the model");
     }
     const text = str(material);
     const meshName = str(u32(o));
