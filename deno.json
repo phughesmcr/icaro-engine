@@ -319,6 +319,10 @@
     "client-build-game": {
       "description": "Build apps/web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default, with the page its icaro.json describes. Reads the data folder, so it is never skipped.",
       "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js --game"
+    },
+    "client-build-itch": {
+      "description": "client-build-game, then zip it for itch.io as apps/web/dist-itch/<game>.zip: deno task client-build-itch <game>. The game needs an icaro.json.",
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist,apps/web/dist-itch --allow-run=git,deno tools/client-build/build.js --itch --game"
     }
   }
 }

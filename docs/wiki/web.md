@@ -34,7 +34,7 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
   `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
-- `tools/client-build/` (the client build), `apps/edge/client/` (the Worker that
+- `tools/client-build/` (the client build and the itch.io zip), `apps/edge/client/` (the Worker that
   serves the site) and `apps/edge/librequake/` (the one that serves LibreQuake).
 - Tests: `tests/platform/browser/`, `apps/web/tests/`.
 
@@ -152,6 +152,39 @@ ASCII and "…"; anything else falls back to the system's monospace. The Vite de
 worker (offline play is tried on the built site); `?sw=off` removes one
 registered before.
 
+## itch.io
+
+`deno task client-build-itch <game>` makes `apps/web/dist-itch/<game>.zip`, an
+itch.io HTML5 game: the `client-build-game` build, zipped by
+`tools/client-build/itch.js`. The game needs an `icaro.json`, with the game's
+itch page as its `url`.
+
+itch serves the files from its own CDN, in a frame on the game's page, with no
+`_headers` and no directory index, and all its games share one origin. So
+the zip has no `_headers`, source maps, service worker or web app manifest,
+and the page says it is on itch (`<meta name="icaro-itch">`):
+
+- no service worker is registered;
+- there is no Game data, in Options or as `menu_gamedata`: a player's own paks
+  shouldn't sit where another game can read them;
+- without a `lobby` in `icaro.json` there is no Rooms row, as the default,
+  `/mp/lobby` on the page's host, would be itch's CDN.
+
+The build stops at itch's limits: 1,000 files, 500 MB in all, 200 MB a file,
+240 characters a path (and at the client build's own 25 MiB a file).
+
+On itch's Edit game page:
+
+- Kind of project: **HTML**, and tick "This file will be played in the browser"
+  on the uploaded zip.
+- Viewport: at least **960 x 540**.
+- Frame options: the **fullscreen button**, and **Mobile friendly**.
+- **SharedArrayBuffer support** off: the engine doesn't use it.
+
+A phone that hosts a room there can lock, and stop the game for everyone:
+itch's frame refuses the screen wake lock. Copying to the clipboard is refused
+too (Chromium).
+
 ## Features
 
 | Feature | Status | Notes |
@@ -164,6 +197,7 @@ registered before.
 | Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |
 | Screen reader mirror of messages and menus | done | reads the menu port, so every menu a player can reach is read |
 | One bundle with vendored libraries, no CDN | done | |
+| A game as an itch.io HTML5 game | done | `deno task client-build-itch <game>`; not yet uploaded to itch.io |
 | Hosting on Cloudflare | done | `deno task client-build`, then each Worker's README |
 
 ## In flight and planned

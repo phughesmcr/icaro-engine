@@ -13,12 +13,37 @@ export const PAGE_NAME_META = "icaro-name";
 /** The <meta name> of the game's own lobby, a wss: address. */
 export const PAGE_LOBBY_META = "icaro-lobby";
 
+/**
+ * The <meta name> of a page packaged for itch.io (tools/client-build/itch.js):
+ * it has no service worker, and itch's games share one origin.
+ */
+export const PAGE_ITCH_META = "icaro-itch";
+
 /** The content of the page's <meta name="name">, or null without one. */
 export function pageSetting(
   name: string,
   doc: Document | undefined = globalThis.document,
 ): string | null {
-  const meta = doc?.querySelector('meta[name="' + name + '"]');
+  // a test's stand-in document may have no querySelector
+  const meta = doc?.querySelector?.('meta[name="' + name + '"]');
   const content = meta?.getAttribute("content") ?? "";
   return content === "" ? null : content;
+}
+
+/** Whether the page is packaged for itch.io, where no player's data is kept */
+export function pageOnItch(
+  doc: Document | undefined = globalThis.document,
+): boolean {
+  return pageSetting(PAGE_ITCH_META, doc) !== null;
+}
+
+/**
+ * Whether rooms can be offered: not on an itch.io page with no lobby of its
+ * own, whose default, /mp on the page's host, is itch's CDN.
+ */
+export function pageHasRooms(
+  doc: Document | undefined = globalThis.document,
+): boolean {
+  return pageOnItch(doc) === false ||
+    pageSetting(PAGE_LOBBY_META, doc) !== null;
 }

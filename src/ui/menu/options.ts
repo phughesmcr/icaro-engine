@@ -57,6 +57,7 @@ import {
 } from "./menu_state.ts";
 import { mMenuTouchF } from "./touch.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { pageOnItch } from "../../platform/page_settings.ts";
 
 // OPTIONS MENU HELPERS
 
@@ -155,8 +156,8 @@ function mAdjustSliders(dir: number) {
 /**
  * An options row: its stable id (web-only, mMenuRows), the text as drawn
  * (mOptionsDraw pads it to line up) and, for a row with a value, how to read
- * it. The rows are in cursor order (mOptionsKey and mAdjustSliders go by
- * index).
+ * it. The rows are in cursor order: up to Crosshair mOptionsKey and
+ * mAdjustSliders go by index, below it mOptionsKey goes by id.
  */
 interface OptionsRow {
   readonly id: string;
@@ -251,11 +252,16 @@ const optionsRows: readonly OptionsRow[] = [
   // which mouse and touch players can use without the console.
   { id: "options.credits", label: "               Credits" },
 ];
-const OPTIONS_ITEMS = optionsRows.length;
+// Web-only: a page packaged for itch.io keeps no player's files, as its games
+// share one origin
+const itchRows = optionsRows.filter((row) => row.id !== "options.game_data");
+let shownRows = optionsRows;
 let mOptionsCursor = 0;
 
 /** @see WinQuake/menu.c M_Menu_Options_f */
 export function mMenuOptionsF(): void {
+  shownRows = pageOnItch() ? itchRows : optionsRows;
+  if (mOptionsCursor >= shownRows.length) mOptionsCursor = 0;
   setKeyDest(key_menu);
   menuState.mState = m_options;
   menuState.mEntersound = true;
@@ -267,13 +273,13 @@ function mOptionsDraw() {
   const p = qcServices.drawCachePic(menuGame.pics.options);
   mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  for (let i = 0; i < OPTIONS_ITEMS; i++) mOptionsDrawRow(i, 32 + i * 8);
+  for (let i = 0; i < shownRows.length; i++) mOptionsDrawRow(i, 32 + i * 8);
 
   mDrawCursor(200, 32 + mOptionsCursor * 8);
 }
 
 function mOptionsDrawRow(i: number, y: number) {
-  const row = optionsRows[i];
+  const row = shownRows[i];
   mPrint(16, y, row.label);
   if (row.slider !== undefined) mDrawSlider(220, y, row.slider());
   else if (row.on !== undefined) mDrawCheckbox(220, y, row.on());
@@ -303,30 +309,30 @@ function mOptionsKey(key: number) {
       break;
     case K_ENTER:
       menuState.mEntersound = true;
-      switch (mOptionsCursor) {
-        case 0:
+      switch (shownRows[mOptionsCursor].id) {
+        case "options.controls":
           mMenuKeysF();
           break;
-        case 1:
+        case "options.console":
           menuState.mState = m_none;
           conToggleConsoleF();
           break;
-        case 14:
+        case "options.touch":
           mMenuTouchF();
           break;
-        case 15:
+        case "options.advanced":
           mMenuAdvancedF();
           break;
-        case 16:
+        case "options.game_data":
           cbufAddText("menu_gamedata\n");
           break;
-        case 17:
+        case "options.video":
           mMenuVideoF();
           break;
-        case 18:
+        case "options.credits":
           menuGame.mMenuCreditsF();
           break;
-        case 2:
+        case "options.reset":
           mOptionsResetDefaults();
           break;
         default:
@@ -339,13 +345,13 @@ function mOptionsKey(key: number) {
       qcServices.sLocalSound("misc/menu1.wav");
       mOptionsCursor--;
       if (mOptionsCursor < 0) {
-        mOptionsCursor = OPTIONS_ITEMS - 1;
+        mOptionsCursor = shownRows.length - 1;
       }
       break;
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
       mOptionsCursor++;
-      if (mOptionsCursor >= OPTIONS_ITEMS) {
+      if (mOptionsCursor >= shownRows.length) {
         mOptionsCursor = 0;
       }
       break;
@@ -402,11 +408,11 @@ export const optionsScreen: MenuScreen = mScreen({
   key: mOptionsKey,
   big: {
     pic: () => menuGame.pics.options,
-    count: () => OPTIONS_ITEMS,
+    count: () => shownRows.length,
     drawRow: mOptionsDrawRow,
     cursorX: 200,
   },
-  rowAt: (vy) => mRowAt(vy, 32, 8, OPTIONS_ITEMS),
+  rowAt: (vy) => mRowAt(vy, 32, 8, shownRows.length),
   hover: (row) => {
     mOptionsCursor = row;
   },
@@ -422,7 +428,7 @@ export const optionsScreen: MenuScreen = mScreen({
     mOptionsKey(K_ENTER);
   },
   cursor: () => mOptionsCursor,
-  rows: () => optionsRows.map(mOptionsRow),
+  rows: () => shownRows.map(mOptionsRow),
 });
 
 // VIDEO MENU

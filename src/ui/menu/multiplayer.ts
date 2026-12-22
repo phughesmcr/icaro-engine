@@ -33,6 +33,7 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { pageHasRooms } from "../../platform/page_settings.ts";
 
 // MULTIPLAYER MENU
 
@@ -49,6 +50,8 @@ function mMultiplayerItems() {
 
 /** @see WinQuake/menu.c M_Menu_MultiPlayer_f */
 export function mMenuMultiPlayerF(): void {
+  // F5 and menu_multiplayer too, where the main menu has no row for it
+  if (pageHasRooms() === false) return;
   setKeyDest(key_menu);
   menuState.mState = m_multiplayer;
   menuState.mEntersound = true;

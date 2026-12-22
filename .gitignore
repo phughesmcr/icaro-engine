@@ -60,6 +60,8 @@ apps/web/static/icaro
 .dev.vars
 # The built client (deno task client-build)
 apps/web/dist/
+# and the zips for itch.io (deno task client-build-itch)
+apps/web/dist-itch/
 # Where it was before; a checkout from then may still hold it
 cloudflare/client/
 *.dem
