@@ -6,6 +6,7 @@
 import { cl, cls } from "../../../src/client/session.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
 import type { ClientMenuRow } from "../../../src/game-api/game_module.ts";
+import type { AgentCombat } from "../../../src/game-api/agent_game.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -42,7 +43,106 @@ export interface AgentObserveOpts {
   /** true or the cells across (agentMap), false for none */
   map?: boolean | number;
   format?: "text" | "json";
+  /**
+   * list the events from this cursor (an AgentFacts next), or "unread" ones,
+   * and leave them unread. Left out, the unread ones, which are then read
+   */
+  since?: number | "unread";
+  /** filled with the text's facts as fields, by agentObserve and the macros */
+  report?: AgentReport;
 }
+
+/** How a macro ended. AgentOutcome's reason is the text's words for it. */
+export type AgentEnding =
+  | "arrived"
+  | "facing"
+  | "fired"
+  | "killed"
+  | "already_pressed"
+  | "already_moving"
+  | "blocked"
+  | "no_path"
+  | "not_fired"
+  | "needs_trigger"
+  | "remapped_movement"
+  | "gone"
+  | "out_of_sight"
+  | "out_of_ammo"
+  | "out_of_reach"
+  | "took_damage"
+  | "new_enemy"
+  | "died"
+  | "level_changed"
+  | "level_done"
+  | "load_failed"
+  | "timeout";
+
+/** A macro's first line, as fields. */
+export interface AgentOutcome {
+  call: string;
+  /** "#12", "480,-352,88" or "yaw 90" */
+  target: string;
+  ended: AgentEnding;
+  reason: string;
+  tics: number;
+}
+
+/** The status line, as fields rounded as it rounds them. */
+export interface AgentStatus extends Partial<Omit<AgentCombat, "clause">> {
+  map: string;
+  time: number;
+  intermission: boolean;
+  dead: boolean;
+  hp: number;
+  kills: number;
+  total_kills: number;
+  secrets: number;
+  total_secrets: number;
+  pos: [number, number, number] | null;
+  yaw: number;
+  pitch: number;
+  ground: boolean;
+  water: boolean;
+  noclip: boolean;
+}
+
+/** agentUIText's facts. */
+export interface AgentUIFacts {
+  focus: AgentUI["focus"];
+  menu: {
+    name: string;
+    cursor: number;
+    items: { label: string; value: string | null }[];
+  } | null;
+}
+
+/**
+ * What a text observation says, as fields, and nothing it doesn't say: a
+ * client that shows its model only one of the two loses and gains nothing.
+ */
+export interface AgentFacts {
+  state: AgentState;
+  status: AgentStatus | null;
+  ui: AgentUIFacts;
+  map: AgentMapView | null;
+  /** pitch is left out where the text leaves it out (under 5 degrees) */
+  entities: {
+    id: number;
+    kind: string | null;
+    dist: number;
+    yaw: number;
+    pitch?: number;
+    hidden: boolean;
+    hp?: number;
+  }[];
+  more: number;
+  /** events from the cursor that the log no longer has */
+  missed: number;
+  events: string[];
+  /** the cursor after the last event */
+  next: number;
+}
+export type AgentReport = Partial<AgentFacts> & { outcome?: AgentOutcome };
 
 /** agentStep's action: buttons held for the step, and look changes. */
 export interface AgentStepOpts extends AgentObserveOpts {
@@ -238,6 +338,8 @@ interface AgentStore {
   gotoBaseCost: Float32Array | null;
   /** agentCancel asked the call running to stop at its next tic */
   cancel: boolean;
+  /** the events pushed while agentCommand runs, past the ring's length; or null */
+  said: string[] | null;
 }
 
 export const agentStore: AgentStore = {
@@ -248,6 +350,7 @@ export const agentStore: AgentStore = {
   navGraph: null,
   gotoBaseCost: null,
   cancel: false,
+  said: null,
 };
 let conPartial = ""; // console text since the last newline
 
@@ -323,6 +426,7 @@ export const AGENT_KEYS: Record<string, number> = {
 export function agentPushEvent(text: string): void {
   agentEvents[agentStore.eventSeq % EVENT_MAX] = text;
   agentStore.eventSeq++;
+  agentStore.said?.push(text);
 }
 
 // Quake text: bit 7 picks the gold font, 1 and 2 lead colored lines, 10 is

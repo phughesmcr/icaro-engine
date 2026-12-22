@@ -15,9 +15,9 @@
 // (AGENT_MCP_PROFILE_ARGS), and takes no other argument; no client can change
 // it.
 //
-// Profiles: play lists open, close, start, step, goto, turn_to, attack,
-// observe, cmd, key and menu. benchmark lists open, close, start, step,
-// observe, key and menu, without truth or the map tier, and starts benchmark
+// Profiles: play lists guide, open, close, start, step, goto, use, turn_to,
+// attack, observe, cmd, key and menu. benchmark lists guide, open, close,
+// start, step, observe, key and menu, without truth or the map tier, and starts benchmark
 // children (sessions.ts), which enforce its rules themselves
 // (mcp/session_child.ts): this process only hides the tools. dev, for
 // building the engine, lists play's tools (step with format) and
@@ -39,7 +39,7 @@
 //
 // Cancellation (notifications/cancelled): a cancelled call still queued is
 // dropped. One running is asked to stop (mcp/session_child.ts cancel): step,
-// goto and attack stop at their next tic and the session runs on, where that
+// goto, use and attack stop at their next tic and the session runs on, where that
 // tic left it, so a run with a cancelled call no longer replays. A call that
 // hasn't stopped within AGENT_MCP_CANCEL_GRACE (start, cmd) is ended with its
 // process, and the session with it. The SDK sends no reply to a cancelled
@@ -76,8 +76,8 @@
 // zod schemas below before a handler runs. A bad argument comes back as a
 // tool result with isError, and so does an error a handler throws.
 //
-// Each game runs in lockstep: it advances only inside start, step, goto, attack
-// and cmd, one tic (1/72 s) at a time, so thinking time costs nothing. The SDK
+// Each game runs in lockstep: it advances only inside start, step, goto, use,
+// attack and cmd, one tic (1/72 s) at a time, so thinking time costs nothing. The SDK
 // runs requests concurrently, so each session's calls are queued here and run
 // one at a time, in arrival order, from open (a call to a session still
 // opening waits for it). Sessions run independently, each in its own process.
@@ -87,7 +87,16 @@
 // truth is off unless a call asks for it, and with the map tier it needs a
 // local server, and benchmark's rules (impulses on the game's list, no load)
 // hold too. This server adds "tic=N hash=H" to each result, after a
-// benchmark's record lines (session_record_line).
+// benchmark's record lines (session_record_line), and to an observation's
+// "next=C", the event cursor.
+//
+// Results: every result is text first, and structured output with the same
+// facts and no others (mcp/results.ts), as some clients show their model only
+// one of the two. Each tool's outputSchema names a version
+// (icaro.observation/1); the whole observation schema is one resource, not
+// repeated on each tool. observe changes nothing: it reads events by cursor and
+// leaves them for the next call that acts. cmd and log answer a page at a time
+// (PAGE_CHARS). guide answers agent/guide.ts's topics, with no session.
 //
 // A child that ends (a crash, or a call with no reply in sessions.ts's
 // timeout, after which it is killed) fails that call and every later one with
@@ -132,12 +141,30 @@ import {
   GOTO_MAX_TICS,
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
+import {
+  agent_guide,
+  agent_instructions,
+  GUIDE_BUTTONS,
+  GUIDE_TOPICS,
+  type GuideProfile,
+  type GuideTopic,
+} from "./agent/guide.ts";
+import {
+  type Answer,
+  cmd_page,
+  mcp_hints,
+  OBSERVATION_SCHEMA,
+  OBSERVATION_URI,
+  op_answer,
+  type OpResult,
+  OUTPUTS,
+  result_data,
+} from "./mcp/results.ts";
 // Its engine loads only in a child (session_child_open)
 import {
   SESSION_PROTOCOL,
   session_record_line,
   type SessionOp,
-  type SessionResult,
 } from "./mcp/session_child.ts";
 import { play_open, type PlayProfile } from "./mcp/sessions.ts";
 import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
@@ -238,52 +265,9 @@ export function agent_mcp_grant_check(
   return wrong;
 }
 
-// The client reads this, and the tools' descriptions, before any session has
-// content, and a session's content chooses its game module
-// (icaro-module.txt). So it has to be true of every module; open's result
-// names the session's maps. Each profile's names only its own tools.
-const OPENING =
-  `Call open first: it returns a session id, which every other tool takes, and the session's start map; open's base and game choose other content. close ends a session.`;
-const STATUS =
-  `- a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);`;
-const EVENTS =
-  `- events since the last call (pickups, damage, messages, level changes);`;
-const FOOTER =
-  `- "tic=N hash=H": tics since start and a hash of the game state.`;
-const STEP_HELP =
-  `step holds buttons for N tics, then releases them; with hold: true they stay down until a step names buttons (buttons: "" releases): buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw. impulse 1-8 selects a weapon in a game that has them.`;
-
-const PLAY_INSTRUCTIONS = `Plays Quake headless, in sessions. ${OPENING}
-Each session is a game of its own, frozen between calls: it advances only in start, step, goto, attack and cmd (72 tics = 1 s of game time). Calls to one session run one at a time, in the order they arrive. A long call can be cancelled (notifications/cancelled): step, goto and attack stop at their next tic and the session runs on; a cancelled call that doesn't stop within 2 s (start, cmd) ends its session. A cancelled call still queued is dropped.
-Then start {session, map: <its start map>, skill: 1}. Each result is an observation:
-${STATUS}
-- entity lines "#id kind distance yawN [pitchN] [hidden] [hpN]": step with {yaw: N} to face one;
-${EVENTS}
-- with map: N (step, goto, turn_to, attack, observe), an N x N ASCII map of 32-unit cells around you, turned so you are "^" at the centre facing up (left is left): . floor at your height, + higher (a ledge or stairs up), - lower (a drop), # wall, ~ water, ! slime or lava, blank nothing to stand on or not in view; D door, L lift, B button, E exit, T teleporter, M monster, P player, w weapon, k key, i other item, x explosive box, * projectile;
-${FOOTER}
-truth: true (start, step, goto, turn_to, attack, observe) adds what only the game's server knows: monster hp, doors, buttons, exits and teleporters. It is off unless asked for. It and the map need a local server: start one with start.
-${STEP_HELP}
-Walk into buttons and doors to use them; shoot some buttons. "exit" entities (with truth) are level exits: walk into them.
-goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
-turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
-goto and attack also stop when a monster comes into sight ("new enemy #id kind ..."): attack it, or call again with stop_on_enemy: false. Each monster stops only one call.
-cmd runs console commands (god, give, map <name>, ...). key and menu drive the menus.`;
-
-const BENCHMARK_INSTRUCTIONS =
-  `Plays Quake headless, in sessions, by a benchmark's rules: raw input, the menus, and only what a player could see. ${OPENING}
-Each session is a game of its own, frozen between calls: it advances only in start and step (72 tics = 1 s of game time). Calls to one session run one at a time, in the order they arrive. A long step can be cancelled (notifications/cancelled): it stops at its next tic and the session runs on; a cancelled start that doesn't stop within 2 s ends its session. A cancelled call still queued is dropped.
-Then start {session, map: <its start map>, skill: 1}. Each result is an observation:
-${STATUS}
-- entity lines "#id kind distance yawN [pitchN]", for what is in your line of sight: step with {yaw: N} to face one;
-${EVENTS}
-${FOOTER}
-- before it, "record tic=N impulse=I" for each impulse sent, and "record tic=N load="name" refused" for each load tried, since the last result; a refused one ends with "refused".
-${STEP_HELP} An impulse off the game's list is refused (Quake's is 1-8, 10 and 12: no cheats such as 9 or 255).
-Walk into buttons and doors to use them; shoot some buttons.
-key and menu drive the menus. The console isn't part of the benchmark: key refuses its keys, and menu its row. Saving is, but loading a save isn't, and dying restarts the level.`;
-
-const BUTTONS_DESC =
-  'Buttons held for the step, comma separated: forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. Left out, the ones a hold left down stay held; "" releases them';
+const BUTTONS_DESC = "Buttons held for the step, comma separated: " +
+  GUIDE_BUTTONS +
+  '. Left out, the ones a hold left down stay held; "" releases them';
 
 // Out-of-range values are errors, not clamped, so a logged call replays as
 // it was written
@@ -382,6 +366,19 @@ const GOTO_ARGS = z.strictObject({
   map,
 });
 
+const USE_ARGS = z.strictObject({
+  session: SESSION,
+  id: int(1, 65535).optional().describe(
+    "The button's or door's number, as #id in the observation (default: the one you face or can reach)",
+  ),
+  max_tics: GOTO_ARGS.shape.max_tics,
+  stop_on_damage: GOTO_ARGS.shape.stop_on_damage,
+  stop_on_enemy,
+  ents,
+  truth,
+  map,
+});
+
 const TURN_TO_ARGS = z.strictObject({
   session: SESSION,
   id: int(1, 65535).optional().describe(
@@ -408,12 +405,21 @@ const ATTACK_ARGS = z.strictObject({
 
 const OBSERVE_ARGS = z.strictObject({
   session: SESSION,
+  since: z.number().int().min(0).optional().describe(
+    "List the events from this cursor, an earlier result's next (default: those no other call has returned)",
+  ),
   ents,
   truth,
   map,
 });
 
-const CMD_ARGS = z.strictObject({ session: SESSION, text: z.string() });
+const CMD_ARGS = z.strictObject({
+  session: SESSION,
+  text: z.string().optional().describe("Console text to run"),
+  from: z.number().int().min(0).optional().describe(
+    "Instead of text: read the last output from this character on, and run nothing",
+  ),
+});
 
 const KEY_ARGS = z.strictObject({
   session: SESSION,
@@ -475,8 +481,9 @@ export async function agent_mcp_open_child(
     await session.close();
     throw new Error(
       o?.protocol !== SESSION_PROTOCOL ?
-        "open: the session child speaks another protocol" :
-        "open: the session child runs another profile",
+        "open: the session child speaks another protocol, so this checkout " +
+        "has changed since agent-mcp started: restart agent-mcp" :
+        "open: the session child runs another profile: restart agent-mcp",
     );
   }
   return session;
@@ -502,28 +509,30 @@ async function open_content(
 }
 
 // open's result: the session's id and the maps its content starts on
-function open_text(id: string, content: AgentMcpContent): string {
-  const names = agent_mcp_content_names(content);
-  return "session " + id + ": Quake (" + names.title + "), start map " +
-    names.level + (names.next !== names.level ? ", then " + names.next : "") +
-    '. Begin with start {session: "' + id + '", map: "' + names.level +
-    '", skill: 1}.';
-}
-
-// The browser hints in api.ts's text name window.icaro calls
-function mcp_text(text: string): string {
-  return text.replaceAll('icaro.new_game("lq_e1m1", 1)', "the start tool")
-    .replaceAll("icaro.cmd", "the cmd tool");
+function open_answer(id: string, content: AgentMcpContent): Answer {
+  const { title, level, next } = agent_mcp_content_names(content);
+  const then = next !== level ? { then: next } : {};
+  return {
+    text: "session " + id + ": Quake (" + title + "), start map " + level +
+      (next !== level ? ", then " + next : "") +
+      '. Begin with start {session: "' + id + '", map: "' + level +
+      '", skill: 1}.',
+    data: { session: id, content: title, map: level, ...then },
+  };
 }
 
 type Reply = {
   content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
 
-// A tool's reply
-function reply(text: string): Reply {
-  return { content: [{ type: "text", text: mcp_text(text) }] };
+// A tool's reply: the text, and the same as structured output
+function reply(tool: string, { text, data }: Answer): Reply {
+  return {
+    content: [{ type: "text", text }],
+    structuredContent: result_data(tool, data),
+  };
 }
 
 // The local paths an error may name, and what they become: a child's errors
@@ -563,7 +572,7 @@ export function agent_mcp_scrub(text: string): string {
 function reply_error(err: unknown): Reply {
   const text = "error: " + (err instanceof Error ? err.message : String(err));
   return {
-    content: [{ type: "text", text: mcp_text(agent_mcp_scrub(text)) }],
+    content: [{ type: "text", text: mcp_hints(agent_mcp_scrub(text)) }],
     isError: true,
   };
 }
@@ -616,7 +625,8 @@ export class AgentMcpSessions {
   // A cancelled call's reply isn't sent: the SDK drops it.
   #queue(
     entry: Entry,
-    body: (s: AgentMcpSession) => Promise<string> | string,
+    tool: string,
+    body: (s: AgentMcpSession) => Promise<Answer>,
     signal?: AbortSignal,
   ): Promise<Reply> {
     const { id } = entry;
@@ -649,7 +659,7 @@ export class AgentMcpSessions {
       };
       signal?.addEventListener("abort", on_cancel, { once: true });
       try {
-        return reply(await body(s));
+        return reply(tool, await body(s));
       } catch (err) {
         if (entry.closed !== null) return closed();
         if (s.ended === null) return reply_error(err);
@@ -712,20 +722,20 @@ export class AgentMcpSessions {
       const c = await open_content(args);
       return {
         session: await this.#open(c, abort),
-        text: (id) => open_text(id, c),
+        answer: (id) => open_answer(id, c),
       };
     }, signal);
   }
 
   /**
    * open on a starter of the caller's: the dev profile's (mcp/dev_tools.ts).
-   * start resolves with the session and its reply's text by id; its signal
+   * start resolves with the session and its answer by id; its signal
    * aborts when the open is cancelled or the session closed while it opens.
    */
   open_with(
     start: (signal: AbortSignal) => Promise<{
       session: AgentMcpSession;
-      text: (id: string) => string;
+      answer: (id: string) => Answer;
     }>,
     signal?: AbortSignal,
   ): Promise<Reply> {
@@ -755,7 +765,7 @@ export class AgentMcpSessions {
     });
     return this.#track((async () => {
       try {
-        return reply((await started).text(id));
+        return reply("open", (await started).answer(id));
       } catch (err) {
         if (abort.signal.aborted === false) return reply_error(err);
         return reply_error("session " + id + " was closed while it opened");
@@ -763,17 +773,18 @@ export class AgentMcpSessions {
     })());
   }
 
-  /** A call to a session */
+  /** A call of a tool to a session */
   call(
     id: string,
-    body: (s: AgentMcpSession) => Promise<string> | string,
+    tool: string,
+    body: (s: AgentMcpSession) => Promise<Answer>,
     signal?: AbortSignal,
   ): Promise<Reply> {
     const entry = this.#entries.get(id);
     if (entry === undefined) {
       return this.#track(Promise.resolve(reply_error(this.#missing(id))));
     }
-    return this.#queue(entry, body, signal);
+    return this.#queue(entry, tool, body, signal);
   }
 
   /**
@@ -783,26 +794,28 @@ export class AgentMcpSessions {
    * first close.
    */
   close(id: string): Promise<Reply> {
-    const text = "session " + id + " is closed";
+    const closed = () =>
+      reply("close", {
+        text: "session " + id + " is closed",
+        data: { session: id },
+      });
     const entry = this.#entries.get(id);
     if (entry !== undefined) {
       this.#entries.delete(id);
       this.#closing.set(id, entry);
       this.#closed.add(id);
-      const run = entry.queue.then(() => this.#end(entry)).then(() =>
-        reply(text)
-      );
+      const run = entry.queue.then(() => this.#end(entry)).then(closed);
       entry.queue = entry.close_reply = run;
       return this.#track(run);
     }
     const closing = this.#closing.get(id);
     if (closing !== undefined) {
       return this.#track(
-        closing.close_reply ?? closing.closed!.then(() => reply(text)), // one of them is set while closing
+        closing.close_reply ?? closing.closed!.then(closed), // one of them is set while closing
       );
     }
     return this.#track(Promise.resolve(
-      this.#closed.has(id) ? reply(text) : reply_error(this.#missing(id)),
+      this.#closed.has(id) ? closed() : reply_error(this.#missing(id)),
     ));
   }
 
@@ -830,26 +843,69 @@ export class AgentMcpSessions {
 
 // TOOLS
 
+// An op's answer with the footer, and the footer's facts in its data
+function stamped({ text, data }: Answer, r: OpResult, next = ""): Answer {
+  // benchmark's record, a line each, before the footer's last line
+  for (const entry of r.record ?? []) text += "\n" + session_record_line(entry);
+  const written = r.written === true;
+  return {
+    text: text + "\ntic=" + r.tic + (r.hash !== "" ? " hash=" + r.hash : "") +
+      next + (written ? " written" : ""),
+    data: {
+      ...data,
+      tic: r.tic,
+      ...(r.hash !== "" ? { hash: r.hash } : {}),
+      ...(r.record !== undefined ? { record: r.record } : {}),
+      ...(written ? { written } : {}),
+    },
+  };
+}
+
 // Runs a play op in the session's child (or in dev a dev op, named as its
-// tool), with the footer. The schema has checked that session is a string.
+// tool). The schema has checked that session is a string.
 function tool(
   sessions: AgentMcpSessions,
   op: SessionOp | string,
   check?: (args: Record<string, unknown>) => void,
 ) {
   return ({ session, ...args }: Record<string, unknown>, ctx: ToolContext) =>
-    sessions.call(session as string, async (s) => {
+    sessions.call(session as string, op, async (s) => {
       check?.(args);
-      const r = await s.request(op, args) as SessionResult;
-      // benchmark's record, a line each, before the footer's last line
-      let record = "";
-      for (const entry of r.record ?? []) {
-        record += "\n" + session_record_line(entry);
-      }
-      return r.text + record + "\ntic=" + r.tic +
-        (r.hash !== "" ? " hash=" + r.hash : "") +
-        (r.written === true ? " written" : "");
+      const r = await s.request(op, args) as OpResult;
+      const next = r.data?.next;
+      return stamped(
+        op_answer(op, args, r),
+        r,
+        next !== undefined ? " next=" + next : "",
+      );
     }, ctx.mcpReq.signal);
+}
+
+// cmd: runs text, and keeps what it printed until the next, for from to read
+// in pages. Reading a page runs no op but observe, for the tic and hash.
+function cmd_tool(sessions: AgentMcpSessions) {
+  const outputs = new WeakMap<AgentMcpSession, string>();
+  return (args: z.infer<typeof CMD_ARGS>, ctx: ToolContext) => {
+    const { session, text, from } = args;
+    return sessions.call(session, "cmd", async (s) => {
+      if ((text === undefined) === (from === undefined)) {
+        throw new Error("cmd takes text or from (one of them)");
+      }
+      if (text !== undefined) {
+        outputs.delete(s);
+        const r = await s.request("cmd", { text }) as OpResult;
+        outputs.set(s, r.text);
+        return stamped(cmd_page(r.text, 0), r);
+      }
+      const all = outputs.get(s);
+      if (all === undefined) {
+        throw new Error("cmd: no output to read yet: send text first");
+      }
+      const page = cmd_page(all, from!); // one of them is set
+      const r = await s.request("observe", { ents: 0 }) as OpResult;
+      return stamped(page, r);
+    }, ctx.mcpReq.signal);
+  };
 }
 
 // What a tool handler is given besides its arguments: the request's signal
@@ -863,6 +919,12 @@ type ToolSpec = {
   description: string;
   inputSchema: z.ZodObject;
   annotations: Record<string, boolean>;
+};
+
+const READ = {
+  ...LOCAL,
+  readOnlyHint: true,
+  idempotentHint: true,
 };
 
 const KEY_DESC =
@@ -891,13 +953,14 @@ function play_tools(
     description:
       "Starts a new single-player game and returns the first observation. A seed makes the run reproducible.",
     inputSchema: bench ? BENCH_START_ARGS : START_ARGS,
-    annotations: { ...LOCAL, idempotentHint: false },
+    // it ends the session's game
+    annotations: { ...LOCAL, destructiveHint: true, idempotentHint: false },
   };
   const observe: ToolSpec = {
     description:
-      "Returns the observation without advancing the game. Events are returned once.",
+      "Returns the observation without advancing the game or changing anything. Lists the events no other call has returned, or those from a cursor.",
     inputSchema: bench ? BENCH_OBSERVE_ARGS : OBSERVE_ARGS,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: READ,
   };
   const key: ToolSpec = {
     description: bench ? BENCH_KEY_DESC : KEY_DESC,
@@ -929,6 +992,12 @@ function play_tools(
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
+    ["use", {
+      description:
+        "Presses a button or opens a door (#id, or the one you face or can reach): walks into it, or shoots one that is shot, then returns the observation. The first line says how it ended: fired, already pressed, already moving, didn't fire or doesn't open by touch (and what opens it), or as goto ends. A cancel stops it at its next tic.",
+      inputSchema: USE_ARGS,
+      annotations: { ...LOCAL, idempotentHint: false },
+    }],
     ["turn_to", {
       description:
         "Faces an entity (#id, aiming at its centre) or an absolute yaw at once, without advancing the game, then returns the observation.",
@@ -944,7 +1013,7 @@ function play_tools(
     ["observe", observe],
     ["cmd", {
       description:
-        `Runs Quake console text (e.g. "god", "give s 50", "map <name>") and returns what it printed. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
+        `Runs Quake console text (e.g. "god", "give s 50", "map <name>") and returns what it printed, a page at a time: from: N reads on, and runs nothing. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
       inputSchema: CMD_ARGS,
       // quit and map end the game
       annotations: { ...LOCAL, destructiveHint: true },
@@ -971,18 +1040,48 @@ export function agent_mcp_server(
   if ((profile === "dev") !== (dev !== null)) {
     throw new Error("agent_mcp_server: the dev tools are the dev profile's");
   }
+  const words: GuideProfile = profile === "benchmark" ? "benchmark" : "play";
   const server = new McpServer(SERVER_INFO, {
     instructions: dev !== null ?
       dev.DEV_INSTRUCTIONS :
-      profile === "benchmark" ?
-      BENCHMARK_INSTRUCTIONS :
-      PLAY_INSTRUCTIONS,
+      agent_instructions(words),
   });
+
+  const topics = [
+    ...GUIDE_TOPICS,
+    ...(dev !== null ? [dev.DEV_GUIDE_TOPIC] : []),
+  ];
+  server.registerTool("guide", {
+    description: "How to play" + (dev !== null ? " or build" : "") +
+      ", by topic. Needs no session.",
+    inputSchema: z.strictObject({
+      topic: z.enum(topics).optional().describe("Default overview"),
+    }),
+    outputSchema: OUTPUTS.guide,
+    annotations: READ,
+  }, ({ topic = "overview" }: { topic?: string }) => {
+    const text = dev !== null && topic === dev.DEV_GUIDE_TOPIC ?
+      dev.DEV_GUIDE :
+      agent_guide(topic as GuideTopic, words) +
+      (topic === "overview" ? "\nTopics: " + topics.join(", ") + "." : "");
+    return reply("guide", { text, data: { topic, text } });
+  });
+
+  server.registerResource("observation", OBSERVATION_URI, {
+    description: "The JSON Schema of an observation's structured output",
+    mimeType: "application/schema+json",
+  }, () => ({
+    contents: [{
+      uri: OBSERVATION_URI,
+      mimeType: "application/schema+json",
+      text: JSON.stringify(z.toJSONSchema(OBSERVATION_SCHEMA)),
+    }],
+  }));
 
   if (dev !== null) {
     server.registerTool(
       "open",
-      dev.DEV_OPEN,
+      { ...dev.DEV_OPEN, outputSchema: OUTPUTS.open },
       (args: Parameters<DevTools["dev_session_open"]>[0], ctx: ToolContext) =>
         sessions.open_with(
           (signal) => dev.dev_session_open(args, signal),
@@ -996,6 +1095,7 @@ export function agent_mcp_server(
         description:
           "Starts a session: a headless game in a process of its own, on the repository's data or the content base, game and gamedir name. Returns its id, which every other tool takes, and its start map.",
         inputSchema: OPEN_ARGS,
+        outputSchema: OUTPUTS.open,
         annotations: { ...LOCAL, idempotentHint: false },
       },
       (args: z.infer<typeof OPEN_ARGS>, ctx: ToolContext) =>
@@ -1007,6 +1107,7 @@ export function agent_mcp_server(
     description:
       "Ends a session and its process, after the calls sent to it before.",
     inputSchema: CLOSE_ARGS,
+    outputSchema: OUTPUTS.close,
     annotations: {
       destructiveHint: true,
       idempotentHint: true,
@@ -1015,10 +1116,23 @@ export function agent_mcp_server(
   }, ({ session }: { session: string }) => sessions.close(session));
 
   for (const [op, spec] of play_tools(profile, dev)) {
-    server.registerTool(op, spec, tool(sessions, op));
+    const outputSchema = OUTPUTS[op];
+    if (op === "cmd") {
+      server.registerTool(
+        op,
+        { ...spec, inputSchema: CMD_ARGS, outputSchema },
+        cmd_tool(sessions),
+      );
+    } else {
+      server.registerTool(op, { ...spec, outputSchema }, tool(sessions, op));
+    }
   }
   for (const [op, { check, ...spec }] of dev?.DEV_TOOLS ?? []) {
-    server.registerTool(op, spec, tool(sessions, op, check));
+    server.registerTool(
+      op,
+      { ...spec, outputSchema: OUTPUTS[op] },
+      tool(sessions, op, check),
+    );
   }
   return server;
 }

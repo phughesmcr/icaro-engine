@@ -9,6 +9,7 @@
 // The code is in the modules beside this one, which it re-exports.
 
 import { gameClientState } from "../../../src/host/game_client.ts";
+import { GUIDE_ENTITY, GUIDE_LOOK, GUIDE_MAP } from "./guide.ts";
 import { AGENT_BUTTONS } from "./types.ts";
 
 export {
@@ -28,6 +29,7 @@ export {
   type AgentObservation,
   type AgentObserveOpts,
   type AgentPlayer,
+  type AgentReport,
   type AgentState,
   type AgentStepOpts,
   type AgentUI,
@@ -53,6 +55,7 @@ export {
   agentState,
   agentStatusText,
   agentUI,
+  agentUIFacts,
   agentUIText,
 } from "./text.ts";
 export { agentMap } from "./ascii_map.ts";
@@ -108,7 +111,7 @@ Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse
         down until a step names buttons: a step without buttons leaves them held,
         buttons: '' releases them. An impulse the game didn't act on adds an event.
         buttons: ${Object.keys(AGENT_BUTTONS).join(" ")}
-        yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw.
+        ${GUIDE_LOOK}
         ${w.impulse}
         ${w.use}
 Walk:   await icaro.goto(12) or icaro.goto([x, y, z], { max_tics: 2160 })  // lockstep only
@@ -124,14 +127,11 @@ Fight:  icaro.turn_to(12) or icaro.turn_to({ yaw: 90 })  // face #12 or a yaw, a
         await icaro.attack(12, { max_tics: 720 })  // lockstep: aim and fire until it ends;
         the first line says how: ${w.attackHow}
 Look:   icaro.observe()   // status line, ui, nearest entities, events since last call
-        entity line: #id kind distance yawN [pitchN] [hidden] [hpN]
+        entity line: ${GUIDE_ENTITY}
         yawN is the yaw change that faces it: step({ yaw: N }).
         exit = level exit trigger (walk into it).
 Map:    icaro.observe({ map: 21 })  // also the opts of step, goto, turn_to and attack
-        21x21 cells of 32 units, turned so you are ^ at the centre facing up (left is left):
-        . floor at your height  + higher  - lower  # wall  ~ water  ! slime/lava
-        blank: nothing to stand on, or not in view.  D door  L lift  B button
-        E exit  T teleporter  M monster  P player  w weapon  k key  i item  x box  * shot
+        21x21 ${GUIDE_MAP.join("\n        ")}
 Menus:  icaro.key('down'|'up'|'enter'|'escape'|'y'|...), icaro.menu('Single Player')
         icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value, min, max, caret }] } or null;
         icaro.menu('options.crosshair')  // menu() takes a row id or label text
@@ -149,5 +149,6 @@ Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
         ${w.playerFacts}held (buttons still down), impulse (queued and not acted
         on; null without a local server). An entity adds facing (its own yaw; null for
         brushes).
+        since: an event cursor, or 'unread': lists those and leaves them unread.
         moved: step's distance across the floor (null from observe): 0 when blocked.`;
 }

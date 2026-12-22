@@ -190,11 +190,11 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - the tool redesign above: `guide`, structured output, `observe` by cursor
-      and output caps;
     - `exec`;
     - Tasks and Events;
-    - images from `screenshot`.
+    - images from `screenshot`;
+    - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
+      `skill://` resources.
 
     The last of them deletes this file.
 

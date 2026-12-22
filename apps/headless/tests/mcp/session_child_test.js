@@ -83,7 +83,7 @@ Deno.test("session_child: a seeded run gives the same hash twice, in one process
     const [opened] = await Promise.all(
       [one, two].map((s) => s.ok("open", CONTENT)),
     );
-    assert(opened.protocol === 1, "open: " + JSON.stringify(opened));
+    assert(opened.protocol === 2, "open: " + JSON.stringify(opened));
 
     // The process's first game against a second process's, then a restart
     const [a, b] = await Promise.all([play(one, 1234), play(two, 1234)]);
@@ -218,6 +218,7 @@ Deno.test("session_child: benchmark refuses the macros, cmd, truth, the map tier
     for (
       const [op, args] of [
         ["goto", { pos: [0, 0, 0] }],
+        ["use", {}],
         ["turn_to", { yaw: 90 }],
         ["attack", { id: 1 }],
         ["cmd", { text: "god" }],

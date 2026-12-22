@@ -26,14 +26,26 @@ import {
   DEV_READS,
   DEV_WRITES,
 } from "./dev_calls.ts";
+import type { Answer } from "./results.ts";
 import { dev_open_with, type DevSession, PLAY_TIMEOUT } from "./sessions.ts";
 
 /** The dev profile's instructions, before any session is open */
 export const DEV_INSTRUCTIONS =
-  `Builds and checks Icaro Engine, in sessions: play's tools, and screenshot, log, dev_read and dev_write. Call open first: it returns a session id, which every other tool takes, the session's start map and the log's cursor. close ends a session.
-A session runs this checkout, or with open's checkout another worktree of this repository: a session working in .claude/worktrees/<name> passes its own folder. backend headless (default) runs in lockstep, like play's sessions; backend browser renders in a Chromium page, which can reach only this machine (HTTP and WebSocket off loopback are refused). A browser session has start, step, observe, cmd and the dev tools, not goto, turn_to, attack, key or menu, and no seed or truth.
-Calls to one session run one at a time, in the order they arrive. Each result ends "tic=N hash=H", and with " written" after a dev_write, until the next start: the hash is then no replay's.
-start {session, map, skill} starts a game (default: the start map). log {session, since} lists console lines, warnings and errors since a cursor; each log answers the next cursor. dev_read and dev_write call the dev functions their descriptions list. A write needs a game this session's process serves, with only loopback clients. See tools/dev/README.md.`;
+  `Builds and checks Icaro Engine, in sessions: play's tools, and screenshot, log, dev_read and dev_write. Call open first: it returns a session id, which every other tool but guide takes, the start map and the log's cursor. Then start {session, map, skill, seed}. close ends a session. guide {topic} explains the rest: building for the dev tools, and overview, observation, moving, fighting and menus for play.
+A session runs this checkout, or with open's checkout another worktree of this repository: a session working in .claude/worktrees/<name> passes its own folder. backend headless (default) runs in lockstep, like play's sessions; backend browser renders in a Chromium page, and has fewer tools.
+Each result ends "tic=N hash=H", and an observation's "next=C", the event cursor. The same seed and calls give the same hash. After a dev_write it ends "written", until the next start: the hash is then no replay's.`;
+
+/** The guide's topic for the dev tools, which only the dev profile has */
+export const DEV_GUIDE_TOPIC = "building";
+export const DEV_GUIDE =
+  `A session runs an engine from this checkout, or with open's checkout from another worktree of this repository. Pass your own worktree's folder, or you test someone else's code. An edit shows in the next session you open.
+backend headless (default): no pixels, lockstep, seeds and every play tool.
+backend browser: renders in a Chromium page, which can reach only this machine (HTTP and WebSocket off loopback are refused). It has start, step, observe, cmd and the dev tools, not goto, use, turn_to, attack, key or menu, and no seed or truth.
+screenshot {session, file} (browser only) writes tools/dev/out/<file>, a new .png, and returns its path, size and luminance; near 0 is a black view.
+log {session, since} lists console lines, warnings and errors since a cursor, a page at a time: { next, more, entries }. Pass next as since to read on; more counts what is left.
+dev_read and dev_write {session, module, fn, args} call the functions their descriptions list, and return the value as JSON. A write needs a game this session's process serves, with only loopback clients, and marks each result written until the next start.
+step's format json gives the observation's fields unrounded.
+Scripts can do more: tools/dev/README.md.`;
 
 const DEV_SESSION = z.string().max(32).describe(
   "The session id that open returned",
@@ -81,13 +93,13 @@ export const DEV_OPEN = {
 };
 
 /**
- * Starts a dev session for open, and its reply's text by session id. An
+ * Starts a dev session for open, and its answer by session id. An
  * abort ends the process it is starting.
  */
 export async function dev_session_open(
   args: z.infer<typeof DEV_OPEN_ARGS>,
   signal: AbortSignal,
-): Promise<{ session: DevSession; text: (id: string) => string }> {
+): Promise<{ session: DevSession; answer: (id: string) => Answer }> {
   const { checkout, ...rest } = args;
   const { session, opened } = await dev_open_with({
     ...rest,
@@ -102,13 +114,20 @@ export async function dev_session_open(
       "open: the checkout is older than this server's dev tools: merge origin/dev into it",
     );
   }
+  const backend = rest.backend ?? "headless";
   return {
     session,
-    text: (id) =>
-      "session " + id + ": " + (rest.backend ?? "headless") +
-      ", start map " + opened.level + ", log cursor " + opened.next +
-      '. Begin with start {session: "' + id + '", map: "' + opened.level +
-      '", skill: 1}.',
+    answer: (id) => ({
+      text: "session " + id + ": " + backend + ", start map " + opened.level +
+        ", log cursor " + opened.next + '. Begin with start {session: "' + id +
+        '", map: "' + opened.level + '", skill: 1}.',
+      data: {
+        session: id,
+        content: backend,
+        map: opened.level,
+        log: opened.next,
+      },
+    }),
   };
 }
 
@@ -128,7 +147,7 @@ const SHOT_ARGS = z.strictObject({
 const LOG_ARGS = z.strictObject({
   session: DEV_SESSION,
   since: z.number().int().min(0).optional().describe(
-    "A cursor: open's, or the last log's next (default 0, the whole log)",
+    "A cursor: open's, or the last log's next (default 0, the log's start)",
   ),
 });
 
@@ -166,7 +185,7 @@ export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
   }],
   ["log", {
     description:
-      "Console lines, warnings and errors since a cursor: { next, entries [{ seq, kind, text }] }. Pass next as since to read on.",
+      "Console lines, warnings and errors since a cursor, a page at a time: { next, more, entries [{ seq, kind, text }] }. Pass next as since to read on; more counts the entries left.",
     inputSchema: LOG_ARGS,
     annotations: {
       readOnlyHint: true,

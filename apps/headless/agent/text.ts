@@ -43,12 +43,15 @@ import {
   agentBrushKind,
   type AgentEntities,
   type AgentEntity,
+  type AgentFacts,
   type AgentLevel,
   agentMapName,
   type AgentMenu,
   type AgentPlayer,
   type AgentState,
+  type AgentStatus,
   type AgentUI,
+  type AgentUIFacts,
   TRIGGER_KINDS,
 } from "./types.ts";
 import {
@@ -204,6 +207,51 @@ export function agentPlayer(truth = true): AgentPlayer | null {
   player.impulse = ed !== null ? ed.v.impulse : null;
   player.held = [...heldButtons];
   return player;
+}
+
+/** The status line's facts, as fields rounded as it rounds them */
+export function agentStatus(truth = true): AgentStatus | null {
+  const level = agentLevel();
+  if (level === null) return null;
+  const st = cl.stats;
+  const me = clEntities[cl.playerentity];
+  const noclip = agentNoclips(
+    truth === true && agentServerActive() ? agentEdict(cl.playerentity) : null,
+  );
+  const { clause: _, ...combat } = gameClientState.agent.combat() ??
+    { clause: "" };
+  return {
+    ...level,
+    time: Number(cl.time.toFixed(1)),
+    dead: st[STAT_HEALTH] <= 0,
+    hp: st[STAT_HEALTH],
+    ...combat,
+    pos: me !== undefined && me !== null ?
+      [
+        Math.round(me.origin[0]),
+        Math.round(me.origin[1]),
+        Math.round(me.origin[2]),
+      ] :
+      null,
+    yaw: Math.round(cl.viewangles[YAW]),
+    pitch: Math.round(cl.viewangles[PITCH]),
+    ground: cl.onground && noclip === false,
+    water: cl.inwater,
+    noclip,
+  };
+}
+
+/** agentUIText's facts, as fields */
+export function agentUIFacts(): AgentUIFacts {
+  const { focus, menu } = agentUI();
+  return {
+    focus,
+    menu: menu === null ? null : {
+      name: menu.menu,
+      cursor: menu.cursor,
+      items: menu.rows.map(({ label, value }) => ({ label, value })),
+    },
+  };
 }
 
 // Status line: one line of numbers that matter every turn
@@ -417,10 +465,25 @@ export function agentDescribe(
     z: Math.round(pos[2]),
   };
 }
+// Degrees off the view's pitch from which an entity's line gives it
+const PITCH_SHOWN = 5;
+
+/** agentEntityLine's facts, as fields */
+export function agentEntityFacts(e: AgentEntity): AgentFacts["entities"][0] {
+  return {
+    id: e.id,
+    kind: e.kind,
+    dist: e.dist,
+    yaw: e.yaw,
+    ...(Math.abs(e.pitch) >= PITCH_SHOWN ? { pitch: e.pitch } : {}),
+    hidden: e.visible === false,
+    ...(e.hp !== null ? { hp: e.hp } : {}),
+  };
+}
 export function agentEntityLine(e: AgentEntity): string {
   let s = "#" + e.id + " " + e.kind + " " + e.dist + "u yaw" +
     (e.yaw >= 0 ? "+" : "") + e.yaw;
-  if (Math.abs(e.pitch) >= 5) {
+  if (Math.abs(e.pitch) >= PITCH_SHOWN) {
     s += " pitch" + (e.pitch >= 0 ? "+" : "") + e.pitch;
   }
   if (e.visible === false) s += " hidden";

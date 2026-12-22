@@ -538,12 +538,17 @@ async function step(a) {
   const action = {};
   for (const name of ACTION) if (a[name] !== undefined) action[name] = a[name];
   const { format, ents, map } = a;
-  const obs = await page.evaluate(
+  const result = await page.evaluate(
     ({ action, tics, opts }) => globalThis.__icaroDev.step(action, tics, opts),
     { action, tics: a.tics ?? 1, opts: { format, ents, map } },
   );
-  return format === "json" ? JSON.stringify(obs) : obs;
+  report = result.data;
+  return result.text;
 }
+
+// The text's facts as fields, of the op running (session_child.ts
+// SessionResult.data), or null
+let report = null;
 
 // Draws the screen as it stands now, without a tic, through view.ts so that a
 // freeze holds. Lockstep's tics run in one task, so a level's pipeline warm-up
@@ -603,7 +608,7 @@ let written = false;
 
 // The play ops a browser session doesn't have: their macros run on the
 // headless engine (session_child.ts)
-const HEADLESS_ONLY = ["goto", "turn_to", "attack", "key", "menu"];
+const HEADLESS_ONLY = ["goto", "use", "turn_to", "attack", "key", "menu"];
 
 // The headless child's truth needs its server's state; a browser session has
 // only what the page shows
@@ -611,6 +616,20 @@ function no_truth(op, a) {
   if (a.truth !== undefined && a.truth !== false) {
     throw new Error(op + ": truth needs a headless session");
   }
+}
+
+// play's observe: no tic, and the events stay unread
+async function observe(a) {
+  const { ents, map, since } = a;
+  if (since !== undefined && (Number.isInteger(since) === false || since < 0)) {
+    throw new Error("observe: since is a whole number from 0");
+  }
+  const result = await page.evaluate(
+    (opts) => globalThis.__icaroDev.observe(opts),
+    { ents, map, since },
+  );
+  report = result.data;
+  return result.text;
 }
 
 // play's start: a new game on a map, from the console, and its observation.
@@ -674,7 +693,7 @@ async function op_text(op, a) {
       return await step(a);
     case "observe":
       no_truth("observe", a);
-      return await step({ tics: 0, ents: a.ents, map: a.map });
+      return await observe(a);
     case "dev":
       written = true;
       return await dev(a);
@@ -744,9 +763,15 @@ async function run(op, args, dir) {
   if (alive === false) {
     throw new Error(op + ": the page has reloaded; open a new session");
   }
+  report = null;
   const text = await op_text(op, a);
   const stamp = await page.evaluate(() => globalThis.__icaroDev.stamp());
-  return { text, ...stamp, ...(written === true ? { written } : {}) };
+  return {
+    text,
+    ...(report !== null ? { data: report } : {}),
+    ...stamp,
+    ...(written === true ? { written } : {}),
+  };
 }
 
 // THE PROTOCOL

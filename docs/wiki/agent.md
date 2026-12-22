@@ -19,8 +19,9 @@ on 16 December 2026, because nothing used it.
   state hash and fair-play check, served over pipes. `sessions.ts` starts
   sessions, each an engine in a child process driven over pipes: the MCP
   server's play children (`PLAY_BACKENDS`) and the developer tools'
-  (`DEV_BACKENDS`). `dev_tools.ts` holds the `dev` profile's tools, and
-  `dev_calls.ts` the one table of dev functions they may call.
+  (`DEV_BACKENDS`). `results.ts` holds the tools' output schemas and the pages
+  of `cmd`'s and `log`'s output. `dev_tools.ts` holds the `dev` profile's tools,
+  and `dev_calls.ts` the one table of dev functions they may call.
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 
@@ -42,10 +43,10 @@ same seed and calls reach the same state hash. A session whose process dies
 says so on every later call.
 
 The task that starts the server picks its profile; no client can change it.
-`deno task agent-mcp` is **play**: `open`, `close`, `start`, `step`, `goto`,
-`turn_to`, `attack`, `observe`, `cmd`, `key` and `menu`. `deno task
-agent-mcp-bench` is **benchmark**: `open`, `close`, `start`, `step`, `observe`,
-`key` and `menu`, with what a player could see and nothing else. At start the
+`deno task agent-mcp` is **play**: `guide`, `open`, `close`, `start`, `step`,
+`goto`, `use`, `turn_to`, `attack`, `observe`, `cmd`, `key` and `menu`. `deno
+task agent-mcp-bench` is **benchmark**: `guide`, `open`, `close`, `start`,
+`step`, `observe`, `key` and `menu`, with what a player could see and nothing else. At start the
 server checks its own grants against its profile's and exits, naming each one
 it lacks or has unscoped and shouldn't. Deno can't list grants, so a scoped
 extra such as `--allow-net=host` isn't seen. `deno task agent-mcp-dev` is
@@ -55,13 +56,43 @@ browser, from this checkout or another worktree of it
 ([tools/dev](../../tools/dev/README.md)). Only dev lists `screenshot`, for a
 browser session, since the headless host has no pixels.
 
+Every result is text first, as some clients never show a model anything else.
+`structuredContent` holds the same facts as fields, and its `schema` names their
+version (`icaro.observation/1`, `icaro.console/1` and so on); a change that
+breaks a reader takes a new number. An observation's full schema is the resource
+`icaro://schema/observation/1`. `goto`, `use`, `turn_to` and `attack` add
+`outcome`: the target, the reason in words, the tics, and `ended`, a fixed word
+for it (`types.ts` `AgentEnding`).
+
+`observe` runs no tic and changes nothing: two in a row answer the same. Events
+have a cursor, the footer's `next=C`. `observe` shows the events that no call
+that acts has returned yet, and leaves them for that call; `since: C` shows those
+after an earlier `next`. The last 256 are kept, and a result says how many
+earlier ones are gone. `cmd` and `log`, and no other tool, cap their output at
+8,000 characters a page; `cmd`'s note on the rest and the footer come on top.
+`cmd {from: N}` reads on in the last `text`'s output without running anything,
+and `log {since}` in the log.
+
+`guide {topic}` says how to play: `overview`, `observation`, `moving`,
+`fighting` and `menus`, and `building` in dev. The guide, the server's
+instructions and `icaro.help()` share their facts (`agent/guide.ts`), and each
+profile's text names only its own tools. The instructions stay under 4,096
+characters, where Claude Code cuts them, with the seed and fair-play rules in the
+first 2,000; the first 512 stand alone. After a change to that text, run the
+fresh-agent test on a small model and on a second one. Give an agent only the
+instructions, the tool names and a request to play the first level fairly, for a
+score to compare with a friend's agent, and no tools to call. Then ask for its
+exact first calls, whether cheats are allowed, how it would turn off what a human
+can't see, how to show that the run repeats, whether it can see the picture, and
+which rule is missing. A wrong or guessed answer is a fault in the text.
+
 In play, `truth: true` adds what only the game's server knows: monster health,
 doors, buttons, lifts, exits and teleporters. Every tool that returns an
 observation takes it, and it is off unless asked for. Off, the entity list still
 has what is in the latest update but behind a wall, marked `hidden`.
 
 A benchmark session's child enforces its rules, so they hold for a caller that
-writes to its pipes directly. It runs no `goto`, `turn_to`, `attack` or `cmd`,
+writes to its pipes directly. It runs no `goto`, `use`, `turn_to`, `attack` or `cmd`,
 refuses `truth: true` and the map tier, and lists only the entities in the
 player's line of sight, past walls and brush entities such as a closed door. `key` refuses the console's keys, a key bound to
 `toggleconsole`, and every key but escape while the console takes the keys (as
@@ -84,11 +115,11 @@ enter. One that only the commands catch, such as an alias, is dropped without
 an error. `sv_autoload` stays 0, so dying restarts the level instead of loading
 the last save. Each result has a record, a `record tic=N impulse=I` or
 `record tic=N load="name" refused` line before the footer for every impulse
-sent and load tried since the last result, so a refused call's come with the
-next one. A tic is counted from the start of the game it was sent in.
+sent and load tried since the last result of a call that acts, so a refused
+call's come with the next one. `observe` shows them and leaves them there. A tic is counted from the start of the game it was sent in.
 
 A long call can be cancelled (`notifications/cancelled`). A queued one is
-dropped. A running `step`, `goto` or `attack` stops at its next tic and the
+dropped. A running `step`, `goto`, `use` or `attack` stops at its next tic and the
 session runs on from there, so that run no longer replays. A call that hasn't
 stopped within 2 s (`start`, `cmd`) ends its session with its process. The
 child stops a call through `agentCancel`, which `agentTic` checks.
@@ -139,7 +170,7 @@ level or connection.
 | --- | --- | --- |
 | Observe, step, console commands and menus | done | every menu a player can reach has rows |
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
-| `use` macro | partial | not an MCP tool |
+| `use` macro | partial | needs lockstep and a local game |
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
@@ -150,7 +181,8 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: an `exec` tool, and Tasks and Events for long actions
+- Planned: an `exec` tool, Tasks and Events for long actions, images from
+  `screenshot`, and the guide as Skills
   ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
@@ -170,7 +202,6 @@ level or connection.
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
-- The observation carries no schema version.
 - `cmd`'s wait in a WebRTC room has only been tried over WebSocket, with the
   reliable messages held back. (unchecked)
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on

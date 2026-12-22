@@ -1,7 +1,7 @@
 // Origin: Icaro
 //
 // The play session child: one headless game (apps/headless/host.ts) in
-// lockstep, serving the play operations (start, step, goto, turn_to, attack,
+// lockstep, serving the play operations (start, step, goto, use, turn_to, attack,
 // observe, cmd, key, menu) one JSON object per line on its pipes. Each process
 // runs one game, because sv, cl and qcvm are module globals and headlessInit
 // runs once. Web-only addition: no C counterpart. docs/design/agent-mcp.md has
@@ -16,7 +16,7 @@
 // The protocol is apps/headless/mcp/sessions.ts's, which the dev backends speak:
 //
 //   parent: {"id": 1, "op": "open", "args": [content]}
-//   child:  {"id": 1, "ok": true, "result": {"protocol": 1, "profile": "play"}}
+//   child:  {"id": 1, "ok": true, "result": {"protocol": 2, "profile": "play"}}
 //   parent: {"id": 2, "op": "step", "args": [{"tics": 10}]}
 //   child:  {"id": 2, "ok": true, "result": {"text": "...", "tic": 10, "hash": "..."}}
 //           {"id": 3, "ok": false, "error": "message"}
@@ -28,7 +28,7 @@
 // stdout; everything the engine prints goes to stderr.
 //
 // {"op": "cancel", "args": [id]} has no reply: it stops request id, if it is
-// still running, at its next tic (step, goto, attack), and the request then
+// still running, at its next tic (step, goto, use, attack), and the request then
 // fails with "cancelled". start, cmd and the other ops don't stop: the
 // parent kills a child that doesn't answer soon after (agent_mcp.ts).
 //
@@ -52,7 +52,7 @@
 // headlessInit registers no remote transports, and the child has no network.
 //
 // Benchmark (docs/wiki/agent.md): raw input, the menus and the observation,
-// with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto,
+// with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto, use,
 // turn_to, attack or cmd); truth: true and the map tier are refused even with
 // a local server; the entity list has only what is in the player's line of
 // sight, past walls and brush entities (seen). key refuses the console keys, a
@@ -67,7 +67,7 @@
 // Load menu slot). sv_autoload stays 0. Each result's record lists the
 // impulses sent and the loads tried, with their tics (SessionRecord).
 
-import type { AgentAction } from "../agent/api.ts";
+import type { AgentAction, AgentReport } from "../agent/api.ts";
 import { ATTACK_DEFAULT_TICS, GOTO_DEFAULT_TICS } from "../agent/limits.ts";
 import {
   agent_mcp_content_names,
@@ -105,6 +105,8 @@ export type SessionEngine = {
   tokenize: typeof import("../../../src/util/tokenize.ts");
   content: AgentMcpContent;
   profile: SessionProfile;
+  // the text's facts, which the op running fills (SessionResult.data)
+  report: AgentReport;
 };
 
 /**
@@ -117,12 +119,15 @@ export type SessionRecord =
   | { tic: number; load: string; refused: true };
 
 /**
- * An op's result: its text, the tics since start and the state hash. A
- * benchmark result also has the record: every impulse and load since the last
- * result, so a refused call's (an error) comes with the next one.
+ * An op's result: its text, the tics since start and the state hash. An op
+ * that answers an observation, or key and menu their ui, also has data: the
+ * text's facts as fields. A benchmark result also has the record: every
+ * impulse and load since the last call that acts, so a refused call's (an
+ * error) comes with the next one. observe only reads it.
  */
 export type SessionResult = {
   text: string;
+  data?: AgentReport;
   tic: number;
   hash: string;
   record?: SessionRecord[];
@@ -197,6 +202,7 @@ export async function session_child_open(
     tokenize: await import("../../../src/util/tokenize.ts"),
     content: options.content,
     profile: options.profile ?? "play",
+    report: {},
   };
   e.agent.agentServerLink(headless.headlessServerWorker());
   for (let i = 0; i < (options.frames ?? 0); i++) {
@@ -216,6 +222,7 @@ type Args = Record<string, unknown>;
 // What an observation reports: truth only when asked for (play), and in
 // benchmark only what is in sight (benchmark_gate refuses truth first)
 const facts = (e: SessionEngine, args: { truth?: boolean }) => ({
+  report: e.report,
   truth: args.truth === true,
   seen: e.profile === "benchmark",
 });
@@ -310,6 +317,24 @@ function goto(
   });
 }
 
+// a door or button, or without id the one the player faces or can reach
+function use(
+  e: SessionEngine,
+  args: View & {
+    id?: number;
+    max_tics?: number;
+    stop_on_damage?: boolean;
+    stop_on_enemy?: boolean;
+  },
+) {
+  return e.agent.agentUse(args.id ?? null, {
+    max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
+    stop_on_damage: args.stop_on_damage !== false,
+    stop_on_enemy: args.stop_on_enemy !== false,
+    ...session_view(e, args),
+  });
+}
+
 function turn_to(e: SessionEngine, args: View & { id?: number; yaw?: number }) {
   const target = args.id ??
     (args.yaw !== undefined ? { yaw: args.yaw } : undefined);
@@ -333,13 +358,31 @@ function attack(
   });
 }
 
-function observe(e: SessionEngine, args: View) {
-  return e.agent.agentObserve(session_view(e, args));
+// Reads the events from a cursor, or those no other op has returned, and
+// leaves them unread, so that observe changes nothing
+function observe(e: SessionEngine, args: View & { since?: number }) {
+  const { since = "unread" } = args;
+  if (since !== "unread" && (Number.isInteger(since) === false || since < 0)) {
+    throw new Error("observe: since is a whole number from 0");
+  }
+  return e.agent.agentObserve({ ...session_view(e, args), since });
 }
 
 async function cmd(e: SessionEngine, args: { text: string }) {
   const out = await e.agent.agentCommand(args.text);
   return out !== "" ? out : "(no output)";
+}
+
+function key(e: SessionEngine, args: { name: string; count?: number }) {
+  const text = e.agent.agentKey(args.name, args.count ?? 1);
+  e.report.ui = e.agent.agentUIFacts();
+  return text;
+}
+
+function menu(e: SessionEngine, args: { label: string }) {
+  const text = e.agent.agentMenuSelect(args.label);
+  e.report.ui = e.agent.agentUIFacts();
+  return text;
 }
 
 /**
@@ -351,14 +394,13 @@ export const SESSION_OPS = {
   start,
   step,
   goto,
+  use,
   turn_to,
   attack,
   observe,
   cmd,
-  key: (e: SessionEngine, args: { name: string; count?: number }) =>
-    e.agent.agentKey(args.name, args.count ?? 1),
-  menu: (e: SessionEngine, args: { label: string }) =>
-    e.agent.agentMenuSelect(args.label),
+  key,
+  menu,
 } as const;
 
 export type SessionOp = keyof typeof SESSION_OPS;
@@ -577,7 +619,7 @@ function benchmark_key(
     if (bound !== null && e.agent.agentUI().focus === "game") {
       binding_check(e, name, bound);
     }
-    text = console_closed(e, "key", e.agent.agentKey(name, 1));
+    text = console_closed(e, "key", key(e, { name }));
   }
   return text;
 }
@@ -588,14 +630,14 @@ function benchmark_menu(e: SessionEngine, args: { label: string }): string {
     throw new Error("menu: Go to console is " + BENCHMARK);
   }
   load_row_check(e, "menu", row);
-  return console_closed(e, "menu", e.agent.agentMenuSelect(args.label));
+  return console_closed(e, "menu", menu(e, args));
 }
 
 /**
  * The benchmark profile's operations: the observation and raw input, with
  * play's start and observe (view gives them seen), step with the game's fair
  * impulses, and key and menu without the console or a load. No goto,
- * turn_to, attack or cmd.
+ * use, turn_to, attack or cmd.
  */
 export const BENCHMARK_OPS = {
   start,
@@ -677,12 +719,14 @@ export async function session_child_run(
     e: SessionEngine,
     args: Args,
   ) => Promise<string> | string;
+  e.report = {};
   const text = await run(e, a);
   const hash = await e.agent.agentStateHashNow();
   const result: SessionResult = { text, tic: tic_now(e), hash };
+  if (Object.keys(e.report).length > 0) result.data = e.report;
   if (e.profile === "benchmark") {
     result.record = record;
-    record = [];
+    if (op !== "observe") record = [];
   }
   return result;
 }

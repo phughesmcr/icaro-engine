@@ -6,7 +6,7 @@
 // in one session and in two at once, and that a dead child is reported. The
 // last tests read engine state, on this process's engine (local_open).
 
-import { assert } from "../../../tests/support/assert.ts";
+import { assert, assertJson } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { sysFloatTime, sysRandom } from "../../../src/platform/sys.ts";
 import {
@@ -27,17 +27,25 @@ import {
   AGENT_MCP_TASKS,
 } from "../agent_mcp.ts";
 import { play_backend, play_spawn } from "../mcp/sessions.ts";
+import {
+  OBSERVATION_SCHEMA,
+  OBSERVATION_URI,
+  PAGE_CHARS,
+} from "../mcp/results.ts";
+import { agentMapText } from "../agent/ascii_map.ts";
 import { agentEdictCount } from "../agent/server_link.ts";
 import { GD_DATA_DIR, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 
 const TOOL_NAMES = [
+  "guide",
   "open",
   "close",
   "start",
   "step",
   "goto",
+  "use",
   "turn_to",
   "attack",
   "observe",
@@ -48,6 +56,7 @@ const TOOL_NAMES = [
 
 // The benchmark profile's: no macros, no cmd
 const BENCH_TOOL_NAMES = [
+  "guide",
   "open",
   "close",
   "start",
@@ -79,9 +88,95 @@ async function raw(name, args) {
 }
 
 function footer(text) {
-  const m = /\ntic=([0-9]+) hash=([0-9a-f]{8})$/.exec(text);
+  const m = /\ntic=([0-9]+) hash=([0-9a-f]{8})( next=[0-9]+)?$/.exec(text);
   assert(m !== null, "no tic/hash footer in: " + text);
   return { tic: Number(m[1]), hash: m[2] };
+}
+
+// The text's ui line, from the structured output's ui
+function ui_line({ focus, menu }) {
+  if (focus === "console") {
+    return "ui=console (escape closes; or use the cmd tool)";
+  }
+  if (focus !== "menu") return "ui=" + focus;
+  const items = menu.items.map(({ label, value }, i) =>
+    (i === menu.cursor ? ">" : "") + label +
+    (value !== null ? ": " + value : "")
+  );
+  return "ui=menu:" + menu.name + " items=[" + items.join("|") +
+    "] (keys: up/down/enter/escape)";
+}
+
+// How a macro's text words the endings that aren't their name with spaces
+const ENDED_AS = {
+  facing: /^yaw -?\d+ pitch -?\d+$/,
+  not_fired: /^didn't fire/,
+  needs_trigger: /^doesn't open by touch/,
+};
+
+const signed = (n) => (n >= 0 ? "+" : "") + n;
+
+// An observation's text, written again from the structured output that came
+// with it: neither has a fact the other doesn't. Returns both.
+function same_facts(name, { content, structuredContent, isError }) {
+  const { text } = content[0];
+  assert(isError !== true, name + ": " + text);
+  const o = OBSERVATION_SCHEMA.parse(structuredContent);
+  const st = o.status;
+  const lines = [];
+  if (o.outcome !== undefined) {
+    const { call, target, ended, reason, tics } = o.outcome;
+    const first = text.split("\n", 1)[0];
+    assert(call === name && first.startsWith(call + " " + target), first);
+    assert(first.includes(": " + reason), first);
+    assert(name === "turn_to" || first.endsWith(" (" + tics + " tics)"), first);
+    assert(
+      (ENDED_AS[ended] ?? new RegExp("^" + ended.replaceAll("_", " ")))
+        .test(reason),
+      "ended " + ended + ": " + reason,
+    );
+    lines.push(first);
+  }
+  const up = st.powerups.length > 0 ? " powerups=" + st.powerups.join("+") : "";
+  lines.push(
+    st.map + " t=" + st.time.toFixed(1) +
+      (st.intermission ? " INTERMISSION" : st.dead ? " DEAD" : "") +
+      " hp=" + st.hp + " armor=" + st.armor +
+      (st.armor_type !== null ? "(" + st.armor_type + ")" : "") +
+      " weapon=" + st.weapon + " ammo=" + st.ammo + " [sh" + st.shells +
+      " nl" + st.nails + " rk" + st.rockets + " ce" + st.cells + "] keys=" +
+      (st.keys.join("+") || "-") + up + " kills=" + st.kills + "/" +
+      st.total_kills + " secrets=" + st.secrets + "/" + st.total_secrets +
+      " pos=" + st.pos.join() + " yaw=" + st.yaw + " pitch=" + st.pitch +
+      (st.ground ? " ground" : " air") + (st.water ? " water" : "") +
+      (st.noclip ? " noclip" : ""),
+  );
+  if (o.ui.focus !== "game") lines.push(ui_line(o.ui));
+  if (o.map !== null) lines.push(agentMapText(o.map));
+  for (const e of o.entities) {
+    lines.push(
+      "#" + e.id + " " + e.kind + " " + e.dist + "u yaw" + signed(e.yaw) +
+        (e.pitch !== undefined ? " pitch" + signed(e.pitch) : "") +
+        (e.hidden ? " hidden" : "") + (e.hp !== undefined ? " hp" + e.hp : ""),
+    );
+  }
+  if (o.more > 0) lines.push("(+" + o.more + " farther)");
+  if (o.missed > 0) lines.push("(" + o.missed + " earlier events are gone)");
+  lines.push(...o.events);
+  for (const { tic, load, impulse, refused } of o.record ?? []) {
+    lines.push(
+      "record tic=" + tic +
+        (load !== undefined ? ' load="' + load + '"' : " impulse=" + impulse) +
+        (refused ? " refused" : ""),
+    );
+  }
+  lines.push("tic=" + o.tic + " hash=" + o.hash + " next=" + o.next);
+  assertJson(
+    text.split("\n"),
+    lines.join("\n").split("\n"),
+    name + "'s text and structured output",
+  );
+  return { text, o };
 }
 
 Deno.test("agent_mcp: initialize negotiates the protocol version", async () => {
@@ -215,8 +310,13 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
         t.name + " takes unknown arguments",
       );
       assert(
-        t.name === "open" || t.inputSchema.required?.includes("session"),
+        t.name === "open" || t.name === "guide" ||
+          t.inputSchema.required?.includes("session"),
         t.name + " doesn't require a session",
+      );
+      assert(
+        /^icaro\.\w+\/1$/.test(t.outputSchema.properties.schema.const),
+        t.name + "'s output: " + JSON.stringify(t.outputSchema).slice(0, 200),
       );
     }
 
@@ -241,7 +341,15 @@ Deno.test("agent_mcp: lists tools, ignores notifications, rejects unknown method
     c.notify("notifications/initialized");
     const ping = await c.request("ping", {});
     assert(JSON.stringify(ping.result) === "{}", "ping");
-    const bad = await c.request("resources/list", {});
+    const { resources } = (await c.request("resources/list", {})).result;
+    assert(resources.length === 1 && resources[0].uri === OBSERVATION_URI);
+    const read = await c.request("resources/read", { uri: OBSERVATION_URI });
+    assert(
+      JSON.parse(read.result.contents[0].text).properties.schema.const ===
+        "icaro.observation/1",
+      "the observation's schema",
+    );
+    const bad = await c.request("prompts/list", {});
     assert(bad.error.code === -32601, "method not found");
     const unknown = await c.request("tools/call", { name: "fly" });
     assert(
@@ -294,7 +402,15 @@ Deno.test("agent_mcp: the benchmark profile lists only its tools, with no truth 
     try {
       const tools = (await p.request("tools/list", {})).result.tools;
       for (
-        const name of ["start", "step", "goto", "turn_to", "attack", "observe"]
+        const name of [
+          "start",
+          "step",
+          "goto",
+          "use",
+          "turn_to",
+          "attack",
+          "observe",
+        ]
       ) {
         const t = tools.find((x) => x.name === name);
         assert(
@@ -370,6 +486,23 @@ Deno.test("agent_mcp: a benchmark result has its record's lines before the foote
       (t + 1) + " impulse=2\ntic=" + (t + 4) + " hash=";
     assert(text.includes(lines), "record: " + text);
     footer(text);
+
+    // observe reads the record, and leaves it for the next call that acts
+    await s.raw("step", { impulse: 255 });
+    const refused = "record tic=" + (t + 4) + " impulse=255 refused\n";
+    for (const name of ["observe", "observe", "step"]) {
+      const { text, o: checked } = same_facts(
+        name,
+        await s.raw(name, { ents: 64 }),
+      );
+      assert(text.includes(refused), name + ": " + text);
+      assert(checked.record.length === 1, name + "'s record");
+      assert(
+        checked.entities.every((e) => !e.hidden && e.hp === undefined),
+        name + " shows more than is in sight",
+      );
+    }
+    assert(!(await s.call("observe")).includes("record "), "the record stays");
   } finally {
     await s.close();
   }
@@ -1155,6 +1288,125 @@ Deno.test({
 });
 
 // A cancelled call that doesn't stop ends its session with its process
+Deno.test("agent_mcp: structured output has the text's facts, and observe changes nothing", async () => {
+  const s = await mcp_session();
+  const both = async (name, args = {}) =>
+    same_facts(name, await s.raw(name, args));
+  try {
+    const started = await both("start", { seed: 1 });
+    assert(started.o.events.length > 0, "no events from a start");
+    const seen = await both("step", { tics: 0, truth: true, ents: 64, map: 9 });
+    assert(seen.o.events.length === 0 && seen.o.map.size === 9, seen.text);
+
+    // events no call that acts has returned: observe leaves them unread
+    await s.raw("key", { name: "escape" });
+    const ui = (await s.raw("key", { name: "escape" })).structuredContent;
+    assert(ui.schema === "icaro.ui/1" && ui.ui.menu === null, "key's ui");
+    const missed = await s.raw("goto", { id: 65535 });
+    assert(missed.isError === true && missed.structuredContent === undefined);
+    const first = await both("observe");
+    assert((await both("observe")).text === first.text, "observe changed it");
+    const again = await both("observe", { since: 0 });
+    assert(
+      JSON.stringify(again.o.events) === JSON.stringify(started.o.events),
+      "since 0: " + again.text,
+    );
+    const past = await s.raw("observe", { since: again.o.next + 1 });
+    assert(
+      past.content[0].text.startsWith("error: observe: since"),
+      past.content[0].text,
+    );
+
+    // the macros' outcomes
+    const door = seen.o.entities.find((e) => e.kind === "button");
+    const used = await both("use", { id: door.id, max_tics: 5 });
+    assert(used.o.outcome.ended !== "facing", used.text);
+    const turned = await both("turn_to", { yaw: 90 });
+    assert(turned.o.outcome.ended === "facing", turned.text);
+    const { x, y, z } = (await both("observe", { map: 5 })).o.map;
+    const walked = await both("goto", { pos: [x, y, z] });
+    assert(walked.o.outcome.ended === "arrived", walked.text);
+    const foe = seen.o.entities.find((e) => e.hp !== undefined);
+    const shot = await both("attack", { id: foe.id, max_tics: 5 });
+    assert(shot.o.outcome.target === "#" + foe.id, shot.text);
+
+    // what the player holds, and what has the keys
+    await s.raw("cmd", { text: "give a 150" });
+    const armed = (await both("step", { impulse: 9, tics: 5 })).o.status;
+    assert(armed.keys.length === 2 && armed.shells > 25, "impulse 9");
+    assert(armed.armor > 0 && armed.armor_type !== null, "armor");
+    for (const name of ["`", "escape", "escape"]) {
+      const { content, structuredContent } = await s.raw("key", { name });
+      const line = ui_line(structuredContent.ui);
+      assert(content[0].text.split("\n").includes(line), content[0].text);
+      const seen = await both("observe", { ents: 0 });
+      assertJson(seen.o.ui, structuredContent.ui, "the ui after " + name);
+    }
+
+    // game text and the guide's are the same in both, whatever they name
+    const said = await s.raw("cmd", {
+      text: 'echo "ui=console icaro.cmd";echo icaro.cmd',
+    });
+    const { output: echoed } = said.structuredContent;
+    assert(echoed.includes("\nmsg: icaro.cmd"), "echo: " + echoed);
+    await both("observe", { ents: 0, since: 0 });
+    assert(said.content[0].text.startsWith(echoed), said.content[0].text);
+    for (const topic of ["overview", "menus"]) {
+      const { content, structuredContent } = await s.raw("guide", {
+        topic,
+        session: undefined,
+      });
+      assert(content[0].text === structuredContent.text, "guide " + topic);
+    }
+
+    // cmd: a page at a time, without running anything
+    const page = await s.raw("cmd", { text: "cvarlist;cvarlist;cmdlist" });
+    let { output, next, total, tic } = page.structuredContent;
+    assert(output.length <= PAGE_CHARS && next === output.length, "a page");
+    while (next !== null) {
+      const more = await s.raw("cmd", { from: next });
+      assert(more.structuredContent.tic === tic, "reading a page ran a tic");
+      output += more.structuredContent.output;
+      next = more.structuredContent.next;
+    }
+    assert(output.length === total && total > PAGE_CHARS, "the pages");
+    assert(output.match(/ cvars\n/g).length === 2, "all of both lists");
+    for (const args of [{}, { text: "echo", from: 0 }, { from: total }]) {
+      assert((await s.raw("cmd", args)).isError === true, "cmd takes one");
+    }
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("agent_mcp: a cmd that fails leaves no earlier output to read", async () => {
+  const s = await mcp_session({
+    open: () =>
+      Promise.resolve({
+        ended: null,
+        request: (op, { text }) =>
+          text === "bad" ?
+            Promise.reject(new Error("cmd: it failed")) :
+            Promise.resolve({ text: op + " " + text, tic: 0, hash: "" }),
+        close: () => Promise.resolve(),
+        kill: () => {},
+        cancel: () => {},
+      }),
+  });
+  try {
+    await s.call("cmd", { text: "good" });
+    assert((await s.call("cmd", { from: 0 })).startsWith("cmd good"));
+    assert((await s.raw("cmd", { text: "bad" })).isError === true);
+    const stale = await s.raw("cmd", { from: 0 });
+    assert(
+      stale.isError === true && /no output to read/.test(stale.content[0].text),
+      "after a failed cmd: " + stale.content[0].text,
+    );
+  } finally {
+    await s.close();
+  }
+});
+
 Deno.test("agent_mcp: a cancelled call that doesn't stop ends its session", async () => {
   const c = await mcp_client({
     open: stand_in_open("hang-after-open"),
