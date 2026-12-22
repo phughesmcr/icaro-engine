@@ -1859,8 +1859,27 @@ function _aliasShape(kind: number): AliasShape {
   const texAlpha = mix(float(1.0), diffuse.a, hasMap);
   const encodedTex = _toSRGB(texRgb);
   const modulated = min(encodedTex.mul(vAliasShade), vec3(1.0));
-  const fbAlpha = fullbright.a.mul(hasFullbright).mul(_uFullbrights);
-  const finalEncoded = mix(modulated, encodedTex, fbAlpha);
+  // The layer replaces the lit skin where its alpha is 1 (an 8-bit skin's
+  // fullbright texels, which hold their own colour there) and is added to it
+  // where its alpha is 0 (a _glow or _luma image's colour): one formula,
+  // lit * (1 - a) + rgb, as Quakespasm-Spiked's r_alias.c adds the glow.
+  const fbScale = hasFullbright.mul(_uFullbrights);
+  const fbAlpha = fullbright.a.mul(fbScale);
+  // A filtered or mipmapped layer holds f * colour and f (the covered share)
+  // in linear light, so the colour is encoded from rgb / a and scaled by a:
+  // a texel covering f adds f of its colour on screen, as GLQuake does. A
+  // glow image (alpha 0) is encoded as it is.
+  const fbEncoded = select(
+    greaterThan(fullbright.a, 0.0001),
+    _toSRGB(min(fullbright.rgb.div(max(fullbright.a, 0.0001)), vec3(1.0))).mul(
+      fullbright.a,
+    ),
+    _toSRGB(fullbright.rgb),
+  ).mul(fbScale);
+  const finalEncoded = min(
+    modulated.mul(float(1.0).sub(fbAlpha)).add(fbEncoded),
+    vec3(1.0),
+  );
 
   const shape: AliasShape = {
     colorNode: vec4(_fromSRGB(finalEncoded), texAlpha),
