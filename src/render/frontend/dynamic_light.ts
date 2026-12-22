@@ -584,7 +584,9 @@ export function rPushDlights(
  *
  * Deliberate deviation: GLQuake adds the lights to the lightmap's luxels on
  * the CPU (R_AddDynamicLights); Ironwail adds them per pixel from a grid of
- * clusters, and so does this (shared/dlight_clusters.ts).
+ * clusters, and so does this (shared/dlight_clusters.ts), but only with
+ * r_dlightpixel 1, which is off by default: view_passes.ts fills this list for
+ * no other.
  * @see Ironwail Quake/gl_rlight.c R_PushDlights
  */
 export function dlightsFill(list: DlightList, frame: RenderFrame): void {

@@ -14,7 +14,7 @@
  * Not here: `skel_ragupdate` and `skel_set_bone_world` (the rigid-body
  * ragdoll, Decision 5 of the design), `skel_mmap`, and the `_ptr` builtins.
  *
- * Deviations from FTEQW, each also noted where it is:
+ * Deviations from FTEQW:
  * - `skel_get_bonerel` on an absolute skeleton gives the child relative to
  *   the parent (FTE multiplies the two the wrong way round), and a root
  *   bone's is its own matrix.

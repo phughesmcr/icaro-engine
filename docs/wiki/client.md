@@ -62,9 +62,9 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Crosshair shapes | IW | missing | always a `+`; Ironwail has a dot at 2, and any character |
 | Level time while the scores show | IW | done | the clock shows with `scr_clock` (any non-zero value) or while the scores are up, at the bottom right where Icaro keeps it; Ironwail draws it at the top right. QuakeSpasm instead keeps a Time field in the solo scoreboard, which Icaro doesn't draw |
 | Only the contents tint during intermission | QS, IW | done | a powerup or damage tint no longer stays over the intermission |
-| HUD numbers capped at 999 | QS, IW | done | 1250 health shows 999; id showed the rightmost digits (250). Negatives are not capped, as there |
+| HUD numbers capped at 999 | QS, IW | done | 1250 health shows 999; id showed the rightmost digits (250). Negatives are not capped, as there. The end-of-level numbers still show the rightmost digits, as in QuakeSpasm and Ironwail (`Sbar_IntermissionNumber`) |
 | Speed meter (`scr_showspeed`) | IW | missing | |
-| Choosing a skill with a map | IW | missing | a map starts at the current skill |
+| Choosing a skill with a map | IW | done | the Levels menu asks for it; `menu_maps` with a map only selects the map |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
 | Chat lines up to 255 characters | QS, IW | done | id's limit is 31; the server keeps 254 characters of the line with the name in front, so a long line loses its end |
 | More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | done | rows whose command the game lacks are left out (no maps menu in the base). Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
@@ -92,10 +92,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   - Client QuakeC's `getentity` returns nothing for a missile or gib whose slot
     is at or above `cl.numEntities`, which packet parsing doesn't raise
     (`csqc/delta.ts`).
-- The HUD cuts numbers from the left, as id's did: 1234 kills show as 234 at the
-  end of a level, and 1005 health as 005. QuakeSpasm and Ironwail don't.
-- The quad, suit and ring tints stay on the screen at the end of a level, as id's
-  did; QuakeSpasm and Ironwail drop them.
 - A connection lost while you type a chat line leaves the keys going to it until
   Escape, or until a reconnect gives up and opens the menu (headless, 21 December
   2026).

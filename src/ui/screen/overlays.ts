@@ -284,7 +284,8 @@ export function scrIsClockVisible(): boolean {
 }
 
 /**
- * Deviation: id and QuakeSpasm draw the clock only for scr_clock 1; Ironwail's
+ * Deviation: QuakeSpasm (scr_clock is FitzQuake's, id's Quake has none) draws
+ * the clock only for scr_clock 1; Ironwail's
  * shows it for any non-zero value and while the scores are up (it has no Time
  * field in its scoreboard).
  * @see Ironwail Quake/gl_screen.c SCR_DrawClock

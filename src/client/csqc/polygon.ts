@@ -9,12 +9,13 @@
  * scene's polygons (src/render/frontend/scene_poly.ts), which `clearscene` empties and
  * `renderscene` draws. Quakespasm-Spiked has the 2D form only; this is FTEQW's.
  *
- * Deviations from FTEQW, each noted where it is: texture coordinates are held
+ * Deviations from FTEQW (the ribbon's and drawrotpic_dp's are also noted where
+ * they are): texture coordinates are held
  * to 0..1 (the picture is a rectangle of an atlas page), a polygon of fewer
  * than three vertices draws nothing (FTE draws two as a line), `drawline`
  * takes its width in the program's pixels and is a line of that width (FTE
  * ignores it; DarkPlaces thickens along an axis), a DarkPlaces program's guess
- * between 2D and 3D waits for PR 28, and only the additive and modulate blends
+ * between 2D and 3D is not made, and only the additive and modulate blends
  * of FTE's `DRAWFLAG_*` are drawn.
  *
  * @module

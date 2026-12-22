@@ -160,7 +160,8 @@ rerelease save goes to the game it names, over the running base.
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
-| Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
+| Armour, ammo and shells above 255 on the HUD | QS, IW | done | the counts are sent whole since #1486 (`svc_clientdata`'s are shorts) |
+| Quakespasm-Spiked's `sv.serverflags` and `spawnparm` lines in a save | QSS | missing | `svs.serverflags` is set from the QuakeC global on load instead |
 | A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 

@@ -783,9 +783,11 @@ function pfClIsserver(): void {
  * The value of a serverkey, or null for one the client doesn't know:
  * constate, a few keys from what the client state holds, and the rest from
  * the serverinfo the server sent (cl.serverinfo). Deviation: Quakespasm-Spiked
- * reads deathmatch, coop, maxclients and the *csprogs keys from its
- * serverinfo too; Icaro's server sends the csprogs hash in its serverinfo
- * message instead, and maxclients isn't a serverinfo key on either.
+ * reads deathmatch, coop and the *csprogs keys from its serverinfo too;
+ * Icaro answers the first two from the client state, and its server sends
+ * the csprogs hash in its serverinfo message instead. maxclients is no
+ * serverinfo key in Quakespasm-Spiked (its server sets none), so it answers
+ * an empty string where Icaro gives the client state's.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_serverkey_internal
  */
 function csqcServerKey(key: string): string | null {

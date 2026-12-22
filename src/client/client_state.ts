@@ -103,16 +103,16 @@ interface ClState {
     ) => boolean)
     | null;
   /**
-   * Not in C: CSQC_Event_Sound (entity, channel, sample, volume 0 to 255,
-   * attenuation, origin, flags); true when the program swallowed the sound.
-   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
-   */
-  /**
    * Not in C: CSQC_Input_Frame, which sees the move about to be sent and may
    * change it (input.ts clSendMove).
    * @see Quakespasm-Spiked Quake/cl_input.c CL_SendMove
    */
   csqcInputFrame: ((cmd: InputCmd) => void) | null;
+  /**
+   * Not in C: CSQC_Event_Sound (entity, channel, sample, volume 0 to 255,
+   * attenuation, origin, flags); true when the program swallowed the sound.
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
+   */
   csqcEventSound:
     | ((
       entnum: number,

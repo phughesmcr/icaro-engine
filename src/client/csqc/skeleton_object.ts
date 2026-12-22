@@ -11,7 +11,7 @@
  * `MAX_SKEL_OBJECTS` records made at load; an object's bone storage grows
  * only when one is created that needs more than it has.
  *
- * Deviations from FTEQW, each also noted where it is:
+ * Deviations from FTEQW:
  * - An entity's pose is taken when the program adds the entity, not when the
  *   scene is drawn, so a deleted or changed skeleton does not change an
  *   entity already added, and a deleted object is free at once.

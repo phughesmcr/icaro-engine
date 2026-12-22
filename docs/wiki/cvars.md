@@ -50,7 +50,7 @@ Ironwail that Icaro lacks:
 | Client and host: `cl_startdemos`, `cl_startmenu`, `cl_confirmquit`, `cl_mwheelpitch`, `cl_titlestats`, `devstats`, `map_checks` | QS, IW | missing | |
 | Gyro and flick stick for gamepads (`gyro_*`, `joy_flick*`), `joy_device`, `joy_always_active` | IW | missing | touch has its own `touch_gyro_*` |
 | `sv_gameplayfix_random` | IW | missing | changes how QuakeC's `random()` behaves |
-| `snd_mixspeed`, `snd_filterquality`, `sndspeed` | QS, IW | missing | |
+| `snd_mixspeed`, `snd_filterquality`, `sndspeed` | QS, IW | not planned | they tune a mixer Icaro doesn't have ([sound](sound.md)) |
 | QS and IW's window: `vid_width`, `vid_height`, `vid_fullscreen`, `vid_borderless`, `vid_refreshrate`, `vid_bpp`, `vid_desktopfullscreen`, `vid_saveresize` | QS, IW | not planned | the browser owns the window. `vid_fullscreen` is a command ([console](console.md)) |
 | `sys_throttle`, `in_debugkeys`, `in_disablemacosxmouseaccel`, `sv_netsort` | QS, IW | not planned | |
 | WinQuake's joystick (`joystick`, `joyname`, `joyadv*`, `joy*sensitivity`, `joy*threshold`, `joywwhack*`) | id | not planned | a browser gives standard sticks, set by Ironwail's `joy_*` |

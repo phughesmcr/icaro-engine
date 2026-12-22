@@ -647,7 +647,9 @@ export function pfStrreplace(): void {
 
 /**
  * string(string search, string replace, string subject) strireplace = #485.
- * Deviation: Quakespasm-Spiked compares only a pointer's size of characters.
+ * Deviation: Quakespasm-Spiked compares the whole search string but limits
+ * the result to a pointer's size of characters (a `sizeof` of a `char *`
+ * where the buffer was meant).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strireplace
  */
 export function pfStrireplace(): void {

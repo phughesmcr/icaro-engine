@@ -88,7 +88,10 @@ export const MAX_SKINS: number = 32;
 /** Maximum number of vertices in an alias model (Ironwail limit). */
 export const MAXALIASVERTS: number = 0x7fff;
 
-/** Past this a developer warning: QuakeSpasm stops here (Ironwail's value). */
+/**
+ * Past this a developer warning. Ironwail's MAXALIASVERTS_QS; QuakeSpasm's own
+ * MAXALIASVERTS is 2400 (gl_model.h).
+ */
 export const MAXALIASVERTS_QS: number = 2000;
 
 /** Maximum number of frames in an alias model (QuakeSpasm limit). */

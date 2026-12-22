@@ -143,7 +143,7 @@ export function hostChatFlooded(client: Client): boolean {
 
 /**
  * The count a guest's name or color changes: true, with a message, on the
- * sixth within five seconds. A paused server doesn't count, which is QW's
+ * seventh within five seconds. A paused server doesn't count, which is QW's
  * behaviour (SV_ExtractFromUserinfo). Name and color are counted apart: a
  * client sends both at every signon.
  */
