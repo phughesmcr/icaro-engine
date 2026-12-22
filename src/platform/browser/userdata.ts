@@ -554,9 +554,9 @@ export function udOpenStore(): Promise<StorageStore | null> {
 /**
  * Called by apps/web/src/main.ts before the paks load: hands the stored paks and loose
  * files to game_files.ts, the stored CD tracks to setTracks (cd_audio.ts, which
- * the launcher's chunk leaves out), and adds the stored demos as loose files. Never throws: without storage, or with a store it
- * can't read, the game starts with the server's data. store stands in for
- * the browser's in tests.
+ * the launcher's chunk leaves out), and adds the stored demos as loose files.
+ * Never throws: without storage, or with a store it can't read, the game starts
+ * with the server's data. store stands in for the browser's in tests.
  */
 export async function udMountPaks(
   setTracks: (tracks: Map<string, Blob>) => void,
