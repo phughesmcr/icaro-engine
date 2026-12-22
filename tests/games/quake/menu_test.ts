@@ -950,6 +950,33 @@ Deno.test("every options row has a stable id and the label it draws", async () =
   }
 });
 
+Deno.test("a page packaged for itch.io has no Game data row", async () => {
+  try {
+    globalThis.document = {
+      querySelector: (selector) =>
+        selector.includes('"icaro-itch"') ? { getAttribute: () => "1" } : null,
+    };
+    cmd.cmdExecuteString("menu_options");
+    const rows = menu_dispatch.mMenuRows();
+    assertEqual(rows.some((r) => r.id === "options.game_data"), false, "row");
+    assertEqual(
+      rows.map((r) => r.label).join("|"),
+      (await drawnLabels()).join("|"),
+      "labels",
+    );
+    // the rows below it still do their own things
+    cursorTo("options.video");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    assertEqual(menuState.mState, menu_state_ns.m_video, "video");
+  } finally {
+    delete globalThis.document;
+    cmd.cmdExecuteString("menu_options");
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+    TC_BindClient();
+  }
+});
+
 Deno.test("every menu with rows gives them unique ids and labels", () => {
   const check = (name) => {
     const rows = menu_dispatch.mMenuRows();

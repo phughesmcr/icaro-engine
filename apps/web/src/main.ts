@@ -37,6 +37,7 @@ import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 import {
   PAGE_GAME_META,
+  pageOnItch,
   pageSetting,
 } from "../../../src/platform/page_settings.ts";
 
@@ -103,9 +104,11 @@ declare global {
 // launcher has fetched: those may arrive before the worker is in control, and
 // the engine then doesn't ask for them again. ?sw=off unregisters it. The
 // Vite dev server registers none: fetching sw.js again after a restart or a
-// port change fails, and logs an error that hides real ones.
+// port change fails, and logs an error that hides real ones. A page packaged
+// for itch.io has no sw.js.
 function swRegister() {
   if (
+    pageOnItch() ||
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
     !window.isSecureContext

@@ -42,7 +42,19 @@ import {
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
 } from "../../../tools/client-build/game_settings.js";
+import {
+  CLIENT_ITCH_LIMITS,
+  Client_ItchCheck,
+  Client_ItchLeftOut,
+  Client_ItchPage,
+  Client_ItchZip,
+} from "../../../tools/client-build/itch.js";
 import { Client_JoinGame } from "../../../tools/client-build/join.js";
+import {
+  pageHasRooms,
+  pageOnItch,
+} from "../../../src/platform/page_settings.ts";
+import { unzipSync } from "fflate";
 import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
@@ -1582,4 +1594,104 @@ Deno.test("client build: a vendored library without a licence fails the build", 
     error !== null && error.message.includes("vendor/lib-1/"),
     "a library with no LICENSE file passes",
   );
+});
+
+// A document with these <meta name> tags
+function metaDoc(metas) {
+  return {
+    querySelector: (selector) => {
+      const content = metas[/name="([^"]+)"/.exec(selector)[1]];
+      return content === undefined ? null : { getAttribute: () => content };
+    },
+  };
+}
+
+Deno.test("client build: an itch page has rooms only with a lobby of its own", () => {
+  assert(pageOnItch(metaDoc({})) === false, "a site's page");
+  assert(pageHasRooms(metaDoc({})), "a site's page, at /mp");
+  const itch = metaDoc({ "icaro-itch": "1" });
+  assert(pageOnItch(itch) && pageHasRooms(itch) === false, "no lobby");
+  assert(
+    pageHasRooms(
+      metaDoc({ "icaro-itch": "1", "icaro-lobby": "wss://a.example/mp" }),
+    ),
+    "with a lobby",
+  );
+});
+
+Deno.test("client build: an itch zip leaves out what itch can't use", async () => {
+  const page = await Deno.readTextFile(new URL("apps/web/index.html", root));
+  const made = Client_ItchPage(page);
+  assert(made.includes('rel="manifest"') === false, "the manifest is linked");
+  assert(
+    made.includes('<meta name="icaro-itch" content="1">\n</head>'),
+    "the page doesn't say it is on itch",
+  );
+  assertThrows(() => Client_ItchPage("<head></head>"), /manifest/);
+
+  const paths = [
+    "index.html",
+    "_headers",
+    "sw.js",
+    "manifest.webmanifest",
+    "assets/index-abcdefgh.js",
+    "assets/index-abcdefgh.js.map",
+    "static/licences.txt",
+    "static/icaro/mygame/pak0.pak",
+  ];
+  for (const path of ["_headers", "sw.js", "assets/a.css.map"]) {
+    assert(Client_ItchLeftOut(path), path + " goes in");
+  }
+  const dir = await Deno.makeTempDir({ prefix: "icaro-client-itch-" });
+  const dist = new URL("file://" + dir + "/dist/");
+  const zip = new URL("file://" + dir + "/out/mygame.zip");
+  try {
+    for (const path of paths) {
+      const url = new URL(path, dist);
+      await Deno.mkdir(new URL(".", url), { recursive: true });
+      await Deno.writeTextFile(url, path === "index.html" ? page : path);
+    }
+    const result = await Client_ItchZip(dist, paths, zip);
+    const files = unzipSync(await Deno.readFile(zip));
+    assert(
+      Object.keys(files).sort().join() === [
+        "assets/index-abcdefgh.js",
+        "index.html",
+        "static/icaro/mygame/pak0.pak",
+        "static/licences.txt",
+      ].join(),
+      "zipped " + Object.keys(files).join(),
+    );
+    assert(result.files === 4, "count " + result.files);
+    assert(new TextDecoder().decode(files["index.html"]) === made, "the page");
+    assert(
+      await Deno.readTextFile(new URL("index.html", dist)) === page,
+      "dist/ changed",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a build over itch's limits is refused", () => {
+  const sized = (path, byteLength) => [path, { byteLength }];
+  const index = sized("index.html", 1);
+  const limits = CLIENT_ITCH_LIMITS;
+  Client_ItchCheck([index, sized("a".repeat(limits.pathLength), 1)]);
+  const many = Array.from(
+    { length: limits.files },
+    (_, i) => sized("f" + i, 1),
+  );
+  const big = [0, 1, 2].map((i) => sized("f" + i, limits.fileBytes));
+  for (
+    const [files, why] of [
+      [[sized("sub/index.html", 1)], /no index.html/],
+      [[index, sized("big", limits.fileBytes + 1)], /big is/],
+      [[index, sized("a".repeat(limits.pathLength + 1), 1)], /path of over/],
+      [[index, ...many], /files, over/],
+      [[index, ...big], /in all, over/],
+    ]
+  ) {
+    assertThrows(() => Client_ItchCheck(files), why);
+  }
 });

@@ -108,6 +108,7 @@ import {
 import { touchScreen } from "../../ui/menu/touch.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { PLAYER_PIC } from "./assets.ts";
+import { pageHasRooms } from "../../platform/page_settings.ts";
 
 // MAIN MENU
 
@@ -126,6 +127,8 @@ interface MainRow {
 }
 
 const always = () => true;
+// pageHasRooms, read as the menu opens
+let mHasRooms = true;
 
 /** In the order of ROWS_PIC. */
 const mainRows: readonly MainRow[] = [
@@ -147,7 +150,7 @@ const mainRows: readonly MainRow[] = [
   {
     id: "main.rooms",
     label: "Rooms",
-    shown: always,
+    shown: () => mHasRooms,
     run: mMenuMultiPlayerF,
   },
   {
@@ -184,6 +187,7 @@ function mMainCount(): number {
 
 /** @see WinQuake/menu.c M_Menu_Main_f */
 export function mMenuMainF(): void {
+  mHasRooms = pageHasRooms();
   mMainOpen();
   // drawCachePic prints each time it misses, so look before drawing
   mMainRowsPic = comFindFile(ROWS_PIC) !== null ?

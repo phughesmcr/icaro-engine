@@ -41,6 +41,7 @@ import {
   udRememberChoice,
   udSaveFile,
 } from "../../../src/platform/browser/userdata.ts";
+import { pageOnItch } from "../../../src/platform/page_settings.ts";
 import {
   uiButton,
   uiControls,
@@ -426,6 +427,11 @@ async function udFillMeter(
 /** Opens the Game data panel (the menu_gamedata command). */
 function udOpenPanel(): void {
   if (udPanel !== null || typeof document === "undefined") return;
+  // itch.io's games share one origin, so no player's files are kept there
+  if (pageOnItch()) {
+    udEngine.conPrintf("Game data: not on itch.io\n");
+    return;
+  }
 
   uiStyle(document, "ud-style", UD_STYLE);
 

@@ -8,7 +8,8 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `browser/`: the Playwright smoke test and performance harness
   (`deno task smoke`, `deno task perf`).
 - `client-build/`: builds the browser client and Icaro's paks into `apps/web/dist/`
-  (`deno task client-build`, `client-build-game`).
+  (`deno task client-build`, `client-build-game`), and zips a game's build for
+  itch.io (`client-build-itch`).
 - `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
   `dev-compare`, `bench-ab`), and the MCP server over them (`agent-mcp-dev`).
 - `formats/`: writers for Quake's file formats and PNG, used by the base's

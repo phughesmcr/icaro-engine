@@ -8,12 +8,14 @@
 //
 //   deno task client-build [--allow-dirty]
 //   deno task client-build-game <game> [--allow-dirty]
+//   deno task client-build-itch <game> [--allow-dirty]
 //
 // This file runs the steps in order: select the files (policy.js), read content/base/
 // once and build Icaro's two paks and the launcher's art from it, read a
 // game directory (game_ship.js), make the engine build (run Vite and check what it
 // emitted, bundle.js, then copy and write the rest), join the game to it (join.js),
-// and verify dist/. client-build stops at the engine build. The build refuses to run
+// and verify dist/. client-build stops at the engine build, and client-build-itch
+// goes on to zip the game build for itch.io (itch.js). The build refuses to run
 // while a client file has uncommitted changes, so dist/ is what HEAD holds;
 // --allow-dirty overrides that.
 //
@@ -53,6 +55,7 @@ import {
   CLIENT_SETTINGS_FILE,
   CLIENT_SETTINGS_UNUSED,
 } from "./game_settings.js";
+import { CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.js";
 import { Client_JoinGame } from "./join.js";
 import {
   CLIENT_BASE_PAK,
@@ -170,6 +173,21 @@ function reportSettings(settings) {
         (unused.length === 1 ? "it" : "them") + " yet",
     );
   }
+}
+
+// The game build in dist, as a zip to upload to itch.io
+async function zipForItch(root, dist, paths, game) {
+  const name = CLIENT_ITCH_DIR + game + ".zip";
+  let made;
+  try {
+    made = await Client_ItchZip(dist, paths, new URL(name, root));
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
+  console.log(
+    "client-build: " + name + ": " + made.files + " files, " + made.bytes +
+      " bytes, " + made.zipBytes + " zipped",
+  );
 }
 
 /** Throws if dist/ has a file over the asset limit; returns its size. */
@@ -353,6 +371,13 @@ async function main() {
   const { paks: gamePaks, page: pageSettings } = game === null ?
     { paks: [], page: null } :
     await readGame(DataDir_Get(), game, [pak, enginePak]);
+  const itch = Deno.args.includes("--itch");
+  if (itch && pageSettings === null) {
+    fail(
+      "an itch.io build needs a game with " + CLIENT_SETTINGS_FILE +
+        ", whose url is the game's itch page",
+    );
+  }
 
   const engine = await buildEngine(root, dist, files, [
     [CLIENT_BASE_PAK, pak],
@@ -398,6 +423,7 @@ async function main() {
         (await Client_Sha256(p.bytes)) + ", from " + p.from,
     );
   }
+  if (itch) await zipForItch(root, dist, landed, game);
 }
 
 if (import.meta.main) await main();
