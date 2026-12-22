@@ -307,6 +307,17 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     group.ranges.push(firstTri, numTris);
   }
 
+  // A material whose meshes have no triangles is no surface: it would be a
+  // draw of zero indices (WebGPU warns of one)
+  for (let g = groups.length - 1; g >= 0; g--) {
+    let tris = 0;
+    for (let r = 1; r < groups[g].ranges.length; r += 2) {
+      tris += groups[g].ranges[r];
+    }
+    if (tris === 0) groups.splice(g, 1);
+  }
+  if (groups.length === 0) fail("has no mesh");
+
   // The vertex arrays
   const arrays = new Map<number, IQMArray>();
   for (let a = 0; a < num_vertexarrays; a++) {

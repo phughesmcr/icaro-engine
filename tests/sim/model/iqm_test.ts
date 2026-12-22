@@ -495,6 +495,36 @@ Deno.test("an IQM of one material stays one surface, whatever its meshes", () =>
   assertEqual(skel.meshNames.join(), "body,head,arm", "every mesh");
 });
 
+Deno.test("a material whose meshes have no triangles is not a surface", () => {
+  const m = iqmThreeMeshModel();
+  m.meshes.push(
+    {
+      name: "none",
+      material: "c",
+      firstVert: 0,
+      numVerts: 0,
+      firstTri: 0,
+      numTris: 0,
+    },
+    {
+      name: "none2",
+      material: "c",
+      firstVert: 0,
+      numVerts: 0,
+      firstTri: 3,
+      numTris: 0,
+    },
+  );
+  const skel = parse(writeIqm(m));
+  assertEqual(skel.extra.length, 1, "a and b only");
+  assertEqual(skel.extra[0].shader, "b", "the one extra is b");
+  assertEqual(skel.meshNames.join(), "body,arm", "the first surface");
+
+  // when every mesh is empty, the model has no mesh
+  for (const x of m.meshes) x.numTris = 0;
+  assertThrowsIQM(writeIqm(m), /has no mesh/, "all empty");
+});
+
 Deno.test("an IQM's bounds hold the meshes of every surface", () => {
   const mod = new Model();
   mod.name = "progs/__iqm_bounds.iqm";
