@@ -276,7 +276,9 @@ export class CommandBuffer {
       let quotes = 0;
       let comment = false;
       let prevCh = -1;
-      // inside a \"..." token (argescape's form): a \ escapes the next
+      // inside a \"..." token (argescape's form), opened by a \" anywhere
+      // outside quotes and comments, as FTEQW's Cbuf_ExecuteLevel does, so
+      // strings joined without a space stay one command: a \ escapes the next
       // character, and only a plain " ends it
       let cstr = false;
       let cstrSkip = false;
@@ -299,7 +301,6 @@ export class CommandBuffer {
           }
           if (
             ch === 0x5C && (quotes & 1) === 0 && comment === false &&
-            (prevCh === -1 || prevCh <= 32) &&
             (i + 1 < len ?
                 text.charCodeAt(i + 1) :
                 chunkIdx + 1 < this.#count ?

@@ -103,6 +103,25 @@ Deno.test("an argescape string is one argument of one command, whatever it holds
   }
 });
 
+Deno.test("argescape strings joined without a space stay inside their command", () => {
+  const e = (t) => '\\"' + t.replace(/[\\"]/g, (c) => "\\" + c) + '"';
+  const s = 'x"; zz_record evil; "y';
+  const joined = [
+    "zz_argv " + e(s) + e(s),
+    'zz_argv "pre"' + e(s),
+    "zz_argv (" + e(s) + ")",
+    "zz_argv k:" + e(s),
+  ];
+  for (const line of joined) {
+    argv1.length = 0;
+    ran.length = 0;
+    cmd.cbufAddText(line + "; zz_argv next\n");
+    cmd.cbufExecute();
+    assertEqual(ran.length, 0, "no injected command: " + line);
+    assertEqual(argv1.length, 2, line);
+  }
+});
+
 function execute(text) {
   ran.length = 0;
   cmd.cbufAddText(text);
