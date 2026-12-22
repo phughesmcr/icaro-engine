@@ -126,7 +126,6 @@ export function hostClearMemory() {
   // cl is reset in clClearState
 }
 
-/** @see WinQuake/host.c Host_InitLocal */
 /** @see Ironwail Quake/host.c Max_Edicts_f */
 export function hostMaxEdictsChanged(): void {
   if (localServer().active === true) {
@@ -136,6 +135,7 @@ export function hostMaxEdictsChanged(): void {
   }
 }
 
+/** @see WinQuake/host.c Host_InitLocal */
 function hostInitLocal(game: HostGame): void {
   hostInitCommands(game);
 

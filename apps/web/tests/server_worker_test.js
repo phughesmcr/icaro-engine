@@ -17,6 +17,7 @@ import { devWriteRefusal } from "../../headless/dev/guard.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { clientHostState, SIGNONS } from "../../../src/host/client_port.ts";
 import { clrPhase, clrRemember } from "../../../src/client/net/reconnect.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import {
   cvarFindVar,
@@ -180,6 +181,28 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     } finally {
       cvarSet("sv_gravity", before);
     }
+
+    // a max_edicts change prints its notice once: the page prints it, and the
+    // Worker, which gets the mirrored value, doesn't send a second
+    const notices = [];
+    conSetPrintFunctions((fmt, ...args) => notices.push(fmt), () => {});
+    const edicts = cvarFindVar("max_edicts").string;
+    try {
+      cvarSet("max_edicts", "9000");
+      await framesUntil(
+        () => false,
+        300,
+        "",
+      ).catch(() => {});
+    } finally {
+      conSetPrintFunctions(null, null);
+      cvarSet("max_edicts", edicts);
+    }
+    assertEqual(
+      notices.filter((n) => n.includes("max_edicts")).length,
+      1,
+      "the max_edicts notice",
+    );
 
     // save: the Worker writes the slot, the page keeps it
     // id1's save of the same slot is another game directory's
