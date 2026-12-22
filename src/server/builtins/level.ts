@@ -7,7 +7,11 @@ import {
   svc_icaro_static,
   svc_lightstyle,
 } from "../../net/protocol/protocol_defs.ts";
-import { ENTALPHA_ZERO, MAX_LIGHTSTYLES, SOLID_BSP } from "../../sim/limits.ts";
+import {
+  ENTALPHA_ZERO,
+  MAX_SV_LIGHTSTYLES,
+  SOLID_BSP,
+} from "../../sim/limits.ts";
 import {
   type Edict,
   prEdictToProg,
@@ -52,10 +56,10 @@ export function pfLightstyle(): void {
   const style = prGlobalFloat(OFS_PARM0) | 0;
   const val = prGlobalString(OFS_PARM1);
 
-  // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: bounds
-  // check the style, which id used unchecked to index sv.lightstyles and
-  // sent to clients (whose clParseServerMessage stops on >= 64)
-  if (style < 0 || style >= MAX_LIGHTSTYLES) {
+  // Deliberate deviation from id: bounds check the style, which id used
+  // unchecked to index sv.lightstyles. Quakespasm-Spiked and FTEQW take
+  // more than id's 64; Icaro takes every style svc_lightstyle's byte names.
+  if (style < 0 || style >= MAX_SV_LIGHTSTYLES) {
     conDPrintf("PF_lightstyle: invalid style " + style + "\n");
     return;
   }

@@ -325,7 +325,7 @@ scripts and debugger. `js_run_script` is refused.
   player can recover from; id's quits.
 - `remove` refuses the world and players, as FTEQW's does.
 - `traceline` takes a position that isn't a number as 0, and `lightstyle` ignores a
-  style that is out of range, as in QuakeSpasm.
+  style past 255 (Quakespasm-Spiked takes 1024; id and QuakeSpasm 64). Demos keep 64.
 - `clientstat` refuses strings, as Ironwail and Quakespasm-Spiked do, though Arcane Dimensions asks for
   them.
 - A `cmd` that a client program sends while joining waits until the player is in the
