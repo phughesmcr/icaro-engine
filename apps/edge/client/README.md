@@ -328,9 +328,10 @@ and answers ranges from that copy offline. On activate it drops a pak in that
 cache that the deploy no longer ships. The
 LibreQuake zips' download needs a host that honours `Range` (see above).
 
-With the default `html_handling`, `/index.html` redirects to `/`. `sw.js`
-precaches both, so the cached `index.html` is a redirected response; only a
-navigation to `/index.html` while offline would use it.
+With the default `html_handling`, `/index.html` redirects to `/`, and
+`/privacy/index.html`, which the launcher links, to `/privacy/`. `sw.js`
+precaches both spellings, and stores a redirected response as a plain one, so
+that either opens offline.
 
 ## Not set up
 

@@ -103,6 +103,8 @@ const SHELL = [
   "./",
   "index.html",
   "privacy/",
+  // the launcher's link: a host with no directory index answers only this
+  "privacy/index.html",
   // every bundled library's licence (tools/client-build/licences.js)
   "static/licences.txt",
   "src/main.ts",
@@ -231,7 +233,12 @@ async function putIfOk(cache, key, response) {
     return;
   }
   try {
-    await cache.put(key, response);
+    // a browser refuses a redirected response for a navigation, and the site's
+    // Worker redirects each index.html to its folder: store a copy without that
+    await cache.put(
+      key,
+      response.redirected ? new Response(response.body, response) : response,
+    );
   } catch {
     // over quota: the page still gets the response
   }
