@@ -74,7 +74,10 @@ deno task game -map lqdm7,lqdm2,lqdm4 -maxclients 16 -fraglimit 20 -timelimit 10
   Both ends drop unreliable messages rather than queue them while the socket is
   backed up.
 - At most 16 connections may be handshaking and 8 (`-maxperip`) may be open from one
-  address, players behind one router included. A handshake has 10 seconds.
+  address, players behind one router included. An IPv6 address counts as its /64.
+- A handshake has 10 seconds, but a newer connection can take its place: one address
+  may have half of `-maxperip` handshaking (4 by default, never more than 8), and past
+  that, or with all 16 taken, the oldest unfinished handshake is dropped.
 
 A Cloudflare Tunnel can carry it: point the tunnel's hostname at
 `http://127.0.0.1:26000`. The player's address comes from `CF-Connecting-IP`,

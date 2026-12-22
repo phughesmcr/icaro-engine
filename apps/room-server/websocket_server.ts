@@ -81,6 +81,7 @@ export interface WebSocketLike {
   close(code?: number, reason?: string): void;
 }
 
+const WS_CONNECTING = 0;
 const WS_OPEN = 1;
 
 interface ClientConnection {
@@ -313,6 +314,18 @@ function _acceptSocket(
     releaseSession: () => slot.release(),
   };
   liveConnections.add(conn);
+
+  // A newer connection took this one's handshake slot: close at once, as the
+  // socket has at most a refusal left to send
+  slot.onEvict = () => {
+    joinLog(
+      "Join dropped",
+      address,
+      "made room for a newer connection",
+    );
+    conn.closing = true;
+    _finishClose(conn);
+  };
 
   conn.handshakeTimer = setTimeout(() => {
     conn.handshakeTimer = null;
@@ -573,9 +586,15 @@ function _finishClose(conn: ClientConnection): void {
   socket.onmessage = null;
   socket.onclose = null;
   socket.onerror = null;
-  try {
-    socket.close(1000);
-  } catch { /* ignore */ }
+  if (socket.readyState === WS_CONNECTING) {
+    // Deno drops a close() made before the upgrade finishes: the socket opens
+    // anyway, so close it then
+    socket.onopen = () => socket.close(1000);
+  } else {
+    try {
+      socket.close(1000);
+    } catch { /* ignore */ }
+  }
 
   liveConnections.delete(conn);
   const release = conn.releaseSession;

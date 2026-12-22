@@ -15,7 +15,10 @@ import {
   type NetChannelSequencer,
   netSecretPending,
 } from "../../src/net/channel.ts";
-import { createSessionSlots } from "../../src/platform/session_slots.ts";
+import {
+  createSessionSlots,
+  ipCountKey,
+} from "../../src/platform/session_slots.ts";
 
 /** The part of a driver's connection the accept path reads and writes. */
 export interface ServerConnection {
@@ -75,6 +78,17 @@ export interface SessionReservation {
   endHandshake(): void;
   /** The session has closed: frees both slots. Later calls do nothing. */
   release(): void;
+  /**
+   * Set by the driver to close the connection: its handshake was dropped to
+   * make room, and both slots are already free.
+   */
+  onEvict: (() => void) | null;
+}
+
+/** A session still handshaking: whose it is and how to drop it. */
+interface Handshake {
+  key: string;
+  evict(): void;
 }
 
 /** sock's connection (C: void *driverdata), null once it has closed */
@@ -96,14 +110,15 @@ export class ServerAccept<C extends ServerConnection> {
   freer: SocketFreer | null = null;
   /** Sockets handed out for sessions svCheckForNewClients hasn't accepted. */
   readonly pending: QSocket[] = [];
-  /** Sessions still handshaking, all clients; open sessions per client IP. */
+  /**
+   * Sessions still handshaking, all clients; open sessions per client
+   * address (ipCountKey).
+   */
   maxHandshaking = 16;
   maxPerIp = 8;
 
-  private readonly handshakes = createSessionSlots(
-    () => this.maxHandshaking,
-    () => Infinity,
-  );
+  /** Unfinished handshakes: a Set iterates in insertion order, oldest first. */
+  private readonly handshakes = new Set<Handshake>();
   private readonly sessions = createSessionSlots(
     () => Infinity,
     () => this.maxPerIp,
@@ -129,38 +144,71 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /**
+   * Unfinished handshakes one address may hold: half the sessions it may
+   * open, and never more than half of all the slots. A handshake lasts about a
+   * round trip, so players behind one address seldom have many at once.
+   */
+  private handshakesPerIp(): number {
+    return Math.ceil(Math.min(this.maxPerIp, this.maxHandshaking) / 2);
+  }
+
+  /**
    * Take a handshake slot and one of ip's session slots, or log why not and
-   * return null. The log line has no address: a refused WebSocket's appears
+   * return null. An unfinished handshake never keeps a newcomer out of the
+   * handshake slots: past ip's share its own oldest is dropped, and with all
+   * of them taken the oldest of anyone's. A silent socket would otherwise
+   * hold its slot until the timeout, and a few addresses reopening theirs
+   * would lock the server (webrtc.ts's RTC_MAX_HANDSHAKING does the same).
+   * The refusal's log line has no address: a refused WebSocket's appears
    * nowhere else in the log.
    */
   reserve(ip: string): SessionReservation | null {
-    if (this.handshakes.total() >= this.maxHandshaking) {
-      joinLog(
-        "Join refused",
-        "",
-        "too many connections still handshaking",
-        this.handshakes.total() + " open",
-      );
-      return null;
+    const key = ipCountKey(ip);
+    let own = 0;
+    let ownOldest: Handshake | null = null;
+    for (const h of this.handshakes) {
+      if (h.key !== key) continue;
+      own++;
+      ownOldest ??= h;
     }
-    const session = this.sessions.reserve(ip);
+    if (ownOldest !== null && own >= this.handshakesPerIp()) {
+      ownOldest.evict();
+    } else if (
+      this.sessions.countFor(key) < this.maxPerIp &&
+      this.handshakes.size >= this.maxHandshaking
+    ) {
+      const [oldest] = this.handshakes;
+      oldest.evict();
+    }
+    const session = this.sessions.reserve(key);
     if (session === null) {
       joinLog(
         "Join refused",
         "",
         "too many connections from one address",
-        this.sessions.countFor(ip) + " open",
+        this.sessions.countFor(key) + " open",
       );
       return null;
     }
-    const handshake = this.handshakes.reserve(ip)!;
-    return {
-      endHandshake: handshake,
-      release: () => {
-        handshake();
-        session();
+    const handshake: Handshake = {
+      key,
+      evict: () => {
+        reservation.release();
+        reservation.onEvict?.();
       },
     };
+    const reservation: SessionReservation = {
+      endHandshake: () => {
+        this.handshakes.delete(handshake);
+      },
+      release: () => {
+        this.handshakes.delete(handshake);
+        session();
+      },
+      onEvict: null,
+    };
+    this.handshakes.add(handshake);
+    return reservation;
   }
 
   /** A socket from the engine for a new session, or null when full. */
@@ -284,7 +332,7 @@ export class ServerAccept<C extends ServerConnection> {
   /** For tests: sessions handshaking, open, and handed out. */
   stats(): { handshaking: number; sessionsByIp: number; pending: number } {
     return {
-      handshaking: this.handshakes.total(),
+      handshaking: this.handshakes.size,
       sessionsByIp: this.sessions.total(),
       pending: this.pending.length,
     };

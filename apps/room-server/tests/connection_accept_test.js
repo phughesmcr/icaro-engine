@@ -35,3 +35,81 @@ Deno.test("a second socket for a secret already waiting is refused", () => {
     "once accepted, a return is let in",
   );
 });
+
+const quiet = () => {};
+
+/** A reservation that records whether it was evicted. */
+function hold(accept, ip) {
+  const slot = accept.reserve(ip);
+  if (slot === null) return null;
+  const held = { slot, evicted: 0 };
+  slot.onEvict = () => held.evicted++;
+  return held;
+}
+
+Deno.test("a newcomer evicts the oldest handshake when all are taken", () => {
+  const accept = new ServerAccept(quiet);
+  const held = [];
+  for (let i = 0; i < 16; i++) held.push(hold(accept, "10.0.0." + i));
+  const newcomer = hold(accept, "198.51.100.7");
+  assert(newcomer !== null, "admitted");
+  assertEqual(held.map((h) => h.evicted).join(""), "1" + "0".repeat(15), "one");
+  assertEqual(accept.stats().handshaking, 16, "handshaking");
+  assertEqual(accept.stats().sessionsByIp, 16, "sessions");
+  // What closing the evicted connection does afterwards frees nothing twice
+  held[0].slot.endHandshake();
+  held[0].slot.release();
+  assertEqual(accept.stats().handshaking, 16, "handshaking, released again");
+  assertEqual(accept.stats().sessionsByIp, 16, "sessions, released again");
+});
+
+Deno.test("one address evicts its own oldest handshake past half its cap", () => {
+  const accept = new ServerAccept(quiet);
+  const other = hold(accept, "10.0.0.1");
+  const held = [];
+  for (let i = 0; i < 40; i++) held.push(hold(accept, "203.0.113.5"));
+  assert(held.every((h) => h !== null), "the newest is always admitted");
+  assertEqual(held.filter((h) => h.evicted === 0).length, 4, "4 unfinished");
+  assertEqual(other.evicted, 0, "another address is left alone");
+  assertEqual(accept.stats().handshaking, 5, "handshaking");
+});
+
+Deno.test("players behind one address can join up to -maxperip", () => {
+  const accept = new ServerAccept(quiet);
+  const held = [];
+  for (let i = 0; i < 8; i++) {
+    held.push(hold(accept, "203.0.113.5"));
+    held[i].slot.endHandshake();
+  }
+  assertEqual(hold(accept, "203.0.113.5"), null, "a ninth session is refused");
+  assert(held.every((h) => h.evicted === 0), "none evicted");
+
+  accept.maxPerIp = 20;
+  const venue = [];
+  for (let i = 0; i < 8; i++) venue.push(hold(accept, "203.0.113.6"));
+  assert(venue.every((h) => h.evicted === 0), "a higher -maxperip, 8 at once");
+});
+
+Deno.test("an IPv6 client is counted by its /64", () => {
+  const accept = new ServerAccept(quiet);
+  const held = [];
+  for (let i = 0; i < 8; i++) held.push(hold(accept, "2001:db8::1"));
+  for (let i = 0; i < 8; i++) held.push(hold(accept, "2001:db8::2"));
+  assertEqual(accept.stats().handshaking, 4, "one /64, one cap");
+  assert(hold(accept, "198.51.100.7") !== null, "another address gets in");
+  hold(accept, "2001:db8:0:1::1");
+  assertEqual(accept.stats().handshaking, 6, "the next /64 has its own");
+});
+
+Deno.test("a finished handshake is never evicted", () => {
+  const accept = new ServerAccept(quiet);
+  const player = hold(accept, "10.0.0.1");
+  player.slot.endHandshake();
+  const sameAddress = hold(accept, "10.0.0.1");
+  sameAddress.slot.endHandshake();
+  for (let i = 0; i < 100; i++) {
+    hold(accept, "10.0.1." + (i % 30));
+    hold(accept, "10.0.0.1");
+  }
+  assertEqual(player.evicted + sameAddress.evicted, 0, "evictions");
+});
