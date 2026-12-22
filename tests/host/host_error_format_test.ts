@@ -30,6 +30,7 @@ const msgIo = await import("../../src/net/msg_write.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../src/games/shared/protocol.ts"
 );
+const { comFetchThen } = await import("../../src/fs/late_files.ts");
 await import("../support/client_calls.ts");
 
 /** Runs fn, which must throw: what it threw and what it logged */
@@ -142,6 +143,28 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
     );
   } finally {
     cls.demonum = savedDemonum;
+  }
+});
+
+Deno.test("Host_Frame runs what a fetched file was for, and catches its Host_Error", async () => {
+  cbufInit();
+  const savedMaxfps = host_maxfps.value;
+  host_maxfps.value = 72;
+  const ran = [];
+  try {
+    comFetchThen("no/such.file", (found) => {
+      ran.push(found);
+      throw new HostError("Host_Error: caught");
+    });
+    comFetchThen("no/such.file", (found) => ran.push(found));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assertEqual(ran.length, 0, "before the frame");
+    hostFrame(1);
+    assertEqual(ran.join(), "false", "the frame that caught it");
+    hostFrame(1);
+    assertEqual(ran.join(), "false,false", "the rest in the next frame");
+  } finally {
+    host_maxfps.value = savedMaxfps;
   }
 });
 

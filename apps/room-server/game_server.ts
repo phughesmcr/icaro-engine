@@ -585,10 +585,9 @@ function roomFrame(step: number) {
     lastHeartbeat = realtime;
   }
 
-  comRunFetched();
-
   // host.c _Host_Frame: the command buffer and the net, then the server
   cbufExecute();
+  comRunFetched();
   netPoll();
   if (!sv.active) return;
   serverFrame();

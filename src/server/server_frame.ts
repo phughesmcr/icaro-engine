@@ -64,8 +64,8 @@ export function hostWorkerFrame(frametime: number): boolean {
     hostTiming.realtime += frametime;
     hostTiming.hostFrametime = frametime;
     hostTiming.hostNetframetime = frametime;
-    comRunFetched();
     cbufExecute();
+    comRunFetched(); // after the commands: an error here mustn't delay a map
     netPoll();
     if (sv.active) hostServerFrame();
     hostTiming.hostTime += frametime;

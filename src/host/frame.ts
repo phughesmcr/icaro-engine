@@ -180,11 +180,11 @@ function _hostFrameBeforeServer(time: number): boolean {
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.beforeFrame();
 
-  // Web-only: the files fetched during play that have arrived
-  comRunFetched();
-
   // process console commands
   cbufExecute();
+
+  // Web-only: the files fetched during play that have arrived
+  comRunFetched();
 
   // Web-only: once quake.rc and the saved config have run (apps/web/src/main.ts: a URL's
   // ?cfg. settings go on top of them)

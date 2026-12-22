@@ -236,8 +236,9 @@ function clExplosionLight(a: TempEntityArgs) {
 function clBeamModel(name: string): Model | null {
   const model = modForName(name, false);
   if (model !== null || !comFileUnfetched(name)) return model;
+  const world = cl.worldmodel;
   comFetchThen(name, (found) => {
-    if (!found) return;
+    if (!found || cl.worldmodel !== world) return;
     try {
       modForName(name, false);
     } finally {

@@ -15,7 +15,7 @@ import {
   msgWriteString,
 } from "../net/msg_write.ts";
 import { svcdp_precache } from "../net/protocol/protocol_defs.ts";
-import { sv, svs, svServer } from "./state.ts";
+import { sv, svServer } from "./state.ts";
 import type { Client } from "./state.ts";
 import { comFileUnfetched } from "../fs/game_files.ts";
 import { comFetchThen } from "../fs/late_files.ts";
@@ -178,8 +178,18 @@ export function svMarkBoundsPending(e: Edict, index: number): void {
   else boundsPending.delete(e);
 }
 
-/** Drops every mark: a new level's entities are not the last one's. */
+/**
+ * Which level's models are being loaded. Not svs.spawncount, which a level
+ * raises only once its entities, and what they precache, have loaded.
+ */
+let loadingLevel = 0;
+
+/**
+ * Drops every mark, and every fetch still going: a new level's entities and
+ * models are not the last one's.
+ */
 export function svClearBoundsPending(): void {
+  loadingLevel++;
   boundsPending.clear();
 }
 
@@ -195,9 +205,9 @@ export function svLoadModel(index: number, name: string, required: boolean) {
   const sv = svServer();
   sv.models[index] = null;
   if (required === false && comFileUnfetched(name)) {
-    const level = svs.spawncount;
+    const level = loadingLevel;
     comFetchThen(name, (found) => {
-      if (svs.spawncount !== level) return; // the new level cleared its marks
+      if (loadingLevel !== level) return; // the new level cleared its marks
       // every mark for this index ends here, fetched or not; one whose
       // edict was freed (or reused) since is dropped unused
       const mod = found === true && sv.modelPrecache[index] === name ?
