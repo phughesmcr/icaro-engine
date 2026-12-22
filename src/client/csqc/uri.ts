@@ -15,9 +15,9 @@
  * - only http and https, and no credentials in the URL;
  * - a reply over 1 MB is cut off;
  * - the status is -1 for a network error, as DarkPlaces' negative codes;
- * - FTE's string buffer form of `uri_post` (a buffer argument) is not
- *   supported: Icaro has no string buffers on the client (PR 28 adds
- *   DarkPlaces' arguments).
+ * - the string buffer form of `uri_post` (a buffer as the fifth argument)
+ *   sends the buffer's strings joined with the fourth argument, null entries
+ *   skipped.
  * @module
  */
 
@@ -25,6 +25,7 @@ import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { uriPort } from "../../platform/ports/uri_port.ts";
+import { prStrbufOf } from "../../vm/string_buffer.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
 import {
   type Builtin,
@@ -172,9 +173,15 @@ function pfUriGet(): void {
     conPrintf('uri_get("%s",%g): too many pending requests\n', url, id);
     return;
   }
+  let body = data;
   if (strbuf !== 0) {
-    conPrintf('uri_get("%s",%g): string buffers are not supported\n', url, id);
-    return;
+    const buf = prStrbufOf(strbuf);
+    if (buf === null) {
+      conPrintf('uri_get("%s",%g): no string buffer %d\n', url, id, strbuf);
+      return;
+    }
+    // data is the separator of the buffer form
+    body = buf.filter((s) => s !== null).join(data);
   }
 
   let parsed: URL;
@@ -212,7 +219,7 @@ function pfUriGet(): void {
     post ? "POST" : "GET",
     url,
     mimetype,
-    post ? bytesOf(data) : null,
+    post ? bytesOf(body) : null,
     URI_MAX_BODY,
   ).then(
     (r) => reply(id, r.status, r.body, generation),

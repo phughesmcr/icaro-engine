@@ -88,6 +88,7 @@ import {
   PROTOCOL_VERSION,
   svc_icaro_teleport,
   svc_setangle,
+  svc_stufftext,
   svc_temp_entity,
   svc_updatecolors,
   svc_updatename,
@@ -167,6 +168,7 @@ import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import {
   clQcvm,
+  prGlobalStruct,
   prProfile,
   prSwitchQCVM,
   qcvm,
@@ -186,7 +188,9 @@ import {
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
-import { edFree } from "../../../src/vm/edict.ts";
+import { edAlloc, edFindFunctionIndex, edFree } from "../../../src/vm/edict.ts";
+import { prExecuteProgram } from "../../../src/vm/exec.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
   K_ALT,
   K_ESCAPE,
@@ -1759,6 +1763,46 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });
 
+Deno.test("csqc builtins: objerror and error print self, objerror frees it and keeps the world", () => {
+  load({ CSQC_DrawHud: [["objerror", "csqctest oops"]], CSQC_Init: [] });
+  try {
+    const run = (ed) => {
+      prSwitchQCVM(clQcvm);
+      try {
+        prGlobalStruct().self = prEdictToProg(ed);
+        prExecuteProgram(edFindFunctionIndex("CSQC_DrawHud"));
+      } finally {
+        prSwitchQCVM(null);
+      }
+    };
+    prSwitchQCVM(clQcvm);
+    const ent = edAlloc();
+    const world = clQcvm.edictTable.edicts[0];
+    prSwitchQCVM(null);
+    const out = captured(() => run(ent));
+    assert(out.includes("OBJECT ERROR") && out.includes("csqctest oops"), out);
+    assert(out.includes("EDICT 1"), "self: " + out);
+    assertEqual(ent.free, true, "self was freed");
+    captured(() => run(world));
+    assertEqual(world.free, false, "the world stays");
+    assert(clHasCSQCHud(), "objerror unloaded the program");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  let thrown = null;
+  const out = captured(() => {
+    try {
+      load({ CSQC_DrawHud: [], CSQC_Init: [["error", "csqctest boom"]] });
+    } catch (e) {
+      thrown = e;
+    }
+  });
+  assert(/Program error/.test(String(thrown)), "not a program error");
+  assert(out.includes("csqctest boom"), out);
+  assert(out.includes("EDICT 0"), "self dumped: " + out);
+});
+
 // audio: queueaudio, getqueuedaudiotime and setup_reverb (audio.ts)
 
 /** A string whose bytes are those of a typed array, as a program holds them */
@@ -2959,6 +3003,19 @@ Deno.test("csqc info: a program learns of the renderer and the world after CSQC_
 
     clCSQCSignonBegun();
     assertEqual(g.g("n_sinfo"), 1, "server info");
+
+    // a later rule change is told once the client has joined, not before
+    const signon = cls.signon;
+    try {
+      cls.signon = SIGNONS - 1;
+      parseMessage([svc_stufftext, ...text("//svi rule 1\n")], PROTOCOL_ICARO);
+      assertEqual(g.g("n_sinfo"), 1, "not before joining");
+      cls.signon = SIGNONS;
+      parseMessage([svc_stufftext, ...text("//svi rule 2\n")], PROTOCOL_ICARO);
+      assertEqual(g.g("n_sinfo"), 2, "a rule changed");
+    } finally {
+      cls.signon = signon;
+    }
   } finally {
     clShutdownCSProgs();
   }
