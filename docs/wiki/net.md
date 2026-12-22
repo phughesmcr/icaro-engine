@@ -269,7 +269,9 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
   player, prediction, so it can't lag or smear at a teleport. Players are not
   sent attached to anything (no `PF_*` bit). The server tests the PVS of the
   top of the chain, which it climbs ten steps at most, where Quakespasm-Spiked's
-  climb has no limit and hangs on a loop.
+  climb has no limit and hangs on a loop. The client takes the tag from the
+  snapshot the drawn origin comes from, and doesn't lerp across a change of it.
+  Protocol 999 recordings leave attached entities out.
 
 - Revision 23 sends an entity's `.colormod` (Quakespasm-Spiked's tint) as `PE_COLORMOD`
   (bit 21) and `PF_COLORMOD` (bit 26): three bytes, value * 32, red first. The

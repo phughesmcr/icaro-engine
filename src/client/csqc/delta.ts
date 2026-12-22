@@ -30,8 +30,11 @@
  *   (`clPlayerEffects`), which a taken packet entity does not.
  * - A mirror holds the entity's number, model, origin, angles, frame, skin,
  *   effects, colormap, alpha, scale and colormod. The solid, movetype,
- *   velocity, glowmod, fatness and tag fields are left as the program set
- *   them: Icaro's entity state does not carry them.
+ *   velocity, glowmod and fatness fields are left as the program set them:
+ *   Icaro's entity state does not carry them. The tag fields are not
+ *   mirrored either, though the state has them (PE_TAGINFO): an attached
+ *   entity's mirror holds its offset from the parent as its origin, which a
+ *   program that draws it must not take for a place in the world.
  * - A listener is looked up by the model's name when the entity is offered, so
  *   a model the server precaches after the call is found too (FTEQW binds the
  *   names the server has precached at the call; `"*"` is every model).

@@ -1290,9 +1290,14 @@ function clLinkPacketEntities(frac: number): boolean {
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = clEntityScale(s1.number); // PE_SCALE (entity_ext.ts)
     ent.colormod = s1.colormod; // PE_COLORMOD
-    ent.tagEntity = s1.tagEntity; // PE_TAGINFO
-    ent.tagIndex = s1.tagIndex;
-    if (s1.tagEntity === 0) ent.eflags = 0; // clAttachEntities sets it
+    // PE_TAGINFO, from the snapshot the origin below comes from: a world
+    // position and an offset are not to be mixed up
+    const tagSrc: EntityState = lerpTo !== null ? lerpTo : s1;
+    const tagChanged = ent.tagEntity !== tagSrc.tagEntity ||
+      ent.tagIndex !== tagSrc.tagIndex;
+    ent.tagEntity = tagSrc.tagEntity;
+    ent.tagIndex = tagSrc.tagIndex;
+    if (tagSrc.tagEntity === 0) ent.eflags = 0; // clAttachEntities sets it
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
@@ -1344,6 +1349,11 @@ function clLinkPacketEntities(frac: number): boolean {
       vectorCopy(s1.origin, ent.msgOrigins[0]);
       vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
       vectorCopy(s1.angles, ent.msgAngles[0]);
+      if (tagChanged) {
+        // attached or detached: nothing to lerp between an offset and a place
+        vectorCopy(s1.origin, ent.msgOrigins[1]);
+        vectorCopy(s1.angles, ent.msgAngles[1]);
+      }
       ent._lastPESeq = seq;
     }
 
@@ -1367,7 +1377,10 @@ function clLinkPacketEntities(frac: number): boolean {
     if (lerpTo !== null) {
       toOrigin = lerpTo.origin;
       toAngles = lerpTo.angles;
-      if (lerpFrom === null) {
+      if (
+        lerpFrom === null || lerpFrom.tagEntity !== lerpTo.tagEntity ||
+        lerpFrom.tagIndex !== lerpTo.tagIndex
+      ) {
         fromOrigin = toOrigin;
         fromAngles = toAngles;
       } else {
@@ -1423,7 +1436,7 @@ function clLinkPacketEntities(frac: number): boolean {
 
     // spawn light flashes at the origin the model is drawn at (lerped to the
     // render time, not the newest snapshot's), whether or not it has a model
-    if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
+    if ((s1.effects & 0x0001) !== 0 && tagSrc.tagEntity === 0) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
 
@@ -1435,14 +1448,15 @@ function clLinkPacketEntities(frac: number): boolean {
     const taken = (delta & DELTA_TAKEN) !== 0;
     // an attached entity's light and trail are at the place clAttachEntities
     // gives it, not at its offset
-    if (!taken && s1.tagEntity === 0) {
+    if (!taken && tagSrc.tagEntity === 0) {
       clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
     }
 
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
-      model != null && s1.tagEntity === 0 && (delta & DELTA_NOTRAILS) === 0 &&
+      model != null && tagSrc.tagEntity === 0 &&
+      (delta & DELTA_NOTRAILS) === 0 &&
       (mflags !== 0 || trailEffect !== 0 ||
         clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
@@ -1595,8 +1609,9 @@ function clLinkPlayers(frac: number): void {
 
     const pplayer = clGetPredictedPlayer(j);
     if (pplayer == null) {
+      // nothing for rMirror to draw, nor for an attached entity to follow
+      ent.model = null;
       if (isView) {
-        ent.model = null; // nothing for rMirror to draw
         // a player QuakeC has given no model (an observer) still leans
         clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
@@ -1639,8 +1654,8 @@ function clLinkPlayers(frac: number): void {
     // the program's deltalisten listener has been offered it, below.
     if (pplayer.modelindex <= 0) {
       clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
+      ent.model = null;
       if (isView) {
-        ent.model = null;
         clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz

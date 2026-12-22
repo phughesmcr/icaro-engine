@@ -3,7 +3,11 @@
 import { assertEquals } from "@std/assert";
 import { Entity } from "../../src/sim/entity_types.ts";
 import { mod_alias, mod_brush } from "../../src/sim/model/types.ts";
-import { EFLAGS_EXTERIORMODEL } from "../../src/sim/limits.ts";
+import {
+  EFLAGS_EXTERIORMODEL,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+} from "../../src/sim/limits.ts";
 import {
   cl,
   clEnsureEntities,
@@ -172,4 +176,36 @@ Deno.test("with nothing attached the pass changes nothing", () => {
   assertEquals(visible(), [2, 3]);
   assertEquals([...e[2].origin], [1, 2, 3]);
   assertEquals(lights, []);
+});
+
+Deno.test("a parent above cl.numEntities, spawned at run time, still carries its child", () => {
+  const e = setup();
+  cl.numEntities = 4; // packet entities don't raise it
+  e[10].model = BRUSH;
+  e[10].origin.set([100, 0, 0]);
+  e[3].origin.set([0, 0, 40]);
+  e[3].tagEntity = 10;
+  show(10, 3);
+  clAttachEntities(false, placed);
+  assertEquals(visible(), [10, 3]);
+  near(e[3].origin[0], 100, "x");
+  near(e[3].origin[2], 40, "z");
+});
+
+Deno.test("a child slides with a stepping parent (r_lerpmove)", () => {
+  const e = setup();
+  e[2].lerpflags = LERP_MOVESTEP | LERP_FINISH;
+  e[2].lerpfinish = 7.5;
+  e[3].tagEntity = 2;
+  e[4].tagEntity = 3; // a chain: the top parent's slide
+  e[5].tagEntity = 6; // a parent that doesn't step
+  e[4].lerpflags = LERP_MOVESTEP;
+  e[5].lerpflags = LERP_MOVESTEP;
+  show(2, 3, 4, 5, 6);
+  clAttachEntities(false, placed);
+  assertEquals(e[3].lerpflags & LERP_MOVESTEP, LERP_MOVESTEP);
+  assertEquals(e[3].lerpflags & LERP_FINISH, LERP_FINISH);
+  assertEquals(e[3].lerpfinish, 7.5);
+  assertEquals(e[4].lerpflags & LERP_MOVESTEP, LERP_MOVESTEP, "the chain");
+  assertEquals(e[5].lerpflags & LERP_MOVESTEP, 0, "a parent that doesn't step");
 });

@@ -9,7 +9,12 @@
  */
 
 import { attachStep, MAX_ATTACH_DEPTH } from "../sim/attach.ts";
-import { EFLAGS_EXTERIORMODEL, MAX_VISEDICTS } from "../sim/limits.ts";
+import {
+  EFLAGS_EXTERIORMODEL,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  MAX_VISEDICTS,
+} from "../sim/limits.ts";
 import { mod_alias } from "../sim/model/types.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
@@ -22,6 +27,10 @@ import { clState } from "./client_state.ts";
 const _placedOrigin = new Float32Array(3 * MAX_VISEDICTS);
 const _placedAngles = new Float32Array(3 * MAX_VISEDICTS);
 const _placedHidden = new Uint8Array(MAX_VISEDICTS);
+// the entity at the top of each placed chain, whose slide (r_lerpmove) the
+// child shares
+const _placedRoot: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
+let _root: Entity | null = null;
 const _origin = new Float32Array(3);
 const _angles = new Float32Array(3);
 
@@ -36,9 +45,10 @@ function place(ent: Entity): boolean {
   vectorCopy(ent.angles, _angles);
   const childAlias = ent.model != null && ent.model.type === mod_alias;
   let tagent = ent.tagEntity;
+  _root = null;
   for (let depth = 0;; depth++) {
     if (tagent === 0) return true;
-    if (depth === MAX_ATTACH_DEPTH || tagent >= cl.numEntities) return false;
+    if (depth === MAX_ATTACH_DEPTH || tagent >= clEntities.length) return false;
     const parent = clEntities[tagent];
     if (parent === undefined || parent.model == null) return false;
     attachStep(
@@ -50,6 +60,7 @@ function place(ent: Entity): boolean {
       childAlias,
     );
     tagent = parent.tagEntity;
+    _root = parent;
   }
 }
 
@@ -72,6 +83,10 @@ function underViewEntity(ent: Entity): boolean {
  * by a chain, is hidden with it in the first person
  * (`EFLAGS_EXTERIORMODEL`). `placed` is called for each one that stays, so
  * that its effects' lights go where it ended up.
+ *
+ * An entity under a MOVETYPE_STEP parent slides with it under r_lerpmove
+ * (LERP_MOVESTEP and its finish time), where Quakespasm-Spiked leaves the mod
+ * to make the child a step entity too.
  *
  * Deviation: Quakespasm-Spiked takes the tag index to name no bone, and so
  * does this: a tag follows its parent's origin, not a bone of an IQM or MD5.
@@ -103,6 +118,7 @@ export function clAttachEntities(
         _placedOrigin[at + k] = _origin[k];
         _placedAngles[at + k] = _angles[k];
       }
+      _placedRoot[i] = _root;
     } else {
       _placedHidden[i] = 1;
     }
@@ -118,6 +134,14 @@ export function clAttachEntities(
       for (let k = 0; k < 3; k++) {
         ent.origin[k] = _placedOrigin[at + k];
         ent.angles[k] = _placedAngles[at + k];
+      }
+      // slide with the top parent, as the renderer draws it (r_lerpmove)
+      const root = _placedRoot[i];
+      if (root !== null && (root.lerpflags & LERP_MOVESTEP) !== 0) {
+        ent.lerpflags |= LERP_MOVESTEP | (root.lerpflags & LERP_FINISH);
+        ent.lerpfinish = root.lerpfinish;
+      } else {
+        ent.lerpflags &= ~LERP_MOVESTEP;
       }
       ent.eflags = !chase && underViewEntity(ent) ? EFLAGS_EXTERIORMODEL : 0;
       const num = ent._entityIndex;
