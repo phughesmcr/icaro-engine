@@ -69,8 +69,3 @@ export function keyWriteBindings(): string {
 export function keyDestMenu(): void {
   keyState.keyDest = key_menu;
 }
-
-/** storagePort.getKeyDest: where key events go now. */
-export function keyGetDest(): number {
-  return keyState.keyDest;
-}

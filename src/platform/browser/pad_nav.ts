@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // A gamepad on the page's own controls (web-only, no C source): the launcher
-// (apps/web/src/intro.ts) and the Game data panel (userdata.ts). The D-pad and
+// (apps/web/src/intro.ts) and the Game data panel (game_data_panel.ts). The D-pad and
 // the left stick move the focus, A or Start presses, B goes back. The launcher
 // polls the pad itself, before the engine loads, so this imports nothing. Over
 // the game, web_input.ts polls it and gives it to padNav.take.
