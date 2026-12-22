@@ -910,7 +910,7 @@ Deno.test("the view before is presented with its own blend, and the later view k
     TR_BindClient();
     view.gamma = view.contrast = 1;
     view.inLiquid = false;
-    gl_polyblend.value = 0;
+    gl_polyblend.value = 1;
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};

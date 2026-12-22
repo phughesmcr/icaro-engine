@@ -1027,16 +1027,12 @@ function rDrawPortalBox(
 /**
  * @see WinQuake/gl_rmain.c R_PolyBlend
  *
- * Only WebXR's: the screen's blend is gamma.ts's. Deviations from GLQuake
- * there: the blend is made in linear light, as this quad's was before it moved
- * into the gamma pass, where GLQuake and QuakeSpasm blend display values; and
- * (Quake Info Pool bug list #150) in GLQuake, QuakeSpasm and Ironwail
- * gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups, liquids),
- * where WinQuake's software renderer shifted the palette. Here gl_polyblend 0
- * applies the blend as the palette shift did, to display values in the gamma
- * pass. Tints are turned off with gl_cshiftpercent and its per-kind cvars, as
- * in QuakeSpasm. WebXR has no such pass, so there gl_polyblend 0 still drops
- * the tint.
+ * Only WebXR's: the screen's blend is gamma.ts's, which blends display values
+ * as GLQuake does.
+ * Deviation: the quad blends in linear light. In a session three.js draws the
+ * scene into a linear target and encodes it to sRGB afterwards, whatever
+ * toneMapped says, so a tint shows stronger than on the screen (white at
+ * alpha 0.5 over black is about 0.735 shown, not 0.5).
  */
 export function rPolyBlend(): void {
   if (isXRActive() === false || gl_polyblend.value === 0) {
