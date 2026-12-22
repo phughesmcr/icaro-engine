@@ -82,7 +82,8 @@ function md5mesh(shader, opts = {}) {
   const counts = opts.counts !== undefined ?
     opts.counts :
     [[0, 1], [1, 1], [2, 1]];
-  const meshOf = (shader) => `mesh {
+  const meshOf = (shader) =>
+    `mesh {
 	shader "${shader}"
 	numverts 3
 	vert 0 ( 0 0 ) ${counts[0][0]} ${counts[0][1]}
@@ -333,7 +334,9 @@ Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", 
   withEnhanced(1, () => {
     const name = addModel({
       skins: [],
-      files: (shader) => [["progs/" + shader + "_00_00.tga", new Uint8Array(8)]],
+      files: (
+        shader,
+      ) => [["progs/" + shader + "_00_00.tga", new Uint8Array(8)]],
     });
     const mod = model_mod.modForName(name + ".mdl", true);
     const hdr = alias_mod.modEnhancedAliasHeader(mod);
