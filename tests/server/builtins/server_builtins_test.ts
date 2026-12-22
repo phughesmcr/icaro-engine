@@ -69,7 +69,7 @@ import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
-import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
+import { MAX_SV_LIGHTSTYLES } from "../../../src/sim/limits.ts";
 import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
@@ -793,7 +793,7 @@ function setupGlobals(qcGlobals) {
   };
 }
 
-Deno.test("PF_lightstyle ignores out-of-range styles", () => {
+Deno.test("PF_lightstyle takes styles up to 255 and ignores the rest", () => {
   const restore = setupGlobals({});
   const oldState = sv.state;
   const oldLightstyles = sv.lightstyles;
@@ -805,12 +805,12 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
     szAlloc(message, 64);
     serverState.sv = sv;
     sv.state = ss_active;
-    sv.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
+    sv.lightstyles = new Array(MAX_SV_LIGHTSTYLES).fill(null);
     svs.clients = [{ active: true, spawned: true, message }];
     svs.maxclients = 1;
     prSetStringsData(new TextEncoder().encode("\0mmnmmommommnonmmonqnmmo\0"));
 
-    for (const style of [-1, MAX_LIGHTSTYLES, 1000]) {
+    for (const style of [-1, MAX_SV_LIGHTSTYLES, 1000]) {
       qcvm.prGlobalsFloat[OFS_PARM0] = style;
       qcvm.prGlobalsInt[OFS_PARM1] = 1;
       qcvm.prBuiltins[PF_LIGHTSTYLE]();
@@ -819,7 +819,7 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
 
     assertEqual(
       sv.lightstyles.length,
-      MAX_LIGHTSTYLES,
+      MAX_SV_LIGHTSTYLES,
       "sv.lightstyles not grown",
     );
     assertEqual(
@@ -828,14 +828,15 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
       "sv.lightstyles untouched",
     );
 
-    qcvm.prGlobalsFloat[OFS_PARM0] = MAX_LIGHTSTYLES - 1;
+    qcvm.prGlobalsFloat[OFS_PARM0] = MAX_SV_LIGHTSTYLES - 1;
     qcvm.prBuiltins[PF_LIGHTSTYLE]();
     assertEqual(
-      sv.lightstyles[MAX_LIGHTSTYLES - 1],
+      sv.lightstyles[MAX_SV_LIGHTSTYLES - 1],
       "mmnmmommommnonmmonqnmmo",
       "last style set",
     );
     assertEqual(message.cursize > 0, true, "last style sent");
+    assertEqual(MAX_SV_LIGHTSTYLES, 256, "svc_lightstyle's whole byte");
   } finally {
     sv.state = oldState;
     sv.lightstyles = oldLightstyles;
