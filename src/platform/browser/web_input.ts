@@ -7,6 +7,7 @@ import { URL_SAFE } from "../trust.ts";
 import { type InputDriver } from "../ports/input_port.ts";
 import { inWebPort } from "../ports/in_web_port.ts";
 import { touchArea } from "../ports/touch_port.ts";
+import { padNav } from "./pad_nav.ts";
 import {
   ca_connected,
   CSIE_MOUSEABS,
@@ -362,7 +363,7 @@ let _xrSnapArmed = true;
 
 /**
  * Gamepad button edge state: the pad's index and, per GP_BUTTONS name, the
- * Quake key sent down (0 while up)
+ * Quake key sent down (0 while up), or GP_HELD_OFF
  */
 interface GamepadEdgeState {
   index: number;
@@ -411,6 +412,15 @@ interface DocumentWebkit extends Document {
 // Gamepad button edge detection (standard mapping)
 let _gpPrev: GamepadEdgeState | null = null;
 
+// A button held while the page had the pad (padNav.take): the game never saw it
+// go down, and it sends nothing until it is let go
+const GP_HELD_OFF = -1;
+// The page had the pad at the last poll
+let gpTaken = false;
+// This poll sends the game no presses: the page has the pad, or had it at the
+// last poll, since when a button may have gone down for it
+let gpHoldOff = false;
+
 // Sony's USB vendor id (Chrome, Firefox) or the product name (Safari)
 const SONY_PAD = /054c|dualsense|dualshock/i;
 
@@ -441,10 +451,8 @@ function gpReleaseAll(): void {
   // If a controller disconnects mid-press, make sure nothing gets "stuck" down.
   for (const name of GP_BUTTONS) {
     const sent = _gpPrev![name];
-    if (sent !== 0) {
-      _gpPrev![name] = 0;
-      keyEvent(sent, false);
-    }
+    _gpPrev![name] = 0;
+    if (sent > 0) keyEvent(sent, false);
   }
 }
 
@@ -726,6 +734,13 @@ function gpKeyEdge(
   storeKey: string,
 ): void {
   const sent = prev[storeKey];
+  if (gpHoldOff) {
+    // a browser Back from the same press is not another one
+    if (isDown && quakeKey === K_ESCAPE) lastEscapeTime = inNow();
+    prev[storeKey] = isDown ? GP_HELD_OFF : 0;
+    if (sent > 0) keyEvent(sent, false);
+    return;
+  }
   if (isDown) {
     if (sent !== 0 || quakeKey === 0) return;
     gamepadLastActive = true;
@@ -735,7 +750,7 @@ function gpKeyEdge(
   } else if (sent !== 0) {
     gamepadLastActive = true;
     prev[storeKey] = 0;
-    keyEvent(sent, false);
+    if (sent > 0) keyEvent(sent, false);
   }
 }
 
@@ -862,6 +877,10 @@ function gpGetEnabled(): Gamepad | null {
 function gpPollButtons(): void {
   const gp = gpGetEnabled();
   touchArea.gamepad = gp !== null;
+  const take = padNav.take;
+  gpHoldOff = take !== null || gpTaken;
+  gpTaken = take !== null;
+  if (take !== null) take(gp);
   if (gp === null) {
     // The pad went away: the touch overlay comes back
     gamepadHidTouch = false;
@@ -1033,12 +1052,13 @@ function inLookHeld(): boolean {
 
 /**
  * Ironwail in_sdl.c IN_JoyMove: the sticks, from IN_Move (signed on only).
- * Not in menus or demos, nor without a cmd.
+ * Not in menus or demos, nor without a cmd, nor while the page has the pad.
  */
 function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   const cls = inWebPort.cls;
   if (
-    cmd == null || inLookHeld() || (cls !== null && cls.demoplayback)
+    cmd == null || inLookHeld() || (cls !== null && cls.demoplayback) ||
+    padNav.take !== null
   ) {
     return;
   }

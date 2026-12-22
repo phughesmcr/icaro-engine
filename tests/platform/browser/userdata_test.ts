@@ -42,6 +42,7 @@ import {
   udSaveSlot,
   userdataDriver,
 } from "../../../src/platform/browser/userdata.ts";
+import { padNav } from "../../../src/platform/browser/pad_nav.ts";
 import * as zip from "@zip.js/zip.js";
 import {
   storageGetSetting,
@@ -626,10 +627,15 @@ async function withPanel(files, fn) {
         delete this.attributes[name];
       },
       querySelectorAll(name) {
-        return all(this).filter((e) => e.tagName === name.toUpperCase());
+        const tags = name.toUpperCase().split(", ");
+        return all(this).filter((e) => tags.includes(e.tagName));
       },
-      focus() {},
-      click() {},
+      focus() {
+        document.activeElement = this;
+      },
+      click() {
+        this.fire("click");
+      },
     });
   const all = (e) => e.children.flatMap((c) => [c, ...all(c)]);
   const document = element("document");
@@ -687,6 +693,8 @@ async function withPanel(files, fn) {
           await fn({
             broken,
             press,
+            find,
+            focused: () => document.activeElement,
             open: async () => {
               commands.get("menu_gamedata")();
               await settle();
@@ -695,7 +703,7 @@ async function withPanel(files, fn) {
             text: () => all(document.body).map((e) => e.textContent).join("|"),
           });
         } finally {
-          await press("Close");
+          if (padNav.take !== null) await press("Close");
         }
         assertEqual(leaked.join(), "", "every rejection was handled");
       },
@@ -739,6 +747,74 @@ Deno.test("the Game data panel says what storage refused, and lists what is left
     delete broken.remove;
     await press("Remove a.dem");
     assertEqual(status(), "Removed a.dem.", "no stale failure");
+  });
+});
+
+Deno.test("a gamepad moves through the Game data panel, presses and closes it", async () => {
+  const [A, B, UP, DOWN] = [0, 1, 12, 13];
+  const files = { "demos/a.dem": new Blob(["demo"]) };
+  await withPanel(files, async ({ find, focused, open, status, text }) => {
+    const poll = (...down) =>
+      padNav.take?.({
+        connected: true,
+        buttons: Array.from({ length: 17 }, (_, i) => ({
+          pressed: down.includes(i),
+        })),
+        axes: [0, 0],
+      });
+    const tap = async (button) => {
+      poll(button);
+      poll();
+      await new Promise((r) => setTimeout(r, 20));
+    };
+    const byLabel = (name) =>
+      find((e) => (e.attributes["aria-label"] ?? e.textContent) === name);
+    const picker = () => find((e) => e.type === "file");
+
+    await open();
+    const add = byLabel("Add files…");
+    let picked = 0;
+    picker().click = () => picked++;
+    assertEqual(focused() === add, true, "opens on Add files");
+
+    // the A that opened it, still held
+    poll(A);
+    poll();
+    assertEqual(status(), "", "not pressed by the press that opened it");
+
+    await tap(A);
+    assertEqual(picked, 0, "a pad can't open a file picker");
+    assertEqual(
+      status().includes("press Enter on a keyboard"),
+      true,
+      "says so",
+    );
+
+    await tap(DOWN);
+    assertEqual(focused().textContent, "Close", "past the hidden Cancel");
+    await tap(UP);
+    await tap(UP);
+    assertEqual(focused().type, "text", "the folder name");
+    await tap(A);
+    assertEqual(status().includes("with a keyboard"), true, "to be typed");
+
+    byLabel("Remove a.dem").focus();
+    await tap(A);
+    assertEqual(status(), "Removed a.dem.", "A presses");
+    assertEqual(text().includes("a.dem ("), false, "gone");
+    assertEqual(focused().textContent, "Demos", "on the heading");
+    await tap(UP);
+    assertEqual(
+      focused().textContent,
+      "Export config.cfg",
+      "on from the heading, not from the top",
+    );
+
+    poll(B);
+    assertEqual(padNav.take !== null, true, "not while B is held");
+    poll();
+    assertEqual(padNav.take, null, "B closes it, and the game has the pad");
+    assertEqual(text().includes("Game data"), false, "off the page");
   });
 });
 
