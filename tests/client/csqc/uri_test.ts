@@ -371,6 +371,28 @@ Deno.test("uri_post sends a string buffer's strings joined, and refuses a buffer
       assertEqual(call(ORIGIN + "/", 2, "text/plain", "&", 99), 0);
     });
     assertEqual(requests.length, 1);
+
+    // a buffer that joins to more than the cap is refused before it is built,
+    // for an origin that isn't approved too
+    const big = inVM(() => {
+      clQcvm.prArgc = 0;
+      pfBufCreate();
+      const h = prGlobalFloat(OFS_RETURN);
+      const buf = prStrbufOf(h);
+      for (let i = 0; i < 65536; i++) prStrbufPush(buf, "ab");
+      return h;
+    });
+    const sep = "x".repeat(16000);
+    captured(() =>
+      assertEqual(call(ORIGIN + "/", 3, "text/plain", sep, big), 0)
+    );
+    captured(() =>
+      assertEqual(call("https://api.test/", 4, "text/plain", sep, big), 0)
+    );
+    assertEqual(requests.length, 1);
+    // a GET sends no body, so the buffer isn't joined
+    assertEqual(call(ORIGIN + "/", 5, "", sep, big), 1);
+    assertEqual(requests[1].body, null);
   });
 });
 
