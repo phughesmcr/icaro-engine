@@ -50,14 +50,12 @@ Deno.test("a model precached while its map loads is there once the map has start
 
 Deno.test("a loaded game's boxes stay as saved when a model of its map arrives", async () => {
   // an entity the map spawns, and gives a model from a file
-  const find = () =>
-    sv.edicts.findIndex((e, i) =>
-      i > svs.maxclients && i < sv.numEdicts && e.free === false &&
-      sv.modelPrecache[e.v.modelindex]?.endsWith(".mdl")
-    );
-  const num = find();
-  const name = sv.modelPrecache[sv.edicts[num].v.modelindex];
-  sv.edicts[num].v.mins.fill(-3); // a setsize in play
+  const num = sv.edicts!.findIndex((e, i) =>
+    i > svs.maxclients && i < sv.numEdicts && e.free === false &&
+    sv.modelPrecache[e.v.modelindex]?.endsWith(".mdl") === true
+  );
+  const name = sv.modelPrecache[sv.edicts![num].v.modelindex]!;
+  sv.edicts![num].v.mins.fill(-3); // a setsize in play
   cbufAddText("save late\n");
   assertEquals(frame(), true);
   const bytes = new Uint8Array(40000);
@@ -80,7 +78,7 @@ Deno.test("a loaded game's boxes stay as saved when a model of its map arrives",
   assertEquals(sv.loadgame, true, "loaded");
   await arrive();
   frame();
-  const v = sv.edicts[num].v;
+  const v = sv.edicts![num].v;
   assertEquals(sv.models[v.modelindex]?.name, name, "arrived");
   assertEquals(Array.from(v.mins), [-3, -3, -3]);
 });
