@@ -43,6 +43,9 @@ export function isDiskNotFound(e: unknown): boolean {
   return typeof Deno !== "undefined" && e instanceof Deno.errors.NotFound;
 }
 
+/** How many folders deep `ByteSource.walk` goes */
+const MAX_WALK_DEPTH = 8;
+
 /** Reads bytes from the player's storage, the disk or a web server. */
 export class ByteSource {
   readonly #fetch: (url: string, init?: RequestInit) => Promise<Response>;
@@ -104,6 +107,54 @@ export class ByteSource {
       // no such directory
     }
     return names;
+  }
+
+  /**
+   * The regular files under the disk folder `root` whose path from it (with
+   * `/`) `accept` takes, with their sizes, in name order within a folder.
+   * Symbolic links are not followed or listed. It looks at no more than
+   * `budget.left` folder entries, which it spends, and goes no deeper than
+   * `MAX_WALK_DEPTH` folders; `deep` false stays in `root`. None when it
+   * isn't there, or isn't a disk path.
+   */
+  walk(
+    root: string,
+    accept: (relative: string) => boolean,
+    budget: { left: number },
+    deep: boolean,
+  ): [string, number][] {
+    const found: [string, number][] = [];
+    if (!this.isDisk(root)) return found;
+    const visit = (folder: string, prefix: string, depth: number): void => {
+      const subs: string[] = [];
+      try {
+        for (const entry of Deno.readDirSync(folder)) {
+          if (budget.left <= 0) return;
+          budget.left--;
+          if (entry.isDirectory) {
+            subs.push(entry.name);
+          } else if (entry.isFile && accept(prefix + entry.name)) {
+            try {
+              found.push([
+                prefix + entry.name,
+                Deno.statSync(folder + "/" + entry.name).size,
+              ]);
+            } catch {
+              // gone since it was listed
+            }
+          }
+        }
+      } catch {
+        return; // no such directory, or not readable
+      }
+      if (deep === false || depth >= MAX_WALK_DEPTH) return;
+      subs.sort();
+      for (const name of subs) {
+        visit(folder + "/" + name, prefix + name + "/", depth + 1);
+      }
+    };
+    visit(root.replace(/\/+$/, ""), "", 0);
+    return found;
   }
 
   /** The bytes of the disk file `path` now, or `null`; as C opens it. */
