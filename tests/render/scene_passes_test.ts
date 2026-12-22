@@ -1018,3 +1018,60 @@ Deno.test("the world scene's static objects follow XR's scale, and back", async 
     t.count = oldCount;
   }
 });
+
+Deno.test("R_SortEntities draws see-through entities back to front, and leaves the rest", async () => {
+  const port = await import("../../src/platform/ports/scene_port.ts");
+  const t = threeScene.tables.instances;
+  const view = threeScene.tables.view;
+  const oldScene = rState.scene;
+  const oldCount = t.count;
+  const oldEye = [view.origin[0], view.origin[1], view.origin[2]];
+  const oldSort = gl_rmain.r_alphasort.value;
+  const scene = rState.scene = new THREE.Scene();
+  const meshes = [100, 300, 200, 400].map((x, i) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+    mesh.position.set(x, 0, 0);
+    mesh.updateMatrixWorld();
+    scene.add(mesh);
+    drawCache(9100 + i).aliasMesh = mesh;
+    return mesh;
+  });
+  const other = new THREE.Object3D();
+  scene.add(other);
+  try {
+    view.origin.set([0, 0, 0]);
+    t.count = 4;
+    t.kind.fill(port.INSTANCE_ALIAS, 0, 4);
+    t.flags.fill(0, 0, 4);
+    t.key.set([9100, 9101, 9102, 9103]);
+    // the last is opaque: not sorted
+    t.alpha.set([128, 128, 128, 255]);
+    gl_rmain.rSortEntities();
+    const order = scene.children.map((c) => meshes.indexOf(c));
+    assertEqual(
+      order.slice(-3).join(),
+      "1,2,0",
+      "farthest first, last drawn nearest",
+    );
+    assertEqual(
+      scene.children[0] === meshes[3] && scene.children[1] === other,
+      true,
+      "what isn't see-through stays put",
+    );
+    gl_rmain.r_alphasort.value = 0;
+    scene.add(meshes[1]);
+    gl_rmain.rSortEntities();
+    assertEqual(
+      scene.children[scene.children.length - 1] === meshes[1],
+      true,
+      "r_alphasort 0 sorts nothing",
+    );
+  } finally {
+    gl_rmain.r_alphasort.value = oldSort;
+    view.origin.set(oldEye);
+    t.count = oldCount;
+    t.alpha.fill(0, 0, 4);
+    for (let i = 0; i < 4; i++) drawCache(9100 + i).aliasMesh = null;
+    rState.scene = oldScene;
+  }
+});
