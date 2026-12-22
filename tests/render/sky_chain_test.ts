@@ -128,10 +128,15 @@ Deno.test("the world's sky is a mesh a layer whose index holds the listed surfac
     assertEquals(drawn(), [...verts(1), ...verts(0)]);
     assertEquals(index.version, version + 1);
 
-    // a list with no sky leaves the batch out of this frame's
+    // a list with no sky takes the batch out of this frame, and one with some
+    // puts it back
     list.count = 0;
     sky.rDrawWorldSky(list);
     assertEquals(geometry.drawRange.count, 0);
+    assertEquals(group.children.length, 0, "an empty batch isn't drawn");
+    list.count = 2;
+    sky.rDrawWorldSky(list);
+    assertEquals(group.children.length, 2, "back in the scene");
   } finally {
     threeResources.setSkyLayers(-1, -1, [0, 0, 0]);
     sky.rDisposeSkyMaterials();
