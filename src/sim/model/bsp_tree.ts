@@ -600,6 +600,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   loadmodel.numclipnodes = count;
 
   // hull 1 - player standing
+  tree.file = loadmodel.name;
   const hull1 = loadmodel.hulls[1];
   hull1.tree = tree;
   hull1.firstclipnode = 0;

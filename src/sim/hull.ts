@@ -36,16 +36,17 @@ export interface HullHooks {
   /**
    * A node number outside the hull; `where` is "HullPointContents" or
    * "RecursiveHullCheck". If it returns, the walk treats the node as solid
-   * (a point) or empty (a trace).
+   * (a point) or empty (a trace). `tree` is the one walked, which names its
+   * .bsp.
    */
-  badNode(where: string): void;
+  badNode(where: string, tree: HullTree): void;
   /** Called with the text of a trace that backed up past 0 or met a NaN, or null */
   debug: ((text: string) => void) | null;
 }
 
 /** Logs a bad node and goes on; never prints the backed-up traces: pmove's */
 export const hullLogHooks: HullHooks = {
-  badNode(where: string): void {
+  badNode(where: string, _tree: HullTree): void {
     console.error(`PM_${where}: bad node number`);
   },
   debug: null,
@@ -113,7 +114,7 @@ function treePointContents(
 
   while (num >= 0) {
     if (num < firstclipnode || num > lastclipnode) {
-      hooks.badNode("HullPointContents");
+      hooks.badNode("HullPointContents", tree);
       return CONTENTS_SOLID;
     }
 
@@ -213,7 +214,7 @@ function treeHullCheck(
     }
 
     if (num < firstclipnode || num > lastclipnode) {
-      hooks.badNode("RecursiveHullCheck");
+      hooks.badNode("RecursiveHullCheck", tree);
       return true;
     }
 

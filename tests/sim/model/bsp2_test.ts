@@ -130,7 +130,9 @@ Deno.test("a hull's nodes hold their planes' values and their children", () => {
     const { hulls } = loadBsp(writeMap(format, map));
     const fields = (hull) =>
       Object.fromEntries(
-        Object.entries(hull.tree).map(([k, v]) => [k, Array.from(v)]),
+        Object.entries(hull.tree).filter(([k]) => k !== "file").map((
+          [k, v],
+        ) => [k, Array.from(v)]),
       );
     assertEquals(fields(hulls[0]), {
       child0: [1, bspfile.CONTENTS_WATER],

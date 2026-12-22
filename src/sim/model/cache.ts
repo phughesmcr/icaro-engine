@@ -12,6 +12,7 @@
  */
 
 import { MIPLEVELS } from "./bspfile.ts";
+import { MAX_MODELS } from "../limits.ts";
 import type { ModelUploader } from "../../platform/ports/view_port.ts";
 import { type AliasHdr, IDPOLYHEADER } from "./types_alias.ts";
 import { IDSPRITEHEADER } from "./types_sprite.ts";
@@ -50,22 +51,30 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
 /** The first four bytes of an Inter-Quake Model ("INTE") as an int32 */
 const IQMHEADER = 0x45544e49;
 
-// Deliberate deviation: 4096 as in QuakeSpasm and Ironwail (id: 512), so a
-// precache list of up to MAX_MODELS (4096) fits. mg3/secret2 alone has 525
-// brush submodels. Only the first 512 are allocated up front; findName
-// adds the rest on demand.
+// Deliberate deviation: 8192 as in Quakespasm-Spiked, "for big maps with many
+// many inline models" (QuakeSpasm and Ironwail: 4096; id: 512). A map's
+// precache list holds up to MAX_MODELS (4096) models, and the other half of
+// the table is for the models of the last map, whose names stay. mg3/secret2
+// alone has 525 brush submodels. Only the first 512 slots are allocated up
+// front; findName adds the rest on demand, so a bigger table costs nothing
+// until a map needs it. The ceiling also bounds the loops over the table
+// (clearAll, the texture free), which run to modNumKnown.
 
 /** Maximum number of cached model slots allowed in a `ModelCache`. */
-export const MAX_MOD_KNOWN: number = 4096;
+export const MAX_MOD_KNOWN: number = 8192;
 
 /**
- * Most submodels ("*N") one .bsp may have. Each takes a slot in the table, and
- * names repeat from map to map, so a map this big still leaves the other half
- * for the world, the precached models and the last map's. The largest known
- * map has 1096.
- * Deliberate deviation: the reference engines stop with Sys_Error at the table's end.
+ * Most submodels ("*N") one .bsp may have: what the server's precache list
+ * (MAX_MODELS, with slot 0 empty) can name, so a map that fits there loads.
+ * Each takes a slot in the table, and names repeat from map to map. The
+ * largest map I know has 1096.
+ * Deliberate deviation: the reference engines stop with Sys_Error at the end
+ * of their 4096-slot table, so a map with more submodels than slots left is
+ * refused here with a Host_Error before any slot is taken; none that
+ * QuakeSpasm or Ironwail can load is refused (the server refuses more than
+ * MAX_MODELS - 1 anyway: SV_SpawnServer).
  */
-export const MAX_SUBMODELS: number = MAX_MOD_KNOWN / 2;
+export const MAX_SUBMODELS: number = MAX_MODELS - 1;
 
 /** Number of `Model` slots pre-allocated when a `ModelCache` is constructed. */
 const INITIAL_MOD_KNOWN = 512;

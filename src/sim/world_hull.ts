@@ -20,7 +20,7 @@ import {
   hullRecursiveCheck,
 } from "./hull.ts";
 import type { Edict } from "../vm/edict_mem.ts";
-import { Hull } from "./model/types_brush.ts";
+import { Hull, type HullTree } from "./model/types_brush.ts";
 import { type Model } from "./model/types.ts";
 import { Trace } from "./trace.ts";
 
@@ -111,20 +111,13 @@ export function svHullForEntity(
 // as it is a damaged or unusual map's fault (a headnode outside its hull).
 // pmove's walk logs the node and goes on, and prints nothing
 
-// the world's name for the message: set when the world is cleared, so the walk
-// itself allocates nothing (the string is only built on the error path)
-let svHullWorldName = "";
-
-/** Names the server's world model in a bad-node error (svClearWorld sets it). */
-export function svHullSetWorldName(name: string): void {
-  svHullWorldName = name;
-}
-
 const svHullHooks: HullHooks = {
-  badNode(where: string): void {
+  badNode(where: string, tree: HullTree): void {
+    // the file is named by the tree, so a separate brush model is blamed and
+    // not the map; the string is built only here
     comHostError(
       "SV_" + where + ": bad node number in " +
-        (svHullWorldName === "" ? "the world model" : svHullWorldName),
+        (tree.file === "" ? "a hull" : tree.file),
     );
   },
   debug: conDPrintf,
