@@ -202,7 +202,9 @@ export const OUTPUTS: Record<string, z.ZodObject> = {
   key: ui,
   menu: ui,
   screenshot: output("icaro.screenshot/1", {
-    path: z.string(),
+    path: z.string().optional().describe(
+      "Where file was written, in the checkout; left out when none was asked for",
+    ),
     width: z.number(),
     height: z.number(),
     luminance: z.number(),
@@ -224,8 +226,15 @@ export const OUTPUTS: Record<string, z.ZodObject> = {
 
 // RESULTS
 
-/** A tool's text, and its structured output without the schema's name */
-export type Answer = { text: string; data: Record<string, unknown> };
+/**
+ * A tool's text, and its structured output without the schema's name, and an
+ * image beside the text (a base64 PNG)
+ */
+export type Answer = {
+  text: string;
+  data: Record<string, unknown>;
+  image?: string;
+};
 
 /** An op's answer, as the child sends it (session_child.ts SessionResult) */
 export type OpResult = {
@@ -235,6 +244,7 @@ export type OpResult = {
   hash: string;
   record?: SessionRecord[];
   written?: boolean;
+  image?: string; // screenshot's PNG, base64
 };
 
 /** Structured output, with its schema's name first */
@@ -332,7 +342,11 @@ export function op_answer(
     case "dev_write":
       return { text: r.text, data: { value: JSON.parse(r.text) } };
     case "screenshot":
-      return { text: r.text, data: JSON.parse(r.text) };
+      return {
+        text: r.text,
+        data: JSON.parse(r.text),
+        ...(r.image !== undefined ? { image: r.image } : {}),
+      };
   }
   const data: Record<string, unknown> = { ...r.data };
   if (args.format === "json") data.exact = JSON.parse(r.text);

@@ -522,15 +522,27 @@ function open_answer(id: string, content: AgentMcpContent): Answer {
 }
 
 type Reply = {
-  content: { type: "text"; text: string }[];
+  content: (
+    | { type: "text"; text: string }
+    | { type: "image"; data: string; mimeType: "image/png" }
+  )[];
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
 
 // A tool's reply: the text, and the same as structured output
-function reply(tool: string, { text, data }: Answer): Reply {
+function reply(tool: string, { text, data, image }: Answer): Reply {
   return {
-    content: [{ type: "text", text }],
+    content: [
+      { type: "text", text },
+      ...(image !== undefined ?
+        [{
+          type: "image" as const,
+          data: image,
+          mimeType: "image/png" as const,
+        }] :
+        []),
+    ],
     structuredContent: result_data(tool, data),
   };
 }
@@ -844,11 +856,16 @@ export class AgentMcpSessions {
 // TOOLS
 
 // An op's answer with the footer, and the footer's facts in its data
-function stamped({ text, data }: Answer, r: OpResult, next = ""): Answer {
+function stamped(
+  { text, data, image }: Answer,
+  r: OpResult,
+  next = "",
+): Answer {
   // benchmark's record, a line each, before the footer's last line
   for (const entry of r.record ?? []) text += "\n" + session_record_line(entry);
   const written = r.written === true;
   return {
+    ...(image !== undefined ? { image } : {}),
     text: text + "\ntic=" + r.tic + (r.hash !== "" ? " hash=" + r.hash : "") +
       next + (written ? " written" : ""),
     data: {

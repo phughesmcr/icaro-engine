@@ -456,7 +456,7 @@ them.
 | ------------ | ----------------------------------------------------------------------------------------- |
 | `open`       | no `session`; `backend`, `base`, `game`, `args`, `renderer`, `size`, `checkout`, `headed` |
 | `step`       | play's, and `format` (`text` or `json`)                                                   |
-| `screenshot` | `file`: a new `.png` name without folders, under `tools/dev/out/`; browser only           |
+| `screenshot` | `scale` (0.1 to 1, default 0.5), `file`: a new `.png` name, under `tools/dev/out/`; browser only |
 | `log`        | `since`: a cursor, `open`'s or the last `log`'s `next`                                    |
 | `dev_read`   | `module`, `fn`, `args` (a list): only what `dev_read`'s description lists                 |
 | `dev_write`  | the same, for `dev_write`'s                                                               |
@@ -464,8 +464,11 @@ them.
 
 `map` is `start` (with `map`, `skill` and a `seed`, headless), `mark` is
 `open`'s and `log`'s cursor, and `shot` and `stats` are `screenshot`, which
-returns `{ path, width, height, luminance }`, so a black view shows in its
-reply. `log` caps its output at 8,000 characters of whole entries: `more` counts
+returns the view as an image (PNG) after the text `{ width, height, luminance }`
+of the image, so a black view shows in the text. `scale` shrinks it (a 1280 by
+720 view is 640 by 360 by default; a picture over 2 MiB is refused). With
+`file` it also writes the same PNG, never over a file there, and the text and
+structured output add `path`. `log` caps its output at 8,000 characters of whole entries: `more` counts
 those left, and `log` with `since` at its `next` reads on. `cmd` caps its at as
 many, and its `from` reads on; its note on the rest and the footer come on top.
 Nothing else is paged: `dev_read`, `dev_write` and `step`'s `exact` answer

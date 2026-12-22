@@ -172,7 +172,7 @@ level or connection.
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | needs lockstep and a local game |
 | Reading the picture as pixels, and stepping without drawing | done | |
-| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` only from a `dev` browser session |
+| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` (an image, scaled, and a file if asked) only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
@@ -181,9 +181,9 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: an `exec` tool, Tasks and Events for long actions, images from
-  `screenshot`, and the guide as Skills
-  ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
+- Planned: an `exec` tool (it replaces the planned `act` tool), Tasks and Events
+  for long actions, and the Skills extension (the SDK's `ext/skills`), serving
+  the guide's text as `skill://` resources.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -207,6 +207,14 @@ level or connection.
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).
+- Clients: Claude Code is the only client confirmed to support Tasks over stdio,
+  from 2.1.304, and that it uses 2.6.0's wire format is inferred. Claude Desktop
+  over local stdio, VS Code and Cursor are unknown. Whether each shows an
+  `image` content part from `screenshot` is unchecked too.
+- The dev browser session's network block (off-loopback HTTP and WebSocket) is
+  tested for the page and a Worker; whether it stops WebRTC is untested.
+- Whether the test-layout check accepts a test file named after a profile
+  (`agent_mcp_dev_test.js`) is unchecked.
 - Undecided: whether `window.icaro` should need `?agent=` in production, and
   whether a benchmark should see other players as NetQuake or as QuakeWorld
   shows them.
@@ -247,6 +255,5 @@ level or connection.
 
 ## Design notes
 
-- [agent-mcp](../design/agent-mcp.md): one MCP server for any client.
 - [rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
   its `.nav` paths.
