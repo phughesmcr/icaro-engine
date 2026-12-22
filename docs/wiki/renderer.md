@@ -61,8 +61,8 @@ depth buffer, and `gamma.ts` draws it to the canvas in one pass: the view's tint
 (damage, powerups, water; `gl_polyblend 1`), gamma, contrast, `r_softemu` and
 the underwater ripple. The tint is a term of that shader, not a quad drawn into
 the view, which on WebGPU would be a pass more that stores the target and loads
-it back; VR still draws the quad. It is blended in linear light, where GLQuake
-and QuakeSpasm blend display values. `draw2d_pass.ts` then draws the 2D layer
+it back; VR still draws the quad. It is blended in display values, as GLQuake
+and QuakeSpasm do, and `gl_polyblend 0` turns it off. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it
 to the canvas after every pass. VR keeps that path. Three.js r188 also makes that
@@ -289,9 +289,6 @@ Light and colour:
 - Shadow maps are not planned: they don't serve link-shared multiplayer web games
   (owner, 21 December 2026). The lightmap already holds the world's shadows, and
   `r_shadows` draws Quake's simple ones under models.
-- `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
-  with the gamma as WinQuake did; other engines drop them. To turn them off, use
-  `gl_cshiftpercent 0`. In VR, 0 does drop them.
 - Gamma changes the 3D view, not the 2D layer or VR.
 - Fog is FitzQuake's, by depth, so the middle of the view is a little denser than
   in Ironwail.

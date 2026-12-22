@@ -29,7 +29,7 @@ const pp = await import("../../src/render/post_process.ts");
 const { rBBoxColor, rShowTrisMode } = await import(
   "../../src/render/frontend/debug_view.ts"
 );
-const { rGammaCorrect, rPostprocessOwnsBlend } = await import(
+const { rGammaCorrect } = await import(
   "../../src/render/gamma.ts"
 );
 await import("../../src/client/view/view.ts");
@@ -319,10 +319,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     softemu.r_softemu.value = 0;
-    assertEqual(rPostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
-
     softemu.r_softemu.value = 3;
-    assertEqual(rPostprocessOwnsBlend(), true, "on: the pass blends");
     vBlend.set([1, 0.5, 0, 0.25]);
     TR_FillView();
     gl_polyblend.value = 1;
@@ -337,7 +334,6 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     const u = renders[1].uniforms;
     assertEqual(u.uDither.value, 0, "no dither");
     assertEqual(u.uBlendColor.value.w, 0.25, "blend alpha");
-    assertEqual(u.uPolyBlend.value.w, 0, "not blended twice");
     assertEqual(
       u.paletteLutTexNode.value,
       renders[0].target.texture,

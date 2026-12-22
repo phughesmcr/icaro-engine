@@ -2431,8 +2431,6 @@ export interface GammaUniforms {
   uGammaValue: FloatUniform;
   uContrastValue: FloatUniform;
   uBlendColor: Vec4Uniform;
-  // gl_polyblend 1's blend (gamma.ts): linear colour, then its alpha
-  uPolyBlend: Vec4Uniform;
   uDither: FloatUniform;
   uWarpTime: FloatUniform;
   uWarpAspect: FloatUniform;
@@ -2453,7 +2451,6 @@ export function glCreateGammaUniforms(): GammaUniforms {
     uGammaValue: uniform(1.0),
     uContrastValue: uniform(1.0),
     uBlendColor: uniform(new THREE.Vector4(0, 0, 0, 0)),
-    uPolyBlend: uniform(new THREE.Vector4(0, 0, 0, 0)),
     uDither: uniform(0.0),
     uWarpTime: uniform(0.0),
     uWarpAspect: uniform(1.0),
@@ -2556,12 +2553,7 @@ export function glCreateGammaMaterial(
         1.0,
       ).toVar() :
       float(1.0);
-    let linear = texel.rgb.div(cover);
-    if (palettize === 0 && over === false) {
-      // gl_polyblend 1: the view tint, blended as the quad that drew it did,
-      // in linear light before the encode
-      linear = mix(linear, uniforms.uPolyBlend.xyz, uniforms.uPolyBlend.w);
-    }
+    const linear = texel.rgb.div(cover);
     const rgb = _toSRGB(clamp(linear, 0.0, 1.0)).toVar();
 
     if (palettize === 1) {
@@ -2582,8 +2574,8 @@ export function glCreateGammaMaterial(
     }
 
     if (palettize === 0) {
-      // gl_polyblend 0 (gamma.ts): the view blend is applied here, to
-      // display values and before gamma, as WinQuake's palette shift was
+      // The view blend (gamma.ts), applied to display values before gamma,
+      // as GLQuake's quad was
       rgb.assign(mix(rgb, uniforms.uBlendColor.xyz, uniforms.uBlendColor.w));
     }
 
