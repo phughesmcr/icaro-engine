@@ -26,6 +26,7 @@ import {
   K_KP_DEL,
   K_KP_SLASH,
   K_LEFTARROW,
+  K_MOUSE1,
   K_MWHEELDOWN,
   K_MWHEELUP,
   K_PAUSE,
@@ -266,6 +267,21 @@ export function keyInit(): void {
   cmdAddCommand("unbind", () => keyUnbindCommand());
   cmdAddCommand("unbindall", () => keyUnbindAllCommand());
   cmdAddCommand("bindlist", () => keyBindListCommand());
+}
+
+/**
+ * Offers the client program a finger as K_MOUSE1, from the device of that
+ * number: true when it swallowed it. No binding runs either way; the touch
+ * controls have what a program leaves. As any key does, a press between two
+ * Escapes lets the program have the second.
+ */
+export function keyOfferTouch(down: boolean, device: number): boolean {
+  if (down) {
+    if (keyState.keyDest !== key_game) return false;
+    escapeSwallowed = false;
+  }
+  const hook = keyState.csqcKeyHook;
+  return hook !== null && hook(down, K_MOUSE1, 0, device);
 }
 
 /**

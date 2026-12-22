@@ -91,6 +91,30 @@ close a screen of its own with it; returning true keeps the menu shut. It never 
 Shift+Escape, and a second Escape in a row, with no other key pressed between, always
 opens the menu, so a program can't keep a player on touch or a gamepad out of it.
 
+### Clicks and taps
+
+A program that is the server's own and has asked for the cursor (`setcursormode(TRUE)`)
+is told of the mouse and of each finger alike, so a menu it draws, such as a shop, needs
+no code for touch. `CSQC_InputEvent(type, x, y, device)` gets:
+
+| Type | When | `x`, `y` |
+| --- | --- | --- |
+| `CSIE_MOUSEABS` (3) | the mouse moved, or a finger landed, moved or lifted | the place, in the units it draws in |
+| `CSIE_KEYDOWN` (0) | a click, or a finger landed, after its place | `K_MOUSE1` (512), 0 |
+| `CSIE_KEYUP` (1) | the button or the finger lifted | the same |
+
+- `device` is 0 for the mouse, and 1 and up for the fingers.
+- Return true for the press to keep the finger until it lifts. Otherwise the stick, the
+  view or the button under it has it, and the program hears only of its release. So a game
+  that always holds the cursor can leave the stick's side alone.
+- The program comes before every touch button but the menu button, the row beside it
+  (`screen_touch_min`) and an open weapon row. The buttons stay on the screen, so draw a
+  menu clear of them, or have a tap on one act on what is drawn beneath.
+- A finger the browser takes away, as for a system gesture, is a release like any other.
+- FTEQW differs: it sends fingers whether or not the program asked for the cursor, and as
+  `K_TOUCH` (600), `K_TOUCHSLIDE`, `K_TOUCHTAP` and `K_TOUCHLONG` (601 to 603). A program
+  written for those needs `K_MOUSE1` too.
+
 ## Making a HUD
 
 A program with `CSQC_DrawHud` and no `CSQC_UpdateView` draws over the engine's

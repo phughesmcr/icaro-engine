@@ -202,7 +202,7 @@ import {
   KEY_BINDMAPS,
   keyKeynumToString,
 } from "../../../src/console/keys/tables.ts";
-import { keyEvent } from "../../../src/console/keys/keys.ts";
+import { keyEvent, keyOfferTouch } from "../../../src/console/keys/keys.ts";
 import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
@@ -1564,10 +1564,17 @@ Deno.test("csqc hooks: the program may take Escape once, and the next in a row o
     keyEvent(K_ESCAPE, false);
     assertEqual(g("n_input"), 6, "offered after another key");
     assertEqual(keyState.keyDest, key_game);
+    // so does a finger the program was offered
+    keyOfferTouch(true, 1);
+    keyOfferTouch(false, 1);
+    keyEvent(K_ESCAPE, true);
+    keyEvent(K_ESCAPE, false);
+    assertEqual(g("n_input"), 10, "offered after a tap");
+    assertEqual(keyState.keyDest, key_game);
     // a second in a row isn't offered: the engine's own
     keyEvent(K_ESCAPE, true);
     keyEvent(K_ESCAPE, false);
-    assertEqual(g("n_input"), 6, "the second in a row isn't offered");
+    assertEqual(g("n_input"), 10, "the second in a row isn't offered");
     assert(keyState.keyDest !== key_game, "it opened the menu");
   } finally {
     clShutdownCSProgs();
