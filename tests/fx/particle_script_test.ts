@@ -701,6 +701,69 @@ Deno.test("old names, redirects and namespaces find their effects", () => {
   );
 });
 
+Deno.test("a recoloured explosion drops an association that would loop", () => {
+  const block = (name, line = "") =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${line}\n}\n`;
+  const tinted = "te_explosion2_0_10";
+  const loop = `assoc .${tinted}`;
+  const cases = [
+    ["itself", block("te_explosion2", loop), tinted],
+    [
+      "through another type",
+      block("te_explosion2", "assoc mid") + block("mid", loop),
+      `mid,${tinted}`,
+    ],
+    [
+      "through a + link",
+      block("te_explosion2") + block("+te_explosion2", loop),
+      `+0te_explosion2,${tinted}`,
+    ],
+  ];
+  for (const [what, config, spawned] of cases) {
+    withEffects(config, (world, run) => {
+      run(tinted, 1);
+      assertEqual(typeNames(), spawned, what);
+      particles.count = 0;
+      const origin = new Float32Array(3);
+      pscriptEmit(world, tinted, 41, origin, origin, 1, 1);
+      assertEqual(typeNames(), spawned, `${what}, from an emitter`);
+    });
+  }
+});
+
+Deno.test("a recoloured explosion keeps an association that ends", () => {
+  const block = (name, line = "") =>
+    `r_part ${name}\n{\n  count 1\n  die 1\n  ${line}\n}\n`;
+  withEffects(
+    block("te_explosion2", "assoc smoke") + block("smoke"),
+    (_world, run) => {
+      run("te_explosion2_0_10", 1);
+      assertEqual(typeNames(), "smoke,te_explosion2_0_10");
+    },
+  );
+});
+
+Deno.test("a recoloured explosion drops an inwater that leads back to it", () => {
+  const block = (name, line = "") =>
+    `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;
+  withEffects(
+    block("te_explosion2", "inwater foam") +
+      block("foam", "assoc .te_explosion2_0_10"),
+    (world) => {
+      Object.assign(world, floorWorld({ root: { contents: CONTENTS_EMPTY } }));
+      world.leafs.contents[1] = CONTENTS_WATER;
+      particles.count = 0;
+      const from = new Float32Array([0, 0, 100]);
+      const to = new Float32Array([8, 0, 100]);
+      pscriptTrail(world, "te_explosion2_0_10", 42, from, to, 0.1, 1);
+      assertEqual(
+        [...new Set(typeNames().split(","))].join(),
+        "te_explosion2_0_10",
+      );
+    },
+  );
+});
+
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
   const spark = (name, line = "") =>
     `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;

@@ -48,6 +48,19 @@ export const PRESPAWN_SIGNONMSG = 3;
 export const SV_MOVE_FLOOD_RATE = 90;
 export const SV_MOVE_FLOOD_BURST = 144;
 
+/**
+ * The command flood limit (client_messages.ts): the commands a second a remote
+ * client may run, and how many may arrive at once. A command past it is
+ * ignored. Deliberate deviation: id, QuakeSpasm and Ironwail have no such
+ * limit, and one client's `kill`s could overflow every player's reliable
+ * buffer, which drops them. A join takes about 5 commands and a config's own
+ * on top. The burst also has to fit the worst broadcast, a full-length `say`
+ * (about 260 bytes, unthrottled while paused): 128 of them are half of the
+ * 64,000-byte buffer.
+ */
+export const SV_COMMAND_FLOOD_RATE = 20;
+export const SV_COMMAND_FLOOD_BURST = 128;
+
 // ServerStatic -- persistant server info
 
 /** @see WinQuake/server.h server_static_t */
@@ -586,7 +599,10 @@ export class ClientMove {
   }
 }
 
-/** Not in C: a client's byte budget and packet limit (the `rate` command) */
+/**
+ * Not in C: a client's byte budget (the `rate` command) and its packet and
+ * command limits
+ */
 export class ClientRate {
   /** The byte budget, bytes a second */
   declare bytesPerSec: number;
@@ -597,6 +613,9 @@ export class ClientRate {
   /** The sendpacket limit's bucket: packets allowed now, and when it was filled */
   declare packetTokens: number;
   declare packetTime: number;
+  /** The command flood limit's bucket: commands allowed now, and when filled */
+  declare commandTokens: number;
+  declare commandTime: number;
 
   constructor() {
     this.bytesPerSec = SV_RATE_DEFAULT;
@@ -604,6 +623,8 @@ export class ClientRate {
     this.chokecount = 0;
     this.packetTokens = ICARO_PACKET_BURST;
     this.packetTime = 0;
+    this.commandTokens = SV_COMMAND_FLOOD_BURST;
+    this.commandTime = 0;
   }
 }
 

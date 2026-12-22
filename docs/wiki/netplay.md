@@ -335,7 +335,7 @@ day, the certificate expires and the player gets back in.
 | Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws; only `traceline` and `aim` are rewound, not `tracebox` (owner, 21 December 2026, as QSS) |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
 | A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js`; see Open issues |
-| `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
+| `rate`, and limits on floods of moves, commands, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |
 | Invite friends with a link, a QR code or a code | Icaro | done | on a plain `http://` page, the QR code and the code only |

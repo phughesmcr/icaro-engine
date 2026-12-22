@@ -64,8 +64,16 @@ import {
 import { prSetTempString } from "../vm/progs_strings.ts";
 import type { Client } from "./state.ts";
 import { svClientPrintf } from "./messages.ts";
-import { CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv, svUser } from "./state.ts";
+import {
+  CSDOWNLOAD_NONE,
+  CSDOWNLOAD_REFUSE,
+  sv,
+  SV_COMMAND_FLOOD_BURST,
+  SV_COMMAND_FLOOD_RATE,
+  svUser,
+} from "./state.ts";
 import { netState } from "../net/globals.ts";
+import { netIsLocalServerSocket } from "../net/transports.ts";
 
 /**
  * Whether s begins with the command word name, in any case: what follows must
@@ -310,6 +318,38 @@ export function svRequestCsprogs(
   }
 }
 
+/**
+ * Whether a command from `client` will be run, spending one of its tokens if
+ * so. Not in C. None runs once its own reliable buffer has overflowed: it is
+ * about to be dropped. The local player is not limited, nor are the signon's
+ * three commands, so that a config's burst can't keep a client from joining
+ * (each is taken once, hostPreSpawnF and the rest). QuakeC's clientcommand
+ * doesn't come through here. A command past the limit (SV_COMMAND_FLOOD_RATE)
+ * is ignored without a word: a reply would fill the sender's own buffer.
+ */
+function svCommandAdmit(client: Client, s: string, now: number): boolean {
+  if (client.message.overflowed) return false;
+  if (netIsLocalServerSocket(client.netconnection)) return true;
+  if (
+    client.spawned === false &&
+    (svCommandIs(s, "prespawn") || svCommandIs(s, "spawn") ||
+      svCommandIs(s, "begin"))
+  ) {
+    return true;
+  }
+  client.rate.commandTokens = svBucketRefill(
+    client.rate.commandTokens,
+    client.rate.commandTime,
+    now,
+    SV_COMMAND_FLOOD_RATE,
+    SV_COMMAND_FLOOD_BURST,
+  );
+  client.rate.commandTime = now;
+  if (client.rate.commandTokens < 1) return false;
+  client.rate.commandTokens--;
+  return true;
+}
+
 /** Why svReadClientMessage last returned false: svDropClient's reason */
 let svReadFailure = "";
 
@@ -457,9 +497,14 @@ export function svReadClientMessage(client: Client): boolean {
           break;
         }
 
-        case clc_stringcmd:
-          svExecuteUserCommand(client, msgReadString(), false);
+        case clc_stringcmd: {
+          // read either way, so that what follows it in the message is too
+          const command = msgReadString();
+          if (svCommandAdmit(client, command, netState.netTime)) {
+            svExecuteUserCommand(client, command, false);
+          }
           break;
+        }
 
         case clcfte_qcrequest:
           if (svReadQcRequest(client) === false) {
