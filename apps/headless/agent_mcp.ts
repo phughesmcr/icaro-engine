@@ -1034,7 +1034,7 @@ function exec_tool(sessions: AgentMcpSessions, long: LongCalls) {
     ) =>
       sessions.call(id, "exec", async (s) => {
         const unwatch = long.watch(s, id, "exec", status);
-        let last = performance.now();
+        let last = -Infinity; // the first call reports at once
         const watched = {
           request: async (op: string, ...a: unknown[]) => {
             const r = await s.request(op, a[0] as Record<string, unknown>);

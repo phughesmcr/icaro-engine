@@ -593,10 +593,15 @@ const STATUS = {
 
 // exec runs in the server, not in the child: its time is its own max_ms, and
 // it is never parked. Its calls make progress events, and it can be a task.
+// few tics, whatever the machine: the first call reports at once, so no run
+// has to last a second to show progress
 const EXEC_LOOP = `
   let o;
-  for (let i = 0; i < 60; i++) o = await step({ buttons: "forward", tics: 100 });
+  for (let i = 0; i < 3; i++) o = await step({ buttons: "forward", tics: 30 });
   return o.status.hp;`;
+// runs until cancelled, however fast the machine is
+const EXEC_FOREVER = `
+  for (;;) await step({ buttons: "forward", tics: 20 });`;
 
 Deno.test({
   name:
@@ -683,8 +688,9 @@ Deno.test({
       const tic0 = await m.begin();
       const made = (await m.call("exec", {
         session: "s1",
-        code: EXEC_LOOP,
-        max_tics: 7200,
+        code: EXEC_FOREVER,
+        max_tics: 43200,
+        max_ms: 55000,
       }, TASKS_META)).result;
       assert(made.resultType === "task", JSON.stringify(made));
       await sleep(400);
@@ -697,7 +703,7 @@ Deno.test({
       // the next call waits for the run to let go, then runs
       const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
       const tic1 = tic_of(seen.content[0].text);
-      assert(tic1 > tic0 && tic1 < tic0 + 6000, tic0 + " -> " + tic1);
+      assert(tic1 > tic0 && tic1 < tic0 + 43200, tic0 + " -> " + tic1);
       const next = (await m.call("step", { session: "s1", tics: 1 })).result;
       assert(tic_of(next.content[0].text) === tic1 + 1, "the session runs on");
     } finally {
