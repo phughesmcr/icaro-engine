@@ -179,6 +179,29 @@ Deno.test("an FTE delta's UF_COLORMOD tints the entity, and 32 32 32 is no tint"
   assertEqual(clEntities[3].colormod, 0, "Quakespasm-Spiked's neutral");
 });
 
+Deno.test("an FTE delta's UF_TAGINFO attaches the entity, and 0 detaches it", () => {
+  connect();
+  const tag = (m, num, parent, index) => {
+    writeEntityNum(m, num);
+    writeBits(m, defs.UF_TAGINFO);
+    msgWriteShort(m, parent);
+    msgWriteByte(m, index);
+  };
+  parse((m) =>
+    writeFrame(m, 1, () => {
+      writeEntityNum(m, 0, 0x8000);
+      writeSpawn(m, 2, 16);
+      writeSpawn(m, 3, 16);
+    })
+  );
+  assertEqual(clEntities[3].tagEntity, 0, "free at first");
+  parse((m) => writeFrame(m, 2, () => tag(m, 3, 2, 7)));
+  assertEqual(clEntities[3].tagEntity, 2, "attached to 2");
+  assertEqual(clEntities[3].tagIndex, 7);
+  parse((m) => writeFrame(m, 3, () => tag(m, 3, 0, 0)));
+  assertEqual(clEntities[3].tagEntity, 0, "detached");
+});
+
 Deno.test("FTE stats give the view and status bar what svc_clientdata did", () => {
   connect();
   const stat = (m, svc, index) => {

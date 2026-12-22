@@ -59,6 +59,7 @@ import {
   PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TAGINFO,
   PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
   PROTOCOL_VERSION,
@@ -246,6 +247,10 @@ function clParseDelta(
     const r = msgReadByte();
     const g = msgReadByte();
     to.colormod = r | (g << 8) | (msgReadByte() << 16);
+  }
+  if (bits & PE_TAGINFO) {
+    to.tagEntity = msgReadShort() & 0xFFFF;
+    to.tagIndex = msgReadByte();
   }
 }
 
@@ -697,6 +702,8 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
       ent.scale = ent.baseline.scale;
     }
     ent.colormod = 0; // 666 and 999 have none
+    ent.tagEntity = 0;
+    ent.tagIndex = 0;
     if (bits & U_FRAME2) {
       ent.frame = (ent.frame & 0x00FF) | (msgReadByte() << 8);
     }
@@ -713,6 +720,8 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
     ent.alpha = ent.baseline.alpha;
     ent.scale = ent.baseline.scale;
     ent.colormod = 0;
+    ent.tagEntity = 0;
+    ent.tagIndex = 0;
     // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
     // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
     if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
@@ -830,4 +839,7 @@ export function clParseBaseline(ent: Entity, version: number): void {
   ent.baseline.trailEffect = 0;
   ent.baseline.emitEffect = 0;
   ent.baseline.pushStop = 0;
+  ent.baseline.colormod = 0;
+  ent.baseline.tagEntity = 0;
+  ent.baseline.tagIndex = 0;
 }

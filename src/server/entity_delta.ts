@@ -38,6 +38,7 @@ import {
   PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TAGINFO,
   PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
   PE_UPDATE_MASK,
@@ -167,6 +168,9 @@ function svDeltaBits(from: EntityState, to: EntityState): number {
   if (to.colormod !== from.colormod) {
     bits |= PE_COLORMOD;
   }
+  if (to.tagEntity !== from.tagEntity || to.tagIndex !== from.tagIndex) {
+    bits |= PE_TAGINFO;
+  }
   if (to.lerpFinish !== from.lerpFinish) {
     bits |= PE_LERPFINISH;
   }
@@ -276,6 +280,10 @@ function svWriteDeltaFields(
     msgWriteByte(msg, (to.colormod >> 8) & 0xFF);
     msgWriteByte(msg, (to.colormod >> 16) & 0xFF);
   }
+  if (bits & PE_TAGINFO) {
+    msgWriteShort(msg, to.tagEntity);
+    msgWriteByte(msg, to.tagIndex);
+  }
 }
 
 function svSameBox(a: EntityState, b: EntityState): boolean {
@@ -333,10 +341,10 @@ export function svSetStateSolid(
 // bytes of bits + model short + frame, colormap, skin, effects (a long) + 3
 // coords (4 bytes each, msgWriteCoord) + 3 angles (shorts) + PE_SOLID byte and box
 // (6 coords) + alpha + frame high byte (PE_FRAME2) + the third byte of bits,
-// scale, four shorts and the three colormod bytes (PE_EXTEND2)
+// scale, four shorts, the three colormod bytes and the tag (PE_EXTEND2)
 const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 7 + 3 * 4 + 3 * 2 + 1 + 6 * 4 + 1 +
   1 +
-  1 + 1 + 4 * 2 + 3;
+  1 + 1 + 4 * 2 + 3 + 3;
 
 // Largest svc_playerinfo svWritePlayersToClient can write: svc + num + flags
 // + PF_EXTEND's and PF_EXTEND2's bytes + origin + frame short + usercmd (bits,

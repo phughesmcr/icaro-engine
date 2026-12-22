@@ -343,8 +343,9 @@ function fteReadDelta(
     if ((msgReadByte() & 7) === 7) msgReadByte(); // MLS_ABSLIGHT
   }
   if ((bits & UF_TAGINFO) !== 0) {
-    fteReadEntityNum();
-    msgReadByte();
+    const tagEntity = fteReadEntityNum();
+    to.tagEntity = tagEntity > 0 && tagEntity <= 0xFFFF ? tagEntity : 0;
+    to.tagIndex = msgReadByte();
   }
   if ((bits & UF_LIGHT) !== 0) {
     for (let i = 0; i < 4; i++) msgReadShort();
@@ -440,6 +441,9 @@ function fteEntitiesDeltaed(): void {
     ent.alpha = state.alpha;
     ent.scale = state.scale;
     ent.colormod = state.colormod;
+    ent.tagEntity = state.tagEntity;
+    ent.tagIndex = state.tagIndex;
+    if (state.tagEntity === 0) ent.eflags = 0;
     ent.lerpflags &= ~LERP_FINISH;
     clSetEntityEffects(num, state.trailEffect, state.emitEffect);
 

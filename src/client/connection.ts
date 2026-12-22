@@ -159,6 +159,7 @@ import { rRemoveEfrags } from "../render/frontend/efrags.ts";
 import { traceLine } from "./view/chase.ts";
 import { clParticles } from "./frame.ts";
 import { clState, DELTA_NOTRAILS, DELTA_TAKEN } from "./client_state.ts";
+import { clAttachEntities } from "./attach.ts";
 import {
   clAllocDlight,
   clEntityEmitEffect,
@@ -1289,6 +1290,9 @@ function clLinkPacketEntities(frac: number): boolean {
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = clEntityScale(s1.number); // PE_SCALE (entity_ext.ts)
     ent.colormod = s1.colormod; // PE_COLORMOD
+    ent.tagEntity = s1.tagEntity; // PE_TAGINFO
+    ent.tagIndex = s1.tagIndex;
+    if (s1.tagEntity === 0) ent.eflags = 0; // clAttachEntities sets it
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
@@ -1429,12 +1433,16 @@ function clLinkPacketEntities(frac: number): boolean {
       clState.csqcDeltaUpdate(ent, s1.number) :
       0;
     const taken = (delta & DELTA_TAKEN) !== 0;
-    if (!taken) clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
+    // an attached entity's light and trail are at the place clAttachEntities
+    // gives it, not at its offset
+    if (!taken && s1.tagEntity === 0) {
+      clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
+    }
 
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
-      model != null && (delta & DELTA_NOTRAILS) === 0 &&
+      model != null && s1.tagEntity === 0 && (delta & DELTA_NOTRAILS) === 0 &&
       (mflags !== 0 || trailEffect !== 0 ||
         clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
@@ -1657,6 +1665,8 @@ function clLinkPlayers(frac: number): void {
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
     ent.scale = clEntityScale(j + 1); // PE_SCALE (entity_ext.ts)
     ent.colormod = clPlayerColormodOf(j + 1); // PF_COLORMOD (entity_ext.ts)
+    ent.tagEntity = 0; // a player isn't attached to another entity
+    ent.tagIndex = 0;
     clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations
@@ -1863,7 +1873,9 @@ export function clRelinkEntities(): void {
       clState.csqcDeltaUpdate(ent, i) :
       0;
     const taken = (delta & DELTA_TAKEN) !== 0;
-    if (!taken) clEffectLights(ent.effects, i, ent.origin, ent.angles);
+    if (!taken && ent.tagEntity === 0) {
+      clEffectLights(ent.effects, i, ent.origin, ent.angles);
+    }
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1876,7 +1888,9 @@ export function clRelinkEntities(): void {
     // Particle trails: the entity's own (an FTE delta's traileffect, as in
     // QSS), else its model's. Ported from WinQuake/cl_main.c:587-606
     const trailEffect = clEntityTrailEffect(i);
-    if (ent.model != null && (delta & DELTA_NOTRAILS) === 0) {
+    if (
+      ent.model != null && ent.tagEntity === 0 && (delta & DELTA_NOTRAILS) === 0
+    ) {
       if (trailEffect !== 0) {
         ownTrail(trailEffect, i, _relinkOldorg, ent.origin);
       } else if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
@@ -1942,6 +1956,12 @@ function clLocalPredictedOrigin(): Vec3Read | null {
   if (vUsePrediction() === false) return null;
   vectorAdd(clSimorg, clSimsmooth, _localOrg);
   return _localOrg;
+}
+
+// the light of an attached entity's effects, at the place clAttachEntities
+// put it: its own origin before that is an offset
+function clAttachedLights(ent: Entity, num: number): void {
+  clEffectLights(ent.effects, num, ent.origin, ent.angles);
 }
 
 /**
@@ -2031,6 +2051,8 @@ export function clReadFromServer(): number {
   // linked, so it has to follow them. What it works out for this frame is
   // put on the local player afterwards instead.
   clPlaceLocalPlayer();
+  // after the player is, so that what is attached to it goes with it
+  clAttachEntities(cvarVariableValue("chase_active") !== 0, clAttachedLights);
   clUpdateTEnts(clLocalPredictedOrigin());
 
   return 0;

@@ -67,7 +67,7 @@ import {
 import { prExtfields } from "../vm/edict.ts";
 import { type Edict, prEdictToProg } from "../vm/edict_mem.ts";
 import { qcvm } from "../vm/progs.ts";
-import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
+import { svNoDrawToClient, svTagEntity, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./client_move.ts";
 import { svModelIndex } from "./precache.ts";
@@ -252,6 +252,8 @@ export function svWriteEntitiesToClient(
     // for the entity before: _state is reused
     state.scale = svEntScale(ent); // QuakeSpasm sv_main.c: ent->scale
     state.colormod = svEntColormod(ent);
+    state.tagEntity = svTagEntityWire(ent);
+    state.tagIndex = state.tagEntity === 0 ? 0 : svTagIndexWire(ent);
     state.lerpFinish = svLerpFinishWire(ent);
     state.trailEffect = svTrailEffect(ent);
     state.emitEffect = svEmitEffect(ent);
@@ -289,6 +291,23 @@ export function svEntScale(ent: Edict): number {
     return ENTSCALE_DEFAULT;
   }
   return entScaleEncode(ent._fieldAccessor.getFloat(prExtfields.scale));
+}
+
+/**
+ * `.tag_entity` as an entity number for PE_TAGINFO, 0 for none. A number past
+ * what the wire holds (a short) is none.
+ */
+function svTagEntityWire(ent: Edict): number {
+  const num = svTagEntity(ent);
+  return num > 0 && num <= 0xFFFF ? num : 0;
+}
+
+/** `.tag_index` as the byte PE_TAGINFO holds, 0 for none */
+function svTagIndexWire(ent: Edict): number {
+  const at = prExtfields.tag_index;
+  if (at < 0) return 0;
+  const index = ent._fieldAccessor.getFloat(at);
+  return index >= 0 && index <= 255 ? index | 0 : 0;
 }
 
 /**

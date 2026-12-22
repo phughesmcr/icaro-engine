@@ -123,7 +123,7 @@ engine's table), the server's is `GameModule.writeClientdata`
 (`src/game-api/game_module.ts`), a delta from the base's client data (see
 [Snapshot deltas](#snapshot-deltas)). A second game with its own wire would also
 need its own stats, escape ids from 0x8000, and entity fields in the free `PE_*`
-bits 22 and 23 and `PF_*` bits 27 to 30, which are a new revision. It might later also need its own movement rules for
+bit 23 and `PF_*` bits 27 to 30, which are a new revision. It might later also need its own movement rules for
 prediction (`src/sim/pmove/pmove.ts`, movevars).
 
 ### Versioning rules
@@ -260,6 +260,16 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions
+
+- Revision 24 sends an entity's attachment (`setattachment`, `.tag_entity` and
+  `.tag_index`) as `PE_TAGINFO` (bit 22): an entity number (a short) and the
+  index (a byte), as Quakespasm-Spiked's `UF_TAGINFO`. The server doesn't move
+  the child: its origin and angles are an offset, and the client places it
+  (`clAttachEntities`) after the parent's own interpolation and, for the local
+  player, prediction, so it can't lag or smear at a teleport. Players are not
+  sent attached to anything (no `PF_*` bit). The server tests the PVS of the
+  top of the chain, which it climbs ten steps at most, where Quakespasm-Spiked's
+  climb has no limit and hangs on a loop.
 
 - Revision 23 sends an entity's `.colormod` (Quakespasm-Spiked's tint) as `PE_COLORMOD`
   (bit 21) and `PF_COLORMOD` (bit 26): three bytes, value * 32, red first. The

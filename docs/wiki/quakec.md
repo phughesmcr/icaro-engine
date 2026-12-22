@@ -219,6 +219,12 @@ to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's
 (`FTE_CSQC_*`, `DP_CSQC_*`) wait for someone to check each one's whole promise.
 `FTE_INFOBLOBS` would need an addition to the protocol.
 
+`setattachment` (#443), `.tag_entity` and `.tag_index` work in the server's program and the
+client's: the child's `origin` and `angles` are an offset from the parent's, and the client puts
+it there ([client](client.md)). The tag name is not looked up, so `DP_GFX_QUAKE3MODELTAGS` is
+not offered; the server's program needs the two fields declared (`.entity tag_entity;
+.float tag_index;`).
+
 ### Portals
 
 FTEQW's `SOLID_PORTAL` (21) and `.vector(vector org, vector ang) camera_transform`
