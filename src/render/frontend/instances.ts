@@ -36,7 +36,7 @@ import {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } from "../../sim/limits.ts";
-import { type AliasHdr } from "../../sim/model/types_alias.ts";
+import { type AliasHdr, ST_FRAMETIME } from "../../sim/model/types_alias.ts";
 import {
   MF_HOLEY,
   mod_alias,
@@ -168,7 +168,12 @@ export function aliasSetupFrame(
 
   if (numposes > 1) {
     e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
-    posenum += ((time / e.lerptime) | 0) % numposes;
+    // Deviation: an ST_FRAMETIME (IQM) animation counts from -syncbase, the
+    // time its frame or model began. Quakespasm-Spiked does the same.
+    const animTime = e.model !== null && e.model.synctype === ST_FRAMETIME ?
+      Math.max(time + e.syncbase, 0) :
+      time;
+    posenum += ((animTime / e.lerptime) | 0) % numposes;
   } else {
     e.lerptime = 0.1;
   }

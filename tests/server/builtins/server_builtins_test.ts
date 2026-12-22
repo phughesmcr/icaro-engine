@@ -74,6 +74,7 @@ import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
 import { makeHull } from "../../support/hull.ts";
+import { writeIqm } from "../../support/iqm_writer.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -646,6 +647,7 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
 // PR_spawnfunc_misc_model; FTEQW pr_cmds.c PR_FallbackSpawn_Func_Detail
 Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entities the progs lacks", async () => {
   const ROOM = "maps/fallback/room.bsp";
+  const IQM = "progs/prop.iqm";
   const url = "http://pak.test/fallback/pak0.pak";
   const room = Room_Build(Room_Parse("room", {
     title: "room",
@@ -680,7 +682,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   comSetLazyPakSize(0);
-  globalThis.fetch = stubFetch(makePak([[ROOM, room]]), url);
+  globalThis.fetch = stubFetch(makePak([[ROOM, room], [IQM, writeIqm()]]), url);
   try {
     assert(await comAddPakSequence(url) === 1, "pak added");
     progs.prProfile.headerCrc = 5927;
@@ -715,10 +717,15 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
       { "classname" "misc_model" "model" "progs/format.md3" }
       { "classname" "misc_model" "model" "${ROOM}" }
       { "classname" "func_detail" "model" "${ROOM}" }
+      { "classname" "misc_model" "model" "${IQM}" }
     `);
 
     assertEqual(qcvm.prGlobalsFloat[total], 11, "spawn functions run");
-    assertEqual(sv.modelPrecache.join(), "," + ROOM, "precached once");
+    assertEqual(
+      sv.modelPrecache.join(),
+      "," + ROOM + "," + IQM,
+      "precached once",
+    );
     assertEqual(signon.data[0], svc_icaro_static, "misc_model is static");
 
     const left = sv.edicts.slice(2, sv.numEdicts).filter((e) => !e.free);
@@ -729,9 +736,13 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     assertEqual(detail[0].v.solid, SOLID_BSP, "solid");
     assertEqual(detail[0].v.movetype, MOVETYPE_PUSH, "movetype");
     assertEqual(detail[0].v.modelindex, 1, "modelindex");
-    assert(
-      !left.some((e) => pr_strings.prGetString(e.v.classname) === "misc_model"),
-      "misc_models freed",
+    const props = left.filter((e) =>
+      pr_strings.prGetString(e.v.classname) === "misc_model"
+    );
+    assertEqual(
+      props.length,
+      0,
+      "misc_models freed (a static one is sent, not kept)",
     );
   } finally {
     comSetLazyPakSize(COM_LAZY_PAK_SIZE);

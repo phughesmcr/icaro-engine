@@ -177,7 +177,7 @@ export class Model {
   type: ModType = mod_brush;
   /** Number of animation frames. */
   numframes = 0;
-  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
+  /** Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`). */
   synctype = 0;
 
   /** Combined model header and extra flags (`EF_*`, `MOD_NOLERP`, `MF_HOLEY`). */

@@ -122,7 +122,13 @@ import {
   MAX_SCOREBOARD,
   MAX_VISEDICTS,
 } from "../sim/limits.ts";
-import { DLight, Entity, EntityState } from "../sim/entity_types.ts";
+import {
+  DLight,
+  Entity,
+  EntityState,
+  entRestartSyncOnFrame,
+  entSyncBaseForModel,
+} from "../sim/entity_types.ts";
 import { vCalcRoll } from "../sim/view_roll.ts";
 import {
   anglemod,
@@ -1254,16 +1260,13 @@ function clLinkPacketEntities(frac: number): boolean {
       // or absent from the last packet resets below.
       if (ent.model !== null) ent.lerpflags |= LERP_RESETANIM;
       ent.model = model;
-      if (model != null) {
-        if (model.synctype === 1) { // ST_RAND
-          ent.syncbase = (Math.random() * 0x7fff | 0) / 0x7fff;
-        } else {
-          ent.syncbase = 0.0;
-        }
-      }
+      if (model != null) ent.syncbase = entSyncBaseForModel(model, cl.time);
     }
 
-    ent.frame = s1.frame;
+    if (ent.frame !== s1.frame) {
+      ent.frame = s1.frame;
+      entRestartSyncOnFrame(ent, cl.time);
+    }
     ent.skinnum = s1.skin;
     ent.effects = s1.effects;
     ent.alpha = s1.alpha; //johnfitz -- alpha
