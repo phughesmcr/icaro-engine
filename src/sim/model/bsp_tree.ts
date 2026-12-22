@@ -267,11 +267,90 @@ export function loadLeafs(
   }
 }
 
+// What checkTree has seen of a node: on the path from the root with its next
+// child to follow (TREE_FRONT + 1 is the back one), or done with
+const TREE_NEW = 0;
+const TREE_FRONT = 1;
+const TREE_LEAVE = 3;
+const TREE_DONE = 4;
+
+/**
+ * Refuses a tree in which a walk from one of `roots` never ends (a child leads
+ * back to a node above it) or leaves the tree (a child at or past `count`).
+ * Node `n`'s children are `front[n * stride]` and `back[n * stride]`; a
+ * negative one ends the walk. Two parents may share a child, nodes that no root
+ * reaches aren't read, and a root outside the tree is left alone. Linear in
+ * `count`, and iterative: a damaged map's tree can be as deep as it is large.
+ *
+ * Deliberate deviation: no reference checks this. They hang in their hull walks
+ * or overflow the stack in `Mod_SetParent`.
+ */
+function checkTree(
+  front: Int32Array,
+  back: Int32Array,
+  stride: number,
+  count: number,
+  roots: ArrayLike<number>,
+  errPrefix: string,
+  name: string,
+): void {
+  const state = new Uint8Array(count);
+  const path = new Int32Array(count);
+
+  for (let r = 0; r < roots.length; r++) {
+    const root = roots[r];
+    if (root < 0 || root >= count || state[root] !== TREE_NEW) continue;
+    state[root] = TREE_FRONT;
+    path[0] = root;
+    let depth = 1;
+
+    while (depth > 0) {
+      const node = path[depth - 1];
+      const next = state[node];
+      if (next === TREE_LEAVE) {
+        state[node] = TREE_DONE;
+        depth--;
+        continue;
+      }
+      state[node] = next + 1;
+
+      const child = (next === TREE_FRONT ? front : back)[node * stride];
+      if (child < 0) continue;
+      if (child >= count) {
+        comHostError(errPrefix + ": bad child " + child + " in " + name);
+      }
+      if (state[child] === TREE_NEW) {
+        state[child] = TREE_FRONT;
+        path[depth++] = child;
+      } else if (state[child] !== TREE_DONE) {
+        comHostError(errPrefix + ": looping tree in " + name);
+      }
+    }
+  }
+}
+
+/** `checkTree` for the BSP nodes */
+function checkNodes(
+  nodes: NodeTable,
+  roots: ArrayLike<number>,
+  name: string,
+): void {
+  const { children } = nodes;
+  checkTree(
+    children,
+    children.subarray(1),
+    2,
+    nodes.length,
+    roots,
+    "Mod_LoadNodes",
+    name,
+  );
+}
+
 /**
  * Links each node and leaf below `node` (a child number: `~leaf` when
- * negative) to its parent (`Mod_SetParent`). Run for a server too, where it
- * stores nothing: a damaged map's loop of nodes overflows the stack here, at
- * the load, instead of hanging the first walk down the tree.
+ * negative) to its parent (`Mod_SetParent`). A server stores nothing. The tree
+ * below `node` must have passed `checkTree`: a loop never ends here.
  */
 function setParent(
   nodes: NodeTable,
@@ -437,6 +516,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   }
 
   if (count > 0 && leafs !== null) {
+    checkNodes(out, [0], loadmodel.name);
     setParent(out, leafs, 0, -1);
   }
 }
@@ -531,7 +611,8 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
         break;
       case BSP_FORMAT_2PSB:
       case BSP_FORMAT_BSP2:
-        // Ironwail has no bounds check here either ("Spike: FIXME")
+        // checked by loadSubmodels, which knows the roots: Ironwail has no
+        // bounds check ("Spike: FIXME")
         child0 = view.getInt32(base + 4, true);
         child1 = view.getInt32(base + 8, true);
         break;
@@ -616,5 +697,39 @@ export function loadSubmodels(ctx: BspLoadContext, lump: Lump): void {
     }
 
     out[i] = sm;
+  }
+
+  checkSubmodelTrees(loadmodel, out);
+}
+
+/**
+ * Checks the trees that the submodels' hulls walk, once `loadNodes` and
+ * `loadClipnodes` have run. Hulls 1 and 2 share the clipnodes; hull 3 has no
+ * tree, so its `headnode` is never read.
+ */
+function checkSubmodelTrees(
+  loadmodel: BspLoadContext["mod"],
+  submodels: DModel[],
+): void {
+  const { nodes, name } = loadmodel;
+  if (nodes !== null) {
+    checkNodes(nodes, submodels.map((sm) => sm.headnode[0]), name);
+  }
+
+  const tree = loadmodel.hulls[1].tree;
+  if (tree !== null) {
+    // without submodels the hulls keep root 0
+    const roots = submodels.length === 0 ? [0] : submodels.flatMap(
+      (sm) => [sm.headnode[1], sm.headnode[2]],
+    );
+    checkTree(
+      tree.child0,
+      tree.child1,
+      1,
+      loadmodel.numclipnodes,
+      roots,
+      "Mod_LoadClipnodes",
+      name,
+    );
   }
 }
