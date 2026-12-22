@@ -611,10 +611,6 @@ function _finishClose(conn: ClientConnection): void {
   joinLogConnection("Connection closed:", conn.address);
 }
 
-export function WS_SearchForHosts(_xmit: boolean): void {
-  // Server doesn't search for other servers
-}
-
 /**
  * Check for new incoming connections
  */

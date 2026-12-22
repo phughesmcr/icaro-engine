@@ -159,10 +159,9 @@ export const gl_affinemodels: CvarDesc = {
   value: 0,
 };
 /**
- * 1 draws the view blend (damage, bonus, powerups, liquids) as a quad over the
- * view, as GLQuake does. Deviation: 0 doesn't drop the tint, it applies it in
- * the gamma pass as WinQuake's palette shift did (rPolyBlend, gamma.ts);
- * gl_cshiftpercent turns tints off.
+ * 1 blends the view's tint (damage, bonus, powerups, liquids) over the view, in
+ * display values as GLQuake does (gamma.ts; WebXR draws a quad, which blends in
+ * linear light: a deviation, see rPolyBlend); 0 turns the tints off. gl_cshiftpercent scales them.
  * @see WinQuake/gl_rmain.c gl_polyblend
  */
 export const gl_polyblend: CvarDesc = {

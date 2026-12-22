@@ -44,6 +44,7 @@ import { qcServices } from "../../games/shared/qc_services.ts";
 import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
 import type { OfficialServer } from "../../net/official_servers.ts";
 import type { LobbyRooms } from "../../net/transports.ts";
+import { type NetRoom, netValidRooms } from "../../net/room_list.ts";
 import {
   touchKeyboardShown,
   touchMenuShown,
@@ -57,18 +58,8 @@ import { mBigShow, mBigTop, mTapConfirm } from "./big_rows.ts";
 // its default), which is null when ?server= is not a valid address.
 export const M_BAD_LOBBY_REASON = "?server= refused";
 
-/** A lobby room in the Join Game list (mValidRooms) */
-interface MenuRoom {
-  id: string;
-  name: string;
-  map: string;
-  playerCount: number;
-  maxPlayers: number;
-  transport?: string;
-}
-
 // Room list state
-let slistRooms: MenuRoom[] = [];
+let slistRooms: NetRoom[] = [];
 /** @see WinQuake/menu.c slist_cursor */
 let slistCursor = 0;
 let slistFetching = false;
@@ -178,7 +169,7 @@ async function mFetchRooms() {
       "Failed to fetch rooms";
     conPrintf("Room fetch error: %s\n", slistError);
   } else if (reply !== null && reply.publicRooms) {
-    slistRooms = mValidRooms(reply.rooms);
+    slistRooms = netValidRooms(reply.rooms);
     if (slistRooms.length > 0) {
       slistSettled = hostTiming.realtime + LIST_SETTLE;
       if (touchKeyboardShown()) mBigShow(mListLength()); // the code's row
@@ -190,43 +181,6 @@ async function mFetchRooms() {
     slistCursor = Math.max(0, mListLength() - 1);
   }
   slistFetching = false;
-}
-
-// Keep the room entries mLanConfigDraw and Join can use; the lobby reply is
-// parsed JSON, so anything else (null, a string, a missing field) is skipped.
-function mValidRooms(rooms: readonly unknown[]): MenuRoom[] {
-  const valid: MenuRoom[] = [];
-
-  // deno-lint-ignore no-explicit-any
-  for (const room of rooms as any[]) {
-    if (room === null || typeof room !== "object") continue;
-    if (typeof room.id !== "string" || typeof room.map !== "string") continue;
-    if (room.transport === "rtc") {
-      // A room hosted in a browser (apps/lobby/lobby_rtc.ts) counts
-      // "players" and names its "hostName"
-      if (
-        Number.isFinite(room.players) === false ||
-        Number.isFinite(room.maxPlayers) === false
-      ) continue;
-      valid.push({
-        id: room.id,
-        map: room.map,
-        playerCount: room.players,
-        maxPlayers: room.maxPlayers,
-        name: typeof room.hostName === "string" ? room.hostName : "",
-        transport: "rtc",
-      });
-      continue;
-    }
-
-    if (
-      Number.isFinite(room.playerCount) === false ||
-      Number.isFinite(room.maxPlayers) === false
-    ) continue;
-    valid.push(room);
-  }
-
-  return valid;
 }
 
 // CONNECTION ERROR HANDLING

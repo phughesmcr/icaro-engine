@@ -316,6 +316,7 @@ const MOD_TITLES: Record<string, string> = {
 
 /** The Levels and Mods menus' titles (maps.ts). */
 export const quakeMapsMenu: MapsMenuGame = {
+  hasSkills: () => true,
   recheck: mLibreQuakeRecheck,
   baseHeading: () =>
     mLibreQuake() !== null ? "LibreQuake levels" : "Original Quake levels",

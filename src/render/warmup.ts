@@ -175,7 +175,7 @@ function rWarmupCompileView(
   view: THREE.PerspectiveCamera,
 ): Promise<unknown> {
   const depth = r.depth;
-  r.setOutputRenderTarget(rPostprocessWarmupTarget());
+  r.setOutputRenderTarget(rPostprocessWarmupTarget(r));
   r.depth = true;
   try {
     return r.compileAsync(s, view);

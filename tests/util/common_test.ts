@@ -17,7 +17,6 @@ import {
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
-  MSG_COORD_INT32_8,
   msgState,
 } from "../../src/net/msg_read.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
@@ -302,7 +301,7 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     sizebuf.szAlloc(sb, 256);
     msgState.netMessage = sb;
 
-    // Coords: 16, INT32_8, 24, FLOAT, INT32_16
+    // Coords: 16, FLOAT (Icaro's, msgWriteCoord), 24, FLOAT, INT32_16
     msgIo.msgWriteCoord16(sb, 12.5);
     msgIo.msgWriteCoord(sb, -100.25);
     msgIo.msgWriteShort(sb, 7);
@@ -311,8 +310,9 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     msgIo.msgWriteLong(sb, -32); // -32 / 16 = -2
 
     // Angles: 8, 16, FLOAT
-    msgIo.msgWriteAngle(sb, 90);
+    msgIo.msgWriteByte(sb, 64); // 64 / 256 of a turn
     msgIo.msgWriteAngle16(sb, 45);
+    msgIo.msgWriteAngle(sb, 90); // Icaro's: 16 bits
     msgIo.msgWriteFloat(sb, 123.5);
 
     // Strings: null, undefined, "", "hi"
@@ -324,8 +324,8 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     msgModule.msgBeginReading();
     msgState.msgCoordMode = MSG_COORD_16;
     assertEqual(msgModule.msgReadCoord(), 12.5, "MSG_COORD_16");
-    msgState.msgCoordMode = MSG_COORD_INT32_8;
-    assertEqual(msgModule.msgReadCoord(), -100.25, "MSG_COORD_INT32_8");
+    msgState.msgCoordMode = MSG_COORD_FLOAT;
+    assertEqual(msgModule.msgReadCoord(), -100.25, "msgWriteCoord's float");
     msgState.msgCoordMode = MSG_COORD_24;
     assertEqual(
       Math.abs(msgModule.msgReadCoord() - 7.2) < 1e-6,
@@ -341,6 +341,7 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     assertEqual(msgModule.msgReadAngle(), 90, "MSG_ANGLE_8");
     msgState.msgAngleMode = MSG_ANGLE_16;
     assertEqual(msgModule.msgReadAngle(), 45, "MSG_ANGLE_16");
+    assertEqual(msgModule.msgReadAngle(), 90, "msgWriteAngle's 16 bits");
     msgState.msgAngleMode = MSG_ANGLE_FLOAT;
     assertEqual(msgModule.msgReadAngle(), 123.5, "MSG_ANGLE_FLOAT");
 

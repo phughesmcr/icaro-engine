@@ -66,7 +66,7 @@ export class CommandLine {
       }
 
       // Scan one token using comParse's exact grammar (no substring slices)
-      const scan = scanComToken(text, pos, this.#scan);
+      const scan = scanComToken(text, pos, this.#scan, true);
       if (scan.nextPos === -1) return;
       pos = scan.nextPos;
 

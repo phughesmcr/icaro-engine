@@ -20,10 +20,19 @@ export const ST_SYNC = 0 as const;
 export const ST_RAND = 1 as const;
 
 /**
- * Animation synchronization mode (`ST_SYNC` or `ST_RAND`).
+ * An animation that starts at 0 when the entity's frame or model changes
+ * (`syncbase` holds minus the start time). Deviation: not in id's synctype_t; it
+ * is Quakespasm-Spiked's ST_FRAMETIME. Icaro gives it to IQM models; a .mdl or
+ * .spr file that stores synctype 2 gets it too, as in Quakespasm-Spiked.
+ * @see Quakespasm-Spiked Quake/r_alias.c R_SetupAliasFrame
+ */
+export const ST_FRAMETIME = 2 as const;
+
+/**
+ * Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`).
  * @see WinQuake/modelgen.h synctype_t
  */
-export type SyncType = typeof ST_SYNC | typeof ST_RAND;
+export type SyncType = typeof ST_SYNC | typeof ST_RAND | typeof ST_FRAMETIME;
 
 // AliasFrameType
 
@@ -162,6 +171,14 @@ export class MAliasFrameDesc {
   loop = true;
 }
 
+/** A mesh of an .md5mesh after the first: its GPU mesh and its own skins. */
+export interface AliasSurface {
+  /** Mesh handle, as AliasHdr.mesh */
+  mesh: number;
+  /** `[skin][4]` texture handles, as AliasHdr.glTextureNum */
+  glTextureNum: number[][];
+}
+
 /**
  * In-memory decoded alias (`.mdl`) or MD5 replacement model header (`gl_model.h`).
  * @see WinQuake/gl_model.h aliashdr_t
@@ -194,7 +211,7 @@ export class AliasHdr {
   numtris = 0;
   /** Number of frame descriptors in `frames`. */
   numframes = 0;
-  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
+  /** Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`). */
   synctype = 0;
   /** Model effect/behaviour flags (`EF_*`, `MF_HOLEY`, etc.). */
   flags = 0;
@@ -238,6 +255,11 @@ export class AliasHdr {
    * MD5 replacement the renderer hangs on an `.md5mesh` header.
    */
   md5?: SkelModel | null;
+  /**
+   * The meshes of an .md5mesh after the first, drawn with the first's pose
+   * (`md5.extra`, in its order): each its own mesh handle and skins.
+   */
+  surfaces?: AliasSurface[];
   // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
   // only when a renderer will build the display lists
   /** Temporary loader `STVert` array used when building display lists. */

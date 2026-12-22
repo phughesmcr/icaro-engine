@@ -81,7 +81,6 @@ import {
   WS_Listen,
   WS_QGetMessage,
   WS_QSendMessage,
-  WS_SearchForHosts,
   WS_SendUnreliableMessage,
   WS_SetConfig,
   WS_SetSocketAllocator,
@@ -454,7 +453,6 @@ async function Host_Init_Server(choice: GameChoice) {
     initialized: false,
     init: WS_Server_Init,
     listen: WS_Listen,
-    searchForHosts: WS_SearchForHosts,
     connect: () => null, // Server doesn't connect out
     shutdown: WS_Shutdown,
     checkNewConnections: WS_CheckNewConnections,

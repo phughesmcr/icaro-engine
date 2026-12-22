@@ -213,7 +213,7 @@ function decodeClientdata(msg, from = null) {
     d.nails = bits & SU_NAILS ? short() : f.nails;
     d.rockets = bits & SU_ROCKETS ? short() : f.rockets;
     d.cells = bits & SU_CELLS ? short() : f.cells;
-    d.weapon = bits & SU_ACTIVEWEAPON ? msgReadByte() : f.weapon;
+    d.weapon = bits & SU_ACTIVEWEAPON ? msgReadLong() : f.weapon;
     d.alpha = bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : f.alpha;
     assertEqual(msgState.msgBadRead, false, "no read past the end");
     assertEqual(
@@ -251,6 +251,11 @@ Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255 as shor
     ent.v.ammo_cells = -4;
     ent.v.weapon = 4;
     const d = readClientdata(ent);
+    assertEqual(d.weapon, 4, "weapon");
+    // a value past a byte (Alkaline's, the axe's 4096) arrives whole
+    ent.v.weapon = 4096;
+    assertEqual(readClientdata(ent).weapon, 4096, "the axe, whole");
+    ent.v.weapon = 4;
     assertEqual(d.armor, 250, "armour");
     assertEqual(d.ammo, 65535, "ammo past 65535 stops there");
     assertEqual(d.shells, 300, "shells");
@@ -267,7 +272,7 @@ Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255 as shor
   }
 });
 
-Deno.test("SV_WriteClientdataToMessage sends a mission pack's weapon as its bit number", () => {
+Deno.test("SV_WriteClientdataToMessage sends a mission pack's weapon whole too, and none as 0", () => {
   const ent = new Edict(1, 105);
   const oldPlayer = svUser.svPlayer;
   const oldMission = comArgsState.missionPack;
@@ -276,11 +281,11 @@ Deno.test("SV_WriteClientdataToMessage sends a mission pack's weapon as its bit 
     ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
     ent.v.ammo_shells = 7;
     ent.v.ammo_cells = 9;
-    ent.v.weapon = 4096; // a bit: its number goes
-    assertEqual(readClientdata(ent).weapon, 12, "the bit's number");
-    ent.v.weapon = 0; // none: 255, which no bit has
+    ent.v.weapon = 4096; // the bit itself, not its number
+    assertEqual(readClientdata(ent).weapon, 4096, "the value");
+    ent.v.weapon = 0; // none
     const d = readClientdata(ent);
-    assertEqual(d.weapon, 255, "no weapon");
+    assertEqual(d.weapon, 0, "no weapon");
     assertEqual(d.shells, 7, "shells, not shifted");
     assertEqual(d.cells, 9, "cells, not shifted");
   } finally {

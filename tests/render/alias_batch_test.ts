@@ -16,7 +16,7 @@ const {
   ALIAS_INSTANCE_SHADE,
   ALIAS_INSTANCE_STRIDE,
 } = await import("../../src/render/materials.ts");
-const { INSTANCE_ALIAS, INSTANCE_GUN } = await import(
+const { INSTANCE_ADDITIVE, INSTANCE_ALIAS, INSTANCE_GUN } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const { newInstanceTable } = await import("../../src/render/shared/tables.ts");
@@ -136,6 +136,16 @@ Deno.test("alias batch: alpha, the gun and an entity's own skin are drawn on the
   t.skinImage[6] = t.skinImage[7] = "gfx/a_skin.png";
   const { batched, shown } = pass(t);
   assertEqual(batched.join(), "0,0,0,0,0,0,0,0", "none batched");
+  assertEqual(shown.length, 0, "no batch");
+});
+
+Deno.test("alias batch: additive rows are drawn on their own, as alpha ones are", () => {
+  aliasBatchesClear();
+  const t = table(2);
+  t.flags[0] |= INSTANCE_ADDITIVE;
+  t.flags[1] |= INSTANCE_ADDITIVE;
+  const { batched, shown } = pass(t);
+  assertEqual(batched.join(), "0,0", "none batched");
   assertEqual(shown.length, 0, "no batch");
 });
 

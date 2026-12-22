@@ -8,6 +8,7 @@
 // reads nothing of their entities.
 
 import {
+  INSTANCE_ADDITIVE,
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
@@ -36,8 +37,9 @@ import {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } from "../../sim/limits.ts";
-import { type AliasHdr } from "../../sim/model/types_alias.ts";
+import { type AliasHdr, ST_FRAMETIME } from "../../sim/model/types_alias.ts";
 import {
+  EF_NOSHADOW,
   MF_HOLEY,
   mod_alias,
   mod_brush,
@@ -168,7 +170,12 @@ export function aliasSetupFrame(
 
   if (numposes > 1) {
     e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
-    posenum += ((time / e.lerptime) | 0) % numposes;
+    // Deviation: an ST_FRAMETIME (IQM) animation counts from -syncbase, the
+    // time its frame or model began. Quakespasm-Spiked does the same.
+    const animTime = e.model !== null && e.model.synctype === ST_FRAMETIME ?
+      Math.max(time + e.syncbase, 0) :
+      time;
+    posenum += ((animTime / e.lerptime) | 0) % numposes;
   } else {
     e.lerptime = 0.1;
   }
@@ -471,6 +478,25 @@ export function instanceOwners(): readonly Entity[] {
   return _owners;
 }
 
+// The keys of the entity's meshes after the first (an .md5mesh with several),
+// by the entity's own key: mesh k is _surfaceKeys.get(key)[k - 1]. Each mesh
+// is a row of its own, so each has a draw cache of its own.
+const _surfaceKeys = new Map<number, number[]>();
+
+function surfaceKey(e: Entity, k: number): number {
+  const key = instanceKey(e);
+  let keys = _surfaceKeys.get(key);
+  if (keys === undefined) {
+    keys = [];
+    _surfaceKeys.set(key, keys);
+  }
+  while (keys.length < k) {
+    keys.push(_nextKey++);
+    _owners.push(e);
+  }
+  return keys[k - 1];
+}
+
 // The entity of each row of the table last filled, for alias_light.ts
 const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
 
@@ -484,6 +510,7 @@ export function instancesNewMap(t: InstanceTable): void {
     _owners[i].renderKey = 0;
   }
   _owners.length = 0;
+  _surfaceKeys.clear();
   _nextKey = 1;
   _rowEntity.fill(null);
   t.bones.fill(null);
@@ -513,7 +540,7 @@ function beginRow(
   t.count = row + 1;
   _rowEntity[row] = e;
   t.kind[row] = kind;
-  t.flags[row] = flags;
+  t.flags[row] = e.additive === true ? flags | INSTANCE_ADDITIVE : flags;
   t.key[row] = instanceKey(e);
   t.label[row] = e._entityIndex !== undefined ? e._entityIndex : 0;
   t.mesh[row] = -1;
@@ -558,8 +585,18 @@ export function instanceModelSkin(
   time: number,
 ): void {
   // C: anim = (int)(cl.time*10) & 3
+  instanceSkinSlots(t, row, hdr.glTextureNum, skinnum, time);
+}
+
+// instanceModelSkin for a table of skins
+function instanceSkinSlots(
+  t: InstanceTable,
+  row: number,
+  skins: number[][],
+  skinnum: number,
+  time: number,
+): void {
   const anim = Math.floor(time * 10) & 3;
-  const skins = hdr.glTextureNum;
   let frames: number[] | undefined = skins[skinnum];
   if (frames === undefined) frames = skins[0];
   if (frames === undefined) return; // no skins: beginRow wrote -1
@@ -618,7 +655,8 @@ export function instancesWriteAlias(
   if (e.model!.doublesize) flags |= INSTANCE_DOUBLESIZE;
   // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
   if (
-    r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun
+    r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun &&
+    (e.effects & EF_NOSHADOW) === 0
   ) {
     flags |= INSTANCE_SHADOW;
   }
@@ -638,6 +676,31 @@ export function instancesWriteAlias(
   t.pose1[row] = _lerp.pose1;
   t.pose2[row] = _lerp.pose2;
   t.blend[row] = _lerp.blend;
+  // an .md5mesh's other meshes: a row each, posed as the first. No shadow
+  // (the first's covers its own mesh), and not the mirror's body (its row
+  // has to be the table's last).
+  if (hdr.surfaces !== undefined && (flags & INSTANCE_MIRROR_ONLY) === 0) {
+    for (let k = 0; k < hdr.surfaces.length; k++) {
+      const surface = hdr.surfaces[k];
+      const extra = beginRow(
+        t,
+        e,
+        INSTANCE_SKELETAL,
+        flags & ~INSTANCE_SHADOW,
+      );
+      if (extra < 0) break;
+      t.key[extra] = surfaceKey(e, k + 1);
+      t.mesh[extra] = surface.mesh;
+      instanceSkinSlots(t, extra, surface.glTextureNum, e.skinnum, time);
+      t.bones[extra] = e.skelBones;
+      t.originZ[extra] = e.origin[2];
+      writeVec3(t.origin, extra, _lerp.origin);
+      writeVec3(t.angles, extra, _lerp.angles);
+      t.pose1[extra] = _lerp.pose1;
+      t.pose2[extra] = _lerp.pose2;
+      t.blend[extra] = _lerp.blend;
+    }
+  }
   return row;
 }
 

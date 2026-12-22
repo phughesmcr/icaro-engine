@@ -47,6 +47,11 @@ import {
   prSetGlobalInt,
   prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
+import {
+  pfBufCreate,
+  prStrbufOf,
+  prStrbufPush,
+} from "../../../src/vm/string_buffer.ts";
 import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
 
 await TD_WithBasePak((pak) =>
@@ -346,13 +351,48 @@ Deno.test("uri_get allows 32 requests in flight and not a 33rd", async () => {
   });
 });
 
-Deno.test("uri_get refuses a string buffer argument", async () => {
+Deno.test("uri_post sends a string buffer's strings joined, and refuses a buffer that isn't there", async () => {
   await withPort((requests) => {
     load();
-    captured(() => {
-      assertEqual(call(ORIGIN + "/", 1, "text/plain", "-", 3), 0);
+    const handle = inVM(() => {
+      clQcvm.prArgc = 0;
+      pfBufCreate();
+      const h = prGlobalFloat(OFS_RETURN);
+      const buf = prStrbufOf(h);
+      prStrbufPush(buf, "a=1");
+      buf.push(null);
+      prStrbufPush(buf, "b=2");
+      return h;
     });
-    assertEqual(requests.length, 0);
+    assertEqual(call(ORIGIN + "/", 1, "text/plain", "&", handle), 1);
+    assertEqual(requests[0].method, "POST");
+    assertEqual(new TextDecoder().decode(requests[0].body), "a=1&b=2");
+    captured(() => {
+      assertEqual(call(ORIGIN + "/", 2, "text/plain", "&", 99), 0);
+    });
+    assertEqual(requests.length, 1);
+
+    // a buffer that joins to more than the cap is refused before it is built,
+    // for an origin that isn't approved too
+    const big = inVM(() => {
+      clQcvm.prArgc = 0;
+      pfBufCreate();
+      const h = prGlobalFloat(OFS_RETURN);
+      const buf = prStrbufOf(h);
+      for (let i = 0; i < 65536; i++) prStrbufPush(buf, "ab");
+      return h;
+    });
+    const sep = "x".repeat(16000);
+    captured(() =>
+      assertEqual(call(ORIGIN + "/", 3, "text/plain", sep, big), 0)
+    );
+    captured(() =>
+      assertEqual(call("https://api.test/", 4, "text/plain", sep, big), 0)
+    );
+    assertEqual(requests.length, 1);
+    // a GET sends no body, so the buffer isn't joined
+    assertEqual(call(ORIGIN + "/", 5, "", sep, big), 1);
+    assertEqual(requests[1].body, null);
   });
 });
 

@@ -38,6 +38,7 @@ import {
   IT_SUIT,
   IT_SUPER_NAILGUN,
   IT_SUPER_SHOTGUN,
+  RIT_AXE,
 } from "./constants.ts";
 import { quakeArgsState } from "./content.ts";
 
@@ -150,7 +151,6 @@ const WEAPON_KINDS = new Set([
 
 const KEY_KINDS = new Set(["gold_key", "silver_key"]);
 
-// The axe is first: its stat arrives as 0, so weapon index 1 is the special case
 const WEAPON_NAMES: readonly (readonly [number, string])[] = [
   [IT_AXE, "axe"],
   [IT_SHOTGUN, "shotgun"],
@@ -162,14 +162,8 @@ const WEAPON_NAMES: readonly (readonly [number, string])[] = [
   [IT_LIGHTNING, "thunderbolt"],
 ];
 
-// The server sends the weapon as a byte, so the axe (4096) arrives as 0
-function holdsAxe(): boolean {
-  return cl.stats[STAT_ACTIVEWEAPON] === 0 && (cl.items & IT_AXE) !== 0;
-}
-
 function weaponName(): string {
   const w = cl.stats[STAT_ACTIVEWEAPON];
-  if (holdsAxe()) return "axe";
   if (w === 0) return "none";
   for (let i = 0; i < WEAPON_NAMES.length; i++) {
     if (w === WEAPON_NAMES[i][0]) return WEAPON_NAMES[i][1];
@@ -239,7 +233,9 @@ function mapGlyph(kind: string): number {
 }
 
 function weaponLimit(): AgentWeaponLimit {
-  return holdsAxe() ? "melee" : "ammo";
+  // Rogue's bit 4096 is the lava nailgun; its axe is 2048
+  const axe = quakeArgsState.rogue === true ? RIT_AXE : IT_AXE;
+  return cl.stats[STAT_ACTIVEWEAPON] === axe ? "melee" : "ammo";
 }
 
 /** Quake's RegisteredGame.agent (client_registry.ts). */

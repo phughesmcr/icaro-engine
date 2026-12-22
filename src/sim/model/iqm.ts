@@ -26,7 +26,7 @@
 
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
-import { AliasHdr, MAliasFrameDesc } from "./types_alias.ts";
+import { AliasHdr, MAliasFrameDesc, ST_FRAMETIME } from "./types_alias.ts";
 import { MD5_DONE, mod_alias, mod_ext_invalid, type Model } from "./types.ts";
 import {
   modHasUploader,
@@ -816,7 +816,7 @@ export function modLoadIQMModel(mod: Model, buffer: ArrayBuffer): void {
 
     mod.type = mod_alias;
     mod.numframes = hdr.numframes;
-    mod.synctype = hdr.synctype;
+    mod.synctype = ST_FRAMETIME; // an IQM animation starts when its frame does
     mod.flags = hdr.flags;
     skelCalcBounds(skel, mod.mins, mod.maxs);
     let r = 0;

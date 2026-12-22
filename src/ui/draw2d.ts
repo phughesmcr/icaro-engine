@@ -523,7 +523,8 @@ function pushQuad(
  * Appends a quad of a picture: the texels (sx, sy, sw, sh) of image, drawn into
  * (x, y, w, h) in virtual pixels, multiplied by rgba (D2D_WHITE for none) and
  * the current alpha. A rectangle outside the picture is clipped to it, which
- * draws nothing for the part that is outside.
+ * draws nothing for the part that is outside. A negative width or height
+ * mirrors the picture (both negative, or a negative source too, cancel).
  */
 export function d2dDrawImage(
   image: D2DImage,
@@ -539,22 +540,29 @@ export function d2dDrawImage(
 ): void {
   if (_clipEmpty || w === 0 || h === 0 || sw === 0 || sh === 0) return;
 
-  // a negative size is the rectangle it spans, as a canvas's drawImage takes it
+  // a negative size covers the rectangle it spans, mirrored: the vertices keep
+  // their order, as Ironwail's Draw_SubPic has them (two negatives cancel)
+  let flipX = false;
+  let flipY = false;
   if (sw < 0) {
     sx += sw;
     sw = -sw;
+    flipX = !flipX;
   }
   if (sh < 0) {
     sy += sh;
     sh = -sh;
+    flipY = !flipY;
   }
   if (w < 0) {
     x += w;
     w = -w;
+    flipX = !flipX;
   }
   if (h < 0) {
     y += h;
     h = -h;
+    flipY = !flipY;
   }
 
   // GL would clamp to the edge texels outside the picture; a canvas draws
@@ -562,25 +570,28 @@ export function d2dDrawImage(
   // is drawn into the matching part of the destination
   const fx = w / sw;
   const fy = h / sh;
+  // a mirrored axis has its destination edges the other way round
   if (sx < 0) {
-    x -= sx * fx;
+    if (!flipX) x -= sx * fx;
     w += sx * fx;
     sw += sx;
     sx = 0;
   }
   if (sy < 0) {
-    y -= sy * fy;
+    if (!flipY) y -= sy * fy;
     h += sy * fy;
     sh += sy;
     sy = 0;
   }
   if (sx + sw > image.width) {
     const over = sx + sw - image.width;
+    if (flipX) x += over * fx;
     w -= over * fx;
     sw -= over;
   }
   if (sy + sh > image.height) {
     const over = sy + sh - image.height;
+    if (flipY) y += over * fy;
     h -= over * fy;
     sh -= over;
   }
@@ -595,10 +606,10 @@ export function d2dDrawImage(
     y,
     w,
     h,
-    (image.x + sx) * invX,
-    (image.y + sy) * invY,
-    (image.x + sx + sw) * invX,
-    (image.y + sy + sh) * invY,
+    (image.x + (flipX ? sx + sw : sx)) * invX,
+    (image.y + (flipY ? sy + sh : sy)) * invY,
+    (image.x + (flipX ? sx : sx + sw)) * invX,
+    (image.y + (flipY ? sy : sy + sh)) * invY,
     packColor(rgba),
   );
 }

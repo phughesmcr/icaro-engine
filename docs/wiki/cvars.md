@@ -39,7 +39,8 @@ Ironwail that Icaro lacks:
 | `r_waterquality` | QS | not planned | liquids are warped for each pixel, so there is no warp image to tessellate |
 | Other drawing: `gl_zfix`, `r_lightmapwide`, `r_quadparticles`, `r_vfog`, `r_dither`, `gl_lodbias`, `gl_compress_textures`, `external_textures` | QS, IW | missing | |
 | `r_stereo*` | QS | missing | |
-| `r_alphasort`, `r_oit` | IW | not planned | Three.js sorts see-through surfaces ([renderer](renderer.md)) |
+| `r_alphasort` | IW | done | Back to front for see-through entities; 0 leaves them unsorted ([renderer](renderer.md)) |
+| `r_oit` | IW | not planned | Order-independent blending; entities are sorted instead ([renderer](renderer.md)) |
 | Debug views: `r_showbboxes_*`, `r_showfields*`, `r_showskel` | IW | missing | |
 | Ironwail's software look: `r_softemu_*` | IW | missing | |
 | `gl_texturemode` | QS, IW | partial | a command, as in id, so it isn't saved and has no value to complete |
@@ -50,7 +51,7 @@ Ironwail that Icaro lacks:
 | Gyro and flick stick for gamepads (`gyro_*`, `joy_flick*`), `joy_device`, `joy_always_active` | IW | missing | touch has its own `touch_gyro_*` |
 | `sv_gameplayfix_random` | IW | missing | changes how QuakeC's `random()` behaves |
 | `snd_mixspeed`, `snd_filterquality`, `sndspeed` | QS, IW | missing | |
-| QS and IW's window: `vid_width`, `vid_height`, `vid_fullscreen`, `vid_borderless`, `vid_refreshrate`, `vid_bpp`, `vid_fsaa*`, `vid_desktopfullscreen`, `vid_saveresize` | QS, IW | not planned | the browser owns the window. `vid_fullscreen` is a command ([console](console.md)) |
+| QS and IW's window: `vid_width`, `vid_height`, `vid_fullscreen`, `vid_borderless`, `vid_refreshrate`, `vid_bpp`, `vid_desktopfullscreen`, `vid_saveresize` | QS, IW | not planned | the browser owns the window. `vid_fullscreen` is a command ([console](console.md)) |
 | `sys_throttle`, `in_debugkeys`, `in_disablemacosxmouseaccel`, `sv_netsort` | QS, IW | not planned | |
 | WinQuake's joystick (`joystick`, `joyname`, `joyadv*`, `joy*sensitivity`, `joy*threshold`, `joywwhack*`) | id | not planned | a browser gives standard sticks, set by Ironwail's `joy_*` |
 | Modems (`_config_com_*`, `_config_modem_*`) | id | not planned | |

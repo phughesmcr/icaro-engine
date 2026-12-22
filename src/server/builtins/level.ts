@@ -7,7 +7,11 @@ import {
   svc_icaro_static,
   svc_lightstyle,
 } from "../../net/protocol/protocol_defs.ts";
-import { ENTALPHA_ZERO, MAX_LIGHTSTYLES, SOLID_BSP } from "../../sim/limits.ts";
+import {
+  ENTALPHA_ZERO,
+  MAX_SV_LIGHTSTYLES,
+  SOLID_BSP,
+} from "../../sim/limits.ts";
 import {
   type Edict,
   prEdictToProg,
@@ -36,7 +40,7 @@ import {
 import { prParmKey } from "../../vm/progdefs.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { svEmitEffect } from "./particles.ts";
-import { svEntScale } from "../entity_send.ts";
+import { svEntScale, svWireEffects } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { svs, svServer } from "../state.ts";
@@ -52,10 +56,10 @@ export function pfLightstyle(): void {
   const style = prGlobalFloat(OFS_PARM0) | 0;
   const val = prGlobalString(OFS_PARM1);
 
-  // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: bounds
-  // check the style, which id used unchecked to index sv.lightstyles and
-  // sent to clients (whose clParseServerMessage stops on >= 64)
-  if (style < 0 || style >= MAX_LIGHTSTYLES) {
+  // Deliberate deviation from id: bounds check the style, which id used
+  // unchecked to index sv.lightstyles. Quakespasm-Spiked and FTEQW take
+  // more than id's 64; Icaro takes every style svc_lightstyle's byte names.
+  if (style < 0 || style >= MAX_SV_LIGHTSTYLES) {
     conDPrintf("PF_lightstyle: invalid style " + style + "\n");
     return;
   }
@@ -105,6 +109,10 @@ export function pfMakestatic(): void {
     state.origin[i] = ent.v.origin[i];
     state.angles[i] = ent.v.angles[i];
   }
+  // Quakespasm-Spiked's PF_sv_makestatic keeps the entity's state, effects
+  // included (EF_FULLBRIGHT, EF_ADDITIVE ...), so a static glows or adds as
+  // a moving entity does
+  state.effects = svWireEffects(ent.v.effects);
   state.alpha = ent.alpha; //johnfitz -- alpha
   state.scale = svEntScale(ent);
   state.emitEffect = svEmitEffect(ent);
@@ -145,9 +153,10 @@ export function pfSpawnFallback(ent: Edict, classname: string): boolean {
 
   // Deviations: QSS and FTE give an entity with no model "*null", and a
   // missing model costs them a warning. Here such an entity is freed, as is
-  // one naming a format the model loader would stop on (a map's .md3).
+  // one naming a format the model loader can't read (a map's .md3). An .iqm
+  // is kept: the loader reads it.
   const name = prGetString(ent.v.model);
-  const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
+  const mod = /^\*|\.(mdl|iqm|spr|bsp)$/i.test(name) ?
     modForName(name, false) :
     null;
   if (mod === null || (!isStatic && mod.type !== mod_brush)) {

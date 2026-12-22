@@ -348,10 +348,10 @@ export function digestBytes(name: string, data: Uint8Array): Uint8Array | null {
     case "SHA2-512":
       return sha512(data, false);
     case "CRC16": {
-      // Deviation: most significant byte first (FTEQW's hash_crc16 wasn't
-      // read for its order)
+      // Least significant byte first, as FTEQW's CRC16_Finish and
+      // Quakespasm-Spiked's PF_digest_hex do
       const crc = crcBlock(data);
-      return Uint8Array.of(crc >> 8, crc & 0xff);
+      return Uint8Array.of(crc & 0xff, crc >> 8);
     }
     default:
       return null;
