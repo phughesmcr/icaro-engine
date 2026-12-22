@@ -491,7 +491,9 @@ export function prThreadsLoad(
     // the strings go in the table only for a thread that is kept
     for (const p of parsed) {
       for (const [l, text] of p.strings) {
-        p.frame.locals[l] = prAppendString(text);
+        // offset 0 is the empty string in every program, so it stays one
+        // through the next save, whatever type the slot is
+        p.frame.locals[l] = text === "" ? 0 : prAppendString(text);
       }
     }
     vm.prThreads.push({

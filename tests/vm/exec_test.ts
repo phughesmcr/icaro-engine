@@ -1536,6 +1536,21 @@ Deno.test("a savegame saves an empty zoned or temp string in an untyped local as
       frame.includes(' ""'),
       kind + " empty string saved as text: " + frame,
     );
+    // still asleep at the next save: it must not become a raw offset
+    const again: string[] = [];
+    withProgs(sleeperProgs(false, "none").p, () => {
+      prInitBuiltins();
+      prThreadsClear();
+      prThreadsLoad(lines, 10);
+      const back = qcvm.prThreads[0].frames[0].locals[0];
+      assert(back === 0, kind + " empty string comes back as offset 0");
+      prThreadsSave(again);
+    }, { bits: 16 });
+    assert(
+      again.find((l) => l.startsWith("qc.frame ")) ===
+        frame.replace(' ""', " 00000000"),
+      kind + " second save: " + again.join("|"),
+    );
   }
 });
 
