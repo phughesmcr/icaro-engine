@@ -404,6 +404,28 @@ Deno.test("Sky_LoadSkyBoxFaces keeps the faces within gl_max_size", async () => 
   }
 });
 
+Deno.test("Sky_LoadSkyBoxFaces caps a stretched box whatever gl_max_size is", () => {
+  const old = gl_max_size.value;
+  try {
+    gl_max_size.value = 0; // no cap
+    // 16384x1 faces would else become 16384x16384
+    const thin = { width: 16384, height: 1, data: new Uint8Array(16384 * 4) };
+    const loaded = skyLoadSkyBoxFaces("x", [
+      thin,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    assertEqual(loaded.size, 2048, "capped");
+    const face = loaded.faces.find((f) => f !== null);
+    assertEqual(face.length, 2048 * 2048 * 4, "one face");
+  } finally {
+    gl_max_size.value = old;
+  }
+});
+
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {
   try {
     await skyNewMap(worldspawn('"_sky" "__test_a/a_"'));

@@ -167,12 +167,16 @@ function skyResizeFace(image: DecodedImage, size: number): Uint8Array {
   return out;
 }
 
+/** The most a box with faces of different shapes is stretched to, a side. */
+const SKYBOX_STRETCH_MAX = 2048;
+
 /**
  * The image part of skyLoadSkyBox, from the faces already read. Returns
  * { size, faces } with faces the six RGBA faces in cubemapOrder (null for a
  * missing one, which is drawn black), or null when no face loaded.
  *
- * gl_max_size caps the faces' size, as Ironwail's glShrinkImage does (gl_picmip
+ * gl_max_size caps the faces' size (and a stretched box has a cap of
+ * SKYBOX_STRETCH_MAX of its own), as Ironwail's glShrinkImage does (gl_picmip
  * doesn't apply to a box). Faces that aren't all square and the same size are
  * each stretched to one square, the largest side among them: Ironwail draws
  * them as six separate quads, each face over its side of the cube; stretched
@@ -210,6 +214,10 @@ export function skyLoadSkyBoxFaces(
   // 0 sets no cap
   const maxSize = gl_max_size.value | 0;
   if (maxSize > 0 && size > maxSize) size = maxSize;
+  // A box that has to be stretched to a square is capped whatever gl_max_size
+  // is: a 16384x1 face would else become a 1 GB square. (Sets that are all
+  // square and one size are passed on as they are.)
+  if (!samesize && size > SKYBOX_STRETCH_MAX) size = SKYBOX_STRETCH_MAX;
 
   const faces: (Uint8Array | null)[] = new Array(6);
   for (let i = 0; i < 6; i++) {
