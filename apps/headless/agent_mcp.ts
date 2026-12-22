@@ -47,8 +47,11 @@
 //
 // Long calls (mcp/long_calls.ts): step, goto, use and attack run for at most
 // AGENT_MCP_CALL_BUDGET (55 s of wall time). A call that runs out of it stops
-// where it is, answers the observation there with a paused field and the call
-// that goes on, and a resumed run is the same run. A request that declares the
+// where it is, parked between two tics with its own state kept, answers the
+// observation there with a paused field and a handle, and the call with that
+// handle alone (resume) lets it go on, a new budget to it: the same run as one
+// call. Any other call to the session drops the parked one first, and says so.
+// A request that declares the
 // io.modelcontextprotocol/tasks extension (protocol 2026-07-28 only) instead
 // becomes a Task, with AGENT_MCP_TASK_BUDGET (5 min) and its status message
 // following the game's progress; tasks/cancel stops it as a cancel does. The
@@ -341,6 +344,9 @@ const START_ARGS = z.strictObject({
 
 const STEP_ARGS = z.strictObject({
   session: SESSION,
+  resume: z.string().optional().describe(
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+  ),
   buttons: z.string().optional().describe(BUTTONS_DESC),
   yaw: z.number().optional().describe(
     "Turn by this many degrees first; + turns left",
@@ -365,6 +371,9 @@ const STEP_ARGS = z.strictObject({
 
 const GOTO_ARGS = z.strictObject({
   session: SESSION,
+  resume: z.string().optional().describe(
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+  ),
   id: int(1, 65535).optional().describe(
     "Entity number, as #id in the observation",
   ),
@@ -386,6 +395,9 @@ const GOTO_ARGS = z.strictObject({
 
 const USE_ARGS = z.strictObject({
   session: SESSION,
+  resume: z.string().optional().describe(
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+  ),
   id: int(1, 65535).optional().describe(
     "The button's or door's number, as #id in the observation (default: the one you face or can reach)",
   ),
@@ -410,7 +422,12 @@ const TURN_TO_ARGS = z.strictObject({
 
 const ATTACK_ARGS = z.strictObject({
   session: SESSION,
-  id: int(1, 65535).describe("Entity number, as #id in the observation"),
+  resume: z.string().optional().describe(
+    "The handle of a paused call: it goes on from where it stopped, with a new time limit. Send nothing else",
+  ),
+  id: int(1, 65535).optional().describe(
+    "Entity number, as #id in the observation (needed unless resume)",
+  ),
   max_tics: int(1, ATTACK_MAX_TICS).optional().describe(
     "Give up after this many tics (default " + ATTACK_DEFAULT_TICS +
       " = 10 s; at most " + ATTACK_MAX_TICS + ")",
@@ -865,6 +882,12 @@ export class AgentMcpSessions {
 
 // An op's answer with the footer, and the footer's facts in its data
 function stamped({ text, data }: Answer, r: OpResult, next = ""): Answer {
+  // a request that ran first dropped the call a pause left parked
+  if (r.dropped !== undefined) {
+    text = "the paused " + r.dropped + " was dropped: this call ran first\n" +
+      text;
+    data = { ...data, dropped: r.dropped };
+  }
   // benchmark's record, a line each, before the footer's last line
   for (const entry of r.record ?? []) text += "\n" + session_record_line(entry);
   const written = r.written === true;
@@ -879,6 +902,19 @@ function stamped({ text, data }: Answer, r: OpResult, next = ""): Answer {
       ...(written ? { written } : {}),
     },
   };
+}
+
+// A long op's resume is the handle alone, and its own arguments otherwise
+function resume_check(op: string, args: Record<string, unknown>): void {
+  if (args.resume !== undefined) {
+    if (
+      Object.keys(args).some((k) => k !== "resume" && args[k] !== undefined)
+    ) {
+      throw new Error(op + ": resume takes the handle and nothing else");
+    }
+  } else if (op === "attack" && args.id === undefined) {
+    throw new Error("attack takes id (or resume)");
+  }
 }
 
 // Runs a play op in the session's child (or in dev a dev op, named as its
@@ -920,6 +956,7 @@ function tool(
     ) =>
       sessions.call(id, op, async (s) => {
         check?.(args);
+        if (bounded === true) resume_check(op, args);
         if (bounded === false) {
           return answer(id, args, await s.request(op, args) as OpResult, 0);
         }
@@ -1007,7 +1044,7 @@ function play_tools(
   const bench = profile === "benchmark";
   const step: ToolSpec = {
     description:
-      "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
+      "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation. Past a minute it waits where it is and gives a handle: call it again with resume (any other call drops it). A cancel stops it at its next tic.",
     inputSchema: bench ?
       BENCH_STEP_ARGS :
       dev !== null ?
@@ -1054,13 +1091,13 @@ function play_tools(
     ["step", step],
     ["goto", {
       description:
-        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
+        "Walks to an entity (#id from the observation) or a point along the level's walk graph, then returns the observation. The first line says how it ended: arrived, blocked (and by what), took damage, new enemy, died, level changed, no path, or timeout. Past a minute it waits where it is and gives a handle: call it again with resume (any other call drops it). A cancel stops it at its next tic.",
       inputSchema: GOTO_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
     ["use", {
       description:
-        "Presses a button or opens a door (#id, or the one you face or can reach): walks into it, or shoots one that is shot, then returns the observation. The first line says how it ended: fired, already pressed, already moving, didn't fire or doesn't open by touch (and what opens it), or as goto ends. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
+        "Presses a button or opens a door (#id, or the one you face or can reach): walks into it, or shoots one that is shot, then returns the observation. The first line says how it ended: fired, already pressed, already moving, didn't fire or doesn't open by touch (and what opens it), or as goto ends. Past a minute it waits where it is and gives a handle: call it again with resume (any other call drops it). A cancel stops it at its next tic.",
       inputSchema: USE_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],
@@ -1072,7 +1109,7 @@ function play_tools(
     }],
     ["attack", {
       description:
-        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. Past a minute it pauses and says which call goes on; a cancel stops it at its next tic.",
+        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout. Past a minute it waits where it is and gives a handle: call it again with resume (any other call drops it). A cancel stops it at its next tic.",
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     }],

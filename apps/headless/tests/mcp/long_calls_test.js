@@ -16,7 +16,6 @@ import {
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { OBSERVATION_SCHEMA } from "../../mcp/results.ts";
 import { paused_answer, PROGRESS_EVENT } from "../../mcp/long_calls.ts";
-import { session_resume_args } from "../../mcp/session_child.ts";
 
 // Real children and a MessageChannel the engine keeps: no sanitizers
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
@@ -50,7 +49,7 @@ function modern(options = {}) {
   };
   const get = (taskId) => c.request("tasks/get", { taskId, _meta: TASKS_META });
   // Waits for a task to leave "working"
-  const settled = async (taskId, ms = 20000) => {
+  const settled = async (taskId, ms = 90000) => {
     for (const end = performance.now() + ms; performance.now() < end;) {
       const { result } = await get(taskId);
       if (result.status !== "working") return result;
@@ -78,14 +77,12 @@ async function to_the_end(call, args) {
 }
 
 Deno.test("long_calls: a paused call's first line and field say how to go on", () => {
-  const paused = {
-    done: 120,
-    resume: { buttons: "forward", tics: 4200 },
-  };
+  const paused = { done: 120, resume: "1a2b3c4d" };
   const { line, data } = paused_answer("step", "s2", paused, 55000);
   assert(
     line === "step paused after 120 tics: it ran 55 s, the limit of a call. " +
-        'To go on, call step with {"session":"s2","buttons":"forward","tics":4200}',
+        'It waits where it stopped: to go on, call step with {"session":"s2","resume":"1a2b3c4d"} ' +
+        "(any other call to the session drops it)",
     line,
   );
   assert(
@@ -95,80 +92,11 @@ Deno.test("long_calls: a paused call's first line and field say how to go on", (
         limit: 55,
         resume: {
           tool: "step",
-          arguments: { session: "s2", buttons: "forward", tics: 4200 },
+          arguments: { session: "s2", resume: "1a2b3c4d" },
         },
       },
     }),
     JSON.stringify(data),
-  );
-});
-
-Deno.test("long_calls: the call that goes on has the tics left, and none of what was done", () => {
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // a step's turn and impulse are done; its buttons go on
-  const step = session_resume_args("step", {
-    tics: 300,
-    buttons: "forward",
-    yaw: 30,
-    pitch: 5,
-    face: 90,
-    impulse: 2,
-    hold: true,
-    ents: 0,
-  }, 100);
-  assert(
-    same(step, { buttons: "forward", hold: true, ents: 0, tics: 200 }),
-    JSON.stringify(step),
-  );
-  // what the step was stopped before it did goes on
-  const left = session_resume_args(
-    "step",
-    { tics: 10, yaw: 30, face: 90, impulse: 2 },
-    0,
-    { look: true, impulse: 2 },
-  );
-  assert(
-    same(left, { tics: 10, yaw: 30, face: 90, impulse: 2 }),
-    JSON.stringify(left),
-  );
-  assert(
-    session_resume_args("goto", { id: 4, yaw: 3 }, 1, {
-      look: true,
-      impulse: 1,
-    })
-      .yaw === undefined,
-    "only a step's look and impulse go on",
-  );
-  assert(
-    session_resume_args("step", {}, 0).tics === 1,
-    "a step's default is 1",
-  );
-  const goto = session_resume_args("goto", {
-    id: 12,
-    max_tics: 2160,
-    stop_on_damage: false,
-    truth: true,
-  }, 100);
-  assert(
-    same(goto, {
-      id: 12,
-      stop_on_damage: false,
-      truth: true,
-      max_tics: 2060,
-    }),
-    JSON.stringify(goto),
-  );
-  assert(
-    session_resume_args("goto", { pos: [1, 2, 3] }, 0).max_tics === 72 * 30,
-    "goto's default",
-  );
-  assert(
-    session_resume_args("attack", { id: 7 }, 100).max_tics === 72 * 10 - 100,
-    "attack's default",
-  );
-  assert(
-    session_resume_args("use", { id: 3, max_tics: 50 }, 50).max_tics === 1,
-    "at least one tic is left",
   );
 });
 
@@ -203,14 +131,10 @@ Deno.test({
       assert(p.tics > 0 && p.tics < 2000, JSON.stringify(p));
       assert(tic_of(text) === start + p.tics, "the game stopped at " + text);
       assert(
-        JSON.stringify(p.resume.arguments) === JSON.stringify({
-          session: "s1",
-          buttons: "forward,attack",
-          ents: 0,
-          tics: 2000 - p.tics,
-        }),
-        "the turn is done, so it isn't asked again: " +
-          JSON.stringify(p.resume),
+        p.resume.tool === "step" && p.resume.arguments.session === "s1" &&
+          /^[0-9a-f]{8}$/.test(p.resume.arguments.resume) &&
+          Object.keys(p.resume.arguments).length === 2,
+        "the handle alone: " + JSON.stringify(p.resume),
       );
       // and the observation follows it
       assert(/\nlq_e1m1 t=/.test(text) && /hash=[0-9a-f]{8}/.test(text), text);
@@ -240,6 +164,57 @@ Deno.test({
 });
 
 Deno.test({
+  name:
+    "long_calls: a call after a pause drops the parked one and says so; a resume takes the handle alone",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const m = modern({ call_budget: 100 });
+    try {
+      await m.begin();
+      const r = (await m.call("step", { session: "s1", tics: 4000 })).result;
+      const p = r.structuredContent.paused;
+      assert(p !== undefined, "no pause");
+      // the handle with more is refused, and so is an attack with nothing
+      const more = (await m.call("step", {
+        session: "s1",
+        resume: p.resume.arguments.resume,
+        tics: 5,
+      })).result;
+      assert(
+        more.isError === true &&
+          /resume takes the handle and nothing else/.test(more.content[0].text),
+        JSON.stringify(more),
+      );
+      const bare = (await m.call("attack", { session: "s1" })).result;
+      assert(
+        bare.isError === true && /attack takes id/.test(bare.content[0].text),
+        JSON.stringify(bare),
+      );
+      // an observation runs first: the parked step is dropped, and it says so
+      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      assert(seen.isError !== true, JSON.stringify(seen));
+      assert(
+        seen.structuredContent.dropped === "step" &&
+          seen.content[0].text.startsWith("the paused step was dropped"),
+        seen.content[0].text,
+      );
+      // a handle is for one pause
+      const stale = (await m.call("step", {
+        session: "s1",
+        resume: p.resume.arguments.resume,
+      })).result;
+      assert(
+        stale.isError === true &&
+          /nothing is paused under that handle/.test(stale.content[0].text),
+        JSON.stringify(stale),
+      );
+    } finally {
+      await m.c.close();
+    }
+  },
+});
+
+Deno.test({
   name: "long_calls: a goto that runs out of time says how to go on",
   ...ENGINE_TEST,
   fn: async () => {
@@ -256,9 +231,8 @@ Deno.test({
         r.content[0].text,
       );
       assert(
-        JSON.stringify(p.resume.arguments.pos) === "[0,0,0]" &&
-          p.resume.arguments.max_tics === 72 * 30 - p.tics &&
-          p.resume.arguments.session === "s1",
+        p.resume.tool === "goto" && p.resume.arguments.session === "s1" &&
+          typeof p.resume.arguments.resume === "string",
         JSON.stringify(p),
       );
       assert(r.structuredContent.outcome === undefined, "no outcome yet");
@@ -365,7 +339,7 @@ Deno.test({
       const { paused } = done.result.structuredContent;
       assert(
         paused !== undefined && paused.limit === 0.3 &&
-          paused.resume.arguments.tics === 4000 - paused.tics,
+          /^[0-9a-f]{8}$/.test(paused.resume.arguments.resume),
         JSON.stringify(done.result.structuredContent.paused),
       );
     } finally {

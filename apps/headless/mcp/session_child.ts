@@ -33,13 +33,18 @@
 // parent kills a child that doesn't answer soon after (agent_mcp.ts).
 //
 // A long op (LONG_OPS: step, goto, use, attack) takes a second argument,
-// {"budget_ms": N}: past N ms of wall time it stops at its next tic as a
-// cancel does, but answers the observation and how to go on (SessionResult
-// paused) instead of failing. While it runs, the child also writes a line of
-// its own, unasked, about once a second (PROGRESS_MS):
-// {"progress": {"tic": 120, "status": {...}}}. The status is the one an
-// observation without truth has, so a benchmark child's shows what its
-// observations show and no more. mcp/sessions.ts hands the lines on.
+// {"budget_ms": N}: past N ms of wall time it parks at its next tic, between two
+// tics, with its own state kept (agent/clock.ts agentPark), and the request
+// answers the observation there and a handle to go on (SessionResult paused).
+// {"op": "step", "args": [{"resume": handle}, {"budget_ms": N}]} lets the
+// parked op run on with a fresh budget, and answers as the op would have had
+// it not been parked: pause and resume are one run. Any other request to the
+// session first cancels the parked op, as a cancel at its tic does, and says so
+// (SessionResult dropped); so does a resume with another handle. While a long
+// op runs, the child also writes a line of its own, unasked, about once a
+// second (PROGRESS_MS): {"progress": {"tic": 120, "status": {...}}}. The status
+// is the one an observation without truth has, so a benchmark child's shows
+// what its observations show and no more. mcp/sessions.ts hands the lines on.
 //
 // The arguments are the MCP tools' (agent_mcp.ts checks them against its
 // schemas and starts a child per session, through sessions.ts play_open, with
@@ -144,13 +149,15 @@ export type SessionResult = {
   // a dev session's, once a write (dev_write, eval) has changed the game
   // since its start: the hash is then no replay's
   written?: boolean;
-  // a long op that ran out of its budget: the tics it ran, and the arguments
-  // of the op that goes on from there
+  // a long op that ran out of its budget: the tics it ran, and the handle that
+  // goes on (the op's own arguments: {resume})
   paused?: SessionPaused;
+  // the op of a paused call that this request dropped, for the answer to say so
+  dropped?: string;
 };
 
 /** A long op that stopped at its budget: the tics it ran, and how to go on */
-export type SessionPaused = { done: number; resume: Record<string, unknown> };
+export type SessionPaused = { done: number; resume: string };
 
 /** What a long op reports about once a second: where it is, as an observation shows it */
 export type SessionProgress = { tic: number; status: AgentStatus | null };
@@ -772,21 +779,46 @@ export async function session_child_run(
   }
   const a = (args ?? {}) as Args;
   const limits = session_call(call.options, call.progress);
-  if (e.profile === "benchmark") {
-    benchmark_gate(op, a);
-    no_autoload(e);
+  // a paused op goes on only for its own {resume}; any other request drops it
+  const held = parks.get(e);
+  let dropped: string | undefined;
+  let resumed: Parked | undefined;
+  if (held !== undefined) {
+    if (
+      LONG_OPS.has(op) && a.resume === held.handle && op === held.op &&
+      Object.keys(a).length === 1
+    ) resumed = held;
+    else dropped = await park_drop(e, held);
   }
-  require_server(e, a);
+  if (a.resume !== undefined && resumed === undefined) {
+    throw new Error(
+      op + ": " + SESSION_RESUME_ERROR +
+        (dropped !== undefined ?
+          " (the paused " + dropped + " was dropped by this call)" :
+          ""),
+    );
+  }
+  if (resumed === undefined) {
+    if (e.profile === "benchmark") {
+      benchmark_gate(op, a);
+      no_autoload(e);
+    }
+    require_server(e, a);
+    e.report = {};
+  }
   const run = table[op] as (
     e: SessionEngine,
     args: Args,
   ) => Promise<string> | string;
-  e.report = {};
-  const { text, paused } = await run_long(e, op, a, limits, () => run(e, a));
+  const out = await run_long(e, op, a, limits, resumed, () => run(e, a));
   const hash = await e.agent.agentStateHashNow();
-  const result: SessionResult = { text, tic: tic_now(e), hash };
-  if (paused !== undefined) result.paused = paused;
-  if (Object.keys(e.report).length > 0) result.data = e.report;
+  const result: SessionResult = { text: out.text, tic: tic_now(e), hash };
+  if (out.paused !== undefined) result.paused = out.paused;
+  if (dropped !== undefined) result.dropped = dropped;
+  // a paused call's facts are those of the observation it answered; the op's
+  // own are filled when it ends
+  const data = out.data ?? e.report;
+  if (Object.keys(data).length > 0) result.data = data;
   if (e.profile === "benchmark") {
     result.record = record;
     if (op !== "observe") record = [];
@@ -796,42 +828,32 @@ export async function session_child_run(
 
 // LONG OPS
 
-// The arguments of the op that goes on from where a paused one stopped: its
-// own, less what it has done (a step's yaw, pitch and impulse, a count of
-// tics), with the tics left. What the step was stopped before it did (left:
-// its look, an impulse not sent) goes on. A json step's moved counts from where
-// it goes on.
-export function session_resume_args(
-  op: string,
-  a: Args,
-  done: number,
-  left: { look: boolean; impulse: number } = { look: false, impulse: 0 },
-): Args {
-  const keep = [
-    ...(op === "step" ? ["buttons", "hold", "format"] : []),
-    ...(op === "goto" ? ["id", "pos", "stop_on_damage", "stop_on_enemy"] : []),
-    ...(op === "use" ? ["id", "stop_on_damage", "stop_on_enemy"] : []),
-    ...(op === "attack" ? ["id", "stop_on_enemy"] : []),
-    "ents",
-    "map",
-    "truth",
-  ];
-  const out: Args = {};
-  for (const key of keep) if (a[key] !== undefined) out[key] = a[key];
-  const asked = op === "step" ?
-    (a.tics as number | undefined) ?? 1 :
-    (a.max_tics as number | undefined) ??
-      (op === "attack" ? ATTACK_DEFAULT_TICS : GOTO_DEFAULT_TICS);
-  out[op === "step" ? "tics" : "max_tics"] = Math.max(1, asked - done);
-  if (op === "step") {
-    if (left.look) {
-      for (const key of ["yaw", "pitch", "face"]) {
-        if (a[key] !== undefined) out[key] = a[key];
-      }
-    }
-    if (left.impulse !== 0) out.impulse = left.impulse;
+const SESSION_RESUME_ERROR =
+  "nothing is paused under that handle: a call to the session since, or a close, dropped it. Send the call again with its own arguments";
+
+// A long op that ran out of its budget, parked between two tics: its promise,
+// which ends the way the op does, and what it is
+type Parked = {
+  handle: string;
+  op: string;
+  args: Args; // the op's own, for the observation a pause answers
+  ended: Promise<string>;
+};
+const parks = new WeakMap<SessionEngine, Parked>();
+
+// Stops a parked op where it stands, as a cancel at its tic does, and waits
+// for it to let go (a step releases its buttons). Answers its name.
+async function park_drop(e: SessionEngine, held: Parked): Promise<string> {
+  parks.delete(e);
+  e.agent.agentCancel();
+  e.agent.agentUnpark();
+  try {
+    await held.ended;
+  } catch {
+    // cancelled, as asked
   }
-  return out;
+  e.agent.agentCancel(false);
+  return held.op;
 }
 
 // Where the game is, as an observation without truth shows it. It only reads
@@ -842,57 +864,63 @@ function progress_sample(e: SessionEngine): SessionProgress {
   return { tic: tic_now(e), status: e.agent.agentStatus(false) };
 }
 
-// Runs a long op under the call's budget and progress. Past the budget the op
-// is cancelled, which stops it at its next tic, and answers the observation
-// as it ended up, with how to go on.
+const PARKED = Symbol("parked");
+
+// Runs a long op under the call's budget and progress, or lets a parked one go
+// on. Past the budget the op parks at its next tic, and the answer is the
+// observation as it stands, with the handle that lets it go on.
 async function run_long(
   e: SessionEngine,
   op: string,
   a: Args,
   call: SessionCall,
+  resumed: Parked | undefined,
   run: () => Promise<string> | string,
-): Promise<{ text: string; paused?: SessionPaused }> {
+): Promise<{ text: string; paused?: SessionPaused; data?: AgentReport }> {
   const { budget_ms, progress } = call;
   if (
     LONG_OPS.has(op) === false ||
     (budget_ms === undefined && progress === undefined)
   ) {
-    return { text: await run() };
+    if (resumed === undefined) return { text: await run() };
+    parks.delete(e);
+    e.agent.agentUnpark();
+    return { text: await resumed.ended };
   }
   const tic0 = tic_now(e);
-  const stop = { paused: false }; // set by the timer
+  let arrived!: (value: typeof PARKED) => void;
+  const parked = new Promise<typeof PARKED>((resolve) => arrived = resolve);
   const budget = budget_ms === undefined ? undefined : setTimeout(() => {
-    stop.paused = true;
-    e.agent.agentCancel();
+    e.agent.agentPark().then(() => arrived(PARKED));
   }, budget_ms);
   const ticker = progress === undefined ?
     undefined :
     setInterval(() => progress(progress_sample(e)), PROGRESS_MS);
   try {
-    return { text: await run() };
-  } catch (err) {
-    if (
-      stop.paused === false || !(err instanceof Error) ||
-      err.message !== e.agent.AGENT_CANCELLED
-    ) throw err;
-    const done = tic_now(e) - tic0;
-    return {
-      text: e.agent.agentObserve(session_view(e, a)),
-      paused: {
-        done,
-        resume: session_resume_args(
-          op,
-          a,
-          done,
-          op === "step" ? e.agent.agentStepLeft() : undefined,
-        ),
-      },
-    };
+    let ended: Promise<string>;
+    if (resumed !== undefined) {
+      parks.delete(e);
+      ended = resumed.ended;
+      e.agent.agentUnpark();
+    } else {
+      ended = (async () => await run())();
+    }
+    const first = await Promise.race([ended, parked]);
+    if (first !== PARKED) return { text: first };
+    const handle = crypto.randomUUID().slice(0, 8);
+    const view = resumed?.args ?? a;
+    parks.set(e, { handle, op, args: view, ended });
+    ended.catch(() => {}); // a parked op that is dropped ends in an error
+    const data: AgentReport = {};
+    const text = e.agent.agentObserve({
+      ...session_view(e, view),
+      report: data,
+    });
+    return { text, data, paused: { done: tic_now(e) - tic0, resume: handle } };
   } finally {
     clearTimeout(budget);
     clearInterval(ticker);
-    // the op may have ended before it saw the cancel
-    if (stop.paused === true) e.agent.agentCancel(false);
+    e.agent.agentParkWithdraw();
   }
 }
 

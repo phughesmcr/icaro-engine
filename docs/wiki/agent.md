@@ -126,11 +126,19 @@ child stops a call through `agentCancel`, which `agentTic` checks.
 
 A call is bounded. `step`, `goto`, `use` and `attack` run for at most 55 s of
 wall time (`AGENT_MCP_CALL_BUDGET`, set with `call_budget` in tests). At the
-budget the child stops the call as a cancel does, answers the observation there,
+budget the child parks the call at its next tic (`agentPark`, `agent/clock.ts`),
+between two tics and with its own state kept (a `goto`'s steering and replans, an
+`attack`'s sightings, a `step`'s unsent impulse), answers the observation there,
 and adds a `paused` field and a first line, `step paused after N tics: ... call
-step with {...}`. `paused.resume` is that call, with the tics still to run; calls
-that act at the start (turn, face, impulse) aren't repeated. A paused call and
-its resume end on the same tic and hash as one unbroken call. A call that
+step with {...}`. `paused.resume` is a handle: calling the same tool with
+`{session, resume}` alone lets the call run on with a new budget, so a paused
+call and its resumes end on the same tic, hash, stop reason and events as one
+unbroken call (tested for each of the four). Any other call to the session
+first drops the parked one, as a cancel at its tic does, and says so (a first
+line and `dropped`); so does a resume with a stale or another handle, which is
+an error that says to send the call again. A parked call holds only memory, so
+`close` and the session's end drop it. In dev, a json step's resume answers the JSON as text, without `exact`.
+A call that
 declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol
 2026-07-28, becomes a Task instead (ttl 1 h, poll 1 s) with a budget of 5 min
 (`AGENT_MCP_TASK_BUDGET`); the task's status message follows the game
@@ -149,10 +157,8 @@ now), or push it with `events/stream` over stdio; there are no webhooks. A
 benchmark agent sees nothing in it that its observation doesn't: the child
 makes the status, and the server drops any progress line that isn't exactly a
 status. The sampler only reads (`agentStatus(false)`), so it changes no event and
-no state, and may run between two tics. A paused `step` goes on with what it
-hadn't done: an impulse not sent yet (after a map change it waits for the first
-tic that sends a move) and a look not yet applied. A json step's `moved` counts
-from where it goes on. A call that `exec` brings adds its op to `LONG_OPS`
+no state, and may run between two tics; it doesn't run while a call is parked.
+A call that `exec` brings adds its op to `LONG_OPS`
 (`mcp/session_child.ts`) and reports through the same hook.
 
 There are two clocks. In **lockstep** the game stands still until the agent

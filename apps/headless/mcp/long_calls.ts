@@ -7,11 +7,14 @@
 // the plan this is part of.
 //
 // Bounded first. A call has a time budget of wall time (AGENT_MCP_CALL_BUDGET,
-// under Codex's 60 s default timeout). The session's child stops the call at
-// its next tic when the budget is spent and answers the observation as it
-// stands, with how to go on (session_child.ts SessionResult paused): the
-// answer's first line says it, and its `paused` field has the call that
-// goes on, as {tool, arguments}. The client calls again.
+// under Codex's 60 s default timeout). The session's child parks the call at
+// its next tic when the budget is spent, between two tics with its own state
+// kept (agent/clock.ts agentPark), and answers the observation as it stands,
+// with a handle (session_child.ts SessionResult paused): the answer's first
+// line says it, and its `paused` field has the call that goes on, as {tool,
+// arguments: {session, resume}}. That call lets the parked one run on with a new
+// budget, so pause and resume are one run. Any other call to the session first
+// drops it, as a cancel at its tic would, and its answer says so.
 //
 // Tasks. A call becomes a Task only when its request declares
 // io.modelcontextprotocol/tasks (declaresTasksExtension), which only a
@@ -122,13 +125,14 @@ export function paused_answer(
 ): { line: string; data: Record<string, unknown> } {
   const resume: Resume = {
     tool,
-    arguments: { session, ...paused.resume },
+    arguments: { session, resume: paused.resume },
   };
   const limit = Math.round(budget_ms / 100) / 10;
   return {
     line: tool + " paused after " + paused.done + " tics: it ran " + limit +
-      " s, the limit of a call. To go on, call " + tool + " with " +
-      JSON.stringify(resume.arguments),
+      " s, the limit of a call. It waits where it stopped: to go on, call " +
+      tool + " with " + JSON.stringify(resume.arguments) +
+      " (any other call to the session drops it)",
     data: { paused: { tics: paused.done, limit, resume } },
   };
 }

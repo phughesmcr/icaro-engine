@@ -157,7 +157,10 @@ export const OBSERVATION_SCHEMA = z.strictObject({
       arguments: z.record(z.string(), z.unknown()),
     }).describe("The call that goes on from here"),
   }).optional().describe(
-    "A call that ran out of time (step, goto, use, attack): the observation is where it stopped",
+    "A call that ran out of time (step, goto, use, attack): it is parked where it stopped, and the observation is there",
+  ),
+  dropped: z.string().optional().describe(
+    "The paused call that this call dropped by running first (step, goto, use or attack)",
   ),
   ...STAMP,
 });
@@ -246,6 +249,7 @@ export type OpResult = {
   record?: SessionRecord[];
   written?: boolean;
   paused?: SessionPaused;
+  dropped?: string;
 };
 
 /** Structured output, with its schema's name first */
