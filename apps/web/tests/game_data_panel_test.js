@@ -123,6 +123,7 @@ async function withPanel(files, fn, calls = {}) {
             broken,
             left: () => [...map.keys()],
             press,
+            settle,
             find,
             focused: () => document.activeElement,
             open: async () => {
@@ -213,6 +214,30 @@ Deno.test("the Game data panel has one row for a game, and Remove takes all its 
     await press("Remove maps/hall.bsp");
     assertEqual(text().includes("hall.bsp|"), false, "a map by itself");
   });
+});
+
+Deno.test("adding files points to Play only when a game can start", async () => {
+  const hint = "Press Play beside a game to start it.";
+  const addMap = async ({ find, open, settle }) => {
+    await open();
+    find((e) => e.type === "text").value = "";
+    const input = find((e) => e.type === "file");
+    input.files = [new File(["map"], "hall.bsp")];
+    input.fire("change");
+    await settle();
+  };
+  const cases = [
+    [{}, false, "no game"],
+    [{ "static/ad/pak0.pak": new Blob(["PACK"]) }, false, "a mod alone"],
+    [{ "static/pak0.pak": new Blob(["PACK"]) }, true, "Quake"],
+  ];
+  for (const [files, want, what] of cases) {
+    await withPanel(files, async (panel) => {
+      await addMap(panel);
+      assertEqual(panel.left().includes("static/maps/hall.bsp"), true, what);
+      assertEqual(panel.status().includes(hint), want, what);
+    });
+  }
 });
 
 Deno.test("a gamepad moves through the Game data panel, presses and closes it", async () => {
