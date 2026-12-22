@@ -16,11 +16,16 @@ import {
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import { netMessage } from "../../src/net/framing.ts";
 import { szClear, szWrite } from "../../src/net/sizebuf.ts";
-import { svReadClientMessage } from "../../src/server/client_messages.ts";
+import {
+  svExecuteUserCommand,
+  svReadClientMessage,
+} from "../../src/server/client_messages.ts";
 import {
   Client,
+  sv,
   SV_COMMAND_FLOOD_BURST,
   SV_COMMAND_FLOOD_RATE,
+  svUser,
 } from "../../src/server/state.ts";
 
 /** One reliable message holding each of `commands` as a clc_stringcmd */
@@ -101,6 +106,27 @@ async function players(): Promise<{ host: Client; guest: Client }> {
   return { host, guest };
 }
 
+/** A client that has the serverinfo and has yet to answer it */
+function join(client: Client): void {
+  client.spawned = false;
+  client.signon.stage = 0;
+  client.signon.owed = false;
+}
+
+/** The client's signon commands, each in a message of its own */
+async function signon(client: Client): Promise<void> {
+  const commands = [
+    "prespawn",
+    'name "Joiner"\n',
+    "color 4 4\n",
+    "spawn ",
+    "begin",
+  ];
+  for (const command of commands) {
+    await read(client, [message([command])]);
+  }
+}
+
 /** How many times the guest's suicide was announced to c */
 function suicides(c: Client): number {
   const text = new TextDecoder().decode(
@@ -158,30 +184,41 @@ Deno.test("the local player's commands are not limited", async () => {
 
 Deno.test("a join with a burst of commands still gets in", async () => {
   const { guest } = await players();
-  guest.spawned = false;
-  guest.signon.stage = 0;
-  guest.signon.owed = false;
+  join(guest);
   // a config's commands, more than the budget, in honest-sized messages
   const burst = message(repeat("ping", 170));
   await read(guest, [burst, burst]);
   szClear(guest.message); // sent
-  for (
-    const command of [
-      "prespawn",
-      'name "Joiner"\n',
-      "color 4 4\n",
-      "spawn ",
-      "begin",
-    ]
-  ) {
-    await read(guest, [message([command])]);
-  }
+  await signon(guest);
   assertEqual(guest.signon.stage, 3, "signon stage");
   assertEqual(guest.spawned, true, "spawned");
 });
 
-Deno.test("a normal signon and a command burst all run", async () => {
+Deno.test("a normal join with a config's commands all runs", async () => {
   const { host, guest } = await players();
-  await read(guest, [message(repeat("kill", 100))]);
-  assertEqual(suicides(host), 100, "every one run");
+  join(guest);
+  const config = message(repeat("kill", 100));
+  await read(guest, [config]);
+  assertEqual(suicides(host), 100, "every one of the config's run");
+  szClear(guest.message); // sent
+  await signon(guest);
+  assertEqual(guest.name, "Joiner", "named");
+  assertEqual(guest.spawned, true, "spawned");
+});
+
+Deno.test("one guest's long chat while paused overflows no other player", async () => {
+  const { host, guest } = await players();
+  sv.paused = true; // no chat flood protection, so this limit is the only one
+  const chat = repeat("say " + "x".repeat(250), 250); // about 64,000 bytes
+  await read(guest, [message(chat)]);
+  sv.paused = false;
+  assertEqual(host.message.overflowed, false, "host's buffer");
+});
+
+Deno.test("QuakeC's clientcommand is not charged", async () => {
+  const { host, guest } = await players();
+  guest.rate.commandTokens = 0;
+  svUser.svPlayer = guest.edict;
+  await quietly(() => svExecuteUserCommand(guest, "kill", true));
+  assertEqual(suicides(host), 1, "run");
 });
