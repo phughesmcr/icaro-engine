@@ -32,10 +32,11 @@ export const PS_SCALE = 20; // byte
 export const PS_LERPFINISH = 21; // unsigned short
 export const PS_TRAILEFFECT = 22; // unsigned short
 export const PS_EMITEFFECT = 23; // unsigned short
-export const PS_MINS = 24; // three float32s: the player's box
-export const PS_MAXS = 27; // three float32s
+export const PS_COLORMOD = 24; // packed r, g, b bytes (colormodEncode), 0 for none
+export const PS_MINS = 25; // three float32s: the player's box
+export const PS_MAXS = 28; // three float32s
 /** The fields of one player's state */
-export const PS_FIELDS = 30;
+export const PS_FIELDS = 31;
 
 /**
  * The players of one snapshot: each slot's fields at slot * PS_FIELDS, and

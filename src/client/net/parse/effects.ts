@@ -203,6 +203,7 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
     (ent.baseline.effects & EF_ADDITIVE) !== 0;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
+  ent.colormod = ent.baseline.colormod; // PE_COLORMOD (svc_icaro_static)
 
   vectorCopy(ent.baseline.origin, ent.origin);
   vectorCopy(ent.baseline.angles, ent.angles);

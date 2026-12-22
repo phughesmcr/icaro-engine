@@ -20,6 +20,7 @@ import {
   PE_ANGLE2,
   PE_ANGLE3,
   PE_COLORMAP,
+  PE_COLORMOD,
   PE_EFFECTS,
   PE_EMITEFFECT,
   PE_ENT_MASK,
@@ -37,6 +38,7 @@ import {
   PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TAGINFO,
   PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
   PE_UPDATE_MASK,
@@ -163,6 +165,12 @@ function svDeltaBits(from: EntityState, to: EntityState): number {
   if (to.scale !== from.scale) {
     bits |= PE_SCALE;
   }
+  if (to.colormod !== from.colormod) {
+    bits |= PE_COLORMOD;
+  }
+  if (to.tagEntity !== from.tagEntity || to.tagIndex !== from.tagIndex) {
+    bits |= PE_TAGINFO;
+  }
   if (to.lerpFinish !== from.lerpFinish) {
     bits |= PE_LERPFINISH;
   }
@@ -267,6 +275,15 @@ function svWriteDeltaFields(
   if (bits & PE_PUSHSTOP) {
     msgWriteShort(msg, to.pushStop);
   }
+  if (bits & PE_COLORMOD) {
+    msgWriteByte(msg, to.colormod & 0xFF);
+    msgWriteByte(msg, (to.colormod >> 8) & 0xFF);
+    msgWriteByte(msg, (to.colormod >> 16) & 0xFF);
+  }
+  if (bits & PE_TAGINFO) {
+    msgWriteShort(msg, to.tagEntity);
+    msgWriteByte(msg, to.tagIndex);
+  }
 }
 
 function svSameBox(a: EntityState, b: EntityState): boolean {
@@ -324,19 +341,19 @@ export function svSetStateSolid(
 // bytes of bits + model short + frame, colormap, skin, effects (a long) + 3
 // coords (4 bytes each, msgWriteCoord) + 3 angles (shorts) + PE_SOLID byte and box
 // (6 coords) + alpha + frame high byte (PE_FRAME2) + the third byte of bits,
-// scale and four shorts (PE_EXTEND2)
+// scale, four shorts, the three colormod bytes and the tag (PE_EXTEND2)
 const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 7 + 3 * 4 + 3 * 2 + 1 + 6 * 4 + 1 +
   1 +
-  1 + 1 + 4 * 2;
+  1 + 1 + 4 * 2 + 3 + 3;
 
 // Largest svc_playerinfo svWritePlayersToClient can write: svc + num + flags
 // + PF_EXTEND's and PF_EXTEND2's bytes + origin + frame short + usercmd (bits,
 // 3 angle16, 3 moves, buttons, impulse) + msec + velocity + weaponframe short
 // + effects (a long) + model short + skin + alpha + teleport time + scale +
-// three shorts + the box (six floats)
+// three shorts + the colormod bytes + the box (six floats)
 export const MAX_PLAYERINFO_BYTES = 1 + 1 + 2 + 2 + 3 * 4 + 2 +
   (1 + 3 * 2 + 3 * 2 + 1 + 1) + 1 + 3 * 2 + 2 + 4 + 2 + 1 + 1 + 1 + 1 + 3 * 2 +
-  6 * 4;
+  3 + 6 * 4;
 
 // An empty packetentities: svc_deltapacketentities + sequence + terminator
 export const MIN_PACKETENTITIES_BYTES = 2 + 2;

@@ -39,7 +39,11 @@ const engine_defs = await import("../../src/sim/entity_types.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
   "../../src/client/net/parse/message.ts"
 );
-const { clEntityScale } = await import(
+const { clGetEntityFrame } = await import(
+  "../../src/client/predict/prediction.ts"
+);
+const { colormodEncode } = await import("../../src/sim/limits.ts");
+const { clEntityScale, clPlayerColormodOf } = await import(
   "../../src/client/net/parse/entity_ext.ts"
 );
 const { clResetPrediction } = await import(
@@ -52,8 +56,12 @@ const { prAllocEdicts } = await import("../../src/vm/progs_init.ts");
 const { prSetStringsData } = await import("../../src/vm/progs_strings.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
 const { svSnapshotBaseAge } = await import("../../src/server/entity_delta.ts");
-const { svEntScale, svWriteEntitiesToClient, svWritePlayersToClient } =
-  await import("../../src/server/entity_send.ts");
+const {
+  svEntColormod,
+  svEntScale,
+  svWriteEntitiesToClient,
+  svWritePlayersToClient,
+} = await import("../../src/server/entity_send.ts");
 const { svNotePusherThink } = await import("../../src/server/pusher_stop.ts");
 const { pfMakestatic } = await import(
   "../../src/server/builtins/server_builtins.ts"
@@ -353,6 +361,197 @@ Deno.test("scale, think moment and effects reach the client with an entity and a
         assertEqual(clEntityEmitEffect(e), 0, `entity ${e} emit`);
         assertEqual(clEntityLerpFinish(e), 0, `entity ${e} think`);
       }
+    });
+  });
+});
+
+// .colormod: three floats at COLORMOD_OFS, below "scale"
+const COLORMOD_OFS = 90;
+
+function withColormodField(ofs, fn) {
+  const saved = prExtfields.colormod;
+  try {
+    prExtfields.colormod = ofs;
+    return fn();
+  } finally {
+    prExtfields.colormod = saved;
+  }
+}
+
+function setColormod(ed, r, g, b) {
+  for (const [k, v] of [r, g, b].entries()) {
+    ed._fieldAccessor.setFloat(COLORMOD_OFS + k, v);
+  }
+}
+
+Deno.test("colormod reaches the client with an entity, a player and a static, and costs nothing untinted", () => {
+  withServer(() =>
+    withColormodField(COLORMOD_OFS, () => {
+      const untinted = makeWorld([0, 0, 0], 0).send(5).cursize;
+      const world = makeWorld([0, 0, 0], 0, (edicts) => {
+        setColormod(edicts[1], 2, 1, 0.5);
+        setColormod(edicts[2], 1, 0.5, 0);
+        setColormod(edicts[3], 1, 1, 1); // neutral
+      });
+      const msg = world.send(5);
+      // the player: the two extension bytes of its flags and three bytes; one
+      // entity: three bytes; 1 1 1 and 0 0 0 carry none
+      assertEqual(msg.cursize - untinted, 5 + 3, "three bytes a tinted entity");
+      withClient((feed) => {
+        feed(datagram(5, msg));
+        const packet = clGetEntityFrame(5).packetEntities;
+        const got = new Map();
+        for (let i = 0; i < packet.numEntities; i++) {
+          got.set(packet.number[i], packet.colormod[i]);
+        }
+        assertEqual(got.get(2), colormodEncode(1, 0.5, 0), "entity 2");
+        assertEqual(got.get(3), 0, "1 1 1 is no tint");
+        assertEqual(got.get(4), 0, "0 0 0 is no tint");
+        assertEqual(
+          clPlayerColormodOf(1),
+          colormodEncode(2, 1, 0.5),
+          "the player's",
+        );
+        // acknowledged, and nothing changed: nothing is sent again
+        world.client.deltaSequence = 5;
+        const same = world.send(6);
+        assertEqual(same.cursize - same.players, 2 + 2, "nothing resent");
+        // tinted back to nothing: the client is told
+        setColormod(world.edicts[2], 0, 0, 0);
+        setColormod(world.edicts[1], 0, 0, 0);
+        feed(datagram(6, same));
+        feed(datagram(7, world.send(7)));
+        const back = clGetEntityFrame(7).packetEntities;
+        const colormods = [];
+        for (let i = 0; i < back.numEntities; i++) {
+          colormods.push(back.colormod[i]);
+        }
+        assertEqual(colormods.every((c) => c === 0), true, "untinted again");
+        assertEqual(clPlayerColormodOf(1), 0, "the player too");
+      });
+    })
+  );
+});
+
+// .tag_entity (an entity) and .tag_index (a float), past colormod's
+const TAG_ENTITY_OFS = 96;
+const TAG_INDEX_OFS = 97;
+
+function withTagFields(entity, index, fn) {
+  const saved = [prExtfields.tag_entity, prExtfields.tag_index];
+  try {
+    prExtfields.tag_entity = entity;
+    prExtfields.tag_index = index;
+    return fn();
+  } finally {
+    [prExtfields.tag_entity, prExtfields.tag_index] = saved;
+  }
+}
+
+function attach(child, parent, index = 0) {
+  child._fieldAccessor.setInt32(TAG_ENTITY_OFS, parent);
+  child._fieldAccessor.setFloat(TAG_INDEX_OFS, index);
+}
+
+const numbersIn = (packet) => {
+  const out = new Map();
+  for (let i = 0; i < packet.numEntities; i++) out.set(packet.number[i], i);
+  return out;
+};
+
+Deno.test("an attachment reaches the client, is sent once, and the entity is in the PVS of its parent", () => {
+  withServer(() =>
+    withTagFields(TAG_ENTITY_OFS, TAG_INDEX_OFS, () => {
+      const world = makeWorld([0, 0, 0], 0, (edicts) => {
+        // entity 3 is far from where the client sees: its parent, 2, is not
+        edicts[3].leafnums[0] = 9;
+        // a loop: 4 and 5 hold each other, and 4 is also in view
+        edicts[5].leafnums[0] = 9;
+      });
+      assertEqual(
+        numbersIn(
+          (world.send(5),
+            clGetEntityFrame(5),
+            world.client.frames[5 & 31].entities),
+        ).has(3),
+        false,
+        "out of the PVS and attached to nothing",
+      );
+      attach(world.edicts[3], 2, 4);
+      attach(world.edicts[4], 5);
+      attach(world.edicts[5], 4);
+      const msg = world.send(6);
+      const sent = numbersIn(world.client.frames[6 & 31].entities);
+      assertEqual(sent.has(3), true, "in its parent's PVS");
+      // 4 and 5 hold each other: the climb ends after ten steps, in one of them
+      assertEqual(sent.has(4), true, "a loop doesn't hang the server");
+      withClient((feed) => {
+        feed(datagram(6, msg));
+        const packet = clGetEntityFrame(6).packetEntities;
+        const at = numbersIn(packet);
+        assertEqual(packet.tagEntity[at.get(3)], 2);
+        assertEqual(packet.tagIndex[at.get(3)], 4);
+        assertEqual(packet.tagEntity[at.get(2)], 0);
+        world.client.deltaSequence = 6;
+        const same = world.send(7);
+        assertEqual(same.cursize - same.players, 2 + 2, "nothing resent");
+        // detached: the client is told
+        attach(world.edicts[3], 0, 0);
+        feed(datagram(7, same));
+        feed(datagram(8, world.send(8)));
+        const back = clGetEntityFrame(8).packetEntities;
+        assertEqual(numbersIn(back).has(3), false, "detached: out of the PVS");
+      });
+    })
+  );
+});
+
+Deno.test("a progs without tag_entity sends no attachment", () => {
+  withServer(() =>
+    withTagFields(-1, -1, () => {
+      const world = makeWorld([0, 0, 0], 0);
+      const before = world.send(5).cursize;
+      attach(world.edicts[2], 3, 1);
+      assertEqual(world.send(5).cursize, before);
+    })
+  );
+});
+
+Deno.test("a progs without colormod sends no tint", () => {
+  withServer(() => {
+    withColormodField(-1, () => {
+      const ed = prAllocEdicts(2, 105)[1];
+      setColormod(ed, 2, 2, 2);
+      assertEqual(svEntColormod(ed), 0);
+    });
+  });
+});
+
+Deno.test("a static carries its colormod", () => {
+  withServer(() => {
+    const signon = makeMsg(1024);
+    const edicts = prAllocEdicts(5, 105);
+    serverState.sv = serverTable({
+      maxEdicts: 5,
+      numEdicts: 5,
+      edicts,
+      signon,
+    });
+    sv.signon = signon;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
+    const globals = qcvm.prGlobalsInt;
+    qcvm.prGlobalsInt = new Int32Array(64);
+    withColormodField(COLORMOD_OFS, () => {
+      edicts[1].v.modelindex = 2;
+      setColormod(edicts[1], 0.5, 1, 2);
+      qcvm.prGlobalsInt[OFS_PARM0] = 1;
+      pfMakestatic();
+    });
+    qcvm.prGlobalsInt = globals;
+    clientParse((m) => copyInto(m, signon), () => {
+      const ent = clStaticEntities[cl.numStatics - 1];
+      assertEqual(ent.colormod, colormodEncode(0.5, 1, 2), "the static's tint");
     });
   });
 });

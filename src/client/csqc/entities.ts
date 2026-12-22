@@ -16,6 +16,7 @@
  */
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import {
+  colormodEncode,
   EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
   ENTALPHA_DEFAULT,
@@ -75,8 +76,10 @@ import {
   pfFindchainfloat,
   pfFindflags,
   pfFindfloat,
+  pfSetattachment,
   prCheckpvs,
 } from "../../vm/builtins/entities.ts";
+import { attachStep, MAX_ATTACH_DEPTH } from "../../sim/attach.ts";
 import {
   type Builtin,
   clQcvm,
@@ -745,35 +748,9 @@ function pfCheckpvs(): void {
 
 // attachments
 
-/**
- * setattachment #443 (ent, tagent, tagname): the entity follows another's
- * origin and angles (`addentity` applies it). Deviation: QSS keeps the two
- * fields and ignores them; no model here has tags to look up, so a tag name
- * is ignored.
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_setattachment
- */
-function pfSetattachment(): void {
-  const e = csqcEdictParm(OFS_PARM0);
-  const parent = csqcEdictParm(OFS_PARM1);
-  const name = prGlobalString(OFS_PARM2);
-  const ext = qcvm.extfields;
-  if (name.length !== 0) {
-    conDPrintf("PF_setattachment: tag %s not found\n", name);
-  }
-  if (ext.tag_entity >= 0) {
-    e._intView[ext.tag_entity] = parent.index === 0 ? 0 : prEdictToProg(parent);
-  }
-  if (ext.tag_index >= 0) e._floatView[ext.tag_index] = 0;
-}
-
-const MAX_ATTACH_DEPTH = 10;
-const attachForward = new Float32Array(3);
-const attachRight = new Float32Array(3);
-const attachUp = new Float32Array(3);
-const attachAngles = new Float32Array(3);
-
 // the entity's origin and angles in the world, following its tag_entity
-// chain: its origin is an offset in the parent's axes, and its angles add
+// chain: its origin is an offset in the parent's axes, and its angles are
+// composed with them (sim/attach.ts)
 function csqcAttach(
   ed: Edict,
   origin: Float32Array,
@@ -788,19 +765,7 @@ function csqcAttach(
     if (parentNum <= 0) return;
     const parent = prProgToEdict(parentNum);
     if (parent === undefined || parent.free || parent === cur) return;
-    attachAngles[0] = parent.v.angles[0];
-    attachAngles[1] = parent.v.angles[1];
-    attachAngles[2] = parent.v.angles[2];
-    angleVectors(attachAngles, attachForward, attachRight, attachUp);
-    const ox = origin[0];
-    const oy = origin[1];
-    const oz = origin[2];
-    for (let i = 0; i < 3; i++) {
-      origin[i] = parent.v.origin[i] + attachForward[i] * ox -
-        attachRight[i] * oy + attachUp[i] * oz;
-    }
-    // not the parent's axes composed with the child's: the angles add
-    for (let i = 0; i < 3; i++) angles[i] += parent.v.angles[i];
+    attachStep(parent.v.origin, parent.v.angles, origin, angles, false, false);
     cur = parent;
   }
 }
@@ -921,8 +886,8 @@ export function csqcReadFrameState(ed: Edict, fs: SkelFrameState): number {
  * `scale` (0 is 1), `renderflags` `RF_VIEWMODEL`, `RF_EXTERNALMODEL` and
  * `RF_WEIRDFRAMETIMES`, and on a model with bones `skeletonindex` and the
  * `basebone` and `baseframe` fields (`skeleton_object.ts`; the shadow and the
- * culling sphere are still the animation's). `colormod` and the other `RF_*`
- * flags are not drawn yet. `.effects` is not copied, as in QSS.
+ * culling sphere are still the animation's), and `colormod` (a zero vector is
+ * no tint). The other `RF_*` flags are not drawn yet. `.effects` is not copied, as in QSS.
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_addentity_internal
  */
 function csqcAddEdict(ed: Edict): Entity | null {
@@ -942,6 +907,14 @@ function csqcAddEdict(ed: Edict): Entity | null {
   e.alpha = alpha !== 0 ? entAlphaEncode(alpha) : ENTALPHA_DEFAULT;
   const scale = ext.scale >= 0 ? ed._floatView[ext.scale] : 0;
   e.scale = scale !== 0 ? entScaleEncode(scale) : ENTSCALE_DEFAULT;
+  // a zero vector is no tint (Quakespasm-Spiked's PF_cs_addentity)
+  e.colormod = ext.colormod >= 0 ?
+    colormodEncode(
+      ed._floatView[ext.colormod],
+      ed._floatView[ext.colormod + 1],
+      ed._floatView[ext.colormod + 2],
+    ) :
+    0;
   e.lerpflags = LERP_EXPLICIT | LERP_RESETANIM | LERP_RESETMOVE;
   const fs = scratchFrameState;
   const rf = csqcReadFrameState(ed, fs);
