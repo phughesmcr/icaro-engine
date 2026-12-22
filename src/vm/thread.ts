@@ -27,6 +27,7 @@ import { LOCALSTACK_SIZE, MAX_STACK_DEPTH, type Qcvm, qcvm } from "./progs.ts";
 import {
   prAppendString,
   prGetString,
+  prZoneString,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "./progs_strings.ts";
@@ -491,9 +492,11 @@ export function prThreadsLoad(
     // the strings go in the table only for a thread that is kept
     for (const p of parsed) {
       for (const [l, text] of p.strings) {
-        // offset 0 is the empty string in every program, so it stays one
-        // through the next save, whatever type the slot is
-        p.frame.locals[l] = text === "" ? 0 : prAppendString(text);
+        // an empty one as a zoned string, which the next save still knows for
+        // a string; not offset 0, the null string, which `if` takes as false
+        p.frame.locals[l] = text === "" ?
+          prZoneString("") :
+          prAppendString(text);
       }
     }
     vm.prThreads.push({
