@@ -18,6 +18,7 @@
     "three/webgpu": "npm:three@0.188.0/webgpu",
     "three/tsl": "npm:three@0.188.0/tsl",
     "@modelcontextprotocol/server": "npm:@modelcontextprotocol/server@2.6.0",
+    "@modelcontextprotocol/server/ext/skills": "npm:@modelcontextprotocol/server@2.6.0/ext/skills",
     "@modelcontextprotocol/server/stdio": "npm:@modelcontextprotocol/server@2.6.0/stdio",
     "zod": "npm:zod@4.6.7",
     "@babel/parser": "npm:@babel/parser@8.1.7",

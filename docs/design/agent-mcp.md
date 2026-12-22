@@ -192,9 +192,7 @@ needs a separate reviewer.
 12. Then, each in its own PR:
     - `exec`;
     - Tasks and Events;
-    - images from `screenshot`;
-    - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
-      `skill://` resources.
+    - images from `screenshot`.
 
     The last of them deletes this file.
 

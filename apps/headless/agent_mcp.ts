@@ -96,7 +96,8 @@
 // (icaro.observation/1); the whole observation schema is one resource, not
 // repeated on each tool. observe changes nothing: it reads events by cursor and
 // leaves them for the next call that acts. cmd and log answer a page at a time
-// (PAGE_CHARS). guide answers agent/guide.ts's topics, with no session.
+// (PAGE_CHARS). guide answers agent/guide.ts's topics, with no session; the
+// same text is the Skills extension's skill://icaro files (mcp/skills.ts).
 //
 // A child that ends (a crash, or a call with no reply in sessions.ts's
 // timeout, after which it is killed) fails that call and every later one with
@@ -142,12 +143,9 @@ import {
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
 import {
-  agent_guide,
   agent_instructions,
   GUIDE_BUTTONS,
-  GUIDE_TOPICS,
   type GuideProfile,
-  type GuideTopic,
 } from "./agent/guide.ts";
 import {
   type Answer,
@@ -167,6 +165,12 @@ import {
   type SessionOp,
 } from "./mcp/session_child.ts";
 import { play_open, type PlayProfile } from "./mcp/sessions.ts";
+import {
+  guide_skills,
+  guide_text,
+  guide_topics,
+  type GuideExtra,
+} from "./mcp/skills.ts";
 import { GD_DATA_DIR } from "../../src/platform/deno/game_data.ts";
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.3.0" };
@@ -1041,16 +1045,18 @@ export function agent_mcp_server(
     throw new Error("agent_mcp_server: the dev tools are the dev profile's");
   }
   const words: GuideProfile = profile === "benchmark" ? "benchmark" : "play";
+  // the profile's own topic, for the guide tool and the skill alike
+  const extra: GuideExtra | null = dev !== null ?
+    { topic: dev.DEV_GUIDE_TOPIC, text: dev.DEV_GUIDE } :
+    null;
   const server = new McpServer(SERVER_INFO, {
     instructions: dev !== null ?
       dev.DEV_INSTRUCTIONS :
       agent_instructions(words),
+    extensions: [guide_skills(words, extra)],
   });
 
-  const topics = [
-    ...GUIDE_TOPICS,
-    ...(dev !== null ? [dev.DEV_GUIDE_TOPIC] : []),
-  ];
+  const topics = guide_topics(extra);
   server.registerTool("guide", {
     description: "How to play" + (dev !== null ? " or build" : "") +
       ", by topic. Needs no session.",
@@ -1060,10 +1066,7 @@ export function agent_mcp_server(
     outputSchema: OUTPUTS.guide,
     annotations: READ,
   }, ({ topic = "overview" }: { topic?: string }) => {
-    const text = dev !== null && topic === dev.DEV_GUIDE_TOPIC ?
-      dev.DEV_GUIDE :
-      agent_guide(topic as GuideTopic, words) +
-      (topic === "overview" ? "\nTopics: " + topics.join(", ") + "." : "");
+    const text = guide_text(topic, words, extra);
     return reply("guide", { text, data: { topic, text } });
   });
 
