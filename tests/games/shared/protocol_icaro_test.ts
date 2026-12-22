@@ -1890,9 +1890,10 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
   const { prExtfields } = await import("../../../src/vm/edict.ts");
   const protocol = await import("../../../src/net/protocol/protocol_defs.ts");
   const snap = await import("../../../src/net/protocol/snapshot_state.ts");
-  const { clPlayerColormodOf, clEntityScale, clEntityLerpFinish } = await import(
-    "../../../src/client/net/parse/entity_ext.ts"
-  );
+  const { clPlayerColormodOf, clEntityScale, clEntityLerpFinish } =
+    await import(
+      "../../../src/client/net/parse/entity_ext.ts"
+    );
   const { clEntityTrailEffect, clEntityEmitEffect } = await import(
     "../../../src/client/slots.ts"
   );

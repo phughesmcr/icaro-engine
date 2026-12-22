@@ -38,7 +38,11 @@ import {
   PUSHSTOP_UNCAPPED,
 } from "../../../src/games/shared/protocol.ts";
 import { PacketEntities } from "../../../src/net/protocol/packet_entities.ts";
-import { PS_MAXS, PS_MINS } from "../../../src/net/protocol/snapshot_state.ts";
+import {
+  PS_FIELDS,
+  PS_MAXS,
+  PS_MINS,
+} from "../../../src/net/protocol/snapshot_state.ts";
 
 import {
   cl_nopred,
@@ -2646,9 +2650,9 @@ Deno.test("a program's #347 moves a player in the box it is given", () => {
 
 Deno.test("clSetPlayerInfo keeps the box the server sent, and a player is boxed by it", () => {
   init();
-  const box = new Float32Array(30);
-  box.set([-16, -16, -24], 24);
-  box.set([16, 16, 12], 27);
+  const box = new Float32Array(PS_FIELDS);
+  box.set([-16, -16, -24], PS_MINS);
+  box.set([16, 16, 12], PS_MAXS);
   clSetPlayerInfo(
     3,
     [0, 0, 0],

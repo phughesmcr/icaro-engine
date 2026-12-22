@@ -274,6 +274,9 @@ function makeWorld(scales, playerScale, setup) {
   svs.clients = [c];
   edicts[1].v.modelindex = 3;
   edicts[1].v.health = 100;
+  // the standard box, which PF_SIZE leaves out
+  edicts[1].v.mins.set([-16, -16, -24]);
+  edicts[1].v.maxs.set([16, 16, 32]);
   edicts[1]._fieldAccessor.setFloat(SCALE_OFS, playerScale);
   for (let i = 0; i < scales.length; i++) {
     const ed = edicts[2 + i];
