@@ -168,6 +168,49 @@ session runs on from there, so that run no longer replays. A call that hasn't
 stopped within 2 s (`start`, `cmd`) ends its session with its process. The
 child stops a call through `agentCancel`, which `agentTic` checks.
 
+A call is bounded. `step`, `goto`, `use` and `attack` run for at most 55 s of
+wall time (`AGENT_MCP_CALL_BUDGET`, set with `call_budget` in tests). At the
+budget the child parks the call at its next tic (`agentPark`, `agent/clock.ts`),
+between two tics and with its own state kept (a `goto`'s steering and replans, an
+`attack`'s sightings, a `step`'s unsent impulse), answers the observation there,
+and adds a `paused` field and a first line, `step paused after N tics: ... call
+step with {...}`. `paused.resume` is a handle: calling the same tool with
+`{session, resume}` alone lets the call run on with a new budget, so a paused
+call and its resumes end on the same tic, hash, stop reason and events as one
+unbroken call (tested for each of the four). Any other call to the session
+first drops the parked one, as a cancel at its tic does, and says so (a first
+line and `dropped`); so does a resume with another handle, and one with a stale
+handle is an error that says to send the call again. A wait the call is parked
+in (`agentWaitFor`, a settle after a level change) doesn't count the time parked
+against its timeout. A parked call holds only memory, so
+`close` and the session's end drop it. In dev, a json step's resume answers the JSON as text, without `exact`.
+A call that
+declares `io.modelcontextprotocol/tasks` in the request's `_meta`, on protocol
+2026-07-28, becomes a Task instead (ttl 1 h, poll 1 s) with a budget of 5 min
+(`AGENT_MCP_TASK_BUDGET`); the task's status message follows the game
+(`step: tic N hp=H pos=...`) and `tasks/cancel` stops it as a cancel does. A task holds its session as a running call does: the
+calls after it, `observe` too (it has side effects), wait until it ends or is
+cancelled, so its progress is read from the task or the events. A plain call's
+budget starts when it runs, not when it waits in the queue. Over
+stdio the task id is its only guard. The Tasks and Events extensions come from
+the SDK (`ext/tasks`, `ext/events`), in `mcp/long_calls.ts`.
+
+The events extension (2026-07-28 only) lists one event, `icaro.progress`, with
+the session's id, the call, a phase (`running` or `ended`) and the status of an
+observation without truth, about every second while a long call runs. An
+`ended` event says how: `done`, `paused`, `cancelled` or `failed`. Poll it with `events/list` (a cursor, starting at
+now), or push it with `events/stream` over stdio; there are no webhooks. A
+benchmark agent sees nothing in it that its observation doesn't: the child
+makes the status, and the server drops any progress line that isn't exactly a
+status. The sampler only reads (`agentStatus(false)`), so it changes no event and
+no state, and may run between two tics; it doesn't run while a call is parked.
+`exec` runs in the server, so it is bounded by its own `max_ms` (at most 55 s,
+a call's budget) and is never parked or resumed: a run that reaches it ends as
+`exec` already does. It reports through the same hook (the progress lines of
+the long calls it makes, and a report about once a second after any call), and
+a request that declares Tasks gets it as a task, which `tasks/cancel` stops as
+a cancel does.
+
 There are two clocks. In **lockstep** the game stands still until the agent
 steps it, one 1/72 s tic a frame, so a seeded run repeats exactly. In
 **realtime** it runs as for a player. A page runs its server in a Worker, so it
@@ -226,8 +269,7 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: Tasks and Events for long actions, images from `screenshot`, and
-  the guide as Skills
+- Planned: images from `screenshot`, and the guide as Skills
   ([agent-mcp](../design/agent-mcp.md)). It replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.

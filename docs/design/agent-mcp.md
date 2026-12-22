@@ -192,7 +192,6 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - Tasks and Events;
     - images from `screenshot`;
     - the Skills extension (the SDK's `ext/skills`), serving the guide's text as
       `skill://` resources.
@@ -202,8 +201,11 @@ needs a separate reviewer.
 ## Open
 
 - **Clients.** Claude Code is the only client confirmed to support Tasks over
-  stdio, from 2.1.304. That it uses 2.6.0's wire format is inferred. Claude
-  Desktop over local stdio, VS Code and Cursor are unknown.
+  stdio, from 2.1.304. That it uses 2.6.0's wire format is inferred: the tests
+  declare the extension in the request's `_meta`, as the SDK reads it, and no
+  real client has been run against the server. Claude Desktop over local stdio,
+  VS Code and Cursor are unknown. A client that declares nothing gets the
+  bounded call and its resume handle, which every client can use.
 - **The browser block.** Whether it stops WebRTC in practice is untested.
 - **Test file names.** Whether the test-layout check accepts a test file named
   after a profile (`agent_mcp_dev_test.js`) is unchecked.
