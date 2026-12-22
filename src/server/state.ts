@@ -73,6 +73,12 @@ export class ServerStatic {
   declare changelevelIssued: boolean;
   /** The maps a game server plays in turn, or none: not in C */
   declare mapRotation: readonly string[];
+  /**
+   * A level change to a map that can't load goes on with another map and
+   * keeps the players, instead of ending the game: a dedicated room's rule
+   * (commands/level.ts). Not in C.
+   */
+  declare survivesBadMap: boolean;
   /** Where the running map is in mapRotation */
   declare mapRotationIndex: number;
   declare spawncount: number;
@@ -93,6 +99,7 @@ export class ServerStatic {
     this.changelevelIssued = false; // cleared when at svSpawnServer
     this.mapRotation = [];
     this.mapRotationIndex = 0;
+    this.survivesBadMap = false;
     this.serverinfo = "";
     // QW/server/server.h: servers spawned since start. NetQuake has no
     // such count; src/platform/browser/net/rtc_lobby.ts uses it to tell its

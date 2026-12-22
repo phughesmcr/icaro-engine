@@ -249,8 +249,12 @@ hangs. Starting a local
 game stops the retries. In a local game, `reconnect` is on [server](server.md). A
 `reconnect` that a remote server sends at a level change only waits for the level: a
 server can't make the client connect anywhere. If that level can't start (a damaged
-map), a server in a browser ends the game and tells every client; a dedicated room
-exits, and its clients see a lost connection.
+map), a server in a browser ends the game and tells every client. A dedicated room
+checks the map before it ends the running level: if it won't load, the room tells its
+players and goes on with the next map of its list, or else restarts the one it runs, and
+nobody loses their place. A map that loads and then fails while it spawns, or no map
+that loads at all, ends the room after the players are told, and they see a lost
+connection.
 
 ### Holding a place
 
