@@ -30,8 +30,6 @@ const targets: ViewTarget[] = [];
 // The target of this frame's view while it isn't on the canvas yet
 let source: RenderTarget | null = null;
 
-// hard: sampled with Nearest, so a view drawn below the canvas's size is
-// stretched back with hard pixel edges (vid_state.ts vidViewHardPixels)
 // The views' sample count for vid_fsaa: 0 (off), 2 or 4. WebGPU has only 1 and
 // 4, so there any antialiasing is 4. Deviation: none while water refracts
 // (r_waterstyle 2): view_copy.ts copies the view's depth, which three can't do
@@ -45,6 +43,8 @@ function _fsaaSamples(r: RendererLike | null): number {
   return v >= 3 ? 4 : 2;
 }
 
+// hard: sampled with Nearest, so a view drawn below the canvas's size is
+// stretched back with hard pixel edges (vid_state.ts vidViewHardPixels)
 function _createTarget(
   width: number,
   height: number,
