@@ -145,6 +145,11 @@ export function modGetFullbright(): number {
   return defaultModelCache.getFullbright();
 }
 
+/** How many slots of `modKnown` are in use (`mod_numknown`). */
+export function modKnownCount(): number {
+  return defaultModelCache.state.modNumKnown;
+}
+
 /** Returns the registered renderer's `r_nolerp_list` string, or `""` without an uploader. */
 export function modGetNoLerpList(): string {
   return defaultModelCache.getNoLerpList();

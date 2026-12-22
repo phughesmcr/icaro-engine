@@ -50,6 +50,8 @@ import {
   modGetNoLerpList,
   modGetNoShadowList,
   modHasUploader,
+  modKnown,
+  modKnownCount,
   modLoadClientAssets,
   modLoadExternalSkinHook,
   modLoadMD5MeshModelHook,
@@ -949,11 +951,11 @@ export function nameInList(list: string, name: string): boolean {
  * `gl_model.c` `Mod_SetExtraFlags`, johnfitz).
  *
  * `MOD_NOLERP` and `MOD_NOSHADOW` are ported (the fullbright hack is
- * `mod.fulllight`). QuakeSpasm reruns this from a cvar callback when
- * `r_nolerp_list` or `r_noshadow_list` changes; because cvars here have no
- * callbacks, `mesh.ts` `rSetupAliasFrame` reruns it when a list string
- * differs from `mod.extraFlagsList` or `mod.extraNoShadowList`. Also sets `mod.doublesize` and `mod.fulllight` from
- * the game's client assets so drawing compares no model names.
+ * `mod.fulllight`). QuakeSpasm reruns this for every known model from a cvar
+ * callback when `r_nolerp_list` or `r_noshadow_list` changes
+ * (`modSetAllExtraFlags`, set in render/frontend/startup.ts). Also sets
+ * `mod.doublesize` and `mod.fulllight` from the game's client assets so
+ * drawing compares no model names.
  * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags
  */
 export function modSetExtraFlags(mod: Model | null | undefined): void {
@@ -965,22 +967,28 @@ export function modSetExtraFlags(mod: Model | null | undefined): void {
   mod.flags &= ~(MOD_NOLERP | MOD_NOSHADOW);
 
   // nolerp flag
-  const nolerpList = modGetNoLerpList();
-  if (nameInList(nolerpList, mod.name) === true) {
+  if (nameInList(modGetNoLerpList(), mod.name) === true) {
     mod.flags |= MOD_NOLERP;
   }
 
-  mod.extraFlagsList = nolerpList;
-
   // noshadow flag
-  const noshadowList = modGetNoShadowList();
-  if (nameInList(noshadowList, mod.name) === true) {
+  if (nameInList(modGetNoShadowList(), mod.name) === true) {
     mod.flags |= MOD_NOSHADOW;
   }
-
-  mod.extraNoShadowList = noshadowList;
 
   const assets = aliasDeps.modelAssets();
   mod.doublesize = assets.doubleSizeModels.includes(mod.name);
   mod.fulllight = assets.fullLightModels.includes(mod.name);
+}
+
+/**
+ * Reruns modSetExtraFlags on every known model: the callback of
+ * `r_nolerp_list` and `r_noshadow_list`.
+ * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags, called by its callbacks
+ */
+export function modSetAllExtraFlags(): void {
+  const count = Math.min(modKnownCount(), modKnown.length);
+  for (let i = 0; i < count; i++) {
+    modSetExtraFlags(modKnown[i]);
+  }
 }

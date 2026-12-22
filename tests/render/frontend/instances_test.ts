@@ -42,8 +42,6 @@ import {
   r_drawviewmodel,
   r_lerpmodels,
   r_lerpmove,
-  r_nolerp_list,
-  r_noshadow_list,
   r_shadows,
   rOrigin,
   vpn,
@@ -110,9 +108,6 @@ function aliasModel(hdr: AliasHdr | null = aliasHeader(), name = "a.mdl") {
   m.name = name;
   m.type = mod_alias;
   m.cache.data = hdr;
-  // the lists the fill compares with, so it doesn't refresh the flags
-  m.extraFlagsList = r_nolerp_list.string;
-  m.extraNoShadowList = r_noshadow_list.string;
   return m;
 }
 
