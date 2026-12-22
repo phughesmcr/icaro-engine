@@ -180,7 +180,7 @@ Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk 
     const valid = writeMap(format, smallMap());
     assertEquals(tryLoad(valid, ".bsp"), "ok", "the map as written");
     for (
-      const [lump, what] of [[5, "nodes"], [9, "clipnodes"], [10, "leafs"]]
+      const [lump, what] of [[5, "nodes"], [10, "leafs"]]
     ) {
       const bad = valid.slice();
       // the lump table follows the version; each entry is offset and length
@@ -189,6 +189,15 @@ Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk 
       assertEquals(result !== "ok", true, "no " + what + " (" + format + ")");
       assertEquals(result.includes("fuzz/"), true, "names the file: " + result);
     }
+    // -noclip leaves no clipnodes: the model loads, and walking its hull is
+    // a Host_Error (svHullHooks.badNode)
+    const noclip = valid.slice();
+    new DataView(noclip.buffer).setInt32(4 + 9 * 8 + 4, 0, true);
+    assertEquals(
+      tryLoad(noclip, ".bsp"),
+      "ok",
+      "no clipnodes (" + format + ")",
+    );
   }
 });
 

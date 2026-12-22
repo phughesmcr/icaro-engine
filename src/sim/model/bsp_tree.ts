@@ -281,8 +281,10 @@ const TREE_DONE = 4;
  * `mayShare`: a walk that takes both sides of a node takes every path down to a
  * shared one, twice as many at each such node. Nodes that no root reaches
  * aren't read, and a root outside a tree that has nodes is left alone (a
- * mod's brush model may name one, and its hull is not walked); any root of an
- * empty tree is refused. Linear in
+ * mod's brush model may name one; a walk of it is a Host_Error, see
+ * svHullHooks.badNode); any root of an
+ * empty tree is refused unless `emptyOk` (the hull is then a Host_Error when
+ * walked). Linear in
  * `count`, and iterative: a damaged map's tree can be as deep as it is large.
  *
  * Deliberate deviation: no reference checks this. They hang in their hull walks
@@ -297,6 +299,7 @@ function checkTree(
   errPrefix: string,
   name: string,
   mayShare: boolean,
+  emptyOk = false,
 ): void {
   const state = new Uint8Array(count);
   const path = new Int32Array(count);
@@ -304,7 +307,7 @@ function checkTree(
 
   for (let r = 0; r < roots.length; r++) {
     const root = roots[r];
-    if (count === 0 && root >= 0) {
+    if (count === 0 && root >= 0 && !emptyOk) {
       comHostError(errPrefix + ": no nodes in " + name);
     }
     if (root < 0 || root >= count || state[root] !== TREE_NEW) continue;
@@ -769,6 +772,10 @@ function checkSubmodelTrees(
       roots,
       "Mod_LoadClipnodes",
       name,
+      true,
+      // a compiler's -noclip leaves no clipnodes, and the headnodes at 0: a
+      // brush model that is only drawn or touched never walks them, and one
+      // that is walked is a Host_Error there (svHullHooks.badNode)
       true,
     );
   }

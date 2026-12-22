@@ -213,6 +213,18 @@ Deno.test("submodel headnodes outside the trees, and hull 3's, still load", () =
     ],
   };
   for (const format of FORMATS) {
-    loadBsp(format, map);
+    const { hulls } = loadBsp(format, map);
+    // walking one is a Host_Error, which a room survives
+    let error: unknown = null;
+    try {
+      svHullPointContents(hulls[1], 5000, new Float32Array(3));
+    } catch (e) {
+      error = e;
+    }
+    assertEquals(
+      error instanceof Error && error.constructor.name === "HostError",
+      true,
+      "Host_Error: " + error,
+    );
   }
 });
