@@ -126,26 +126,31 @@ export class ByteSource {
     const found: [string, number][] = [];
     if (!this.isDisk(root)) return found;
     const visit = (folder: string, prefix: string, depth: number): void => {
+      const files: string[] = [];
       const subs: string[] = [];
       try {
         for (const entry of Deno.readDirSync(folder)) {
-          if (budget.left <= 0) return;
+          if (budget.left <= 0) break;
           budget.left--;
           if (entry.isDirectory) {
             subs.push(entry.name);
           } else if (entry.isFile && accept(prefix + entry.name)) {
-            try {
-              found.push([
-                prefix + entry.name,
-                Deno.statSync(folder + "/" + entry.name).size,
-              ]);
-            } catch {
-              // gone since it was listed
-            }
+            files.push(entry.name);
           }
         }
       } catch {
         return; // no such directory, or not readable
+      }
+      files.sort(); // the disk gives them in an order of its own
+      for (const name of files) {
+        try {
+          found.push([
+            prefix + name,
+            Deno.statSync(folder + "/" + name).size,
+          ]);
+        } catch {
+          // gone since it was listed
+        }
       }
       if (deep === false || depth >= MAX_WALK_DEPTH) return;
       subs.sort();
