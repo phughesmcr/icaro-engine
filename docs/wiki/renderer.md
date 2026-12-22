@@ -61,7 +61,8 @@ depth buffer, and `gamma.ts` draws it to the canvas in one pass: the view's tint
 (damage, powerups, water; `gl_polyblend 1`), gamma, contrast, `r_softemu` and
 the underwater ripple. The tint is a term of that shader, not a quad drawn into
 the view, which on WebGPU would be a pass more that stores the target and loads
-it back; VR still draws the quad. It is blended in display values, as GLQuake
+it back; VR still draws the quad, blended in linear light, so a tint looks
+stronger there. The screen's is blended in display values, as GLQuake
 and QuakeSpasm do, and `gl_polyblend 0` turns it off. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it

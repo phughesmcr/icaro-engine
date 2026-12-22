@@ -312,7 +312,7 @@ Deno.test("a view without the world is blended over the canvas, with no blend or
   }
 });
 
-Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
+Deno.test("gl_polyblend 1 applies the view blend in the gamma pass, 0 does not", () => {
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
   const oldBlend = Array.from(clFrame.vBlend);

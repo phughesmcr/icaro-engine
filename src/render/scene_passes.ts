@@ -932,7 +932,11 @@ function rDrawPortalBox(
  * @see WinQuake/gl_rmain.c R_PolyBlend
  *
  * Only WebXR's: the screen's blend is gamma.ts's, which blends display values
- * as GLQuake does. The quad is drawn as is (not tone mapped), so it does too.
+ * as GLQuake does.
+ * Deviation: the quad blends in linear light. In a session three.js draws the
+ * scene into a linear target and encodes it to sRGB afterwards, whatever
+ * toneMapped says, so a tint shows stronger than on the screen (white at
+ * alpha 0.5 over black is about 0.735 shown, not 0.5).
  */
 export function rPolyBlend(): void {
   if (isXRActive() === false || gl_polyblend.value === 0) {
