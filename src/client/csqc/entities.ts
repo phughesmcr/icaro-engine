@@ -49,7 +49,8 @@ import {
 import { svTouchLinks } from "../../sim/world_link.ts";
 import { modForName } from "../../sim/model/load.ts";
 import { SkelFrameState } from "../../sim/model/skeleton.ts";
-import { mod_brush, type Model } from "../../sim/model/types.ts";
+import { modSetmodelBox } from "../../sim/model/setmodel_box.ts";
+import type { Model } from "../../sim/model/types.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,
@@ -323,14 +324,9 @@ function csqcSetModelIndex(e: Edict, index: number, nameOfs: number): void {
   const mod = csqcModel(index);
   e.v.model = mod !== null ? nameOfs : 0;
   e.v.modelindex = index;
-  // as sv_gameplayfix_setmodelrealbox 0: a brush model's clip box, and an
-  // alias model's its real bounds (the server's PF_setmodel)
+  // the same box as the server's PF_setmodel (sv_gameplayfix_setmodelrealbox)
   if (mod !== null) {
-    const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
-    const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
-    vectorCopy(mins, e.v.mins);
-    vectorCopy(maxs, e.v.maxs);
-    vectorSubtract(maxs, mins, e.v.size);
+    modSetmodelBox(mod, e.v.mins, e.v.maxs, e.v.size);
   } else {
     vectorCopy(vec3Origin, e.v.mins);
     vectorCopy(vec3Origin, e.v.maxs);
