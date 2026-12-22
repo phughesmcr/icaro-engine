@@ -101,6 +101,15 @@ Deno.test("an IPv6 client is counted by its /64", () => {
   assertEqual(accept.stats().handshaking, 6, "the next /64 has its own");
 });
 
+Deno.test("players sharing a proxy's loopback address keep all 8 places", () => {
+  const accept = new ServerAccept(quiet);
+  const held = [];
+  for (let i = 0; i < 8; i++) held.push(hold(accept, "127.0.0.1"));
+  assert(held.every((h) => h.evicted === 0), "8 at once");
+  assert(hold(accept, "127.0.0.1") !== null, "silent ones don't keep one out");
+  assertEqual(held[0].evicted, 1, "the oldest made room");
+});
+
 Deno.test("a finished handshake is never evicted", () => {
   const accept = new ServerAccept(quiet);
   const player = hold(accept, "10.0.0.1");

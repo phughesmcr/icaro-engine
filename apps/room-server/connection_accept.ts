@@ -19,6 +19,7 @@ import {
   createSessionSlots,
   ipCountKey,
 } from "../../src/platform/session_slots.ts";
+import { isLoopback } from "../../src/platform/deno/client_address.ts";
 
 /** The part of a driver's connection the accept path reads and writes. */
 export interface ServerConnection {
@@ -146,9 +147,12 @@ export class ServerAccept<C extends ServerConnection> {
   /**
    * Unfinished handshakes one address may hold: half the sessions it may
    * open, and never more than half of all the slots. A handshake lasts about a
-   * round trip, so players behind one address seldom have many at once.
+   * round trip, so players behind one address seldom have many at once. A
+   * loopback address is a proxy that dropped the client's (client_address.ts):
+   * every player shares it, so it may hold as many as it has sessions.
    */
-  private handshakesPerIp(): number {
+  private handshakesPerIp(ip: string): number {
+    if (isLoopback(ip)) return this.maxPerIp;
     return Math.ceil(Math.min(this.maxPerIp, this.maxHandshaking) / 2);
   }
 
@@ -171,7 +175,7 @@ export class ServerAccept<C extends ServerConnection> {
       own++;
       ownOldest ??= h;
     }
-    if (ownOldest !== null && own >= this.handshakesPerIp()) {
+    if (ownOldest !== null && own >= this.handshakesPerIp(ip)) {
       ownOldest.evict();
     } else if (
       this.sessions.countFor(key) < this.maxPerIp &&
