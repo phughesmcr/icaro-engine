@@ -962,13 +962,10 @@ export function rPolyBlend(): void {
 //
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
-// which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance.
-// The 0.85 compensates for that distance being radial. Three.js's FogExp2 is
-// exp( -( fog.density * depth )^2 ) over the planar view depth. Deliberate
-// deviation from Ironwail: the fog density here is density / 64, FitzQuake's
-// GL_EXP2 fog (GL_FOG_DENSITY = density / 64) over the planar depth, so the
-// centre of the view is about 1 / 0.85 denser than Ironwail's and the edges
-// of a wide view a little thinner. In WebXR the scene is scaled to metres
+// which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance
+// from the eye. The fog node (materials.ts) does the same, with the density
+// set here as density * 0.85 / 64 (QuakeSpasm uses the older depth fog without
+// the 0.85). In WebXR the scene is scaled to metres
 // (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
 // scene.fog holds the colour and density; three draws scene.fogNode instead
 // (GL_GetSceneFogNode), which blends in display space as Ironwail does.
@@ -1001,7 +998,7 @@ export function rSetupFog(scene: FogScene | null, view: ViewRecord): void {
     _threeFog = new THREE.FogExp2(0x000000, 0);
   }
   _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
-  _threeFog.density = density > 0 ? density / 64 / scene.scale.x : 0;
+  _threeFog.density = density > 0 ? density * 0.85 / 64 / scene.scale.x : 0;
   glSetSceneFog(c[0], c[1], c[2], _threeFog.density);
   if (scene.fog !== _threeFog) {
     scene.fog = _threeFog;

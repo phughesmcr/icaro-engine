@@ -34,11 +34,11 @@ import {
   convertColorSpace,
   cross,
   cubeTexture,
-  densityFogFactor,
   dFdx,
   dFdy,
   Discard,
   dot,
+  exp,
   float,
   floor,
   Fn,
@@ -406,7 +406,15 @@ const _uSceneFogDensity: FloatUniform = uniform(0.0).setGroup(
 );
 let _sceneFogNode: Vec4Node | null = null;
 
-/** Fog colour in sRGB [0, 1] and the FogExp2 density (per unit of depth) */
+// Ironwail gl_shaders.h: 1 - exp2( -Fog.w * dist * dist ) with dist the length
+// of the view-space position, the radial distance from the eye (not three's
+// view depth, which thins the fog towards the screen's edges).
+function _sceneFogFactor(): FloatNode {
+  const d = length(positionView).mul(_uSceneFogDensity);
+  return exp(d.mul(d).negate()).oneMinus();
+}
+
+/** Fog colour in sRGB [0, 1] and the exp2 density (per unit of distance from the eye) */
 export function glSetSceneFog(
   r: number,
   g: number,
@@ -424,7 +432,7 @@ export function glSetSceneFog(
  */
 export function glGetSceneFogNode(): Vec4Node {
   if (_sceneFogNode === null) {
-    const factor = densityFogFactor(_uSceneFogDensity);
+    const factor = _sceneFogFactor();
     const mixed = mix(_toSRGB(output.rgb), _uSceneFogColor, factor);
     _sceneFogNode = select(
       _uSceneFogDensity.greaterThan(0),
@@ -1383,7 +1391,7 @@ function _refractTurb(
   const nearer = viewDepthCopy(moved).r.lessThan(_fragmentDepth());
   const behind = viewColourCopy(select(nearer, screenUV, moved)).rgb;
   // The fog is the water's alone: what is behind it has its own already
-  const factor = densityFogFactor(_uSceneFogDensity);
+  const factor = _sceneFogFactor();
   const fogged = _fromSRGB(
     mix(_toSRGB(water.rgb), _uSceneFogColor, factor),
   );
