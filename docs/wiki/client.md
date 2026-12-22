@@ -137,5 +137,5 @@ Prediction:
 - It follows the local player, not the view entity, so a camera that a mod sets
   with `svc_setview` shows its own position, as in WinQuake.
 - It cuts a long move into the same steps as the server (`moveSteps`), halving
-  above 100 ms and keeping fractions. QuakeWorld halves above 50 ms into whole
-  milliseconds, on both sides; here that would differ from the server's steps.
+  above 50 ms, as QuakeWorld does, but keeping fractions where QuakeWorld
+  halves whole milliseconds.

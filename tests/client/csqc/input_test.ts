@@ -488,7 +488,7 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     const time = () => inVM(() => prGlobalStruct().time);
     const flags = () => ed._floatView[PMOVE_FLAGS] | 0;
     const run = () => bi(N.runstandardplayerphysics, { i: ed.index });
-    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.04);
 
     // in the air: the ground is left as it was, and a water jump goes on
     ed.v.teleport_time = time() + 0.5;

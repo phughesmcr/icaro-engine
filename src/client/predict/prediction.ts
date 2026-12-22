@@ -1521,8 +1521,8 @@ function clRecordPlayerMove(
  *
  * QW splits moves over 50 ms by recursing on halves (integer msec, so 255 ms
  * runs as 8 x 31 ms). Deviation: this runs the steps the server runs the
- * move in (moveSteps: fractional halves above 100 ms, so 255 ms is 4 x
- * 63.75 ms), in either mode, iteratively with two scratch states. A move
+ * move in (moveSteps: fractional halves above 50 ms, so 255 ms is 8 x
+ * 31.875 ms), in either mode, iteratively with two scratch states. A move
  * longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
