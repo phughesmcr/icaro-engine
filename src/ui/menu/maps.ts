@@ -549,7 +549,8 @@ function mMapsInit() {
 /**
  * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
  * goes on to its Skill menu; here the map is only selected, so a test
- * can open the list at a map (only tests use it; no script runs it with one). Choosing one in the list asks for the skill.
+ * can open the list at a map (only tests use it; no script runs it with
+ * one). Choosing one in the list asks for the skill.
  * @see Ironwail Quake/menu.c M_Menu_Maps_f
  */
 export function mMenuMapsF(map: string | null = null): void {
