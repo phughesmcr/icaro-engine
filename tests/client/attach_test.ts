@@ -7,6 +7,7 @@ import {
   EFLAGS_EXTERIORMODEL,
   LERP_FINISH,
   LERP_MOVESTEP,
+  LERP_RESETMOVE,
 } from "../../src/sim/limits.ts";
 import {
   cl,
@@ -204,8 +205,32 @@ Deno.test("a child slides with a stepping parent (r_lerpmove)", () => {
   show(2, 3, 4, 5, 6);
   clAttachEntities(false, placed);
   assertEquals(e[3].lerpflags & LERP_MOVESTEP, LERP_MOVESTEP);
-  assertEquals(e[3].lerpflags & LERP_FINISH, LERP_FINISH);
-  assertEquals(e[3].lerpfinish, 7.5);
+  assertEquals(e[3].slideInherit, true);
+  assertEquals(e[3].slideFinish, 7.5);
+  assertEquals(e[3].lerpfinish, 0, "its own animation timing is left alone");
+  assertEquals(e[3].lerpflags & LERP_FINISH, 0);
   assertEquals(e[4].lerpflags & LERP_MOVESTEP, LERP_MOVESTEP, "the chain");
   assertEquals(e[5].lerpflags & LERP_MOVESTEP, 0, "a parent that doesn't step");
+});
+
+Deno.test("a teleport of the parent resets the child's slide, and its own animation timing is kept", () => {
+  const e = setup();
+  e[2].lerpflags = LERP_MOVESTEP | LERP_RESETMOVE;
+  e[3].tagEntity = 2;
+  e[3].lerpflags = LERP_FINISH;
+  e[3].lerpfinish = 3;
+  show(2, 3);
+  clAttachEntities(false, placed);
+  assertEquals(e[3].lerpflags & LERP_RESETMOVE, LERP_RESETMOVE);
+  assertEquals(e[3].lerpflags & LERP_FINISH, LERP_FINISH);
+  assertEquals(e[3].lerpfinish, 3);
+  assertEquals(e[3].slideFinish, 0, "the parent has no LERP_FINISH");
+});
+
+Deno.test("the callback drops an entity its effect replaces", () => {
+  const e = setup();
+  e[3].tagEntity = 2;
+  show(2, 3);
+  clAttachEntities(false, (_e, n) => n !== 3);
+  assertEquals(visible(), [2]);
 });

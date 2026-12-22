@@ -1504,8 +1504,9 @@ function clLinkPacketEntities(frac: number): boolean {
     ent.forcelink = false;
     if (taken) continue;
 
+    // an attached entity's emit effects are at its place (clAttachedEffects)
     const emitEffect = clEntityEmitEffect(s1.number);
-    if (model != null) {
+    if (model != null && tagSrc.tagEntity === 0) {
       if (emitEffect !== 0) emit(emitEffect, s1.number, ent);
       else if (modelEmit(s1.number, ent)) continue;
     }
@@ -1878,7 +1879,7 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
-    if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
+    if ((ent.effects & 0x0001) !== 0 && ent.tagEntity === 0) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
 
@@ -1937,7 +1938,7 @@ export function clRelinkEntities(): void {
     if (taken) continue;
 
     const emitEffect = clEntityEmitEffect(i);
-    if (ent.model != null) {
+    if (ent.model != null && ent.tagEntity === 0) {
       if (emitEffect !== 0) emit(emitEffect, i, ent);
       else if (modelEmit(i, ent)) continue;
     }
@@ -1973,10 +1974,18 @@ function clLocalPredictedOrigin(): Vec3Read | null {
   return _localOrg;
 }
 
-// the light of an attached entity's effects, at the place clAttachEntities
+// the light, particles and emit effects of an attached entity, at the place clAttachEntities
 // put it: its own origin before that is an offset
-function clAttachedLights(ent: Entity, num: number): void {
+function clAttachedEffects(ent: Entity, num: number): boolean {
   clEffectLights(ent.effects, num, ent.origin, ent.angles);
+  if ((ent.effects & 0x0001) !== 0) clParticles.entityParticles(ent); // EF_BRIGHTFIELD
+  if (ent.model === null) return true;
+  const emitEffect = clEntityEmitEffect(num);
+  if (emitEffect !== 0) {
+    emit(emitEffect, num, ent);
+    return true;
+  }
+  return !modelEmit(num, ent);
 }
 
 /**
@@ -2067,7 +2076,7 @@ export function clReadFromServer(): number {
   // put on the local player afterwards instead.
   clPlaceLocalPlayer();
   // after the player is, so that what is attached to it goes with it
-  clAttachEntities(cvarVariableValue("chase_active") !== 0, clAttachedLights);
+  clAttachEntities(cvarVariableValue("chase_active") !== 0, clAttachedEffects);
   clUpdateTEnts(clLocalPredictedOrigin());
 
   return 0;

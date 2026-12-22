@@ -13,6 +13,7 @@ import {
   EFLAGS_EXTERIORMODEL,
   LERP_FINISH,
   LERP_MOVESTEP,
+  LERP_RESETMOVE,
   MAX_VISEDICTS,
 } from "../sim/limits.ts";
 import { mod_alias } from "../sim/model/types.ts";
@@ -82,7 +83,8 @@ function underViewEntity(ent: Entity): boolean {
  * `chase` says the view entity is drawn; an entity attached to it, directly or
  * by a chain, is hidden with it in the first person
  * (`EFLAGS_EXTERIORMODEL`). `placed` is called for each one that stays, so
- * that its effects' lights go where it ended up.
+ * that its effects (lights, emitted particles) go where it ended up; false
+ * from it drops the entity (its model is replaced by an effect).
  *
  * An entity under a MOVETYPE_STEP parent slides with it under r_lerpmove
  * (LERP_MOVESTEP and its finish time), where Quakespasm-Spiked leaves the mod
@@ -94,7 +96,7 @@ function underViewEntity(ent: Entity): boolean {
  */
 export function clAttachEntities(
   chase: boolean,
-  placed: (ent: Entity, num: number) => void,
+  placed: (ent: Entity, num: number) => boolean | void,
 ): void {
   const count = clState.clNumvisedicts;
   let any = false;
@@ -138,14 +140,22 @@ export function clAttachEntities(
       // slide with the top parent, as the renderer draws it (r_lerpmove)
       const root = _placedRoot[i];
       if (root !== null && (root.lerpflags & LERP_MOVESTEP) !== 0) {
-        ent.lerpflags |= LERP_MOVESTEP | (root.lerpflags & LERP_FINISH);
-        ent.lerpfinish = root.lerpfinish;
+        ent.lerpflags |= LERP_MOVESTEP;
+        ent.slideInherit = true;
+        ent.slideFinish = (root.lerpflags & LERP_FINISH) !== 0 ?
+          root.lerpfinish :
+          0;
       } else {
+        ent.slideInherit = false;
         ent.lerpflags &= ~LERP_MOVESTEP;
+      }
+      // a teleport of the parent is no slide for the child either
+      if (root !== null && (root.lerpflags & LERP_RESETMOVE) !== 0) {
+        ent.lerpflags |= LERP_RESETMOVE;
       }
       ent.eflags = !chase && underViewEntity(ent) ? EFLAGS_EXTERIORMODEL : 0;
       const num = ent._entityIndex;
-      if (num !== undefined) placed(ent, num);
+      if (num !== undefined && placed(ent, num) === false) continue;
     }
     clVisedicts[kept++] = ent;
   }

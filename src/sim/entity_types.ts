@@ -254,6 +254,13 @@ export class Entity {
   /** Server-provided target timestamp for `LERP_FINISH`. */
   lerpfinish = 0;
   /**
+   * While attached: the slide (r_lerpmove) is the top parent's, and
+   * `slideFinish` is its `lerpfinish` (0: the usual 0.1 s). Apart from
+   * `lerpfinish`, which times the entity's own animation blend.
+   */
+  slideInherit = false;
+  slideFinish = 0;
+  /**
    * With `LERP_EXPLICIT`, the second frame and the blend towards it, and
    * the animation time in seconds of each frame (a framegroup's pose).
    * @see Quakespasm-Spiked Quake/render.h entity_t.lerp.snap
