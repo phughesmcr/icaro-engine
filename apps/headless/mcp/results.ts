@@ -166,6 +166,31 @@ const observation = z.looseObject({
   hash: STAMP.hash,
 }).describe("The full schema is the resource " + OBSERVATION_URI);
 
+const exec = output("icaro.exec/1", {
+  ended: z.enum(["returned", "error", "tics", "time", "memory", "crashed"])
+    .describe(
+      "returned: the code ran to its end; error: it threw or returned too much; tics, time: it reached max_tics or max_ms; memory, crashed: its process ended",
+    ),
+  value: z.unknown().optional().describe("What the code returned"),
+  error: z.string().optional(),
+  logs: z.array(z.string()).describe("console lines"),
+  logs_dropped: z.number().int().optional(),
+  calls: z.array(z.strictObject({
+    op: z.string(),
+    args: z.string().describe("JSON, cut at 200 characters"),
+    tic: z.number().int().describe("Tics since start, after the call"),
+    hash: z.string().describe("The state hash after the call"),
+    error: z.string().optional(),
+  })).describe("The first 200 calls"),
+  calls_total: z.number().int(),
+  tics: z.number().int().describe("Tics the calls ran"),
+  ms: z.number().int(),
+  seed: z.number().int().describe("Math.random's"),
+  max_tics: z.number().int(),
+  max_ms: z.number().int(),
+  ...STAMP,
+});
+
 const ui = output("icaro.ui/1", { ui: MENU_UI, ...STAMP });
 const value = output("icaro.value/1", {
   value: z.unknown().describe("What the function returned"),
@@ -201,6 +226,7 @@ export const OUTPUTS: Record<string, z.ZodObject> = {
   }),
   key: ui,
   menu: ui,
+  exec,
   screenshot: output("icaro.screenshot/1", {
     path: z.string(),
     width: z.number(),
@@ -310,6 +336,81 @@ function log_page(text: string): Answer {
   return { text: JSON.stringify(data), data };
 }
 
+// What to do next, by how a run ended (the error says the rest)
+const EXEC_NEXT: Record<string, string> = {
+  tics: "the game is where it stopped: call exec again, or raise max_tics",
+  time:
+    "the game is where it stopped: call exec again, raise max_ms, or do less per call",
+  memory: "the game is where it stopped: keep less in variables",
+  crashed: "the game is where it stopped: observe, then try again",
+};
+
+/**
+ * exec's answer from its op's JSON (mcp/exec.ts ExecResult): the first line
+ * says how it ended and what it returned, then the console, the calls, and
+ * the limits and the seed, which repeat the run with the footer's hash.
+ */
+export function exec_answer(json: string): Answer {
+  const r = JSON.parse(json) as Record<string, unknown> & {
+    ended: string;
+    value?: unknown;
+    error?: string;
+    logs: string[];
+    logs_dropped?: number;
+    calls: {
+      op: string;
+      args: string;
+      tic: number;
+      hash: string;
+      error?: string;
+    }[];
+    calls_total: number;
+    tics: number;
+    ms: number;
+    seed: number;
+    max_tics: number;
+    max_ms: number;
+  };
+  const lines: string[] = [];
+  if (r.ended === "returned") {
+    lines.push(
+      r.value === undefined ?
+        "exec returned (no value: return what you want to see)" :
+        "exec returned " + JSON.stringify(r.value),
+    );
+  } else {
+    lines.push(
+      "exec " + r.ended + ": " + (r.error ?? "") +
+        (r.ended in EXEC_NEXT ? " (" + EXEC_NEXT[r.ended] + ")" : ""),
+    );
+  }
+  if (r.logs.length > 0) {
+    lines.push(
+      "console:",
+      ...r.logs,
+      ...(r.logs_dropped !== undefined ?
+        ["(" + r.logs_dropped + " more lines dropped)"] :
+        []),
+    );
+  }
+  lines.push(
+    "calls " + r.calls_total +
+      (r.calls_total > r.calls.length ?
+        " (first " + r.calls.length + " listed)" :
+        "") +
+      ":",
+    ...r.calls.map((c, i) =>
+      (i + 1) + " " + c.op + " " + c.args +
+      (c.error !== undefined ?
+        " error: " + c.error :
+        " tic=" + c.tic + " hash=" + c.hash)
+    ),
+    "tics=" + r.tics + "/" + r.max_tics + " ms=" + r.ms + "/" + r.max_ms +
+      " seed=" + r.seed,
+  );
+  return { text: lines.join("\n"), data: r };
+}
+
 /**
  * The hints in the agent API's own text (text.ts, macros.ts) name window.icaro
  * calls: here they name the tools
@@ -333,6 +434,8 @@ export function op_answer(
       return { text: r.text, data: { value: JSON.parse(r.text) } };
     case "screenshot":
       return { text: r.text, data: JSON.parse(r.text) };
+    case "exec":
+      return exec_answer(r.text);
   }
   const data: Record<string, unknown> = { ...r.data };
   if (args.format === "json") data.exact = JSON.parse(r.text);

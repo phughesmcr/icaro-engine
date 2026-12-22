@@ -52,6 +52,7 @@ const TOOL_NAMES = [
   "cmd",
   "key",
   "menu",
+  "exec",
 ];
 
 // The benchmark profile's: no macros, no cmd
@@ -649,12 +650,16 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
       name + " picks another profile: " + task.slice(entry + 1),
     );
   }
-  // A benchmark child has a play child's command, and the flag for it
+  // A benchmark child has a play child's command less running deno, which only
+  // exec's process needs, and the flag for it
   const bench = play_backend("headless", ROOT, "benchmark");
   const play = play_backend("headless", ROOT);
   assert(
     JSON.stringify(bench.args) ===
-      JSON.stringify([...play.args, "--benchmark"]),
+      JSON.stringify([
+        ...play.args.filter((a) => a !== "--allow-run=deno"),
+        "--benchmark",
+      ]),
     "the benchmark child: " + bench.args,
   );
   const { command, args } = play_backend("headless");
@@ -663,7 +668,7 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
   const flags = args.filter((a) => a.startsWith("-"));
   assert(
     flags.join(" ") ===
-      "--no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --config=" +
+      "--no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno --config=" +
         fileURLToPath(new URL("deno.json", ROOT)),
     "the child's flags: " + flags,
   );
@@ -673,29 +678,38 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
     "the child: " + args.at(-1),
   );
 
-  // A child with those flags is refused the network, a write and a spawn
-  const probe = stand_in("probe");
-  const { stdout } = await new Deno.Command(probe.command, {
-    args: probe.args,
-    cwd: fileURLToPath(ROOT),
-    stdout: "piped",
-    stderr: "null",
-  }).output();
-  const tried = JSON.parse(new TextDecoder().decode(stdout));
-  for (const [what, how] of Object.entries(tried)) {
-    assert(how === "NotCapable", what + ": " + how);
+  // A child with those flags is refused the network, a write and a spawn of
+  // anything but deno, which play's runs for exec; benchmark's runs nothing
+  for (const profile of ["play", "benchmark"]) {
+    const probe = stand_in("probe", profile);
+    const { stdout } = await new Deno.Command(probe.command, {
+      args: probe.args,
+      cwd: fileURLToPath(ROOT),
+      stdout: "piped",
+      stderr: "null",
+    }).output();
+    const tried = JSON.parse(new TextDecoder().decode(stdout));
+    assert(
+      Object.keys(tried).join() === "net,write,run,deno",
+      JSON.stringify(tried),
+    );
+    for (const [what, how] of Object.entries(tried)) {
+      const want = what === "deno" && profile === "play" ?
+        "allowed" :
+        "NotCapable";
+      assert(how === want, profile + " " + what + ": " + how);
+    }
   }
-  assert(Object.keys(tried).join() === "net,write,run", JSON.stringify(tried));
 });
 
 // The play child's command, running apps/headless/tests/fixtures/play_child_stand_in.ts
 // in its place, with its flags
-function stand_in(mode) {
-  const { command, args } = play_backend("headless");
+function stand_in(mode, profile = "play") {
+  const { command, args } = play_backend("headless", ROOT, profile);
   return {
     command,
     args: [
-      ...args.slice(0, -1),
+      ...args.filter((a) => a !== "--benchmark").slice(0, -1),
       fileURLToPath(
         new URL("apps/headless/tests/fixtures/play_child_stand_in.ts", ROOT),
       ),
@@ -1404,6 +1418,149 @@ Deno.test("agent_mcp: a cmd that fails leaves no earlier output to read", async 
     );
   } finally {
     await s.close();
+  }
+});
+
+// exec: text first, the same facts as fields, and calls that repeat the run
+Deno.test("agent_mcp: exec's result is text first with the same facts structured, and its calls repeat the run", async () => {
+  const c = await mcp_client();
+  try {
+    const one = await c.open();
+    const two = await c.open();
+    const code = `
+      await start({ seed: 5 });
+      let o = await step({ buttons: "forward", tics: 36 });
+      for (let i = 0; i < 3; i++) o = await step({ yaw: 30, buttons: "forward", tics: 12 });
+      console.log("hp", o.status.hp);
+      return { hp: o.status.hp, first: o.text.split("\\n")[0] };`;
+    const r = await c.raw("exec", { session: one, code, seed: 9 });
+    assert(r.isError !== true, JSON.stringify(r));
+    const text = r.content[0].text;
+    const o = r.structuredContent;
+    assert(o.schema === "icaro.exec/1" && o.ended === "returned", text);
+    assert(text.startsWith("exec returned " + JSON.stringify(o.value)), text);
+    assert(o.logs.join() === "hp " + o.value.hp && text.includes("hp "), text);
+    assert(o.calls.length === 5 && o.calls_total === 5, JSON.stringify(o));
+    assert(o.seed === 9 && o.max_tics === 7200 && o.max_ms === 30000);
+    assert(o.tics > 72 && text.includes("tics=" + o.tics + "/7200"), text);
+    // the footer is the run's end; each call's tic and hash are listed
+    assert(text.endsWith("tic=" + o.tic + " hash=" + o.hash), text);
+    assert(o.calls.at(-1).hash === o.hash && o.calls.at(-1).tic === o.tic);
+    for (const call of o.calls) {
+      assert(text.includes("tic=" + call.tic + " hash=" + call.hash), text);
+    }
+    assert(r.content.length === 1, "one text part");
+
+    // The listed calls, run as the tools in the other session, end the same
+    let last = null;
+    for (const call of o.calls) {
+      last = await c.raw(call.op, { session: two, ...JSON.parse(call.args) });
+      assert(last.isError !== true, JSON.stringify(last));
+    }
+    assert(last.structuredContent.hash === o.hash, "a replay by the tools");
+    assert(last.structuredContent.tic === o.tic);
+
+    // A throw is a result, with what it did before, not a tool error
+    const thrown = await c.raw("exec", {
+      session: one,
+      code: `await step({ tics: 3 }); throw new Error("no way");`,
+    });
+    assert(thrown.isError !== true, JSON.stringify(thrown));
+    assert(
+      thrown.structuredContent.ended === "error" &&
+        thrown.content[0].text.startsWith("exec error: Error: no way"),
+      thrown.content[0].text,
+    );
+    assert(thrown.structuredContent.calls.length === 1);
+
+    // The caps end a run, say what to do, and leave the game where it is
+    const capped = await c.raw("exec", {
+      session: one,
+      code: "for (;;) await step({ tics: 100 })",
+      max_tics: 250,
+    });
+    assert(capped.structuredContent.ended === "tics", capped.content[0].text);
+    assert(capped.structuredContent.tics === 250);
+    assert(
+      /^exec tics: .*max_tics \(250\).*call exec again/.test(
+        capped.content[0].text,
+      ),
+      capped.content[0].text,
+    );
+    const timed = await c.raw("exec", {
+      session: one,
+      code: "for (;;) {}",
+      max_ms: 1000,
+    });
+    assert(timed.structuredContent.ended === "time", timed.content[0].text);
+    assert(/raise max_ms/.test(timed.content[0].text), timed.content[0].text);
+
+    // Arguments are checked, and a path is in no error
+    for (
+      const [args, want] of [
+        [{ code: "" }, /code/],
+        [{ code: "1", max_ms: 99999 }, /max_ms/],
+        [{ code: "1", max_tics: 0 }, /max_tics/],
+        [{ code: "1", seed: 1.5 }, /seed/],
+        [{ code: "1", extra: 1 }, /extra|unrecognized/i],
+      ]
+    ) {
+      const bad = await c.raw("exec", { session: one, ...args });
+      assert(
+        bad.isError === true && want.test(bad.content[0].text),
+        JSON.stringify(args) + ": " + bad.content[0].text,
+      );
+      no_paths(bad.content[0].text);
+    }
+    const escape = await c.raw("exec", {
+      session: one,
+      code: `return Deno.readTextFileSync("/etc/hosts")`,
+    });
+    assert(escape.structuredContent.ended === "error", escape.content[0].text);
+    no_paths(escape.content[0].text);
+    assert(escape.content[0].text.includes("use the play functions"));
+  } finally {
+    await c.close();
+  }
+});
+
+// The tool list has it in play, and benchmark's child has no way to run it
+Deno.test("agent_mcp: exec is in play's tool list, not benchmark's, and benchmark refuses a call to it", async () => {
+  const play = mcp_connect();
+  try {
+    const tools = (await play.request("tools/list", {})).result.tools;
+    const exec = tools.find((t) => t.name === "exec");
+    assert(exec !== undefined, "play has no exec");
+    assert(
+      exec.annotations.destructiveHint === true &&
+        exec.annotations.openWorldHint === false &&
+        exec.annotations.idempotentHint === false,
+      JSON.stringify(exec.annotations),
+    );
+    assert(
+      exec.inputSchema.required.join() === "session,code" &&
+        exec.inputSchema.properties.max_ms.maximum === 55000,
+      JSON.stringify(exec.inputSchema),
+    );
+  } finally {
+    await play.close();
+  }
+  const bench = mcp_connect({ profile: "benchmark" });
+  try {
+    const names = (await bench.request("tools/list", {})).result.tools.map((
+      t,
+    ) => t.name);
+    assert(names.includes("exec") === false, "benchmark lists exec");
+    const called = await bench.request("tools/call", {
+      name: "exec",
+      arguments: { session: "s1", code: "return 1" },
+    });
+    assert(
+      called.error !== undefined || called.result.isError === true,
+      "benchmark ran exec: " + JSON.stringify(called),
+    );
+  } finally {
+    await bench.close();
   }
 });
 

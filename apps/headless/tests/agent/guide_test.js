@@ -4,9 +4,9 @@
 import { assert } from "../../../../tests/support/assert.ts";
 import {
   agent_guide,
+  agent_guide_topics,
   agent_instructions,
   GUIDE_BUTTONS,
-  GUIDE_TOPICS,
 } from "../../agent/guide.ts";
 import { AGENT_BUTTONS } from "../../agent/types.ts";
 import { DEV_INSTRUCTIONS } from "../../mcp/dev_tools.ts";
@@ -18,7 +18,9 @@ Deno.test("guide: each profile's text names only its own tools", () => {
     for (
       const text of [
         agent_instructions(profile),
-        ...GUIDE_TOPICS.map((topic) => agent_guide(topic, profile)),
+        ...agent_guide_topics(profile).map((topic) =>
+          agent_guide(topic, profile)
+        ),
       ]
     ) {
       assert(DEV.test(text) === false, profile + ": " + text);

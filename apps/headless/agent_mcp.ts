@@ -16,7 +16,7 @@
 // it.
 //
 // Profiles: play lists guide, open, close, start, step, goto, use, turn_to,
-// attack, observe, cmd, key and menu. benchmark lists guide, open, close,
+// attack, observe, cmd, key, menu and exec. benchmark lists guide, open, close,
 // start, step, observe, key and menu, without truth or the map tier, and starts benchmark
 // children (sessions.ts), which enforce its rules themselves
 // (mcp/session_child.ts): this process only hides the tools. dev, for
@@ -142,10 +142,17 @@ import {
   MAP_MAX_SIZE,
 } from "./agent/limits.ts";
 import {
+  EXEC_DEFAULT_MS,
+  EXEC_DEFAULT_TICS,
+  EXEC_MAX_CODE,
+  EXEC_MAX_MS,
+  EXEC_MAX_TICS,
+} from "./mcp/exec.ts";
+import {
   agent_guide,
+  agent_guide_topics,
   agent_instructions,
   GUIDE_BUTTONS,
-  GUIDE_TOPICS,
   type GuideProfile,
   type GuideTopic,
 } from "./agent/guide.ts";
@@ -418,6 +425,24 @@ const CMD_ARGS = z.strictObject({
   text: z.string().optional().describe("Console text to run"),
   from: z.number().int().min(0).optional().describe(
     "Instead of text: read the last output from this character on, and run nothing",
+  ),
+});
+
+const EXEC_ARGS = z.strictObject({
+  session: SESSION,
+  code: z.string().min(1).max(EXEC_MAX_CODE).describe(
+    "The body of an async function: JS that calls start, step, goto, use, turn_to, attack, observe, cmd, key and menu, each with the tool's arguments as one object (no session), and returns what to show",
+  ),
+  seed: z.number().int().min(0).max(0xffffffff).optional().describe(
+    "Seeds Math.random (default 1)",
+  ),
+  max_tics: int(1, EXEC_MAX_TICS).optional().describe(
+    "The game's tics the calls may run in all (default " + EXEC_DEFAULT_TICS +
+      "; at most " + EXEC_MAX_TICS + ")",
+  ),
+  max_ms: int(1000, EXEC_MAX_MS).optional().describe(
+    "Wall time the code may run (default " + EXEC_DEFAULT_MS +
+      "; at most " + EXEC_MAX_MS + ")",
   ),
 });
 
@@ -1020,6 +1045,13 @@ function play_tools(
     }],
     ["key", key],
     ["menu", menu],
+    ["exec", {
+      description:
+        "Runs JavaScript against the play functions, to loop over observe and step without a call each. The code is the body of an async function: start, step, goto, use, turn_to, attack, observe, cmd, key and menu are its parameters, each taking the tool's arguments as one object (no session) and resolving with the observation's fields and its text, tic and hash. Return what you want to see. It runs with no files, network or environment, for at most max_tics game tics and max_ms ms, with Math.random seeded. The result lists the calls, the tics used and the seed: with the footer's hash they repeat the run.",
+      inputSchema: EXEC_ARGS,
+      // it may start a game or run quit
+      annotations: { ...LOCAL, destructiveHint: true, idempotentHint: false },
+    }],
   ];
 }
 
@@ -1048,7 +1080,7 @@ export function agent_mcp_server(
   });
 
   const topics = [
-    ...GUIDE_TOPICS,
+    ...agent_guide_topics(words),
     ...(dev !== null ? [dev.DEV_GUIDE_TOPIC] : []),
   ];
   server.registerTool("guide", {

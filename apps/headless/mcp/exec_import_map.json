@@ -1,0 +1,9 @@
+{
+  "scopes": {
+    "./": {
+      "file:///": "https://import-refused.invalid/",
+      "https://": "https://import-refused.invalid/",
+      "http://": "https://import-refused.invalid/"
+    }
+  }
+}

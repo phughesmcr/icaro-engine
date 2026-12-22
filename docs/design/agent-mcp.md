@@ -58,7 +58,7 @@ if they don't match the profile.
 | --- | --- | --- | --- |
 | Task | `agent-mcp` | `agent-mcp-bench` | `agent-mcp-dev` (named in `.mcp.json`) |
 | Server | read, env, `run=deno` | same | read, write, env, `run=deno` |
-| Headless child | read, env | same | read, env, `write=<session dir>` |
+| Headless child | read, env, `run=deno` (for `exec`) | read, env | read, env, `run=deno`, `write=<session dir>` |
 | Browser child | none | none | `-A` (Playwright, Vite on 127.0.0.1) |
 | Tools | 14 | 9 | 18 |
 
@@ -190,7 +190,6 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - `exec`;
     - Tasks and Events;
     - images from `screenshot`;
     - the Skills extension (the SDK's `ext/skills`), serving the guide's text as

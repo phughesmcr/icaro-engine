@@ -2,7 +2,7 @@
 //
 // The play session child: one headless game (apps/headless/host.ts) in
 // lockstep, serving the play operations (start, step, goto, use, turn_to, attack,
-// observe, cmd, key, menu) one JSON object per line on its pipes. Each process
+// observe, cmd, key, menu, exec) one JSON object per line on its pipes. Each process
 // runs one game, because sv, cl and qcvm are module globals and headlessInit
 // runs once. Web-only addition: no C counterpart. docs/design/agent-mcp.md has
 // the plan this is part of.
@@ -51,6 +51,11 @@
 // runs here, in session_child_run, for every op. No bot joins a public room:
 // headlessInit registers no remote transports, and the child has no network.
 //
+// exec (mcp/exec.ts) runs model-written JS in a Deno process with no grants,
+// started by this child (the play and dev children have --allow-run=deno). Its
+// calls go through session_child_run, so this gate and the tic count and hash
+// are the tools'. Benchmark has no exec, and no --allow-run.
+//
 // Benchmark (docs/wiki/agent.md): raw input, the menus and the observation,
 // with nothing a player couldn't see. Only BENCHMARK_OPS run (no goto, use,
 // turn_to, attack or cmd); truth: true and the map tier are refused even with
@@ -75,6 +80,7 @@ import {
   agent_mcp_parse_args,
   type AgentMcpContent,
 } from "./content.ts";
+import { session_exec } from "./exec.ts";
 import { SESSION_PROTOCOL } from "./sessions.ts";
 
 // open's result names it; a parent refuses a child that answers another
@@ -385,6 +391,27 @@ function menu(e: SessionEngine, args: { label: string }) {
   return text;
 }
 
+// The table session_child_run is running ops of, which exec's calls go through
+// (the dev child's has its own step and cmd). A process runs one game, so one.
+let running_table: SessionOpTable | null = null;
+
+// The program's calls run through session_child_run, with its fair-play gate
+// and its tic count and hash. Their facts and text are the program's to see;
+// the result is exec.ts's, as JSON, and no observation's.
+async function exec(e: SessionEngine, args: Args): Promise<string> {
+  const table = running_table ?? SESSION_OPS;
+  const result = await session_exec({
+    call: async (op, a) => {
+      const r = await session_child_run(e, op, a, table);
+      return { ...r.data, text: r.text, tic: r.tic, hash: r.hash };
+    },
+    tics: () => e.agent.agentTics(),
+    stop: () => e.agent.agentCancel(),
+  }, args);
+  e.report = {};
+  return JSON.stringify(result);
+}
+
 /**
  * The play operations, by tool name. Each takes its tool's arguments and
  * returns the observation's text; session_child_run adds the gate and the
@@ -401,6 +428,7 @@ export const SESSION_OPS = {
   cmd,
   key,
   menu,
+  exec,
 } as const;
 
 export type SessionOp = keyof typeof SESSION_OPS;
@@ -697,6 +725,7 @@ export async function session_child_run(
   ops: SessionOpTable = SESSION_OPS,
 ): Promise<SessionResult> {
   const table: SessionOpTable = e.profile === "benchmark" ? BENCHMARK_OPS : ops;
+  running_table = table;
   if (
     Object.hasOwn(table, op) === false &&
     (e.profile !== "benchmark" || Object.hasOwn(SESSION_OPS, op) === false)

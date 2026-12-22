@@ -135,6 +135,8 @@ const DEV_BACKENDS: Record<string, Backend> = {
       "--allow-read",
       "--allow-write=" + dir,
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+      // exec's process (mcp/exec.ts), which has no grants of its own
+      "--allow-run=deno",
       "--config=" + fileURLToPath(new URL("deno.json", root)),
       fileURLToPath(new URL("tools/dev/headless_child.ts", root)),
       dir,
@@ -155,14 +157,17 @@ const DEV_BACKENDS: Record<string, Backend> = {
 /** The agent MCP server's profiles that start play children */
 export type PlayProfile = "play" | "benchmark";
 
-// The play child, headless: read and env, no network and no write
-const play_headless = (root: URL): Spawn => ({
+// The play child, headless: read and env, no network and no write. Play's can
+// also run deno, for exec's process (mcp/exec.ts, which has no grants of its
+// own); benchmark's can't, and its child refuses exec too.
+const play_headless = (root: URL, exec: boolean): Spawn => ({
   command: "deno",
   args: [
     "run",
     "--no-prompt",
     "--allow-read",
     "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+    ...(exec ? ["--allow-run=deno"] : []),
     "--config=" + fileURLToPath(new URL("deno.json", root)),
     fileURLToPath(new URL("apps/headless/mcp/session_child.ts", root)),
   ],
@@ -178,10 +183,10 @@ const play_headless = (root: URL): Spawn => ({
  */
 const PLAY_BACKENDS: Record<PlayProfile, Record<string, (root: URL) => Spawn>> =
   {
-    play: { headless: play_headless },
+    play: { headless: (root) => play_headless(root, true) },
     benchmark: {
       headless: (root) => {
-        const { command, args } = play_headless(root);
+        const { command, args } = play_headless(root, false);
         return { command, args: [...args, "--benchmark"] };
       },
     },
