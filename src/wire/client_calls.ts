@@ -26,6 +26,7 @@ import {
 import {
   drawCharacterEx,
   drawColorCodedLength,
+  drawColorCodedRuns,
   drawColorCodedStringEx,
   drawGetStringWidth,
   drawMarkupStringEx,
@@ -92,6 +93,7 @@ export function wireClientCalls(): void {
     drawCharacterEx,
     drawClearCachePicQC,
     drawColorCodedLength,
+    drawColorCodedRuns,
     drawColorCodedStringEx,
     drawFillEx,
     drawGetCanvasScale,

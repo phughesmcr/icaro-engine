@@ -245,6 +245,7 @@ export function rGetParticleMaterial(): ParticleNodeMaterial {
 export function rDrawParticles(pools: ParticlePools): void {
   if (_scene === null) return;
   const count = pools.count;
+  hiddenByView = false;
 
   // Render particles as THREE.Points. QuakeSpasm's R_DrawParticles returns
   // at once for r_particles 0; fx's step, its CL_RunParticles, still ran.
@@ -285,7 +286,26 @@ export function rDrawParticles(pools: ParticlePools): void {
  * scene, to draw them there
  */
 export function rShowParticles(): void {
-  if (_scene !== null && pointsMesh !== null && pointsMesh.parent !== null) {
+  if (
+    _scene !== null && pointsMesh !== null &&
+    (pointsMesh.parent !== null || hiddenByView)
+  ) {
+    hiddenByView = false;
     rAddLast(_scene, pointsMesh);
+  }
+}
+
+/** Whether rHideParticles took the mesh out, for the next view to put back */
+let hiddenByView = false;
+
+/**
+ * Takes the particles out of the scene for a view without the world, which
+ * shows none; what rDrawParticles uploaded stays for the next view with one
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
+ */
+export function rHideParticles(): void {
+  if (_scene !== null && pointsMesh !== null && pointsMesh.parent !== null) {
+    _scene.remove(pointsMesh);
+    hiddenByView = true;
   }
 }

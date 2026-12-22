@@ -73,7 +73,11 @@ import {
   STAT_PUNCHANGLE_X,
   STAT_VIEWHEIGHT,
 } from "../../sim/limits.ts";
-import { EntityState } from "../../sim/entity_types.ts";
+import {
+  EntityState,
+  entRestartSyncOnFrame,
+  entSyncBaseForModel,
+} from "../../sim/entity_types.ts";
 import { conDPrintf } from "../../console/print.ts";
 import {
   MSG_ANGLE_FLOAT,
@@ -446,17 +450,17 @@ function fteEntitiesDeltaed(): void {
     if (model !== ent.model) {
       ent.model = model;
       if (model !== null) {
-        ent.syncbase = model.synctype === 1 // ST_RAND
-           ?
-          (Math.random() * 0x7fff | 0) / 0x7fff :
-          0.0;
+        ent.syncbase = entSyncBaseForModel(model, cl.time);
       } else {
         forcelink = true; // hack to make null model players work
       }
       if (num <= cl.maxclients) clTranslatePlayerSkin(num - 1);
       ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
     }
-    ent.frame = state.frame;
+    if (ent.frame !== state.frame) {
+      ent.frame = state.frame;
+      entRestartSyncOnFrame(ent, cl.time);
+    }
 
     if (forcelink) {
       // didn't have an update last message

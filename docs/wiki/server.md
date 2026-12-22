@@ -161,7 +161,7 @@ rerelease save goes to the game it names, over the running base.
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
 | Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
-| Quakespasm-Spiked's additions to a save: precaches and light styles above 63 | QSS | missing | particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
+| Quakespasm-Spiked's additions to a save: model and sound precaches | QSS | missing | light styles above 63 (up to 255) and particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
 | A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 
@@ -238,11 +238,10 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
   out instead).
 
-Positions travel in eighths of a unit, so a player can be a hair inside a wall on
-one side and not on the other (a float would take the same 4 bytes: see
-[netplay](netplay.md#open-issues)). A step that starts still and inside a
-solid therefore starts from the rounded position, as Quakespasm-Spiked's
-`PM_NudgePosition` does. A player held by a corner's rounding but clear of it is
+Positions travel as floats (revision 22), so the client starts a step from the
+origin the server had. `nudgePosition` is QuakeWorld's: it moves a player 1/8
+unit off a solid and does no rounding, which Quakespasm-Spiked's version skips
+for float coordinates too. A player held by a corner's rounding but clear of it is
 freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
 the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they

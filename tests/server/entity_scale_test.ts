@@ -635,3 +635,59 @@ Deno.test("a static carries its scale and emit effect", () => {
     });
   });
 });
+
+Deno.test("a static carries its effects, and one with EF_ADDITIVE draws additively", () => {
+  withServer(() => {
+    const signon = makeMsg(1024);
+    const edicts = prAllocEdicts(4, 105);
+    serverState.sv = serverTable({
+      maxEdicts: 4,
+      numEdicts: 4,
+      edicts,
+      signon,
+    });
+    sv.signon = signon;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
+    const globals = qcvm.prGlobalsInt;
+    const saved = [qcvm.brokenEffects, qcvm.prEffectsMask];
+    qcvm.prGlobalsInt = new Int32Array(64);
+    // a progs like Arcane Dimensions: bit 32 is its EF_ADDITIVE
+    qcvm.brokenEffects = false;
+    qcvm.prEffectsMask = -1 & ~16;
+    const sizes = [];
+    const EF_FULLBRIGHT = 512;
+    const cases = [0, EF_FULLBRIGHT | 32];
+    try {
+      withFields(() => {
+        for (let i = 0; i < cases.length; i++) {
+          const ed = edicts[1 + i];
+          ed.v.modelindex = 2;
+          ed.v.effects = cases[i];
+          qcvm.prGlobalsInt[OFS_PARM0] = 1 + i;
+          const before = signon.cursize;
+          pfMakestatic();
+          sizes.push(signon.cursize - before);
+        }
+      });
+    } finally {
+      qcvm.prGlobalsInt = globals;
+      [qcvm.brokenEffects, qcvm.prEffectsMask] = saved;
+    }
+    // the effects are a long in the delta, and the bits byte grows by none
+    assertEqual(sizes[1] - sizes[0], 4, "effects are a long");
+
+    clientParse((m) => copyInto(m, signon), () => {
+      const n = cl.numStatics;
+      const [plain, glowing] = [2, 1].map((k) => clStaticEntities[n - k]);
+      assertEqual(plain.effects, 0, "plain effects");
+      assertEqual(plain.additive, false, "plain is not additive");
+      assertEqual(
+        glowing.effects,
+        EF_FULLBRIGHT | 32,
+        "effects reach the client",
+      );
+      assertEqual(glowing.additive, true, "additive");
+    });
+  });
+});

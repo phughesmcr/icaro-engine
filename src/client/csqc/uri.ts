@@ -15,9 +15,7 @@
  * - only http and https, and no credentials in the URL;
  * - a reply over 1 MB is cut off;
  * - the status is -1 for a network error, as DarkPlaces' negative codes;
- * - FTE's string buffer form of `uri_post` (a buffer argument) is not
- *   supported: Icaro has no string buffers on the client (PR 28 adds
- *   DarkPlaces' arguments).
+ * - a string buffer body that joins to over 8 MB is refused.
  * @module
  */
 
@@ -25,6 +23,7 @@ import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { uriPort } from "../../platform/ports/uri_port.ts";
+import { prStrbufOf } from "../../vm/string_buffer.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
 import {
   type Builtin,
@@ -48,6 +47,8 @@ export const pr_enable_uriget = new Cvar("pr_enable_uriget", "1");
 
 /** Requests in flight at once (FTE's check against HTTP_CL_GetActiveDownloads) */
 export const URI_MAX_PENDING = 32;
+/** The most of a request body a string buffer joins to */
+export const URI_MAX_POST = 8 * 1024 * 1024;
 /** The most of a reply the program gets */
 export const URI_MAX_BODY = 1024 * 1024;
 
@@ -148,8 +149,11 @@ function stringOf(bytes: Uint8Array): string {
 }
 
 /**
- * float(string url, float id, optional string mimetype, optional string data)
- * uri_get, uri_post = #513: 1 when the request was made, then a call to
+ * float(string url, float id, optional string mimetype, optional string data,
+ * optional float strbuf)
+ * uri_get, uri_post = #513: with a string buffer (uri_post only) the body is
+ * its strings joined with data, null entries skipped, at most URI_MAX_POST
+ * long; 1 when the request was made, then a call to
  * URI_Get_Callback with id, the status (0 for 200, as DarkPlaces) and the
  * body; 0 when it was refused, with a line in the console saying why.
  * @see FTEQW engine/common/pr_bgcmd.c PF_uri_get
@@ -172,8 +176,9 @@ function pfUriGet(): void {
     conPrintf('uri_get("%s",%g): too many pending requests\n', url, id);
     return;
   }
-  if (strbuf !== 0) {
-    conPrintf('uri_get("%s",%g): string buffers are not supported\n', url, id);
+  const buf = strbuf !== 0 ? prStrbufOf(strbuf) : null;
+  if (strbuf !== 0 && buf === null) {
+    conPrintf('uri_get("%s",%g): no string buffer %d\n', url, id, strbuf);
     return;
   }
 
@@ -205,6 +210,24 @@ function pfUriGet(): void {
   }
 
   const post = mimetype !== "";
+  let body = data;
+  if (post && buf !== null) {
+    // data is the separator of the buffer form; the program may be a
+    // server's, so the joined size is checked before it is built
+    let size = 0;
+    let count = 0;
+    for (const s of buf) {
+      if (s === null) continue;
+      size += s.length;
+      count++;
+    }
+    size += Math.max(0, count - 1) * data.length;
+    if (size > URI_MAX_POST) {
+      conPrintf('uri_post("%s",%g): the string buffer is too big\n', url, id);
+      return;
+    }
+    body = buf.filter((s) => s !== null).join(data);
+  }
   conDPrintf("%s(%s,%g)\n", post ? "uri_post" : "uri_get", url, id);
   const generation = csqcUri.generation;
   pending++;
@@ -212,7 +235,7 @@ function pfUriGet(): void {
     post ? "POST" : "GET",
     url,
     mimetype,
-    post ? bytesOf(data) : null,
+    post ? bytesOf(body) : null,
     URI_MAX_BODY,
   ).then(
     (r) => reply(id, r.status, r.body, generation),

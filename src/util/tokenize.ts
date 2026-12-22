@@ -189,11 +189,18 @@ const comTokenScan: ComTokenScan = { token: "", nextPos: -1 };
  * object to avoid per-token allocations, Golden Rule #4). When using the
  * default scratch, callers must read `.token` and `.nextPos` before the next
  * `scanComToken` call.
+ *
+ * With `cEscapes`, a token that starts with `\"` is a C string up to the next
+ * unescaped `"`, with the escapes `\n \r \t` (any other escaped character is
+ * itself), the form QuakeC's `argescape` writes. Deviation: Quakespasm-Spiked
+ * has neither; FTEQW's tokenizer reads it (COM_ParseCString). Only QuakeC's
+ * tokenizers and the console's command line pass it; map text does not.
  */
 export function scanComToken(
   data: string,
   start: number,
   out: ComTokenScan = comTokenScan,
+  cEscapes = false,
 ): Readonly<ComTokenScan> {
   let pos = start;
   out.token = "";
@@ -237,6 +244,28 @@ export function scanComToken(
     }
 
     break;
+  }
+
+  if (
+    cEscapes && ch === 92 && pos + 1 < len && data.charCodeAt(pos + 1) === 34
+  ) {
+    pos += 2;
+    let text = "";
+    let from = pos;
+    while (pos < len && data.charCodeAt(pos) !== 34) {
+      if (data.charCodeAt(pos) === 92 && pos + 1 < len) {
+        text += data.substring(from, pos);
+        const e = data[pos + 1];
+        text += e === "n" ? "\n" : e === "r" ? "\r" : e === "t" ? "\t" : e;
+        pos += 2;
+        from = pos;
+      } else {
+        pos++;
+      }
+    }
+    out.token = text + data.substring(from, pos);
+    out.nextPos = pos < len ? pos + 1 : pos;
+    return out;
   }
 
   if (ch === 34) { // '"'
@@ -298,9 +327,11 @@ export class ComParser {
   readonly #scan: ComTokenScan = { token: "", nextPos: -1 };
 
   /** Creates a new parser positioned at the start of `text`. */
-  constructor(text: string) {
+  constructor(text: string, cEscapes = false) {
     this.text = text;
+    this.#cEscapes = cEscapes;
   }
+  readonly #cEscapes: boolean;
 
   /** Most recently scanned token, or `""` before the first token or at EOF. */
   get token(): string {
@@ -309,7 +340,12 @@ export class ComParser {
 
   /** Advances to the next token, returning `false` (and clearing `token`) at EOF. */
   next(): boolean {
-    const scan = scanComToken(this.text, this.pos, this.#scan);
+    const scan = scanComToken(
+      this.text,
+      this.pos,
+      this.#scan,
+      this.#cEscapes,
+    );
     this.#token = scan.token;
     if (scan.nextPos === -1) {
       this.pos = this.text.length;

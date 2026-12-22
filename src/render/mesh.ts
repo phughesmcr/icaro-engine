@@ -524,6 +524,9 @@ export function rDrawAliasModel(
         geometry.setIndex(template!.indexAttr);
       }
     }
+    // rSortEntities' Box3.setFromObject keeps the box it first computed. Once
+    // there is one, measure the new attributes into it (allocating nothing)
+    if (geometry.boundingBox !== null) geometry.computeBoundingBox();
 
     cache.aliasPosenum = posenum;
     cache.aliasPose1 = pose1;

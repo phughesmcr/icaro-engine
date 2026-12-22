@@ -742,7 +742,8 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 
     // Deviation from id ("FIXME: do this right", then +/-16): the bounds of
     // every pose, as QuakeSpasm and Ironwail. Outside the uploader block, so
-    // a dedicated or headless server's setmodel gets them too.
+    // a dedicated or headless server has them; its setmodel uses them only under
+    // sv_gameplayfix_setmodelrealbox 1, else +/-16 as id's.
     calcAliasBounds(mod, header, bytes, ctx.poseOffsets);
 
     // Not in the C: a host with no renderer never draws, and nothing else reads
@@ -794,8 +795,8 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 /**
  * Deliberate deviation, from Ironwail (`gl_model.c`): draw the 2021 rerelease's
  * MD5 replacement models (`md5_mesh.ts`) where there is one. Ironwail defaults it
- * to `1`, and so does this port: only rerelease data has `.md5mesh` files, so it
- * changes nothing for the original game. Ironwail reloads every alias model
+ * to `1`, and so does this port: the original game has no `.md5mesh` files, so it
+ * changes nothing for it; a mod's may have them. Ironwail reloads every alias model
  * when it changes; here the `.mdl` is always loaded and the choice is made when
  * an entity is drawn (`modEnhancedAliasHeader`). Ironwail's
  * `r_enhancedmodels_priority` picks between MD3 and MD5; the port has no MD3

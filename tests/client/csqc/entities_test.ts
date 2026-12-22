@@ -60,7 +60,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
 } from "../../../src/sim/model/bspfile.ts";
-import { mod_brush } from "../../../src/sim/model/types.ts";
+import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,
@@ -266,6 +266,13 @@ Deno.test("csqc models: the server's list first, then the program's own, negated
     const e = spawn();
     bi(N.setmodelindex, ref(e), i);
     assertEqual(e.v.modelindex, i);
+    // the server's setmodel box: +/-16 for an alias model, real bounds only
+    // under sv_gameplayfix_setmodelrealbox
+    const mod = inVM(() => csqcModel(i));
+    if (mod.type === mod_alias) {
+      assertEqual(Array.from(e.v.mins).join(), "-16,-16,-16", "alias box");
+      assertEqual(Array.from(e.v.maxs).join(), "16,16,16", "alias box");
+    }
     assertEqual(bi(N.modelnameforindex, i).s, name);
     assertEqual(inVM(() => prGetString(e.v.model)), name);
     bi(N.setmodelindex, ref(e), 99999);

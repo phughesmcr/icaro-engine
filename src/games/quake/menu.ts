@@ -40,6 +40,7 @@ import {
 } from "../../ui/menu/gameoptions.ts";
 import { inviteScreen, mMenuInviteCommandF } from "../../ui/menu/invite.ts";
 import { joinFailedScreen } from "../../ui/menu/join_failed.ts";
+import { skillScreen } from "../../ui/menu/skill.ts";
 import { playersScreen } from "../../ui/menu/players.ts";
 import {
   lanConfigScreen,
@@ -112,6 +113,7 @@ import {
   m_serialconfig,
   m_setup,
   m_singleplayer,
+  m_skill,
   m_slist,
   m_touch,
   m_video,
@@ -685,6 +687,7 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_invite]: inviteScreen,
   [m_players]: playersScreen,
   [m_joinfailed]: joinFailedScreen,
+  [m_skill]: skillScreen,
   [m_search]: mScreen(),
   [m_slist]: slistScreen,
   [m_credits]: mScreen({

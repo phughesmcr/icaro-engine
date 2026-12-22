@@ -33,6 +33,7 @@ import {
   sv_altnoclip,
   sv_autoload,
 } from "../../src/sim/server_cvars.ts";
+import { vid_fsaa } from "../../src/platform/vid_state.ts";
 import { max_edicts, nomonsters } from "../../src/vm/edict.ts";
 
 const SAVED = true;
@@ -67,6 +68,8 @@ const TABLE: [
   [sv_altnoclip, "sv_altnoclip", "1", SAVED],
   [sys_ticrate, "sys_ticrate", String(1 / 60), NOT_SAVED],
   [nomonsters, "nomonsters", "0", NOT_SAVED],
+  // QS and IW's default: off
+  [vid_fsaa, "vid_fsaa", "0", SAVED],
   [max_edicts, "max_edicts", "16384", NOT_SAVED],
 ];
 

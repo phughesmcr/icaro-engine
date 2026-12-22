@@ -45,7 +45,7 @@ textures and meshes.
 | 32-bit sprites | QSS | done | |
 | Image files in place of textures and skins, with `_glow` and `_luma` | QS, QSS | done | always looked for |
 | `gl_load24bit`, `external_textures`, `_pants` and `_shirt` images | QS, QSS | missing | player colours use the 8-bit skin |
-| The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU |
+| The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU. Skins are `.lmp` or any image with `_glow`/`_luma`; each mesh of a file is a row of its own and casts no shadow of its own |
 | IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin; tangents, vertex colours and FTE's own blocks, except `FTE_EVENT`, are ignored |
 | Replacement models (`r_replacemodels`), MD16 | QSS | missing | a precache warns; only a model the engine must have is an error |
 | Half-Life's BSP30 maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |
@@ -64,7 +64,11 @@ textures and meshes.
 ## Decisions
 
 - The server and the client know a model's real size from every one of its poses,
-  as Ironwail does, so `setmodel` gives an entity the right box.
+  as Ironwail does, for drawing and culling. `setmodel` gives an alias model id's
+  +/-16 box, as Quakespasm-Spiked and FTEQW do, so a mod that never calls
+  `setsize` plays as it was written; `sv_gameplayfix_setmodelrealbox 1` gives the
+  real bounds, as QuakeSpasm and Ironwail. A brush model gives its clip box, a
+  sprite its size.
 - The cache holds 4,096 models, as QuakeSpasm and Ironwail do (GLQuake has 512).
 - A skin taller than 480 pixels warns, as in QuakeSpasm and Ironwail; in id's it
   ends the game.

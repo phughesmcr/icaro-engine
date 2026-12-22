@@ -973,7 +973,7 @@ Deno.test("base entities: an ambient sound is sent to who joins, and leaves no e
     const message = new Uint8Array(15);
     const view = new DataView(message.buffer);
     message[0] = svc_spawnstaticsound2;
-    [x, 200, 30].forEach((v, i) => view.setInt32(1 + 4 * i, v * 8, true));
+    [x, 200, 30].forEach((v, i) => view.setFloat32(1 + 4 * i, v, true));
     view.setInt16(13, sv.soundPrecache.indexOf(name), true);
     assert(signonHas([...message]), name + " is in the signon");
   }
@@ -1055,7 +1055,7 @@ Deno.test("base entities: the weather clouds over, rains in its brush, thunders 
         continue;
       }
       found.push(
-        [0, 1, 2, 3, 4, 5].map((k) => view.getInt32(i + 2 + k * 4, true) / 8),
+        [0, 1, 2, 3, 4, 5].map((k) => view.getFloat32(i + 2 + k * 4, true)),
       );
     }
     return found;

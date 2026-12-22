@@ -8,6 +8,7 @@ import { cvarFindVar, cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   sv_gameplayfix_maxvelocitylength,
+  sv_gameplayfix_setmodelrealbox,
   sv_gravity,
   sv_maxvelocity,
 } from "./phys_cvars.ts";
@@ -162,6 +163,7 @@ export function registerServerCvars(sounds: PhysicsSounds | null): void {
   cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
+  cvarRegisterVariable(sv_gameplayfix_setmodelrealbox);
   cvarRegisterVariable(sv_gameplayfix_elevators);
   cvarRegisterVariable(sv_holdtime);
   cvarRegisterVariable(sv_holdtime_closed);

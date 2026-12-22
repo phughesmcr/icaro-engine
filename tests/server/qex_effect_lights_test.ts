@@ -85,7 +85,14 @@ const WIRE_CASES = [
     "rerelease progs that asked for DP_EF_RED",
     false,
     -1,
-    [[EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | QEX_BITS]],
+    // 16 and 32 stay the rerelease's quad and pent, so a pent player glows
+    // red rather than draws additively; 64 and 128 are the extension's
+    [
+      [EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | EF_BLUE | EF_RED],
+      [EF_QEX_PENTALIGHT, EF_RED],
+      [EF_QEX_QUADLIGHT | EF_RED, EF_BLUE | EF_RED],
+      [EF_DIMLIGHT, EF_DIMLIGHT],
+    ],
   ],
 ];
 
@@ -159,6 +166,30 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
     const expected = isqex ? -1 : -1 & ~STRIPPED_BITS;
     assert(mask === expected, `${label}: mask ${mask}, expected ${expected}`);
   }
+});
+
+Deno.test("PR_FindSupportedEffects keeps bit 32 only for a progs that defines EF_ADDITIVE as 32", () => {
+  const additive = ["EF_ADDITIVE", ev_float, 32];
+  const kept = -1 & ~STRIPPED_BITS | 32;
+  assert(withGlobals([additive], prFindSupportedEffects) === kept, "defined");
+  // a progs that doesn't define EF_ADDITIVE loses bit 32 (Arcane Dimensions
+  // does define it, so it keeps the bit)
+  assert(
+    withGlobals([], prFindSupportedEffects) === (-1 & ~STRIPPED_BITS),
+    "undefined",
+  );
+  assert(
+    withGlobals([["EF_ADDITIVE", ev_float, 64]], prFindSupportedEffects) ===
+      (-1 & ~STRIPPED_BITS),
+    "another value",
+  );
+  // the rerelease's progs define EF_PENTLIGHT as 32 and keep it as theirs
+  const qex = [["EF_QUADLIGHT", ev_float, 16], [
+    "EF_PENTLIGHT",
+    ev_float,
+    32,
+  ], additive];
+  assert(withGlobals(qex, prFindSupportedEffects) === -1, "rerelease");
 });
 
 // Save and restore what the server tests change
@@ -288,7 +319,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
       const none = write(0);
       for (const [qc, wire] of cases) {
         const msg = write(qc);
-        // the same message with PF_EFFECTS set and its byte in bit order
+        // the same message with PF_EFFECTS set and its long in bit order
         // (revision 21: other fields may follow it)
         let flags = 0;
         while (msg.data[flags] === none.data[flags]) flags++;
@@ -299,8 +330,10 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
         let at = flags + 1;
         while (at < none.cursize && msg.data[at] === none.data[at]) at++;
         assert(
-          msg.cursize === none.cursize + 1 && msg.data[at] === wire &&
-            msg.data.subarray(at + 1, msg.cursize).every((b, i) =>
+          msg.cursize === none.cursize + 4 && msg.data[at] === wire &&
+            msg.data[at + 1] === 0 && msg.data[at + 2] === 0 &&
+            msg.data[at + 3] === 0 &&
+            msg.data.subarray(at + 4, msg.cursize).every((b, i) =>
               b === none.data[at + i]
             ),
           `${label}, ${qc}: byte ${msg.data[at]}, not ${wire}`,
