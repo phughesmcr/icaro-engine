@@ -46,10 +46,10 @@ Deno.test("digest: SHA-1, SHA-256, SHA-384 and SHA-512 agree with Web Crypto acr
   }
 });
 
-Deno.test("digest: CRC16 is two bytes of Quake's CRC", () => {
+Deno.test("digest: CRC16 is two bytes of Quake's CRC, low byte first", () => {
   assertEqual(
     bytesToHex(digestBytes("CRC16", encode("123456789"))),
-    "29b1",
+    "b129",
     "crc",
   );
 });

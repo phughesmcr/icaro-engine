@@ -5,13 +5,14 @@
  * of the game's search path (its game directories' loose files known by name,
  * its paks and the files in memory) whose names match a pattern, in search
  * order and without hiding a name a first has, as Quakespasm-Spiked's does.
+ * Names and patterns are matched without case, as it does (`wildcmp`, and
+ * `FNM_CASEFOLD` for loose files).
  *
  * Deviations from Quakespasm-Spiked:
  * - Files have no modification time here, so `search_getfilemtime` is always
  *   the epoch.
  * - A loose file on the Deno disk is not listed (the browser's are: its
  *   web server's listing names them).
- * - Names and patterns are matched without case, as DarkPlaces does.
  * - `whichpack` names the game directory, as Quakespasm-Spiked does and keeps
  *   the pak to itself, unless FTEQW's `WP_FULLPACKAGEPATH` (2) asks for
  *   `gamedir/pak`.
@@ -97,7 +98,7 @@ export function pfSearchBegin(): void {
   // absolute, drive, windows and relative paths are blocked
   if (
     pattern.startsWith("/") || pattern.includes(":") ||
-    pattern.includes("\\") || pattern.includes("../../server/")
+    pattern.includes("\\") || pattern.includes("./")
   ) {
     conPrintf(
       "Blocking absolute/non-portable/dodgy search pattern: " + pattern + "\n",
