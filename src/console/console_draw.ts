@@ -302,25 +302,3 @@ export function conDrawConsole(
     conDrawInput(state, ext, keyState);
   }
 }
-
-/**
- * Prints a framed startup warning box to the console (WinQuake `console.c` `Con_NotifyBox`).
- * Web deviation: does not block waiting for a keypress.
- */
-export function conNotifyBox(
-  printf: (fmt: string, ...args: unknown[]) => void,
-  text: string,
-): void {
-  // during startup for sound / cd warnings
-  printf(
-    "\n\n\x1d\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1f\n",
-  );
-  printf(text);
-  printf("Press a key.\n");
-  printf(
-    "\x1d\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1f\n",
-  );
-
-  // In browser, we can't block. This would need to be async.
-  // For now, just print the notification.
-}
