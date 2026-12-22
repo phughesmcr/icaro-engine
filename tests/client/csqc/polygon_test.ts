@@ -50,6 +50,7 @@ import {
 } from "../../../src/platform/ports/scene_port.ts";
 
 await import("../../../src/render/world_surfaces.ts");
+const pfDraw = await import("../../../src/client/csqc/draw.ts");
 const { drawBeginFrame, drawGetUIScale } = await import(
   "../../../src/ui/canvas.ts"
 );
@@ -288,6 +289,37 @@ Deno.test("a ribbon is a strip that faces the view", () =>
     );
     bi(byName("R_EndPolygonRibbon"), 2, { v: [0, 0, 0] });
     assertEqual(scenePolyList.verts, 0);
+  }));
+
+Deno.test("drawcolorcodedstring draws with its flag", () =>
+  withProgram(() => {
+    const { pfClDrawcolorcodedstring } = pfDraw;
+    drawBeginFrame();
+    const call = (...parms) =>
+      inVM(() => {
+        parms.forEach((p, k) => {
+          const ofs = OFS_PARM0 + k * 3;
+          if (typeof p === "number") prSetGlobalFloat(ofs, p);
+          else if ("v" in p) prGlobalVector(ofs).set(p.v);
+          else prSetGlobalInt(ofs, prAppendString(p.s));
+        });
+        clQcvm.prArgc = parms.length;
+        pfClDrawcolorcodedstring();
+        return prGlobalFloat(OFS_RETURN);
+      });
+    const args = (flag) => [
+      { v: [10, 10, 0] },
+      { s: "A^1B" },
+      { v: [8, 8, 0] },
+      { v: [1, 1, 1] },
+      1,
+      flag,
+    ];
+    assertEqual(call(...args(1)), 1);
+    assertEqual(blendOf(0), D2D_BLEND_ADD, "additive");
+    call(...args(0));
+    assertEqual(blendOf(d2dList.batchCount - 1), D2D_BLEND_ALPHA, "plain");
+    assertEqual(call(...args(4)), -2, "a flag out of range");
   }));
 
 Deno.test("drawline, the turned pictures and the drawflag argument draw into the 2D list", () =>

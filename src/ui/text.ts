@@ -338,6 +338,59 @@ export function drawColorCodedStringEx(
   }
 }
 
+/**
+ * The runs of str that drawColorCodedStringEx draws in one colour: emit gets
+ * each run's text without its codes, and the rgb and alpha it is drawn with
+ * (valid during the call only). For a font that draws a run at a time.
+ */
+export function drawColorCodedRuns(
+  str: string,
+  rgb: ArrayLike<number>,
+  alpha: number,
+  emit: (run: string, rgb: ArrayLike<number>, alpha: number) => void,
+): void {
+  let curRgb: ArrayLike<number> = rgb;
+  let curAlpha = alpha;
+  const runRgb = new Float32Array(3);
+  let run = "";
+  const flush = () => {
+    if (run !== "") emit(run, curRgb, curAlpha);
+    run = "";
+  };
+  for (let i = 0; i < str.length; i++) {
+    const length = _colourCodeLength(str, i);
+    if (length === 2) {
+      flush();
+      const k = str.charCodeAt(i + 1) - 48;
+      if (k === 7) {
+        curRgb = rgb;
+        curAlpha = alpha;
+      } else {
+        runRgb[0] = COLOUR_CODES[k * 4];
+        runRgb[1] = COLOUR_CODES[k * 4 + 1];
+        runRgb[2] = COLOUR_CODES[k * 4 + 2];
+        curRgb = runRgb;
+        curAlpha = alpha * COLOUR_CODES[k * 4 + 3];
+      }
+      i += 1;
+      continue;
+    }
+    if (length === 5) {
+      flush();
+      for (let c = 0; c < 3; c++) {
+        runRgb[c] = _hexDigit(str.charCodeAt(i + 2 + c)) / 15;
+      }
+      curRgb = runRgb;
+      curAlpha = alpha;
+      i += 4;
+      continue;
+    }
+    if (str.charCodeAt(i) === 94 && str.charCodeAt(i + 1) === 94) i++;
+    run += str[i];
+  }
+  flush();
+}
+
 /** The characters of str that drawColorCodedStringEx draws */
 export function drawColorCodedLength(str: string): number {
   let count = 0;
