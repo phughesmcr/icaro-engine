@@ -19,10 +19,13 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 ## In the code
 
 - `apps/web/`: the page. `src/main.ts` is the entry, `src/intro.ts` the launcher,
-  `src/engine_start.ts` starts the engine, `src/server_worker.ts` runs the
-  server, and `sw.js` is the service worker.
+  `src/engine_start.ts` starts the engine, `src/game_data_panel.ts` is the Game
+  data panel, `src/server_worker.ts` runs the server, and `sw.js` is the service
+  worker. The launcher and what it imports are one chunk; the engine is another,
+  with the panel and all audio code in it, which the launcher must not import.
 - `src/platform/browser/`: `librequake.ts` (download and install),
-  `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
+  `userdata.ts` (the player's own files: storing, importing and mounting them,
+  with no UI), `mod_install.ts` (unpacking and
   storing maps and mods), `url_config.ts` (URL parameters), `pad_nav.ts` (a gamepad
   on the launcher and in Game data),
   `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).

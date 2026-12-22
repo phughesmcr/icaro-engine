@@ -29,7 +29,7 @@ import {
 import { qcServices } from "../../games/shared/qc_services.ts";
 
 // Not in C: a Launcher row below Quit, where the app registers menu_launcher
-// (platform/browser/userdata.ts: the browser, not the headless host or a
+// (apps/web/src/game_data_panel.ts: the browser, not the headless host or a
 // dedicated server), so the rows above keep their places
 export const LAUNCHER_COMMAND = "menu_launcher";
 
