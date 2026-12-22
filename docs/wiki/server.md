@@ -153,8 +153,9 @@ block's header. FTEQW writes a float with `%f`; here a word that isn't a string 
   `progs.dat`'s own table (a temp string, a zoned one, one a parse made), is saved as its
   text and put back in the string table; entities are edict numbers, which the loaded game
   keeps. A local no def covers (an optimising compiler gives locals no defs) is saved as text only when its
-  word is the start of a non-empty string past `progs.dat`'s own strings (the byte before it is 0);
-  otherwise the raw word is kept. An integer that lands exactly on such a string start is still
+  word is the start of a string past `progs.dat`'s own strings (the byte before it is 0) that is
+  non-empty, or empty and a live zoned string or the start of a temp buffer; otherwise the raw word
+  is kept (so another empty string, as a parse made, can read as other text after a load). An integer that lands exactly on such a string start is still
   misread as that string (an `-O2` program with an `int` local across `sleep()` can hit this);
   a slot a string def and another type share is converted only in the range, as before.
   Not kept: a `memalloc` pointer (the heap isn't saved), and a thread that is running when the save

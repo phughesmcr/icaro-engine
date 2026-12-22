@@ -15,6 +15,7 @@ import {
   prGetString,
   prSetStringsData,
   prSetTempString,
+  prZoneString,
 } from "../../src/vm/progs_strings.ts";
 import {
   ev_entity,
@@ -1501,9 +1502,8 @@ Deno.test("a savegame keeps an integer in an untyped local that is not a string'
   withProgs(a.p, () => {
     prInitBuiltins();
     prGlobalStruct().time = 10;
-    prSetTempString("some text");
-    // inside the dynamic strings, but in the middle of a string
-    word = qcvm.progs!.numstrings + 3;
+    // inside a string that is not empty, but not at its start
+    word = prSetTempString("some text") + 3;
     qcvm.prGlobalsInt[a.slots[0]] = word;
     prExecuteProgram(a.f.number);
     prThreadsSave(lines);
@@ -1515,6 +1515,28 @@ Deno.test("a savegame keeps an integer in an untyped local that is not a string'
     assert(qcvm.prThreads.length === 1, "it is back");
     assert(qcvm.prThreads[0].frames[0].locals[0] === word, "the integer kept");
   }, { bits: 16 });
+});
+
+Deno.test("a savegame saves an empty zoned or temp string in an untyped local as text", () => {
+  for (const kind of ["zoned", "temp"]) {
+    const a = sleeperProgs(false, "none");
+    const lines: string[] = [];
+    let word = 0;
+    withProgs(a.p, () => {
+      prInitBuiltins();
+      prGlobalStruct().time = 10;
+      prZoneString("some text");
+      word = kind === "zoned" ? prZoneString("") : prSetTempString("");
+      qcvm.prGlobalsInt[a.slots[0]] = word;
+      prExecuteProgram(a.f.number);
+      prThreadsSave(lines);
+    }, { bits: 16 });
+    const frame = lines.find((l) => l.startsWith("qc.frame "))!;
+    assert(
+      frame.includes(' ""'),
+      kind + " empty string saved as text: " + frame,
+    );
+  }
 });
 
 Deno.test("a savegame keeps a sleeping thread, with its strings and entities", () => {

@@ -24,7 +24,12 @@ import {
 } from "./opcodes.ts";
 import { prRun, prRunError } from "./exec.ts";
 import { LOCALSTACK_SIZE, MAX_STACK_DEPTH, type Qcvm, qcvm } from "./progs.ts";
-import { prAppendString, prGetString } from "./progs_strings.ts";
+import {
+  prAppendString,
+  prGetString,
+  STRINGTEMP_BUFFERS,
+  STRINGTEMP_LENGTH,
+} from "./progs_strings.ts";
 import { conWarning } from "../console/print.ts";
 import {
   saveIsString,
@@ -358,11 +363,16 @@ export function prThreadsSave(lines: string[]): void {
         const slot = slots.get(frame.f.parmStart + i) ?? 0;
         // a string that is not progs.dat's own (and not 0, the empty one)
         // (a slot with no def at all, as an optimising compiler leaves a
-        // local, counts only if the word starts a non-empty string: an
-        // integer in this range that happens to do so is still misread)
+        // local, counts only if the word starts a string, the byte before it
+        // is 0, and a non-empty one, or an empty one that is a live zoned
+        // string or the start of a temp buffer: an integer in this range that
+        // happens to do so is still misread)
         line += w >= numstrings && w < stringsEnd &&
             ((slot & SLOT_STRING) !== 0 ||
-              (slot === 0 && data[w] !== 0 && data[w - 1] === 0)) ?
+              (slot === 0 && data[w - 1] === 0 &&
+                (data[w] !== 0 || vm.prZoneLive.has(w) ||
+                  (w - numstrings < STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH &&
+                    (w - numstrings) % STRINGTEMP_LENGTH === 0)))) ?
           " " + saveQuote(prGetString(w)) :
           " " + saveWord(w);
       }
