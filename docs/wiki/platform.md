@@ -126,4 +126,5 @@ keeps the rules (listing, probes, search order).
   Del, `+ - * / 5`), as unbound pad buttons send keyboard keys.
 - The built-in `default.cfg` leaves out three of Ironwail's lines:
   `scr_autoscale`, `contrast 1.2`, and `bind F11 zoom_in`, because F11 is the
-  browser's fullscreen key.
+  browser's fullscreen key. It sets `gamma` to 1, not Ironwail's 0.95, as does
+  Icaro's own game's.
