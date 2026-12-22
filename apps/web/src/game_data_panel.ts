@@ -256,8 +256,9 @@ function udPlay(query: string): void {
   location.href = udLaunchURL(location.pathname, location.search, query);
 }
 
-// The panel's lists, as things are stored now
-async function udFill(parts: UDParts): Promise<void> {
+// The panel's lists, as things are stored now. Resolves to whether one of the
+// games can start
+async function udFill(parts: UDParts): Promise<boolean> {
   const { columns, status, meter } = parts;
   const store = await udOpenStore();
   let items: StorageStoreItem[] = [];
@@ -274,7 +275,7 @@ async function udFill(parts: UDParts): Promise<void> {
   columns.replaceChildren();
   const left = uiEl(document, "div", null, columns);
   const right = uiEl(document, "div", null, columns);
-  udFillGames(parts, left, store, items, none);
+  const playable = udFillGames(parts, left, store, items, none);
   udFillSaves(parts, right);
   udFillDemos(parts, right, store, items, none);
   const settings = udSection(right, "Settings", 1, "");
@@ -285,16 +286,19 @@ async function udFill(parts: UDParts): Promise<void> {
     },
   });
   await udFillMeter(meter, store);
+  return playable;
 }
 
+// Returns whether one of the games can start
 function udFillGames(
   parts: UDParts,
   column: Node,
   store: StorageStore | null,
   items: readonly StorageStoreItem[],
   none: string,
-): void {
+): boolean {
   const { games, maps } = udGames(items);
+  const playable = games.some((g) => g.query !== null);
   const list = udSection(column, "Games", games.length, none);
   uiGames(document, list, games, udPlay, ({ dir, label, items }) => {
     const keys = items.map((i) => i.key);
@@ -306,7 +310,7 @@ function udFillGames(
       for (const key of keys) await store!.remove(key);
     });
   });
-  if (maps.length === 0) return;
+  if (maps.length === 0) return playable;
   const loose = udSection(column, "Maps", maps.length, none);
   for (const { key, size } of maps) {
     const name = key.slice("static/".length);
@@ -320,6 +324,7 @@ function udFillGames(
         ),
     });
   }
+  return playable;
 }
 
 function udFillSaves(parts: UDParts, column: Node): void {
@@ -504,10 +509,11 @@ function udOpenPanel(): void {
     },
     importFiles: udImport,
     added: async (paks) => {
-      if (paks > 0) {
+      const playable = await udFill(parts);
+      // a map alone, or a mod without its game, has no Play
+      if (paks > 0 && playable) {
         picker.status.textContent += "\nPress Play beside a game to start it.";
       }
-      await udFill(parts);
     },
   });
   const parts: UDParts = {
