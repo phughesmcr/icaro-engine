@@ -49,6 +49,7 @@ import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
 import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import { msgState } from "../../src/net/msg_read.ts";
+import { ClientRate } from "../../src/server/state.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
 import * as net_loop from "../../src/net/loopback.ts";
@@ -138,6 +139,8 @@ function sendCommand(command) {
     active: true,
     netconnection: sock,
     privileged: false,
+    message: { overflowed: false },
+    rate: new ClientRate(),
     edict: prEdictNum(1),
   };
   const restoreServer = SV_TestState({ sv: { time: 12.5 } });
