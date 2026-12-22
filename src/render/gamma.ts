@@ -116,7 +116,8 @@ export function rGammaWarmup(): {
   const pass = gammaPass === null ? rGammaCreate() : gammaPass;
   // the view's texture type, as a frame has it
   if (rPostprocessSource() === null) {
-    pass.uniforms.gammaTexNode.value = rPostprocessWarmupTarget().texture;
+    pass.uniforms.gammaTexNode.value =
+      rPostprocessWarmupTarget(vidState.renderer).texture;
   }
   if (warmupScene === null) {
     warmupScene = new THREE.Scene();
