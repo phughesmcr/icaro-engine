@@ -23,7 +23,8 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
   server, and `sw.js` is the service worker.
 - `src/platform/browser/`: `librequake.ts` (download and install),
   `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
-  storing maps and mods), `url_config.ts` (URL parameters),
+  storing maps and mods), `url_config.ts` (URL parameters), `pad_nav.ts` (a gamepad
+  on the launcher and in Game data),
   `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
@@ -145,6 +146,7 @@ registered before.
 | --- | --- | --- |
 | Launcher, and LibreQuake full or lite | done | |
 | Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data; paks, mods, saves and demos can be removed there |
+| A gamepad on the launcher and in Game data | done | the D-pad or left stick moves, A or Start presses, B closes Game data and pauses the launcher's download. Browsers don't let a pad open a file picker, so A there asks for a key, click or tap |
 | Maps and mods as a `.zip` or loose files in those pickers | done | mods need the registered Quake, maps alone don't; folders can't be picked or dropped |
 | Offline play and fast repeat launches | done | |
 | Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |
@@ -181,7 +183,8 @@ registered before.
 - The deployed site's policy, compression and CDN caching haven't been checked, nor
   LibreQuake's download from it since 27 November 2026, nor offline play on a
   device since the libraries were bundled. (unchecked)
-- Not tried: a real gamepad or VoiceOver on the launcher, and sound after a
+- Not tried: a real gamepad on the launcher or in Game data, VoiceOver on the
+  launcher, and sound after a
   start made with a gamepad alone, where nothing asks for a tap or a key.
   (unchecked)
 

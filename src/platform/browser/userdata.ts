@@ -47,6 +47,15 @@ import { URLCFG_BASE_DIRS } from "./url_config.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
 import {
+  padAct,
+  padNav,
+  padNeedsPress,
+  type PadPage,
+  type PadState,
+  padStep,
+  padUserActive,
+} from "./pad_nav.ts";
+import {
   type ModFile,
   modInstall,
   type ModInstallOpts,
@@ -931,6 +940,7 @@ const UD_STYLE = `
 .ud-status { white-space: pre-wrap; color: #cfc; }
 .ud-panel input[type="text"] { font: inherit; min-height: 44px; padding: 0 8px;
   color: #fff; background: #222; border: 1px solid #a76; border-radius: 6px; }
+.ud-panel.ud-nav :focus { outline: 3px solid #fff; outline-offset: 2px; }
 `;
 
 let udPanel: HTMLDialogElement | null = null;
@@ -1055,6 +1065,7 @@ function udClose(): void {
   if (udPanel === null) return;
   const panel = udPanel;
   udPanel = null;
+  padNav.take = null;
   if (typeof panel.close === "function") panel.close();
   panel.remove();
   if (udOpener instanceof HTMLElement && udOpener.isConnected) {
@@ -1324,8 +1335,10 @@ function udOpenPanel(): void {
     });
   }
   // closed by the browser (Android's back gesture); close comes late, so
-  // only for the panel still open
+  // only for the panel still open. The file input's own cancel, when its picker
+  // is dismissed, bubbles here
   const closed = (e: Event) => {
+    if (e.target !== panel) return;
     e.preventDefault();
     if (udPanel === panel) udClose();
   };
@@ -1412,6 +1425,37 @@ function udOpenPanel(): void {
 
   void udFill(body, status); // it says itself what it could not read
   add.focus();
+
+  // a gamepad moves through the panel, not the menu behind it
+  const nav: PadPage<HTMLElement> = {
+    root: panel,
+    // Remove leaves the focus on a heading (udRefill): go on from there
+    controls: () =>
+      [...panel.querySelectorAll<HTMLButtonElement>("button, input, h3")]
+        .filter((el) =>
+          el.tagName === "H3" ?
+            el === document.activeElement :
+            el.disabled !== true && el.hidden !== true
+        ),
+    focused: () => document.activeElement,
+    focusOn: (el) => {
+      // the ring shows even after a click
+      panel.className = "ud-panel ud-nav";
+      el.focus();
+    },
+    main: () => add,
+    press: (el) => {
+      const say = (text: string) => status.textContent = text;
+      if (el === mod) say("Type the folder name with a keyboard.");
+      else if (el === add) {
+        padNeedsPress(add, padUserActive(), say, "choose files");
+      } else el.click();
+    },
+    back: udClose,
+  };
+  panel.addEventListener("pointerdown", () => panel.className = "ud-panel");
+  const pad: PadState = { down: null, armed: 0, polls: 0 };
+  padNav.take = (gp) => padAct(padStep(pad, gp), nav);
 }
 
 // Leaves the game for the launcher (the main menu's Launcher row); the page
