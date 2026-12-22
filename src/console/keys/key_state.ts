@@ -89,13 +89,18 @@ export interface KeyState {
   teamMessage: boolean;
   /**
    * Not in C: the client program's CSQC_InputEvent for a key (down or up, the
-   * key's native number and, for a press of a printable key, the character it
-   * types), set while a program with one is loaded. A true return swallows the
-   * key.
+   * key's native number, for a press of a printable key the character it
+   * types, and the device: 0, or a finger's number from 1), set while a program
+   * with one is loaded. A true return swallows the key.
    * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
    */
   csqcKeyHook:
-    | ((down: boolean, key: number, unicode: number) => boolean)
+    | ((
+      down: boolean,
+      key: number,
+      unicode: number,
+      device?: number,
+    ) => boolean)
     | null;
   /** True while a key is held (`WinQuake/keys.c` `keydown`), per key slot. */
   readonly keyDown: Uint8Array;

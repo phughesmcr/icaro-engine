@@ -25,6 +25,7 @@ import {
   keyIsDown,
   keyModalActive,
   keyModalYes,
+  keyOfferTouch,
   keySetExternals,
   keySetModalYes,
 } from "./system.ts";
@@ -39,6 +40,7 @@ export {
   keyIsDown,
   keyModalActive,
   keyModalYes,
+  keyOfferTouch,
   keySetExternals,
   keySetHistoryStorage,
   keySetModalYes,
@@ -66,9 +68,4 @@ export function keyWriteBindings(): string {
 /** A failed connect (net/connect.ts, a join's game data) leaves the keys on the menu. */
 export function keyDestMenu(): void {
   keyState.keyDest = key_menu;
-}
-
-/** storagePort.getKeyDest: where key events go now. */
-export function keyGetDest(): number {
-  return keyState.keyDest;
 }

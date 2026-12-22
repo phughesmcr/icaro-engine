@@ -18,7 +18,7 @@ import {
 } from "@modelcontextprotocol/server/ext/skills";
 import {
   agent_guide,
-  GUIDE_TOPICS,
+  agent_guide_topics,
   type GuideProfile,
   type GuideTopic,
 } from "../agent/guide.ts";
@@ -32,9 +32,15 @@ export interface GuideExtra {
 /** The skill's name and folder: skill://icaro/SKILL.md */
 export const GUIDE_SKILL = "icaro";
 
-/** The topics a profile's guide answers, overview first */
-export function guide_topics(extra: GuideExtra | null): string[] {
-  return [...GUIDE_TOPICS, ...(extra !== null ? [extra.topic] : [])];
+/** The topics a profile's guide answers, overview first: benchmark has no exec */
+export function guide_topics(
+  profile: GuideProfile,
+  extra: GuideExtra | null,
+): string[] {
+  return [
+    ...agent_guide_topics(profile),
+    ...(extra !== null ? [extra.topic] : []),
+  ];
 }
 
 /** One topic's text: what the guide tool answers, and the skill's file */
@@ -46,7 +52,7 @@ export function guide_text(
   if (extra !== null && topic === extra.topic) return extra.text;
   return agent_guide(topic as GuideTopic, profile) +
     (topic === "overview" ?
-      "\nTopics: " + guide_topics(extra).join(", ") + "." :
+      "\nTopics: " + guide_topics(profile, extra).join(", ") + "." :
       "");
 }
 
@@ -55,7 +61,9 @@ export function guide_skill_files(
   profile: GuideProfile,
   extra: GuideExtra | null,
 ): Record<string, string> {
-  const others = guide_topics(extra).filter((topic) => topic !== "overview");
+  const others = guide_topics(profile, extra).filter((topic) =>
+    topic !== "overview"
+  );
   const description =
     "How to play Quake and games like it with the icaro tools, " +
     "with no screen: opening a session, starting a fair and repeatable run, " +

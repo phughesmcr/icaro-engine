@@ -2,7 +2,7 @@
 // skill alike, with each profile's own topics and no other's tools.
 
 import { assert } from "../../../../tests/support/assert.ts";
-import { GUIDE_TOPICS } from "../../agent/guide.ts";
+import { agent_guide_topics } from "../../agent/guide.ts";
 import {
   GUIDE_SKILL,
   guide_skill_files,
@@ -16,10 +16,11 @@ Deno.test("skills: one SKILL.md and a file for each other topic, per profile", (
   for (const profile of ["play", "benchmark"]) {
     for (const extra of [null, EXTRA]) {
       const files = guide_skill_files(profile, extra);
-      const topics = guide_topics(extra);
+      const topics = guide_topics(profile, extra);
       assert(topics[0] === "overview", "overview first");
       assert(
-        topics.length === GUIDE_TOPICS.length + (extra !== null ? 1 : 0),
+        topics.length ===
+          agent_guide_topics(profile).length + (extra !== null ? 1 : 0),
         topics + "",
       );
       const paths = Object.keys(files).sort();
@@ -49,6 +50,15 @@ Deno.test("skills: one SKILL.md and a file for each other topic, per profile", (
       );
     }
   }
+});
+
+Deno.test("skills: only benchmark's lacks exec", () => {
+  assert(guide_topics("play", null).includes("exec"), "play has exec");
+  assert(guide_topics("benchmark", null).includes("exec") === false, "bench");
+  const files = guide_skill_files("benchmark", null);
+  assert(Object.keys(files).some((p) => p.includes("exec")) === false, "file");
+  assert(/\bexec\b/.test(Object.values(files).join("\n")) === false, "text");
+  assert("references/exec.md" in guide_skill_files("play", null), "play file");
 });
 
 Deno.test("skills: benchmark's skill names no tool benchmark lacks", () => {

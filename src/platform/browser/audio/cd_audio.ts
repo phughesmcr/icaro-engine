@@ -19,6 +19,7 @@ import {
 } from "../../ports/audio_port.ts";
 import type { CvarDesc } from "../../cvar_desc.ts";
 import { bgmCreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
+import { MUSIC_HANDLERS } from "./music_formats.ts";
 import { webAudioNodes } from "./web_audio_device.ts";
 
 // The port is filled in as the core modules load, so each call reads it
@@ -105,31 +106,6 @@ const missingURLs = new Set<string>();
 const MUSIC_DIRNAME = "music";
 /** MediaError.MEDIA_ERR_NETWORK */
 const MEDIA_ERR_NETWORK = 2;
-
-/** One of bgmusic.c's wanted_handlers */
-interface MusicHandler {
-  ext: string;
-  /** what canPlayType is asked, or null for a tracker format */
-  mime: string | null;
-}
-
-/**
- * QuakeSpasm/Ironwail bgmusic.c wanted_handlers, in their order. mime is what
- * canPlayType is asked; null marks a tracker format, played by libopenmpt
- * through Web Audio.
- */
-export const MUSIC_HANDLERS: readonly MusicHandler[] = [
-  { ext: "ogg", mime: 'audio/ogg; codecs="vorbis"' },
-  { ext: "opus", mime: 'audio/ogg; codecs="opus"' },
-  { ext: "mp3", mime: "audio/mpeg" },
-  { ext: "flac", mime: "audio/flac" },
-  { ext: "wav", mime: "audio/wav" },
-  { ext: "it", mime: null },
-  { ext: "s3m", mime: null },
-  { ext: "xm", mime: null },
-  { ext: "mod", mime: null },
-  { ext: "umx", mime: null },
-];
 
 const TRACKER_EXTENSIONS: ReadonlySet<string> = new Set(
   MUSIC_HANDLERS.filter((h) => h.mime === null).map((h) => h.ext),

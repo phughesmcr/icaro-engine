@@ -125,8 +125,10 @@ model round trip. That is the reason to have it; with under 20 tools, schema
 size is not. An `act` tool that takes any macro would still need a model turn for
 every decision, so there is no `act` tool.
 
-- **It runs in a Deno subprocess with no permissions,** started by the session
-  child. That is about 16 ms when cached, and running out of memory kills only
+- **It runs in a Deno subprocess with no permissions,** started by the server,
+  not the session child: Deno gives a subprocess no less than it asks for, so a
+  child that could run `deno` could run `deno -A`, and a child loads maps and
+  mods from anyone. That is about 16 ms when cached, and running out of memory kills only
   that process. A Worker with narrowed permissions needs
   `--unstable-worker-options`, and its out-of-memory crash killed the host.
 - **It reaches only an allowlist of play functions,** over IPC, through the same
@@ -190,8 +192,6 @@ needs a separate reviewer.
     rule and the wiki's Dev tools Decision change here.
 11. Remove `dev-mcp` and every reference to it.
 12. Then, each in its own PR:
-    - `exec`;
-    - Tasks and Events;
     - images from `screenshot`.
 
     The last of them deletes this file.
@@ -199,8 +199,11 @@ needs a separate reviewer.
 ## Open
 
 - **Clients.** Claude Code is the only client confirmed to support Tasks over
-  stdio, from 2.1.304. That it uses 2.6.0's wire format is inferred. Claude
-  Desktop over local stdio, VS Code and Cursor are unknown.
+  stdio, from 2.1.304. That it uses 2.6.0's wire format is inferred: the tests
+  declare the extension in the request's `_meta`, as the SDK reads it, and no
+  real client has been run against the server. Claude Desktop over local stdio,
+  VS Code and Cursor are unknown. A client that declares nothing gets the
+  bounded call and its resume handle, which every client can use.
 - **The browser block.** Whether it stops WebRTC in practice is untested.
 - **Test file names.** Whether the test-layout check accepts a test file named
   after a profile (`agent_mcp_dev_test.js`) is unchecked.

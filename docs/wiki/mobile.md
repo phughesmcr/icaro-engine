@@ -48,6 +48,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | A second FIRE above the stick | done | starts hidden; the layout editor brings it back |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
 | Up to 8 buttons of a game's own, from its `icaro.json` | done | each sends an impulse, and may show only while a stat is nonzero; see [A game's buttons](#a-games-buttons); tried only on emulated phones (unchecked) |
+| Taps for a game's own menus, drawn by its client QuakeC | done | a finger is a mouse to a program that holds the cursor; see [QuakeC](quakec.md#clicks-and-taps); tried only on an emulated phone (unchecked) |
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
@@ -264,9 +265,7 @@ there is no button, and the browser console says why.
 - With `touch_size 2` on a phone on its side, in a game over Icaro's base that has
   weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
-- Taps don't reach client QuakeC (`CSQC_InputEvent`), so a game can't make a menu of
-  its own that the player taps, such as a shop. FTEQW passes a finger to it as the
-  mouse (`CSIE_MOUSEABS` and `K_MOUSE1`), one device per finger.
+- The touch buttons stay over a menu that client QuakeC draws, and it can't hide them.
 - A gamepad can't press a game's own buttons; the game binds a key or button to the
   impulse instead.
 

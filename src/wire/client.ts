@@ -14,7 +14,7 @@ import {
   m_yaw,
   sensitivity,
 } from "../client/connection.ts";
-import { csqcMouseEvent } from "../client/csqc/program.ts";
+import { clCSQCIsFull, csqcMouseEvent } from "../client/csqc/program.ts";
 import { csqcInput } from "../client/csqc/input.ts";
 import {
   cl_alwaysrun,
@@ -51,7 +51,9 @@ import {
   keyClearStates,
   keyEvent,
   keyModalActive,
+  keyOfferTouch,
 } from "../console/keys/keys.ts";
+import { CSIE_MOUSEABS } from "../platform/key_codes.ts";
 import type { ClientHost } from "../host/client_port.ts";
 import { hostState } from "../host/host_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -173,6 +175,11 @@ export function wireInput(menu: InWebMenuPort | null): void {
     gameButtons: () => comGameSettings().touch,
     wheelCovers: () => gameClientState.client?.wheelCoversWeapons() ?? false,
     hudBottom: () => conState.conHudTop,
+    // the mouse's position goes only to a full program (csqcMouseEvent)
+    csqcCursor: () => csqcInput.cursor && clCSQCIsFull(),
+    csqcPointer: (device, x, y, width, height) =>
+      csqcMouseEvent(CSIE_MOUSEABS, x, y, width, height, device),
+    csqcPress: keyOfferTouch,
     inAttack,
     inDown,
     inJump,

@@ -17,6 +17,7 @@ const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/host/startup.ts");
 const input = await import("../../../src/platform/browser/web_input.ts");
+const { padNav } = await import("../../../src/platform/browser/pad_nav.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { YAW } = await import("../../../src/games/quake/constants.ts");
 const snd = await import("../../../src/audio/output.ts");
@@ -744,6 +745,58 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
     });
   } finally {
     Object.assign(inWebPort, { menuBindGrab, keyEvent });
+    input.inClearAllStates();
+  }
+});
+
+Deno.test("while the page has the pad the game gets nothing, nor what is held as it ends", () => {
+  const { keyEvent } = inWebPort;
+  const sent = [];
+  const press = (index, isDown) =>
+    pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+  const frame = () => {
+    sent.length = 0;
+    input.inCommands();
+    return sent.join(" ");
+  };
+  const [enter, escape] = ["ENTER", "ESCAPE"].map((k) => keyStringToKeynum(k));
+  let taken = 0;
+  try {
+    withPad({}, () => {
+      inWebPort.keyEvent = (key, down) => sent.push((down ? "+" : "-") + key);
+      keyState.keyDest = keyCodes.key_menu;
+      press(0, true);
+      assertEqual(frame(), "+" + enter, "A opens the panel");
+
+      padNav.take = (gp) => {
+        assertEqual(gp, pad, "the pad");
+        taken++;
+      };
+      assertEqual(frame(), "-" + enter, "let go for the game");
+      press(0, false);
+      press(13, true);
+      press(1, true);
+      assertEqual(frame(), "", "the D-pad and B");
+      assertEqual(taken, 2, "once a frame");
+      keyState.keyDest = keyCodes.key_game;
+      assertEqual(poll([0, -1, 1, 0]).forward, 0, "nor the sticks");
+      keyState.keyDest = keyCodes.key_menu;
+
+      // closed with B and the D-pad held, and A down since the last poll
+      padNav.take = null;
+      press(0, true);
+      assertEqual(frame(), "", "held as it closes");
+      assertEqual(frame(), "", "still held");
+      for (const index of [0, 1, 13]) press(index, false);
+      assertEqual(frame(), "", "let go");
+      press(1, true);
+      assertEqual(frame(), "+" + escape, "the next press is the game's");
+    });
+  } finally {
+    padNav.take = null;
+    inWebPort.keyEvent = keyEvent;
+    for (const index of [0, 1, 13]) press(index, false);
+    pad.axes = [0, 0, 0, 0];
     input.inClearAllStates();
   }
 });

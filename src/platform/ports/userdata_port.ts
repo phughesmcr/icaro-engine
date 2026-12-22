@@ -14,16 +14,8 @@ export interface StoragePort {
   comSetUserPaks: (paks: Map<string, Blob>) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   cbufAddText: (text: string) => void;
-  cmdAddCommand: (name: string, fn: () => void) => void;
-  getKeyDest: () => number;
-  keyWriteBindings: () => string;
-  cvarWriteVariables: () => string;
-  /** The settings key of the running game's saved config (host.ts) */
-  configKey: () => string;
   /** The game directories' names, first searched first (host.ts) */
   gameDirs: () => string[];
-  /** Forgets slot as the running server's last save, which autoload loads */
-  invalidateSave: (slot: string) => void;
 }
 
 export interface UserdataDriver {
@@ -39,13 +31,7 @@ export const storageDefaults: Readonly<StoragePort> = Object.freeze({
   comSetUserPaks: (_paks: Map<string, Blob>) => {},
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   cbufAddText: (_text: string) => {},
-  cmdAddCommand: (_name: string, _fn: () => void) => {},
-  getKeyDest: () => 0,
-  keyWriteBindings: () => "",
-  cvarWriteVariables: () => "",
-  configKey: () => "quake_config",
   gameDirs: () => [],
-  invalidateSave: (_slot: string) => {},
 });
 
 export const storagePort: StoragePort = { ...storageDefaults };

@@ -26,7 +26,7 @@ import {
   agent_mcp_scrub,
   AGENT_MCP_TASKS,
 } from "../agent_mcp.ts";
-import { play_backend, play_spawn } from "../mcp/sessions.ts";
+import { dev_backend, play_backend, play_spawn } from "../mcp/sessions.ts";
 import {
   OBSERVATION_SCHEMA,
   OBSERVATION_URI,
@@ -52,6 +52,7 @@ const TOOL_NAMES = [
   "cmd",
   "key",
   "menu",
+  "exec",
 ];
 
 // The benchmark profile's: no macros, no cmd
@@ -671,6 +672,23 @@ Deno.test("agent_mcp: the tasks run deno, and a session child has no network or 
     args.at(-1) ===
       fileURLToPath(new URL("apps/headless/mcp/session_child.ts", ROOT)),
     "the child: " + args.at(-1),
+  );
+
+  // No child may run a process: exec's runs in the server, because Deno gives
+  // a subprocess no less than it asks for, so a child that could run deno could
+  // run `deno -A`, and a child loads maps and mods from anyone
+  for (const profile of ["play", "benchmark"]) {
+    const { args } = play_backend("headless", ROOT, profile);
+    assert(
+      args.some((a) => a.startsWith("--allow-run")) === false,
+      profile + " child has a run grant: " + args,
+    );
+  }
+  assert(
+    dev_backend("headless", "/tmp/x", ROOT).args.some((a) =>
+      a.startsWith("--allow-run")
+    ) === false,
+    "the dev child has a run grant",
   );
 
   // A child with those flags is refused the network, a write and a spawn
@@ -1407,6 +1425,212 @@ Deno.test("agent_mcp: a cmd that fails leaves no earlier output to read", async 
   }
 });
 
+// exec: text first, the same facts as fields, and calls that repeat the run
+Deno.test("agent_mcp: exec's result is text first with the same facts structured, and its calls repeat the run", async () => {
+  const c = await mcp_client();
+  try {
+    const one = await c.open();
+    const two = await c.open();
+    const code = `
+      await start({ seed: 5 });
+      let o = await step({ buttons: "forward", tics: 36 });
+      for (let i = 0; i < 3; i++) o = await step({ yaw: 30, buttons: "forward", tics: 12 });
+      console.log("hp", o.status.hp);
+      return { hp: o.status.hp, first: o.text.split("\\n")[0] };`;
+    const r = await c.raw("exec", { session: one, code, seed: 9 });
+    assert(r.isError !== true, JSON.stringify(r));
+    const text = r.content[0].text;
+    const o = r.structuredContent;
+    assert(o.schema === "icaro.exec/1" && o.ended === "returned", text);
+    assert(text.startsWith("exec returned " + JSON.stringify(o.value)), text);
+    assert(o.logs.join() === "hp " + o.value.hp && text.includes("hp "), text);
+    assert(o.calls.length === 5 && o.calls_total === 5, JSON.stringify(o));
+    assert(o.seed === 9 && o.max_tics === 7200 && o.max_ms === 30000);
+    assert(o.replayable === true, "five short calls repeat the run");
+    assert(o.tics > 72 && text.includes("tics=" + o.tics + "/7200"), text);
+    // the footer is the run's end; each call's tic and hash are listed
+    assert(text.endsWith("tic=" + o.tic + " hash=" + o.hash), text);
+    assert(o.calls.at(-1).hash === o.hash && o.calls.at(-1).tic === o.tic);
+    for (const call of o.calls) {
+      assert(text.includes("tic=" + call.tic + " hash=" + call.hash), text);
+    }
+    assert(r.content.length === 1, "one text part");
+
+    // The listed calls, run as the tools in the other session, end the same
+    let last = null;
+    for (const call of o.calls) {
+      last = await c.raw(call.op, { session: two, ...JSON.parse(call.args) });
+      assert(last.isError !== true, JSON.stringify(last));
+    }
+    assert(last.structuredContent.hash === o.hash, "a replay by the tools");
+    assert(last.structuredContent.tic === o.tic);
+
+    // A throw is a result, with what it did before, not a tool error
+    const thrown = await c.raw("exec", {
+      session: one,
+      code: `await step({ tics: 3 }); throw new Error("no way");`,
+    });
+    assert(thrown.isError !== true, JSON.stringify(thrown));
+    assert(
+      thrown.structuredContent.ended === "error" &&
+        thrown.content[0].text.startsWith("exec error: Error: no way"),
+      thrown.content[0].text,
+    );
+    assert(thrown.structuredContent.calls.length === 1);
+
+    // The caps end a run, say what to do, and leave the game where it is
+    const capped = await c.raw("exec", {
+      session: one,
+      code: "for (;;) await step({ tics: 100 })",
+      max_tics: 250,
+    });
+    assert(capped.structuredContent.ended === "tics", capped.content[0].text);
+    assert(capped.structuredContent.tics === 250);
+    assert(
+      /^exec tics: .*max_tics \(250\).*call exec again/.test(
+        capped.content[0].text,
+      ),
+      capped.content[0].text,
+    );
+    const timed = await c.raw("exec", {
+      session: one,
+      code: "for (;;) {}",
+      max_ms: 1000,
+    });
+    assert(timed.structuredContent.ended === "time", timed.content[0].text);
+    assert(/raise max_ms/.test(timed.content[0].text), timed.content[0].text);
+
+    // Arguments are checked, and a path is in no error
+    for (
+      const [args, want] of [
+        [{ code: "" }, /code/],
+        [{ code: "1", max_ms: 99999 }, /max_ms/],
+        [{ code: "1", max_tics: 0 }, /max_tics/],
+        [{ code: "1", seed: 1.5 }, /seed/],
+        [{ code: "1", extra: 1 }, /extra|unrecognized/i],
+      ]
+    ) {
+      const bad = await c.raw("exec", { session: one, ...args });
+      assert(
+        bad.isError === true && want.test(bad.content[0].text),
+        JSON.stringify(args) + ": " + bad.content[0].text,
+      );
+      no_paths(bad.content[0].text);
+    }
+    const escape = await c.raw("exec", {
+      session: one,
+      code: `return Deno.readTextFileSync("/etc/hosts")`,
+    });
+    assert(escape.structuredContent.ended === "error", escape.content[0].text);
+    no_paths(escape.content[0].text);
+    assert(escape.content[0].text.includes("use the play functions"));
+  } finally {
+    await c.close();
+  }
+});
+
+// The program's calls are the session child's, so its gate is the tools'; a
+// cancel ends the run, wherever it is, and the session runs on
+Deno.test({
+  name:
+    "agent_mcp: exec's calls pass the child's gate, and a cancel ends the run",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const c = await mcp_client();
+    try {
+      const s = await c.open();
+      await c.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
+      // the tiers need a local server, which exec's calls are refused as a tool is
+      await c.call("cmd", { session: s, text: "disconnect" });
+      const gated = await c.raw("exec", {
+        session: s,
+        code: `
+        const out = [];
+        for (const args of [{ map: 21 }, { truth: true }]) {
+          try { await observe(args); out.push("ran"); }
+          catch (e) { out.push(e.message); }
+        }
+        return [out, typeof exec, typeof dev_write, typeof step];`,
+      });
+      const [out, ...types] = gated.structuredContent.value;
+      assert(
+        out.length === 2 && out.every((m) => /needs a local server/.test(m)),
+        JSON.stringify(gated.structuredContent),
+      );
+      assert(types.join() === "undefined,undefined,function", types.join());
+
+      // A cancel in a call, and between calls: each ends at once, and the next
+      // call of the session runs
+      const tic0 = tic_of(await c.call("observe", { session: s, ents: 0 }));
+      let id = 9100;
+      for (
+        const code of [
+          "for (;;) await step({ tics: 72 })",
+          "await step({ tics: 1 }); for (;;) {}",
+        ]
+      ) {
+        c.request("tools/call", {
+          name: "exec",
+          arguments: { session: s, code, max_tics: 43200, max_ms: 55000 },
+        }, ++id); // no reply: the SDK sends none for a cancelled call
+        const after = c.call("observe", { session: s, ents: 0 });
+        await new Promise((r) => setTimeout(r, 600));
+        const t0 = performance.now();
+        c.notify("notifications/cancelled", { requestId: id, reason: "test" });
+        const tic1 = tic_of(await after);
+        const ms = performance.now() - t0;
+        assert(ms < 3000, "the run went on for " + Math.round(ms) + " ms");
+        assert(tic1 > tic0, "the game ran: " + tic0 + " -> " + tic1);
+        const next = await c.call("step", { session: s, tics: 1, ents: 0 });
+        assert(tic_of(next) === tic1 + 1, "the session runs on: " + next);
+      }
+      assert(c.unmatched.length === 0, JSON.stringify(c.unmatched));
+    } finally {
+      await c.close();
+    }
+  },
+});
+
+// The tool list has it in play, and benchmark's child has no way to run it
+Deno.test("agent_mcp: exec is in play's tool list, not benchmark's, and benchmark refuses a call to it", async () => {
+  const play = mcp_connect();
+  try {
+    const tools = (await play.request("tools/list", {})).result.tools;
+    const exec = tools.find((t) => t.name === "exec");
+    assert(exec !== undefined, "play has no exec");
+    assert(
+      exec.annotations.destructiveHint === true &&
+        exec.annotations.openWorldHint === false &&
+        exec.annotations.idempotentHint === false,
+      JSON.stringify(exec.annotations),
+    );
+    assert(
+      exec.inputSchema.required.join() === "session,code" &&
+        exec.inputSchema.properties.max_ms.maximum === 55000,
+      JSON.stringify(exec.inputSchema),
+    );
+  } finally {
+    await play.close();
+  }
+  const bench = mcp_connect({ profile: "benchmark" });
+  try {
+    const names = (await bench.request("tools/list", {})).result.tools.map((
+      t,
+    ) => t.name);
+    assert(names.includes("exec") === false, "benchmark lists exec");
+    const called = await bench.request("tools/call", {
+      name: "exec",
+      arguments: { session: "s1", code: "return 1" },
+    });
+    assert(
+      called.error !== undefined || called.result.isError === true,
+      "benchmark ran exec: " + JSON.stringify(called),
+    );
+  } finally {
+    await bench.close();
+  }
+});
+
 Deno.test("agent_mcp: a cancelled call that doesn't stop ends its session", async () => {
   const c = await mcp_client({
     open: stand_in_open("hang-after-open"),
@@ -1604,7 +1828,7 @@ Deno.test({
 // rest. Each profile has only its own text, and the two are the same text.
 Deno.test("agent_mcp: each profile serves its own guide as skill:// resources, the same text as the guide tool", async () => {
   const dev = await import("../mcp/dev_tools.ts");
-  const NOT_BENCH = /\b(goto|use \{|turn_to|attack \{|cmd|truth|map: N)\b/;
+  const NOT_BENCH = /\b(exec|goto|use \{|turn_to|attack \{|cmd|truth|map: N)\b/;
   const NOT_PLAY = /\b(dev_read|dev_write|screenshot|building)\b/;
   for (const profile of ["play", "benchmark", "dev"]) {
     const c = mcp_connect(profile === "dev" ? { profile, dev } : { profile });
@@ -1628,6 +1852,7 @@ Deno.test("agent_mcp: each profile serves its own guide as skill:// resources, t
       assert(listed[0].uri === "skill://icaro/SKILL.md", listed[0].uri);
       const uris = listed[0].resources.map((r) => r.uri);
       const topics = ["observation", "moving", "fighting", "menus"];
+      if (profile !== "benchmark") topics.push("exec");
       if (profile === "dev") topics.push("building");
       assertJson(
         uris.sort(),

@@ -372,7 +372,17 @@ async function run(line: string, dir: string): Promise<void> {
     engine.agent.agentCancel(false);
     running = id;
     try {
-      const result = await child.session_child_run(engine, op, args[0], table);
+      const call = {
+        options: args[1],
+        progress: (progress: unknown) => reply(undefined, { progress }),
+      };
+      const result = await child.session_child_run(
+        engine,
+        op,
+        args[0],
+        table,
+        call,
+      );
       if (written === true) result.written = true;
       reply(id, { ok: true, result });
     } finally {
@@ -380,9 +390,11 @@ async function run(line: string, dir: string): Promise<void> {
       engine.agent.agentCancel(false);
     }
   } catch (err) {
+    const ran = (err as { ran?: unknown }).ran;
     reply(id, {
       ok: false,
       error: err instanceof Error ? err.message : String(err),
+      ...(typeof ran === "number" ? { ran } : {}),
     });
   }
 }
