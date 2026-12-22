@@ -79,6 +79,9 @@ export interface D2DList {
   /** The 2D screen's size in pixels */
   width: number;
   height: number;
+  /** The gamma and contrast cvars as the frame began: the pass applies them */
+  gamma: number;
+  contrast: number;
 }
 
 const pos = new Float32Array(D2D_MAX_QUADS * 8);
@@ -98,7 +101,15 @@ export const d2dList: D2DList = {
   batchCount: 0,
   width: 0,
   height: 0,
+  gamma: 1,
+  contrast: 1,
 };
+
+/** Sets what brightness the pass corrects the frame's 2D to (screen.ts) */
+export function d2dSetBrightness(gamma: number, contrast: number): void {
+  d2dList.gamma = gamma;
+  d2dList.contrast = contrast;
+}
 
 /** Every page ever made, by id; a released page's slot is null */
 const pages: (D2DTexture | null)[] = [];

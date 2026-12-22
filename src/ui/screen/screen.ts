@@ -53,7 +53,13 @@ import {
 } from "../../render/shared/cvars.ts";
 import { sStopAllSounds } from "../../audio/output.ts";
 import { cl, cls } from "../../client/session.ts";
-import { vRenderView, vUpdatePalette } from "../../client/view/view.ts";
+import {
+  v_contrast,
+  v_gamma,
+  vRenderView,
+  vUpdatePalette,
+} from "../../client/view/view.ts";
+import { d2dSetBrightness } from "../draw2d.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { clFrame } from "../../client/frame.ts";
 import { clState } from "../../client/client_state.ts";
@@ -382,6 +388,7 @@ export function scrUpdateScreen(): void {
 
   // Clear 2D overlay
   drawBeginFrame();
+  d2dSetBrightness(v_gamma.value, v_contrast.value);
 
   // determine size of refresh window
   if (oldfov !== scr_fov.value) {

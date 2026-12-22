@@ -2898,6 +2898,7 @@ export function glCreateDraw2DMaterial(
   uSize: Vec2Uniform,
   blend = 0,
   target = false,
+  correct: { uGamma: FloatUniform; uContrast: FloatUniform } | null = null,
 ): NodeMaterial {
   const material = new NodeMaterial();
   material.transparent = true;
@@ -2929,9 +2930,19 @@ export function glCreateDraw2DMaterial(
   const c = (target ? targetBytes(texel) : texel).mul(
     attribute("color", "vec4"),
   );
-  material.fragmentNode = c;
+  if (correct === null) {
+    material.fragmentNode = c;
+  } else {
+    // gamma and contrast as gamma.ts applies them to the 3D view. A multiply
+    // draw scales what is under it, which is corrected already: gamma alone
+    // makes (d * s)^g what the finished frame would show.
+    const lit = blend === 2 ?
+      c.rgb :
+      max(c.rgb.mul(correct.uContrast), vec3(0.0));
+    material.fragmentNode = vec4(pow(lit, vec3(correct.uGamma)), c.a);
+  }
 
-  material.userData = { quakeKind: "draw2d" };
+  material.userData = { quakeKind: "draw2d", corrected: correct !== null };
   return material;
 }
 

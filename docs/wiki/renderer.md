@@ -292,7 +292,11 @@ Light and colour:
 - `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
   with the gamma as WinQuake did; other engines drop them. To turn them off, use
   `gl_cshiftpercent 0`. In VR, 0 does drop them.
-- Gamma changes the 3D view, not the 2D layer or VR.
+- Gamma and contrast change the HUD, menus and console as well as the 3D view,
+  as in QuakeSpasm and Ironwail, but each 2D quad is corrected before it blends,
+  not the finished frame: the same for opaque pixels, a little different for
+  translucent ones. Nothing runs at gamma and contrast 1. In VR neither the view
+  nor the HUD layer is corrected.
 - Fog is FitzQuake's, by depth, so the middle of the view is a little denser than
   in Ironwail.
 
