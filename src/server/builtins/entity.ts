@@ -13,7 +13,7 @@ import { edAlloc, edFree } from "../../vm/edict.ts";
 import { edCopyentity, prCheckpvs } from "../../vm/builtins/entities.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { modForName } from "../../sim/model/load.ts";
-import { mod_brush } from "../../sim/model/types.ts";
+import { modSetmodelBox } from "../../sim/model/setmodel_box.ts";
 import {
   prEdictNum,
   prEdicts,
@@ -112,16 +112,12 @@ export function pfSetmodel(): void {
 
   // Set mins/maxs from model if available. Deviation from id, which copies
   // mod.mins/maxs for every type: "johnfitz -- correct physics cullboxes for
-  // bmodels", a brush model's clip box, and an alias model's box is its real
-  // bounds (Mod_LoadAliasModel), not id's +/-16.
-  // @see Ironwail Quake/pr_cmds.c PF_setmodel
+  // bmodels", a brush model's clip box. An alias model's box stays id's +/-16
+  // unless sv_gameplayfix_setmodelrealbox is 1 (modSetmodelBox).
+  // @see Quakespasm-Spiked Quake/pr_cmds.c PF_sv_setmodel
   const mod = svServer().models[i];
   if (mod !== null) {
-    const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
-    const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
-    vectorCopy(mins, e.v.mins);
-    vectorCopy(maxs, e.v.maxs);
-    vectorSubtract(maxs, mins, e.v.size);
+    modSetmodelBox(mod, e.v.mins, e.v.maxs, e.v.size);
   } else {
     vectorCopy(vec3Origin, e.v.mins);
     vectorCopy(vec3Origin, e.v.maxs);

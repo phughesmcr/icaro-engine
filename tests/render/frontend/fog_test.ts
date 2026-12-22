@@ -227,7 +227,12 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       fogNewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
       setupFrame(scene);
       if (scene.fog === null) throw new Error("fogged map has no scene.fog");
-      assertNear(scene.fog.density, 0.032 / 64, 1e-6, "FogExp2 density");
+      assertNear(
+        scene.fog.density,
+        0.032 * 0.85 / 64,
+        1e-6,
+        "FogExp2 density, with Ironwail's 0.85",
+      );
       const hex = scene.fog.color.getHex("srgb");
       if (hex !== 0xff8000) {
         throw new Error(

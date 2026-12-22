@@ -8,6 +8,7 @@ import { drawn, glyphOf, red, white } from "../support/csqc_draw.ts";
 const {
   drawCharacterEx,
   drawColorCodedLength,
+  drawColorCodedRuns,
   drawColorCodedStringEx,
   drawGetStringWidth,
   drawMarkupStringEx,
@@ -79,4 +80,17 @@ Deno.test("drawcolorcodedstring: ^ codes change the colour and are not drawn", (
   assertJson(drawColorCodedLength("^7^9"), 0);
   assertJson(drawColorCodedLength("^"), 1, "a lone ^ is a character");
   assertJson(drawColorCodedLength("^xzz1"), 5, "not a code: drawn");
+});
+
+Deno.test("drawcolorcodedstring's runs: one colour each, codes left out", () => {
+  const runs: [string, number[], number][] = [];
+  drawColorCodedRuns("A^1B^^C^x0f0D", white, 1, (run, rgb, alpha) => {
+    runs.push([run, Array.from(rgb), alpha]);
+  });
+  assertJson(runs.map((r) => r[0]), ["A", "B^C", "D"]);
+  assertJson(runs[0][1], [1, 1, 1]);
+  assertJson(runs[2][1], [0, 1, 0]);
+  const plain: string[] = [];
+  drawColorCodedRuns("^7^9", white, 1, (run) => plain.push(run));
+  assertJson(plain, []);
 });

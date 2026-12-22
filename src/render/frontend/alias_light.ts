@@ -15,6 +15,7 @@ import type {
 } from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
+import { EF_FULLBRIGHT } from "../../sim/model/types.ts";
 import { M_PI, vectorLength, vectorSubtract } from "../../sim/mathlib.ts";
 import { gl_fullbrights, gl_overbright_models } from "../shared/cvars.ts";
 import {
@@ -219,6 +220,12 @@ export function rSetupAliasLighting(
   ) {
     ambientlight = shadelight = 256;
     shadecolor[0] = shadecolor[1] = shadecolor[2] = 256;
+  }
+
+  // EF_FULLBRIGHT: lit as a torch is (overbright doubles the shade, so half)
+  if ((e.effects & EF_FULLBRIGHT) !== 0) {
+    const full = overbright ? 100 : 256;
+    shadecolor[0] = shadecolor[1] = shadecolor[2] = full;
   }
 
   shadecolor[0] /= 200.0;

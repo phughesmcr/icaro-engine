@@ -218,9 +218,11 @@ level's signon are snapshot entries too, changes from an empty one
 (`svc_icaro_baseline`, `svc_icaro_static`), so every field has a baseline.
 `svc_playerinfo` and `svc_clientdata` are changes from the snapshot the client
 acknowledged too ([net](net.md#snapshot-deltas)). A player's origin is three
-floats (4 bytes each, as the 1/8 coordinates were) and its velocity whole units in
-shorts. In `svc_clientdata` the counts and armour are shorts, and a mission
-pack's weapon is the number of its bit, or 255 for none.
+floats (4 bytes each) and its velocity whole units in shorts. Since revision 22 a
+packet entity's origin and box are floats too, its angles and `svc_setangle`'s
+and the teleport turn's are 16 bits, and its effects a long. In
+`svc_clientdata` the counts and armour are shorts, and the active weapon is the
+whole value of `.weapon`, sent when it changes.
 
 The server runs each move as it arrives, for the time it covers, and tells
 the client when it can't predict. Prediction errors of up to 64 units fade out
@@ -430,7 +432,12 @@ Prediction, in units, with lag as each way:
   95th percentile from 0.12, 0.20 and 0.11 to 0.03 to 0.04, with the same bytes
   down. A velocity as floats too gave the same error and 7 % more bytes down, so it
   stays in whole units. A worst error of 4 to 5 units remains in two of the three
-  runs (one before; cause not looked into).
+  runs (one before; cause not looked into). Revision 22 sends entity origins as
+  floats too and drops the unrounding in prediction (`pmUnroundOrigin`, snapping
+  a still player up). On 22 December 2026 (`lqdm1`, 50 ms, 6 s, seed 3, six runs)
+  the median of the per-run average error was 0.020 before and 0.008 after, and the
+  worst error 4.4 before and 0.18 after; lifts and trains (`movers.js`, 150 and
+  400, 100 ms) did not change.
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit
@@ -482,10 +489,12 @@ Portal crossings (`src/client/predict/portals.ts`, `clReplayCrossing` in
   too.
 - The partial move between ticks can cross without turning the view; the next
   tick's prediction turns it.
-- The client's portals have byte angles, the server's their exact vectors, so a
-  pair at angles off multiples of 90° predicts a turn up to about 1.4° off,
-  which the server's turn then corrects. The portal game rounds a floor or
-  ceiling portal's yaw to a byte, but a wall's forward is its face's normal.
+- The client's portals have angles in 16 bits (revision 22; they were bytes),
+  the server's their exact vectors, so a pair at angles off multiples of 90°
+  predicts a turn up to about 0.003° off, which the server's turn then
+  corrects. This was 1.4° with byte angles. The portal game still rounds a
+  floor or ceiling portal's yaw to a byte in QuakeC, but a wall's forward is
+  its face's normal.
 - A crossing's turn is the same on both sides only if `Math.sin`, `cos` and
   `atan2` round alike in browsers and in Deno; nobody has checked. A set turn's
   is addition.

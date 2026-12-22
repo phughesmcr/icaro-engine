@@ -710,6 +710,21 @@ Deno.test("alias model vertex, triangle and frame counts are bounds checked", ()
   assertEqual(hdr.numposes, types_mod.MAXALIASFRAMES, "numposes at the limit");
 });
 
+Deno.test("rDrawAliasModel measures the geometry's bounding box again when it swaps attributes", () => {
+  const entity = buildEntity();
+  const a = buildHeader();
+  const b = withMdlMesh({ ...buildHeader(), scale: [2, 2, 2], mesh: -1 });
+  const geo = gl_mesh.rDrawAliasModel(aliasTable, aliasRow(entity, a, 0, false))
+    .geometry;
+  geo.computeBoundingBox(); // what Box3.setFromObject does in rSortEntities
+  const box = geo.boundingBox!;
+  const width = box.max.x - box.min.x;
+  assertEqual(width > 0, true, "computed");
+  gl_mesh.rDrawAliasModel(aliasTable, aliasRow(entity, b, 0, false));
+  assertEqual(geo.boundingBox === box, true, "the same box");
+  assertEqual(box.max.x - box.min.x, width * 2, "of the new model's vertices");
+});
+
 Deno.test("alias cull sphere holds every pose, not just the first", () => {
   const far = [[0, 0, 0], [200, 0, 0], [0, 4, 100]];
   const hdr = loadMdl(buildMdl([TRI], [POSE, { group: [POSE, far] }]));

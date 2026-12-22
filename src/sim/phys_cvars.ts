@@ -15,6 +15,20 @@ export const sv_gameplayfix_maxvelocitylength = new Cvar(
 );
 
 /**
+ * 1: setmodel gives an alias model its real bounds, as QuakeSpasm and Ironwail
+ * do; 0 (id's, Quakespasm-Spiked's and FTEQW's default) its +/-16 box, which
+ * a mod that calls setmodel without setsize was written for. Read by the
+ * server's and the client QuakeC's setmodel.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c sv_gameplayfix_setmodelrealbox
+ */
+export const sv_gameplayfix_setmodelrealbox = new Cvar(
+  "sv_gameplayfix_setmodelrealbox",
+  "0",
+  false,
+  true,
+);
+
+/**
  * Player-movement fixes, for bugs on Quake Info Pool's list. _movevars carries
  * the ones that are on to the client as a mask (and pm_bunnyspeedcap as a
  * number), so its NetQuake prediction (pmove.ts) matches.

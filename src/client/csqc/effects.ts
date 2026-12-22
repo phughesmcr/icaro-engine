@@ -15,7 +15,11 @@
  * @module
  */
 import { conDPrintf } from "../../console/print.ts";
-import { MAX_PARTICLETYPES, MAX_STYLESTRING } from "../../sim/limits.ts";
+import {
+  MAX_EDICTS,
+  MAX_PARTICLETYPES,
+  MAX_STYLESTRING,
+} from "../../sim/limits.ts";
 import { angleVectors, vec3Origin, vectorCopy } from "../../sim/mathlib.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import type { TempEntityArgs } from "../../game-api/game_module.ts";
@@ -694,18 +698,19 @@ const TRAIL_KEYS = -0x10000;
  * trailparticles #336: (effect, entity, start, end) along a line, under the
  * entity's own key in the program's namespace. Quakespasm-Spiked returns for
  * an effect number of 0 or below, which are all the program's own effects;
- * deviation: only 0 is refused. DarkPlaces' older argument order is not
- * recognised.
+ * deviation: only 0 is refused. DarkPlaces' order, with the entity first, is
+ * recognised as the server's is: a float's bits are no entity number.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_trailparticles
  */
 function pfTrailparticles(): void {
-  const efnum = prGlobalFloat(OFS_PARM0) | 0;
+  const entityFirst = prGlobalInt(OFS_PARM1) >>> 0 >= MAX_EDICTS;
+  const efnum = prGlobalFloat(entityFirst ? OFS_PARM1 : OFS_PARM0) | 0;
   const name = effectName(efnum);
   if (name === null) return;
   clientEffects.pscriptTrail(
     cl.worldmodel,
     name,
-    TRAIL_KEYS - edictParm(OFS_PARM1).index,
+    TRAIL_KEYS - edictParm(entityFirst ? OFS_PARM0 : OFS_PARM1).index,
     prGlobalVector(OFS_PARM2),
     prGlobalVector(OFS_PARM3),
     cl.time - cl.oldtime,

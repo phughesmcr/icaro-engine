@@ -67,7 +67,10 @@ function _alphaClone(
   base: AlphaMaterial,
   alpha: number,
   double: boolean,
+  additive: boolean,
 ): AlphaMaterial {
+  // an additive clone keeps its own entry: the alpha byte's 256 is clear of it
+  const key = additive ? alpha + 256 : alpha;
   let clones = _clonesByBase.get(base);
   if (clones === undefined) {
     clones = new Map();
@@ -75,7 +78,7 @@ function _alphaClone(
     base.addEventListener("dispose", _onBaseDispose);
   }
 
-  let clone = clones.get(alpha);
+  let clone = clones.get(key);
   if (clone === undefined) {
     // TSL NodeMaterial.clone() preserves the entire node graph and shared
     // uniform/texture nodes natively. Material.copy JSON-clones userData,
@@ -88,12 +91,14 @@ function _alphaClone(
     clone.opacity = entAlphaDecode(alpha);
     clone.alphaTest = _cloneAlphaTest(base, clone);
     clone.depthWrite = false; // Ironwail: glDepthMask( GL_FALSE )
+    // EF_ADDITIVE: glBlendFunc( GL_SRC_ALPHA, GL_ONE ), Quakespasm-Spiked
+    if (additive) clone.blending = THREE.AdditiveBlending;
     if (double === true) {
       clone.side = THREE.DoubleSide;
     } else {
       glRegisterCullMaterial(clone);
     }
-    clones.set(alpha, clone);
+    clones.set(key, clone);
     _baseByClone.set(clone, base);
   }
 
@@ -104,11 +109,16 @@ function _alphaClone(
  * Called once per drawn brush entity, after brush_draw.ts rDrawBrushModel,
  * with its row's alpha byte and its render key's record.
  */
-export function rEntAlphaApply(alpha: number, cache: DrawCache): void {
+export function rEntAlphaApply(
+  alpha: number,
+  cache: DrawCache,
+  additive = false,
+): void {
   const group = cache.brushGroup;
   if (group === null) return;
 
-  const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
+  const blended = additive ||
+    (alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE);
 
   // opaque and never blended: nothing to do (the common case)
   if (blended === false && cache.entalphaApplied === false) return;
@@ -125,7 +135,7 @@ export function rEntAlphaApply(alpha: number, cache: DrawCache): void {
 
     if (blended) {
       const from = base !== undefined ? base : current;
-      const want = _alphaClone(from, alpha, false);
+      const want = _alphaClone(from, alpha, false, additive);
       if (current !== want) mesh.material = want;
     } else if (base !== undefined) {
       mesh.material = base;
@@ -176,8 +186,10 @@ export function rEntAlphaApplyMesh(
   alpha: number,
   mesh: AlphaMesh,
   cache: DrawCache,
+  additive = false,
 ): void {
-  const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
+  const blended = additive ||
+    (alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE);
 
   // opaque and never blended: nothing to do (the common case)
   if (blended === false && cache.entalphaApplied === false) return;
@@ -188,7 +200,7 @@ export function rEntAlphaApplyMesh(
 
   if (blended) {
     const from = base !== undefined ? base : current;
-    const want = _alphaClone(from, alpha, true);
+    const want = _alphaClone(from, alpha, true, additive);
     _syncClone(want, from);
     if (current !== want) mesh.material = want;
   } else if (base !== undefined) {

@@ -124,8 +124,6 @@ interface MsgPortDriverOptions {
   port: MsgPortLike;
   /** A message on the port that isn't the driver's */
   onControl?: (data: unknown) => void;
-  /** searchForHosts, which loopback answers from the local server */
-  searchForHosts?: (xmit: boolean) => void;
 }
 
 /** A NetDriver (src/net/framing.ts) over a MessagePort, plus control. */
@@ -360,10 +358,6 @@ export function createMsgPortDriver(
     },
 
     listen(_state: boolean): void {},
-
-    searchForHosts(xmit: boolean): void {
-      if (options.searchForHosts !== undefined) options.searchForHosts(xmit);
-    },
 
     connect(host: string | null): QSocket | null {
       if (isClient === false || host !== "local") return null;

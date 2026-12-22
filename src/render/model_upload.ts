@@ -60,8 +60,8 @@ import { rCreateCubeTexture, rSetSkyBox, rSetSkyLayers } from "./sky_chain.ts";
 // normalised by the miptex size, not the upload size, so they are unaffected.
 // splitFullbright puts the fullbright pixels (palette 224-255) in a second
 // texture, texture._fullbright. keepBase leaves them in the base texture too
-// (alias skins: the fullbright texture's alpha is the mask the alias shader
-// mixes by); without it they are blacked out of the base (world textures,
+// (alias skins: the alias shader replaces the lit skin by the fullbright
+// texture where its alpha is 1, and adds its colour where it is 0); without it they are blacked out of the base (world textures,
 // drawn with the fullbright texture as an emissive map).
 // fence marks a world cutout ('{') texture, passed with alpha set (Ironwail's
 // TEXPREF_ALPHA): index 255 is transparent, texmgrAlphaEdgeFix recolours
@@ -389,15 +389,17 @@ async function glShrunkExternalSize(
     glShrunkSize(head.width, head.height, mip, maxSize);
 }
 
-// The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (an
-// alias skin's mask; a world texture's glow is never added to its base)
+// The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (adds
+// nothing, to an alias skin or a world texture)
 const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
 
 /**
  * Replaces handle's texture, made by glLoadTexture from the 8-bit pixels, with the
  * image file base (imageFindExternal), and its fullbright layer with the
- * image file glow (base's _glow or _luma, or null). mask is true for an alias
- * skin, whose fullbright layer is a mask (glGlowMask).
+ * image file glow (base's _glow or _luma, or null). `mask` is true for an alias
+ * skin, which is always alpha-tested and whose images aren't read with the
+ * world's sizes. The glow keeps its colour, which the alias shader adds to the
+ * lit skin (QSS r_alias.c).
  *
  * Deliberate deviations from QuakeSpasm:
  * - The images are fetched and decoded after the load (game_files.ts defers image
@@ -524,9 +526,7 @@ async function glInstallExternalTexture(
   try {
     const images = await Promise.all([
       _loadImage(base, cutout ? "cutout" : "opaque", mip, maxSize),
-      glow !== null ?
-        _loadImage(glow, mask === true ? "mask" : "glow", mip, maxSize) :
-        null,
+      glow !== null ? _loadImage(glow, "glow", mip, maxSize) : null,
     ]);
     const image = images[0];
     const glowImage = images[1];
@@ -564,7 +564,7 @@ async function glInstallExternalTexture(
 }
 
 /** What an image is for, which decides how its pixels are prepared */
-type ImageUse = "opaque" | "cutout" | "glow" | "mask";
+type ImageUse = "opaque" | "cutout" | "glow";
 
 interface ShrunkImage {
   /** a model has asked for it since the last loadWorld */
@@ -640,12 +640,7 @@ async function _readImage(
       worldarraysKept.add(small);
     }
     if (use === "glow") _worldGlow(small.data);
-    if (use !== "mask") return small;
-    return {
-      data: glGlowMask(small.data),
-      width: small.width,
-      height: small.height,
-    };
+    return small;
   } finally {
     if (shrunk === false) forget();
   }
@@ -660,7 +655,8 @@ function _dropUnasked(): void {
 }
 
 // An external glow image is added over the base, which has all its colours:
-// alpha 0 keeps gl_fullbrights 0 from adding it there too
+// alpha 0 makes the alias and world shaders add its colour to the lit surface
+// (and gl_fullbrights 0 keep it from being added)
 function _worldGlow(rgba: Uint8Array): void {
   for (let i = 3; i < rgba.length; i += 4) rgba[i] = 0;
 }
@@ -672,22 +668,6 @@ function glSetTextureImage(texture: THREE.Texture, image: DecodedImage): void {
   texture.dispose();
   texture.image = image;
   texture.needsUpdate = true;
-}
-
-/**
- * An alias skin's fullbright mask from a _glow or _luma image. The alias
- * shader (mesh.ts AliasMaterial) shows the skin unlit by the mask's alpha,
- * where QSS adds the glow image's colour to the lit skin, so the alpha is the
- * glow's brightest channel: the skin glows where the glow image is bright.
- * Deliberate deviation: a glow colour unlike the skin's is not shown.
- */
-export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
-  const mask = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const m = Math.max(data[i], data[i + 1], data[i + 2]);
-    mask[i + 3] = (m * data[i + 3] + 127) / 255 | 0;
-  }
-  return mask;
 }
 
 // RGBA pixels -> THREE.DataTexture, filtered by gl_texturemode

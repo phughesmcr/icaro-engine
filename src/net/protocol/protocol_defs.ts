@@ -23,9 +23,9 @@ export const SV_RATE_DEFAULT = 100000;
 // Not in id's C: the version Icaro's server sends. Client and server ship
 // together, so instead of Ironwail's 666/999 formats it has its own, chosen
 // for the 2021 rerelease limits:
-// - coordinates are int32 in 1/8 units (msgWriteCoord), not shorts, so
-//   positions past +-4096 don't wrap; the 1/8 grid prediction snaps to is
-//   unchanged;
+// - coordinates are floats (msgWriteCoord), not shorts, so positions past
+//   +-4096 don't wrap and none is rounded, and angles are 16 bits
+//   (msgWriteAngle), effects a long and the active weapon whole;
 // - model indexes are shorts in svc_spawnbaseline2, svc_spawnstatic2, the
 //   svc_clientdata weapon model and svc_playerinfo (MAX_MODELS 4096), and
 //   svc_spawnstaticsound2 sends a short sound index (MAX_SOUNDS 2048);
@@ -442,6 +442,10 @@ export const svc_playerinfo = 96;
 // empty state (FTEQW sv_ents.c SVFTE_EmitBaseline), in the signon
 export const svc_icaro_baseline = 100; // [short] entity, then the delta
 export const svc_icaro_static = 101; // the delta
+// stopsound()'s own message: [short] entity, [byte] channel, as svc_sound's
+// SND_LARGEENTITY form starts a sound. NetQuake's 16 (a packed short) is left
+// as QuakeC writes it with WriteShort.
+export const svc_icaro_stopsound = 105;
 
 // playerinfo flags from server (revision 21). The header is the svc, the
 // slot, a short of bits, PF_EXTEND's byte of bits 16 to 23 and PF_EXTEND2's
@@ -464,7 +468,7 @@ export const PF_VELOCITY2 = 1 << 7; // delta: [short]
 export const PF_VELOCITY3 = 1 << 8; // delta: [short]
 export const PF_WEAPONFRAME = 1 << 9; // delta: [short] (the receiver only)
 export const PF_DEAD = 1 << 10; // value: don't block movement any more
-export const PF_EFFECTS = 1 << 11; // delta: [byte]
+export const PF_EFFECTS = 1 << 11; // delta: [long]
 export const PF_MODEL = 1 << 12; // delta: [short] (default: the player model)
 export const PF_SKINNUM = 1 << 13; // delta: [byte]
 // Not in QW: delta: [byte] the player's alpha (ENTALPHA_ENCODE, default

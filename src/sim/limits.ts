@@ -80,7 +80,10 @@ export const MAX_DATAGRAM_ID = 1024;
 // per-level limits (Ironwail's limits for the 2021 rerelease maps)
 export const MIN_EDICTS = 256; // johnfitz -- lowest allowed value for max_edicts cvar
 export const MAX_EDICTS = 32000; // johnfitz -- highest allowed value for max_edicts cvar
+/** Light styles in a savegame's fixed lines, and the ones demos and protocol 999 hold */
 export const MAX_LIGHTSTYLES = 64;
+/** Light styles the server holds and sends: svc_lightstyle's byte, as in the client's MAX_CL_LIGHTSTYLES */
+export const MAX_SV_LIGHTSTYLES = 256;
 export const MAX_MODELS = 4096; // johnfitz -- was 256
 /** @see Quakespasm-Spiked Quake/quakedef.h MAX_PARTICLETYPES */
 export const MAX_PARTICLETYPES = 2048;

@@ -276,6 +276,12 @@ export class CommandBuffer {
       let quotes = 0;
       let comment = false;
       let prevCh = -1;
+      // inside a \"..." token (argescape's form), opened by a \" anywhere
+      // outside quotes and comments, as FTEQW's Cbuf_ExecuteLevel does, so
+      // strings joined without a space stay one command: a \ escapes the next
+      // character, and only a plain " ends it
+      let cstr = false;
+      let cstrSkip = false;
       let breakChar = 0; // 0 = end of buffer, 0x0A = '\n', 0x3B = ';'
       let endChunkIdx = this.#count - 1;
       let endOffset = this.#at(endChunkIdx).text.length;
@@ -286,6 +292,28 @@ export class CommandBuffer {
         const len = text.length;
         for (let i = chunk.offset; i < len; i++) {
           const ch = text.charCodeAt(i);
+          if (cstr && ch !== 0x0A) {
+            if (cstrSkip) cstrSkip = false;
+            else if (ch === 0x5C) cstrSkip = true;
+            else if (ch === 0x22) cstr = false;
+            prevCh = ch;
+            continue;
+          }
+          if (
+            ch === 0x5C && (quotes & 1) === 0 && comment === false &&
+            (i + 1 < len ?
+                text.charCodeAt(i + 1) :
+                chunkIdx + 1 < this.#count ?
+                this.#at(chunkIdx + 1).text.charCodeAt(
+                  this.#at(chunkIdx + 1).offset,
+                ) :
+                -1) === 0x22
+          ) {
+            cstr = true;
+            cstrSkip = true; // the " that follows opens it, and isn't counted
+            prevCh = ch;
+            continue;
+          }
           if (ch === 0x22) { // '"'
             quotes++;
           }

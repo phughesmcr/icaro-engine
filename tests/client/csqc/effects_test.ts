@@ -32,6 +32,7 @@ import {
 } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { clParticles } from "../../../src/client/frame.ts";
+import { clientEffects } from "../../../src/client/effect_calls.ts";
 import { clParseStartSoundPacket } from "../../../src/client/net/parse/effects.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
@@ -414,6 +415,30 @@ Deno.test("particleeffectnum numbers by name, the server's first and the program
     bi(N.trailparticles, own, { i: spawn().index }, { v: [0, 0, 0] }, {
       v: [0, 0, 64],
     });
+  }));
+
+Deno.test("trailparticles takes the effect first or, as DarkPlaces', the entity first", () =>
+  withProgram(() => {
+    const calls = [];
+    const savedTrail = clientEffects.pscriptTrail;
+    const savedName = cl.particlePrecache[7];
+    clientEffects.pscriptTrail = (_w, name, key) => calls.push([name, key]);
+    cl.particlePrecache[7] = "te_serverfx";
+    try {
+      const ent = spawn();
+      bi(N.trailparticles, 7, { i: ent.index }, { v: [0, 0, 0] }, {
+        v: [0, 0, 64],
+      });
+      bi(N.trailparticles, { i: ent.index }, 7, { v: [0, 0, 0] }, {
+        v: [0, 0, 64],
+      });
+      assertEqual(calls.length, 2, "both orders draw");
+      assertEqual(calls[0].join(), calls[1].join(), "the same trail");
+      assertEqual(calls[0][0], "te_serverfx");
+    } finally {
+      clientEffects.pscriptTrail = savedTrail;
+      cl.particlePrecache[7] = savedName;
+    }
   }));
 
 /** Runs fn with the classic particle calls recorded, as [name, ...args] */
