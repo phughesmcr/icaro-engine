@@ -193,7 +193,11 @@ Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk 
     // a Host_Error (svHullHooks.badNode)
     const noclip = valid.slice();
     new DataView(noclip.buffer).setInt32(4 + 9 * 8 + 4, 0, true);
-    assertEquals(tryLoad(noclip, ".bsp"), "ok", "no clipnodes (" + format + ")");
+    assertEquals(
+      tryLoad(noclip, ".bsp"),
+      "ok",
+      "no clipnodes (" + format + ")",
+    );
   }
 });
 
