@@ -185,7 +185,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // a max_edicts change prints its notice once: the page prints it, and the
     // Worker, which gets the mirrored value, doesn't send a second
     const notices = [];
-    conSetPrintFunctions((fmt, ...args) => notices.push(fmt), () => {});
+    conSetPrintFunctions((fmt) => notices.push(fmt), () => {});
     const edicts = cvarFindVar("max_edicts").string;
     try {
       cvarSet("max_edicts", "9000");
