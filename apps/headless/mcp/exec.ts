@@ -10,7 +10,7 @@
 // process: Deno gives a subprocess no less than the permissions it asks for,
 // so a child with --allow-run=deno could run `deno -A`, and a child loads
 // maps and mods from anyone.
-// Web-only addition: no C counterpart. docs/design/agent-mcp.md has the plan.
+// Web-only addition: no C counterpart. docs/wiki/agent.md describes it.
 //
 // Limits: the game's tics and the wall time are capped (a run that reaches
 // one ends, and its result says which), the process's heap is capped (running

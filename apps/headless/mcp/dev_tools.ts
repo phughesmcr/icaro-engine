@@ -41,7 +41,7 @@ export const DEV_GUIDE =
   `A session runs an engine from this checkout, or with open's checkout from another worktree of this repository. Pass your own worktree's folder, or you test someone else's code. An edit shows in the next session you open.
 backend headless (default): no pixels, lockstep, seeds and every play tool.
 backend browser: renders in a Chromium page, which can reach only this machine (HTTP and WebSocket off loopback are refused). It has start, step, observe, cmd and the dev tools, not goto, use, turn_to, attack, key or menu, and no seed or truth.
-screenshot {session, file} (browser only) writes tools/dev/out/<file>, a new .png, and returns its path, size and luminance; near 0 is a black view.
+screenshot {session, scale, file} (browser only) returns the view as an image, with its size and luminance (near 0 is a black view); file also writes tools/dev/out/<file>, a new .png.
 log {session, since} lists console lines, warnings and errors since a cursor, a page at a time: { next, more, entries }. Pass next as since to read on; more counts what is left.
 dev_read and dev_write {session, module, fn, args} call the functions their descriptions list, and return the value as JSON. A write needs a game this session's process serves, with only loopback clients, and marks each result written until the next start.
 step's format json gives the observation's fields unrounded.
@@ -139,9 +139,12 @@ export const DEV_STEP_FORMAT = z.enum(["text", "json"]).optional().describe(
 const SHOT_ARGS = z.strictObject({
   session: DEV_SESSION,
   file: z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/).max(128)
-    .describe(
-      "A .png file name, without folders: it goes in tools/dev/out/, which git ignores",
+    .optional().describe(
+      "A new .png file name, without folders: the picture is also written to tools/dev/out/, which git ignores (default: none)",
     ),
+  scale: z.number().min(0.1).max(1).optional().describe(
+    "The picture's size against the view's: 0.1 to 1 (default 0.5)",
+  ),
 });
 
 const LOG_ARGS = z.strictObject({
@@ -179,7 +182,7 @@ export type DevToolSpec = {
 export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
   ["screenshot", {
     description:
-      "Browser sessions only: writes a PNG of the view and its overlay to a new file under tools/dev/out/ (never over one there), and returns { path, width, height, luminance }, its path in the checkout and its mean luminance (0 to 255; near 0 is a black view). It waits out a level's loading plaque.",
+      "Browser sessions only: a PNG of the view and its overlay, returned as an image after the text { width, height, luminance } (the image's size, and its mean luminance, 0 to 255: near 0 is a black view). scale shrinks it (default 0.5; over 2 MiB is refused). With file, also writes it to a new file under tools/dev/out/ (never over one there) and adds path, its place in the checkout. It waits out a level's loading plaque.",
     inputSchema: SHOT_ARGS,
     annotations: { destructiveHint: false, openWorldHint: false },
   }],

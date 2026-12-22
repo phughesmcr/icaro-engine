@@ -582,25 +582,44 @@ async function redraw(has_view) {
   }
 }
 
-// PNG of the page: the game's view and its 2D overlay
+// Chromium's own capture, which scales the picture (Playwright's has no scale)
+let cdp = null;
+
+// PNG of the page: the game's view and its 2D overlay, scaled by scale (0 to 1)
+async function capture(scale = 1) {
+  await page.evaluate(redraw, has_view);
+  if (scale === 1) return await page.screenshot({ type: "png" });
+  const { width, height } = page.viewportSize();
+  cdp ??= await page.context().newCDPSession(page);
+  const { data } = await cdp.send("Page.captureScreenshot", {
+    format: "png",
+    clip: { x: 0, y: 0, width, height, scale },
+  });
+  return Buffer.from(data, "base64");
+}
+
+// PNG of the page, written to file
 async function shot(file, flag = "w") {
   const path = Dev_ShotPath(file);
-  await page.evaluate(redraw, has_view);
-  const png = await page.screenshot({ type: "png" });
+  const png = await capture();
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, png, { flag });
   return path;
 }
 
-// Mean luminance (0 to 255, Rec. 709 weights) of a picture shot wrote
-async function stats(file) {
-  const png = await readFile(Dev_ShotPath(file));
+// Size and mean luminance (0 to 255, Rec. 709 weights) of a PNG
+async function png_stats(png) {
   const { width, height, rgb } = await Dev_DecodePng(png);
   let sum = 0;
   for (let i = 0; i < rgb.length; i += 3) {
     sum += 0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2];
   }
   return { width, height, luminance: sum / (width * height) };
+}
+
+// stats of a picture shot wrote
+async function stats(file) {
+  return await png_stats(await readFile(Dev_ShotPath(file)));
 }
 
 // a write since the last map: the results' hash is then no replay's
@@ -652,25 +671,55 @@ async function start(a) {
   return await step({ tics: 0 });
 }
 
-// A PNG of the view, named in tools/dev/out/ (no folders), with its size and
-// luminance; its path is the checkout's
+// The scale a screenshot has when asked for none, and the most its PNG may
+// weigh (the reply carries it in base64, a third larger)
+const SCREENSHOT_SCALE = 0.5;
+const SCREENSHOT_MAX_BYTES = 2 * 1024 * 1024;
+
+// The image the last op made, base64, for run to send beside its text
+let image = null;
+
+// A PNG of the view at a scale (default 0.5), answered as an image beside its
+// size and luminance. With a file name (a .png, no folders) it is also written
+// new to tools/dev/out/, and the answer has its path in the checkout.
 async function screenshot(a) {
+  const { file, scale = SCREENSHOT_SCALE } = a;
   if (
-    typeof a.file !== "string" ||
-    /^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/.test(a.file) === false
+    file !== undefined && (
+      typeof file !== "string" ||
+      /^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/.test(file) === false
+    )
   ) {
     throw new Error("screenshot: file is a .png name, without folders");
   }
-  // wx: never over a file there, nor through a link there
-  const path = await shot(a.file, "wx").catch((err) => {
-    if (err?.code !== "EEXIST") throw err;
+  if (typeof scale !== "number" || !(scale >= 0.1 && scale <= 1)) {
+    throw new Error("screenshot: scale is a number from 0.1 to 1");
+  }
+  const png = await capture(scale);
+  if (png.length > SCREENSHOT_MAX_BYTES) {
     throw new Error(
-      "screenshot: tools/dev/out/" + a.file + " is there: pick another name",
+      "screenshot: the picture is " + png.length + " bytes, over " +
+        SCREENSHOT_MAX_BYTES + ": lower scale",
     );
-  });
+  }
+  let path;
+  if (file !== undefined) {
+    path = Dev_ShotPath(file);
+    await mkdir(dirname(path), { recursive: true });
+    // wx: never over a file there, nor through a link there
+    await writeFile(path, png, { flag: "wx" }).catch((err) => {
+      if (err?.code !== "EEXIST") throw err;
+      throw new Error(
+        "screenshot: tools/dev/out/" + file + " is there: pick another name",
+      );
+    });
+  }
+  image = png.toString("base64");
   return JSON.stringify({
-    path: relative(ROOT, path).split(sep).join("/"),
-    ...await stats(a.file),
+    ...(path !== undefined ?
+      { path: relative(ROOT, path).split(sep).join("/") } :
+      {}),
+    ...await png_stats(png),
   });
 }
 
@@ -764,11 +813,13 @@ async function run(op, args, dir) {
     throw new Error(op + ": the page has reloaded; open a new session");
   }
   report = null;
+  image = null;
   const text = await op_text(op, a);
   const stamp = await page.evaluate(() => globalThis.__icaroDev.stamp());
   return {
     text,
     ...(report !== null ? { data: report } : {}),
+    ...(image !== null ? { image } : {}),
     ...stamp,
     ...(written === true ? { written } : {}),
   };

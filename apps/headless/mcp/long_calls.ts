@@ -3,8 +3,8 @@
 // Long calls for agent-mcp (apps/headless/agent_mcp.ts): the tools that run
 // many tics (step, goto, use, attack: session_child.ts LONG_OPS), kept short
 // for every client, and run as Tasks for the clients that ask. Web-only: no C
-// counterpart. docs/design/agent-mcp.md ("Long actions, Tasks and Events") has
-// the plan this is part of.
+// counterpart. docs/wiki/agent.md describes how long calls are bounded and run
+// as Tasks.
 //
 // Bounded first. A call has a time budget of wall time (AGENT_MCP_CALL_BUDGET,
 // under Codex's 60 s default timeout). The session's child parks the call at

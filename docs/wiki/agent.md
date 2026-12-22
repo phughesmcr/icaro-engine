@@ -268,9 +268,11 @@ level or connection.
 | `goto`, `attack` and `turn_to` macros | partial | `goto` and `attack` need lockstep and a local game |
 | `use` macro | partial | needs lockstep and a local game |
 | Reading the picture as pixels, and stepping without drawing | done | |
-| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` only from a `dev` browser session |
+| MCP server over stdio | done | sessions, each a headless game in its own process, with content chosen in `open`; `play`, `benchmark` and `dev` profiles, picked by the task; `screenshot` (an image, scaled, and a file if asked) only from a `dev` browser session |
 | A fair-play profile for benchmarks | done | `deno task agent-mcp-bench`: raw input, the menus and what is in sight, with no macros, `cmd`, console, `truth`, map tier, cheat impulse or load, enforced in the child, and a record of the impulses and loads in each result. A QuakeC mod's own impulses (a grappling hook's, say) are refused, as only the game module lists them. Scores compare only within one profile |
 | `exec`: model-written JS over the play functions | done | a Deno process with no permissions, tic and time caps, seeded `Math.random`; play and dev, headless sessions |
+| Tasks and Events for long calls | done | a bounded call with a resume handle for every client; a Task for one that declares the extension (`mcp/long_calls.ts`) |
+| Skills extension | done | the guide's text as `skill://icaro/SKILL.md` (`mcp/skills.ts`) |
 | MCP App view | missing | |
 | `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
@@ -278,8 +280,6 @@ level or connection.
 
 ## In flight and planned
 
-- Planned: images from `screenshot` ([agent-mcp](../design/agent-mcp.md)). It
-  replaces the planned `act` tool.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -303,6 +303,35 @@ level or connection.
 - Content other than LibreQuake has had little play over MCP: id1 with Copper on
   `e1m1` for under a minute, with movement, shooting, a save and a load
   (21 December 2026).
+- Clients: Claude Code is the only client confirmed to support Tasks over stdio,
+  from 2.1.304, and that it uses 2.6.0's wire format is inferred: the tests
+  declare the extension as the SDK reads it, and no real client has been run
+  against the server. Which clients support Skills, or show an `image` part from
+  `screenshot`, is unknown, as are Claude Desktop over local stdio, VS Code and
+  Cursor. A client that declares nothing gets the bounded call and its resume
+  handle. No agent has played a level with the redesigned tools, and the
+  structured output and schema resource have been read only by the tests.
+- The browser backend doesn't pause a call (a page can't be cancelled at a tic),
+  and a browser session's `exec` is untested (it needs Playwright), with a
+  looser tic cap, as its errors carry no tic count. Its network block is tested
+  for the page and a Worker; whether it stops WebRTC is untested.
+- `exec`'s limits: off-heap memory the runner's wrappers don't see isn't capped
+  (a `ReadableByteStreamController` with a large `autoAllocateChunkSize`;
+  other host objects are unprobed); `Intl.DateTimeFormat().format()` of now
+  reads the real clock; the runner's source path is its main module's, with the
+  message text scrubbed; hints nested in its results aren't rewritten.
+- Tasks: the budgets (55 s plain, 300 s task) and the one event type,
+  `icaro.progress`, are unconfirmed choices, and `exec` isn't parked, so a
+  call waits behind it. A legacy client's `initialize` still advertises the
+  tasks extension, served only on 2026-07-28. A pause across a map load isn't
+  tested through a child.
+- Skills: `skill://index.json` and a `resources/list` entry for the skill are
+  left out, as no client need is known.
+- `start {truth: true}` before any game fails with "truth needs a local server:
+  use the start tool".
+- `screenshot`'s 2 MiB refusal is untested, as no real view reaches it.
+- Whether the test-layout check accepts a test file named after a profile
+  (`agent_mcp_dev_test.js`) is unchecked.
 - Undecided: whether `window.icaro` should need `?agent=` in production, and
   whether a benchmark should see other players as NetQuake or as QuakeWorld
   shows them.
@@ -344,6 +373,5 @@ level or connection.
 
 ## Design notes
 
-- [agent-mcp](../design/agent-mcp.md): one MCP server for any client.
 - [rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
   its `.nav` paths.

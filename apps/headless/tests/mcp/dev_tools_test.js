@@ -3,7 +3,7 @@
 // dev children on Icaro's base. Its tool list and annotations; that dev_read
 // and dev_write call only what the table lists, through the tool and through
 // a raw child request; that a write needs a local server; a written result's
-// footer; screenshot's file name, log, and step's json format; open's
+// footer; screenshot's file name, scale and image, log, and step's json format; open's
 // checkout and dev_root's check; that the table matches the dev modules'
 // exports; and that deno task agent-mcp-dev ends its sessions on stdio's end.
 
@@ -163,6 +163,12 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
         await err("screenshot", { file: "a.png" }),
       ),
       "screenshot headless",
+    );
+    assert(
+      /headless session has no pixels: open one with backend browser/.test(
+        await err("screenshot", {}),
+      ),
+      "screenshot headless, with no file",
     );
     for (const file of ["/tmp/a.png", "../a.png", "out/a.png", "a.txt"]) {
       assert(
@@ -404,7 +410,7 @@ Deno.test("dev profile: the server refuses a call off the table, whatever the ch
       dev_session_open: async (_args, signal) => ({
         session: (await play_spawn(stand_in, {}, { signal })).session,
         answer: (id) => ({
-          text: "session " + id,
+          text: "session " + id + ": browser",
           data: { session: id, content: "headless", map: "start" },
         }),
       }),
@@ -560,6 +566,94 @@ Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its ses
     );
   } finally {
     await Deno.remove(tmp, { recursive: true });
+  }
+});
+
+// A browser session's screenshot, answered by a stand-in child (CI has no
+// Chromium; tools/tests/dev_browser_test.js runs the real one): the image
+// follows the text, and the structured output has the text's facts.
+Deno.test("dev profile: screenshot's image follows its text", async () => {
+  const png = "iVBORw0KGgo=";
+  const asked = [];
+  const session = {
+    ended: null,
+    request(op, args) {
+      asked.push([op, args]);
+      const path = args.file !== undefined ?
+        { path: "tools/dev/out/a.png" } :
+        {};
+      return Promise.resolve({
+        text: JSON.stringify({
+          ...path,
+          width: 640,
+          height: 360,
+          luminance: 9,
+        }),
+        image: png,
+        tic: 3,
+        hash: "ab",
+      });
+    },
+    close: () => Promise.resolve(),
+    kill: () => {},
+    cancel: () => {},
+  };
+  const stand_in = {
+    ...dev,
+    dev_session_open: () =>
+      Promise.resolve({
+        session,
+        answer: (id) => ({
+          text: "session " + id + ": browser",
+          data: { session: id, content: "browser", map: "start", log: 0 },
+        }),
+      }),
+  };
+  const c = await mcp_client({ profile: "dev", dev: stand_in });
+  try {
+    const id = await c.open({ backend: "browser" });
+    for (const args of [{}, { file: "a.png", scale: 0.25 }]) {
+      const r = await c.raw("screenshot", { session: id, ...args });
+      assert(r.isError !== true, JSON.stringify(r).slice(0, 200));
+      assertJson(
+        r.content.map((p) => p.type),
+        ["text", "image"],
+        "text first, then the image",
+      );
+      assertJson(
+        r.content[1],
+        { type: "image", data: png, mimeType: "image/png" },
+        "the image",
+      );
+      assert(
+        /^\{.*"width":640.*\}\ntic=3 hash=ab$/.test(r.content[0].text),
+        r.content[0].text,
+      );
+      assertJson(
+        r.structuredContent,
+        {
+          schema: "icaro.screenshot/1",
+          ...(args.file !== undefined ? { path: "tools/dev/out/a.png" } : {}),
+          width: 640,
+          height: 360,
+          luminance: 9,
+          tic: 3,
+          hash: "ab",
+        },
+        "structured output, with no image in it",
+      );
+    }
+    assertJson(
+      asked.map(([op, args]) => [op, args]),
+      [["screenshot", {}], ["screenshot", { file: "a.png", scale: 0.25 }]],
+      "the child's ops",
+    );
+    for (const scale of [0, 0.05, 1.5, "1"]) {
+      const r = await c.raw("screenshot", { session: id, scale });
+      assert(r.isError === true, "scale " + scale + " ran");
+    }
+  } finally {
+    await c.close();
   }
 });
 

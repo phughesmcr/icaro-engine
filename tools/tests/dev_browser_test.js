@@ -1,7 +1,8 @@
 // The developer tools' browser backend (tools/dev/browser_backend.js), the
 // parts that need no browser: what ICARO_URL and open() it refuses, where
 // shot writes, and the runner's flags. One test starts the session's Vite
-// server. A Chromium session is checked by hand (tools/dev/README.md).
+// server, and with Chromium installed three drive a session (the network
+// block, a session ended in open, and screenshot's image).
 
 import { fileURLToPath } from "node:url";
 
@@ -183,6 +184,54 @@ Deno.test("dev browser: a session's page can't reach a host off this machine", a
     assert(fetched !== "reached", where + "'s fetch got out");
     assert(socket !== "reached", where + "'s WebSocket got out");
   }
+});
+
+// A browser session's screenshot, over agent-mcp's real protocol: an image of
+// the view's size times scale after the text, and a file only when asked for.
+// In its own process, as Chromium needs -A; CI has no Chromium, so there it is
+// skipped.
+Deno.test("dev browser: screenshot returns the view as an image, scaled", async () => {
+  const out = await new Deno.Command("deno", {
+    args: [
+      "run",
+      "-A",
+      fileURLToPath(new URL("fixtures/screenshot_probe.js", import.meta.url)),
+    ],
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const decoder = new TextDecoder();
+  assert(out.success, decoder.decode(out.stderr));
+  const result = JSON.parse(decoder.decode(out.stdout));
+  if (result.skip !== undefined) {
+    console.log("skipped: " + result.skip);
+    return;
+  }
+  const size = (r) => [r.image?.width, r.image?.height];
+  for (
+    const [name, wh] of [
+      ["default", [640, 360]],
+      ["full", [1280, 720]],
+      ["small", [320, 180]],
+      ["file", [320, 180]],
+    ]
+  ) {
+    const r = result[name];
+    assert(r.isError === false, name + ": " + r.text);
+    assertJson(r.kinds, ["text", "image"], name + ": text first");
+    assert(r.image.magic === true, name + ": a PNG");
+    assertJson(size(r), wh, name + ": the image's size");
+    assertJson([r.data.width, r.data.height], wh, name + ": its facts");
+    assert(r.data.luminance > 0, name + ": a black view");
+    assert(JSON.parse(r.text.split("\n")[0]).width === wh[0], name + ": text");
+    assert(
+      (r.data.path !== undefined) === (name === "file"),
+      name + ": a path only with a file",
+    );
+  }
+  assert(result.written === true, "file wrote its PNG");
+  assert(/is there: pick another name/.test(result.again.text), "no overwrite");
+  assert(result.bad.isError === true, "scale 0");
 });
 
 // The probe opens a browser session and ends it once Vite runs: by the

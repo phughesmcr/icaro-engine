@@ -4,8 +4,8 @@
 // lockstep, serving the play operations (start, step, goto, use, turn_to, attack,
 // observe, cmd, key, menu) one JSON object per line on its pipes. Each process
 // runs one game, because sv, cl and qcvm are module globals and headlessInit
-// runs once. Web-only addition: no C counterpart. docs/design/agent-mcp.md has
-// the plan this is part of.
+// runs once. Web-only addition: no C counterpart. docs/wiki/agent.md has the
+// plan this is part of.
 //
 //   deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/mcp/session_child.ts [--benchmark]
 //
