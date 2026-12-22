@@ -9,7 +9,6 @@ import { ca_connected, clientHostState } from "./client_port.ts";
 import { hostServerState } from "./server_port.ts";
 import { clQcvm, prClearProgs, prSwitchQCVM, svQcvm } from "../vm/progs.ts";
 import { localServer, localServerLink } from "./local_server.ts";
-import { netForgetRefused } from "../net/driver.ts";
 
 // The vsprintf of Host_Error and Host_EndGame. Deviation from C: a message
 // with no arguments is left as it is, because callers join map, model and
@@ -53,9 +52,7 @@ export function hostError(error: string, ...args: unknown[]): never {
 
     conPrintf("Host_Error: " + message + "\n");
 
-    if (localServer().active) {
-      hostShutdownServer(false);
-    }
+    hostShutdownServer(false); // if there is one
     // an error while the server's progs loads, or one raised with the server
     // not active, has no shutdown to unload it
     prClearProgs(svQcvm);
@@ -82,15 +79,16 @@ export function hostEndGame(format: string, ...args: unknown[]): never {
 
   conDPrintf("Host_EndGame: %s\n", message);
 
-  if (localServer().active) {
-    hostShutdownServer(false);
-  }
+  hostShutdownServer(false); // if there is one
 
   const clhost = clientHostState.host;
   if (clhost !== null) {
     if (clhost.cls.demonum !== -1) {
       clhost.clNextDemo();
     } else {
+      // Not in C, which leaves a level change's plaque up until it times out:
+      // the server may have ended because that level wouldn't load
+      clhost.endLoadingPlaque();
       clhost.clDisconnect();
     }
   }
@@ -106,7 +104,7 @@ export function hostEndGame(format: string, ...args: unknown[]): never {
 /** @see WinQuake/host.c Host_ShutdownServer */
 export function hostShutdownServer(crash: boolean): void {
   const server = hostServerState.server;
-  if (server === null || !server.active()) {
+  if (server === null || !server.toShutdown()) {
     // Web-only: a page whose server runs in a Worker ends it there
     const link = localServerLink();
     if (link !== null && localServer().active === true) link.shutdown(crash);
@@ -114,7 +112,6 @@ export function hostShutdownServer(crash: boolean): void {
   }
 
   server.shutdown(crash, hostDisconnectLocalClient);
-  netForgetRefused();
 
   // Web addition: a room hosted in this browser ends with its server
   const clhost = clientHostState.host;

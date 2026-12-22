@@ -33,6 +33,8 @@ import {
 import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
+import { mod_brush } from "../sim/model/types.ts";
+import { svToShutdown } from "./host.ts";
 import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
 import { edLoadFromFile, edNewString } from "../vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../vm/progs_init.ts";
@@ -241,9 +243,14 @@ export function svSpawnServer(server: string): void {
   perfMark("sv-bsp-start");
   sv.worldmodel = modForName(sv.modelname, false);
   perfMeasure("sv-bsp", "sv-bsp-start");
-  if (!sv.worldmodel) {
-    conPrintf("Couldn't spawn server " + sv.modelname + "\n");
+  // not in C, which runs on with the model: a file of another kind, such as a
+  // Quake II map, which only warns
+  if (sv.worldmodel === null || sv.worldmodel.type !== mod_brush) {
     sv.active = false;
+    const message = "Couldn't spawn server " + sv.modelname;
+    // Not in C: clients that were told to reconnect would wait for the level
+    if (svToShutdown()) progsDeps.hostError(message);
+    conPrintf(message + "\n");
     return;
   }
 

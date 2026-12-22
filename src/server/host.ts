@@ -10,6 +10,7 @@ import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   netCanSendMessage,
+  netForgetRefused,
   netSendMessage,
   netSendToAll,
 } from "../net/driver.ts";
@@ -57,13 +58,28 @@ const _shutdownMsg = {
 };
 
 /**
- * Ends the active server, telling its clients.
+ * Whether there is a server to end: an active one, or one whose level didn't
+ * start (a damaged map), with clients that were told to reconnect to it. In C
+ * those wait until their connections time out.
+ */
+export function svToShutdown(): boolean {
+  if (sv.active) return true;
+  return svs.clients.some((client) => client.active || client.hold.held);
+}
+
+/**
+ * Ends the active server, or one whose level didn't start (svToShutdown),
+ * telling its clients.
  * @see WinQuake/host.c Host_ShutdownServer
  */
 export function svShutdownServer(
   crash: boolean,
   disconnectLocal: () => void,
 ): void {
+  // a level that didn't start has none of its players: no ClientDisconnect
+  if (!sv.active) {
+    for (const client of svs.clients) client.edict = null;
+  }
   sv.active = false;
 
   // stop all client sounds immediately
@@ -105,6 +121,8 @@ export function svShutdownServer(
       svDropClient(clients[i], crash, "the server shut down");
     }
   }
+
+  netForgetRefused();
 
   // clear structures
   svClearServer();

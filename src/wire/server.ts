@@ -72,6 +72,7 @@ import {
   svAllocClients,
   svHostInit,
   svShutdownServer,
+  svToShutdown,
 } from "../server/host.ts";
 import {
   svAddGameCommands,
@@ -123,7 +124,7 @@ export function wireServerCalls(): void {
     allocClients: svAllocClients,
     initCommands: svInitCommands,
     addGameCommands: (game) => svAddGameCommands(serverModule(game)),
-    active: svActive,
+    toShutdown: svToShutdown,
     shutdown: svShutdownServer,
   };
   hostServerCmdsInstall({

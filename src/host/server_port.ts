@@ -15,10 +15,10 @@ export interface HostServer {
   initCommands(): void;
   /** the game's commands, where host_cmd.c registered give */
   addGameCommands(game: HostGame): void;
-  /** sv.active */
-  active(): boolean;
+  /** sv.active, or its clients wait for a level that didn't start */
+  toShutdown(): boolean;
   /**
-   * Host_ShutdownServer on an active server. disconnectLocal disconnects this
+   * Host_ShutdownServer, when toShutdown. disconnectLocal disconnects this
    * host's own client, before the clients' messages are flushed
    */
   shutdown(

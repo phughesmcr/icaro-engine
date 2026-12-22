@@ -31,6 +31,7 @@ const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../src/games/shared/protocol.ts"
 );
 await import("../support/client_calls.ts");
+const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 
 /** Runs fn, which must throw: what it threw and what it logged */
 function capture(fn) {
@@ -143,6 +144,21 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
   } finally {
     cls.demonum = savedDemonum;
   }
+});
+
+Deno.test("Host_EndGame takes the loading plaque of a level that never comes down, before the client leaves", () => {
+  const calls = [];
+  const restore = TC_BindClientHost({
+    cls: { demonum: -1 },
+    endLoadingPlaque: () => calls.push("plaque"),
+    clDisconnect: () => calls.push("disconnect"),
+  });
+  try {
+    capture(() => hostEndGame("Server disconnected\n"));
+  } finally {
+    restore();
+  }
+  assertEqual(calls.join(), "plaque,disconnect");
 });
 
 Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
