@@ -102,7 +102,7 @@ import {
   pfCvarType,
   pfInfoadd,
   pfInfoget,
-  pfRegistercvar,
+  pfRegistercvarSaving,
 } from "../../vm/builtins/cvars.ts";
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
@@ -173,7 +173,7 @@ import {
   pfTrailparticles,
 } from "./particles.ts";
 import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
-import { svCustomstats, svServer } from "../state.ts";
+import { localClientPort, svCustomstats, svServer } from "../state.ts";
 import { svMoveToGoal } from "../monster_move.ts";
 import {
   pfChangeyaw,
@@ -502,7 +502,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["bufstr_free", sb.pfBufstrFree, 469, null], // void(float buf, float index)
   ["buf_cvarlist", sb.pfBufCvarlist, 517, null], // void(float buf, string pattern, string antipattern)
   ["bufstr_find", sb.pfBufstrFind, 537, null], // float(float buf, string match, float rule, float start, float step)
-  ["registercvar", pfRegistercvar, 93, null], // float(string name, string value)
+  ["registercvar", pfSvRegistercvar, 93, null], // float(string name, string value)
   ["instr", pc.pfInstr, 206, null], // string(string s, string sub, ...)
   ["bitshift", pc.pfBitshift, 218, null], // float(float n, float count)
   ["strcmp", pfStrncmp, 228, null], // float(string s1, string s2, ...)
@@ -712,6 +712,16 @@ export const prExtbuiltins: PrExtBuiltin[] = [
  * has, or 0
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
  */
+/**
+ * registercvar #93: the server's program is from the player's own files, and
+ * may keep a setting where a player is at this machine (single player, or a
+ * host); a dedicated room has no settings of a player's, so it makes the cvar
+ * for the run only.
+ */
+function pfSvRegistercvar(): void {
+  pfRegistercvarSaving(localClientPort.localClient().present);
+}
+
 function pfBuiltinFind(): void {
   prSetGlobalFloat(
     OFS_RETURN,

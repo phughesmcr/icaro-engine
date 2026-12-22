@@ -12,16 +12,18 @@
  */
 
 import { USER_FILE_PREFIX } from "../console/console_state.ts";
+import { cvarIsProgramKey } from "../console/cvar.ts";
 import { saveKeyParts } from "../platform/save_names.ts";
 import type { RTCRelayMessage } from "../platform/browser/net/rtc_relay.ts";
 
 /**
- * The settings the server writes that the page keeps: save slots, and the
- * files QuakeC writes under data/ (files.ts). Sent with `init`, and each
+ * The settings the server writes that the page keeps: save slots, the
+ * files QuakeC writes under data/ (files.ts), and the cvars its program
+ * registered as saved (cvarCreateProgram). Sent with `init`, and each
  * write comes back as `storage`.
  */
 export function swIsServerKey(key: string): boolean {
-  return saveKeyParts(key) !== null ||
+  return saveKeyParts(key) !== null || cvarIsProgramKey(key) ||
     (key.startsWith(USER_FILE_PREFIX) && key.includes("data/"));
 }
 

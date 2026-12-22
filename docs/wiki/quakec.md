@@ -181,7 +181,7 @@ empty cell means that it doesn't apply there.
 | String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
 | `whichpack`, `search_*`; renaming, copying and removing files | QSS, FTE | done | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | done | partial |
-| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
+| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done | the saved flag (`1<<5`, FTEQW's `CVAR_ARCHIVE`) keeps a player's own program's setting: see Keeping a setting. The other DarkPlaces flags (cheat `1<<4`, serverinfo `1<<8`, userinfo `1<<9`, nounsafeexpand `1<<11`) are ignored, without FTEQW's warning for an unknown one |
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
 | `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
@@ -218,6 +218,27 @@ it doesn't serve link-shared multiplayer web games (owner, 21 December 2026).
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names
 (`FTE_CSQC_*`, `DP_CSQC_*`) wait for someone to check each one's whole promise.
 `FTE_INFOBLOBS` would need an addition to the protocol.
+
+### Keeping a setting
+
+`registercvar("my_option", "1", 32)` makes a cvar whose value the player's
+browser keeps: the third argument is DarkPlaces' saved flag (`1<<5`). The next
+time the program registers the name, the cvar has the kept value, and
+`reset my_option` brings back the `"1"` it registered. A value is kept per
+game directory, when the player's own `cvar_set` or the console changes it.
+
+- Only a program from the player's own files may do it: the server's program
+  where a player is at the machine (single player, or hosting a room), and a
+  client program loaded from the player's files. A client program downloaded from
+  a server, and the server's program on a dedicated room (which has no settings
+  of a player's), get an ordinary cvar that lives for the run, and read nothing.
+- The name takes letters, digits, `_`, `.` and `-`, up to 64; any other name
+  makes an unsaved cvar. Up to 64 saved cvars are alive at once, 256 values are
+  kept in all, and a value over 1024 characters isn't kept.
+- It is kept apart from the engine's cvars and the other settings (under keys of
+  its own, not in `config.cfg`), so a name that an engine cvar takes later
+  doesn't read it. A change a remote server's `stuffcmd` makes is never kept.
+- A server in a Worker keeps the value in the page's settings, as it does a save.
 
 ### Portals
 
