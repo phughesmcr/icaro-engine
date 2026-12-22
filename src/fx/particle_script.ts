@@ -342,6 +342,17 @@ export function pscriptInit(): void {
   cmdAddCommand("r_partredirect", partRedirectF);
 }
 
+/** How many chain links `types` holds no key for: effectinfo's later blocks */
+let unkeyedLinks = 0;
+
+/**
+ * No chain without a loop is longer, so a walk that stops here ends even on
+ * one. Deliberate deviation: QSS follows a chain to its end
+ */
+function maxLinks(): number {
+  return types.size + unkeyedLinks;
+}
+
 /**
  * What spawns along with `t`: the next of its `+` chain, or the type its
  * `assoc` names
@@ -360,8 +371,38 @@ function assocKey(t: ParticleType, name: string): string | null {
   let u = types.get(key) ?? null;
   while (u !== null && u !== t) u = nextType(u);
   if (u === null) return key;
-  conPrintf("Association of " + name + " would cause an infinite loop\n");
+  warnLoop(name);
   return null;
+}
+
+function warnLoop(name: string): void {
+  conPrintf("Association of " + name + " would cause an infinite loop\n");
+}
+
+/**
+ * assocKey's rule for a type made after parsing, under a key that `assoc`s and
+ * `inwater`s checked before it existed may already name: drops whichever now
+ * leads back to `t`. The `assoc` may be a later link's, of a shared `+` chain.
+ * Deliberate deviation: QSS doesn't check what PScript_RetintEffect makes.
+ */
+function breakLoops(t: ParticleType): void {
+  let u = t;
+  let v = nextType(u);
+  while (v !== null && v !== t) {
+    u = v;
+    v = nextType(u);
+  }
+  if (v === t) {
+    warnLoop(t.name);
+    u.assoc = null;
+  }
+  if (t.inWater === null) return;
+  let w = types.get(t.inWater) ?? null;
+  while (w !== null && w !== t) w = nextType(w);
+  if (w === t) {
+    warnLoop(t.name);
+    t.inWater = null;
+  }
 }
 
 /**
@@ -425,6 +466,7 @@ function recolour(config: string, name: string): ParticleType | null {
     running: false,
   });
   types.set(key, t);
+  breakLoops(t);
   return t;
 }
 
@@ -1188,6 +1230,7 @@ export function pscriptAddEffectInfo(
   const font = pscriptParseParticleFont(fontText);
   for (const t of pscriptImportEffectInfo(config, text, font)) {
     types.set(t.key, t);
+    for (let u = t.next; u !== null; u = u.next) unkeyedLinks++;
   }
   forgetLookups();
 }
@@ -1360,6 +1403,7 @@ export function pscriptClearParticles(): void {
   brushes.length = 0; // they would keep the last map's models in memory
   hitEntity = null;
   types.clear();
+  unkeyedLinks = 0;
   forgetLookups();
   loadedDesc = null;
   loadedWorld = null;
@@ -1548,7 +1592,12 @@ function runEffect(
 ): void {
   sizePool();
   const first = switchInWater(type, org);
-  for (let t: ParticleType | null = first; t !== null; t = nextType(t)) {
+  let i = 0;
+  for (
+    let t: ParticleType | null = first;
+    t !== null && i < maxLinks();
+    t = nextType(t), i++
+  ) {
     const world = loadedWorld;
     if (world !== null && checksContents(t)) {
       if (wrongContents(t, contentsMask(world, org))) continue;
@@ -2241,7 +2290,11 @@ export function pscriptEmit(
   const first = switchInWater(head, org);
   // `nostate` on the first link is the whole chain's, as its state is
   const stateless = first?.noState === true;
-  for (let t: ParticleType | null = first; t !== null; t = nextType(t), i++) {
+  for (
+    let t: ParticleType | null = first;
+    t !== null && i < maxLinks();
+    t = nextType(t), i++
+  ) {
     if (loadedWorld !== null && checksContents(t)) {
       mask ??= contentsMask(loadedWorld, org);
       if (wrongContents(t, mask)) continue;
@@ -2354,10 +2407,10 @@ function drawTrail(
   // QSS hands a `nostate` link's lack of state to all that follow it
   let stateless = false;
   // an `inwater` that leads back up the chain would never end (QSS overflows
-  // its stack), so no trail has more links than there are types
+  // its stack), so the trail is bounded too
   for (
     let t = switchInWater(head, start);
-    t !== null && i < types.size;
+    t !== null && i < maxLinks();
     t = switchInWater(nextType(t), start), i++
   ) {
     stateless ||= t.noState;
