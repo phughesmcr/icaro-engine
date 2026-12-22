@@ -51,7 +51,6 @@ import type {
   SizeBufLike,
 } from "../../../net/framing.ts";
 import type { PendingPacket } from "../../../net/channel.ts";
-import { netPrintable } from "../../../net/room_list.ts";
 import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
@@ -490,7 +489,7 @@ export async function wsQueryRooms(serverUrl: string): Promise<LobbyRooms> {
     // it must not reach the console
     conPrintf(
       "WS_QueryRooms error: %s\n",
-      netPrintable(netErrorMessage(e), 120),
+      netErrorMessage(e).slice(0, 120).replace(/[^\x20-\x7e]/g, "?"),
     );
     throw e;
   }
