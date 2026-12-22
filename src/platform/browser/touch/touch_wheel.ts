@@ -156,8 +156,7 @@ function touchWheelDraw(): void {
         WHEEL_NAMES[i] :
         WHEEL_NAMES[i] + "\n" + count;
     }
-    // the server sends it as a byte, where the axe's 4096 is 0
-    const current = active === WHEEL_ITEM_BITS[i] || (i === 0 && active === 0);
+    const current = active === WHEEL_ITEM_BITS[i];
     if (current !== shownActive[i]) {
       shownActive[i] = current;
       el.style.borderColor = current ? "#ffc83c" : "rgba(255, 255, 255, 0.6)";

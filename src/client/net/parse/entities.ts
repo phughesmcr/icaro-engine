@@ -25,6 +25,7 @@ import {
   msgReadByte,
   msgReadCoord,
   msgReadFloat,
+  msgReadLong,
   msgReadShort,
   msgState,
 } from "../../../net/msg_read.ts";
@@ -174,7 +175,7 @@ function clParseDelta(
   }
 
   if (bits & PE_EFFECTS) {
-    to.effects = msgReadByte();
+    to.effects = msgReadLong();
   }
 
   if (bits & PE_ORIGIN1) {

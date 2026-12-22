@@ -36,7 +36,7 @@ import {
 import { prParmKey } from "../../vm/progdefs.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { svEmitEffect } from "./particles.ts";
-import { svEntScale } from "../entity_send.ts";
+import { svEntScale, svWireEffects } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { svs, svServer } from "../state.ts";
@@ -105,6 +105,10 @@ export function pfMakestatic(): void {
     state.origin[i] = ent.v.origin[i];
     state.angles[i] = ent.v.angles[i];
   }
+  // Quakespasm-Spiked's PF_sv_makestatic keeps the entity's state, effects
+  // included (EF_FULLBRIGHT, EF_ADDITIVE ...), so a static glows or adds as
+  // a moving entity does
+  state.effects = svWireEffects(ent.v.effects);
   state.alpha = ent.alpha; //johnfitz -- alpha
   state.scale = svEntScale(ent);
   state.emitEffect = svEmitEffect(ent);

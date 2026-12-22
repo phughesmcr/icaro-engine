@@ -1439,14 +1439,9 @@ Deno.test("each move replays for its own length", () => {
     runMove(150);
     clPredictMove();
     const t = 1000 / 72;
-    // the replay starts 1/32 off the floor, as the server's origin was before
-    // the wire rounded it (pmUnroundOrigin); moved() starts on it. Neither is
-    // stuck, so neither snaps (nudgePosition)
-    const expected = (...lengths) => {
-      const origin = Array.from(moved(...lengths).origin);
-      origin[2] = START[2] + 1 / 32;
-      return origin;
-    };
+    // the replay starts from the server's origin as it came, exact (nothing
+    // unrounds it), as moved() does
+    const expected = (...lengths) => Array.from(moved(...lengths).origin);
     assertJson(originOf(1), expected(t));
     assertJson(originOf(4), expected(t, t, t, t));
     assertJson(originOf(5), expected(t, t, t, t, 150));

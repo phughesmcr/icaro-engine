@@ -3209,7 +3209,7 @@ Deno.test("csqc info: a teleport turns the moves once, even for a program that s
       f.setFloat32(0, q, true);
       m.push(...new Uint8Array(f.buffer));
     }
-    m.push(0, 64, 0); // the view's angles as sent
+    m.push(0, 0, 0, 64, 0, 0); // the view's angles as sent: 16 bits
     return m;
   };
   const framesAfter = (functions, count) => {

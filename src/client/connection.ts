@@ -110,7 +110,14 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "../host/client_port.ts";
-import { EF_BLUE, EF_RED, mod_alias } from "../sim/model/types.ts";
+import {
+  EF_ADDITIVE,
+  EF_BLUE,
+  EF_GREEN,
+  EF_NOMODELFLAGS,
+  EF_RED,
+  mod_alias,
+} from "../sim/model/types.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -798,15 +805,19 @@ export function clColorEffectLights(
   key: number,
   origin: Float32Array,
 ): void {
-  if ((effects & (EF_BLUE | EF_RED)) !== 0) {
+  if ((effects & (EF_BLUE | EF_RED | EF_GREEN)) !== 0) {
     const dl = clAllocDlight(key);
     vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
     dl.color[0] = (effects & EF_RED) !== 0 ? 1 : 0;
-    dl.color[1] = 0;
+    dl.color[1] = (effects & EF_GREEN) !== 0 ? 1 : 0;
     dl.color[2] = (effects & EF_BLUE) !== 0 ? 1 : 0;
   }
+
+  // Icaro's own server sends the rerelease's lights as blue and red, and bit
+  // 32 is EF_ADDITIVE (entity_types.ts additive); these are other engines'
+  if (cl.protocol === PROTOCOL_ICARO) return;
 
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
     const dl = clAllocDlight(key);
@@ -1269,6 +1280,8 @@ function clLinkPacketEntities(frac: number): boolean {
     }
     ent.skinnum = s1.skin;
     ent.effects = s1.effects;
+    ent.additive = cl.protocol === PROTOCOL_ICARO &&
+      (s1.effects & EF_ADDITIVE) !== 0;
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = clEntityScale(s1.number); // PE_SCALE (entity_ext.ts)
     clSetLerpFinish(ent, s1.number);
@@ -1355,8 +1368,12 @@ function clLinkPacketEntities(frac: number): boolean {
       if ((s1.solid & PS_NOLERP) === 0) lerp = lerpFrac;
     }
 
+    // EF_NOMODELFLAGS: the model's own flags (spin, trails) are ignored
+    const mflags = model != null && (s1.effects & EF_NOMODELFLAGS) === 0 ?
+      model.flags :
+      0;
     // rotate binary objects locally
-    if (model != null && (model.flags & 0x0008)) { // EF_ROTATE
+    if (model != null && (mflags & 0x0008)) { // EF_ROTATE
       ent.angles[0] = 0;
       ent.angles[1] = autorotate;
       ent.angles[2] = 0;
@@ -1416,7 +1433,7 @@ function clLinkPacketEntities(frac: number): boolean {
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
       model != null &&
-      (model.flags !== 0 || trailEffect !== 0 ||
+      (mflags !== 0 || trailEffect !== 0 ||
         clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
       // Check for large position delta (teleport)
@@ -1436,23 +1453,23 @@ function clLinkPacketEntities(frac: number): boolean {
           modelTrail(model.name, s1.number, _peOldorg, ent.origin)
         ) {
           // drawn in place of id's
-        } else if (model.flags & 0x01) { // EF_ROCKET
+        } else if (mflags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = clAllocDlight(s1.number);
           vectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
-        } else if (model.flags & 0x02) { // EF_GRENADE
+        } else if (mflags & 0x02) { // EF_GRENADE
           trail("tr_grenade", 1, s1.number, _peOldorg, ent.origin);
-        } else if (model.flags & 0x04) { // EF_GIB
+        } else if (mflags & 0x04) { // EF_GIB
           trail("tr_blood", 2, s1.number, _peOldorg, ent.origin);
-        } else if (model.flags & 0x10) { // EF_TRACER
+        } else if (mflags & 0x10) { // EF_TRACER
           trail("tr_wizspike", 3, s1.number, _peOldorg, ent.origin);
-        } else if (model.flags & 0x20) { // EF_ZOMGIB
+        } else if (mflags & 0x20) { // EF_ZOMGIB
           trail("tr_slightblood", 4, s1.number, _peOldorg, ent.origin);
-        } else if (model.flags & 0x40) { // EF_TRACER2
+        } else if (mflags & 0x40) { // EF_TRACER2
           trail("tr_knightspike", 5, s1.number, _peOldorg, ent.origin);
-        } else if (model.flags & 0x80) { // EF_TRACER3
+        } else if (mflags & 0x80) { // EF_TRACER3
           trail("tr_vorespike", 6, s1.number, _peOldorg, ent.origin);
         }
       }
@@ -1628,6 +1645,8 @@ function clLinkPlayers(frac: number): void {
     ent.skinnum = pplayer.skin;
     ent.frame = pplayer.frame;
     ent.effects = pplayer.effects;
+    ent.additive = cl.protocol === PROTOCOL_ICARO &&
+      (pplayer.effects & EF_ADDITIVE) !== 0;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
     ent.scale = clEntityScale(j + 1); // PE_SCALE (entity_ext.ts)
     clSetLerpFinish(ent, j + 1);
@@ -1814,7 +1833,11 @@ export function clRelinkEntities(): void {
     }
 
     // rotate binary objects locally
-    if (ent.model != null && (ent.model.flags & 0x0008)) { // EF_ROTATE
+    // EF_NOMODELFLAGS: the model's own flags (spin, trails) are ignored
+    const mflags = ent.model != null && (ent.effects & EF_NOMODELFLAGS) === 0 ?
+      ent.model.flags :
+      0;
+    if (ent.model != null && (mflags & 0x0008)) { // EF_ROTATE
       ent.angles[1] = bobjrotate;
     }
 
@@ -1850,23 +1873,23 @@ export function clRelinkEntities(): void {
         ownTrail(trailEffect, i, _relinkOldorg, ent.origin);
       } else if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
         // r_trail's, drawn in place of id's
-      } else if (ent.model.flags & 0x04) { // EF_GIB
+      } else if (mflags & 0x04) { // EF_GIB
         trail("tr_blood", 2, i, _relinkOldorg, ent.origin);
-      } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
+      } else if (mflags & 0x20) { // EF_ZOMGIB
         trail("tr_slightblood", 4, i, _relinkOldorg, ent.origin);
-      } else if (ent.model.flags & 0x10) { // EF_TRACER
+      } else if (mflags & 0x10) { // EF_TRACER
         trail("tr_wizspike", 3, i, _relinkOldorg, ent.origin);
-      } else if (ent.model.flags & 0x40) { // EF_TRACER2
+      } else if (mflags & 0x40) { // EF_TRACER2
         trail("tr_knightspike", 5, i, _relinkOldorg, ent.origin);
-      } else if (ent.model.flags & 0x01) { // EF_ROCKET
+      } else if (mflags & 0x01) { // EF_ROCKET
         trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
         const dl = clAllocDlight(i);
         vectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
-      } else if (ent.model.flags & 0x02) { // EF_GRENADE
+      } else if (mflags & 0x02) { // EF_GRENADE
         trail("tr_grenade", 1, i, _relinkOldorg, ent.origin);
-      } else if (ent.model.flags & 0x80) { // EF_TRACER3
+      } else if (mflags & 0x80) { // EF_TRACER3
         trail("tr_vorespike", 6, i, _relinkOldorg, ent.origin);
       }
     }

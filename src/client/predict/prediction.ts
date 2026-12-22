@@ -20,12 +20,7 @@ import {
   pmGetOnGround,
   pmGetWaterType,
 } from "../../sim/pmove/pmove_state.ts";
-import {
-  playerMove,
-  pmoveInit,
-  pmPlayerMove,
-  pmUnroundOrigin,
-} from "../../sim/pmove/pmove.ts";
+import { playerMove, pmoveInit, pmPlayerMove } from "../../sim/pmove/pmove.ts";
 import { pmHullPointContents } from "../../sim/pmove/pmove_hull.ts";
 import type { PlayerMove, PmUsercmd } from "../../sim/pmove/pmove_state.ts";
 import { nqDropPunchAngle } from "../../sim/nq_move.ts";
@@ -439,8 +434,6 @@ let incomingSequence = 0; // Last acknowledged command from server
 let validsequence = 0; // Last valid packet-entity server sequence (0 = no valid data yet)
 let serverSequence = 0; // Latest server frame sequence received (from svc_serversequence)
 let hasServerState = false; // Have authoritative local player state for prediction baseline
-// the command whose state is the server's, as received: see pmUnroundOrigin
-let _roundedSequence = -1;
 
 // Predicted position (used for rendering)
 export const clSimorg = new Float32Array(3); // Simulated/predicted origin
@@ -1995,13 +1988,6 @@ export function clPredictMove(): void {
   clSetupPMove();
   clTrackMovers(_validTime);
   clFindMovers();
-  // before the other players, whose positions here are stale
-  if (_roundedSequence === incomingSequence) {
-    if (_clServermovetype !== PM_MOVETYPE_NOCLIP) {
-      pmUnroundOrigin(clientMove, from.playerstate.origin);
-    }
-    _roundedSequence = -1;
-  }
   const oldphysent = clientMove.numphysent;
   clSetSolidPlayers(cl.playerentity - 1);
   // last: a physent after them would switch them off (pmove.ts pmBind)
@@ -2166,7 +2152,6 @@ export function clSetServerState(
   hasServerState = true;
   _viewSnapshot = true;
   frame.playerstate.movertime = 0;
-  _roundedSequence = incomingSequence;
 }
 
 /** @see QW/client/cl_pred.c CL_InitPrediction */
@@ -2604,7 +2589,6 @@ export function clResetPrediction(): void {
   validsequence = 0;
   serverSequence = 0;
   hasServerState = false;
-  _roundedSequence = -1;
   clsLatency = 0;
   clDisplayping = -1;
   clLastPingRequest = 0;

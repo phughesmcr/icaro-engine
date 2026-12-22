@@ -256,7 +256,7 @@ alone, so a portal entity follows this contract (`src/sim/portal_pair.ts`,
   from 2 units in front of it).
 - **Texels:** opaque ones show the far side, transparent ones (palette 255) the
   wall. Where no view is drawn the sprite is the flat fill.
-- **Angles travel as bytes** (1.4°): faces at multiples of 90° are exact.
+- **Angles travel as 16 bits** (about 0.005°): faces at multiples of 90° are exact.
 - **Never the player's `.owner`:** traces skip an entity's owner and what it owns,
   so the player couldn't use their own portals.
 - A client program that adds portal entities itself keeps the model, `skin`,

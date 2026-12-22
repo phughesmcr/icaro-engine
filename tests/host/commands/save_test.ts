@@ -190,7 +190,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
-    const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
+    const want = [svc_setangle, 85, 21, 0, 64, 0, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
     saveSetGameDir(null);
