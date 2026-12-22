@@ -70,7 +70,9 @@ listing. The development server's lists no links, so a linked track or
 `music/` folder isn't played.
 
 `src/fs/byte_source.ts` is the one place that tells the player's storage, the disk and
-HTTP apart: reads, the top-level names of a disk folder, and stat. `virtual_fs.ts`
+HTTP apart: reads, the top-level names of a disk folder, `walk` (the regular files of a folder
+tree up to 8 levels deep and 65536 entries, in name order, skipping symbolic links and
+names that start with `.`), and stat. `virtual_fs.ts`
 keeps the rules (listing, probes, search order).
 
 ## Features

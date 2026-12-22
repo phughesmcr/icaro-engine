@@ -112,7 +112,8 @@ export class ByteSource {
   /**
    * The regular files under the disk folder `root` whose path from it (with
    * `/`) `accept` takes, with their sizes, in name order within a folder.
-   * Symbolic links are not followed or listed. It looks at no more than
+   * Symbolic links and names that start with `.` are not followed or listed.
+   * It looks at no more than
    * `budget.left` folder entries, which it spends, and goes no deeper than
    * `MAX_WALK_DEPTH` folders; `deep` false stays in `root`. None when it
    * isn't there, or isn't a disk path.
@@ -130,6 +131,9 @@ export class ByteSource {
       const subs: string[] = [];
       try {
         for (const entry of Deno.readDirSync(folder)) {
+          // hidden paths: as Quakespasm-Spiked's COM_ListFiles and the web
+          // listing (Serve_ListLooseFiles) skip them
+          if (entry.name.charCodeAt(0) === 46) continue;
           if (budget.left <= 0) break;
           budget.left--;
           if (entry.isDirectory) {

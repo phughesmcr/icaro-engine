@@ -2544,6 +2544,9 @@ Deno.test("allFiles lists loose files on disk from the given folder, once, witho
     await Deno.writeTextFile(dir + "/id1/maps/a.bsp", "a");
     await Deno.writeTextFile(dir + "/id1/maps/sub/c.bsp", "ccc");
     await Deno.writeTextFile(dir + "/id1/maps/x.pak", "no");
+    await Deno.writeTextFile(dir + "/id1/maps/.hidden.bsp", "h");
+    await Deno.mkdir(dir + "/id1/maps/.git");
+    await Deno.writeTextFile(dir + "/id1/maps/.git/HEAD", "h");
     await Deno.writeTextFile(dir + "/id1/data/d.txt", "d");
     await Deno.writeTextFile(outside + "/secret.bsp", "secret");
     await Deno.symlink(outside, dir + "/id1/maps/link", { type: "dir" });
@@ -2569,7 +2572,7 @@ Deno.test("allFiles lists loose files on disk from the given folder, once, witho
       list({ folder: "maps/", deep: true, accept: any }).map((e) => e.join(","))
         .join("|"),
       "maps/B.bsp,2,id1,|maps/a.bsp,1,id1,|maps/sub/c.bsp,3,id1,|maps/inpak.bsp,1,id1,pak0.pak",
-      "loose files in name order, then the pak's; none through a link, and no .pak",
+      "loose files in name order, then the pak's; none through a link, and no .pak, no dot names",
     );
     assertEqual(
       list({ folder: "maps/", deep: false, accept: any }).length,
