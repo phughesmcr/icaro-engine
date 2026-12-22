@@ -145,9 +145,10 @@ export function pfSpawnFallback(ent: Edict, classname: string): boolean {
 
   // Deviations: QSS and FTE give an entity with no model "*null", and a
   // missing model costs them a warning. Here such an entity is freed, as is
-  // one naming a format the model loader would stop on (a map's .md3).
+  // one naming a format the model loader can't read (a map's .md3). An .iqm
+  // is kept: the loader reads it.
   const name = prGetString(ent.v.model);
-  const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
+  const mod = /^\*|\.(mdl|iqm|spr|bsp)$/i.test(name) ?
     modForName(name, false) :
     null;
   if (mod === null || (!isStatic && mod.type !== mod_brush)) {

@@ -459,6 +459,23 @@ Deno.test("a slot whose entity left the packet is emptied", () => {
   });
 });
 
+Deno.test("an ST_FRAMETIME model restarts its animation at a new frame or model", () => {
+  withPacketClient(() => {
+    snapshot(1, 0);
+    clRelinkEntities();
+    assertEqual(clEntities[2].syncbase, cl.time, "starts with its model");
+    const started = clEntities[2].syncbase;
+    snapshot(2, 10);
+    clRelinkEntities();
+    assertEqual(clEntities[2].syncbase, started, "same frame, same start");
+    snapshot(3, 20);
+    clGetEntityFrame(3).packetEntities.frame[0] = 5;
+    clRelinkEntities();
+    assertEqual(clEntities[2].frame, 5);
+    assertEqual(clEntities[2].syncbase, cl.time, "a new frame restarts it");
+  }, { model: { name: "progs/a.iqm", flags: 0, synctype: 2 } });
+});
+
 Deno.test("a sprite keeps its random phase until its model changes", () => {
   withPacketClient(() => {
     const { LERP_RESETANIM } = limits;

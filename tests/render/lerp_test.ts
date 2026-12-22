@@ -136,6 +136,26 @@ Deno.test("R_SetupAliasFrame blends to a new pose over 0.1 s", () =>
     assertNear(ld.blend, 0.5, 1e-4, "group halfway");
   }));
 
+Deno.test("an ST_FRAMETIME model's animation counts from syncbase", () =>
+  withLerp(0, 0, () => {
+    const hdr = makeHdr();
+    const ld = new LerpData();
+    // frame 2: two poses, 0.2 s each. A .mdl's animation runs from time 0.
+    const mdl = makeEntity();
+    mdl.syncbase = 10.1; // not used by an alias model that isn't ST_FRAMETIME
+    frame(mdl, hdr, 2, 10.25, ld);
+    assertEqual(ld.pose1, 3, "mdl: 10.25 / 0.2 = 51, odd, the second pose");
+    const iqm = makeEntity("progs/a.iqm");
+    iqm.model.synctype = 2;
+    iqm.syncbase = 10.1;
+    frame(iqm, hdr, 2, 10.25, ld);
+    assertEqual(ld.pose1, 2, "iqm: 0.15 s after it started, the first pose");
+    frame(iqm, hdr, 2, 10.35, ld);
+    assertEqual(ld.pose1, 3, "iqm: 0.25 s after it started, the second pose");
+    frame(iqm, hdr, 2, 9.0, ld);
+    assertEqual(ld.pose1, 2, "before syncbase is the first pose");
+  }));
+
 Deno.test("R_SetupAliasFrame with r_lerpmodels 0 draws id's pose", () =>
   withLerp(0, 0, () => {
     const hdr = makeHdr();

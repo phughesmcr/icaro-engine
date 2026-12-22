@@ -20,10 +20,19 @@ export const ST_SYNC = 0 as const;
 export const ST_RAND = 1 as const;
 
 /**
- * Animation synchronization mode (`ST_SYNC` or `ST_RAND`).
+ * An animation that starts at 0 when the entity's frame or model changes
+ * (`syncbase` holds the start time). Deviation: not in id's synctype_t; it is
+ * Quakespasm-Spiked's ST_FRAMETIME, which Icaro gives to IQM models only, so
+ * .mdl files keep their timing.
+ * @see Quakespasm-Spiked Quake/r_alias.c R_SetupAliasFrame
+ */
+export const ST_FRAMETIME = 2 as const;
+
+/**
+ * Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`).
  * @see WinQuake/modelgen.h synctype_t
  */
-export type SyncType = typeof ST_SYNC | typeof ST_RAND;
+export type SyncType = typeof ST_SYNC | typeof ST_RAND | typeof ST_FRAMETIME;
 
 // AliasFrameType
 
@@ -194,7 +203,7 @@ export class AliasHdr {
   numtris = 0;
   /** Number of frame descriptors in `frames`. */
   numframes = 0;
-  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
+  /** Animation synchronization mode (`ST_SYNC`, `ST_RAND` or `ST_FRAMETIME`). */
   synctype = 0;
   /** Model effect/behaviour flags (`EF_*`, `MF_HOLEY`, etc.). */
   flags = 0;
