@@ -160,6 +160,7 @@ function menuTest(name, fn) {
           "deathmatch",
           "coop",
           "map",
+          "skill",
           "game",
           "campaign",
         ]
@@ -456,15 +457,65 @@ menuTest(
     TC_SetState({ sv: { active: true } });
     cmd.cmdExecuteString("menu_maps");
     press(keyCodes.K_DOWNARROW, keyCodes.K_ENTER);
+    assertEqual(menuState.mState, menu_state_ns.m_skill, "asks the skill");
+    assertEqual(sent(), "", "nothing started yet");
+    press(keyCodes.K_ENTER);
     assertEqual(menuState.mState, menu_state_ns.m_none, "menu closed");
     assertEqual(keyState.keyDest, keyCodes.key_game, "back in the game");
     assertEqual(
       sent(),
-      "disconnect; maxplayers 1; deathmatch 0; coop 0; campaign 0; map m01",
+      "disconnect; maxplayers 1; deathmatch 0; coop 0; campaign 0; skill 1; map m01",
       "commands",
     );
   },
 );
+
+menuTest("the Skill menu: keys, Escape, mouse and touch", async () => {
+  await mount();
+  cmd.cmdExecuteString("menu_maps");
+  press(keyCodes.K_DOWNARROW, keyCodes.K_ENTER);
+  assertEqual(menuState.mState, menu_state_ns.m_skill, "Skill menu");
+  for (const name of ["Easy", "Normal", "Hard", "Nightmare"]) {
+    assertEqual(text().includes(name), true, name + " in\n" + text());
+  }
+
+  // arrows wrap; the cursor starts on the current skill
+  press(keyCodes.K_DOWNARROW, keyCodes.K_DOWNARROW, keyCodes.K_DOWNARROW);
+  press(keyCodes.K_ENTER);
+  assertEqual(sent().endsWith("skill 0; map m01"), true, ran.join("; "));
+
+  // Escape goes back to the list, on the map
+  cmd.cmdExecuteString("menu_maps");
+  press(keyCodes.K_DOWNARROW, keyCodes.K_ENTER, keyCodes.K_ESCAPE);
+  assertEqual(menuState.mState, menu_state_ns.m_maps, "back to Levels");
+  assertEqual(selected(), "m01", "on the map");
+  assertEqual(sent(), "", "nothing started");
+
+  // a mouse click on a row starts at that skill
+  press(keyCodes.K_ENTER);
+  click(100, 56 + 2 * 24 + 10);
+  assertEqual(menuState.mState, menu_state_ns.m_none, "started");
+  assertEqual(sent().endsWith("skill 2; map m01"), true, ran.join("; "));
+
+  // a tap too
+  cmd.cmdExecuteString("menu_maps");
+  press(keyCodes.K_ENTER);
+  tap(100, 56 + 3 * 24 + 10);
+  assertEqual(sent().endsWith("skill 3; map mystart"), true, ran.join("; "));
+});
+
+menuTest("a game without skills goes straight to the map", async () => {
+  await mount();
+  mMapsSetGame({ ...quakeMapsMenu, hasSkills: () => false });
+  try {
+    cmd.cmdExecuteString("menu_maps");
+    press(keyCodes.K_DOWNARROW, keyCodes.K_ENTER);
+    assertEqual(menuState.mState, menu_state_ns.m_none, "no Skill menu");
+    assertEqual(sent().endsWith("campaign 0; map m01"), true, ran.join("; "));
+  } finally {
+    mMapsSetGame(quakeMapsMenu);
+  }
+});
 
 menuTest("menu_maps <map> selects that map", async () => {
   await mount();
@@ -520,11 +571,13 @@ menuTest("Levels by mouse and touch", async () => {
 
   // touch: a tap on an unselected row chooses it
   tap(100, rowY(5));
-  assertEqual(menuState.mState, menu_state_ns.m_none, "a tap starts it");
+  assertEqual(menuState.mState, menu_state_ns.m_skill, "a tap asks the skill");
+  press(keyCodes.K_ENTER);
   assertEqual(sent().endsWith("map m05"), true, ran.join("; "));
 
   cmd.cmdExecuteString("menu_maps");
   click(100, rowY(2));
+  press(keyCodes.K_ENTER);
   assertEqual(sent().endsWith("map m02"), true, "a mouse click starts it");
 });
 
@@ -662,6 +715,8 @@ menuTest("touch: the list menus' rows are finger-sized", async () => {
     // one tap starts the level, after a question when that ends a game
     press(keyCodes.K_HOME);
     tap(100, touchY(2));
+    assertEqual(menuState.mState, menu_state_ns.m_skill, "then the skill");
+    press(keyCodes.K_ENTER);
     assertEqual(sent().endsWith("map m02"), true, ran.join("; "));
 
     ran.length = 0;
@@ -675,6 +730,7 @@ menuTest("touch: the list menus' rows are finger-sized", async () => {
       assertEqual(sent(), "", "nothing yet");
       keys.keyEvent("y".charCodeAt(0), true);
       keys.keyEvent("y".charCodeAt(0), false);
+      press(keyCodes.K_ENTER);
       assertEqual(sent().includes("map "), true, ran.join("; "));
     } finally {
       Object.assign(cls, { state });
@@ -714,7 +770,13 @@ menuTest("touch, a phone held upright: Levels fills the screen", async () => {
       assertEqual(shows(), before, "paged up");
       const y = last[last.length >> 1];
       menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
-      assertEqual(sent().includes("map "), true, "and a tap there acts");
+      assertEqual(
+        menuState.mState,
+        menu_state_ns.m_skill,
+        "and a tap there acts",
+      );
+      press(keyCodes.K_ENTER);
+      assertEqual(sent().includes("map "), true, "and starts the map");
     } finally {
       drawSetExternals({ vid: { width: 640, height: 480 } });
     }
