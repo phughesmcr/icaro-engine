@@ -204,8 +204,9 @@ export function comAllFiles(
     gamedir: string,
     pack: string | null,
   ) => void,
+  disk?: { folder: string; deep: boolean; accept: (name: string) => boolean },
 ): void {
-  defaultPakFs.allFiles(visit);
+  defaultPakFs.allFiles(visit, disk);
 }
 
 /**

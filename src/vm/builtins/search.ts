@@ -2,8 +2,8 @@
 /**
  * The search builtins of a VM's progs: `search_begin` and its readers,
  * `search_fopen`, `whichpack` and `getgamedirinfo`. A search lists the files
- * of the game's search path (its game directories' loose files known by name,
- * its paks and the files in memory) whose names match a pattern, in search
+ * of the game's search path (its game directories' loose files, its paks and
+ * the files in memory) whose names match a pattern, in search
  * order and without hiding a name a first has, as Quakespasm-Spiked's does.
  * Names and patterns are matched without case, as it does (`wildcmp`, and
  * `FNM_CASEFOLD` for loose files).
@@ -11,8 +11,9 @@
  * Deviations from Quakespasm-Spiked:
  * - Files have no modification time here, so `search_getfilemtime` is always
  *   the epoch.
- * - A loose file on the Deno disk is not listed (the browser's are: its
- *   web server's listing names them).
+ * - A loose file on the Deno disk is listed from the pattern's fixed folder
+ *   down (as far as the pattern has a wildcard), not through symbolic links,
+ *   and from at most 65536 folder entries.
  * - `whichpack` names the game directory, as Quakespasm-Spiked does and keeps
  *   the pak to itself, unless FTEQW's `WP_FULLPACKAGEPATH` (2) asks for
  *   `gamedir/pak`.
@@ -115,6 +116,15 @@ export function pfSearchBegin(): void {
 
   const wanted = pattern.toLowerCase();
   const entries: SearchEntry[] = [];
+  // the folder before the pattern's first wildcard, in the pattern's case
+  const wild = pattern.search(/[*?[]/);
+  const fixed = wild < 0 ? pattern : pattern.substring(0, wild);
+  const slash = fixed.lastIndexOf("/");
+  const disk = filter !== null ? undefined : {
+    folder: pattern.substring(0, slash + 1),
+    deep: wild >= 0,
+    accept: (name: string) => prWildcmp(wanted, name.toLowerCase()),
+  };
   comAllFiles((name, size, gamedir, pack) => {
     if (entries.length >= MAX_RESULTS) return;
     if (filter !== null) {
@@ -127,7 +137,7 @@ export function pfSearchBegin(): void {
     if (prWildcmp(wanted, name.toLowerCase())) {
       entries.push({ name, size, gamedir, pack });
     }
-  });
+  }, disk);
   if (entries.length === 0) return;
   searches[handle] = { flags, entries };
   prSetGlobalFloat(OFS_RETURN, handle);
