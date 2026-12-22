@@ -17,6 +17,7 @@ import {
 } from "../src/intro.ts";
 import { INTRO_PLAYED_KEY, introRoomCode } from "../src/launcher.ts";
 import { uiControls } from "../src/page_ui.ts";
+import { ICARO_SOURCE_URL } from "../../../src/platform/source_url.ts";
 import { RTCLOBBY_ROOM_CODE } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { LQError } from "../../../src/platform/browser/librequake.ts";
 import { LQ_RELEASES } from "../../../src/platform/librequake_release.ts";
@@ -621,10 +622,12 @@ Deno.test("Intro_Gate: a game's page goes by its own name and words", async () =
   assertGameOnly(env);
 });
 
-/** A game's page has its Play, and nothing of LibreQuake or Quake. */
+/** A game's page has Play and Join a room, and nothing of LibreQuake or Quake. */
 function assertGameOnly(env) {
-  assert(labels(env).join("|") === "Play", labels(env).join("|"));
-  assert(rows(env).length === 0, rows(env).join("|"));
+  assert(labels(env).join("|") === "Play|Join", labels(env).join("|"));
+  assert(rows(env).join("|") === "Join a room", rows(env).join("|"));
+  assert(rowOf(env, "Join a room").open === false, "starts closed");
+  assert(focusedName(env) === "Play", focusedName(env));
   assert(!env.document.text().includes("Quake"), env.document.text());
 }
 
@@ -792,6 +795,26 @@ Deno.test("Intro_RoomCode takes the lobby's codes and nothing else", () => {
 const codeField = (env) => env.document.field("intro-code");
 const enter = (field) =>
   field.listeners.get("keydown")({ key: "Enter", preventDefault: () => {} });
+
+Deno.test("Intro_Gate: a game's page joins a room by its code, and keeps the game", async () => {
+  const env = fakeEnv();
+  env.document.metas = { "icaro-name": "Swarm", "icaro-game": "swarm" };
+  await open("?base=icaro&game=swarm", env);
+  codeField(env).value = "abcd2345";
+  env.document.button(/^Join$/).click();
+  assert(env.navigated.join() === "?room=ABCD2345", env.navigated.join());
+  // the build's content needs no download, so the next page doesn't ask again
+  assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
+  // what main.ts defaultGameApply makes of that address
+  const next = urlCfgDefaultGameSearch(env.navigated[0], "swarm");
+  assert(next === "?room=ABCD2345&base=icaro&game=swarm", next);
+
+  const joining = fakeEnv();
+  joining.document.metas = env.document.metas;
+  await open(next, joining);
+  assert(labels(joining).join("|") === "Join", labels(joining).join("|"));
+  assert(codeField(joining) === undefined, "no other room is asked for");
+});
 
 Deno.test("Intro_Gate: a room code joins through ?room=, by button or Enter", async () => {
   for (const press of ["button", "enter"]) {
@@ -1920,6 +1943,34 @@ Deno.test("Intro_Gate: a gamepad opens a link or the file picker only when the b
   env.active = true;
   tap(env, PAD_A);
   assert(clicks === 1, "opened where the browser allows it");
+});
+
+Deno.test("Intro_Gate: the footer's links open in a new tab, also from a gamepad", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const [foot] = [...env.document.body.walk()].filter((el) =>
+    el.tagName === "FOOTER"
+  );
+  const links = [...foot.walk()].filter((el) => el.tagName === "A");
+  assert(
+    links.map((a) => a.href).join() ===
+      "privacy/index.html,static/licences.txt," + ICARO_SOURCE_URL,
+    links.map((a) => a.href).join(),
+  );
+  for (const a of links) {
+    assert(a.target === "_blank" && a.rel === "noopener noreferrer", a.href);
+    assert(nameOf(a).endsWith("(opens in a new tab)"), nameOf(a));
+  }
+  let opened = 0;
+  links[0].click = () => opened++;
+  links[0].focus();
+  tap(env, PAD_A);
+  assert(opened === 0, "no tab without the person's press");
+  const said = env.document.getElementById("intro-foot-status").textContent;
+  assert(said.startsWith("To open that page"), said);
+  env.active = true;
+  tap(env, PAD_A);
+  assert(opened === 1, "opened where the browser allows it");
 });
 
 Deno.test("Intro_Gate: A on the room code joins only when one is entered", async () => {
