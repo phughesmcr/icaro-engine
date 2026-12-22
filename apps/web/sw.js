@@ -38,9 +38,11 @@
 //   it.
 // - Content-hashed Vite build assets in assets/ (matching
 //   -<hash>.(js|css|wasm)): cache first (immutable). Each deploy writes a new
-//   build id into CACHE_NAME, so stale hashed chunks from older deploys are
-//   purged automatically on activate while repeat visits load instantly with
-//   zero network round-trips.
+//   build id into CACHE_NAME, while repeat visits load instantly with zero
+//   network round-trips. An older deploy's cache is kept while a page that was
+//   open when this worker took over still is, since that page may yet ask for a
+//   chunk of its own build that the server no longer has. The first page load
+//   after they have all closed drops it (SW_DropOldCaches).
 // - Everything else on this origin (index.html, src/, icons, loose
 //   maps): network first, so a deploy reaches players on their next online
 //   launch and every module of one load comes from the same version. A
@@ -75,8 +77,9 @@
 // too, music last. No file list is kept here, so new modules need no change to
 // this file.
 //
-// Bump CACHE_NAME to drop everything cached by an older worker. Music, the
-// two paks and a game's GAME_PAKS survive that bump.
+// Bump CACHE_NAME to drop everything cached by an older worker, once no page
+// open since then is left. Music, the two paks and a game's GAME_PAKS survive
+// that bump.
 
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
@@ -567,12 +570,79 @@ async function SW_Music(request, event) {
   });
 }
 
+// The caches of earlier deploys that are still kept
+async function SW_OldCaches() {
+  return (await caches.keys()).filter((name) =>
+    name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME &&
+    name !== MUSIC_CACHE_NAME && name !== BASE_CACHE_NAME
+  );
+}
+
+// The pages that may run an earlier deploy's build: those open when this
+// worker took over, as a list of client ids in its own cache (the browser stops
+// idle workers). There is a list only while there are old caches.
+const OLD_PAGES_KEY = "sw-old-pages";
+
+// Called on activate: notes the open pages, and drops the old caches if there
+// are none
+async function SW_NoteOldPages() {
+  const old = await SW_OldCaches();
+  if (old.length === 0) return;
+
+  try {
+    const open = await self.clients.matchAll({ includeUncontrolled: true });
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(
+      new URL(OLD_PAGES_KEY, scopeURL()).href,
+      new Response(JSON.stringify(open.map((client) => client.id))),
+    );
+  } catch {
+    // no room for the list: the old caches are what fills it
+    for (const name of old) await caches.delete(name);
+    return;
+  }
+  await SW_DropOldCaches();
+}
+
+// Drops the old caches once every noted page has closed. Also called when a
+// page has loaded.
+async function SW_DropOldCaches() {
+  const cache = await caches.open(CACHE_NAME);
+  const key = new URL(OLD_PAGES_KEY, scopeURL()).href;
+  const saved = await cache.match(key);
+  if (saved === undefined) return;
+
+  const noted = await saved.json();
+  const open = await self.clients.matchAll({ includeUncontrolled: true });
+  if (open.some((client) => noted.includes(client.id))) return;
+
+  for (const name of await SW_OldCaches()) await caches.delete(name);
+  await cache.delete(key);
+}
+
+// A build asset from an earlier deploy's cache: the hash in its name makes it
+// the right one, whichever deploy stored it
+async function SW_OldAsset(url) {
+  for (const name of await SW_OldCaches()) {
+    const cached = await (await caches.open(name)).match(url);
+    if (cached !== undefined) return cached;
+  }
+  return null;
+}
+
 // Content-hashed build assets (assets/*-<hash>.{js,css,wasm}) are immutable:
 // serve cache-first without hitting the network, and populate on first fetch.
 async function SW_Immutable(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request.url);
   if (cached !== undefined) return cached;
+
+  const old = await SW_OldAsset(request.url);
+  if (old !== null) {
+    // this build may use the same chunk, and the old cache won't last
+    await putIfOk(cache, request.url, old.clone());
+    return old;
+  }
 
   try {
     const response = await fetch(request);
@@ -665,14 +735,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) {
-      if (
-        name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME &&
-        name !== MUSIC_CACHE_NAME && name !== BASE_CACHE_NAME
-      ) {
-        await caches.delete(name);
-      }
-    }
+    await SW_NoteOldPages();
     // a game's pak this deploy no longer ships (a dropped pak2.pak, or
     // another game's) mustn't answer offline
     try {
@@ -728,7 +791,10 @@ self.addEventListener("message", (event) => {
   ) {
     return;
   }
-  event.waitUntil(SW_CacheURLs(data.urls));
+  // a page has loaded: the ones from before this worker may have closed
+  event.waitUntil(
+    SW_DropOldCaches().catch(() => {}).then(() => SW_CacheURLs(data.urls)),
+  );
 });
 
 // For tests (apps/web/tests/sw_test.js)

@@ -99,7 +99,9 @@ and lets go of them once decoded, and reads a sound first wanted later when it i
 asked for, so that first play is skipped (a static sound starts late instead).
 A game with a `csprogs.dat` keeps the models, which its CSQC may precache itself.
 The service worker keeps the app, Icaro's two paks and any music that has been
-played, so a second launch works offline.
+played, so a second launch works offline, also the first after an update. An
+update's worker takes over at once, and keeps the old build's files until every page
+that was open then has closed, so such a page can still load the rest of its build.
 
 A `.zip` is unpacked, and each file is stored under the URL the game would fetch
 it from, so it is mounted as a loose file:
