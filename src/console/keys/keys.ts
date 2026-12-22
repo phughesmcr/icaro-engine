@@ -25,6 +25,7 @@ import {
   keyIsDown,
   keyModalActive,
   keyModalYes,
+  keyOfferTouch,
   keySetExternals,
   keySetModalYes,
 } from "./system.ts";
@@ -39,6 +40,7 @@ export {
   keyIsDown,
   keyModalActive,
   keyModalYes,
+  keyOfferTouch,
   keySetExternals,
   keySetHistoryStorage,
   keySetModalYes,
