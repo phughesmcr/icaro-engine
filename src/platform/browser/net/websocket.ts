@@ -51,6 +51,7 @@ import type {
   SizeBufLike,
 } from "../../../net/framing.ts";
 import type { PendingPacket } from "../../../net/channel.ts";
+import { netPrintable } from "../../../net/room_list.ts";
 import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
@@ -485,7 +486,12 @@ export async function wsQueryRooms(serverUrl: string): Promise<LobbyRooms> {
     conDPrintf("Got " + list.rooms.length + " rooms\n");
     return { publicRooms: list.publicRooms, rooms: list.rooms };
   } catch (e) {
-    conPrintf("WS_QueryRooms error: " + netErrorMessage(e) + "\n");
+    // the lobby's text is untrusted: a line, an escape or a colour byte in
+    // it must not reach the console
+    conPrintf(
+      "WS_QueryRooms error: %s\n",
+      netPrintable(netErrorMessage(e), 120),
+    );
     throw e;
   }
 }

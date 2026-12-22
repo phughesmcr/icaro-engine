@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/net_main.c; WinQuake/net_dgrm.c
-// The net console commands, the server list search and the net clock.
+// The net console commands, the lobby room list (slist) and the net clock.
 
 import { sysFloatTime } from "../platform/sys.ts";
 import { netLobbyServer, netQueryRooms, netUnconfirmedLobby } from "./rooms.ts";
