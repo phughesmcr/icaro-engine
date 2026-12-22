@@ -243,20 +243,36 @@ Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
   const port = await import("../../src/platform/ports/scene_port.ts");
   const t = threeScene.tables.instances;
   const oldCount = t.count;
-  const [weapon, gun] = [new THREE.Mesh(), new THREE.Mesh()];
+  const [weapon, gun, gun2] = [
+    new THREE.Mesh(),
+    new THREE.Mesh(),
+    new THREE.Mesh(),
+  ];
   try {
     t.flags.set([0, port.INSTANCE_VIEWMODEL, port.INSTANCE_VIEWMODEL]);
     t.flags[2] |= port.INSTANCE_GUN;
-    t.key.set([9011, 9012, 9013]);
+    t.key.set([9011, 9012, 9013, 9014]);
+    t.flags[3] = port.INSTANCE_VIEWMODEL | port.INSTANCE_GUN; // its second mesh
+    drawCache(9014).aliasMesh = gun2;
     drawCache(9012).aliasMesh = weapon;
     drawCache(9013).aliasMesh = gun;
     t.count = 3;
-    assertEqual(gl_rmain.rGunMesh(t) === gun, true, "not a CSQC weapon");
+    const out = [];
+    assertEqual(
+      gl_rmain.rGunMeshes(t, out)[0] === gun,
+      true,
+      "not a CSQC weapon",
+    );
+    assertEqual(out.length, 1, "one mesh");
+    t.count = 4;
+    gl_rmain.rGunMeshes(t, out);
+    assertEqual(out.length === 2 && out[1] === gun2, true, "every mesh of it");
     t.count = 2;
-    assertEqual(gl_rmain.rGunMesh(t), null, "a view without it");
+    assertEqual(gl_rmain.rGunMeshes(t, out).length, 0, "a view without it");
   } finally {
     drawCache(9012).aliasMesh = drawCache(9013).aliasMesh = null;
-    t.flags.fill(0, 0, 3);
+    drawCache(9014).aliasMesh = null;
+    t.flags.fill(0, 0, 4);
     t.count = oldCount;
   }
 });

@@ -45,7 +45,7 @@ textures and meshes.
 | 32-bit sprites | QSS | done | |
 | Image files in place of textures and skins, with `_glow` and `_luma` | QS, QSS | done | always looked for |
 | `gl_load24bit`, `external_textures`, `_pants` and `_shirt` images | QS, QSS | missing | player colours use the 8-bit skin |
-| The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU |
+| The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU. Skins are `.lmp` or any image with `_glow`/`_luma`; each mesh of a file is a row of its own and casts no shadow of its own |
 | IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin; tangents, vertex colours and FTE's own blocks, except `FTE_EVENT`, are ignored |
 | Replacement models (`r_replacemodels`), MD16 | QSS | missing | a precache warns; only a model the engine must have is an error |
 | Half-Life's BSP30 maps | FTE | not planned | they don't serve link-shared multiplayer web games (owner, 21 December 2026) |

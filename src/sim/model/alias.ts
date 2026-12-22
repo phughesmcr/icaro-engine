@@ -792,8 +792,8 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 /**
  * Deliberate deviation, from Ironwail (`gl_model.c`): draw the 2021 rerelease's
  * MD5 replacement models (`md5_mesh.ts`) where there is one. Ironwail defaults it
- * to `1`, and so does this port: only rerelease data has `.md5mesh` files, so it
- * changes nothing for the original game. Ironwail reloads every alias model
+ * to `1`, and so does this port: the original game has no `.md5mesh` files, so it
+ * changes nothing for it; a mod's may have them. Ironwail reloads every alias model
  * when it changes; here the `.mdl` is always loaded and the choice is made when
  * an entity is drawn (`modEnhancedAliasHeader`). Ironwail's
  * `r_enhancedmodels_priority` picks between MD3 and MD5; the port has no MD3
