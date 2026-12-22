@@ -39,7 +39,8 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 - Tests: `tests/platform/browser/`, `apps/web/tests/`.
 
 The launcher links a privacy page, `apps/web/privacy/index.html`, which the
-service worker keeps for offline use. It states what the code does, so a change
+service worker keeps for offline use. The link names `index.html`, since not
+every host has a directory index. It states what the code does, so a change
 to what the browser stores, what the lobby receives or keeps, or which other
 companies are involved changes that page too. A game's build puts the game's
 name wherever the page says "Icaro", and its contact in the Contact section
@@ -50,6 +51,10 @@ and the licence of every library the build bundles, with the address of the
 commit it was built from. `tools/client-build/licences.js` makes it from
 `LICENSE`, `vendor/` and `node_modules/`.
 
+All three open in a new tab: in another site's frame GitHub refuses to load,
+and any page there takes the game's place. A gamepad's A can't open a tab by
+itself, so there it asks for a key, click or tap.
+
 ## How a launch works
 
 The launcher is drawn before the engine loads. Its one large button plays Icaro's
@@ -57,6 +62,9 @@ base. Under it a row each opens for LibreQuake (the full download of 116 MB or
 the lite one of 56 MB), the player's own files and the games they start, and
 joining a room by its code. A link has a large button of its own: Play or Join,
 Download when it needs LibreQuake, or Add files when it needs the player's.
+The page of a game's build has the Join a room row too, under its Play. In a
+narrow frame no more than 440 px high, the game's name goes beside a small mark,
+so that all of the large button shows.
 Someone who has played on the
 device before skips it when nothing needs downloading; `?launcher=1` shows it
 anyway.

@@ -317,6 +317,7 @@ const LAUNCHER_STYLE = `
   clip-path: inset(50%); white-space: nowrap; }
 .intro-foot { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 24px;
   padding-left: 24px; }
+.intro-foot .ui-status { flex-basis: 100%; margin: 0; }
 @media (max-width: 700px) {
   #intro { --half: 380px; }
   .intro-box { grid-template-columns: minmax(0, 1fr); }
@@ -341,6 +342,13 @@ const LAUNCHER_STYLE = `
   .intro-word.intro-long { font-size: 2rem; }
   .intro-row > summary { flex-wrap: wrap; gap: 4px 16px; }
   .intro-row > summary .ui-dim { margin-left: 0; text-align: left; }
+}
+/* a short, narrow frame, as inside another site's page: the name goes beside a
+   small mark, so that all of the large button shows */
+@media (max-width: 700px) and (max-height: 440px) {
+  .intro-plaque { flex-direction: row; justify-content: center;
+    padding: 12px 16px; }
+  .intro-plaque .ui-mark { width: 64px; }
 }
 @media (forced-colors: active) {
   .intro-bar div { background: CanvasText; }
@@ -614,12 +622,22 @@ function linkMenu(page: Launcher, r: LauncherRequest): HTMLButtonElement {
     want.base === "icaro" && urlCfgGames(params).length === 0 ?
     BASE_NOTE :
     introWhy(params, want, site);
-  return addLead(
+  const play = addLead(
     page,
     introJoins(params) ? "Join" : "Play",
     why,
     () => page.finish(want.base),
   ).button;
+  // a game's own page is all its player sees, so a room's code goes in here.
+  // Its content comes with the build: joining counts as having played
+  const own = pageSetting(PAGE_GAME_META, page.doc);
+  if (
+    introJoins(params) === false && own !== null && want.base === "icaro" &&
+    urlCfgGames(params).at(-1)?.dir === own
+  ) {
+    addJoin(page, addRow(page, "Join a room", "By code").inside, true);
+  }
+  return play;
 }
 
 // What a link's content still needs before it can start
@@ -907,25 +925,16 @@ function addLibreQuake(
 
   uiEl(doc, "p", libreQuake.licence, section, "ui-dim");
   const about = uiEl(doc, "p", null, section);
-  const more = uiEl(doc, "a", "About " + titles.libreQuake, about);
-  more.href = libreQuake.url;
-  more.rel = "noopener";
-  more.target = "_blank";
-  more.setAttribute(
-    "aria-label",
-    "About " + titles.libreQuake + " (opens in a new tab)",
+  addNewTabLink(
+    page,
+    about,
+    "About " + titles.libreQuake,
+    libreQuake.url,
+    (text) => aside.textContent = text,
   );
   // a line of its own, which a download's progress doesn't overwrite
   const aside = uiStatus(doc, section, "intro-aside");
   page.sayWait = (text) => aside.textContent = text;
-  page.padPress.set(more, () => {
-    padNeedsPress(
-      more,
-      page.env.userActive(),
-      (text) => aside.textContent = text,
-      "open that page",
-    );
-  });
   return main;
 }
 
@@ -1016,7 +1025,7 @@ function addFiles(
 function addJoin(
   page: Launcher,
   parent: HTMLElement,
-  installed: boolean,
+  played: boolean,
 ): void {
   const { doc } = page;
   const label = uiEl(doc, "label", "Room code", parent);
@@ -1044,7 +1053,7 @@ function addJoin(
     // without LibreQuake the next page may still ask before it starts, and a
     // person who stops there hasn't played: their next visit still starts on
     // Icaro
-    navigate(page, "?room=" + code, installed);
+    navigate(page, "?room=" + code, played);
   };
   uiButton(doc, acts, "Join", join, "ui-main");
   const status = uiStatus(doc, parent, "intro-room-status");
@@ -1066,15 +1075,38 @@ function addJoin(
   });
 }
 
-function addFooter({ doc, box }: Launcher): void {
-  const foot = uiEl(doc, "footer", null, box, "intro-foot");
-  const link = (text: string, href: string) => {
-    uiEl(doc, "a", text, foot).href = href;
-  };
-  link("Privacy", "privacy/");
+// A link off the launcher opens in a new tab: in another site's frame GitHub
+// refuses to load, and any page there takes the game's place
+function addNewTabLink(
+  page: Launcher,
+  parent: HTMLElement,
+  text: string,
+  href: string,
+  say: (text: string) => void,
+): void {
+  const a = uiEl(page.doc, "a", text, parent);
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.setAttribute("aria-label", text + " (opens in a new tab)");
+  // a gamepad's A can't open a tab by itself
+  page.padPress.set(a, () => {
+    padNeedsPress(a, page.env.userActive(), say, "open that page");
+  });
+}
+
+function addFooter(page: Launcher): void {
+  const { doc } = page;
+  const foot = uiEl(doc, "footer", null, page.box, "intro-foot");
+  let status: HTMLElement | null = null;
+  const link = (text: string, href: string) =>
+    addNewTabLink(page, foot, text, href, (t) => status!.textContent = t);
+  // index.html by name: not every host has a directory index
+  link("Privacy", "privacy/index.html");
   // written by tools/client-build/licences.js
   link("Licences", "static/licences.txt");
   link("Source code", ICARO_SOURCE_URL);
+  status = uiStatus(doc, foot, "intro-foot-status");
 }
 
 function watchKeys({ root }: Launcher): void {
