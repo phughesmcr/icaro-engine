@@ -1,26 +1,19 @@
 // The listen, port and slist commands (src/net/commands.ts; WinQuake/net_main.c
-// NET_Listen_f, netPortF, netSlistF, slistSend, slistPoll, printSlist) against
+// NET_Listen_f, netPortF, netSlistF) against
 // netState (src/net/globals.ts), with stub drivers and a fake clock: no
 // network. Its own file because netInit registers the commands once per
 // process, and the transport tests rely on it not having run.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
-import {
-  clock,
-  pollUntilDone,
-  printed,
-  run,
-  withStubDrivers,
-} from "../support/net_stub_drivers.ts";
+import { assertEqual } from "../support/assert.ts";
+import { printed, run, withStubDrivers } from "../support/net_stub_drivers.ts";
 
 const { netSlistF } = await import("../../src/net/commands.ts");
-const { netPoll } = await import("../../src/net/driver.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const { netState } = await import("../../src/net/globals.ts");
 
 Deno.test("listen sets net_state.listening and tells each initialised driver", () => {
-  withStubDrivers(null, null, (s0, s1) => {
+  withStubDrivers((s0, s1) => {
     run("listen 1");
     assertEqual(netState.listening, true, "listen 1");
     assertEqual(s0.calls.length, 1, "driver 0 told once");
@@ -41,7 +34,7 @@ Deno.test("listen sets net_state.listening and tells each initialised driver", (
 });
 
 Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () => {
-  withStubDrivers(null, null, () => {
+  withStubDrivers(() => {
     netState.listening = true;
     run("port 26010");
     assertEqual(netState.netHostPort, 26010, "net_hostport");
@@ -64,91 +57,137 @@ Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () =>
   });
 });
 
-Deno.test("slist drives slistInProgress and hostCacheCount", () => {
-  const local = { name: "local", map: "start", users: 1, maxusers: 4 };
-  const remote = { name: "remote", map: "e1m1", users: 2, maxusers: 8 };
-  withStubDrivers(local, remote, (s0, s1) => {
-    netState.hostCacheCount = 5; // left over from an earlier search
-    netSlistF();
-    assertEqual(netState.slistInProgress, true, "in progress");
-    assertEqual(netState.hostCacheCount, 0, "cache cleared");
-    assertEqual(
-      printed[0],
-      "Looking for Quake servers...\n",
-      "announces the search",
-    );
+// A lobby that answers with what the test sets
+const { netSetBrowserTransports } = await import(
+  "../../src/net/transports.ts"
+);
+const lobbyReply = { reply: null, fail: null, asked: 0 };
+function withLobby(fn) {
+  netSetBrowserTransports({
+    ws: {
+      available: () => true,
+      driver: null,
+      queryRooms: () => {
+        lobbyReply.asked++;
+        return lobbyReply.fail !== null ?
+          Promise.reject(lobbyReply.fail) :
+          Promise.resolve(lobbyReply.reply);
+      },
+      toWebSocketURL: (url) => url,
+      defaultServer: () => "wss://lobby.test/mp",
+      lobbyURL: (url) => url,
+    },
+  });
+  lobbyReply.asked = 0;
+  lobbyReply.fail = null;
+  return Promise.resolve(fn()).finally(() => netSetBrowserTransports(null));
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-    // A second slist while one runs does nothing.
-    netState.hostCacheCount = 3;
+Deno.test("slist with no lobby says so and asks nothing", () => {
+  netSetBrowserTransports(null);
+  withStubDrivers(() => {
+    netSlistF();
+    assertEqual(
+      printed.join(""),
+      "No lobby configured: no rooms to list.\n",
+      "headless, or a page with no lobby",
+    );
+  });
+});
+
+Deno.test("slist prints the lobby's rooms", async () => {
+  await withLobby(async () => {
+    lobbyReply.reply = {
+      publicRooms: true,
+      rooms: [
+        {
+          id: "ABCD1234",
+          transport: "rtc",
+          hostName: "Ann",
+          map: "e1m1",
+          players: 2,
+          maxPlayers: 8,
+        },
+        { id: "WXYZ", hostName: "no counts", map: "start" }, // dropped
+        "junk",
+        null,
+      ],
+    };
     printed.length = 0;
     netSlistF();
-    assertEqual(netState.hostCacheCount, 3, "running slist not restarted");
-    assertEqual(printed.length, 0, "running slist prints nothing");
-    netState.hostCacheCount = 0;
-
-    pollUntilDone();
-    assertEqual(
-      s0.calls.some((c) => c.join() === "searchForHosts,false"),
-      true,
-      "driver 0 is searched too",
-    );
-    assertEqual(
-      s1.calls.some((c) => c.join() === "searchForHosts,true"),
-      true,
-      "driver 1 sent a query",
-    );
-    assertEqual(netState.hostCacheCount > 0, true, "driver 1 found a host");
+    netSlistF(); // one query at a time
+    assertEqual(lobbyReply.asked, 1, "asked once");
+    await settle();
     const out = printed.join("");
     assertEqual(
-      out.includes("remote          e1m1             2/ 8\n"),
+      out.includes("Ann             e1m1             2/ 8 ABCD1234\n"),
       true,
-      "PrintSlist row",
+      out,
     );
     assertEqual(out.includes("== end list =="), true, "trailer");
-    assertEqual(netState.slistInProgress, false, "search done");
-  });
-});
+    assertEqual(out.includes("no counts"), false, "invalid room left out");
 
-Deno.test("slist asks twice, 0.75 s apart, and reads replies every 0.1 s for 1.5 s", () => {
-  withStubDrivers(null, null, (_s0, s1) => {
-    const start = clock.now;
-    const asked = [];
-    const read = [];
-    s1.driver.searchForHosts = (xmit) => {
-      (xmit ? asked : read).push(clock.now - start);
-    };
+    // and it can run again
+    printed.length = 0;
+    lobbyReply.reply = { publicRooms: true, rooms: [] };
     netSlistF();
-    const FRAME = 0.01;
-    for (let i = 0; i < 300; i++) {
-      netPoll();
-      clock.now += FRAME;
-    }
-
-    assertEqual(asked.length, 2, "queries");
-    assertEqual(asked[0], 0, "first query");
-    assertNear(asked[1], 0.75, FRAME * 1.5, "second query");
-    for (let i = 0; i < read.length; i++) {
-      const since = read[i] - (i > 0 ? read[i - 1] : 0);
-      assertNear(since, 0.1, FRAME * 1.5, "time before read " + i);
-    }
-    assertNear(read[read.length - 1], 1.5, 0.12, "last read");
-    assertEqual(netState.slistInProgress, false, "finished");
+    await settle();
+    assertEqual(printed.join("").includes("No rooms found."), true, "none");
   });
 });
 
-Deno.test("a slist that a long frame delays still finishes, and can run again", () => {
-  withStubDrivers(null, null, (_s0, s1) => {
-    for (let i = 0; i < 2; i++) {
-      s1.calls.length = 0;
-      netSlistF();
-      clock.now += 5;
-      netPoll();
-      assertEqual(netState.slistInProgress, false, "finished");
-      assertEqual(
-        s1.calls.map((c) => c.join()).join(" "),
-        "searchForHosts,true searchForHosts,false",
-        "one query, then one read",
-      );
-    }
+Deno.test("slist prints a room's text safely", async () => {
+  await withLobby(async () => {
+    lobbyReply.reply = {
+      publicRooms: true,
+      rooms: [{
+        id: "AB\nCD",
+        transport: "rtc",
+        hostName: "evil\x1b[31m\xe9\r\nstuffcmd quit",
+        map: "m\x07ap\n",
+        players: 1,
+        maxPlayers: 4,
+      }],
+    };
+    printed.length = 0;
+    netSlistF();
+    await settle();
+    const out = printed.join("");
+    // the only newlines are the ones the command prints
+    assertEqual(/[^\x20-\x7e\n]/.test(out), false, "printable only");
+    const rows = out.split("\n").filter((l) => l.includes("evil"));
+    assertEqual(rows.length, 1, "the name can't start a line: " + out);
+    assertEqual(rows[0].includes("evil?[31m?"), true, rows[0]);
+  });
+});
+
+Deno.test("slist says when the lobby lists no rooms or fails", async () => {
+  await withLobby(async () => {
+    lobbyReply.reply = { publicRooms: false, rooms: [] };
+    printed.length = 0;
+    netSlistF();
+    await settle();
+    assertEqual(
+      printed.join("").includes("This lobby doesn't list rooms."),
+      true,
+      "private lobby",
+    );
+
+    lobbyReply.fail = new Error("down\nfor now");
+    printed.length = 0;
+    netSlistF();
+    await settle();
+    assertEqual(
+      printed.join("").includes("Room fetch error: down?for now\n"),
+      true,
+      printed.join(""),
+    );
+    lobbyReply.fail = null;
+    printed.length = 0;
+    lobbyReply.reply = { publicRooms: true, rooms: [] };
+    netSlistF();
+    await settle();
+    assertEqual(printed.join("").includes("No rooms found."), true, "recovers");
   });
 });

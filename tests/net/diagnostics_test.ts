@@ -34,7 +34,6 @@ const driver = {
   initialized: false,
   init: () => true,
   listen: () => {},
-  searchForHosts: () => {},
   connect: () => net_qsocket.netNewQSocket(1),
   checkNewConnections: () => null,
   // numbers the socket as NetChannelSequencer.parseIncoming does

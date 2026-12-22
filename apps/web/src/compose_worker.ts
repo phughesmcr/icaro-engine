@@ -40,7 +40,6 @@ export function composeWorker(): void {
         initialized: false,
         init: (level: number) => rtcInit(level, false),
         listen: rtcListen,
-        searchForHosts: () => {},
         connect: () => null,
         checkNewConnections: rtcCheckNewConnections,
         qGetMessage: rtcQGetMessage,

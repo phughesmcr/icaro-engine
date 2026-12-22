@@ -28,7 +28,6 @@ import {
   rtcQGetMessage,
   rtcQSendMessage,
   rtcRefuse,
-  rtcSearchForHosts,
   rtcSendUnreliableMessage,
   rtcShutdown,
 } from "../../../src/platform/browser/net/webrtc.ts";
@@ -47,7 +46,6 @@ export function netRegisterBrowserTransports(): void {
         initialized: false,
         init: rtcInit,
         listen: rtcListen,
-        searchForHosts: rtcSearchForHosts,
         connect: rtcConnect,
         checkNewConnections: rtcCheckNewConnections,
         qGetMessage: rtcQGetMessage,

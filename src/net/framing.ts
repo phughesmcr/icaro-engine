@@ -88,8 +88,6 @@ export interface NetDriver {
    * @see WinQuake/net.h net_driver_t.Listen
    */
   listen: (state: boolean) => void | Promise<boolean>;
-  /** @see WinQuake/net.h net_driver_t.SearchForHosts */
-  searchForHosts: (xmit: boolean) => void;
   /**
    * remote drivers connect asynchronously
    * @see WinQuake/net.h net_driver_t.Connect
