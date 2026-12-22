@@ -66,7 +66,10 @@ textures and meshes.
   file; the C stops the whole program. It ends the game and the next map starts,
   and the model stays unloaded, so the next use reads the file again. Only a
   fault of the engine (no loader registered) or of `gfx.wad` is a Sys_Error. An
-  .md5anim and an IQM may ask for 4M floats of poses at most.
+  .md5anim and an IQM may ask for 4M floats of poses at most. A brush model
+  with no clipnodes (a compiler's `-noclip`) or a headnode outside its hull
+  loads; walking that hull (a player or a monster in the world) is a Host_Error,
+  as is a liquid face of 60 edges that cuts into 61.
 
 - The server and the client know a model's real size from every one of its poses,
   as Ironwail does, for drawing and culling. `setmodel` gives an alias model id's
