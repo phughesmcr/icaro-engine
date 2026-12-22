@@ -22,7 +22,8 @@
 // - Meshes after the first are each a table row of their own (instances.ts),
 //   with the first's pose and transform, where Ironwail draws them as
 //   surfaces of one. They cast no shadow of their own, and the mirror's
-//   body and the gun's mirror image show only the first mesh's row.
+//   body shows only the first mesh's row (the gun's mirror image hides every
+//   row of the gun).
 // - An image skin (not an .lmp) loads as an .mdl's external skin does, so
 //   it appears when it has been fetched and decoded.
 
@@ -1072,9 +1073,13 @@ function modLoadMD5Skins(
     for (f = 0; f < 4; f++) {
       const texname = "progs/" + shader + "_" + String(s).padStart(2, "0") +
         "_" + String(f).padStart(2, "0");
-      const pic = md5LoadLMP(texname + ".lmp");
+      // Deviation from Ironwail's Image_LoadImage order: it tries .png, .tga,
+      // .jpg and .pcx, and .lmp last, so a mod's image replaces the
+      // rerelease's .lmp. Here the image is looked for first, to the same end.
+      const external = imageFindExternal(texname) !== null;
+      const pic = external ? null : md5LoadLMP(texname + ".lmp");
       if (pic === null) {
-        if (imageFindExternal(texname) === null) {
+        if (!external) {
           break;
         }
         // an image: a grey texel until modLoadExternalSkinHook's arrives
@@ -1094,11 +1099,14 @@ function modLoadMD5Skins(
       }
 
       if (f === 0 && hdr !== null) {
-        // Save 8 bit texels for player model remapping
-        hdr.texels[s] = pic.data;
-        if (s === 0) {
+        // Save 8 bit texels for player model remapping; the header has one
+        // skin size, the first saved skin's, so another size keeps none
+        if (hdr.skinwidth === 0) {
           hdr.skinwidth = pic.width;
           hdr.skinheight = pic.height;
+        }
+        if (pic.width === hdr.skinwidth && pic.height === hdr.skinheight) {
+          hdr.texels[s] = pic.data;
         }
       }
 
@@ -1213,7 +1221,7 @@ export function modLoadMD5MeshModel(
 
   skelMakeMesh(resources, hdr);
   hdr.numskins = modLoadMD5Skins(mod, hdr, md5.shader, hdr.glTextureNum);
-  if (hdr.numskins === 0 || hdr.texels[0] === 0) {
+  if (hdr.skinwidth === 0) {
     // no .lmp for the player colormap or the skin size to come from
     hdr.skinwidth = 1;
     hdr.skinheight = 1;

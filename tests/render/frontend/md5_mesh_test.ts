@@ -346,6 +346,39 @@ Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", 
     assertEqual(hdr.skinwidth, 1, "no .lmp size");
   }));
 
+Deno.test("MD5 skins: an image beats an .lmp of the same name, as in Ironwail", () =>
+  withEnhanced(1, () => {
+    const name = addModel({
+      skins: [[3]],
+      files: (shader) => [
+        ["progs/" + shader + "_00_00.png", new Uint8Array(8)],
+      ],
+    });
+    const hdr = alias_mod.modEnhancedAliasHeader(
+      model_mod.modForName(name + ".mdl", true),
+    );
+    assertEqual(hdr.numskins, 1, "one skin");
+    assertEqual(hdr.texels[0], 0, "the .lmp was not loaded");
+  }));
+
+Deno.test("MD5 skins: the skin size and texels come from a later .lmp when skin 0 is an image", () =>
+  withEnhanced(1, () => {
+    const name = addModel({
+      skins: [[], [4]],
+      files: (shader) => [
+        ["progs/" + shader + "_00_00.tga", new Uint8Array(8)],
+      ],
+    });
+    const hdr = alias_mod.modEnhancedAliasHeader(
+      model_mod.modForName(name + ".mdl", true),
+    );
+    assertEqual(hdr.numskins, 2, "two skins");
+    assertEqual(hdr.texels[0], 0, "no texels for the image");
+    assertEqual(hdr.texels[1][0], 4, "texels of the .lmp");
+    assertEqual(hdr.skinwidth, 16, "the .lmp's width");
+    assertEqual(hdr.skinheight, 8, "the .lmp's height");
+  }));
+
 Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   const md5 = gl_md5.md5ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
   const out = new Float32Array(9);
