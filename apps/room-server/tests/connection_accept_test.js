@@ -43,7 +43,11 @@ function hold(accept, ip) {
   const slot = accept.reserve(ip);
   if (slot === null) return null;
   const held = { slot, evicted: 0 };
-  slot.onEvict = () => held.evicted++;
+  // an evicted socket that closes at once, as a browser's does
+  slot.onEvict = () => {
+    held.evicted++;
+    slot.socketClosed();
+  };
   return held;
 }
 
@@ -121,4 +125,55 @@ Deno.test("a finished handshake is never evicted", () => {
     hold(accept, "10.0.0.1");
   }
   assertEqual(player.evicted + sameAddress.evicted, 0, "evictions");
+});
+
+/** A reservation dropped by the server whose socket stays open. */
+function linger(accept, ip) {
+  const slot = accept.reserve(ip);
+  slot?.release();
+  return slot;
+}
+
+/** How many of `tries` lingering sockets are let in from ip. */
+function lingering(accept, ip, tries = 400) {
+  let taken = 0;
+  for (let i = 0; i < tries; i++) {
+    if (linger(accept, ip) !== null) taken++;
+  }
+  return taken;
+}
+
+Deno.test("sockets count against their address until they close", () => {
+  const accept = new ServerAccept(quiet);
+  const first = linger(accept, "203.0.113.5");
+  assertEqual(lingering(accept, "203.0.113.5"), 31, "4 x -maxperip in all");
+  assert(linger(accept, "198.51.100.7") !== null, "another address gets in");
+  first.socketClosed();
+  first.socketClosed();
+  assertEqual(accept.stats().sockets, 32, "one freed once");
+  assertEqual(lingering(accept, "203.0.113.5"), 1, "its place is free");
+
+  accept.maxPerIp = 999;
+  assertEqual(lingering(accept, "203.0.113.6"), 64, "never past 64");
+});
+
+Deno.test("sockets not yet closed are capped in total", () => {
+  const accept = new ServerAccept(quiet);
+  let taken = 0;
+  for (let i = 0; i < 20; i++) taken += lingering(accept, "10.0.0." + i);
+  assertEqual(taken, 256, "all addresses");
+});
+
+Deno.test("a proxy's loopback address is bounded by the total only", () => {
+  const accept = new ServerAccept(quiet);
+  assertEqual(lingering(accept, "127.0.0.1"), 256, "loopback");
+});
+
+Deno.test("a newcomer refused for its sockets evicts nobody", () => {
+  const accept = new ServerAccept(quiet);
+  lingering(accept, "203.0.113.5");
+  const held = [];
+  for (let i = 0; i < 16; i++) held.push(hold(accept, "10.0.0." + i));
+  assertEqual(hold(accept, "203.0.113.5"), null, "refused");
+  assert(held.every((h) => h.evicted === 0), "none evicted");
 });

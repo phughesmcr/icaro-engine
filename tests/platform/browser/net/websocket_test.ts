@@ -137,7 +137,8 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
       () => {
         const stats = server.WS_GetSessionStatsForTest();
         return stats.handshaking === 0 && stats.live === 0 &&
-          stats.pending === 0 && stats.sessionsByIp === 0;
+          stats.pending === 0 && stats.sessionsByIp === 0 &&
+          stats.sockets === 0;
       },
       3000,
       "server sessions to close",
@@ -1732,6 +1733,48 @@ Deno.test("WS: silent connections are dropped for newer ones, players are not", 
       );
       assertEqual(server.WS_QGetMessage(serverSock), 0, "the player stays");
       client.wsClose(sock);
+    });
+  } finally {
+    await captureOutput(() => teardown());
+  }
+});
+
+Deno.test("WS: a socket counts against its address until it has closed", async () => {
+  const teardown = setupServer({ config: { maxSessionsPerIp: 1 } });
+  const sockets = () => server.WS_GetSessionStatsForTest().sockets;
+  try {
+    await captureOutput(async () => {
+      // peers that never answer close()
+      const pairs = [];
+      const open = () => {
+        const pair = createFakeWebSocketPair();
+        const close = pair.server.close.bind(pair.server);
+        pair.server.close = () => {
+          pair.server.readyState = 2;
+        };
+        pairs.push({ pair, close });
+        return server.WS_AcceptSocketForTest(
+          pair.server,
+          "203.0.113.5:" + pairs.length,
+          "203.0.113.5",
+        );
+      };
+      // each one drops the one before it
+      for (let i = 0; i < 4; i++) assertEqual(open(), true, "open " + i);
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "all dropped",
+      );
+      assertEqual(sockets(), 4, "still open");
+      assertEqual(open(), false, "refused");
+
+      // their TCP connections end
+      for (const { pair, close } of pairs) {
+        pair.server.readyState = OPEN;
+        close();
+      }
+      await waitFor(() => sockets() === 0, 2000, "closed");
     });
   } finally {
     await captureOutput(() => teardown());

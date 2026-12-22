@@ -80,6 +80,10 @@ deno task game -map lqdm7,lqdm2,lqdm4 -maxclients 16 -fraglimit 20 -timelimit 10
   loopback address, which a proxy that drops the client's gives everyone, all of
   `-maxperip`), and past that, or with all 16 taken, the oldest unfinished handshake
   is dropped.
+- A socket counts until it has really closed: for a client that never answers the
+  close, until its TCP connection ends. One address may have 4 × `-maxperip` of them
+  (32 by default, never more than 64) and all clients together 256; a loopback address
+  has only the total. Past either, the request gets a 503.
 
 A Cloudflare Tunnel can carry it: point the tunnel's hostname at
 `http://127.0.0.1:26000`. The player's address comes from `CF-Connecting-IP`,

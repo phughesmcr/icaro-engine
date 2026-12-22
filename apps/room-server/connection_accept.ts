@@ -80,6 +80,11 @@ export interface SessionReservation {
   /** The session has closed: frees both slots. Later calls do nothing. */
   release(): void;
   /**
+   * The socket has really closed, which can be long after release (or never).
+   * Later calls do nothing.
+   */
+  socketClosed(): void;
+  /**
    * Set by the driver to close the connection: its handshake was dropped to
    * make room, and both slots are already free.
    */
@@ -117,12 +122,26 @@ export class ServerAccept<C extends ServerConnection> {
    */
   maxHandshaking = 16;
   maxPerIp = 8;
+  /**
+   * Sockets not yet closed, all clients. Play needs a few dozen; this is far
+   * enough under the usual 1024 file descriptors to leave room for the rest.
+   */
+  maxSockets = 256;
 
   /** Unfinished handshakes: a Set iterates in insertion order, oldest first. */
   private readonly handshakes = new Set<Handshake>();
   private readonly sessions = createSessionSlots(
     () => Infinity,
     () => this.maxPerIp,
+  );
+
+  /**
+   * Every socket from its upgrade until it has really closed. Deno waits for
+   * the peer to answer close(), and has no way to drop one that doesn't.
+   */
+  private readonly sockets = createSessionSlots(
+    () => this.maxSockets,
+    () => Infinity,
   );
 
   /** closeConnection closes a connection the accept path gives up on */
@@ -157,17 +176,48 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /**
+   * Sockets one address may have not yet closed: room over its sessions for
+   * ones still closing, and at most a quarter of maxSockets however high
+   * -maxperip is.
+   */
+  private socketsPerIp(): number {
+    return Math.min(4 * this.maxPerIp, 64);
+  }
+
+  /**
    * Take a handshake slot and one of ip's session slots, or log why not and
    * return null. An unfinished handshake never keeps a newcomer out of the
    * handshake slots: past ip's share its own oldest is dropped, and with all
    * of them taken the oldest of anyone's. A silent socket would otherwise
    * hold its slot until the timeout, and a few addresses reopening theirs
    * would lock the server (webrtc.ts's RTC_MAX_HANDSHAKING does the same).
+   * A dropped socket still counts until it closes, so one that never does
+   * can't be piled up without end. A loopback address is everyone behind a
+   * proxy (handshakesPerIp), so only maxSockets bounds its sockets.
    * The refusal's log line has no address: a refused WebSocket's appears
    * nowhere else in the log.
    */
   reserve(ip: string): SessionReservation | null {
     const key = ipCountKey(ip);
+    // Before anything is evicted for a newcomer that would be refused
+    if (this.sockets.total() >= this.maxSockets) {
+      joinLog(
+        "Join refused",
+        "",
+        "too many sockets not yet closed",
+        this.sockets.total() + " open",
+      );
+      return null;
+    }
+    if (!isLoopback(ip) && this.sockets.countFor(key) >= this.socketsPerIp()) {
+      joinLog(
+        "Join refused",
+        "",
+        "too many sockets not yet closed from one address",
+        this.sockets.countFor(key) + " open",
+      );
+      return null;
+    }
     let own = 0;
     let ownOldest: Handshake | null = null;
     for (const h of this.handshakes) {
@@ -194,6 +244,7 @@ export class ServerAccept<C extends ServerConnection> {
       );
       return null;
     }
+    const socketClosed = this.sockets.reserve(key)!;
     const handshake: Handshake = {
       key,
       evict: () => {
@@ -209,6 +260,7 @@ export class ServerAccept<C extends ServerConnection> {
         this.handshakes.delete(handshake);
         session();
       },
+      socketClosed,
       onEvict: null,
     };
     this.handshakes.add(handshake);
@@ -333,12 +385,18 @@ export class ServerAccept<C extends ServerConnection> {
     return conn.connected ? 0 : -1;
   }
 
-  /** For tests: sessions handshaking, open, and handed out. */
-  stats(): { handshaking: number; sessionsByIp: number; pending: number } {
+  /** For tests: sessions handshaking, open, and handed out; sockets. */
+  stats(): {
+    handshaking: number;
+    sessionsByIp: number;
+    pending: number;
+    sockets: number;
+  } {
     return {
       handshaking: this.handshakes.size,
       sessionsByIp: this.sessions.total(),
       pending: this.pending.length,
+      sockets: this.sockets.total(),
     };
   }
 }
