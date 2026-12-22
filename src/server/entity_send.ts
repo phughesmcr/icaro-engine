@@ -138,15 +138,24 @@ function svHiddenFromClient(ent: Edict, viewer: number): boolean {
  * The effect bits an entity is sent with. For the 2021 rerelease's progs, quad
  * and pent become blue and red and the other bits from 16 to 128 go, as in
  * Quakespasm-Spiked; otherwise Ironwail's effects mask applies.
+ * Deviation: a rerelease progs that also asked for `DP_EF_RED` or
+ * `DP_EF_BLUE` keeps its raw 64 and 128 but still has 16 and 32 translated.
+ * Quakespasm-Spiked sends them raw, where a client reads 32 as EF_ADDITIVE and
+ * draws a pent player with no glow.
  * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
  */
-function svWireEffects(value: number): number {
+export function svWireEffects(value: number): number {
   let effects = value | 0;
+  const mask = qcvm.prEffectsMask;
   if (qcvm.brokenEffects === false) {
-    return effects & qcvm.prEffectsMask;
-  }
-  if ((effects & 0xf0) !== 0) {
+    if (mask !== -1) return effects & mask;
+    // the rerelease's progs, with its 64 and 128 meant as the extension says
+    if ((effects & 0x30) === 0) return effects;
+    effects &= ~0x30;
+  } else if ((effects & 0xf0) !== 0) {
     effects &= ~0xf0;
+  }
+  if ((value | 0) & (EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT)) {
     if (((value | 0) & EF_QEX_QUADLIGHT) !== 0) effects |= EF_BLUE;
     if (((value | 0) & EF_QEX_PENTALIGHT) !== 0) effects |= EF_RED;
   }

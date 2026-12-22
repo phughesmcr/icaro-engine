@@ -2200,6 +2200,7 @@ function _getSpriteNode(): TexNode {
 export function glCreateSpriteMaterial(
   map: THREE.Texture | null,
   decal = false,
+  additive = false,
 ): MeshBasicNodeMaterial {
   // no `map` option: three would key the build by the texture's properties
   const material = new MeshBasicNodeMaterial({
@@ -2211,6 +2212,11 @@ export function glCreateSpriteMaterial(
   });
   material.lights = false;
   material.colorNode = _getSpriteNode();
+  // EF_ADDITIVE. Quakespasm-Spiked's R_DrawSpriteModel doesn't read it (only
+  // its alias and brush paths do); Icaro does, so Arcane Dimensions'
+  // explosion sprites, which set it, add light as intended. Fog still blends
+  // toward the fog colour, as it does for an additive alias model.
+  if (additive) _additive(material);
   if (decal) {
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;

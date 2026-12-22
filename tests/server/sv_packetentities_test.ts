@@ -523,7 +523,8 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         assert(lastUpdated.has(n), `entity ${n} was never sent`);
       }
       assert(
-        // 8 before revision 22, when a changed entity took 7 bytes fewer
+        // 8 before revision 22, when a changed entity took fewer bytes
+        // (coordinates were int32 eighths, now float32; effects a byte, now a long)
         worstGap <= 10,
         `an entity went ${worstGap} frames without an update`,
       );

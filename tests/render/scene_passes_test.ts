@@ -458,6 +458,25 @@ Deno.test("oriented sprites get their own material with a decal polygon offset",
   );
 });
 
+Deno.test("an EF_ADDITIVE sprite gets its own additive material", () => {
+  const texture = {};
+  const normal = gl_rmain.rSpriteMaterial(texture, false);
+  const additive = gl_rmain.rSpriteMaterial(texture, false, true);
+  const additiveDecal = gl_rmain.rSpriteMaterial(texture, true, true);
+  assertEqual(additive === normal, false, "separate from the normal one");
+  assertEqual(additive.blending, THREE.CustomBlending, "additive blending");
+  assertEqual(additive.blendDst, THREE.OneFactor, "adds to the framebuffer");
+  assertEqual(additive.depthWrite, false, "no depth write");
+  assertEqual(normal.blending === THREE.CustomBlending, false, "normal stays");
+  assertEqual(
+    gl_rmain.rSpriteMaterial(texture, false, true),
+    additive,
+    "cached",
+  );
+  assertEqual(additiveDecal.polygonOffset, true, "a decal keeps its offset");
+  assertEqual(additiveDecal === additive, false, "decal apart");
+});
+
 // rInit's console prints are whole lines, so neither runs into the next one.
 
 Deno.test("R_Init prints whole lines", () => {

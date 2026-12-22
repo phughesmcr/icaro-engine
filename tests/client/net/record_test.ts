@@ -931,7 +931,7 @@ Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads 
   assertEqual(d.weapon, 5, "weapon");
 });
 
-Deno.test("only what both engines read is written, with coordinates doubled", () => {
+Deno.test("only what both engines read is written, with coordinates in sixteenths", () => {
   const demo = withRecording(() => {
     const send = (...build) => {
       const w = writer();

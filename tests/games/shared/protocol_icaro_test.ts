@@ -1,6 +1,6 @@
 // PROTOCOL_ICARO (1015, protocol.ts): the wider fields the 2021 rerelease
 // maps need, written by the server and read back by the real client parser.
-// - coords are int32 eighths, so maps past +-4096 survive;
+// - coords are float32, so maps past +-4096 survive;
 // - model indexes are shorts (MAX_MODELS 4096) in packet entities,
 //   baselines, statics, clientdata and playerinfo;
 // - sound indexes and entity numbers use Ironwail's SND_LARGE* flags;
@@ -272,7 +272,7 @@ function playerFlags(msg) {
   return flags;
 }
 
-Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () => {
+Deno.test("MSG_WriteCoord sends a float32 that reads back past +-4096", () => {
   const cases = [
     0,
     4095.875,
@@ -1092,10 +1092,10 @@ Deno.test("DP's precache and particle svcs are read under every protocol", () =>
     ]
   ) {
     clientParse(protocol, (m) => {
-      // 16-bit coordinates, but under PROTOCOL_ICARO's int32 eighths
+      // 16-bit eighths, but under PROTOCOL_ICARO's float32 (8 either way)
       const coords = (n) => {
         for (let i = 0; i < n; i++) {
-          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteLong(m, 64);
+          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteCoord(m, 8);
           else msgIo.msgWriteShort(m, 64);
         }
       };

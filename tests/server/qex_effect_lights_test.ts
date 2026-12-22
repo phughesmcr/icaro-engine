@@ -85,7 +85,14 @@ const WIRE_CASES = [
     "rerelease progs that asked for DP_EF_RED",
     false,
     -1,
-    [[EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | QEX_BITS]],
+    // 16 and 32 stay the rerelease's quad and pent, so a pent player glows
+    // red rather than draws additively; 64 and 128 are the extension's
+    [
+      [EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | EF_BLUE | EF_RED],
+      [EF_QEX_PENTALIGHT, EF_RED],
+      [EF_QEX_QUADLIGHT | EF_RED, EF_BLUE | EF_RED],
+      [EF_DIMLIGHT, EF_DIMLIGHT],
+    ],
   ],
 ];
 
