@@ -15,6 +15,7 @@ import { saveBase } from "../platform/save_names.ts";
 import {
   storageGetSetting,
   storageHasSettings,
+  storageListSettingKeys,
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import { storagePort } from "../platform/ports/userdata_port.ts";
@@ -25,6 +26,21 @@ import { type CvarOverlay, cvarState } from "./cvar_state.ts";
 // localStorage key prefix for id's data's saved cvars; another base's is
 // <base>_cvar_, as its config is <base>_config (host.ts)
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
+// A cvar a program registers as saved lives under its own prefix, so that its
+// name can't reach an engine cvar's key or another setting's, and an engine
+// cvar made later with that name doesn't read it: quake_progcvar_ and
+// <base>_progcvar_.
+const PROGRAM_STORAGE_PREFIX = "quake_progcvar_";
+/** Saved cvars of programs alive at once (the program's registercvar) */
+export const MAX_PROGRAM_CVARS = 64;
+/** Settings keys of programs' cvars kept at once, over every game directory */
+const MAX_PROGRAM_KEYS = 256;
+/** The longest value of a program's cvar that is saved */
+const MAX_PROGRAM_VALUE = 1024;
+/** What a name a program may save is made of: no `/`, which the key's directory uses */
+const PROGRAM_CVAR_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+/** A settings key of a program's saved cvar, in any base */
+const PROGRAM_KEY = /^[a-z0-9]+_progcvar_/;
 const TRAILING_ZEROS = /(\.\d+?)0+$/;
 
 /**
@@ -54,8 +70,11 @@ export function cvarStorageKey(
   dir: string | null,
   name: string,
   base = "",
+  program = false,
 ): string {
-  const prefix = base === "" ? CVAR_STORAGE_PREFIX : base + "_cvar_";
+  const prefix = program ?
+    (base === "" ? PROGRAM_STORAGE_PREFIX : base + "_progcvar_") :
+    (base === "" ? CVAR_STORAGE_PREFIX : base + "_cvar_");
   return dir === null || dir === "id1" ?
     `${prefix}${name}` :
     `${prefix}${dir}/${name}`;
@@ -104,6 +123,12 @@ export class Cvar {
   declare userdefined: boolean;
   /** True when archived via `seta`, so config output writes `seta` (Quakespasm-Spiked `CVAR_SETA`). */
   declare seta: boolean;
+  /**
+   * Web-only: true for a cvar a program of the player's own registered as
+   * saved (`registercvar`'s flag): kept in the settings under its own keys,
+   * and not in the written config.
+   */
+  declare program: boolean;
   /** True when mirrored by a QuakeC `autocvar_*` global (Ironwail `CVAR_AUTOCVAR`). */
   declare autocvar: boolean;
   /**
@@ -142,6 +167,7 @@ export class Cvar {
     this.userdefined = false;
     this.seta = false;
     this.autocvar = false;
+    this.program = false;
     this.source = "code";
     this.sourceBeforeServer = "code";
     this.callback = null;
@@ -163,6 +189,7 @@ function normalizeCvarDesc(desc: CvarDesc): Cvar {
   if (variable.userdefined === undefined) variable.userdefined = false;
   if (variable.seta === undefined) variable.seta = false;
   if (variable.autocvar === undefined) variable.autocvar = false;
+  if (variable.program === undefined) variable.program = false;
   if (variable.source === undefined) variable.source = "code";
   if (variable.sourceBeforeServer === undefined) {
     variable.sourceBeforeServer = "code";
@@ -238,11 +265,30 @@ function notifyChanged(variable: Cvar): void {
 function saveToStorage(cvar: Cvar): void {
   if (storageHasSettings() === false) return;
 
+  const program = cvar.program === true;
   const key = cvarStorageKey(
     storagePort.gameDirs()[0] ?? null,
     cvar.name,
     saveBase(),
+    program,
   );
+  if (program === true) {
+    // a program's cvar may not fill the store
+    if (cvar.string.length > MAX_PROGRAM_VALUE) {
+      conPrintf(`Warning: ${cvar.name} is too long to save\n`);
+      return;
+    }
+    if (storageGetSetting(key) === null) {
+      let kept = 0;
+      for (const k of storageListSettingKeys()) {
+        if (PROGRAM_KEY.test(k) === true) kept++;
+      }
+      if (kept >= MAX_PROGRAM_KEYS) {
+        conPrintf(`Warning: Could not save cvar ${cvar.name}, too many\n`);
+        return;
+      }
+    }
+  }
   if (storageSetSetting(key, cvar.string) === false) {
     // storage might be full or disabled
     conPrintf(
@@ -251,14 +297,19 @@ function saveToStorage(cvar: Cvar): void {
   }
 }
 
-function loadFromStorage(name: string): string | null {
+function loadFromStorage(name: string, program = false): string | null {
   if (storageHasSettings() === false) return null;
   const base = saveBase();
   for (const dir of storagePort.gameDirs()) {
-    const saved = storageGetSetting(cvarStorageKey(dir, name, base));
+    const saved = storageGetSetting(cvarStorageKey(dir, name, base, program));
     if (saved !== null) return saved;
   }
-  return storageGetSetting(cvarStorageKey(null, name, base));
+  return storageGetSetting(cvarStorageKey(null, name, base, program));
+}
+
+/** Whether a settings key is a program's saved cvar (the server Worker passes these to the page). */
+export function cvarIsProgramKey(key: string): boolean {
+  return PROGRAM_KEY.test(key);
 }
 
 /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
@@ -401,7 +452,10 @@ function write(
     }
 
     // Save to localStorage if this cvar should be archived
-    if (cvar.archive === true && changed && kind === "player") {
+    if (
+      (cvar.archive === true || cvar.program === true) && changed &&
+      kind === "player"
+    ) {
       saveToStorage(cvar);
     }
   }
@@ -592,6 +646,12 @@ export function cvarRegisterVariable(desc: CvarDesc): void {
       variable.string = savedValue;
       variable.source = "stored";
     }
+  } else if (variable.program === true) {
+    const savedValue = loadFromStorage(variable.name, true);
+    if (savedValue !== null && savedValue.length <= MAX_PROGRAM_VALUE) {
+      variable.string = savedValue;
+      variable.source = "stored";
+    }
   }
 
   // parse the value
@@ -616,6 +676,33 @@ export function cvarCreate(name: string, value: string): Cvar | null {
   const newvar = new Cvar(name, value);
   newvar.userdefined = true;
   cvarRegisterVariable(newvar);
+  return newvar;
+}
+
+/**
+ * Web-only: creates a cvar a program of the player's own registers as saved
+ * (`registercvar`'s flag). It is a user-defined cvar whose value is kept in
+ * the settings per game directory, under keys of its own; a saved value
+ * replaces `value` here. Null for a name that can't be saved (anything but
+ * letters, digits and `_.-`, up to 64), a command, a cvar that exists, or when
+ * `MAX_PROGRAM_CVARS` are alive.
+ */
+export function cvarCreateProgram(name: string, value: string): Cvar | null {
+  if (PROGRAM_CVAR_NAME.test(name) === false) return null;
+  if (cvarFindVar(name) !== null) return null;
+  if (cmdState.cmdFunctions.has(name) === true) return null;
+  let alive = 0;
+  for (const cvar of cvarState.cvarVars.values()) {
+    if (cvar.program === true) alive++;
+  }
+  if (alive >= MAX_PROGRAM_CVARS) return null;
+
+  const newvar = new Cvar(name, value);
+  newvar.userdefined = true;
+  newvar.program = true;
+  cvarRegisterVariable(newvar);
+  // a server in a Worker tells the page, which has no other way to know it
+  if (cvarState.changeListener !== null) cvarState.changeListener(newvar);
   return newvar;
 }
 
