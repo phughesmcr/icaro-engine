@@ -203,7 +203,7 @@ refused by `client-build` and `client-build-game`. An icon, share picture and
 `client-build-itch` leaves its `apps/web/dist/` behind, and that may hold a file
 Cloudflare's assets refuse (over 25 MiB). The build says so when it does. Don't
 deploy that `dist/`: `deno task client-build` empties it first, and a deploy of
-the oversized one is refused by Cloudflare, so nothing goes live.
+the oversized one would hit Cloudflare's limit.
 
 On itch's Edit game page:
 
