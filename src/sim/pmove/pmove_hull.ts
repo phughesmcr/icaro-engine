@@ -4,6 +4,8 @@
 import {
   vec3Origin,
   type Vec3Read,
+  type Vec3Write,
+  vectorAdd,
   vectorCopy,
   vectorSubtract,
 } from "../mathlib.ts";
@@ -26,16 +28,9 @@ import {
 } from "../model/bspfile.ts";
 import { brushBlocks } from "../limits.ts";
 import { portalCSG } from "../portal.ts";
-import {
-  PhysEnt,
-  playerMaxs,
-  playerMins,
-  pmove,
-  PmTrace,
-} from "./pmove_state.ts";
+import { PhysEnt, pmove, PmTrace } from "./pmove_state.ts";
 
-const _pmTestposMins = new Float32Array(3);
-const _pmTestposMaxs = new Float32Array(3);
+const _pmTestposOffset = new Float32Array(3);
 const _pmTestposTest = new Float32Array(3);
 
 // Box hull for non-BSP collision (other players): hull.ts's
@@ -49,6 +44,47 @@ export function pmInitBoxHull(): void {
 /** @see QW/client/pmovetst.c PM_HullForBox */
 export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): Hull {
   return hullForBox(mins, maxs);
+}
+
+const HULL1_MINS = new Float32Array([-16, -16, -24]);
+const HULL2_MINS = new Float32Array([-32, -32, -24]);
+const _pmHullBoxMins = new Float32Array(3);
+const _pmHullBoxMaxs = new Float32Array(3);
+
+/**
+ * The hull that clips a box of mins..maxs against pe, as the server's
+ * svHullForEntity chooses it: a BSP model's hull 0 for a width under 3,
+ * hull 1 up to 32, hull 2 above (a model with fewer hulls gives its last),
+ * else a box hull grown by the box. `offset` is filled with what to
+ * subtract from the box's origin to get a point for the hull: pe's origin,
+ * moved by how far the box's mins are from the hull's (nothing for the
+ * standard player in hull 1).
+ * @see WinQuake/world.c SV_HullForEntity
+ */
+export function pmHullFor(
+  pe: PhysEnt,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  offset: Vec3Write,
+): Hull {
+  const model = pe.model;
+  if (model !== null) {
+    const hulls = model.hulls;
+    const width = maxs[0] - mins[0];
+    let at = width < 3 ? 0 : width <= 32 ? 1 : 2;
+    if (hulls[at] === undefined) at = hulls.length - 1;
+    // the hull's own box, as the loader sets it (bsp_tree.ts: hull 1 is
+    // -16 -16 -24, hull 2 -32 -32 -24, hull 0 a point), here by number so
+    // that both sides take it from the same place
+    const clip = at === 0 ? vec3Origin : at === 1 ? HULL1_MINS : HULL2_MINS;
+    vectorSubtract(clip, mins, offset);
+    vectorAdd(offset, pe.origin, offset);
+    return hulls[at];
+  }
+  vectorSubtract(pe.mins, maxs, _pmHullBoxMins);
+  vectorSubtract(pe.maxs, mins, _pmHullBoxMaxs);
+  vectorCopy(pe.origin, offset);
+  return pmHullForBox(_pmHullBoxMins, _pmHullBoxMaxs);
 }
 
 /** @see QW/client/pmovetst.c PM_HullPointContents */
@@ -108,24 +144,13 @@ export function insidePhysent(
   pos: Vec3Read,
   playerBox: boolean,
 ): boolean {
-  let hull;
-  if (pe.model !== null) {
-    hull = pe.model.hulls[playerBox ? 1 : 0];
-  } else {
-    vectorSubtract(
-      pe.mins,
-      playerBox ? playerMaxs : vec3Origin,
-      _pmTestposMins,
-    );
-    vectorSubtract(
-      pe.maxs,
-      playerBox ? playerMins : vec3Origin,
-      _pmTestposMaxs,
-    );
-    hull = pmHullForBox(_pmTestposMins, _pmTestposMaxs);
-  }
-
-  vectorSubtract(pos, pe.origin, _pmTestposTest);
+  const hull = pmHullFor(
+    pe,
+    playerBox ? pmove.mins : vec3Origin,
+    playerBox ? pmove.maxs : vec3Origin,
+    _pmTestposOffset,
+  );
+  vectorSubtract(pos, _pmTestposOffset, _pmTestposTest);
   return pmHullPointContents(hull, hull.firstclipnode, _pmTestposTest) ===
     CONTENTS_SOLID;
 }
@@ -160,15 +185,12 @@ export function testPlayerPosition(
     if (pe.isportal) {
       if (ignorePortals) continue;
       hull = portalHull(pe);
-    } else if (pe.model !== null) {
-      hull = pe.model.hulls[1]; // hull 1 is player-sized
+      vectorCopy(pe.origin, _pmTestposOffset);
     } else {
-      vectorSubtract(pe.mins, playerMaxs, _pmTestposMins);
-      vectorSubtract(pe.maxs, playerMins, _pmTestposMaxs);
-      hull = pmHullForBox(_pmTestposMins, _pmTestposMaxs);
+      hull = pmHullFor(pe, pmove.mins, pmove.maxs, _pmTestposOffset);
     }
 
-    vectorSubtract(pos, pe.origin, _pmTestposTest);
+    vectorSubtract(pos, _pmTestposOffset, _pmTestposTest);
 
     if (
       pmHullPointContents(hull, hull.firstclipnode, _pmTestposTest) ===
@@ -225,8 +247,8 @@ function inPortalHole(pos: Vec3Read): boolean {
       pe.origin,
       pe.angles,
       pe.size,
-      playerMins,
-      playerMaxs,
+      pmove.mins,
+      pmove.maxs,
       pos,
       pos,
       t,

@@ -34,8 +34,6 @@ import {
   BUTTON_JUMP,
   forward,
   movevars,
-  playerMaxs,
-  playerMins,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   pmove,
@@ -112,7 +110,7 @@ function pmNQUserFriction() {
   const speed = nqFrictionProbe(
     pmove.origin,
     pmove.velocity,
-    playerMins[2],
+    pmove.mins[2],
     start,
     stop,
   );
@@ -293,7 +291,7 @@ function pmNQCheckWaterJump() {
   let trace = nqTraceMove(start, end, true);
   if (Math.fround(trace.fraction) < 1) {
     // solid at waist
-    start[2] = Math.fround(start[2] + playerMaxs[2]) - 8;
+    start[2] = Math.fround(start[2] + pmove.maxs[2]) - 8;
     for (let i = 0; i < 3; i++) {
       end[i] = start[i] + Math.fround(flat[i] * 24);
     }
@@ -353,7 +351,7 @@ function pmNQCheckWater(yaw: number) {
   const point = _nqPoint;
   point[0] = pmove.origin[0];
   point[1] = pmove.origin[1];
-  point[2] = pmove.origin[2] + playerMins[2] + 1;
+  point[2] = pmove.origin[2] + pmove.mins[2] + 1;
 
   pmove.work.waterlevel = 0;
   pmove.work.watertype = CONTENTS_EMPTY;
@@ -362,7 +360,7 @@ function pmNQCheckWater(yaw: number) {
   if (cont <= CONTENTS_WATER) {
     pmove.work.watertype = cont;
     pmove.work.waterlevel = 1;
-    point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
+    point[2] = pmove.origin[2] + (pmove.mins[2] + pmove.maxs[2]) * 0.5;
     cont = pmNQPointContents(point);
     if (cont <= CONTENTS_WATER) {
       pmove.work.waterlevel = 2;

@@ -426,6 +426,31 @@ export function svWalkMove(ent: Edict): void {
 }
 
 /**
+ * NetQuake's step runs SV_CheckStuck every frame, and pmove's nudge can't
+ * always free a box that has grown into a wall (a wider hull, a mod's
+ * standing up). So the step where a player's box differs from the last one
+ * pmove moved it in is checked as NetQuake's is: freed by a nudge or put back
+ * at .oldorigin. A player whose box never changes runs none, as before.
+ * Not in id's, whose hull never changes under pmove.
+ * @see WinQuake/sv_phys.c SV_CheckStuck
+ */
+function svPmoveBoxChanged(client: Client, ent: Edict): void {
+  const box = client.pmove.box;
+  const mins = ent.v.mins;
+  const maxs = ent.v.maxs;
+  let same = true;
+  for (let i = 0; i < 3; i++) {
+    same = same && box[i] === mins[i] && box[3 + i] === maxs[i];
+  }
+  if (same) return;
+  for (let i = 0; i < 3; i++) {
+    box[i] = mins[i];
+    box[3 + i] = maxs[i];
+  }
+  svCheckStuck(ent);
+}
+
+/**
  * A pmove step after PlayerPreThink: undo id1's jump writes, the think, then
  * playerMove on the physents around the player, written back to the edict,
  * then the link with triggers and each solid touch once. Returns false if
@@ -444,6 +469,7 @@ function svPmoveStep(
   if (!svRunThink(ent)) {
     return false;
   }
+  svPmoveBoxChanged(client, ent);
   svFillMovevars(svMovevars);
   svPmoveFill(client, ent, msec, buttons, oldbuttons);
   svBuildPhysents(svPmove, ent, frametime, svMovevars.maxvelocity);

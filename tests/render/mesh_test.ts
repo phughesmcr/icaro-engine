@@ -694,14 +694,14 @@ Deno.test("alias model vertex, triangle and frame counts are bounds checked", ()
   const singles = new Array(types_mod.MAXALIASFRAMES + 1).fill(POSE);
   assertThrows(
     () => loadMdl(buildMdl([TRI], singles)),
-    /^Mod_LoadAliasModel: Invalid # of frames: 1025/,
+    /^Host_Error: Mod_LoadAliasModel: Invalid # of frames: 1025/,
     "single frames",
   );
   const huge = buildMdl([TRI], [POSE]);
   new DataView(huge.buffer, huge.byteOffset).setInt32(68, 0x7fffffff, true);
   assertThrows(
     () => loadMdl(huge),
-    /^Mod_LoadAliasModel: Invalid # of frames: 2147483647/,
+    /^Host_Error: Mod_LoadAliasModel: Invalid # of frames: 2147483647/,
     "numframes 2^31 - 1",
   );
 

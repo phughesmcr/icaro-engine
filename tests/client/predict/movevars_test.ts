@@ -193,3 +193,26 @@ Deno.test("the client takes the water drag to predict from _movevars argument 16
     [sv_predict_waterdrag.value, clientMovevars.waterdrag] = old;
   }
 });
+
+Deno.test("the client takes programmove from _movevars argument 17, and a _movevars without it clears it", async () => {
+  init();
+  const { prExtfuncs } = await import("../../../src/vm/progs_init.ts");
+  const old = [prExtfuncs.SV_RunClientCommand, clientMovevars.programmove];
+  const send = () => {
+    const msg = new SizeBuf();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+    svWriteMovevars(msg);
+    cmdExecuteString(stufftextOf(msg), srcCommand);
+  };
+  try {
+    prExtfuncs.SV_RunClientCommand = 1;
+    send();
+    assert(clientMovevars.programmove === 1, "read");
+    prExtfuncs.SV_RunClientCommand = 0;
+    send();
+    assert(clientMovevars.programmove === 0, "cleared");
+  } finally {
+    [prExtfuncs.SV_RunClientCommand, clientMovevars.programmove] = old;
+  }
+});

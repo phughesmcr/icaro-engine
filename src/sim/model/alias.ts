@@ -58,7 +58,7 @@ import {
   modMakeAliasModelDisplayListsHook,
 } from "./known.ts";
 import { readString } from "./cache.ts";
-import { sysError, urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
+import { urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { comStripExtension } from "../../fs/path.ts";
@@ -221,7 +221,7 @@ function modLoadAliasFrame(
 
   // Deliberate deviation (QuakeSpasm): the C has no check
   if (ctx.posenum >= MAXALIASFRAMES) {
-    sysError("posenum >= MAXALIASFRAMES");
+    comHostError(ctx.mod.name + ": posenum >= MAXALIASFRAMES");
   }
 
   // TriVertx data follows the header
@@ -248,7 +248,10 @@ function modLoadAliasGroup(
 
   const numframes = view.getInt32(offset, true);
   if (numframes < 1) {
-    comHostError("Mod_LoadAliasGroup: Invalid # of frames: " + numframes);
+    comHostError(
+      "Mod_LoadAliasGroup: Invalid # of frames: " + numframes + " in " +
+        mod.name,
+    );
   }
 
   const intervalsEnd = offset + SIZEOF_DALIASGROUP +
@@ -281,7 +284,7 @@ function modLoadAliasGroup(
   for (let i = 0; i < numframes; i++) {
     // Deliberate deviation (QuakeSpasm): the C has no check
     if (ctx.posenum >= MAXALIASFRAMES) {
-      sysError("posenum >= MAXALIASFRAMES");
+      comHostError(ctx.mod.name + ": posenum >= MAXALIASFRAMES");
     }
 
     poseOffsets[ctx.posenum] = ptemp + SIZEOF_DALIASFRAME;
@@ -400,7 +403,9 @@ function modLoadAllSkins(
   const { mod, view, bytes, byteLength, header } = ctx;
   const numskins = header.numskins;
   if (numskins < 1 || numskins > MAX_SKINS) {
-    sysError("Mod_LoadAliasModel: Invalid # of skins: " + numskins);
+    comHostError(
+      "Mod_LoadAliasModel: Invalid # of skins: " + numskins + " in " + mod.name,
+    );
   }
 
   const s = header.skinwidth * header.skinheight;
@@ -483,7 +488,9 @@ function modLoadAllSkins(
         const groupskins = view.getInt32(pos, true); // daliasskingroup_t.numskins
         if (groupskins < 1) {
           comHostError(
-            "Mod_LoadAllSkins: Invalid # of group skins: " + groupskins,
+            "Mod_LoadAllSkins: Invalid # of group skins: " + groupskins +
+              " in " +
+              mod.name,
           );
         }
 
@@ -536,7 +543,10 @@ function modLoadAllSkins(
 
       default: {
         const exhaustive: never = skintype;
-        sysError("Mod_LoadAllSkins: invalid skin type " + exhaustive);
+        comHostError(
+          "Mod_LoadAllSkins: invalid skin type " + exhaustive + " in " +
+            mod.name,
+        );
       }
     }
   }
@@ -570,7 +580,7 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
   //   68: numframes, 72: synctype, 76: flags, 80: size
   const version = view.getInt32(4, true);
   if (version !== ALIAS_VERSION) {
-    sysError(
+    comHostError(
       mod.name + " has wrong version number (" + version + " should be " +
         ALIAS_VERSION + ")",
     );
@@ -599,10 +609,10 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
     );
   }
   if (header.numverts <= 0) {
-    sysError("model " + mod.name + " has no vertices");
+    comHostError("model " + mod.name + " has no vertices");
   }
   if (header.numverts > MAXALIASVERTS) {
-    sysError("model " + mod.name + " has too many vertices");
+    comHostError("model " + mod.name + " has too many vertices");
   }
   if (header.numverts > MAXALIASVERTS_QS) {
     conDPrintf(
@@ -611,7 +621,7 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
     );
   }
   if (header.numtris <= 0) {
-    sysError("model " + mod.name + " has no triangles");
+    comHostError("model " + mod.name + " has no triangles");
   }
   // Ironwail: no triangle limit. The file's length bounds it (checked before
   // the buffers grow).
@@ -625,7 +635,10 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
   // takes a pose and more than MAXALIASFRAMES poses is its Sys_Error. Checked
   // here, before the frames are allocated, not after millions of them.
   if (header.numframes < 1 || header.numframes > MAXALIASFRAMES) {
-    sysError("Mod_LoadAliasModel: Invalid # of frames: " + header.numframes);
+    comHostError(
+      "Mod_LoadAliasModel: Invalid # of frames: " + header.numframes + " in " +
+        mod.name,
+    );
   }
 
   header.size = view.getFloat32(80, true) * ALIAS_BASE_SIZE_RATIO;
@@ -697,7 +710,15 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
         const o = pos + i * SIZEOF_DTRIANGLE;
         triangles[i].facesfront = view.getInt32(o, true);
         for (let j = 0; j < 3; j++) {
-          triangles[i].vertindex[j] = view.getInt32(o + 4 + j * 4, true);
+          const index = view.getInt32(o + 4 + j * 4, true);
+          // Not in the C, which reads past the vertices
+          if (index < 0 || index >= header.numverts) {
+            comHostError(
+              "Mod_LoadAliasModel: triangle " + i + " has bad vertex " + index +
+                " in " + mod.name,
+            );
+          }
+          triangles[i].vertindex[j] = index;
         }
       }
     }
@@ -732,7 +753,10 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
           break;
         default: {
           const exhaustive: never = frametype;
-          sysError("Mod_LoadAliasModel: invalid frame type " + exhaustive);
+          comHostError(
+            "Mod_LoadAliasModel: invalid frame type " + exhaustive + " in " +
+              mod.name,
+          );
         }
       }
     }
