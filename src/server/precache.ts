@@ -2,7 +2,7 @@
 // Looking up a precached model, and the models and sounds precached after
 // loading (Quakespasm-Spiked's, DP_SV_PRECACHEANYTIME).
 
-import { sysError } from "../platform/sys.ts";
+import { comHostError } from "../net/sizebuf.ts";
 import {
   MAX_LIGHTSTYLES,
   MAX_MODELS,
@@ -30,6 +30,12 @@ import {
   svParticleSaveLines,
 } from "./builtins/particles.ts";
 import { conWarning } from "../console/print.ts";
+import {
+  prStrbufClear,
+  prStrbufLoad,
+  prStrbufSave,
+} from "../vm/string_buffer.ts";
+import { prThreadsClear, prThreadsLoad, prThreadsSave } from "../vm/thread.ts";
 
 /** @see WinQuake/sv_main.c SV_ModelIndex */
 export function svModelIndex(name: string): number {
@@ -43,8 +49,9 @@ export function svModelIndex(name: string): number {
     }
   }
 
-  sysError("SV_ModelIndex: model " + name + " not precached");
-  return 0;
+  // Deviation: Host_Error, not Sys_Error: a mod caused it (a weaponmodel it
+  // never precached), and it ends the game, not the engine
+  return comHostError("SV_ModelIndex: model " + name + " not precached");
 }
 
 /** svcdp_precache's kinds, in bits 14 and 15 of its code */
@@ -124,7 +131,14 @@ export function svSaveExtended(lines: string[]): void {
     if (name !== null) block.push(`sv.sound_precache ${i} "${name}"`);
   }
   block.push(...svParticleSaveLines());
-  if (block.length > 0) lines.push("/*", SAVE_BLOCK, ...block, "*/");
+  prStrbufSave(block);
+  prThreadsSave(block);
+  if (block.length > 0) {
+    // one at a time: a spread of this many lines overflows the call stack
+    lines.push("/*", SAVE_BLOCK);
+    for (let i = 0; i < block.length; i++) lines.push(block[i]);
+    lines.push("*/");
+  }
 }
 
 /**
@@ -148,6 +162,37 @@ export function svLoadExtended(lines: readonly string[]): void {
     if (m[1] === "particle") svLoadParticlePrecache(index, m[3]);
     else svRestorePrecache(m[1], index, m[3]);
   }
+}
+
+/**
+ * Empties what a loaded game replaces: the buffers, hash tables and waiting
+ * threads the new level's spawn functions made. Before svLoadProgramState.
+ */
+export function svClearProgramState(): void {
+  prStrbufClear();
+  prThreadsClear();
+}
+
+/**
+ * Restores the server program's string buffers, hash tables (table 0
+ * included) and waiting threads from the last block of a savegame, after
+ * svClearProgramState. A line of the block that is not theirs is no concern
+ * of theirs. The block's lines are told apart from its end: a string in them
+ * is quoted and escaped (vm/save_text.ts), so none is "*" + "/" or the header.
+ * `numEdicts` is the count of the save's edicts.
+ */
+export function svLoadProgramState(
+  lines: readonly string[],
+  numEdicts: number,
+): void {
+  const start = lines.lastIndexOf(SAVE_BLOCK);
+  if (start < 0) return;
+  let end = lines.indexOf("*/", start);
+  if (end < 0) end = lines.length;
+  const block = lines.slice(start + 1, end).filter((l) => l.startsWith("qc."));
+  if (block.length === 0) return;
+  prStrbufLoad(block, numEdicts);
+  prThreadsLoad(block, numEdicts);
 }
 
 /**

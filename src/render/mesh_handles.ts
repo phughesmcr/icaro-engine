@@ -69,6 +69,43 @@ export function rAliasMeshAdd(mesh: AliasMeshData): number {
   return table.length - 1;
 }
 
+// A skeletal model's surfaces share one bone texture (the poses are the same
+// for each), freed with the last surface that uses it.
+const boneTextures = new WeakMap<Float32Array, THREE.DataTexture>();
+const boneTextureUsers = new WeakMap<THREE.DataTexture, number>();
+const boneTexturePoses = new WeakMap<THREE.DataTexture, Float32Array>();
+
+/**
+ * The bone texture of `poses`, made by `make` the first time and shared after;
+ * each call counts a user, which rMeshDispose releases.
+ */
+export function rBoneTextureAcquire(
+  poses: Float32Array,
+  make: (poses: Float32Array) => THREE.DataTexture,
+): THREE.DataTexture {
+  let tex = boneTextures.get(poses);
+  if (tex === undefined) {
+    tex = make(poses);
+    boneTextures.set(poses, tex);
+    boneTexturePoses.set(tex, poses);
+  }
+  boneTextureUsers.set(tex, (boneTextureUsers.get(tex) ?? 0) + 1);
+  return tex;
+}
+
+function rBoneTextureRelease(tex: THREE.DataTexture): void {
+  const users = (boneTextureUsers.get(tex) ?? 1) - 1;
+  if (users > 0) {
+    boneTextureUsers.set(tex, users);
+    return;
+  }
+  boneTextureUsers.delete(tex);
+  const poses = boneTexturePoses.get(tex);
+  if (poses !== undefined) boneTextures.delete(poses);
+  boneTexturePoses.delete(tex);
+  tex.dispose();
+}
+
 /** The mesh behind `handle`, or null for -1, a freed or an unknown handle. */
 export function rMesh(handle: number): AliasMeshData | null {
   if (handle < 0 || handle >= table.length) return null;
@@ -83,7 +120,7 @@ export function rMesh(handle: number): AliasMeshData | null {
 export function rMeshDispose(handle: number): void {
   const mesh = rMesh(handle);
   if (mesh === null) return;
-  if (mesh.skel !== null) mesh.skel.boneTexture.dispose();
+  if (mesh.skel !== null) rBoneTextureRelease(mesh.skel.boneTexture);
   for (const pair of mesh.materials.values()) {
     for (const material of pair) material?.dispose();
   }

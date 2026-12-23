@@ -47,7 +47,7 @@ much less than those engines do.
   stack, `memalloc` heap and threads, and what its builtins keep in
   `Qcvm.builtinState`, which is open files and the folder rule, searches, string
   buffers and hash tables (FTEQW's table 0 is kept when the server loads the next
-  map's progs, and goes when the program unloads), and JSON trees. Handles and their caps (256 files, 16 searches) are per
+  map's progs, and goes when the program unloads; a loaded save replaces it with the save's), and JSON trees. Handles and their caps (256 files, 16 searches) are per
   machine. `prClearProgs` is the one unload, as Ironwail's and Quakespasm-Spiked's
   `PR_ClearProgs` with `PR_ShutdownExtensions`: it saves open files as `fclose`
   does and frees the rest. `prLoadProgs`, a client program's unload, `hostError` and
@@ -172,16 +172,16 @@ empty cell means that it doesn't apply there.
 | id's, and Ironwail's extensions | id, IW | done | done |
 | Strings, cvars, maths, files (`FRIK_FILE`), memory | QSS | done | done |
 | `spawnfunc_<classname>`, `.button3` to `.button8`, `.movement`, `EndFrame` | QSS, FTE | done | |
-| `sleep`, `fork`, `abort` | FTE | done | done |
+| `sleep`, `fork`, `abort`; a server save keeps the waiting threads of the same program ([saves](server.md#what-a-save-keeps-of-the-programs-own-data)) | FTE | done | done |
 | `clientstat`, `globalstat` | IW, QSS, FTE | done | |
 | `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity`; the server's `tracebox` isn't lag compensated, unlike `traceline`, so a mod that uses it for hitscan or melee registers hits online differently (owner, 21 December 2026, to match QSS) | QSS, FTE | done | done |
-| String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
+| String buffers (`buf_*`), hash tables (`hash_*`), `json_*`; a server save keeps the buffers and tables, table 0 included, all of them, not only those a program flags as FTEQW does ([saves](server.md#what-a-save-keeps-of-the-programs-own-data)) | QSS, FTE | done | done |
 | `whichpack`, `search_*`; renaming, copying and removing files | QSS, FTE | done | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | done | partial |
-| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |
+| `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done | the saved flag (`1<<5`, FTEQW's `CVAR_ARCHIVE`) keeps a player's own program's setting: see Keeping a setting. The other DarkPlaces flags (cheat `1<<4`, serverinfo `1<<8`, userinfo `1<<9`, nounsafeexpand `1<<11`) are ignored, without FTEQW's warning for an unknown one |
 | `uri_get` and `uri_post` | FTE | missing | done |
 | `instr`, `strtrim`, `crc16`, `uri_escape`, `bitshift` | QSS, FTE | done | done |
 | `checkpvs`, `getmodelindex`, `stopsound` | QSS, FTE | done | done |
@@ -224,6 +224,34 @@ client's: the child's `origin` and `angles` are an offset from the parent's, and
 it there ([client](client.md)). The tag name is not looked up, so `DP_GFX_QUAKE3MODELTAGS` is
 not offered; the server's program needs the two fields declared (`.entity tag_entity;
 .float tag_index;`).
+
+### Keeping a setting
+
+`registercvar("my_option", "1", 32)` makes a cvar whose value the player's
+browser keeps: the third argument is DarkPlaces' saved flag (`1<<5`). The next
+time the program registers the name, the cvar has the kept value, and
+`reset my_option` brings back the `"1"` it registered. A value is kept per
+game directory, when the player's own `cvar_set` or the console changes it.
+
+- Only a program from the player's own files may do it: the server's program
+  where a player is at the machine (single player, or hosting a room), and a
+  client program loaded from the player's files. A client program downloaded from
+  a server, and the server's program on a dedicated room (which has no settings
+  of a player's), get an ordinary cvar that lives for the run, and read nothing.
+- The name takes letters, digits, `_`, `.` and `-`, up to 64; any other name
+  makes an unsaved cvar. Up to 64 saved cvars are alive at once, 256 values are
+  kept in all, and a value over 1024 characters isn't kept.
+- It is kept apart from the engine's cvars and the other settings (under keys of
+  its own, not in `config.cfg`), so a name that an engine cvar takes later
+  doesn't read it. A change a remote server's `stuffcmd` makes is never kept.
+- A server in a Worker keeps the value in the page's settings, as it does a save.
+  The Worker tells the page of the cvar, with its registered value, so the console
+  reaches it and `reset` restores that value.
+- A client program changes its own cvar with `cvar_set` only where the server is the
+  player's own (single player, or a room they host). On someone else's server
+  `cvar_set` goes through the same filter as a `stuffcmd` (Ironwail's rule), which
+  refuses a cvar the server may not set, so the program's cvar is neither changed nor
+  kept; the console still changes it.
 
 ### Portals
 

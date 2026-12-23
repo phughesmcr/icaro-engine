@@ -34,6 +34,8 @@ import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
 import { mod_brush } from "../sim/model/types.ts";
+import type { Model } from "../sim/model/types.ts";
+import { comCatchHostError } from "../net/sizebuf.ts";
 import { svToShutdown } from "./host.ts";
 import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
 import { edLoadFromFile, edNewString } from "../vm/edict_text.ts";
@@ -107,6 +109,35 @@ function svCreateBaseline() {
     msgWriteShort(sv.signon!, entnum);
     svWriteDeltaFromNull(svent.baseline, sv.signon!);
   }
+}
+
+/**
+ * Why the map can't be played, or null when its file loads: the check of
+ * svSpawnServer's world model, made before the running level is touched, so a
+ * level change that would fail can be refused. Not in C, which finds out
+ * after the old level is gone. The model it loads stays in the cache until
+ * the next level clears it.
+ */
+export function svMapProblem(server: string): string | null {
+  const name = "maps/" + server + ".bsp";
+  let world: Model | null = null;
+  const problem = comCatchHostError(() => {
+    world = modForName(name, true);
+  });
+  if (problem !== null) return problem;
+  if (world === null || (world as Model).type !== mod_brush) {
+    return name + " is not a Quake map";
+  }
+  // the world's hulls are walked as soon as a player joins; a headnode past
+  // its tree (or a tree with no nodes) would stop the level then
+  const hulls = (world as Model).hulls;
+  for (let h = 0; h < 3; h++) {
+    const hull = hulls[h];
+    if (hull.firstclipnode >= 0 && hull.firstclipnode > hull.lastclipnode) {
+      return name + " has a bad headnode in hull " + h;
+    }
+  }
+  return null;
 }
 
 let svSpawnNotice: ((server: string) => void) | null = null;
