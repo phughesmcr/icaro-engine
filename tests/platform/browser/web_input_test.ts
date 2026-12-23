@@ -697,6 +697,76 @@ Deno.test("a client program holding the cursor gets its position on the surface"
   }
 });
 
+// Like a finger, a click tells the program where it is first: the pointer may
+// not have moved since its last position (a menu that opened under it)
+Deno.test("a click on a client program's cursor sends its place, then the key", () => {
+  const calls = [];
+  const saved = {
+    csqcMouse: inWebPort.csqcMouse,
+    csqcCursor: inWebPort.csqcCursor,
+  };
+  const savedDest = keyState.keyDest;
+  let cursor = true;
+  Object.assign(inWebPort, {
+    csqcMouse: (...args) => {
+      // the key is not queued yet
+      calls.push([args.join(","), run().join(",")]);
+      return false;
+    },
+    csqcCursor: () => cursor,
+  });
+  try {
+    withFakeDom((dom) => {
+      unbindAll();
+      bind(keyCodes.K_MOUSE1, "+ta");
+      keyState.keyDest = keyCodes.key_game;
+      dom.body.fire(
+        "mousedown",
+        makeEvent({ button: 0, clientX: 100, clientY: 50 }),
+      );
+      assertEqual(
+        JSON.stringify(calls),
+        '[["3,100,50,640,480",""]]',
+        "place first",
+      );
+      assertEqual(run().join(","), "+ta", "then the key");
+      dom.window.fire("mouseup", makeEvent({ button: 0 }));
+      run();
+      assertEqual(calls.length, 1, "release sends no place");
+
+      calls.length = 0;
+      cursor = false;
+      dom.body.fire(
+        "mousedown",
+        makeEvent({ button: 0, clientX: 100, clientY: 50 }),
+      );
+      assertEqual(calls.length, 0, "no program holds the cursor");
+      assertEqual(run().join(","), "+ta", "the key still goes");
+      dom.window.fire("mouseup", makeEvent({ button: 0 }));
+      run();
+
+      cursor = true;
+      dom.document.pointerLockElement = dom.body;
+      dom.document.fire("pointerlockchange", {});
+      dom.body.fire(
+        "mousedown",
+        makeEvent({ button: 0, clientX: 100, clientY: 50 }),
+      );
+      assertEqual(calls.length, 0, "pointer locked");
+      dom.window.fire("mouseup", makeEvent({ button: 0 }));
+      keyState.keyDest = keyCodes.key_console;
+      dom.document.pointerLockElement = null;
+      dom.document.fire("pointerlockchange", {});
+      keyState.keyDest = keyCodes.key_game;
+      run();
+      unbindAll();
+    });
+  } finally {
+    Object.assign(inWebPort, saved);
+    keyState.keyDest = savedDest;
+  }
+});
+
 // The sv_autoload 1 prompt comes up over a game, where only the menu overlay
 // delivers a tap on YES / NO
 Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {

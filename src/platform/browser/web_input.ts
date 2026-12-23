@@ -1653,6 +1653,28 @@ function handleKeyUp(event: KeyboardEvent): void {
   }
 }
 
+// Tell a client program that holds the cursor where the pointer is (CSIE_MOUSEABS,
+// in CSS pixels on the surface). False when none holds it, so the caller goes on.
+function csqcSendCursor(event: MouseEvent): boolean {
+  if (
+    _keyDest() !== key_game || pointerLocked || touchMode ||
+    !inWebPort.csqcCursor()
+  ) {
+    return false;
+  }
+  const rect = inGetMenuSurface().getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    inWebPort.csqcMouse(
+      CSIE_MOUSEABS,
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      rect.width,
+      rect.height,
+    );
+  }
+  return true;
+}
+
 function handleMouseMove(event: MouseEvent): void {
   if (!inInitialized) return;
 
@@ -1666,22 +1688,7 @@ function handleMouseMove(event: MouseEvent): void {
 
   // QuakeSpasm-Spiked in_sdl.c: a program that holds the cursor is told
   // where it is (CSQC_InputEvent's CSIE_MOUSEABS)
-  if (
-    _keyDest() === key_game && !pointerLocked && !touchMode &&
-    inWebPort.csqcCursor()
-  ) {
-    const rect = inGetMenuSurface().getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      inWebPort.csqcMouse(
-        CSIE_MOUSEABS,
-        event.clientX - rect.left,
-        event.clientY - rect.top,
-        rect.width,
-        rect.height,
-      );
-    }
-    return;
-  }
+  if (csqcSendCursor(event)) return;
 
   if (!mouseactive) return;
 
@@ -1753,6 +1760,15 @@ function handleMouseDown(event: MouseEvent): void {
 
   const qkey = mouseButtonToKey(event.button);
   if (qkey === 0) return;
+
+  // A program that holds the cursor hears where the click is before the key,
+  // as it does for a finger; the pointer may not have moved since the last
+  // CSIE_MOUSEABS (a menu that opened under a still mouse). Not in a demo, where
+  // a click opens the menu. Back and forward are keys the program can read too,
+  // so they get the place as well. Release sends none: the pointer may be off
+  // the canvas then, and every move on it already sent its place.
+  const cls0 = inWebPort.cls;
+  if (cls0 === null || !cls0.demoplayback) csqcSendCursor(event);
 
   // The back and forward buttons would navigate away from the game. They
   // are only keys: no menu click, pointer lock or touch handling.
