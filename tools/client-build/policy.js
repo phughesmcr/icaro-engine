@@ -55,6 +55,23 @@ export const CLIENT_PAK_DIRS = ["content/base/", "tools/formats/"];
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
+/** The per-file limit of the host a build is for: { bytes, host }. */
+export const CLIENT_CLOUDFLARE_LIMIT = Object.freeze({
+  bytes: CLIENT_MAX_FILE_BYTES,
+  host: "Cloudflare Workers",
+});
+
+/** "25 MiB Cloudflare Workers file limit", for an error message. */
+export function Client_LimitText(limit) {
+  const { bytes } = limit;
+  const size = bytes % 1048576 === 0 ?
+    bytes / 1048576 + " MiB" :
+    bytes % 1e6 === 0 ?
+    bytes / 1e6 + " MB" :
+    bytes + " bytes";
+  return size + " " + limit.host + " file limit";
+}
+
 // The data folder names the build guards against, one row each (.gitignore,
 // AGENTS.md "Game data"). Every one is refused as a folder anywhere in a
 // deployed path (Client_DenyReason) and as a game directory's name

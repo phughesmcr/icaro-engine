@@ -23,7 +23,11 @@ import {
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { MAX_FILES_IN_PACK } from "../../src/fs/pak_format.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
-import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
+import {
+  CLIENT_CLOUDFLARE_LIMIT,
+  CLIENT_DATA_DIRS,
+  Client_LimitText,
+} from "./policy.js";
 
 /**
  * The game named by --game <game> in args (the build's command line), or null
@@ -417,8 +421,10 @@ async function readPlainFile(dir, name) {
   }
   if (info.isSymlink) throw new Error(path + " is a symlink");
   if (info.isFile === false) throw new Error(path + " is not a file");
-  if (info.size > CLIENT_MAX_FILE_BYTES) {
-    throw new Error(path + " is over the 25 MiB asset limit");
+  if (info.size > CLIENT_CLOUDFLARE_LIMIT.bytes) {
+    throw new Error(
+      path + " is over the " + Client_LimitText(CLIENT_CLOUDFLARE_LIMIT),
+    );
   }
   return await Deno.readFile(path);
 }
@@ -459,15 +465,21 @@ async function readSettings(gameDir, game) {
 /**
  * A game directory's paks from <dataDir>/icaro/<game>/ (dataDir ending in
  * "/"), checked: the name (Client_GameDenyReason), the listing
- * (Client_GamePaks), no symlink on the way, each a pak under the asset limit,
- * and none repeating a file of id's or commercial data in the same data folder
+ * (Client_GamePaks), no symlink on the way, each a pak under limit ({ bytes,
+ * host }; Cloudflare's unless given; icaro.json and the images it names keep
+ * Cloudflare's), and none repeating a file of id's or commercial data in the same data folder
  * (Client_CommercialMatches; own are Icaro's own paks). Its icaro.json, if it
  * has one, is checked with the files it names (game_settings.js). Resolves to
  * { paks, skipped, compared, page }: paks [{ path, from, bytes }] with path in
  * dist/, skipped the names left out, compared how many commercial paks were
  * read, page { settings, icon, shareImage } or null. Throws on a problem. Needs --allow-read for the data folder.
  */
-export async function Client_ReadGame(dataDir, game, own) {
+export async function Client_ReadGame(
+  dataDir,
+  game,
+  own,
+  limit = CLIENT_CLOUDFLARE_LIMIT,
+) {
   const reason = Client_GameDenyReason(game);
   if (reason !== null) {
     throw new Error(
@@ -509,10 +521,10 @@ export async function Client_ReadGame(dataDir, game, own) {
     const from = gameDir + "/" + names[i];
     const info = await Deno.lstat(from);
     if (info.isFile === false) throw new Error(from + " is not a file");
-    if (info.size > CLIENT_MAX_FILE_BYTES) {
+    if (info.size > limit.bytes) {
       throw new Error(
-        from + " is " + info.size + " bytes, over the 25 MiB asset limit: " +
-          "split it into more paks",
+        from + " is " + info.size + " bytes, over the " +
+          Client_LimitText(limit) + ": split it into more paks",
       );
     }
     const bytes = await Deno.readFile(from);
@@ -564,10 +576,10 @@ export async function Client_ReadGame(dataDir, game, own) {
     } catch (e) {
       throw new Error(last.from + ": " + e.message);
     }
-    if (last.bytes.byteLength > CLIENT_MAX_FILE_BYTES) {
+    if (last.bytes.byteLength > limit.bytes) {
       throw new Error(
-        last.from + " with " + CLIENT_SETTINGS_FILE +
-          " is over the 25 MiB asset limit: split it into more paks",
+        last.from + " with " + CLIENT_SETTINGS_FILE + " is over the " +
+          Client_LimitText(limit) + ": split it into more paks",
       );
     }
   }

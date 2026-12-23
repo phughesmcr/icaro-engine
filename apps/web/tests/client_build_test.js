@@ -4,7 +4,11 @@
 // from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
-import { assert, assertThrows } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertRejects,
+  assertThrows,
+} from "../../../tests/support/assert.ts";
 import { Client_BaseProducts } from "../../../tools/client-build/build.js";
 import {
   BUNDLED_PACKAGES,
@@ -43,6 +47,7 @@ import {
   Client_SettingsServiceWorker,
 } from "../../../tools/client-build/game_settings.js";
 import {
+  Client_FileLimit,
   CLIENT_ITCH_LIMITS,
   Client_ItchCheck,
   Client_ItchLeftOut,
@@ -1732,6 +1737,57 @@ Deno.test("client build: an itch zip leaves out what itch can't use", async () =
     );
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a game's pak is checked against the host's file limit", async () => {
+  const game = pakOf({ "maps/start.bsp": bytesOf(11, 9000) });
+  const small = { bytes: 5000, host: "Cloudflare Workers" };
+  const wide = { bytes: 20000, host: "itch.io" };
+  const dirs = [];
+  const sparse = async (bytes) => {
+    const dir = await dataDirOf({ "icaro/mygame/pak0.pak": new Uint8Array(0) });
+    dirs.push(dir);
+    await Deno.truncate(dir + "icaro/mygame/pak0.pak", bytes);
+    return dir;
+  };
+  try {
+    const dir = await dataDirOf({ "icaro/mygame/pak0.pak": game });
+    dirs.push(dir);
+    // over the passed limit is refused, naming it and its host
+    await assertRejects(
+      () => Client_ReadGame(dir, "mygame", [], small),
+      /over the 5000 bytes Cloudflare Workers file limit/,
+    );
+    // and accepted under a wider one
+    await Client_ReadGame(dir, "mygame", [], wide);
+
+    // the real limits, on sparse files: 25 MiB + 1 is Cloudflare's to refuse,
+    // not itch's; itch refuses over 200 MB
+    const over25 = await sparse(25 * 1024 * 1024 + 1);
+    const cloudflare = Client_FileLimit(false);
+    const itch = Client_FileLimit(true);
+    for (const args of [[], [cloudflare]]) {
+      await assertRejects(
+        () => Client_ReadGame(over25, "mygame", [], ...args),
+        /over the 25 MiB Cloudflare Workers file limit/,
+      );
+    }
+    const error = await Client_ReadGame(over25, "mygame", [], itch).then(
+      () => "",
+      (e) => e.message,
+    );
+    assert(
+      /not a pak/.test(error),
+      "itch refused 25 MiB + 1 for its size: " + error,
+    );
+    const over200 = await sparse(200e6 + 1);
+    await assertRejects(
+      () => Client_ReadGame(over200, "mygame", [], itch),
+      /over the 200 MB itch.io file limit/,
+    );
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
   }
 });
 
