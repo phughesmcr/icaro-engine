@@ -108,6 +108,7 @@ function modMakeHull0(mod: Model): void {
 
   const count = nodes.length;
   const tree = new HullTree(count, nodes);
+  tree.file = mod.name;
   const hull = mod.hulls[0];
   hull.tree = tree;
   hull.firstclipnode = 0;

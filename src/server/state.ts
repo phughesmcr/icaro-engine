@@ -73,6 +73,12 @@ export class ServerStatic {
   declare changelevelIssued: boolean;
   /** The maps a game server plays in turn, or none: not in C */
   declare mapRotation: readonly string[];
+  /**
+   * A level change to a map that can't load goes on with another map and
+   * keeps the players, instead of ending the game: a dedicated room's rule
+   * (commands/level.ts). Not in C.
+   */
+  declare survivesBadMap: boolean;
   /** Where the running map is in mapRotation */
   declare mapRotationIndex: number;
   declare spawncount: number;
@@ -93,6 +99,7 @@ export class ServerStatic {
     this.changelevelIssued = false; // cleared when at svSpawnServer
     this.mapRotation = [];
     this.mapRotationIndex = 0;
+    this.survivesBadMap = false;
     this.serverinfo = "";
     // QW/server/server.h: servers spawned since start. NetQuake has no
     // such count; src/platform/browser/net/rtc_lobby.ts uses it to tell its
@@ -480,8 +487,14 @@ export class ClientPmove {
   declare waterJumpTime: number;
   /** The entgravity its last _movevars carried (svCheckEntGravity) */
   declare entgravitySent: number;
+  /**
+   * The box (mins then maxs) of its last pmove step: a change of size is
+   * checked for being stuck (physics.ts svPmoveStep). Starts standard.
+   */
+  declare box: Float32Array;
 
   constructor() {
+    this.box = new Float32Array([-16, -16, -24, 16, 16, 32]);
     this.onladder = false;
     this.jumpHeld = 0;
     this.waterJumpTime = 0;
