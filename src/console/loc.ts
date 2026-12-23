@@ -399,6 +399,7 @@ export function locInit(): void {
       userdefined: false,
       seta: false,
       autocvar: false,
+      program: false,
       source: "code",
       sourceBeforeServer: "code",
       callback: null,

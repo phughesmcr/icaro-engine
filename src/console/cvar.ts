@@ -9,8 +9,10 @@
 export {
   cvarCommand,
   cvarCreate,
+  cvarCreateProgram,
   cvarFindVar,
   cvarHoldsTemporary,
+  cvarIsProgramKey,
   cvarRegisterVariable,
   cvarReset,
   cvarRestoreServerChanges,

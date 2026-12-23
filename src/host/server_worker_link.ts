@@ -17,6 +17,7 @@ import { hostAskLoadLastSave } from "./ask_load.ts";
 import { conPrintf } from "../console/print.ts";
 import { cbufAddText } from "../console/cmd.ts";
 import {
+  cvarCreate,
   cvarFindVar,
   cvarSet,
   cvarSetChangeListener,
@@ -448,12 +449,16 @@ function createServerWorker(worker: Worker): ServerWorker {
     },
   };
 
-  const setCvar = (name: string, value: string): void => {
+  const setCvar = (name: string, value: string, def?: string): void => {
     const variable = cvarFindVar(name);
-    if (variable === null || variable.string === value) return;
+    if (variable === null && def === undefined) return;
+    if (variable !== null && variable.string === value) return;
     mirroring = true;
     try {
-      cvarSet(name, value);
+      // a cvar a program made as saved: the page's copy keeps nothing, the
+      // Worker's does, and a change here reaches it
+      if (variable === null) cvarCreate(name, def!);
+      if (cvarFindVar(name)?.string !== value) cvarSet(name, value);
     } finally {
       mirroring = false;
     }
@@ -501,7 +506,7 @@ function createServerWorker(worker: Worker): ServerWorker {
         conPrintf("%s", message.text);
         return;
       case "cvar":
-        setCvar(message.name, message.value);
+        setCvar(message.name, message.value, message.def);
         return;
       case "status": {
         const status = message.status;

@@ -120,6 +120,7 @@ import {
   clResetPrediction,
   clStoreCommand,
 } from "../../../src/client/predict/prediction.ts";
+import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
 import { shellPort } from "../../../src/platform/ports/shell_port.ts";
 import {
   csqcFontClear,
@@ -4185,6 +4186,46 @@ Deno.test("csqc common builtins: registercvar makes a cvar once, and not past th
     assert(cmdFindCommand("bind") !== null, "bind is still a command");
   } finally {
     clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc registercvar's saved flag: the player's own program keeps a setting; a downloaded one neither writes nor reads one", () => {
+  const map = new Map();
+  storageRegisterSettings({
+    get: (key) => map.get(key) ?? null,
+    set: (key, value) => void map.set(key, value),
+    remove: (key) => void map.delete(key),
+    keys: () => [...map.keys()],
+  });
+  const calls = (name) => [["registercvar", name, "1", { f: 32 }]];
+  try {
+    map.set("quake_progcvar_csqcsave_own", "5");
+    loadWith({ CSQC_Init: calls("csqcsave_own"), CSQC_DrawHud: [] }, false);
+    try {
+      assertEqual(cvarVariableString("csqcsave_own"), "5", "read back");
+      cvarSet("csqcsave_own", "6");
+      assertEqual(map.get("quake_progcvar_csqcsave_own"), "6", "saved");
+    } finally {
+      clShutdownCSProgs();
+    }
+
+    // another mod's saved value, and the server's program
+    map.set("quake_progcvar_csqcsave_down", "5");
+    loadWith({ CSQC_Init: calls("csqcsave_down"), CSQC_DrawHud: [] }, true);
+    try {
+      assertEqual(cvarVariableString("csqcsave_down"), "1", "not read");
+      cvarSet("csqcsave_down", "6");
+      assertEqual(map.get("quake_progcvar_csqcsave_down"), "5", "not written");
+      assertEqual(map.size, 2, "no other key");
+    } finally {
+      clShutdownCSProgs();
+    }
+
+    // the flag doesn't outlive the program
+    loadWith({ CSQC_Init: [], CSQC_DrawHud: [] }, false);
+    clShutdownCSProgs();
+  } finally {
+    storageRegisterSettings(null);
   }
 });
 

@@ -9,8 +9,9 @@
 
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { comBaseGameDirName, comModDirs } from "../../fs/game_files.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../opcodes.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "../opcodes.ts";
 import {
+  prGlobalFloat,
   prGlobalInt,
   prSetGlobalFloat,
   prSetGlobalInt,
@@ -19,6 +20,7 @@ import {
 import { prGlobalString, prSetTempString } from "../progs_strings.ts";
 import {
   cvarCreate,
+  cvarCreateProgram,
   cvarFindVar,
   cvarSet,
   cvarVariableValue,
@@ -162,26 +164,47 @@ export function pfCvarType(): void {
   let type = 0;
   if (variable !== null) {
     type = 1;
-    if (variable.archive === true || variable.seta === true) type |= 2;
+    if (
+      variable.archive === true || variable.seta === true ||
+      variable.program === true
+    ) type |= 2;
     if (variable.userdefined !== true) type |= 8;
   }
   prSetGlobalFloat(OFS_RETURN, type);
 }
 
+/** DarkPlaces' registercvar flag for a saved cvar (FTEQW maps it to CVAR_ARCHIVE) */
+const DP_CVAR_SAVE = 1 << 5;
+
 /**
- * float(string name, string value) registercvar = #93: 1 for a new cvar, 0
- * for one that exists (left as it is) or a name that can't be one.
- * Deviation: the DarkPlaces flags are ignored (no cvar a program makes is
- * saved or sent); Quakespasm-Spiked reads the value from the name's argument
- * and returns nothing.
+ * float(string name, string value, optional float flags) registercvar = #93:
+ * 1 for a new cvar, 0 for one that exists (left as it is) or a name that can't
+ * be one. `canSave` is whether this program may keep a setting: a program from
+ * the player's own files, on a machine that has a player (cvarCreateProgram).
+ * Deviations: of the DarkPlaces flags only 1<<5 (saved) is read; FTEQW's cheat
+ * (1<<4), serverinfo (1<<8), userinfo (1<<9) and nounsafeexpand (1<<11), and
+ * any other bit, are ignored without FTEQW's warning, so no cvar a program
+ * makes is sent or protected. FTEQW reads the value only when there are more
+ * than two arguments, which is not copied; Quakespasm-Spiked reads it from the
+ * name's argument and returns nothing. A saved cvar the program may not keep,
+ * or whose name or count is refused, is made as an unsaved one.
  * @see FTEQW engine/common/pr_bgcmd.c PF_registercvar
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_registercvar
  */
-export function pfRegistercvar(): void {
+export function pfRegistercvarSaving(canSave: boolean): void {
   const name = prGlobalString(OFS_PARM0);
   prSetGlobalFloat(OFS_RETURN, 0);
   if (name === "" || /[\s";]/.test(name)) return;
   if (cvarFindVar(name) !== null) return;
   const value = qcvm.prArgc > 1 ? prGlobalString(OFS_PARM1) : "";
-  if (cvarCreate(name, value) !== null) prSetGlobalFloat(OFS_RETURN, 1);
+  const flags = qcvm.prArgc > 2 ? Math.trunc(prGlobalFloat(OFS_PARM2)) : 0;
+  let variable = null;
+  if (canSave === true && (flags & DP_CVAR_SAVE) !== 0) {
+    variable = cvarCreateProgram(name, value);
+    if (variable === null) {
+      conDPrintf("registercvar: can't save %s\n", name);
+    }
+  }
+  variable ??= cvarCreate(name, value);
+  if (variable !== null) prSetGlobalFloat(OFS_RETURN, 1);
 }

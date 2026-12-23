@@ -207,7 +207,11 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./net.ts";
-import { clCSQCCommonClear, csqcCommonRows } from "./shared.ts";
+import {
+  clCSQCCommonClear,
+  clCSQCCommonSetDownloaded,
+  csqcCommonRows,
+} from "./shared.ts";
 import { csqcFileRows, csqcFilesSetDownloaded } from "./files.ts";
 import { csqcHostcacheClear, csqcHostcacheRows } from "./host_cache.ts";
 import {
@@ -1424,6 +1428,8 @@ export function clLoadCSProgsFrom(
     csqcDeltaLoad(csqc.full);
     const programHash = comBlockChecksum(new Uint8Array(data!));
     csqcUriLoad(csqcFunction, downloaded, programHash, csqcExecute);
+    // a downloaded program may save no cvar (registercvar)
+    clCSQCCommonSetDownloaded(downloaded);
     // a downloaded program writes only under data/csqc/<hash>/, with a quota
     csqcFilesSetDownloaded(
       downloaded ? (programHash >>> 0).toString(16) : null,
