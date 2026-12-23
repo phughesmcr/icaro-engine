@@ -414,6 +414,8 @@ Deno.test("runstandardplayerphysics runs the client's physics on the entity and 
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
       const e = clQcvm.edictTable.edicts[spawned];
+      e.v.mins.set([-16, -16, -24]);
+      e.v.maxs.set([16, 16, 32]);
       e.v.movetype = MOVETYPE_WALK;
       e.v.origin.set(start);
       e.v.velocity.fill(0);
@@ -454,6 +456,8 @@ Deno.test("runstandardplayerphysics keeps a held jump in .pmove_flags", () =>
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
       const e = clQcvm.edictTable.edicts[spawned];
+      e.v.mins.set([-16, -16, -24]);
+      e.v.maxs.set([16, 16, 32]);
       e.v.movetype = MOVETYPE_WALK;
       e.v.origin.set(start);
       e.v.velocity.fill(0);
@@ -478,6 +482,8 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
       const e = clQcvm.edictTable.edicts[spawned];
+      e.v.mins.set([-16, -16, -24]);
+      e.v.maxs.set([16, 16, 32]);
       e.v.movetype = MOVETYPE_WALK;
       e.v.origin.set(start);
       e.v.velocity.fill(0);
@@ -541,7 +547,7 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
       program.setInput([200, 0, 0], 0, [0, 0, 0], 0.05);
       run();
       assertEqual(flags() & 2, 2, "on the ladder");
-      // NOCLIP's NetQuake arm has no ladder, whatever the last step left
+      // NOCLIP's spectator move has no ladder, whatever the last step left
       inVM(() => ed.v.movetype = MOVETYPE_NOCLIP);
       run();
       assertEqual(flags() & 2, 0, "no ladder in NOCLIP");
@@ -562,6 +568,8 @@ Deno.test("runstandardplayerphysics moves against the program's own solids and s
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
       const e = clQcvm.edictTable.edicts[spawned];
+      e.v.mins.set([-16, -16, -24]);
+      e.v.maxs.set([16, 16, 32]);
       e.v.movetype = MOVETYPE_WALK;
       e.v.origin.set(start);
       e.v.velocity.fill(0);

@@ -474,6 +474,8 @@ export class HullTree {
   declare normal: Float32Array;
   /** The plane's distance from the origin along its normal. */
   declare dist: Float64Array;
+  /** The .bsp the nodes came from, for an error message; "" for a box. */
+  file = "";
 
   /** Creates a tree of `count` clipnodes, all zero, or with `nodes`' planes. */
   constructor(count: number, nodes: NodeTable | null = null) {

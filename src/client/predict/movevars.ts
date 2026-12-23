@@ -11,7 +11,7 @@ export const clientMovevars = createMovevars();
 
 /** Bound on each _movevars value: far above any real cvar, yet finite. */
 const MOVEVARS_LIMIT = 1e9;
-const movevarsArgs = new Float64Array(16);
+const movevarsArgs = new Float64Array(17);
 
 /**
  * Console command handler for _movevars. The server sends this via svc_stufftext
@@ -24,7 +24,9 @@ const movevarsArgs = new Float64Array(16);
  * arguments 14 and 15 are the mask of the server's sv_gameplayfix_*
  * movement options (phys_cvars.ts NQFIX_*) and its pm_bunnyspeedcap, sent
  * only when one is on, so a _movevars without them means none: they are
- * reset, not left as an earlier server set them.
+ * reset, not left as an earlier server set them. Optional argument 16 is the
+ * water drag and 17 is 1 for a progs with SV_RunClientCommand
+ * (Movevars.programmove).
  *
  * Deviation (FTEQW-style hardening): each value is bounded to
  * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns
@@ -38,7 +40,7 @@ export function clMovevarsF() {
   }
 
   const v = movevarsArgs;
-  const count = argc < 17 ? argc - 1 : 16;
+  const count = argc < 18 ? argc - 1 : 17;
   for (let i = 0; i < count; i++) {
     let x = qAtof(cmdArgv(i + 1));
     if (Number.isNaN(x)) {
@@ -73,4 +75,6 @@ export function clMovevarsF() {
   clientMovevars.bunnyspeedcap = count >= 15 ? v[14] : 0;
   // the QuakeC water drag the server predicts (sv_predict_waterdrag)
   clientMovevars.waterdrag = count >= 16 ? v[15] : 0;
+  // whether the server's progs moves its players with SV_RunClientCommand
+  clientMovevars.programmove = count >= 17 && v[16] !== 0 ? 1 : 0;
 }

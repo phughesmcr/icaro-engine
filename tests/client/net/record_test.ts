@@ -86,6 +86,7 @@ const {
   PF_SCALE,
   PE_LERPFINISH,
   PE_SCALE,
+  PE_TAGINFO,
   momentToWire,
   SU_ACTIVEWEAPON,
   SU_AMMO,
@@ -813,6 +814,41 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(p2.scale, 48, "player scale, from PF_SCALE");
   assertEqual(p2.lerpfinish, 100, "player lerp finish, from PF_LERPFINISH");
   assertEqual(p1.scale, 16, "a player without PF_SCALE has the default");
+});
+
+Deno.test("an attached entity is left out, as 999 has no attachment and its origin is an offset", () => {
+  const demo = withRecording(() => {
+    baseline(300, {
+      model: 4,
+      frame: 0,
+      colormap: 0,
+      skin: 0,
+      origin: [0, 0, 40],
+      angles: [0, 0, 0],
+      alpha: 0,
+    });
+    snapshot(1, [], [{
+      num: 300,
+      write: (w) => {
+        w.byte(PE_MOREBITS);
+        w.byte(0);
+      },
+    }]);
+    snapshot(2, [], [{
+      num: 300,
+      write: (w) => {
+        w.byte(PE_MOREBITS);
+        w.byte(PE_EXTEND2 >> 8);
+        w.byte(PE_TAGINFO >> 16);
+        w.short(5);
+        w.byte(0);
+      },
+    }]);
+  });
+  assert(demo !== null, "no recording");
+  const snaps = readDemo(demo.data).filter((m) => m.time !== null);
+  assertEqual(snaps[0].entities.has(300), true, "free");
+  assertEqual(snaps[1].entities.has(300), false, "attached");
 });
 
 Deno.test("svc_clientdata is recorded in FitzQuake's layout of what was parsed", () => {

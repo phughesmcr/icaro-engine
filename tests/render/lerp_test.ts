@@ -1120,3 +1120,22 @@ Deno.test("R_SetupAliasFrame with LERP_EXPLICIT takes its poses and blend from t
     assertEqual(ld.pose1, 0, "an out-of-range frame is 0");
     assertEqual(ld.pose2, 0);
   }));
+
+Deno.test("an attached entity slides over its parent's finish time, not its own lerpfinish", () =>
+  withLerp(0, 1, () => {
+    const e = makeEntity();
+    const ld = new LerpData();
+    e.lerpflags |= LERP_MOVESTEP | LERP_FINISH;
+    e.lerpfinish = 1000; // its own animation timing
+    e.tagEntity = 2;
+    e.slideInherit = true;
+    e.slideFinish = 0; // the parent thinks every 0.1 s
+    e.origin[0] = 100;
+    cl.time = 5.0;
+    rSetupEntityTransform(e, ld);
+    e.origin[0] = 108;
+    rSetupEntityTransform(e, ld);
+    cl.time = 5.05;
+    rSetupEntityTransform(e, ld);
+    assertNear(ld.origin[0], 104, 1e-4, "halfway over 0.1 s");
+  }));

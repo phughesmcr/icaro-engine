@@ -262,7 +262,7 @@ export const NET_MAX_PACKET_BYTES = NET_MAXMESSAGE + NET_PACKET_HEADER_BYTES;
  * svc_serverinfo. It is declared here, in the platform layer, because the
  * handshake is; protocol_defs.ts re-exports it with the history of each bump.
  */
-export const ICARO_REVISION = 22;
+export const ICARO_REVISION = 25;
 
 export const HANDSHAKE_ACCEPT = 0;
 export const HANDSHAKE_REJECT = 1;

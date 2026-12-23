@@ -4246,6 +4246,9 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
     assertEqual(own.upper, -1, "no top colour");
     const named = csqcSkinOf(eds[1]);
     assertEqual(named.image, "fallback.tga", 'the "" surface is the fallback');
+    assertEqual(named.surfaces.get("wing"), "w.tga", "a named surface's image");
+    assertEqual(named.surfaces.has(""), false, "the fallback is not a surface");
+    assertEqual(named.fallback, "fallback.tga", 'the "" line');
     assertEqual(csqcSkinOf(eds[2]), null, "a missing file leaves the model's");
     assertEqual(csqcSkinCount(), 2);
     edFree(eds[0]);

@@ -1886,6 +1886,141 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
   }
 });
 
+Deno.test("svc_playerinfo with every extension field set at once reads each back, and uses each bit once", async () => {
+  const { prExtfields } = await import("../../../src/vm/edict.ts");
+  const protocol = await import("../../../src/net/protocol/protocol_defs.ts");
+  const snap = await import("../../../src/net/protocol/snapshot_state.ts");
+  const { clPlayerColormodOf, clEntityScale, clEntityLerpFinish } =
+    await import(
+      "../../../src/client/net/parse/entity_ext.ts"
+    );
+  const { clEntityTrailEffect, clEntityEmitEffect } = await import(
+    "../../../src/client/slots.ts"
+  );
+  const { colormodEncode, entScaleEncode } = await import(
+    "../../../src/sim/limits.ts"
+  );
+  // the PF_* bits are all different, and PF_KNOWN holds each of them
+  const bits = Object.entries(protocol).filter(([k, v]) =>
+    k.startsWith("PF_") && k !== "PF_KNOWN" && k !== "PF_STATE" &&
+    typeof v === "number" && (v & (v - 1)) === 0 && v !== 0
+  );
+  let seen = 0;
+  for (const [k, v] of bits) {
+    assertEqual((seen & v) === 0, true, k + " shares its bit");
+    seen |= v;
+    assertEqual((protocol.PF_KNOWN & v) !== 0, true, k + " is in PF_KNOWN");
+  }
+  assertEqual(
+    (protocol.PF_COLORMOD | protocol.PF_SIZE) >>> 0,
+    (1 << 26) | (1 << 27),
+    "revision 23's bit 26 and revision 25's bit 27",
+  );
+  // the player's fields do not overlap in a slot (ints, then floats)
+  assertEqual(snap.PS_COLORMOD < snap.PS_MINS, true, "colormod before the box");
+  assertEqual(snap.PS_MINS + 3 <= snap.PS_MAXS, true, "mins, then maxs");
+  assertEqual(snap.PS_MAXS + 3 <= snap.PS_FIELDS, true, "all in a slot");
+
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldPrecache = sv.modelPrecache;
+  const oldTime = sv.time;
+  const saved = [
+    prExtfields.scale,
+    prExtfields.colormod,
+    prExtfields.traileffectnum,
+    prExtfields.emiteffectnum,
+  ];
+  const edicts = prAllocEdicts(3, 105);
+  try {
+    prExtfields.colormod = 90; // three floats
+    prExtfields.scale = 100;
+    prExtfields.traileffectnum = 101;
+    prExtfields.emiteffectnum = 102;
+    sv.modelPrecache = ["", "progs/player.mdl"];
+    sv.time = 1;
+    svs.maxclients = 1;
+    const ent = edicts[1];
+    ent.v.modelindex = 1;
+    ent.v.health = 100;
+    ent.v.frame = 400;
+    ent.v.weaponframe = 600;
+    ent.v.nextthink = 1.5;
+    ent.sendinterval = true;
+    ent.alpha = 64;
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 12.5]);
+    const fields = ent._fieldAccessor;
+    fields.setFloat(90, 0.25);
+    fields.setFloat(91, 0.5);
+    fields.setFloat(92, 1);
+    fields.setFloat(100, 2);
+    fields.setFloat(101, 3);
+    fields.setFloat(102, 4);
+    svs.clients = [{
+      ...snapshotFields(),
+      csqc: {},
+      pmove: {},
+      teleport: {},
+      active: true,
+      spawned: true,
+      edict: ent,
+      localtime: 0,
+      hold: {},
+      move: {},
+    }];
+    const msg = makeMsg(300);
+    svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
+    const flags = playerFlags(msg);
+    for (
+      const name of [
+        "PF_ALPHA",
+        "PF_SCALE",
+        "PF_LERPFINISH",
+        "PF_TRAILEFFECT",
+        "PF_EMITEFFECT",
+        "PF_COLORMOD",
+        "PF_SIZE",
+      ]
+    ) {
+      assertEqual((flags & protocol[name]) !== 0, true, name + " is sent");
+    }
+    assertEqual((flags & ~protocol.PF_KNOWN) === 0, true, "only known bits");
+
+    clientParse(PROTOCOL_ICARO, (m) => {
+      cl.maxclients = 1;
+      copyInto(m, msg);
+    }, () => {
+      const p = clGetPredictedPlayer(0);
+      assertEqual(p.frame, 400, "frame");
+      assertEqual(p.weaponframe, 600, "weaponframe");
+      assertEqual(p.alpha, 64, "alpha");
+      assertEqual(Array.from(p.mins).join(), "-16,-16,-24", "mins");
+      assertEqual(Array.from(p.maxs).join(), "16,16,12.5", "maxs");
+      assertEqual(
+        clPlayerColormodOf(1),
+        colormodEncode(0.25, 0.5, 1),
+        "colormod",
+      );
+      assertEqual(clEntityScale(1), entScaleEncode(2), "scale");
+      assertEqual(clEntityLerpFinish(1) > 0, true, "lerpfinish");
+      assertEqual(clEntityTrailEffect(1), 3, "trail effect");
+      assertEqual(clEntityEmitEffect(1), 4, "emit effect");
+    });
+  } finally {
+    [
+      prExtfields.scale,
+      prExtfields.colormod,
+      prExtfields.traileffectnum,
+      prExtfields.emiteffectnum,
+    ] = saved;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    sv.modelPrecache = oldPrecache;
+    sv.time = oldTime;
+  }
+});
+
 Deno.test("entAlphaEncode / DECODE / TOSAVE match Ironwail", () => {
   assertEqual(entAlphaEncode(0), ENTALPHA_DEFAULT, "encode 0");
   assertEqual(entAlphaEncode(1), ENTALPHA_ONE, "encode 1");

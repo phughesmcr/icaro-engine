@@ -151,7 +151,7 @@ otherwise, where there is one.
 | `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |
 | Filters, links and health colours for entity boxes (`r_showbboxes_*`) | IW | missing | |
-| `colormod` | QSS, FTE | missing | |
+| `colormod` | QSS, FTE | done | the tint multiplies an alias, MD5 or IQM model's light, so a skin's fullbright layer isn't tinted, as in Quakespasm-Spiked; it also tints brush entities (not their liquids) and sprites, which Quakespasm-Spiked tints only with the red value. A model drawn with no light (no world loaded) isn't tinted. Not checked on a phone (unchecked) |
 | `devstats` | QS, IW | missing | |
 | `r_drawflat` | id, QS | missing | needs a colour for each polygon |
 | `r_stereo`, `r_stereodepth` | QS | missing | |

@@ -123,7 +123,7 @@ engine's table), the server's is `GameModule.writeClientdata`
 (`src/game-api/game_module.ts`), a delta from the base's client data (see
 [Snapshot deltas](#snapshot-deltas)). A second game with its own wire would also
 need its own stats, escape ids from 0x8000, and entity fields in the free `PE_*`
-bits 21 to 23 and `PF_*` bits 26 to 30, which are a new revision. It might later also need its own movement rules for
+bit 23 and `PF_*` bits 27 to 30, which are a new revision. It might later also need its own movement rules for
 prediction (`src/sim/pmove/pmove.ts`, movevars).
 
 ### Versioning rules
@@ -181,9 +181,10 @@ byte, which the client checks against the age.
   overflow) is sent from the default: zeros, the player model, the default
   alpha and scale. Only the players written go in the record.
 - `PF_*` delta bits mean "changed": the origin, frame, command, velocity, weapon
-  frame, effects, model, skin, alpha, scale, think moment and particle effects.
+  frame, effects, model, skin, alpha, scale, think moment, particle effects and
+  `colormod`.
   Value bits are the state in every message: `PF_MSEC`, `PF_DEAD`, `PF_GIB`,
-  `PF_FLY`, `PF_NOCLIP`, `PF_NOPREDICT`, `PF_TELEPORT`. The usercmd is a delta
+  `PF_FLY`, `PF_NOCLIP`, `PF_NOPREDICT`, `PF_TELEPORT`. `PF_SIZE` (bit 27) is a delta bit: the player's box as six floats, mins then maxs, sent only when it isn't the standard one. `PF_COLORMOD` (bit 26) comes before it. Bits 28 to 30 are free. The usercmd is a delta
   from the base's. Fields follow in bit order, and `PF_EXTEND` and `PF_EXTEND2`
   add the bytes of bits 16 to 23 and 24 to 31.
 - `svc_clientdata` (15) stays the profile's message. The `quake` profile keeps
@@ -260,10 +261,29 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 ## Decisions
 
+- Revision 24 sends an entity's attachment (`setattachment`, `.tag_entity` and
+  `.tag_index`) as `PE_TAGINFO` (bit 22): an entity number (a short) and the
+  index (a byte), as Quakespasm-Spiked's `UF_TAGINFO`. The server doesn't move
+  the child: its origin and angles are an offset, and the client places it
+  (`clAttachEntities`) after the parent's own interpolation and, for the local
+  player, prediction, so it can't lag or smear at a teleport. Players are not
+  sent attached to anything (no `PF_*` bit). The server tests the PVS of the
+  top of the chain, which it climbs ten steps at most, where Quakespasm-Spiked's
+  climb has no limit and hangs on a loop. The client takes the tag from the
+  snapshot the drawn origin comes from, and doesn't lerp across a change of it.
+  Protocol 999 recordings leave attached entities out.
+
+- Revision 23 sends an entity's `.colormod` (Quakespasm-Spiked's tint) as `PE_COLORMOD`
+  (bit 21) and `PF_COLORMOD` (bit 26): three bytes, value * 32, red first. The
+  untinted state is 0 0 0, not Quakespasm-Spiked's 32 32 32, so an entity with no
+  tint costs nothing. Protocol 999 demos carry no tint, so a recorded demo plays
+  untinted.
+
 - Revision 22 sends what Icaro's own protocol had no reason to round: entity
   coordinates are floats, angles (entities, `svc_setangle`, the teleport turn)
   are 16 bits, effects are a long, the active weapon is the whole `.weapon` and
   `svc_icaro_stopsound` (105, what `stopsound()` sends) is a short entity and a byte channel, as `svc_sound` can start them; `svc_stopsound` keeps NetQuake's packed short for the progs that write it.
+- Revision 25 sends a player's box exactly, as `PF_SIZE`, so the client can predict a player of any size; `PS_FIELDS` is 31 (`PS_COLORMOD` is slot 24, the box takes slots 25 to 30) and `_movevars` has a 17th argument, `programmove`.
 - Revision 21's deltas keep velocity in `svc_clientdata`, keep the `from` byte of
   `svc_deltapacketentities`, send `PF_*`'s extension byte while a rare value bit
   is set, and keep float origins (owner, 21 December 2026).

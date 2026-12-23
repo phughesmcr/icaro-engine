@@ -12,8 +12,6 @@ import {
   createPlayerMove,
   MAX_PHYSENTS,
   type Movevars,
-  playerMaxs,
-  playerMins,
   type PlayerMove,
   PM_MOVETYPE_WALK,
   pmClearPhysents,
@@ -123,7 +121,7 @@ function svPortalTransform(
 }
 
 /**
- * Whether ent's step runs pmove: a WALK player with the standard hull, no
+ * Whether ent's step runs pmove: a WALK player of any box, no
  * .customphysics, not paused by .pausetime, in a progs with neither
  * SV_PlayerPhysics (NetQuake's path, with the function in place of
  * SV_ClientThink) nor SV_RunClientCommand (qc_overrides.ts).
@@ -135,21 +133,26 @@ export function svPmoveEligible(ent: Edict): boolean {
 
 /**
  * Whether the client can't predict ent as the server moves it: PF_NOPREDICT.
- * A WALK player moves by pmove; NOCLIP and FLY by NetQuake's arms, on both
- * sides; anything else, or a guard svPmoveEligible tests, is the server's.
- * So is any player whose moves don't run as they arrive (client.move.runs),
- * which SV_Physics moves by NetQuake's walk with the frame.
+ * A WALK player moves by pmove, in its own box (the client has it from
+ * svc_playerinfo); NOCLIP and FLY by NetQuake's arms, on both sides; in a
+ * progs with SV_RunClientCommand all three by pmove's own arms, as
+ * runstandardplayerphysics (#347) moves them, and the client's
+ * clPredictUsercmd takes them under _movevars' programmove. Anything else,
+ * or a guard svPmoveEligible tests, is the server's. So is any player whose
+ * moves don't run as they arrive (client.move.runs), which SV_Physics moves
+ * by NetQuake's walk with the frame.
  */
 export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
   if (!client.move.runs) return true;
   const movetype = ent.v.movetype;
-  // SV_RunClientCommand: the client predicts the walk with playerMove, as
-  // FTEQW and Quakespasm-Spiked do, in the hull it traces. Deviation: they
-  // predict fly and noclip too. The server's #347 flies by PM_FLY, where the
-  // client's replay of a FLY player takes NetQuake's arm; its noclip is QW's
-  // spectator move where the client's is NetQuake's.
+  // SV_RunClientCommand: the client predicts walk, fly and noclip with
+  // playerMove, as FTEQW and Quakespasm-Spiked do. The server's #347 flies by
+  // PM_FLY and noclips by QW's spectator move, and the client's replay takes
+  // those arms when _movevars says the progs has the function
+  // (prediction.ts clPredictUsercmd).
   if (prExtfuncs.SV_RunClientCommand !== 0) {
-    return movetype !== MOVETYPE_WALK || !svStandardHull(ent);
+    return movetype !== MOVETYPE_WALK && movetype !== MOVETYPE_NOCLIP &&
+      movetype !== MOVETYPE_FLY;
   }
   if (
     movetype !== MOVETYPE_WALK && movetype !== MOVETYPE_NOCLIP &&
@@ -160,14 +163,14 @@ export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
   return !svPmoveMovable(ent);
 }
 
-/** Whether ent's box is the one playerMove traces */
-export function svStandardHull(ent: Edict): boolean {
-  const mins = ent.v.mins;
-  const maxs = ent.v.maxs;
-  for (let i = 0; i < 3; i++) {
-    if (mins[i] !== playerMins[i] || maxs[i] !== playerMaxs[i]) return false;
-  }
-  return true;
+/**
+ * Sets s's box to ent's own, which a move traces with (pmove_hull.ts
+ * pmHullFor). Quakespasm-Spiked and FTEQW size pmove from the entity too.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
+ */
+export function svPmoveBox(s: PlayerMove, ent: Edict): void {
+  s.mins.set(ent.v.mins);
+  s.maxs.set(ent.v.maxs);
 }
 
 /** svPmoveEligible's guards but the movetype */
@@ -177,7 +180,6 @@ function svPmoveMovable(ent: Edict): boolean {
   ) {
     return false;
   }
-  if (!svStandardHull(ent)) return false;
   // .customphysics replaces the movetype's physics
   const custom = prExtfields.customphysics;
   if (custom >= 0 && ent._fieldAccessor.getInt32(custom) !== 0) return false;
@@ -317,6 +319,7 @@ export function svPmoveFill(
   s.spectator = false;
   s.nqphysics = false;
   s.movetype = PM_MOVETYPE_WALK;
+  svPmoveBox(s, ent);
   svMovevars.entgravity = svPlayerGravity(ent);
 }
 
