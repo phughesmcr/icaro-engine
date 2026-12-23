@@ -397,6 +397,10 @@ scripts and debugger. `js_run_script` is refused.
 - `remove` refuses the world and players, as FTEQW's does.
 - `traceline` takes a position that isn't a number as 0, and `lightstyle` ignores a
   style past 255 (Quakespasm-Spiked takes 1024; id and QuakeSpasm 64). Demos keep 64.
+- Custom stats (`clientstat`, `globalstat`) go up to 255. In a game over Icaro's base, 32
+  to 63 are the base's and 64 to 255 the game's own. Giving a number that is in use a
+  second field or global replaces the first, as in Ironwail and Quakespasm-Spiked, but
+  with a console warning.
 - `clientstat` refuses strings, as Ironwail and Quakespasm-Spiked do, though Arcane Dimensions asks for
   them.
 - A page fetches sounds, music, maps and most pictures only when something needs them,

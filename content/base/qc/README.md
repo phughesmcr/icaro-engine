@@ -90,9 +90,9 @@ checkpoints and a finish") says how a map uses them.
   there: `walkmove` with no distance says whether there is room and a floor. With no
   room, `spawn_tdeath` moves whoever is in the way, as at a teleporter, and
   `run_moved` keeps a `trigger_timer` there from ending their run.
-- The HUD's program gets its numbers as custom stats (`clientstat`, `globalstat`, 32
-  to 55; the list is at the top of the file). Only a map with a clock or a pickup sends
-  them. A game of your own can use the others.
+- The HUD's program gets its numbers as custom stats (`clientstat`, `globalstat`; the
+  list is at the top of the file). Only a map with a clock or a pickup sends them. 32 to
+  63 are the base's, in use or not; a game of your own has 64 to 255.
 - The results are Quake's intermission (`svc_intermission`), and `results_at` is set
   while they are up. Each player is told from their `PlayerPreThink`, since the engine
   drops what `PutClientInServer` writes to one who joins.
