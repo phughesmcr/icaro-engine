@@ -32,7 +32,7 @@ import { keyState } from "../../console/keys/key_state.ts";
 import { localServer } from "../../host/local_server.ts";
 import { key_game } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
-import { ROLL, STAT_HEALTH } from "../../sim/limits.ts";
+import { MAX_SERVER_CLIENTS, ROLL, STAT_HEALTH } from "../../sim/limits.ts";
 import {
   PF_DEAD,
   PF_FLY,
@@ -202,7 +202,7 @@ class PredictedPlayer {
 }
 
 // Array of predicted players (indices 1-maxclients are players)
-export const MAX_CLIENTS = 16;
+export const MAX_CLIENTS = MAX_SERVER_CLIENTS;
 /** @see QW/client/cl_ents.c predicted_players */
 const predictedPlayers: PredictedPlayer[] = [];
 for (let i = 0; i < MAX_CLIENTS; i++) {

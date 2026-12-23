@@ -16,10 +16,10 @@ float STAT_RUN_CLOCK = 33;
 float STAT_RUN_END = 34;
 float STAT_PICKUPS = 35;
 float STAT_PICKUPS_ALL = 36;
-float STAT_RUN_TIMES = 40; // and 15 more, one for each player
+float STAT_RUN_TIMES = 40; // and 23 more, one for each player (40 to 63)
 
-float RUN_PLAYERS = 16;
-float run_times[16]; // each player's finishing time, or 0
+float RUN_PLAYERS = 24; // the most a room holds (ROOM_MAX_PLAYERS)
+float run_times[24]; // each player's finishing time, or 0
 
 float run_stats;    // the HUD's numbers are set up
 float run_timed;    // the map has a clock

@@ -5,6 +5,7 @@
 
 import { sysPrintf } from "../../src/platform/sys.ts";
 import { joinLog } from "../../src/platform/join_log.ts";
+import { ROOM_MAX_PLAYERS } from "../../src/platform/player_limits.ts";
 import {
   ICARO_REVISION,
   netMessage,
@@ -120,7 +121,7 @@ export class ServerAccept<C extends ServerConnection> {
    * Sessions still handshaking, all clients; open sessions per client
    * address (ipCountKey).
    */
-  maxHandshaking = 16;
+  maxHandshaking = ROOM_MAX_PLAYERS;
   maxPerIp = 8;
   /**
    * Sockets not yet closed, all clients. Play needs a few dozen; this is far

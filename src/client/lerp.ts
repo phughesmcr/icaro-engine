@@ -27,6 +27,7 @@
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
+import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import { CL_INTERP_RATIO_MAX } from "../net/protocol/protocol_defs.ts";
 
@@ -34,7 +35,7 @@ import { CL_INTERP_RATIO_MAX } from "../net/protocol/protocol_defs.ts";
 const LERP_SNAPSHOTS = 32;
 const LERP_MASK = LERP_SNAPSHOTS - 1;
 /** Player slots kept per snapshot: prediction.ts's MAX_CLIENTS */
-const LERP_PLAYERS = 16;
+export const LERP_PLAYERS = MAX_SERVER_CLIENTS;
 /**
  * How far the render time may be steered from the frame's length, as a share
  * of it: 10 % is not seen

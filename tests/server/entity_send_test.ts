@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
+import { PE_UPDATE_MASK } from "../../src/net/protocol/protocol_defs.ts";
 import {
   msgBeginReading,
   msgReadAngle16,
@@ -36,6 +37,10 @@ import {
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
+import {
+  MAX_PLAYERINFO_BYTES,
+  MIN_PACKETENTITIES_BYTES,
+} from "../../src/server/entity_delta.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
@@ -579,5 +584,70 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
     } finally {
       Object.assign(prExtfields, saved);
     }
+  });
+});
+
+Deno.test("SV_WritePlayersToClient keeps room for the player's own entry when the datagram is nearly full", () => {
+  withSavedServer(() => {
+    const edicts = prAllocEdicts(8, 105);
+    sv.modelPrecache = ["", "progs/player.mdl"];
+    sv.time = 1;
+    svs.maxclients = 3;
+    svs.clients = [];
+    for (let i = 0; i < 3; i++) {
+      edicts[i + 1].v.modelindex = 1;
+      svs.clients.push({
+        ...snapshotFields(),
+        csqc: {},
+        pmove: {},
+        teleport: {},
+        active: true,
+        spawned: true,
+        edict: edicts[i + 1],
+        localtime: 0,
+        hold: {},
+        move: {
+          last: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+        },
+      });
+    }
+    const pvs = new Uint8Array(64).fill(255);
+    for (const e of edicts) {
+      e.numLeafs = 1;
+      e.leafnums[0] = 0;
+    }
+
+    // how many bytes one player's entry takes here
+    const probe = makeMsg(1024);
+    svWritePlayersToClient(svs.clients[2], edicts[3], pvs, probe);
+    const entry = probe.cursize / 3;
+
+    // room for one entry past the least the writer asks, which two entries
+    // of the other players would use up in slot order
+    const msg = makeMsg(1024);
+    msg.maxsize = MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES +
+      Math.ceil(entry);
+    svWritePlayersToClient(svs.clients[2], edicts[3], pvs, msg);
+    assert(msg.cursize > 0, "an entry was written");
+    assertEqual(msg.data[0], svc_playerinfo, "a playerinfo came first");
+    assertEqual(msg.data[1], 2, "the player's own entry, in the last slot");
+
+    // the slots left out change from one snapshot to the next
+    const mask = (1 << 2) | (1 << 0) | (1 << 1);
+    const sent = [];
+    for (let seq = 0; seq < 3; seq++) {
+      const self = svs.clients[2];
+      self.outgoingSequence = seq;
+      const m = makeMsg(1024);
+      m.maxsize = msg.maxsize;
+      svWritePlayersToClient(self, edicts[3], pvs, m);
+      const present = self.frames[seq & PE_UPDATE_MASK].players.present;
+      assertEqual(present & 4, 4, "the own entry is always sent, seq " + seq);
+      sent.push(present & mask);
+    }
+    assert(
+      new Set(sent).size > 1,
+      "the same slot is not always the one left out: " + sent,
+    );
   });
 });

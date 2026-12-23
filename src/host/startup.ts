@@ -26,7 +26,7 @@ import {
 } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { locInit, locShutdown } from "../console/loc.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
+import { MAX_BROWSER_HOST_CLIENTS } from "../sim/limits.ts";
 import { max_edicts } from "../vm/edict.ts";
 import { localServer } from "./local_server.ts";
 import {
@@ -201,8 +201,8 @@ export function hostFindMaxClients() {
 
   if (maxClients < 1) {
     maxClients = 8;
-  } else if (maxClients > MAX_SERVER_CLIENTS) {
-    maxClients = MAX_SERVER_CLIENTS;
+  } else if (maxClients > MAX_BROWSER_HOST_CLIENTS) {
+    maxClients = MAX_BROWSER_HOST_CLIENTS;
   }
 
   const server = hostServerState.server;

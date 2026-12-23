@@ -201,6 +201,10 @@ is on [netplay](netplay.md).
 Still Quake's, whichever module runs:
 
 - The touch overlay's fire and weapon buttons send Quake's impulses.
+- A dedicated room takes up to 24 players (`players.max` in `icaro.json` may name 24), but
+  LibreQuake's deathmatch maps have 8 to 12 `info_player_deathmatch` points, so more players
+  than that telefrag each other on spawning (on `lqdm7`, 24 players left 11 dead). Give a
+  game as many spawn points as it has players; [netplay](netplay.md#room-size) has the numbers.
 - `svc_sellscreen` runs `help`, which only Quake's module has.
 - The shared menu screens need Quake's box pictures and menu sounds.
 - The temporary effects, the mission packs and the registered check.

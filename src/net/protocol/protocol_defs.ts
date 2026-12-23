@@ -115,6 +115,8 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 25 adds PF_SIZE: a player's box (the edict's mins and maxs), so
 // the client predicts a player of any size with the hull the server moves it
 // by (docs/wiki/netplay.md).
+// Revision 26 raises MAX_CLIENTS to 24: svc_playerinfo slots go up to 23, so
+// a client of revision 25 (16 slots) can't predict itself in a slot above 15.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;

@@ -10,7 +10,7 @@ import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { comGameSettings } from "../../fs/game_settings.ts";
 import type { GameRoomType } from "../../platform/game_settings.ts";
-import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
+import { MAX_BROWSER_HOST_CLIENTS } from "../../sim/limits.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
 import {
@@ -86,7 +86,7 @@ const mShownY: number[] = gameoptionsCursorTable.slice();
 const LISTED_ROW = 9;
 const HIDEABLE_ROWS = { teamplay: 3, fraglimit: 5, timelimit: 6 } as const;
 let mHiddenCvars: readonly string[] = [];
-let mMaxPlayersLimit = MAX_SERVER_CLIENTS;
+let mMaxPlayersLimit = MAX_BROWSER_HOST_CLIENTS;
 // what the player set here, which the game's first choices don't undo
 let mMaxPlayersChosen = false;
 let mGameTypeChosen = false;
@@ -124,8 +124,12 @@ function mApplyGameSettings(): void {
     mShownRows.push(row);
     mShownY.push(gameoptionsCursorTable[row] - closed);
   }
-  // a room has at least two, as the menu always offered
-  mMaxPlayersLimit = Math.max(2, players.max ?? MAX_SERVER_CLIENTS);
+  // a room has at least two, as the menu always offered; this tab hosts it,
+  // so a game's players.max for a dedicated room is cut to what a tab holds
+  mMaxPlayersLimit = Math.max(
+    2,
+    Math.min(players.max ?? MAX_BROWSER_HOST_CLIENTS, MAX_BROWSER_HOST_CLIENTS),
+  );
   if (mMaxPlayersChosen === false && players.default !== null) {
     maxplayers = Math.max(2, players.default);
   }

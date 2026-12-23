@@ -14,7 +14,7 @@ vector GOLD = '1 0.8 0.3';
 
 float LOW_HEALTH = 25;   // the number turns red
 float PAIN_TIME = 0.2;   // how long the face winces
-float MAX_PLAYERS = 16;
+float MAX_PLAYERS = 24; // the most a room holds (ROOM_MAX_PLAYERS)
 
 // names of pictures in gfx.wad
 string digits[10], low_digits[10];

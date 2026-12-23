@@ -38,7 +38,7 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-ip <addr>` | `127.0.0.1` | The address to listen on, as WinQuake's `-ip` (`net_wins.c`): `0.0.0.0` opens it to other machines. A missing or invalid address stops the server |
 | `-wstls` | off | Serve `wss://` with `-cert` and `-key` |
 | `-cert <path>`, `-key <path>` | `cert.pem`, `key.pem` | The TLS certificate and key. `.gitignore` excludes `*.pem` |
-| `-maxclients <n>` | the game's `players.default` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `4`; either way at most its `players.max` | Most players, 1 to 16 |
+| `-maxclients <n>` | the game's `players.default` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `4`; either way at most its `players.max` | Most players, 1 to 24 |
 | `-maxperip <n>` | `8` | Most connections open from one address, 1 to 999. Raise it for players who share one. Any other value stops the server |
 | `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
 | `-map <name>[,<name>...]` | the game's `firstMap` ([icaro.json](../edge/client/README.md#the-games-own-page-icarojson)), else `start` | The map. With several, a deathmatch room plays them in turn. The server stops at once if one is missing |
@@ -73,12 +73,12 @@ deno task game -map lqdm7,lqdm2,lqdm4 -maxclients 16 -fraglimit 20 -timelimit 10
 - A WebSocket is one ordered stream, so a lost segment delays what follows it.
   Both ends drop unreliable messages rather than queue them while the socket is
   backed up.
-- At most 16 connections may be handshaking and 8 (`-maxperip`) may be open from one
+- At most 24 connections may be handshaking and 8 (`-maxperip`) may be open from one
   address, players behind one router included. An IPv6 address counts as its /64.
 - A handshake has 10 seconds, but a newer connection can take its place: one address
   may have half of `-maxperip` handshaking (4 by default, never more than 8; a
   loopback address, which a proxy that drops the client's gives everyone, all of
-  `-maxperip`), and past that, or with all 16 taken, the oldest unfinished handshake
+  `-maxperip`), and past that, or with all 24 taken, the oldest unfinished handshake
   is dropped.
 - A socket counts until it has really closed: for a client that never answers the
   close, until its TCP connection ends. One address may have 4 × `-maxperip` of them

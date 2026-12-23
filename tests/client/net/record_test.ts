@@ -1323,6 +1323,8 @@ Deno.test("the commands written are a subset of what both engines read", () => {
 Deno.test("a game of more than 16 players can't be recorded", () => {
   const saved = cl.maxclients;
   try {
+    cl.maxclients = 24; // a full dedicated room
+    assertEqual(rec.recCanRecord(), false, "24 players");
     cl.maxclients = 17;
     assertEqual(rec.recCanRecord(), false, "17 players");
     cl.maxclients = 16;

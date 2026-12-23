@@ -11,10 +11,11 @@ import {
 
 const encoder = new TextEncoder();
 
-Deno.test("maxPlayers is clamped to an integer in 1..16", () => {
+Deno.test("maxPlayers is clamped to an integer in 1..16 for a browser's room, 1..24 for a dedicated one", () => {
+  assertEqual(MAX_PLAYERS_LIMIT, 24, "a dedicated room's limit");
   assertEqual(
     Room_ClampMaxPlayers(1e9),
-    MAX_PLAYERS_LIMIT,
+    16,
     "Room_ClampMaxPlayers(1e9)",
   );
   assertEqual(

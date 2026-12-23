@@ -15,6 +15,7 @@ import {
   NETPLAY_PREFIX,
   type netplay_profile_t,
 } from "./client_child.ts";
+import { ROOM_MAX_PLAYERS } from "../../src/platform/player_limits.ts";
 import { NETPLAY_ROOT, netplay_start_room } from "./room.ts";
 import { type netplay_room_stats_t } from "./room_preload.ts";
 import {
@@ -106,7 +107,7 @@ export interface netplay_result_t {
 
 const SIGNON_TIMEOUT_MS = 60000;
 const SPARE_TIMEOUT_MS = 30000;
-const MAX_CLIENTS = 16; // MAX_SERVER_CLIENTS
+const MAX_CLIENTS = ROOM_MAX_PLAYERS;
 
 /** The script with its defaults, or an Error naming what is wrong */
 function checkScript(script: netplay_script_t) {
@@ -136,7 +137,9 @@ function checkScript(script: netplay_script_t) {
   if (Number.isInteger(seed) === false) fail("seed must be an integer");
   if (!(Number.isInteger(runs) && runs > 0)) fail("runs must be 1 or more");
   const count = script.clients?.length ?? 0;
-  if (count < 1 || count > MAX_CLIENTS) fail("1 to 16 clients");
+  if (count < 1 || count > MAX_CLIENTS) {
+    fail("1 to " + MAX_CLIENTS + " clients");
+  }
   const clients = script.clients.map((client) => {
     const { lag = 0, jitter = 0, loss = 0, ...unknown } = client.profile ?? {};
     const keys = Object.keys(unknown);

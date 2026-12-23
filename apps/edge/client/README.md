@@ -128,7 +128,7 @@ Without one, the page keeps Icaro's title, address and share card. With
 | `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
 | `style` | the launcher's and loading screen's look ([web](../../../docs/wiki/web.md#a-games-look)): `backdropWide`, `backdropTall`, `accent`, `font`, `loadingText` |
 | `firstMap` | New Game, the page's first map, the room menu's first level and a dedicated server's map without `-map`: letters, digits and `_`, at most 32. Left out, `start`. The build stops unless the game's paks or Icaro's have `maps/<firstMap>.bsp`; it looks nowhere else |
-| `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 16; the menu always offers at least 2. `default` is also a dedicated server's `-maxclients`, unless one is given, and `max` caps the server's count then too, so `{"max": 2}` gives 2 |
+| `players` | the room menu's first Max players (`default`) and its limit (`max`), 1 to 24; the menu always offers at least 2, and never more than 16, which is what a room hosted in a browser holds. `default` is also a dedicated server's `-maxclients`, unless one is given, and `max` caps the server's count then too, so `{"max": 2}` gives 2 |
 | `rooms` | the room menu's first Game Type (`type`: `coop` or `deathmatch`) and the rows it leaves out (`hide`: `teamplay`, `fraglimit`, `timelimit`), which it sets to 0. `coop` is also a dedicated server's `-coop 1` unless `-coop` is given or `-map` lists several |
 | `lobby` | where the page finds rooms: a `wss:` address ending in `/lobby`, with no user name, `?` or `#`. Left out, `/mp/lobby` on the page's own host |
 

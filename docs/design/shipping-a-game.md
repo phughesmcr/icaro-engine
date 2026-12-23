@@ -192,7 +192,7 @@ writes from it), `GameManifest` (code) or `icaro-module.txt` (which names a game
 | `icon`, `shareImage` | build | page, app and share card. Icaro's launch images are left out |
 | `style` | build | the launcher's and loading screen's look, every key optional: `backdropWide` and `backdropTall` (a `.png` or `.jpg` beside `icaro.json`; one alone does for both orientations, and is drawn smoothly), `accent` (`#rrggbb`, in place of the gold of the title's letters, the main button's border and text, the status text and the loading bar; the build warns under 4.5:1 contrast on the launcher's dark background), `font` (a `.woff2`, `.woff`, `.ttf` or `.otf` beside `icaro.json`, with normal font smoothing) and `loadingText` (one line, in place of the description on the loading screen). Text sits on the backdrop, so darken a busy or bright picture first. Icaro's own backdrops and font are left out of the build |
 | `firstMap` | engine | New Game, the page's first map and the room menu |
-| `players` | engine | the room menu; `max` is at most 16, the engine's limit |
+| `players` | engine | the room menu; `max` is at most 24, a dedicated room's limit (a room hosted in a browser holds 16) |
 | `rooms` | engine | the room menu's first choices, and the rows to leave out |
 | `lobby` | build, engine | where rooms are found. Left out: `/mp/lobby` on the page's own host, as now |
 | `touch` | engine | up to 8 more buttons, the number a player's own layout may add. Each sends an impulse, not a console command, and may show only while a stat is nonzero |

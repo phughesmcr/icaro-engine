@@ -199,7 +199,7 @@ block's header. FTEQW writes a float with `%f`; here a word that isn't a string 
 | `sv_gameplayfix_elevators`: a lift nudges a player it would catch on | IW | done | on by default (2), as in Ironwail |
 | A dropped client's body stays visible | id | done | sent as a dead player |
 | Choosing which clients see an entity, `.customizeentityforclient` included | QSS, FTE | partial | a `viewmodelforclient` entity isn't sent to anyone, its player included |
-| More than 16 players | QSS | missing | a server takes 16; the client can read 255 |
+| More than 16 players | QSS | partial | a dedicated room takes 24 and a browser's room 16 ([netplay](netplay.md#room-size)); the client can read 255 |
 | Clipping against rotated brush models | QSS, FTE | missing | `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
 | `sv_netsort`: the nearest and largest entities first when there are too many to send | IW | missing | |
 | `map_checks` | IW | missing | |

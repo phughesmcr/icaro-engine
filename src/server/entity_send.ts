@@ -415,7 +415,25 @@ export function svWritePlayersToClient(
   const ti = record.ints;
   const tf = record.floats;
 
+  // The slot of the player this snapshot is for, or -1. A player is only
+  // written if the player's own entry, when it comes later, still has its
+  // room: prediction needs it, so the others are left out of this snapshot.
+  // The loop starts at a different slot each snapshot (a slot byte names each
+  // player, so the order is free), so it is not always the same slots that
+  // are left out when the datagram is full.
+  let selfSlot = -1;
   for (let j = 0; j < svs.maxclients; j++) {
+    if (svs.clients[j].edict === clent) {
+      selfSlot = j;
+      break;
+    }
+  }
+
+  const count = svs.maxclients;
+  const start = client.outgoingSequence % count;
+  const selfPos = selfSlot >= 0 ? (selfSlot - start + count) % count : -1;
+  for (let n = 0; n < count; n++) {
+    const j = start + n < count ? start + n : start + n - count;
     const cl = svs.clients[j];
     const ent = cl.edict;
     if (ent == null || ent.v == null) {
@@ -449,13 +467,22 @@ export function svWritePlayersToClient(
 
     // leave room for this player and an empty packetentities after it;
     // C has no playerinfo, so this mirrors its per-entity overflow check.
-    // The players after it are not in this snapshot.
-    if (
-      msg.maxsize - msg.cursize <
-        MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES
-    ) {
+    // The players after it are not in this snapshot, and a player's own
+    // entry, if it comes after this one, keeps its room.
+    const room = msg.maxsize - msg.cursize;
+    if (room < MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES) {
       conPrintf("packet overflow\n");
       return;
+    }
+    // no room for this player and the player's own entry after it: this
+    // one is left out, as the one above leaves out the rest, and the loop
+    // goes on to the own entry
+    if (
+      selfPos > n &&
+      room < 2 * MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES
+    ) {
+      conPrintf("packet overflow\n");
+      continue;
     }
 
     // the base: the player's state in it, or the default if not there

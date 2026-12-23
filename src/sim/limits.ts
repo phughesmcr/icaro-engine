@@ -2,6 +2,10 @@
 // Core engine limits and entity encoding. Imports nothing from the renderer or game layer so both
 // core and dedicated servers can import it without pulling in Three.js or gl_*.
 
+import {
+  BROWSER_HOST_MAX_PLAYERS,
+  ROOM_MAX_PLAYERS,
+} from "../platform/player_limits.ts";
 import { CONTENTS_CLIP, CONTENTS_SOLID } from "./model/bspfile.ts";
 
 export const VERSION = 1.09;
@@ -97,10 +101,12 @@ export const MAX_SOUNDS = 2048; // johnfitz -- was 256
  */
 export const MAX_SCOREBOARD = 255;
 /**
- * Players this server hosts
+ * Players a dedicated room hosts (id's limit is 16).
  * @see WinQuake/quakedef.h MAX_SCOREBOARD
  */
-export const MAX_SERVER_CLIENTS = 16;
+export const MAX_SERVER_CLIENTS = ROOM_MAX_PLAYERS;
+/** Players a room hosted in a browser holds: see BROWSER_HOST_MAX_PLAYERS */
+export const MAX_BROWSER_HOST_CLIENTS = BROWSER_HOST_MAX_PLAYERS;
 export const MAX_SCOREBOARDNAME = 32;
 
 export const SAVEGAME_COMMENT_LENGTH = 39;

@@ -7,7 +7,7 @@ import { conPrintf } from "../console/print.ts";
 import { cvarSetServerBroadcast } from "../console/cvar.ts";
 import { msgWriteByte } from "../net/msg_write.ts";
 import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
+import { MAX_BROWSER_HOST_CLIENTS } from "../sim/limits.ts";
 import {
   netCanSendMessage,
   netForgetRefused,
@@ -40,7 +40,7 @@ export function svHostInit(game: GameModule): void {
  */
 export function svAllocClients(maxClients: number): void {
   svs.maxclients = maxClients;
-  svs.maxclientslimit = MAX_SERVER_CLIENTS;
+  svs.maxclientslimit = MAX_BROWSER_HOST_CLIENTS;
   svs.clients = [];
   for (let i = 0; i < svs.maxclientslimit; i++) {
     svs.clients[i] = new Client();

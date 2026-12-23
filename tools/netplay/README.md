@@ -1,7 +1,7 @@
 # netplay
 
 The multiplayer harness: one room
-(`apps/room-server/game_server.ts`) and 1 to 16 headless clients
+(`apps/room-server/game_server.ts`) and 1 to 24 headless clients
 (`apps/headless/host.ts`), each in a process of its own with its own latency
 and loss, run a script and report what each measured. They talk over a real
 WebSocket on `127.0.0.1`; nothing listens on another address. The room and the clients exit when the run ends, however it ends.
