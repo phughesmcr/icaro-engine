@@ -42,6 +42,12 @@ Deno.test("serve files: extension allowlist", () => {
   for (const ext of cdAudioDetectMusicExtensions(null, true)) {
     assert(Serve_IsAllowedGameFile("music/track02." + ext), ext + " allowed");
   }
+  // a loose CSQC font (loadfont) and IQM model are served and listed
+  for (const name of ["fonts/a.ttf", "fonts/A.OTF", "models/a.iqm"]) {
+    assert(Serve_IsAllowedGameFile(name), name + " allowed");
+  }
+  // MD3 models are not planned (docs/wiki/model.md)
+  assert(Serve_IsAllowedGameFile("models/a.md3") === false, "md3 denied");
   assert(Serve_IsAllowedGameFile("id_rsa") === false, "id_rsa denied");
   assert(Serve_IsAllowedGameFile("cert.pem") === false, "pem denied");
 });
