@@ -14,15 +14,18 @@ import {
 import {
   CLIENT_GAME_ICON,
   CLIENT_GAME_SHARE,
+  CLIENT_ICARO_BACKDROPS,
+  CLIENT_ICARO_FONT,
   CLIENT_ICARO_ICONS,
   Client_PngSize,
   Client_SettingsManifest,
   Client_SettingsPage,
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
+  Client_StylePlan,
 } from "./game_settings.js";
 import { PAGE_GAME_META } from "../../src/platform/page_settings.ts";
-import { Client_GameDenyReason } from "./game_ship.js";
+import { Client_GameDenyReason, Client_Sha256 } from "./game_ship.js";
 import { CLIENT_EMPTY_LISTING, Client_ListingPath } from "./policy.js";
 
 // sw.js's list of a game's paks, empty in an engine build
@@ -78,10 +81,15 @@ export function Client_GameServiceWorker(sw, buildId, gamePaks) {
 }
 
 // What a game's icaro.json changes in the engine build: { page, sw, files,
-// added, removed }. page and sw are index.html's and sw.js's new text, files
-// [[path, text or bytes]] the others to write. Reads dist and writes nothing.
+// added, removed, stamp }. stamp is text that changes with the style's files,
+// for the build id: their names are fixed, so the page alone wouldn't. page and
+// sw are index.html's and sw.js's new text, files [[path, text or bytes]] the
+// others to write. Reads dist and writes nothing.
 async function settingsChanges(dist, page, sw, pageSettings) {
   const { settings, icon, shareImage } = pageSettings;
+  const style = settings.style === undefined ?
+    null :
+    Client_StylePlan(settings.style, pageSettings.style ?? {});
   const has = { icon: icon !== null };
   const read = (path) => Deno.readTextFile(new URL(path, dist));
   const manifest = "manifest.webmanifest";
@@ -103,15 +111,29 @@ async function settingsChanges(dist, page, sw, pageSettings) {
     files.push([CLIENT_GAME_SHARE, shareImage]);
     added.push(CLIENT_GAME_SHARE);
   }
+  let stamp = "";
+  if (style !== null) {
+    for (const [path, bytes] of style.files) {
+      files.push([path, bytes]);
+      added.push(path);
+      stamp += path + " " + await Client_Sha256(bytes) + "\n";
+    }
+    // the Game data page reads the game's backdrop too, so neither of
+    // Icaro's is used
+    if (style.wide !== null) removed.push(...CLIENT_ICARO_BACKDROPS);
+    if (style.font !== null) removed.push(CLIENT_ICARO_FONT);
+  }
   return {
     page: Client_SettingsPage(page, settings, {
       ...has,
       share: shareImage === null ? null : Client_PngSize(shareImage),
+      style,
     }),
-    sw: Client_SettingsServiceWorker(sw, has),
+    sw: Client_SettingsServiceWorker(sw, { ...has, style }),
     files,
     added,
     removed,
+    stamp,
   };
 }
 
@@ -119,8 +141,8 @@ async function settingsChanges(dist, page, sw, pageSettings) {
  * Joins game to the engine build in dist (a folder's URL ending in "/"): adds
  * its paks ([{ path, bytes }], as Client_ReadGame checked them) and an empty
  * listing of its loose files, names it in index.html, sw.js and _headers, and
- * with pageSettings ({ settings, icon, shareImage }, as Client_ReadGame gives
- * them) makes the page, manifest, icons and privacy page the game's. Resolves
+ * with pageSettings ({ settings, icon, shareImage, style }, as Client_ReadGame
+ * gives them) makes the page, manifest, icons and privacy page the game's. Resolves
  * to { added, removed, buildId }: the paths of the new files, of Icaro's that
  * were left out, and the build's new id. Throws, with dist as it was, if dist
  * isn't an engine build or already has a game.
@@ -135,6 +157,7 @@ export async function Client_JoinGame(dist, game, paks, pageSettings = null) {
       files: [],
       added: [],
       removed: [],
+      stamp: "",
     } :
     await settingsChanges(
       dist,
@@ -148,7 +171,7 @@ export async function Client_JoinGame(dist, game, paks, pageSettings = null) {
     viteFiles.push("assets/" + entry.name);
   }
   const buildId = await Client_BuildId(
-    page,
+    page + changes.stamp,
     viteFiles.filter(Client_IsViteAsset),
   );
   const sw = Client_GameServiceWorker(changes.sw, buildId, paths);

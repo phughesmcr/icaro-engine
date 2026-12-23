@@ -289,7 +289,7 @@ const LAUNCHER_STYLE = `
 .intro-menu { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .ui button.intro-lead { display: block; width: 100%; min-height: 192px;
   padding: 20px 28px; text-align: left; background: #0b0b0f;
-  border: 4px solid var(--edge); color: #ebebeb; }
+  border: 4px solid var(--g-accent, var(--edge)); color: #ebebeb; }
 .intro-word { display: flex; align-items: center; gap: 24px;
   font-size: 6rem; line-height: 1; }
 .intro-word.intro-long { font-size: 3rem; }

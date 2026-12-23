@@ -54,6 +54,7 @@ import { Client_GameArg, Client_ReadGame, Client_Sha256 } from "./game_ship.js";
 import {
   CLIENT_SETTINGS_FILE,
   CLIENT_SETTINGS_UNUSED,
+  Client_StyleWarnings,
 } from "./game_settings.js";
 import { Client_FileLimit, CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.js";
 import { Client_JoinGame } from "./join.js";
@@ -164,6 +165,11 @@ function reportSettings(settings) {
       JSON.stringify(settings.name) + " at " + settings.url +
       (settings.icon === undefined ? ", with Icaro's icons (no icon set)" : ""),
   );
+  for (const warning of Client_StyleWarnings(settings)) {
+    console.warn(
+      "client-build: warning: " + CLIENT_SETTINGS_FILE + ": " + warning,
+    );
+  }
   const unused = CLIENT_SETTINGS_UNUSED.filter((key) =>
     Object.hasOwn(settings, key)
   );

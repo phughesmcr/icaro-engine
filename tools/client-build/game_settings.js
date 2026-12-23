@@ -45,7 +45,24 @@ export const CLIENT_ICARO_ICONS = Object.freeze([
   "static/apple-touch-icon.png",
 ]);
 
+/** Icaro's backdrops and font, which a game's own replace. */
+export const CLIENT_ICARO_BACKDROPS = Object.freeze([
+  "static/backdrop-wide.png",
+  "static/backdrop-tall.png",
+]);
+export const CLIENT_ICARO_FONT = "static/icaro.woff";
+const ICARO_BACKDROPS = CLIENT_ICARO_BACKDROPS;
+const ICARO_FONT = CLIENT_ICARO_FONT;
+
+// the launcher's own dark background (apps/web/src/page_ui.ts), which the
+// accent's contrast is judged against
+const LAUNCHER_BACKGROUND = [0x0b, 0x0b, 0x0f];
+const ACCENT_CONTRAST_MIN = 4.5;
+
 const ICON_SIZE = 512;
+
+const STYLE_IMAGES = ["png", "jpg"];
+const STYLE_FONTS = ["woff2", "woff", "ttf", "otf"];
 
 const isObject = (v) =>
   v !== null && typeof v === "object" && Array.isArray(v) === false;
@@ -111,12 +128,25 @@ function contact(v) {
   return url.href;
 }
 
-function fileName(v) {
+function fileName(v, kinds = ["png"]) {
+  const ends = new RegExp("\\.(" + kinds.join("|") + ")$", "i");
   // deno-lint-ignore no-control-regex
-  if (typeof v !== "string" || /^[^/\\\x00]+\.png$/i.test(v) === false) {
-    throw new Error("must name a .png file beside " + CLIENT_SETTINGS_FILE);
+  const plain = typeof v === "string" && /^[^/\\\x00]+$/.test(v);
+  if (plain === false || !ends.test(v)) {
+    throw new Error(
+      "must name a ." + kinds.join(", .") + " file beside " +
+        CLIENT_SETTINGS_FILE,
+    );
   }
   return v;
+}
+
+// exactly #rrggbb, kept in lower case: it goes into the page's CSS
+function accent(v) {
+  if (typeof v !== "string" || /^#[0-9a-fA-F]{6}$/.test(v) === false) {
+    throw new Error("must be a colour written #rrggbb");
+  }
+  return v.toLowerCase();
 }
 
 function count(v, max) {
@@ -203,6 +233,14 @@ const CHECKS = {
         ),
     }),
   lobby,
+  style: (v) =>
+    fields(v, {
+      backdropWide: (n) => fileName(n, STYLE_IMAGES),
+      backdropTall: (n) => fileName(n, STYLE_IMAGES),
+      accent,
+      font: (n) => fileName(n, STYLE_FONTS),
+      loadingText: text,
+    }),
   touch: (v) =>
     list(v, GAME_SETTINGS_TOUCH_BUTTONS, (button) =>
       fields(button, {
@@ -312,8 +350,13 @@ function setAttribute(page, start, attribute, value) {
  * images. share is the share picture's {
  * width, height }, or null for none; icon whether the game has one. With
  * neither, the card has no picture; without an icon, Icaro's mark stays.
+ * style is the game's Client_StylePlan, or null for Icaro's look.
  */
-export function Client_SettingsPage(page, settings, { icon, share }) {
+export function Client_SettingsPage(
+  page,
+  settings,
+  { icon, share, style = null },
+) {
   const { name, description, url } = settings;
   let out = replaceOne(
     page,
@@ -384,8 +427,10 @@ export function Client_SettingsPage(page, settings, { icon, share }) {
   out = replaceOne(
     out,
     /(<p class="loading-line">)[^<]*(<\/p>)/g,
-    (before, after) => before + escape(description) + after,
+    (before, after) =>
+      before + escape(settings.style?.loadingText ?? description) + after,
   );
+  if (style !== null) out = applyStyle(out, style);
   if (icon === false) return out;
 
   out = replaceOne(
@@ -454,17 +499,203 @@ export function Client_SettingsPrivacy(page, settings) {
   );
 }
 
-/** sw.js precaching only the icon of Icaro's that a game's icon replaces. */
-export function Client_SettingsServiceWorker(sw, { icon }) {
-  if (icon === false) return sw;
-  return CLIENT_ICARO_ICONS.reduce(
-    (out, path) =>
-      Client_ReplaceOnce(
-        out,
-        '  "' + path + '",\n',
-        "",
-        "sw.js doesn't precache " + path + " once",
-      ),
-    sw,
+/**
+ * sw.js precaching a game's own icon, backdrops and font in place of the
+ * Icaro files they replace. style is the game's Client_StylePlan, or null.
+ */
+export function Client_SettingsServiceWorker(sw, { icon, style = null }) {
+  const swap = (out, path, paths) =>
+    Client_ReplaceOnce(
+      out,
+      '  "' + path + '",\n',
+      paths.map((p) => '  "' + p + '",\n').join(""),
+      "sw.js doesn't precache " + path + " once",
+    );
+  let out = sw;
+  if (icon) {
+    for (const path of CLIENT_ICARO_ICONS) out = swap(out, path, []);
+  }
+  if (style !== null && style.wide !== null) {
+    // the Game data page shows the same backdrop, so neither of Icaro's is used
+    out = swap(out, ICARO_BACKDROPS[0], [...new Set([style.wide, style.tall])]);
+    out = swap(out, ICARO_BACKDROPS[1], []);
+  }
+  if (style !== null && style.font !== null) {
+    out = swap(out, ICARO_FONT, [style.font.path]);
+  }
+  return out;
+}
+
+// What each file of a game's style must start with, by extension: a name that
+// says .png is no proof, and the page serves the file under its own name
+const STYLE_MAGIC = {
+  png: [[137, 80, 78, 71, 13, 10, 26, 10]],
+  jpg: [[0xff, 0xd8, 0xff]],
+  woff2: [[0x77, 0x4f, 0x46, 0x32]],
+  woff: [[0x77, 0x4f, 0x46, 0x46]],
+  ttf: [[0, 1, 0, 0], [0x74, 0x72, 0x75, 0x65]],
+  otf: [[0x4f, 0x54, 0x54, 0x4f]],
+};
+
+// how the page names each font: its MIME type, and its @font-face format()
+const FONT_KINDS = {
+  woff2: { type: "font/woff2", format: "woff2" },
+  woff: { type: "font/woff", format: "woff" },
+  ttf: { type: "font/ttf", format: "truetype" },
+  otf: { type: "font/otf", format: "opentype" },
+};
+
+const styleExt = (name) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+
+/** Throws unless bytes begin as a file called name (by its extension) does. */
+export function Client_CheckStyleFile(name, bytes) {
+  const ext = styleExt(name);
+  const heads = STYLE_MAGIC[ext];
+  if (
+    heads === undefined ||
+    heads.some((head) => head.every((b, i) => bytes[i] === b)) === false
+  ) {
+    throw new Error("isn't a ." + ext + " file, whatever its name says");
+  }
+}
+
+/**
+ * Where a game's style files go in a built client, and how the page names
+ * them: { files: [[path, bytes]], wide, tall, font: { path, type, format } or
+ * null, accent, loadingText }. style is settings.style; files holds the bytes
+ * of the files it names, { backdropWide, backdropTall, font }. A game's file
+ * names never reach the page: the paths are fixed, with a checked extension.
+ * Given one backdrop, it is both.
+ */
+export function Client_StylePlan(style, files) {
+  const plan = {
+    files: [],
+    wide: null,
+    tall: null,
+    font: null,
+    accent: style.accent ?? null,
+    loadingText: style.loadingText ?? null,
+  };
+  const put = (path, name, bytes) => {
+    if (bytes === undefined || bytes === null) {
+      throw new Error("no bytes for " + name);
+    }
+    plan.files.push([path, bytes]);
+    return path;
+  };
+  for (
+    const [side, name, bytes] of [
+      ["wide", style.backdropWide, files.backdropWide],
+      ["tall", style.backdropTall, files.backdropTall],
+    ]
+  ) {
+    if (name === undefined) continue;
+    plan[side] = put(
+      "static/game-backdrop-" + side + "." + styleExt(name),
+      name,
+      bytes,
+    );
+  }
+  plan.wide ??= plan.tall;
+  plan.tall ??= plan.wide;
+  if (style.font !== undefined) {
+    const ext = styleExt(style.font);
+    plan.font = {
+      path: put("static/game-font." + ext, style.font, files.font),
+      ...FONT_KINDS[ext],
+    };
+  }
+  return plan;
+}
+
+// the colour's relative luminance, as WCAG 2 has it
+function luminance([r, g, b]) {
+  const lin = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** The contrast ratio of an accent (#rrggbb) against the launcher's background. */
+export function Client_AccentContrast(hex) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [hi, lo] = [luminance(rgb), luminance(LAUNCHER_BACKGROUND)].sort((
+    a,
+    b,
+  ) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** What a build should warn about in the settings, which are still valid. */
+export function Client_StyleWarnings(settings) {
+  const accent = settings.style?.accent;
+  if (accent === undefined) return [];
+  const ratio = Client_AccentContrast(accent);
+  if (ratio >= ACCENT_CONTRAST_MIN) return [];
+  return [
+    "style.accent " + accent + " has a contrast of " + ratio.toFixed(1) +
+    ":1 against the launcher's dark background, under " + ACCENT_CONTRAST_MIN +
+    ":1: its text may be hard to read",
+  ];
+}
+
+// The one <style> block with what the game sets, as custom properties that
+// page_ui.ts and index.html read with Icaro's values as fallbacks, so the
+// launcher's markup and CSS can change without breaking a game. Only plan's
+// checked paths and colour are written. A url() here is relative to the page,
+// as the CSS that reads it is, in this page and in a folder on itch.io's CDN.
+function styleBlock(plan) {
+  const rules = [];
+  if (plan.accent !== null) {
+    rules.push(
+      "--g-accent: " + plan.accent + ";",
+      "--g-fill: linear-gradient(" + plan.accent + ", " + plan.accent + ");",
+    );
+  }
+  // a game's own picture and font are not pixel art
+  if (plan.font !== null) rules.push("--g-smooth: auto;");
+  const media = [];
+  if (plan.wide !== null) {
+    rules.push('--g-still: url("' + plan.wide + '");', "--g-render: auto;");
+    if (plan.tall !== plan.wide) {
+      media.push(
+        '@media (orientation: portrait) {\n\t\t\t:root { --g-still: url("' +
+          plan.tall + '"); }\n\t\t}',
+      );
+    }
+  }
+  if (rules.length === 0) return "";
+  return '<style id="game-style">\n\t\t:root { ' + rules.join(" ") + " }\n" +
+    media.map((m) => "\t\t" + m + "\n").join("") + "\t</style>\n";
+}
+
+// the game's look in the built page: its properties, and its font in place of
+// Icaro's (a font's src can't be a custom property). Vite minifies the page's
+// CSS, so the rule is matched as it is written there too.
+function applyStyle(page, plan) {
+  let out = page;
+  const block = styleBlock(plan);
+  if (block !== "") {
+    out = Client_ReplaceOnce(
+      out,
+      "</head>",
+      block + "</head>",
+      "index.html has no single </head>",
+    );
+  }
+  if (plan.font === null) return out;
+  out = replaceOne(
+    out,
+    /<link rel="preload" href="static\/icaro\.woff" as="font" type="font\/woff" crossorigin>/g,
+    () =>
+      '<link rel="preload" href="' + plan.font.path + '" as="font" type="' +
+      plan.font.type + '" crossorigin>',
+  );
+  return replaceOne(
+    out,
+    /src:\s*url\("?static\/icaro\.woff"?\)\s*format\("woff"\);?/g,
+    () =>
+      'src: url("' + plan.font.path + '") format("' + plan.font.format + '");',
   );
 }

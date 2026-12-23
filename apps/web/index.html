@@ -126,7 +126,8 @@
 			justify-content: center;
 			gap: 16px;
 			z-index: 100;
-			background: #000;
+			/* a game's own backdrop (tools/client-build/game_settings.js), else black */
+			background: var(--g-still, none) center / cover no-repeat #000;
 			color: #f3ece0;
 			font-family: Pixel, ui-monospace, monospace;
 			/* Covers the canvas during the pak fetch, so a pinch lands here. */
@@ -166,10 +167,13 @@
 			background: #333;
 		}
 		#loading-progress::-webkit-progress-value {
-			background: #fff;
+			background: var(--g-accent, #fff);
 		}
 		#loading-progress::-moz-progress-bar {
-			background: #fff;
+			background: var(--g-accent, #fff);
+		}
+		@media (forced-colors: active), (prefers-contrast: more) {
+			#loading { background-image: none; }
 		}
 		@media (forced-colors: active) {
 			.loading-name, .loading-line { color: CanvasText; }
