@@ -11,7 +11,8 @@ import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { MAX_EDICTS, SOLID_PORTAL } from "../sim/limits.ts";
 import { portalExitPoint, portalKey } from "../sim/portal_pair.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS } from "../vm/edict_mem.ts";
+import { MAX_ATTACH_DEPTH } from "../sim/attach.ts";
+import { type Edict, MAX_ENT_LEAFS, prProgToEdict } from "../vm/edict_mem.ts";
 import type { Link } from "../sim/link.ts";
 
 // PVS culling state (from WinQuake/sv_main.c)
@@ -136,11 +137,37 @@ const _portalExit = new Float32Array(3);
  * exceeds MAX_ENT_LEAFS (sim/world.ts).
  */
 export function svTouchesPVS(ent: Edict, pvs: Uint8Array): boolean {
+  // an attached entity is in the PVS of the entity it is attached to: its own
+  // origin is an offset from that one's, near 0 0 0 (Quakespasm-Spiked
+  // sv_main.c SV_WriteEntitiesToClient)
+  ent = svAttachRoot(ent);
   for (let i = 0; i < ent.numLeafs; i++) {
     const leafnum = ent.leafnums[i];
     if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) return true;
   }
   return ent.numLeafs === MAX_ENT_LEAFS;
+}
+
+/** The `.tag_entity` number of ent, 0 for none or a progs without it */
+export function svTagEntity(ent: Edict): number {
+  const at = prExtfields.tag_entity;
+  return at >= 0 ? ent._fieldAccessor.getInt32(at) : 0;
+}
+
+/**
+ * The entity at the top of ent's chain of attachments: ent itself when it
+ * isn't attached, or when its parent isn't an edict.
+ */
+export function svAttachRoot(ent: Edict): Edict {
+  if (prExtfields.tag_entity < 0) return ent;
+  for (let depth = 0; depth < MAX_ATTACH_DEPTH; depth++) {
+    const num = svTagEntity(ent);
+    if (num <= 0) return ent;
+    const parent = prProgToEdict(num);
+    if (parent === undefined || parent === ent) return ent;
+    ent = parent;
+  }
+  return ent;
 }
 
 /**

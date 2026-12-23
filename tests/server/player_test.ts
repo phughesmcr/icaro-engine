@@ -2202,3 +2202,49 @@ Deno.test("#347 moves no MOVETYPE_NONE edict, and runs no touches for one that i
     }
   });
 });
+
+Deno.test("a player whose box grows into a wall is put back, and one whose box stays is left to pmove", async () => {
+  const { svTestEntityPosition } = await import("../../src/sim/world.ts");
+  await onStartMap("boxstuck", (client, queue, m) => {
+    const ent = client.edict;
+    const spawn = Float32Array.from(ent.v.origin);
+    const standard = [-16, -16, -24, 16, 16, 32];
+    const setBox = (b) => {
+      ent.v.mins.set(b.slice(0, 3));
+      ent.v.maxs.set(b.slice(3, 6));
+    };
+    queue.push(move({ sequence: 1, msec: 50 }));
+    m.svRunClients();
+    // a place inside the wall, deep enough that pmove's nudge can't free it
+    let found = false;
+    for (let dx = 1; dx < 400 && !found; dx++) {
+      for (const sign of [1, -1]) {
+        ent.v.origin.set([spawn[0] + sign * dx, spawn[1], spawn[2]]);
+        if (svTestEntityPosition(m.sv.world, ent) !== null) {
+          for (let k = 0; k < 3; k++) ent.v.origin[0] += sign;
+          found = svTestEntityPosition(m.sv.world, ent) !== null;
+          break;
+        }
+      }
+    }
+    assert(found, "a wall to be stuck in");
+    const stuck = Float32Array.from(ent.v.origin);
+    ent.v.oldorigin.set(spawn);
+    // the box is the same: nobody checks (pmove's own nudge is all there is)
+    queue.push(move({ sequence: 2, msec: 50 }));
+    m.svRunClients();
+    const stayed = svTestEntityPosition(m.sv.world, ent) !== null;
+    assert(stayed, "control: pmove alone leaves a deep player stuck");
+    // the box changes: the NetQuake check puts it back at .oldorigin
+    ent.v.origin.set(stuck);
+    ent.v.oldorigin.set(spawn);
+    setBox([-16, -16, -24, 16, 16, 12]);
+    queue.push(move({ sequence: 3, msec: 50 }));
+    m.svRunClients();
+    assert(
+      svTestEntityPosition(m.sv.world, ent) === null,
+      "stuck after the box changed; same box stayed stuck: " + stayed,
+    );
+    setBox(standard);
+  });
+});

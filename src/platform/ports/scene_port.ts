@@ -130,6 +130,12 @@ export interface InstanceTable {
   readonly scale: Float32Array; // ENTSCALE_DECODE
   /** Every kind: the entity's alpha byte, encoded (ENTALPHA_*). */
   readonly alpha: Uint8Array;
+  /**
+   * Every kind: the entity's `.colormod` as colormodEncode packs it (red,
+   * green and blue bytes of 32 for 1.0), 0 for untinted. An alias row's tint
+   * is already in `shade`; a brush's and a sprite's is drawn by the backend.
+   */
+  readonly colormod: Int32Array;
   /** Every kind: the entity's frame. A brush's alternate textures go by it. */
   readonly frame: Int32Array;
   readonly pose1: Int32Array; // alias

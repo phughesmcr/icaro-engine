@@ -16,15 +16,7 @@ import {
   tracePlayerMove,
   tracePlayerProbe,
 } from "./pmove_trace.ts";
-import {
-  BUTTON_JUMP,
-  forward,
-  movevars,
-  playerMaxs,
-  playerMins,
-  pmove,
-  right,
-} from "./pmove_state.ts";
+import { BUTTON_JUMP, forward, movevars, pmove, right } from "./pmove_state.ts";
 import { pmAccelerate, pmFlying, pmFlyMove } from "./pmove_slide.ts";
 
 const _pmWatermoveWishvel = new Float32Array(3);
@@ -167,13 +159,13 @@ export function pmWaterLevel() {
   pmove.work.waterlevel = 0;
   pmove.work.watertype = CONTENTS_EMPTY;
 
-  point[2] = pmove.origin[2] + playerMins[2] + 1;
+  point[2] = pmove.origin[2] + pmove.mins[2] + 1;
   let cont = pointContents(point);
 
   if (cont <= CONTENTS_WATER) {
     pmove.work.watertype = cont;
     pmove.work.waterlevel = 1;
-    point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
+    point[2] = pmove.origin[2] + (pmove.mins[2] + pmove.maxs[2]) * 0.5;
     cont = pointContents(point);
     if (cont <= CONTENTS_WATER) {
       pmove.work.waterlevel = 2;

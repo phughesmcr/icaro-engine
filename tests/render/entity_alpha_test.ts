@@ -7,7 +7,7 @@
 import { assertEqual } from "../support/assert.ts";
 const THREE = await import("three");
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
-const { rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
+const { rEntAlphaApply, rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
   "../../src/render/entity_alpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, entAlphaEncode, entAlphaDecode } =
@@ -121,4 +121,70 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   });
   base.dispose();
   assertEqual(disposed, true, "clone disposed with its base");
+});
+
+// A brush entity's material: a world material's colour graph, which a clone
+// of it shares
+class FakeWorldMaterial extends THREE.Material {
+  constructor(colorNode) {
+    super();
+    this.alphaTest = 0;
+    this.colorNode = colorNode;
+  }
+
+  clone() {
+    const m = new FakeWorldMaterial(this.colorNode);
+    m.alphaTest = this.alphaTest;
+    m.side = this.side;
+    return m;
+  }
+}
+
+Deno.test("rEntAlphaApply draws a tinted brush entity with a clone whose graph reads the mesh's tint", async () => {
+  const { vec4 } = await import("three/tsl");
+  const { colormodEncode } = await import("../../src/sim/limits.ts");
+  const graph = vec4(0.5, 0.5, 0.5, 1);
+  const base = new FakeWorldMaterial(graph);
+  base.userData = { quakeKind: "world" };
+  const mesh = { material: base, userData: {} };
+  const cache = new DrawCache();
+  cache.brushGroup = { children: [mesh] };
+
+  // untinted and opaque: nothing is touched, and no mesh gets a tint
+  rEntAlphaApply(ENTALPHA_DEFAULT, cache, false, 0);
+  assertEqual(mesh.material, base, "the base while untinted");
+  assertEqual(mesh.userData.quakeTint, undefined, "no tint");
+
+  const tint = colormodEncode(0.5, 2, 1);
+  rEntAlphaApply(ENTALPHA_DEFAULT, cache, false, tint);
+  const tinted = mesh.material;
+  if (tinted === base) throw new Error("a tinted entity kept the base");
+  assertEqual(tinted.transparent, false, "tinted, not blended");
+  if (tinted.colorNode === graph) throw new Error("the graph isn't tinted");
+  assertEqual(
+    Array.from(mesh.userData.quakeTint).join(" "),
+    "0.5 2 1",
+    "the mesh's tint",
+  );
+  assertEqual(base.colorNode, graph, "the base's graph is left alone");
+
+  // one clone and one graph for every tint
+  rEntAlphaApply(ENTALPHA_DEFAULT, cache, false, colormodEncode(1, 0, 0));
+  assertEqual(mesh.material, tinted, "the same clone");
+  assertEqual(
+    Array.from(mesh.userData.quakeTint).join(" "),
+    "1 0 0",
+    "the new tint",
+  );
+
+  // tinted and see-through is a clone of its own
+  rEntAlphaApply(entAlphaEncode(0.5), cache, false, tint);
+  const both = mesh.material;
+  assertEqual(both.transparent, true, "blended");
+  if (both === tinted) throw new Error("one clone for both");
+  assertEqual(both.colorNode, tinted.colorNode, "the same tinted graph");
+
+  // untinted again: the base is back
+  rEntAlphaApply(ENTALPHA_DEFAULT, cache, false, 0);
+  assertEqual(mesh.material, base, "the base again");
 });

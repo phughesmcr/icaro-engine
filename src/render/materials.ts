@@ -217,6 +217,7 @@ function _stateSource(material: THREE.Material | null): THREE.Material | null {
 interface DrawFrame {
   material: THREE.Material | null;
   renderer: unknown;
+  object?: THREE.Object3D | null;
 }
 
 /**
@@ -878,6 +879,52 @@ export type WorldNodeMaterial = MeshBasicNodeMaterial & {
     quakeWorld: WorldMaterialState;
   };
 };
+
+// An entity's colormod tint (Quakespasm-Spiked's netstate.colormod / 32) for
+// the brush and sprite draws that have it: the drawn mesh's `userData.quakeTint`
+// (red, green and blue as multipliers). Only a graph made by glTintedColorNode
+// reads it, so a scene with no tinted entity draws with the graphs it had.
+const _uEntityTint: Vec3Uniform = uniform(new THREE.Vector3(1, 1, 1));
+_uEntityTint.onObjectUpdate((frame: DrawFrame) => {
+  const tint = frame.object?.userData?.quakeTint as Float32Array | undefined;
+  if (tint !== undefined) _uEntityTint.value.set(tint[0], tint[1], tint[2]);
+});
+const _tintedGraphs = new WeakMap<object, Vec4Node>();
+
+/**
+ * `colorNode` times the drawn mesh's tint, in display space as the light of
+ * an alias model is (a tint of 0.5 halves the colour on screen). One graph a
+ * source graph, so the tinted materials of a shape build one program.
+ */
+export function glTintedColorNode(colorNode: Vec4Node): Vec4Node {
+  let tinted = _tintedGraphs.get(colorNode);
+  if (tinted === undefined) {
+    tinted = vec4(
+      _fromSRGB(min(_toSRGB(colorNode.rgb).mul(_uEntityTint), vec3(1.0))),
+      colorNode.a,
+    );
+    _tintedGraphs.set(colorNode, tinted);
+  }
+  return tinted;
+}
+
+const _tintedSprites = new WeakMap<THREE.Material, MeshBasicNodeMaterial>();
+
+/** A sprite material drawn with the mesh's tint (`userData.quakeTint`) */
+export function glTintedSpriteMaterial(
+  base: MeshBasicNodeMaterial,
+): MeshBasicNodeMaterial {
+  let tinted = _tintedSprites.get(base);
+  if (tinted === undefined) {
+    tinted = base.clone();
+    // the clone shares the sprite's state, as the alpha clones share a world
+    // material's (entity_alpha.ts)
+    tinted.userData = { ...base.userData };
+    tinted.colorNode = glTintedColorNode(base.colorNode as Vec4Node);
+    _tintedSprites.set(base, tinted);
+  }
+  return tinted;
+}
 
 /**
  * The node graph of every world material of one kind. three builds a
