@@ -46,17 +46,28 @@ const MAX_CSQC_CVARS = 256;
 
 let registered = 0;
 
+/** The program came from the server over the connection (program.ts) */
+let downloaded = false;
+
+/** Tells the builtins whether the program is a downloaded one. */
+export function clCSQCCommonSetDownloaded(value: boolean): void {
+  downloaded = value;
+}
+
 /**
  * Forgets what the program registered. What its builtins hold (buffers, hash
  * tables, JSON) is the VM's, and goes with prClearProgs.
  */
 export function clCSQCCommonClear(): void {
   registered = 0;
+  downloaded = false;
 }
 
 /**
  * registercvar #93, capped. Deviation: Quakespasm-Spiked has no cap; the
- * server's progs, from the player's own files, has none here either.
+ * server's progs, from the player's own files, has none here either. Only a
+ * program from the player's own files may save a cvar: a downloaded one is the
+ * server's code, and makes it unsaved, with no saved value read.
  */
 function pfClRegistercvar(): void {
   const name = prGlobalString(OFS_PARM0);
@@ -65,7 +76,7 @@ function pfClRegistercvar(): void {
     prSetGlobalFloat(OFS_RETURN, 0);
     return;
   }
-  pfCvars.pfRegistercvar();
+  pfCvars.pfRegistercvarSaving(!downloaded);
   if (prGlobalFloat(OFS_RETURN) !== 0) registered++;
 }
 
