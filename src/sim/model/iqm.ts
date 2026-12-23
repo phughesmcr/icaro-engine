@@ -8,11 +8,13 @@
  *
  * Deliberate deviations from FTE, which keeps each IQM mesh as a surface of
  * its own with its own skin:
- * - Every mesh's vertices and triangles are one mesh, drawn with the first
- *   mesh's material (a warning says so when the file has more). A skin is
- *   the one external image of that material's name, as an `.mdl`'s external
- *   skin is: there is no per-mesh skin, no `iqmext_fte_skin`, `fte_mesh` or
- *   geometry-set extension, and no tangents or vertex colours.
+ * - The meshes that share a material (by its name in the file) are one
+ *   surface, drawn once: the first group is the `SkelModel`, the others its
+ *   `extra`, as an `.md5mesh`'s later meshes are. A surface's skin is the
+ *   one external image of its material's name, as an `.mdl`'s external skin
+ *   is: there is no `iqmext_fte_skin`, `fte_mesh` or geometry-set extension,
+ *   and no tangents or vertex colours. A custom skin's `replace` of a mesh
+ *   name reaches the whole surface that mesh is in.
  * - A model with no bones, or no blend arrays, is one bone that is the
  *   identity, so a static mesh draws.
  * - A frame is an animation of the file, as FTE's (its poses play at the
@@ -268,9 +270,17 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     fail("has no mesh");
   }
 
-  // The meshes: one mesh to draw, the first's material
-  let shader = "";
-  let sameMaterial = true;
+  // The meshes, grouped by material (in the order each first appears): a
+  // group is one surface to draw
+  interface Group {
+    material: string;
+    names: string[];
+    // [first triangle, triangle count] of each mesh
+    ranges: number[];
+  }
+  const groups: Group[] = [];
+  // Overlapping meshes would make each group copy its range again
+  let meshTris = 0;
   for (let m = 0; m < num_meshes; m++) {
     const o = ofs_meshes + m * IQM_MESH_SIZE;
     const material = u32(o + 4);
@@ -282,10 +292,31 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     if (firstTri + numTris > num_triangles) {
       fail("mesh " + m + " has triangles outside the model");
     }
+    meshTris += numTris;
+    if (meshTris > num_triangles) {
+      fail("its meshes have more triangles than the model");
+    }
     const text = str(material);
-    if (m === 0) shader = text;
-    else if (text !== shader) sameMaterial = false;
+    const meshName = str(u32(o));
+    let group = groups.find((g) => g.material === text);
+    if (group === undefined) {
+      group = { material: text, names: [], ranges: [] };
+      groups.push(group);
+    }
+    group.names.push(meshName);
+    group.ranges.push(firstTri, numTris);
   }
+
+  // A material whose meshes have no triangles is no surface: it would be a
+  // draw of zero indices (WebGPU warns of one)
+  for (let g = groups.length - 1; g >= 0; g--) {
+    let tris = 0;
+    for (let r = 1; r < groups[g].ranges.length; r += 2) {
+      tris += groups[g].ranges[r];
+    }
+    if (tris === 0) groups.splice(g, 1);
+  }
+  if (groups.length === 0) fail("has no mesh");
 
   // The vertex arrays
   const arrays = new Map<number, IQMArray>();
@@ -652,15 +683,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     anims,
   );
 
-  if (num_meshes > 1 && sameMaterial === false) {
-    conPrintf(
-      "Warning: %s has %d meshes; they are drawn as one, with the first's skin\n",
-      name,
-      num_meshes,
-    );
-  }
-
-  return {
+  const model: SkelModel = {
     numjoints: numjoints,
     names: names,
     parents: parents,
@@ -668,7 +691,8 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     numposes: numposes,
     posedata: posedata,
     relposes: relposes,
-    shader: shader,
+    shader: groups[0].material,
+    meshNames: groups[0].names,
     numverts: num_vertexes,
     numtris: num_triangles,
     st: st,
@@ -680,6 +704,87 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     maxinfluences: maxinfluences,
     anims: anims,
   };
+  if (groups.length === 1) return model;
+
+  // Several materials: each group takes the vertices its triangles use
+  // (triangles outside every mesh are not drawn, as in FTE)
+  const parts: SkelModel[] = [];
+  const remap = new Int32Array(num_vertexes);
+  for (const group of groups) {
+    remap.fill(-1);
+    let tris = 0;
+    for (let r = 0; r < group.ranges.length; r += 2) {
+      tris += group.ranges[r + 1];
+    }
+    const sub = new Uint32Array(tris * 3);
+    const used: number[] = [];
+    let n = 0;
+    for (let r = 0; r < group.ranges.length; r += 2) {
+      const end = (group.ranges[r] + group.ranges[r + 1]) * 3;
+      for (let i = group.ranges[r] * 3; i < end; i++) {
+        const v = indexes[i];
+        if (remap[v] < 0) {
+          remap[v] = used.length;
+          used.push(v);
+        }
+        sub[n++] = remap[v];
+      }
+    }
+    const count = used.length;
+    const gst = new Float32Array(count * 2);
+    const gxyz = new Float32Array(count * 3);
+    const gnormals = new Float32Array(count * 3);
+    const gidx = new Uint16Array(count * SKEL_MAX_INFLUENCES);
+    const gweight = new Float32Array(count * SKEL_MAX_INFLUENCES);
+    let influences = 0;
+    for (let i = 0; i < count; i++) {
+      const v = used[i];
+      gst.set(st.subarray(v * 2, v * 2 + 2), i * 2);
+      gxyz.set(xyz.subarray(v * 3, v * 3 + 3), i * 3);
+      gnormals.set(normals.subarray(v * 3, v * 3 + 3), i * 3);
+      let k4 = 0;
+      for (let k = 0; k < SKEL_MAX_INFLUENCES; k++) {
+        const w = weight[v * SKEL_MAX_INFLUENCES + k];
+        gidx[i * SKEL_MAX_INFLUENCES + k] = idx[v * SKEL_MAX_INFLUENCES + k];
+        gweight[i * SKEL_MAX_INFLUENCES + k] = w;
+        if (w > 0) k4++;
+      }
+      influences = Math.max(influences, k4);
+    }
+    parts.push({
+      numjoints: numjoints,
+      names: names,
+      parents: parents,
+      bindposes: bindposes,
+      numposes: numposes,
+      posedata: posedata,
+      shader: group.material,
+      meshNames: group.names,
+      numverts: count,
+      numtris: tris,
+      st: gst,
+      xyz: gxyz,
+      normals: gnormals,
+      idx: gidx,
+      weight: gweight,
+      indexes: sub,
+      maxinfluences: influences,
+    });
+  }
+  // the first surface carries the file's skeleton, animations and extras
+  model.shader = parts[0].shader;
+  model.meshNames = parts[0].meshNames;
+  model.numverts = parts[0].numverts;
+  model.numtris = parts[0].numtris;
+  model.st = parts[0].st;
+  model.xyz = parts[0].xyz;
+  model.normals = parts[0].normals;
+  model.idx = parts[0].idx;
+  model.weight = parts[0].weight;
+  model.indexes = parts[0].indexes;
+  model.maxinfluences = parts[0].maxinfluences;
+  model.extra = parts.slice(1);
+  return model;
 }
 
 const IQM_EXTENSION_SIZE = 16;
@@ -788,6 +893,10 @@ export function modLoadIQMModel(mod: Model, buffer: ArrayBuffer): void {
     hdr.scale[0] = hdr.scale[1] = hdr.scale[2] = 1;
     hdr.numverts = skel.numverts;
     hdr.numtris = skel.numtris;
+    for (const part of skel.extra ?? []) {
+      hdr.numverts += part.numverts;
+      hdr.numtris += part.numtris;
+    }
     hdr.numposes = skel.numposes;
     hdr.frames = [];
     const anims = skel.anims!; // iqmParseModel always makes them

@@ -16,6 +16,13 @@ const VEC3_BYTES = 12;
 export interface EntityCustomSkin {
   /** An image in the paks that replaces the model's skin, "" for none */
   readonly image: string;
+  /**
+   * The images of `replace` lines that name a surface (an IQM's mesh name),
+   * and the one that names none (the empty surface); a model of one surface
+   * wears `image`.
+   */
+  readonly surfaces?: ReadonlyMap<string, string>;
+  readonly fallback?: string;
   /** The colours of a player's skin: 0x1000000 + 0xRRGGBB, 0 to 13, or -1 for none */
   readonly upper: number;
   readonly lower: number;

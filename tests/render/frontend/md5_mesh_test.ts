@@ -328,6 +328,19 @@ Deno.test("MD5 skins: an image skin of any format, and each mesh's own skins", (
     const again = newInstanceTable(4);
     instancesWriteAlias(again, e, hdr, 1, false, 0);
     assertEqual(again.key[1], t.key[1], "the key stays with the entity");
+
+    // a custom skin's image is the first mesh's; the others keep their own
+    e.customSkin = {
+      image: "body.png",
+      surfaces: new Map([["body", "body.png"]]),
+      fallback: "",
+      upper: -1,
+      lower: -1,
+    };
+    const custom = newInstanceTable(4);
+    instancesWriteAlias(custom, e, hdr, 1, false, 0);
+    assertEqual(custom.skinImage[0], "body.png", "first mesh wears it");
+    assertEqual(custom.skinImage[1], "", "the second keeps its own");
   }));
 
 Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", () =>
@@ -1213,4 +1226,88 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
     [0.5, 0.5, 0.5],
   );
   assertEqual(shadow !== null, true, "shadow");
+});
+
+Deno.test("an IQM of several materials is a row a surface, each with its own skin, shadow and image", async () => {
+  const { writeIqm, iqmThreeMeshModel } = await import(
+    "../../support/iqm_writer.ts"
+  );
+  const m = iqmThreeMeshModel();
+  m.meshes[0].material = "skin_a.png";
+  m.meshes[1].material = "skin_b";
+  m.meshes[2].material = "skin_a.png";
+  const name = "progs/__iqm_multi_" + (serial++);
+  addPack([[name + ".iqm", writeIqm(m)]]);
+  const mod = model_mod.modForName(name + ".iqm", true);
+  const hdr = model_mod.modExtradata(mod);
+  assertEqual(hdr.md5.shader, "skin_a.png", "the first surface's material");
+  assertEqual(hdr.surfaces.length, 1, "one more surface, not one a mesh");
+  assertEqual(hdr.surfaces[0].mesh !== hdr.mesh, true, "a mesh of its own");
+  const first = hdr.glTextureNum[0][0];
+  const second = hdr.surfaces[0].glTextureNum[0][0];
+  assertEqual(first >= 0 && second >= 0, true, "each a texture, grey at first");
+  assertEqual(first !== second, true, "each its own");
+  assertEqual(hdr.glTextureNum.length, 1, "one skin");
+  assertEqual(hdr.surfaces[0].glTextureNum.length, 1, "one skin, the second");
+
+  // rows: the entity's own flags on each, a skin number past the one skin
+  // shows it, and each surface has its own key and cache
+  const e = buildEntity(mod);
+  e.skinnum = 3;
+  const t = newInstanceTable(4);
+  assertEqual(instancesWriteAlias(t, e, hdr, 1, false, 2 | 4), 0, "first row");
+  assertEqual(t.count, 2, "a row a surface");
+  assertEqual(t.flags[0], 6, "the first has the shadow and the mirror flags");
+  assertEqual(
+    t.flags[1],
+    6,
+    "so has the second: its own shadow, in the mirror",
+  );
+  assertEqual(t.mesh[1], hdr.surfaces[0].mesh, "the second's mesh");
+  assertEqual(t.modelSkin[0], first, "skin 3 is skin 0");
+  assertEqual(t.modelSkin[1], second, "the second's");
+  assertEqual(t.key[0] !== t.key[1], true, "own draw cache");
+  assertEqual(t.bones[0], t.bones[1], "one pose");
+  assertEqual(t.pose2[0], t.pose2[1], "posed alike");
+
+  // a custom skin's `replace` of a mesh name reaches its surface only; the
+  // empty name is for the others
+  e.customSkin = {
+    image: "x",
+    surfaces: new Map([["head", "h.png"], ["", "f.png"]]),
+    fallback: "f.png",
+    upper: -1,
+    lower: -1,
+  };
+  const t2 = newInstanceTable(4);
+  instancesWriteAlias(t2, e, hdr, 1, false, 0);
+  assertEqual(t2.skinImage[0], "f.png", "body and arm: the fallback");
+  assertEqual(t2.skinImage[1], "h.png", "head: its own");
+  e.customSkin.surfaces = new Map([["arm", "a.png"]]);
+  e.customSkin.fallback = "";
+  const t3 = newInstanceTable(4);
+  instancesWriteAlias(t3, e, hdr, 1, false, 0);
+  assertEqual(t3.skinImage[0], "a.png", "any mesh of a surface names it");
+  assertEqual(t3.skinImage[1], "", "head: its own skin");
+});
+
+Deno.test("an IQM of one material is one row, and a one-mesh IQM takes a custom skin's first image", async () => {
+  const { writeIqm } = await import("../../support/iqm_writer.ts");
+  const name = "progs/__iqm_single_" + (serial++);
+  addPack([[name + ".iqm", writeIqm()]]);
+  const mod = model_mod.modForName(name + ".iqm", true);
+  const hdr = model_mod.modExtradata(mod);
+  assertEqual(hdr.surfaces, undefined, "no more surfaces");
+  const e = buildEntity(mod);
+  e.customSkin = {
+    image: "first.png",
+    surfaces: new Map([["whatever", "first.png"]]),
+    fallback: "",
+    upper: -1,
+    lower: -1,
+  };
+  const t = newInstanceTable(2);
+  instancesWriteAlias(t, e, hdr, 1, false, 0);
+  assertEqual(t.count, 1, "one row");
+  assertEqual(t.skinImage[0], "first.png", "the one surface wears it");
 });
