@@ -4,7 +4,13 @@
 // (apps/lobby/) and the game server (apps/room-server/). Pure functions with no
 // Deno or Worker APIs, so both can import this file.
 
-export const MAX_PLAYERS_LIMIT = 16; // MAX_SERVER_CLIENTS
+import {
+  BROWSER_HOST_MAX_PLAYERS,
+  ROOM_MAX_PLAYERS,
+} from "../../platform/player_limits.ts";
+
+/** Players a dedicated room takes (platform/player_limits.ts) */
+export const MAX_PLAYERS_LIMIT = ROOM_MAX_PLAYERS;
 export const DEFAULT_MAX_PLAYERS = 4;
 export const DEFAULT_MAP = "start";
 export const DEFAULT_HOST_NAME = "Player";
@@ -31,8 +37,9 @@ export function Room_RandomCode(
 }
 
 /**
- * Clamp a requested player limit to an integer in 1..MAX_PLAYERS_LIMIT.
- * Non-numeric input gets the default.
+ * Clamp a requested player limit to an integer in 1..BROWSER_HOST_MAX_PLAYERS:
+ * the lobby lists rooms that browsers host, and those are smaller than a
+ * dedicated room (MAX_PLAYERS_LIMIT). Non-numeric input gets the default.
  */
 export function Room_ClampMaxPlayers(value: unknown): number {
   const n = typeof value === "number" ?
@@ -43,7 +50,7 @@ export function Room_ClampMaxPlayers(value: unknown): number {
   if (Number.isFinite(n) === false) return DEFAULT_MAX_PLAYERS;
   const i = Math.floor(n);
   if (i < 1) return 1;
-  if (i > MAX_PLAYERS_LIMIT) return MAX_PLAYERS_LIMIT;
+  if (i > BROWSER_HOST_MAX_PLAYERS) return BROWSER_HOST_MAX_PLAYERS;
   return i;
 }
 

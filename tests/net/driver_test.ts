@@ -17,7 +17,7 @@ const {
 const { setNetTime } = await import("../../src/net/commands.ts");
 const { netInit } = await import("../../src/net/driver.ts");
 const { netState } = await import("../../src/net/globals.ts");
-const { MAX_SERVER_CLIENTS } = await import("../../src/sim/limits.ts");
+const { MAX_BROWSER_HOST_CLIENTS } = await import("../../src/sim/limits.ts");
 
 Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -152,7 +152,7 @@ Deno.test("NET_Init takes a socket more than the server's client limit, or than 
     assertEqual(netState.netNumSockets, 5, "with client slots");
     netState.svs = null;
     netInit();
-    assertEqual(netState.netNumSockets, MAX_SERVER_CLIENTS + 1, "a page");
+    assertEqual(netState.netNumSockets, MAX_BROWSER_HOST_CLIENTS + 1, "a page");
   } finally {
     netState.svs = saved;
     netShutdown();

@@ -37,6 +37,7 @@ import {
   STAT_HEALTH,
 } from "./constants.ts";
 import { sbarState } from "./status_bar_state.ts";
+import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
 import { cl } from "../../client/session.ts";
 import { quakeArgsState } from "./content.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
@@ -193,7 +194,7 @@ export const _vid = {
 export function sbarSortFrags(): void {
   // sort by frags
   scoreboardlines = 0;
-  const maxclients = cl.maxclients || 16;
+  const maxclients = cl.maxclients || MAX_SERVER_CLIENTS;
 
   for (let i = 0; i < maxclients; i++) {
     if (

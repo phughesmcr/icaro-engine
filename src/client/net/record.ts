@@ -134,7 +134,11 @@ import { EF_ADDITIVE } from "../../sim/model/types.ts";
 // needs more.
 const DEMO_FLAGS = PRFL_INT32COORD | PRFL_SHORTANGLE;
 
-/** The most players QuakeSpasm and Ironwail take (MAX_SCOREBOARD) */
+/**
+ * The most players QuakeSpasm and Ironwail take (MAX_SCOREBOARD): a demo is
+ * for other engines too, so it stays 16 while a dedicated room holds more
+ * (ROOM_MAX_PLAYERS); a game with more players can't be recorded.
+ */
 export const REC_MAX_CLIENTS = 16;
 /**
  * Entities from this number up are left out: it is both engines' default
@@ -754,7 +758,11 @@ export function recServerInfo(
     // both engines stop at more than 16 players
     recRefused = true;
     if (recOn) {
-      conPrintf("Can't record more than %i players\n", REC_MAX_CLIENTS);
+      conPrintf(
+        "Can't record more than %i players (this game has %i): other engines can't play it\n",
+        REC_MAX_CLIENTS,
+        maxclients,
+      );
       recFinisher?.();
     }
     return;
@@ -1084,8 +1092,9 @@ export function recBegin(
 export function recCanRecord(): boolean {
   if (cl.maxclients > REC_MAX_CLIENTS) {
     conPrintf(
-      "Can't record a game of more than %i players\n",
+      "Can't record a game of more than %i players (this one has %i): other engines can't play it\n",
       REC_MAX_CLIENTS,
+      cl.maxclients,
     );
     return false;
   }

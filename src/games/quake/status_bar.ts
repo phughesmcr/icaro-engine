@@ -789,8 +789,9 @@ function sbarDrawScoreboard() {
 
 /**
  * Sbar_DeathmatchOverlay while the bar's canvas is current. It goes on the
- * menu's, as QuakeSpasm's does: 320x200 always fits there, and 16 players need
- * all 200 lines, which a large scr_sbarscale doesn't leave a phone.
+ * menu's, as QuakeSpasm's does: 320x200 always fits there, and 16 rows need
+ * all 200 lines, which a large scr_sbarscale doesn't leave a phone. More
+ * players go in two columns (DM_ROWS).
  */
 function sbarDeathmatchOverlayOverBar(): void {
   drawSetCanvasScale(mMenuCanvasScale());
@@ -1142,6 +1143,9 @@ function sbarDrawPing() {
   }
 }
 
+/** Rows in a column of the deathmatch overlay: 16 fill the 200 lines (y 40 to 200) */
+const DM_ROWS = 16;
+
 /** @see WinQuake/sbar.c Sbar_DeathmatchOverlay */
 function sbarDeathmatchOverlay() {
   const pic = qcServices.drawCachePic("gfx/ranking.lmp");
@@ -1161,15 +1165,36 @@ function sbarDeathmatchOverlay() {
   // draw the text
   const l = scoreboardlines;
 
-  const x = 80 + ((_vid.width - 320) >> 1);
-  let y = 40;
-  for (let i = 0; i < l; i++) {
-    const k = fragsort[i];
+  // Deviation: Quake's overlay is one column, which fills the 200 lines at 16
+  // players. With more, two columns of 16 rows take up to 32 players, and
+  // past that the lowest rows are left out, never the player's own.
+  const wide = l > DM_ROWS;
+  const rows = wide ? 2 * DM_ROWS : DM_ROWS;
+  const own = cl.viewentity - 1;
+  let ownRank = -1;
+  if (l > rows) {
+    for (let i = 0; i < l; i++) {
+      if (fragsort[i] === own) {
+        ownRank = i;
+        break;
+      }
+    }
+  }
+  const left = (_vid.width - 320) >> 1;
+  let shown = 0;
+  for (let i = 0; i < l && shown < rows; i++) {
+    // the last row is the player's own when it ranks below the rows
+    const rank = (ownRank >= rows && shown === rows - 1) ? ownRank : i;
+    const k = fragsort[rank];
     // scoreboardlines is 0 unless sbarSortFrags found cl.scores
     const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
+    const col = wide ? (shown >= DM_ROWS ? 1 : 0) : 0;
+    const x = wide ? left + 8 + col * 160 : 80 + left;
+    const y = 40 + (wide ? shown - col * DM_ROWS : shown) * 10;
+    shown++;
 
     // draw background
     let top = s.colors & 0xf0;
@@ -1177,8 +1202,9 @@ function sbarDeathmatchOverlay() {
     top = sbarColorForMap(top);
     bottom = sbarColorForMap(bottom);
 
-    qcServices.drawFill(x, y, 40, 4, top);
-    qcServices.drawFill(x, y + 4, 40, 4, bottom);
+    const fillW = wide ? 32 : 40;
+    qcServices.drawFill(x, y, fillW, 4, top);
+    qcServices.drawFill(x, y + 4, fillW, 4, bottom);
 
     // draw number
     const f = s.frags;
@@ -1188,18 +1214,18 @@ function sbarDeathmatchOverlay() {
     qcServices.drawCharacter(x + 16, y, num.charCodeAt(1));
     qcServices.drawCharacter(x + 24, y, num.charCodeAt(2));
 
-    if (k === cl.viewentity - 1) {
+    if (k === own) {
       qcServices.drawCharacter(x - 8, y, 12);
     }
 
     // draw name
-    for (let j = 0; j < s.name.length; j++) {
-      qcServices.drawCharacter(x + 64 + j * 8, y, s.name.charCodeAt(j));
+    const nameX = x + (wide ? 36 : 64);
+    const nameLen = wide ? Math.min(s.name.length, 15) : s.name.length;
+    for (let j = 0; j < nameLen; j++) {
+      qcServices.drawCharacter(nameX + j * 8, y, s.name.charCodeAt(j));
     }
 
-    if (k === cl.viewentity - 1) sbarDrawLoss(x + 192, y);
-
-    y += 10;
+    if (k === own && wide === false) sbarDrawLoss(x + 192, y);
   }
 }
 

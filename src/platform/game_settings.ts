@@ -7,6 +7,8 @@
 // never comes from a pak (page_settings.ts). Pure; read through
 // src/fs/game_settings.ts.
 
+import { ROOM_MAX_PLAYERS } from "./player_limits.ts";
+
 /** The settings file's name. */
 export const GAME_SETTINGS_FILE = "icaro.json";
 
@@ -18,8 +20,8 @@ export function gameSettingsIsMapName(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_]{1,32}$/.test(value);
 }
 
-/** The engine's player limit (MAX_SERVER_CLIENTS). */
-export const GAME_SETTINGS_MAX_PLAYERS = 16;
+/** The most players a game's players.max may name: a dedicated room's limit. */
+export const GAME_SETTINGS_MAX_PLAYERS = ROOM_MAX_PLAYERS;
 export const GAME_SETTINGS_ROOM_TYPES = ["coop", "deathmatch"] as const;
 /** The room menu's rows a game can leave out, by their cvars' names. */
 export const GAME_SETTINGS_ROOM_ROWS = [

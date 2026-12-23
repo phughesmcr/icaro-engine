@@ -415,6 +415,18 @@ export function svWritePlayersToClient(
   const ti = record.ints;
   const tf = record.floats;
 
+  // The slot of the player this snapshot is for, or -1. Players go out in
+  // slot order, so one is only written if the player's own entry, when it
+  // comes later, still has its room: prediction needs it, and the others can
+  // wait a snapshot.
+  let selfSlot = -1;
+  for (let j = 0; j < svs.maxclients; j++) {
+    if (svs.clients[j].edict === clent) {
+      selfSlot = j;
+      break;
+    }
+  }
+
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients[j];
     const ent = cl.edict;
@@ -449,13 +461,20 @@ export function svWritePlayersToClient(
 
     // leave room for this player and an empty packetentities after it;
     // C has no playerinfo, so this mirrors its per-entity overflow check.
-    // The players after it are not in this snapshot.
-    if (
-      msg.maxsize - msg.cursize <
-        MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES
-    ) {
+    // The players after it are not in this snapshot, and a player's own
+    // entry, if it comes after this one, keeps its room.
+    const room = msg.maxsize - msg.cursize;
+    if (room < MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES) {
       conPrintf("packet overflow\n");
       return;
+    }
+    // no room for this player and the player's own entry after it: the
+    // others wait a snapshot, and the loop goes on to the own entry
+    if (
+      selfSlot > j &&
+      room < 2 * MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES
+    ) {
+      continue;
     }
 
     // the base: the player's state in it, or the default if not there

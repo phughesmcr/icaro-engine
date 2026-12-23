@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { ROOM_MAX_PLAYERS } from "../../../src/platform/player_limits.ts";
 
 // connection_accept.ts: the sockets waiting for svCheckForNewClients
 
@@ -54,17 +55,31 @@ function hold(accept, ip) {
 Deno.test("a newcomer evicts the oldest handshake when all are taken", () => {
   const accept = new ServerAccept(quiet);
   const held = [];
-  for (let i = 0; i < 16; i++) held.push(hold(accept, "10.0.0." + i));
+  for (let i = 0; i < ROOM_MAX_PLAYERS; i++) {
+    held.push(hold(accept, "10.0.0." + i));
+  }
   const newcomer = hold(accept, "198.51.100.7");
   assert(newcomer !== null, "admitted");
-  assertEqual(held.map((h) => h.evicted).join(""), "1" + "0".repeat(15), "one");
-  assertEqual(accept.stats().handshaking, 16, "handshaking");
-  assertEqual(accept.stats().sessionsByIp, 16, "sessions");
+  assertEqual(
+    held.map((h) => h.evicted).join(""),
+    "1" + "0".repeat(ROOM_MAX_PLAYERS - 1),
+    "one",
+  );
+  assertEqual(accept.stats().handshaking, ROOM_MAX_PLAYERS, "handshaking");
+  assertEqual(accept.stats().sessionsByIp, ROOM_MAX_PLAYERS, "sessions");
   // What closing the evicted connection does afterwards frees nothing twice
   held[0].slot.endHandshake();
   held[0].slot.release();
-  assertEqual(accept.stats().handshaking, 16, "handshaking, released again");
-  assertEqual(accept.stats().sessionsByIp, 16, "sessions, released again");
+  assertEqual(
+    accept.stats().handshaking,
+    ROOM_MAX_PLAYERS,
+    "handshaking, released again",
+  );
+  assertEqual(
+    accept.stats().sessionsByIp,
+    ROOM_MAX_PLAYERS,
+    "sessions, released again",
+  );
 });
 
 Deno.test("one address evicts its own oldest handshake past half its cap", () => {

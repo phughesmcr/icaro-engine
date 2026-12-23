@@ -40,7 +40,7 @@ Deno.test("icaro.json: players and rooms keep what is good in them", () => {
     "as written",
   );
   const bad = gameSettingsParse(
-    '{"players":{"default":0,"max":17},' +
+    '{"players":{"default":0,"max":25},' +
       '"rooms":{"type":"horde","hide":["skill","__proto__"]}}',
   );
   assertEqual(

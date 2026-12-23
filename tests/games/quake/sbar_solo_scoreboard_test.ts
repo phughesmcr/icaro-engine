@@ -302,6 +302,64 @@ stateTest(
   },
 );
 
+stateTest(
+  "the deathmatch overlay shows 24 players in 200 lines, and the player's own row at any count",
+  () => {
+    const names = new Set(); // "x,y" of each name's first character
+    const markers = [];
+    let height = 0;
+    TC_BindClient({
+      drawCharacter: (x, y, c) => {
+        if (c !== 35) {
+          if (c === 12) markers.push(y);
+          return;
+        }
+        height = drawGetVirtualHeight();
+        names.add(x + "," + y);
+      },
+    });
+    try {
+      drawSetExternals({ vid: { width: 844, height: 390 } });
+      scr_sbarscale.value = 3;
+      sbarState.sbShowscores = true;
+      cl.gametype = 1;
+      for (
+        const [count, own, expected] of [[16, 15, 16], [24, 23, 24], [
+          40,
+          39,
+          32,
+        ]]
+      ) {
+        cl.maxclients = count;
+        cl.viewentity = own + 1;
+        // the player's own row has the fewest frags: the last to be drawn
+        cl.scores = Array.from(
+          { length: count },
+          (_, i) => ({ name: "#", frags: count - i, colors: 0 }),
+        );
+        for (const draw of [scrDrawSbar, sbar.sbarIntermissionOverlay]) {
+          names.clear();
+          markers.length = 0;
+          draw();
+          const what = count + " players, " + draw.name;
+          assertEqual(names.size, expected, what + ": rows");
+          assertEqual(markers.length, 1, what + ": the own row is marked");
+          const rows = [...names].map((n) => Number(n.split(",")[1]));
+          assert(Math.max(...rows) + 8 <= height, what + ": on screen");
+        }
+      }
+    } finally {
+      TC_BindClient({
+        drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
+      });
+      sbarState.sbShowscores = false;
+      scr_sbarscale.value = 0;
+      cl.viewentity = 0;
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+    }
+  },
+);
+
 stateTest("a negative intermission count keeps its minus sign", async () => {
   const { sbNums } = await import(
     "../../../src/games/quake/status_bar_common.ts"

@@ -1,4 +1,5 @@
 import { assertEqual } from "../../../tests/support/assert.ts";
+import { ROOM_MAX_PLAYERS } from "../../../src/platform/player_limits.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import {
   quakeArgsState,
@@ -481,7 +482,11 @@ Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
   assertEqual(max(["-dedicated"]), 8, "no count: 8");
   assertEqual(max(["-dedicated", "0"]), 8, "below 1: 8");
   assertEqual(max(["-dedicated", "-5"]), 8, "negative: 8");
-  assertEqual(max(["-dedicated", "99"]), 16, "capped at the limit");
+  assertEqual(
+    max(["-dedicated", "99"]),
+    ROOM_MAX_PLAYERS,
+    "capped at the limit",
+  );
   assertEqual(max(["-dedicated", "-port", "5000"]), 8, "a flag is no count");
   const config = parseArgs(["-dedicated", "-port", "5000"], createConfig());
   assertEqual(config.port, 5000, "the next flag is still parsed");

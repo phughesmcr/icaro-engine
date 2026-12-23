@@ -41,7 +41,7 @@ import {
   loopSendUnreliableMessage,
   loopShutdown,
 } from "./loopback.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
+import { MAX_BROWSER_HOST_CLIENTS } from "../sim/limits.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_read.ts";
 import {
@@ -384,7 +384,7 @@ export function netInit(): void {
   // each joiner it relays to its Worker, which refuses those over its limit
   netState.netNumSockets = netState.svs !== null ?
     netState.svs.maxclientslimit :
-    MAX_SERVER_CLIENTS;
+    MAX_BROWSER_HOST_CLIENTS;
   // non-dedicated, add one more for client
   netState.netNumSockets++;
 

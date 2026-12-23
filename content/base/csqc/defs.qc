@@ -45,7 +45,7 @@ float STAT_RUN_CLOCK = 33; // when it started, or the time it stopped at
 float STAT_RUN_END = 34;   // when the results come, or 0
 float STAT_PICKUPS = 35;
 float STAT_PICKUPS_ALL = 36;
-float STAT_RUN_TIMES = 40; // and 15 more: each player's finishing time, or 0
+float STAT_RUN_TIMES = 40; // and 23 more: each player's finishing time, or 0
 
 // precache_pic: the picture is in gfx.wad, not a file of its own
 float PICFLAG_WAD = 1;
