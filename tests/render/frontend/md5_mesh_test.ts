@@ -501,6 +501,19 @@ Deno.test("MD5_ParseModel rejects a count its text can't hold before allocating 
     );
   }
 
+  // the text is long enough for 200000 frames of two bones, but the poses
+  // they make would be more than an IQM's limit
+  assertThrows(
+    () =>
+      gl_md5.md5ParseModel(
+        "progs/x.md5mesh",
+        mesh,
+        MD5ANIM.replace("numFrames 2", "numFrames 200000") + " ".repeat(800000),
+      ),
+    /has too many poses \(200000 of 2 bones\)/,
+    "poses",
+  );
+
   // a negative count is a huge MD5UINT
   assertThrows(
     () =>

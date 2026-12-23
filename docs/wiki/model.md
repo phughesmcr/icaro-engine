@@ -58,10 +58,23 @@ textures and meshes.
 - `RGBLIGHTING` has been tried only with made-up files. (unchecked)
 - Replacement skins haven't been tried with a real one. (unchecked)
 - It isn't known which published maps need `LMSHIFT` and not `RGBLIGHTING`.
-- The size of an MD5 model's poses isn't limited, as an IQM's is, so a bad file
-  can ask for a lot of memory.
 
 ## Decisions
+
+- A fault in a model file's content (a count, an offset, a frame, a texture
+  cycle, a triangle that names a missing vertex) is a Host_Error that names the
+  file; the C stops the whole program. It ends the game and the next map starts,
+  and the model stays unloaded, so the next use reads the file again. Only a
+  fault of the engine (no loader registered) or of `gfx.wad` is a Sys_Error. A
+  .bsp may have 4095 submodels at most (what the server's 4096-entry precache
+  list can name; the largest map I know has 1096); each takes a slot in the
+  8192-entry model table (QuakeSpasm and Ironwail have 4096, Quakespasm-Spiked
+  8192), and the other half is for the world, the other models and the last
+  map's. More is a Host_Error before any slot is taken. An
+  .md5anim and an IQM may ask for 4M floats of poses at most. A brush model
+  with no clipnodes (a compiler's `-noclip`) or a headnode outside its hull
+  loads; walking that hull (a player or a monster in the world) is a Host_Error
+  that names that .bsp, as is a liquid face of 60 edges that cuts into 61.
 
 - The server and the client know a model's real size from every one of its poses,
   as Ironwail does, for drawing and culling. `setmodel` gives an alias model id's

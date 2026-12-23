@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_warp.c; WinQuake/gl_warp_sin.h; QuakeSpasm Quake/gl_warp.c; QuakeSpasm Quake/gl_sky.c; QuakeSpasm Quake/gl_model.c
 // sky and water polygons
 
-import { sysError } from "../../platform/sys.ts";
+import { comHostError } from "../../net/sizebuf.ts";
 import { gl_subdivide_size } from "./refdef.ts";
 import { GLPoly, VERTEXSIZE } from "../../sim/model/types_brush.ts";
 import { surfaceVertex } from "../../sim/model/types.ts";
@@ -89,7 +89,9 @@ const subdivideDist = new Float32Array(65);
 /** @see WinQuake/gl_warp.c SubdividePolygon */
 function subdividePolygon(numverts: number, verts: Float32Array): void {
   if (numverts > 60) {
-    sysError("numverts = " + numverts);
+    // a cut can leave a piece one vertex longer than its face, so a face
+    // of 60 edges can get here (Mod_LoadFaces refuses more)
+    comHostError("GL_SubdivideSurface: numverts = " + numverts);
   }
 
   // the scratch is dead before the recursive calls below

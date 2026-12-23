@@ -2,7 +2,7 @@
 // Looking up a precached model, and the models and sounds precached after
 // loading (Quakespasm-Spiked's, DP_SV_PRECACHEANYTIME).
 
-import { sysError } from "../platform/sys.ts";
+import { comHostError } from "../net/sizebuf.ts";
 import {
   MAX_LIGHTSTYLES,
   MAX_MODELS,
@@ -43,8 +43,9 @@ export function svModelIndex(name: string): number {
     }
   }
 
-  sysError("SV_ModelIndex: model " + name + " not precached");
-  return 0;
+  // Deviation: Host_Error, not Sys_Error: a mod caused it (a weaponmodel it
+  // never precached), and it ends the game, not the engine
+  return comHostError("SV_ModelIndex: model " + name + " not precached");
 }
 
 /** svcdp_precache's kinds, in bits 14 and 15 of its code */

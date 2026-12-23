@@ -1,5 +1,5 @@
 // Origin: Icaro
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
   textureAnimation,
   textureAnimationTenths,
@@ -47,8 +47,11 @@ Deno.test("textureAnimation picks the frame for the time and the alternate for a
   assertEquals(textureAnimationTenths(1.29), 12);
 });
 
-Deno.test("textureAnimation stops at a broken cycle", () => {
+Deno.test("textureAnimation shows the base texture of a broken or endless cycle", () => {
   const frames = cycle("gap", 2, 1);
   (frames[0] as { animNext: Texture | null }).animNext = null;
-  assertThrows(() => textureAnimation(frames[0], 0, 1), Error, "broken cycle");
+  assertEquals(textureAnimation(frames[0], 0, 1), frames[0], "broken");
+  const loop = cycle("loop", 2, 1);
+  (loop[0] as { animNext: Texture | null }).animNext = loop[0];
+  assertEquals(textureAnimation(loop[0], 0, 1), loop[0], "endless");
 });

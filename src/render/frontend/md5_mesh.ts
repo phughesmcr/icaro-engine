@@ -167,6 +167,9 @@ function md5Parse(p: MD5Parser): boolean {
   return true;
 }
 
+/** The most floats of bone matrices an .md5anim may ask for; the same as an IQM's. */
+const MD5_MAX_POSE_FLOATS = 1 << 22;
+
 // MD5ERROR: Ironwail prints a warning and fails the load; the caller
 // catches this and draws the .mdl
 function md5Error(msg: string): never {
@@ -561,6 +564,15 @@ function md5animLoad(
     md5Error(
       fname + " has incorrect bone count (expected " + numjoints + ", found " +
         ctx.numjoints + ")",
+    );
+  }
+
+  // Not in Ironwail: a limit on the poses, as IQM has (iqm.ts), so a damaged
+  // file can't ask for gigabytes
+  if (numjoints * ctx.numposes * 12 > MD5_MAX_POSE_FLOATS) {
+    md5Error(
+      fname + " has too many poses (" + ctx.numposes + " of " + numjoints +
+        " bones)",
     );
   }
 

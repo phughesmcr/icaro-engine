@@ -27,7 +27,6 @@ import {
 } from "./types_sprite.ts";
 import { glLoadSpriteRGBA, glLoadTexture } from "./known.ts";
 import { modelState } from "./model_state.ts";
-import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
 
@@ -66,7 +65,8 @@ function modLoadSpriteFrame(
   const width = view.getInt32(offset + 8, true);
   const height = view.getInt32(offset + 12, true);
 
-  if (width < 0 || height < 0) {
+  // Not in the C: a frame is a texture, which no device holds past this
+  if (width < 0 || height < 0 || width > 8192 || height > 8192) {
     comHostError(
       "Mod_LoadSpriteFrame: " + mod.name + " has invalid dimensions (" +
         width + "x" + height + ")",
@@ -117,7 +117,10 @@ function modLoadSpriteGroup(
 
   const numframes = view.getInt32(offset, true);
   if (numframes < 1) {
-    comHostError("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
+    comHostError(
+      "Mod_LoadSpriteGroup: Invalid # of frames: " + numframes + " in " +
+        mod.name,
+    );
   }
 
   const intervalsStart = offset + SIZEOF_DSPRITEGROUP;
@@ -137,7 +140,7 @@ function modLoadSpriteGroup(
     const interval = view.getFloat32(intervalOfs, true);
     pspritegroup.intervals[i] = interval;
     if (interval <= 0.0 || Number.isNaN(interval)) {
-      sysError("Mod_LoadSpriteGroup: interval<=0");
+      comHostError("Mod_LoadSpriteGroup: interval<=0 in " + mod.name);
     }
     intervalOfs += SIZEOF_DSPRITEINTERVAL;
   }
@@ -195,7 +198,19 @@ export function modLoadSpriteModel(mod: Model, buffer: ArrayBuffer): void {
 
   const numframes = view.getInt32(24, true);
   if (numframes < 1) {
-    sysError("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
+    comHostError(
+      "Mod_LoadSpriteModel: Invalid # of frames: " + numframes + " in " +
+        mod.name,
+    );
+  }
+
+  // Not in the C: every frame takes at least a type and a header, so a count
+  // the file is too short for is an error before the frame table is allocated
+  if (numframes > (byteLength - SIZEOF_DSPRITE) / SIZEOF_DSPRITEFRAMETYPE) {
+    comHostError(
+      "Mod_LoadSpriteModel: " + mod.name + " is truncated (" + numframes +
+        " frames in " + byteLength + " bytes)",
+    );
   }
 
   const psprite = new MSprite();
@@ -269,7 +284,10 @@ export function modLoadSpriteModel(mod: Model, buffer: ArrayBuffer): void {
         }
         default: {
           const exhaustive: never = frametype;
-          sysError("Mod_LoadSpriteModel: invalid frame type " + exhaustive);
+          comHostError(
+            "Mod_LoadSpriteModel: invalid frame type " + exhaustive + " in " +
+              mod.name,
+          );
         }
       }
 
