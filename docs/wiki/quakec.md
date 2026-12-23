@@ -47,7 +47,7 @@ much less than those engines do.
   stack, `memalloc` heap and threads, and what its builtins keep in
   `Qcvm.builtinState`, which is open files and the folder rule, searches, string
   buffers and hash tables (FTEQW's table 0 is kept when the server loads the next
-  map's progs, and goes when the program unloads), and JSON trees. Handles and their caps (256 files, 16 searches) are per
+  map's progs, and goes when the program unloads; a loaded save replaces it with the save's), and JSON trees. Handles and their caps (256 files, 16 searches) are per
   machine. `prClearProgs` is the one unload, as Ironwail's and Quakespasm-Spiked's
   `PR_ClearProgs` with `PR_ShutdownExtensions`: it saves open files as `fclose`
   does and frees the rest. `prLoadProgs`, a client program's unload, `hostError` and
@@ -172,13 +172,13 @@ empty cell means that it doesn't apply there.
 | id's, and Ironwail's extensions | id, IW | done | done |
 | Strings, cvars, maths, files (`FRIK_FILE`), memory | QSS | done | done |
 | `spawnfunc_<classname>`, `.button3` to `.button8`, `.movement`, `EndFrame` | QSS, FTE | done | |
-| `sleep`, `fork`, `abort` | FTE | done | done |
+| `sleep`, `fork`, `abort`; a server save keeps the waiting threads of the same program ([saves](server.md#what-a-save-keeps-of-the-programs-own-data)) | FTE | done | done |
 | `clientstat`, `globalstat` | IW, QSS, FTE | done | |
 | `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity`; the server's `tracebox` isn't lag compensated, unlike `traceline`, so a mod that uses it for hitscan or melee registers hits online differently (owner, 21 December 2026, to match QSS) | QSS, FTE | done | done |
-| String buffers (`buf_*`), hash tables (`hash_*`), `json_*` | QSS, FTE | done | done |
+| String buffers (`buf_*`), hash tables (`hash_*`), `json_*`; a server save keeps the buffers and tables, table 0 included, all of them, not only those a program flags as FTEQW does ([saves](server.md#what-a-save-keeps-of-the-programs-own-data)) | QSS, FTE | done | done |
 | `whichpack`, `search_*`; renaming, copying and removing files | QSS, FTE | done | done |
 | `te_*` effects, besides rain and snow | QSS, FTE | done | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | done | done |

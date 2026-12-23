@@ -10,7 +10,16 @@
  * @module
  */
 
-import { conDPrintf } from "../console/print.ts";
+import { conDPrintf, conWarning } from "../console/print.ts";
+import {
+  saveIsString,
+  saveParseCount,
+  saveParseWord,
+  saveQuote,
+  saveString,
+  saveTokens,
+  saveWord,
+} from "./save_text.ts";
 import { cvarSortedList } from "../console/cvar.ts";
 import {
   OFS_PARM0,
@@ -53,6 +62,7 @@ const HASH_ADD = 512;
 /** QuakeC's etypes, as hash tables take them */
 const EV_STRING = 1;
 const EV_VECTOR = 3;
+const EV_ENTITY = 4;
 
 interface HashEntry {
   key: string;
@@ -598,4 +608,293 @@ export function pfHashGetkey(): void {
  */
 export function pfHashGetcb(): void {
   checkTable(OFS_PARM0);
+}
+
+// savegames -- Icaro; FTEQW pr_bgcmd.c PR_buf_savegame, PR_hash_savegame
+
+/**
+ * Frees every buffer and table, table 0 too. A loaded game has what its save
+ * holds, not what the new level's spawn functions made.
+ */
+export function prStrbufClear(): void {
+  const s = state();
+  s.buffers.length = 0;
+  s.tables.length = 0;
+  s.table0 = null;
+  s.chars = 0;
+}
+
+/**
+ * Adds the savegame lines of the active VM's buffers and hash tables, table 0
+ * included, all of them (FTEQW's save only the buffers a program flags, and
+ * writes a float with %f). A handle comes back as the number it had.
+ * Lines: `qc.buffer <handle> <length>`, then `qc.bufstr <handle> <index>
+ * "<text>"` for each string that is not a hole; `qc.hashtable <handle>
+ * <defaulttype>`, then `qc.hash <handle> <place among its key> <type> "<key>"`
+ * and the string, or the value's three words in hex, for each entry, in the
+ * order hash_getkey numbers them.
+ */
+export function prStrbufSave(lines: string[]): void {
+  const s = state();
+  for (let i = 0; i < s.buffers.length; i++) {
+    const buf = s.buffers[i];
+    if (buf === null || buf === undefined) continue;
+    lines.push(`qc.buffer ${i + 1} ${buf.length}`);
+    for (let j = 0; j < buf.length; j++) {
+      const str = buf[j];
+      if (str !== null) lines.push(`qc.bufstr ${i + 1} ${j} ${saveQuote(str)}`);
+    }
+  }
+  if (s.table0 !== null && s.table0.entries.length > 0) {
+    saveTable(lines, 0, s.table0);
+  }
+  for (let i = 0; i < s.tables.length; i++) {
+    const table = s.tables[i];
+    if (table !== null && table !== undefined) saveTable(lines, i + 1, table);
+  }
+}
+
+function saveTable(lines: string[], handle: number, table: HashTable): void {
+  lines.push(`qc.hashtable ${handle} ${table.defaultType}`);
+  for (const e of table.entries) {
+    const place = table.byKey.get(e.key)!.indexOf(e);
+    const head = `qc.hash ${handle} ${place} ${e.type} ${saveQuote(e.key)}`;
+    if (e.type === EV_STRING) {
+      lines.push(`${head} ${saveQuote(e.text)}`);
+    } else {
+      const w = e.words!;
+      lines.push(
+        `${head} ${saveWord(w[0])} ${saveWord(w[1])} ${saveWord(w[2])}`,
+      );
+    }
+  }
+}
+
+interface StagedBuffer {
+  length: number;
+  strings: Map<number, string>;
+  damaged: boolean;
+}
+
+interface StagedEntry {
+  key: string;
+  type: number;
+  place: number;
+  text: string;
+  words: Int32Array | null;
+}
+
+interface StagedTable {
+  defaultType: number;
+  entries: StagedEntry[];
+  damaged: boolean;
+}
+
+/**
+ * Makes the buffers and tables the lines of a save hold, in the active VM,
+ * which prStrbufClear emptied. A save can be damaged or made by hand: every
+ * count, handle, type and size is checked against the limits the builtins
+ * keep, and a buffer or table with a bad line is left out whole, with a
+ * warning, rather than loaded in part. Lines that are not these are ignored.
+ * `numEdicts` bounds an entity entry.
+ */
+export function prStrbufLoad(
+  lines: readonly string[],
+  numEdicts: number,
+): void {
+  const buffers = new Map<number, StagedBuffer>();
+  const tables = new Map<number, StagedTable>();
+  const dropped = new Set<string>();
+  const bad = (what: string) => {
+    if (!dropped.has(what)) {
+      dropped.add(what);
+      conWarning(`savegame: ${what} is damaged and was not loaded\n`);
+    }
+  };
+
+  for (const line of lines) {
+    if (!line.startsWith("qc.buf") && !line.startsWith("qc.hash")) continue;
+    const tok = saveTokens(line);
+    if (tok === null) {
+      // not a line: whose it was, by its first number, is left out whole
+      const m = /^qc\.(bufstr|hash) (\d+) /.exec(line);
+      const owner = m === null ?
+        undefined :
+        m[1] === "bufstr" ?
+        buffers.get(Number(m[2])) :
+        tables.get(Number(m[2]));
+      if (owner !== undefined) owner.damaged = true;
+      bad("a line of string buffers or hash tables");
+      continue;
+    }
+    switch (tok[0]) {
+      case "qc.buffer": {
+        const handle = saveParseCount(tok[1] ?? "", MAX_STRBUFS);
+        const length = saveParseCount(tok[2] ?? "", MAX_STRBUF_ENTRIES);
+        if (handle < 1 || length < 0 || tok.length !== 3) {
+          bad("a string buffer");
+        } else if (buffers.has(handle)) {
+          buffers.get(handle)!.damaged = true;
+          bad(`string buffer ${handle}`);
+        } else {
+          buffers.set(handle, { length, strings: new Map(), damaged: false });
+        }
+        break;
+      }
+      case "qc.bufstr": {
+        const handle = saveParseCount(tok[1] ?? "", MAX_STRBUFS);
+        const buf = buffers.get(handle);
+        if (buf === undefined) {
+          bad("a string of a buffer that is not there");
+          break;
+        }
+        const index = saveParseCount(tok[2] ?? "", MAX_STRBUF_ENTRIES);
+        if (
+          index < 0 || index >= buf.length || tok.length !== 4 ||
+          !saveIsString(tok[3]) || buf.strings.has(index)
+        ) {
+          buf.damaged = true;
+          bad(`string buffer ${handle}`);
+        } else {
+          buf.strings.set(index, saveString(tok[3]));
+        }
+        break;
+      }
+      case "qc.hashtable": {
+        const handle = saveParseCount(tok[1] ?? "", MAX_HASHTABLES);
+        const type = saveParseCount(tok[2] ?? "", 255);
+        if (handle < 0 || type < 1 || tok.length !== 3) {
+          bad("a hash table");
+        } else if (tables.has(handle)) {
+          tables.get(handle)!.damaged = true;
+          bad(`hash table ${handle}`);
+        } else {
+          tables.set(handle, {
+            defaultType: type,
+            entries: [],
+            damaged: false,
+          });
+        }
+        break;
+      }
+      case "qc.hash": {
+        const handle = saveParseCount(tok[1] ?? "", MAX_HASHTABLES);
+        const table = tables.get(handle);
+        if (table === undefined) {
+          bad("an entry of a hash table that is not there");
+          break;
+        }
+        const entry = stageEntry(tok, numEdicts);
+        if (entry === null || table.entries.length >= MAX_HASH_ENTRIES) {
+          table.damaged = true;
+          bad(`hash table ${handle}`);
+        } else {
+          table.entries.push(entry);
+        }
+        break;
+      }
+      default:
+        bad("a line of string buffers or hash tables");
+    }
+  }
+
+  // what is left must fit the character cap, as it did when it was made
+  const s = state();
+  let chars = 0;
+  for (const [handle, staged] of buffers) {
+    if (staged.damaged) continue;
+    let n = 0;
+    for (const str of staged.strings.values()) n += str.length + 1;
+    if (chars + n > MAX_STRBUF_CHARS) {
+      bad(`string buffer ${handle} (the buffers are too big)`);
+      continue;
+    }
+    chars += n;
+    const buf: Array<string | null> = new Array(staged.length).fill(null);
+    for (const [index, str] of staged.strings) buf[index] = str;
+    while (s.buffers.length < handle) s.buffers.push(null);
+    s.buffers[handle - 1] = buf;
+  }
+  for (const [handle, staged] of tables) {
+    if (staged.damaged) continue;
+    let n = 0;
+    for (const e of staged.entries) n += e.key.length + e.text.length + 16;
+    if (chars + n > MAX_STRBUF_CHARS) {
+      bad(`hash table ${handle} (the tables are too big)`);
+      continue;
+    }
+    chars += n;
+    const table = buildTable(staged);
+    if (handle === 0) {
+      s.table0 = table;
+    } else {
+      while (s.tables.length < handle) s.tables.push(null);
+      s.tables[handle - 1] = table;
+    }
+  }
+  s.chars = chars;
+}
+
+// `qc.hash <handle> <place> <type> "<key>" <value>`, or null if it is damaged
+function stageEntry(tok: string[], numEdicts: number): StagedEntry | null {
+  const place = saveParseCount(tok[2] ?? "", MAX_HASH_ENTRIES);
+  const type = saveParseCount(tok[3] ?? "", 255);
+  const key = tok[4];
+  if (place < 0 || type < 1 || key === undefined || !saveIsString(key)) {
+    return null;
+  }
+  if (saveString(key) === "") return null; // hash_add takes none
+  if (type === EV_STRING) {
+    if (tok.length !== 6 || !saveIsString(tok[5])) return null;
+    return {
+      key: saveString(key),
+      type,
+      place,
+      text: saveString(tok[5]),
+      words: null,
+    };
+  }
+  if (tok.length !== 8) return null;
+  const words = new Int32Array(3);
+  for (let i = 0; i < 3; i++) {
+    const w = saveParseWord(tok[5 + i]);
+    if (w === null) return null;
+    words[i] = w;
+  }
+  if (type === EV_ENTITY && (words[0] < 0 || words[0] >= numEdicts)) {
+    return null;
+  }
+  return { key: saveString(key), type, place, text: "", words };
+}
+
+function buildTable(staged: StagedTable): HashTable {
+  const table: HashTable = {
+    defaultType: staged.defaultType,
+    entries: [],
+    byKey: new Map(),
+  };
+  for (const e of staged.entries) {
+    const entry: HashEntry = {
+      key: e.key,
+      type: e.type,
+      text: e.text,
+      words: e.words,
+      index: table.entries.length,
+    };
+    table.entries.push(entry);
+    const list = table.byKey.get(e.key);
+    if (list === undefined) table.byKey.set(e.key, [entry]);
+    else list.push(entry);
+  }
+  // the entries of one key are in the order hash_get's index counts them
+  let places: Map<HashEntry, number> | null = null;
+  for (const list of table.byKey.values()) {
+    if (list.length < 2) continue;
+    if (places === null) {
+      places = new Map();
+      staged.entries.forEach((e, i) => places!.set(table.entries[i], e.place));
+    }
+    list.sort((a, b) => places!.get(a)! - places!.get(b)!);
+  }
+  return table;
 }
