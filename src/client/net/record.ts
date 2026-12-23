@@ -4,6 +4,10 @@
 // QuakeSpasm and Ironwail play. Nothing here reads a message; clParseServerMessage
 // calls recBeginMessage, recBeginCmd and recEndCmd around each command and
 // recEndMessage after the last, and the recorder works from the parsed state.
+// Deviation: protocol 999 has no entity tint, so an entity's `.colormod`
+// (PE_COLORMOD) is not recorded and a recorded demo plays untinted. Nor has it
+// an attachment (PE_TAGINFO), whose origin is an offset from the parent, so an
+// attached entity is left out of the recording.
 
 import {
   ENTALPHA_DEFAULT,
@@ -857,6 +861,7 @@ function writeEntities(pe: PacketEntities): void {
     const num = pe.number[i];
     if (num === 0 || num >= REC_MAX_ENTITIES) continue;
     if (num <= cl.maxclients && num <= REC_MAX_CLIENTS) continue;
+    if (pe.tagEntity[i] > 0) continue; // attached: its origin is an offset
     if (pos + ENTITY_ROOM > MAX_MSGLEN) return; // left out, as id's server does
     const at = 3 * i;
     writeEntity(

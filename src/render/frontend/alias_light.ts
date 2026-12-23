@@ -14,7 +14,7 @@ import type {
   RenderWorld,
 } from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
-import { MAX_DLIGHTS } from "../../sim/limits.ts";
+import { colormodChannel, MAX_DLIGHTS } from "../../sim/limits.ts";
 import { EF_FULLBRIGHT } from "../../sim/model/types.ts";
 import { M_PI, vectorLength, vectorSubtract } from "../../sim/mathlib.ts";
 import { gl_fullbrights, gl_overbright_models } from "../shared/cvars.ts";
@@ -264,6 +264,14 @@ export function aliasLightFill(
     shade[x] = shadecolor[0];
     shade[y] = shadecolor[1];
     shade[z] = shadecolor[2];
+    // Quakespasm-Spiked r_alias.c R_SetupAliasLighting: the light times the
+    // entity's colormod (the skin's fullbright layer isn't lit, so it isn't tinted)
+    const colormod = t.colormod[row];
+    if (colormod !== 0) {
+      shade[x] *= colormodChannel(colormod, 0);
+      shade[y] *= colormodChannel(colormod, 1);
+      shade[z] *= colormodChannel(colormod, 2);
+    }
     shadowSpot[x] = lightspot[0];
     shadowSpot[y] = lightspot[1];
     shadowSpot[z] = lightspot[2];

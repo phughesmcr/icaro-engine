@@ -6,7 +6,11 @@
 // rest of the client reads them as it did when they were lists of their own.
 
 import { clResetEntEffects, clSetEntityEffects } from "../../slots.ts";
-import { ENTSCALE_DEFAULT, MAX_EDICTS } from "../../../sim/limits.ts";
+import {
+  ENTSCALE_DEFAULT,
+  MAX_EDICTS,
+  MAX_SERVER_CLIENTS,
+} from "../../../sim/limits.ts";
 import {
   momentFromWire,
   PROTOCOL_ICARO,
@@ -21,6 +25,10 @@ import { cl } from "../../session.ts";
 // for the latest datagram (ENTSCALE_DEFAULT for one that isn't in it).
 // clRelinkEntities copies it to clEntities (connection.ts).
 const clEntscale = new Uint8Array(MAX_EDICTS).fill(ENTSCALE_DEFAULT);
+// Players' `.colormod` (PF_COLORMOD) as colormodEncode packs it, by entity
+// number 1 to maxclients; clRelinkEntities copies it. Packet entities keep
+// theirs in the snapshot (EntityState.colormod).
+const clPlayerColormod = new Int32Array(MAX_SERVER_CLIENTS + 1);
 // Think times: the server time of each entity number's next think, as
 // QuakeSpasm cl_parse.c CL_ParseUpdate makes lerpfinish of U_LERPFINISH, or 0
 // for none. clRelinkEntities sets lerpfinish and LERP_FINISH from them
@@ -38,6 +46,11 @@ const clPublished = new Uint16Array(MAX_EDICTS);
 let clPublishedCount = 0;
 // The server time of the datagram those values are of
 let clExtMsgtime = -1;
+
+/** A player's packed `.colormod`, from the entity number 1 to maxclients */
+export function clPlayerColormodOf(num: number): number {
+  return num <= MAX_SERVER_CLIENTS ? clPlayerColormod[num] : 0;
+}
 
 /** The ENTSCALE_* byte for an entity number under PROTOCOL_ICARO */
 export function clEntityScale(num: number): number {
@@ -163,10 +176,12 @@ export function clSetPlayerExt(
   lerpFinish: number,
   trail: number,
   emit: number,
+  colormod: number,
 ): void {
   if (num >= MAX_EDICTS) {
     return;
   }
+  if (num <= MAX_SERVER_CLIENTS) clPlayerColormod[num] = colormod;
   clEntscale[num] = scale;
   clLerpfinish[num] = lerpFinish !== 0 ?
     clThinkTime(lerpFinish, cl.mtime[0]) :
@@ -176,6 +191,7 @@ export function clSetPlayerExt(
 
 /** Forgets every entity's values: svc_serverinfo, and a new level */
 export function clResetEntityExt(): void {
+  clPlayerColormod.fill(0);
   clEntscale.fill(ENTSCALE_DEFAULT);
   clLerpfinish.fill(0);
   clPushstop.fill(-1);

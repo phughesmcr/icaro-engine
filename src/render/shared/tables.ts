@@ -45,6 +45,7 @@ export function newInstanceTable(rows: number): InstanceTable {
     angles: new Float32Array(rows * 3),
     scale: new Float32Array(rows),
     alpha: new Uint8Array(rows),
+    colormod: new Int32Array(rows),
     frame: new Int32Array(rows),
     pose1: new Int32Array(rows),
     pose2: new Int32Array(rows),

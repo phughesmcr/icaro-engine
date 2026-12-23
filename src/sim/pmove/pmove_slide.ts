@@ -18,7 +18,6 @@ import { clampVelocity } from "../check_velocity.ts";
 import {
   forward,
   movevars,
-  playerMins,
   PM_MOVETYPE_FLY,
   pmove,
   right,
@@ -236,7 +235,7 @@ export function pmFriction() {
     const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
     start[1] = stop[1] = pmove.origin[1] + vel[1] / speed * 16;
-    start[2] = pmove.origin[2] + playerMins[2];
+    start[2] = pmove.origin[2] + pmove.mins[2];
     stop[2] = start[2] - 34;
 
     const trace = nqTraceMove(start, stop, true);

@@ -21,9 +21,8 @@
 //   the four are picked and renormalised the same way here, as floats.
 // - Meshes after the first are each a table row of their own (instances.ts),
 //   with the first's pose and transform, where Ironwail draws them as
-//   surfaces of one. They cast no shadow of their own, and the mirror's
-//   body shows only the first mesh's row (the gun's mirror image hides every
-//   row of the gun).
+//   surfaces of one. Each casts its own shadow, and the mirror's body and
+//   the gun's mirror image take every row.
 // - An image skin (not an .lmp) loads as an .mdl's external skin does, so
 //   it appears when it has been fetched and decoded.
 
@@ -166,6 +165,9 @@ function md5Parse(p: MD5Parser): boolean {
   p.pos = pos;
   return true;
 }
+
+/** The most floats of bone matrices an .md5anim may ask for; the same as an IQM's. */
+const MD5_MAX_POSE_FLOATS = 1 << 22;
 
 // MD5ERROR: Ironwail prints a warning and fails the load; the caller
 // catches this and draws the .mdl
@@ -561,6 +563,15 @@ function md5animLoad(
     md5Error(
       fname + " has incorrect bone count (expected " + numjoints + ", found " +
         ctx.numjoints + ")",
+    );
+  }
+
+  // Not in Ironwail: a limit on the poses, as IQM has (iqm.ts), so a damaged
+  // file can't ask for gigabytes
+  if (numjoints * ctx.numposes * 12 > MD5_MAX_POSE_FLOATS) {
+    md5Error(
+      fname + " has too many poses (" + ctx.numposes + " of " + numjoints +
+        " bones)",
     );
   }
 
@@ -1249,10 +1260,13 @@ export function modLoadMD5MeshModel(
 
 /**
  * The renderer's part of loading an IQM (src/sim/model/iqm.ts built the
- * header): its culling sphere, its one skin and the GPU skinning data. The
- * skin is the external image of the first mesh's material name, as an .mdl's
- * external skin is (png, tga and so on, found beside the model), on a 1x1
- * grey until it arrives.
+ * header): its culling spheres, its skins and the GPU skinning data. Each
+ * surface (the meshes of one material) is a mesh of its own, as an
+ * .md5mesh's are, with one skin: the external image of its material's name,
+ * as an .mdl's external skin is (png, tga and so on, found beside the
+ * model), on a 1x1 grey until it arrives. An image that is not found leaves
+ * that surface grey and no other; a material with no name has no skin. A
+ * skin number past the one skin shows it, as FTEQW's does.
  * @see FTEQW engine/common/com_mesh.c Mod_LoadInterQuakeModel
  */
 export function glLoadSkelModel(
@@ -1262,32 +1276,47 @@ export function glLoadSkelModel(
 ): void {
   const skel = hdr.md5!; // iqm.ts sets it
   skelMakeMesh(resources, hdr);
+  // the one skin of each surface, by image stem: a stem is loaded once
+  const loaded = new Map<string, number>();
+  const slotsOf = (shader: string): number[] | null => {
+    const dot = shader.lastIndexOf(".");
+    const stem = dot > shader.lastIndexOf("/") && dot > 0 ?
+      shader.substring(0, dot) :
+      shader;
+    if (stem === "") return null;
+    let grey = loaded.get(stem);
+    if (grey === undefined) {
+      grey = glLoadTexture(
+        mod.name + "_" + stem,
+        1,
+        1,
+        new Uint8Array([8]),
+        true,
+        false,
+        false,
+        true,
+      );
+      loaded.set(stem, grey);
+      modLoadExternalSkinHook(grey, stem);
+    }
+    return [grey, grey, grey, grey];
+  };
 
-  const dot = skel.shader.lastIndexOf(".");
-  const stem = dot > skel.shader.lastIndexOf("/") && dot > 0 ?
-    skel.shader.substring(0, dot) :
-    skel.shader;
-  if (stem !== "") {
-    const name = mod.name + "_" + stem;
-    const grey = glLoadTexture(
-      name,
-      1,
-      1,
-      new Uint8Array([8]),
-      true,
-      false,
-      false,
-      true,
-    );
-    const slots = hdr.glTextureNum[0];
-    slots[0] =
-      slots[1] =
-      slots[2] =
-      slots[3] =
-        grey;
+  const first = slotsOf(skel.shader);
+  hdr.glTextureNum.length = 1;
+  if (first !== null) {
+    hdr.glTextureNum[0] = first;
     hdr.numskins = 1;
     hdr.skinwidth = 1;
     hdr.skinheight = 1;
-    modLoadExternalSkinHook(grey, stem);
+  }
+  if (skel.extra !== undefined) {
+    hdr.surfaces = skel.extra.map((part) => {
+      const slots = slotsOf(part.shader);
+      return {
+        mesh: skelMakeSurface(resources, part),
+        glTextureNum: slots === null ? [] : [slots],
+      };
+    });
   }
 }
