@@ -47,6 +47,7 @@ import {
   clUpdateCSQCView,
   csqcIsDownloaded,
   csqcIsPageGame,
+  csqcPauseWish,
 } from "../../../src/client/csqc/program.ts";
 import {
   csqcView,
@@ -866,7 +867,7 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
   /** the server's svc_setpause */
   const answer = (v) => {
     cl.paused = v;
-    clState.csqcSetpause?.();
+    clState.csqcSetpause?.(v);
   };
   const asks = (...vs) =>
     vs.map(ask).join(",").replace(/,+/g, ",").replace(/^,|,$/g, "");
@@ -882,8 +883,18 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
     answer(1);
     assertEqual(asks(1), "", "paused already");
     assertEqual(asks(7), "", "any non-zero is 1");
+    assertEqual(csqcPauseWish(), 1, "the wish, though nothing was sent");
     assertEqual(asks(0), "0", "unpause once");
+    assertEqual(csqcPauseWish(), 0, "the wish follows the program");
     assertEqual(asks(0), "");
+    answer(0);
+    // an answer to what it asked keeps the wish; one nothing explains (the
+    // player's pause key) ends a stale one
+    assertEqual(asks(1), "1");
+    answer(1);
+    assertEqual(csqcPauseWish(), 1, "answered as asked");
+    answer(0);
+    assertEqual(csqcPauseWish(), -1, "the player's own unpause");
     answer(0);
     // the player's own PAUSE key paused, then unpaused, between
     assertEqual(asks(1), "1");
@@ -894,8 +905,10 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
     // a refusal is no answer, and isn't repeated each frame
     answer(0);
     assertEqual(asks(1, 1, 1, 1), "1", "a refused request is sent once");
-    // the program going clears the request in flight
+    assertEqual(csqcPauseWish(), 1, "the wish of a refused request");
+    // the program going clears the request in flight and the wish
     clShutdownCSProgs();
+    assertEqual(csqcPauseWish(), -1, "gone with the program");
     cl.paused = 0;
     load({ CSQC_DrawHud: [] });
     assertEqual(asks(1), "1", "a new program asks afresh");

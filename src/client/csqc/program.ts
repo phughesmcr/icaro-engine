@@ -356,9 +356,29 @@ function pfClBreak(): void {
  */
 let setpauseAsked = -1;
 
-/** clState.csqcSetpause: the server told the client the pause (svc_setpause) */
-function csqcSetpauseAnswered(): void {
+/**
+ * what the program last asked of `setpause` (a call that sent nothing too), or
+ * -1: the page reads it so as never to end a pause the program wants
+ */
+let setpauseWish = -1;
+
+/** @see InWebPort.csqcPauseWish */
+export function csqcPauseWish(): number {
+  return setpauseWish;
+}
+
+/**
+ * clState.csqcSetpause: the server told the client the pause (svc_setpause).
+ * One that nothing the program asked for explains (the player's own pause
+ * key) ends the wish too, or a stale one would keep the page from ending its
+ * own pause.
+ */
+function csqcSetpauseAnswered(paused: number): void {
+  const explained = setpauseAsked !== -1;
   setpauseAsked = -1;
+  if (explained === false && (paused !== 0 ? 1 : 0) !== setpauseWish) {
+    setpauseWish = -1;
+  }
 }
 
 /**
@@ -378,6 +398,7 @@ function csqcSetpauseAnswered(): void {
 function pfSetpause(): void {
   const want = prGlobalFloat(OFS_PARM0) !== 0 ? 1 : 0;
   if (cls.demoplayback === true || cls.state !== ca_connected) return;
+  setpauseWish = want;
   const now = setpauseAsked !== -1 ? setpauseAsked : (cl.paused !== 0 ? 1 : 0);
   if (want === now) return;
   setpauseAsked = want;
@@ -1572,6 +1593,7 @@ function clClearCSProgs(): void {
   csqcTargetClear();
   csqcFontClear();
   setpauseAsked = -1;
+  setpauseWish = -1;
   clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;

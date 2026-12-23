@@ -88,6 +88,11 @@ export interface InWebPort {
   csqcSensitivity: () => number;
   /** The program asked for the cursor (`setcursormode`), and is running */
   csqcCursor: () => boolean;
+  /**
+   * What the program last asked of `setpause`: 1 (a pause), 0 (none), or -1
+   * (nothing since it loaded, or the server's pause since contradicted it)
+   */
+  csqcPauseWish: () => number;
   /** gl_screen: how much slower the mouse looks while zoomed (1 unzoomed) */
   scrFovScale: () => number;
   movevars: { maxspeed: number };
@@ -152,6 +157,7 @@ export const inWebDefaults: Readonly<InWebPort> = Object.freeze({
   csqcMouse: () => false,
   csqcSensitivity: () => 1,
   csqcCursor: () => false,
+  csqcPauseWish: () => -1,
   scrFovScale: () => 1,
   movevars: { maxspeed: 320 },
   cl_backspeed: { value: 400 },

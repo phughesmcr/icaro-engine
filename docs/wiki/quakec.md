@@ -104,8 +104,14 @@ engine sends it no Escape of its own: not when the pointer lock is lost, which t
 program's own request causes, and not when the page is hidden. Hiding a single-player
 game over such a screen pauses it with `setpause` instead (so it can't unpause a game the
 program had paused), with no menu of the engine's over the program's, and the pause the
-page took ends at the player's first key, click, touch or gamepad press after they come
-back. A pause the program took itself is left to the program.
+page took ends in the frame after the player's first key, click, touch or gamepad press
+after they come back, so the program has heard that input first. The page remembers what
+the program last asked of `setpause` (a call that changed nothing too), and never takes a
+pause when the program wants one, nor ends one then: a program that asks for its own
+pause while the page's is on keeps it, and one that asks for none ends it. A pause the
+player ends with the pause key makes a wish that contradicts it stale, and it is dropped,
+as it is when the program unloads or the level changes. With `pausable 0` the server
+refuses the page's pause as it does the program's, so the hidden game isn't paused.
 
 `setpause(paused)` (#531, `DP_CSQC_SETPAUSE`) pauses or unpauses the game. Unlike the
 `pause` command it sets the state, so asking twice, or for the state the game is in, does

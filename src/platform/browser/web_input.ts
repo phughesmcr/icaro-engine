@@ -1969,16 +1969,25 @@ function handlePageHide(): void {
 
 // The game was paused by handleVisibilityChange for a program's cursor screen
 let hidePaused = false;
+// the player has given an input since, and inCommands ends the pause
+let resumeDue = false;
 
 /**
  * The player's first input after the page was hidden over a program's cursor
- * screen ends the pause that hiding began, and no other: `setpause 0` does
+ * screen ends the pause that hiding began, and no other. It is ended at the
+ * next frame (inCommands), once the program has heard that input: a program
+ * that answers it with `setpause(1)` wants the pause, and `setpause 0` does
  * nothing if the program (or the player) has unpaused already.
  */
 function inResumeFromHide(): void {
-  if (!hidePaused) return;
+  if (hidePaused) resumeDue = true;
+}
+
+function inEndHidePause(): void {
+  resumeDue = false;
   hidePaused = false;
-  cbufAddText("setpause 0\n");
+  // the program's own wish for a pause is the program's to end
+  if (inWebPort.csqcPauseWish() !== 1) cbufAddText("setpause 0\n");
 }
 
 function handleVisibilityChange(): void {
@@ -2014,8 +2023,11 @@ function handleVisibilityChange(): void {
       cls !== null && cls.state === ca_connected && !cls.demoplayback
     ) {
       if (inWebPort.csqcCursor()) {
+        // not when the program has asked for the pause itself: its request
+        // may be only queued (a hidden page runs no frames), so cl.paused is
+        // 0 still, and ending the page's would end the program's
         const cl = inWebPort.cl;
-        if (cl !== null && cl.paused === 0) {
+        if (cl !== null && cl.paused === 0 && inWebPort.csqcPauseWish() !== 1) {
           cbufAddText("setpause 1\n");
           hidePaused = true;
         }
@@ -2353,6 +2365,8 @@ export function inShutdown(): void {
  */
 export function inCommands(): void {
   if (!inInitialized) return;
+
+  if (resumeDue) inEndHidePause();
 
   // Ironwail IN_DeactivateForMenu: free the cursor while a menu is up, so
   // it can point at menu items. The menu requests the lock again when it

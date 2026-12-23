@@ -164,7 +164,7 @@ interface ClState {
    */
   csqcParseTempEntity: (() => boolean) | null;
   /** Not in C: svc_setpause arrived, so `setpause`'s request has its answer */
-  csqcSetpause: (() => void) | null;
+  csqcSetpause: ((paused: number) => void) | null;
   /**
    * scrUpdateScreen's view, in the program (CSQC_UpdateView): draws the frame's
    * view and returns true, or returns false when the engine has to
