@@ -818,6 +818,33 @@ export class PakFileSystem {
   }
 
   /**
+   * Not in id's `common.c`. The lower-case name of the game directory whose
+   * own content holds the `csprogs.dat` that wins, or `null`: none, one in
+   * memory or in a pak outside every game directory, and any a player stored
+   * (a pak or loose file kept in this browser, which a link can't put there but
+   * a player may have). A game directory named by a link holds only what the
+   * site serves or the player stored, so this tells a page's own game's program
+   * from an added one's.
+   */
+  csprogsGameDir(): string | null {
+    const search = "csprogs.dat";
+    const found = this.#locate(search, search);
+    if (found === null) return null;
+    if (found.kind === "gamedir") {
+      if (found.entry !== null && found.entry.blob !== null) return null;
+      return this.#gameDirNameOf(found.gamedir.pathId) || null;
+    }
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak" || row.pack !== found.pack) continue;
+      if (row.path !== null && this.#userPaks.has(row.path.toLowerCase())) {
+        return null;
+      }
+      return this.#gameDirNameOf(row.pathId) || null;
+    }
+    return null;
+  }
+
+  /**
    * Not in id's `common.c`. Returns true when the base directory's first pak
    * (`pak0.pak`, the last entry with `pathId === BASE_PATH_ID`) holds
    * `GAME_MODULE_FILE`, exempting that base and mods on it from the id1

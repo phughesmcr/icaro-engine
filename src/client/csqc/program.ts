@@ -45,7 +45,9 @@ import {
   keyStringToKeynum,
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
+import { PAGE_GAME_META, pageSetting } from "../../platform/page_settings.ts";
 import {
+  comCsprogsGameDir,
   comKeepModels,
   comLoadCsprogs,
   comLoadFile,
@@ -267,6 +269,13 @@ const csqc = {
    * the server's code, so it is never trusted, whoever the server is
    */
   downloaded: false,
+  /**
+   * the program is the page's own game's: `csprogs.dat` of the game directory
+   * the page was built for (its `icaro-game` meta), from the site's own content
+   * and not one the player stored. Nothing the program, the server or a link
+   * can set, so key.ts may offer such a program every Escape.
+   */
+  own: false,
   parse_stuffcmd: 0,
   drawhud: 0,
   drawscores: 0,
@@ -1239,8 +1248,11 @@ export function clLoadCSProgs(): void {
     return;
   }
 
-  clLoadCSProgsFrom((name) =>
-    name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name)
+  const page = pageSetting(PAGE_GAME_META)?.toLowerCase() ?? null;
+  clLoadCSProgsFrom(
+    (name) => name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name),
+    false,
+    page !== null && comCsprogsGameDir() === page,
   );
   // a program of the server's own that this client doesn't have is fetched,
   // and replaces a HUD set it did load (as FTEQW's validate-and-download does)
@@ -1288,6 +1300,7 @@ export function clCsqcUriFrame(): void {
 export function clLoadCSProgsFrom(
   read: (filename: string) => ArrayBuffer | null,
   downloaded = false,
+  own = false,
 ): boolean {
   clShutdownCSProgs();
   if (csqcCanCall() === false) return false;
@@ -1297,6 +1310,7 @@ export function clLoadCSProgsFrom(
     // only a progs with CSQC_DrawHud is of use: else it is a (misnamed)
     // server progs, or a full csqc one, which isn't supported
     let data = read("csprogs.dat");
+    let file = "csprogs.dat";
     // (a program the server's own, with CSQC_UpdateView, needs no DrawHud:
     // as in Quakespasm-Spiked, whose own HUD it is)
     let usable = prLoadClientProgs(data, "csprogs.dat") &&
@@ -1305,6 +1319,7 @@ export function clLoadCSProgsFrom(
         (csqcFunction("CSQC_UpdateView") !== 0 && csqcIsFull(data!)));
     if (usable === false) {
       data = read("progs.dat");
+      file = "progs.dat";
       usable = prLoadClientProgs(data, "progs.dat") &&
         csqcFunction("CSQC_DrawHud") !== 0;
     }
@@ -1323,6 +1338,7 @@ export function clLoadCSProgsFrom(
     // own server: it never runs the player's commands
     csqc.downloaded = downloaded;
     csqc.trusted = downloaded === false && clStuffTextIsLocal();
+    csqc.own = own && downloaded === false && file === "csprogs.dat";
     csqc.full = csqcIsFull(data!);
     csqcDraw.drawClearCachePicQC();
     csqcInitBuiltins();
@@ -1505,6 +1521,7 @@ function clClearCSProgs(): void {
   csqc.held.length = 0;
   csqc.trusted = false;
   csqc.downloaded = false;
+  csqc.own = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
   csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
@@ -1551,6 +1568,7 @@ function csqcSetHooks(): void {
     null;
   clState.csqcUpdateView = csqc.updateview !== 0 ? csqcUpdateView : null;
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
+  keyState.csqcKeyOwn = csqc.inputevent !== 0 && csqc.own;
 }
 
 /**

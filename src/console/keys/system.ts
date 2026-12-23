@@ -372,10 +372,15 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
     // close a screen of its own) before the menu opens; Shift+Escape, above,
     // it never sees. Deviation: a second Escape in a row, with no other key
     // pressed between, always reaches the menu, so a program can't trap a
-    // player who has no Shift (touch, a gamepad, the browser's Back).
+    // player who has no Shift (touch, a gamepad, the browser's Back). Except
+    // for the page's own game's program (csqcKeyOwn, set from where its file
+    // came from, never by a program, server or link): a menu of its own that
+    // opens and closes on Escape needs both presses, and that game's maker
+    // has no one to trap.
     const hook = keyState.csqcKeyHook;
     if (
-      keyState.keyDest === key_game && hook !== null && !escapeSwallowed &&
+      keyState.keyDest === key_game && hook !== null &&
+      (!escapeSwallowed || keyState.csqcKeyOwn) &&
       hook(true, key, 0) === true
     ) {
       escapeSwallowed = true;
