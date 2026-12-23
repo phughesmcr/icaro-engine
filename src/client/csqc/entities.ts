@@ -76,8 +76,10 @@ import {
   pfFindchainfloat,
   pfFindflags,
   pfFindfloat,
+  pfSetattachment,
   prCheckpvs,
 } from "../../vm/builtins/entities.ts";
+import { attachStep, MAX_ATTACH_DEPTH } from "../../sim/attach.ts";
 import {
   type Builtin,
   clQcvm,
@@ -746,35 +748,9 @@ function pfCheckpvs(): void {
 
 // attachments
 
-/**
- * setattachment #443 (ent, tagent, tagname): the entity follows another's
- * origin and angles (`addentity` applies it). Deviation: QSS keeps the two
- * fields and ignores them; no model here has tags to look up, so a tag name
- * is ignored.
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_setattachment
- */
-function pfSetattachment(): void {
-  const e = csqcEdictParm(OFS_PARM0);
-  const parent = csqcEdictParm(OFS_PARM1);
-  const name = prGlobalString(OFS_PARM2);
-  const ext = qcvm.extfields;
-  if (name.length !== 0) {
-    conDPrintf("PF_setattachment: tag %s not found\n", name);
-  }
-  if (ext.tag_entity >= 0) {
-    e._intView[ext.tag_entity] = parent.index === 0 ? 0 : prEdictToProg(parent);
-  }
-  if (ext.tag_index >= 0) e._floatView[ext.tag_index] = 0;
-}
-
-const MAX_ATTACH_DEPTH = 10;
-const attachForward = new Float32Array(3);
-const attachRight = new Float32Array(3);
-const attachUp = new Float32Array(3);
-const attachAngles = new Float32Array(3);
-
 // the entity's origin and angles in the world, following its tag_entity
-// chain: its origin is an offset in the parent's axes, and its angles add
+// chain: its origin is an offset in the parent's axes, and its angles are
+// composed with them (sim/attach.ts)
 function csqcAttach(
   ed: Edict,
   origin: Float32Array,
@@ -789,19 +765,7 @@ function csqcAttach(
     if (parentNum <= 0) return;
     const parent = prProgToEdict(parentNum);
     if (parent === undefined || parent.free || parent === cur) return;
-    attachAngles[0] = parent.v.angles[0];
-    attachAngles[1] = parent.v.angles[1];
-    attachAngles[2] = parent.v.angles[2];
-    angleVectors(attachAngles, attachForward, attachRight, attachUp);
-    const ox = origin[0];
-    const oy = origin[1];
-    const oz = origin[2];
-    for (let i = 0; i < 3; i++) {
-      origin[i] = parent.v.origin[i] + attachForward[i] * ox -
-        attachRight[i] * oy + attachUp[i] * oz;
-    }
-    // not the parent's axes composed with the child's: the angles add
-    for (let i = 0; i < 3; i++) angles[i] += parent.v.angles[i];
+    attachStep(parent.v.origin, parent.v.angles, origin, angles, false, false);
     cur = parent;
   }
 }

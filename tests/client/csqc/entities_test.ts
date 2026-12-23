@@ -739,7 +739,7 @@ Deno.test("csqc scene: an attached entity is offset in its parent's axes", () =>
       // the parent faces +y: the child's forward offset is along it
       assert(Math.abs(ent.origin[0] - 100) < 1e-3, "x " + ent.origin[0]);
       assert(Math.abs(ent.origin[1] - 10) < 1e-3, "y " + ent.origin[1]);
-      assertEqual(ent.angles[1], 100, "the angles add");
+      assert(Math.abs(ent.angles[1] - 100) < 1e-3, "the angles compose");
     })
   ));
 

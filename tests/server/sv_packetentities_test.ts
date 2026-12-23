@@ -40,6 +40,7 @@ import {
   PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TAGINFO,
   PE_TRAILEFFECT,
   PF_EXTEND,
   PF_EXTEND2,
@@ -122,6 +123,8 @@ function fillPacket(p, numbers, seed, ext = false) {
       s.emitEffect = 9 + seed;
       s.pushStop = 1000 + seed + i;
       s.colormod = 0x40_20_10 + i; // red 16 + i, green 32, blue 64
+      s.tagEntity = 300 + seed + i;
+      s.tagIndex = i & 0xFF;
     }
     p.store(i, s);
   }
@@ -206,6 +209,10 @@ function decode(msg, oldp, baselines) {
     if (bits & PE_PUSHSTOP) to.pushStop = short();
     if (bits & PE_COLORMOD) {
       to.colormod = byte() | (byte() << 8) | (byte() << 16);
+    }
+    if (bits & PE_TAGINFO) {
+      to.tagEntity = short();
+      to.tagIndex = byte();
     }
 
     return to;
@@ -295,7 +302,8 @@ function checkDeltaInStep(size, peCursor) {
           a.origin[0] === b.origin[0] && a.origin[2] === b.origin[2] &&
           a.scale === b.scale && a.lerpFinish === b.lerpFinish &&
           a.trailEffect === b.trailEffect && a.emitEffect === b.emitEffect &&
-          a.pushStop === b.pushStop && a.colormod === b.colormod,
+          a.pushStop === b.pushStop && a.colormod === b.colormod &&
+          a.tagEntity === b.tagEntity && a.tagIndex === b.tagIndex,
         `entry ${i} differs: client ${a.number}, server ${b.number}`,
       );
     }
@@ -343,7 +351,9 @@ Deno.test("a delta carries an extension field only when it changed, in a third f
             got[i].trailEffect === b.trailEffect &&
             got[i].emitEffect === b.emitEffect &&
             got[i].pushStop === b.pushStop &&
-            got[i].colormod === b.colormod,
+            got[i].colormod === b.colormod &&
+            got[i].tagEntity === b.tagEntity &&
+            got[i].tagIndex === b.tagIndex,
           `entity ${b.number} differs`,
         );
       }
@@ -378,6 +388,14 @@ Deno.test("a delta carries an extension field only when it changed, in a third f
         change("scale", 7)(to);
       }) === 4 + 9,
       "a colormod shares the flag bytes",
+    );
+    assert(
+      emit(change("tagEntity", 300)) === 4 + 8,
+      "an attachment is a short and a byte",
+    );
+    assert(
+      emit(change("tagIndex", 2)) === 4 + 8,
+      "a tag index alone sends both",
     );
     // fields share the one third byte
     assert(

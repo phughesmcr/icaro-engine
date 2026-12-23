@@ -111,6 +111,7 @@ export const PROTOCOL_ICARO = 1015;
 // entities already use: svc_serversequence names its age, PF_* and SU_* bits
 // say what differs from it (above), and a player not in a snapshot is gone.
 // Revision 23 adds PE_COLORMOD and PF_COLORMOD: an entity's `.colormod` tint.
+// Revision 24 adds PE_TAGINFO: the entity an entity is attached to.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -641,7 +642,7 @@ export const PE_FRAME2 = 1 << 14;
 // third. The fields come after PE_FRAME2's, in this order. The server sends a
 // field only when it differs from the state the delta starts from (the
 // client's last acknowledged snapshot, or the baseline), so one that doesn't
-// change costs nothing. Bits 22 and 23 are reserved: a client that meets one
+// change costs nothing. Bit 23 is reserved: a client that meets one
 // ends the connection instead of misreading the entry.
 export const PE_EXTEND2 = 1 << 15;
 // [byte] the entity's scale (ENTSCALE_ENCODE, QuakeSpasm's U_SCALE)
@@ -661,9 +662,15 @@ export const PE_PUSHSTOP = 1 << 20;
 // (Quakespasm-Spiked's UF_COLORMOD, whose default of 32 32 32 is 0 0 0 here,
 // so an untinted entity costs nothing). See colormodEncode.
 export const PE_COLORMOD = 1 << 21;
+// [short] [byte] the entity `.tag_entity` names (0 for none) and its
+// `.tag_index` (Quakespasm-Spiked's UF_TAGINFO, with a 16-bit entity number):
+// `setattachment`. The client draws the entity at its `origin` and `angles`
+// as an offset from that entity's, whichever that is drawn as. The tag index
+// is sent but no model has tags to look up (see `clAttachEntities`).
+export const PE_TAGINFO = 1 << 22;
 /** The bits of the third byte this revision defines */
 export const PE_EXTEND2_KNOWN = PE_SCALE | PE_LERPFINISH | PE_TRAILEFFECT |
-  PE_EMITEFFECT | PE_PUSHSTOP | PE_COLORMOD;
+  PE_EMITEFFECT | PE_PUSHSTOP | PE_COLORMOD | PE_TAGINFO;
 
 // PE_PUSHSTOP's values. It tells prediction where a lift or a door stops. The
 // server sends it for MOVETYPE_PUSH entities (svPushStopWire, pusher_stop.ts)

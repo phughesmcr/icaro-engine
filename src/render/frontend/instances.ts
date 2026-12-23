@@ -278,9 +278,12 @@ export function aliasSetupTransform(
     (e.lerpflags & LERP_MOVESTEP) !== 0
   ) {
     let blend: number;
-    if ((e.lerpflags & LERP_FINISH) !== 0) {
+    // an attached entity slides as its top parent does (clAttachEntities)
+    const inherit = e.slideInherit && e.tagEntity !== 0;
+    const finish = inherit ? e.slideFinish : e.lerpfinish;
+    if (inherit ? finish > 0 : (e.lerpflags & LERP_FINISH) !== 0) {
       blend = clamp(
-        (time - e.movelerpstart) / (e.lerpfinish - e.movelerpstart),
+        (time - e.movelerpstart) / (finish - e.movelerpstart),
         0.0,
         1.0,
       );

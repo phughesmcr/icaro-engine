@@ -433,6 +433,90 @@ Deno.test("colormod reaches the client with an entity, a player and a static, an
   );
 });
 
+// .tag_entity (an entity) and .tag_index (a float), past colormod's
+const TAG_ENTITY_OFS = 96;
+const TAG_INDEX_OFS = 97;
+
+function withTagFields(entity, index, fn) {
+  const saved = [prExtfields.tag_entity, prExtfields.tag_index];
+  try {
+    prExtfields.tag_entity = entity;
+    prExtfields.tag_index = index;
+    return fn();
+  } finally {
+    [prExtfields.tag_entity, prExtfields.tag_index] = saved;
+  }
+}
+
+function attach(child, parent, index = 0) {
+  child._fieldAccessor.setInt32(TAG_ENTITY_OFS, parent);
+  child._fieldAccessor.setFloat(TAG_INDEX_OFS, index);
+}
+
+const numbersIn = (packet) => {
+  const out = new Map();
+  for (let i = 0; i < packet.numEntities; i++) out.set(packet.number[i], i);
+  return out;
+};
+
+Deno.test("an attachment reaches the client, is sent once, and the entity is in the PVS of its parent", () => {
+  withServer(() =>
+    withTagFields(TAG_ENTITY_OFS, TAG_INDEX_OFS, () => {
+      const world = makeWorld([0, 0, 0], 0, (edicts) => {
+        // entity 3 is far from where the client sees: its parent, 2, is not
+        edicts[3].leafnums[0] = 9;
+        // a loop: 4 and 5 hold each other, and 4 is also in view
+        edicts[5].leafnums[0] = 9;
+      });
+      assertEqual(
+        numbersIn(
+          (world.send(5),
+            clGetEntityFrame(5),
+            world.client.frames[5 & 31].entities),
+        ).has(3),
+        false,
+        "out of the PVS and attached to nothing",
+      );
+      attach(world.edicts[3], 2, 4);
+      attach(world.edicts[4], 5);
+      attach(world.edicts[5], 4);
+      const msg = world.send(6);
+      const sent = numbersIn(world.client.frames[6 & 31].entities);
+      assertEqual(sent.has(3), true, "in its parent's PVS");
+      // 4 and 5 hold each other: the climb ends after ten steps, in one of them
+      assertEqual(sent.has(4), true, "a loop doesn't hang the server");
+      withClient((feed) => {
+        feed(datagram(6, msg));
+        const packet = clGetEntityFrame(6).packetEntities;
+        const at = numbersIn(packet);
+        assertEqual(packet.tagEntity[at.get(3)], 2);
+        assertEqual(packet.tagIndex[at.get(3)], 4);
+        assertEqual(packet.tagEntity[at.get(2)], 0);
+        world.client.deltaSequence = 6;
+        const same = world.send(7);
+        assertEqual(same.cursize - same.players, 2 + 2, "nothing resent");
+        // detached: the client is told
+        attach(world.edicts[3], 0, 0);
+        feed(datagram(7, same));
+        feed(datagram(8, world.send(8)));
+        const back = clGetEntityFrame(8).packetEntities;
+        assertEqual(numbersIn(back).has(3), false, "detached: out of the PVS");
+      });
+    })
+  );
+});
+
+Deno.test("a progs without tag_entity sends no attachment", () => {
+  withServer(() =>
+    withTagFields(-1, -1, () => {
+      const world = makeWorld([0, 0, 0], 0);
+      const before = world.send(5).cursize;
+      attach(world.edicts[2], 3, 1);
+      assertEqual(world.send(5).cursize, before);
+    })
+  );
+});
+
 Deno.test("a progs without colormod sends no tint", () => {
   withServer(() => {
     withColormodField(-1, () => {

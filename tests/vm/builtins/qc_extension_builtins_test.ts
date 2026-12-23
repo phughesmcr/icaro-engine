@@ -1981,3 +1981,43 @@ Deno.test("findradius_list lists what is in reach, and isbackbuffered a full cli
     restore();
   }
 });
+
+Deno.test("the server's setattachment sets tag_entity and tag_index, and the world detaches", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldState = serverState.sv;
+  const { edicts: oldEdicts, numEdicts, maxEdicts } = sv;
+  const saved = [qcvm.extfields.tag_entity, qcvm.extfields.tag_index];
+  try {
+    serverState.sv = sv;
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = sv.maxEdicts = 4;
+    qcvm.extfields.tag_entity = 100;
+    qcvm.extfields.tag_index = 101;
+    const [, builtin] = prExtbuiltins.find(([n]) => n === "setattachment");
+    const at = qcvm.prBuiltins.indexOf(builtin);
+    assertEqual(at, 443, "its number is DarkPlaces's");
+    const [, child, parent] = sv.edicts;
+    child._floatView[101] = 5;
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(parent) }, "");
+    assertEqual(child._intView[100], prEdictToProg(parent), "attached");
+    assertEqual(child._floatView[101], 0, "a tag name is not looked up");
+    call(at, { int: prEdictToProg(child) }, {
+      int: prEdictToProg(sv.edicts[0]),
+    }, "");
+    assertEqual(child._intView[100], 0, "the world detaches");
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(child) }, "");
+    assertEqual(child._intView[100], 0, "not to itself");
+    qcvm.extfields.tag_entity = -1;
+    qcvm.extfields.tag_index = -1;
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(parent) }, "");
+    assertEqual(child._intView[100], 0, "a progs without the fields: nothing");
+  } finally {
+    [qcvm.extfields.tag_entity, qcvm.extfields.tag_index] = saved;
+    sv.edicts = oldEdicts;
+    sv.numEdicts = numEdicts;
+    sv.maxEdicts = maxEdicts;
+    serverState.sv = oldState;
+    restore();
+  }
+});
