@@ -20,6 +20,8 @@ Thumbs.db
 
 # Tooling
 node_modules/
+# Vite's bundled config, left behind when it is stopped while loading it
+vite.config.ts.timestamp-*
 coverage/
 .claude/worktrees/
 .claude/settings.local.json
