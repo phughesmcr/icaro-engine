@@ -128,6 +128,8 @@ ammo, keys or a score.
    `fteqcc -Tid -O1`. The first line of `defs.qc` turns off its warning Q208
    ("system defs not recognised"): a client program declares only the globals it
    uses, so the compiler's CRC check of the system defs never matches.
+   In QuakeC `=` binds tighter than `&&` and `||`, and FTEQCC gives no
+   warning: write `x = (a && b);`.
 3. Put `csprogs.dat` in your game's folder or its pak, beside `progs.dat`. It
    is read when a level loads. A guest who has none, or another one, gets the
    host's over the connection.
