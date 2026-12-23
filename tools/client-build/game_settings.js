@@ -21,6 +21,7 @@ import {
 import {
   PAGE_LOBBY_META,
   PAGE_NAME_META,
+  PAGE_SOLO_META,
 } from "../../src/platform/page_settings.ts";
 import { sysParseLobbyURL } from "../../src/platform/sys.ts";
 
@@ -327,6 +328,8 @@ export function Client_SettingsPage(page, settings, { icon, share }) {
     // as ?server= writes it, so a link to it isn't asked about
     forEngine.push([PAGE_LOBBY_META, settings.lobby.replace(/\/lobby$/, "")]);
   }
+  // a game for one player offers no rooms (page_settings.ts pageHasRooms)
+  if (settings.players?.max === 1) forEngine.push([PAGE_SOLO_META, "1"]);
   out = Client_ReplaceOnce(
     out,
     "</head>",

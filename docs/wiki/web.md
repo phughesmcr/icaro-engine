@@ -181,6 +181,10 @@ and the page names the game's itch page (`<meta name="icaro-itch">`, the `url`):
   the launcher, as the default,
   `/mp/lobby` on the page's host, would be itch's CDN.
 
+A game whose `icaro.json` has `players.max` of 1 gets `<meta name="icaro-solo">` and
+offers no rooms on any page, itch or not, with or without a `lobby`: no Rooms row,
+no Join a room on the launcher, no Multiplayer menu. A `?room=` link still joins.
+
 Rooms need [the game's own lobby](../../apps/lobby/worker/README.md#a-game-on-itchio).
 An invite there links to the itch page with `?room=<code>`, as itch doesn't support sharing the
 frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to the game:

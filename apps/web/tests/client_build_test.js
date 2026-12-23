@@ -1694,6 +1694,29 @@ Deno.test("client build: an itch page has rooms only with a lobby of its own", (
   );
 });
 
+Deno.test("client build: a single-player page offers no rooms", async () => {
+  const solo = metaDoc({ "icaro-solo": "1" });
+  assert(pageHasRooms(solo) === false, "solo");
+  assert(
+    pageHasRooms(
+      metaDoc({ "icaro-solo": "1", "icaro-lobby": "wss://a/mp" }),
+    ) ===
+      false,
+    "solo with a lobby",
+  );
+  const base = { name: "G", description: "d", url: "https://a.example/" };
+  const index = await Deno.readTextFile(new URL("apps/web/index.html", root));
+  const opts = { icon: false, share: null };
+  const made = (players) =>
+    Client_SettingsPage(index, { ...base, players }, opts);
+  assert(made({ default: 1, max: 1 }).includes('name="icaro-solo"'), "no tag");
+  assert(
+    made({ default: 1, max: 4 }).includes("icaro-solo") === false,
+    "max 4",
+  );
+  assert(made(undefined).includes("icaro-solo") === false, "no players");
+});
+
 Deno.test("client build: an itch zip leaves out what itch can't use", async () => {
   const url = "https://a.itch.io/b&amp;$&amp;c/"; // as join.js escapes it
   const page = (await Deno.readTextFile(new URL("apps/web/index.html", root)))
