@@ -223,7 +223,7 @@ void() MakeMark =
 	else
 	{
 		// down from other's height, wherever the brush itself ends
-		firm = other.flags & FL_ONGROUND && !Moves(other.groundentity);
+		firm = (other.flags & FL_ONGROUND && !Moves(other.groundentity));
 		org = (self.absmin + self.absmax) * 0.5;
 		org_z = other.origin_z;
 		traceline(org, org - '0 0 64', TRUE, self);

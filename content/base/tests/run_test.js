@@ -139,6 +139,17 @@ const CHECKPOINTS = [
     mins: [160, 930, 150],
     maxs: [300, 970, 182],
   },
+  // a door to stand on, and a checkpoint with its middle past the door's edge
+  {
+    keys: { classname: "func_door", targetname: "shut" },
+    mins: [100, 600, 0],
+    maxs: [200, 700, 100],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", message: "Door" },
+    mins: [160, 630, 100],
+    maxs: [300, 670, 132],
+  },
   // one whose target is in the lava
   brush("trigger_checkpoint", 700, 900, { target: "lava" }),
   {
@@ -380,6 +391,17 @@ Deno.test("base runs: a checkpoint over a drop is where the first player in it s
   visit(0, 500, 100);
   seconds(1);
   assertAt(0, START, "a target in the lava is no use");
+});
+
+Deno.test("base runs: a checkpoint over a drop is not where a player on a mover stood", () => {
+  load("checkpoints");
+  // landing on a door, in a checkpoint whose middle is past its edge
+  visit(0, 180, 650, 100 + FLOOR + 20);
+  seconds(1);
+  assertAt(0, [180, 650, 100 + FLOOR], "standing on the door");
+  visit(0, 500, 100);
+  seconds(1);
+  assertAt(0, START, "not back on the door");
 });
 
 Deno.test("base runs: a player in two checkpoints has the first until they leave it", () => {
