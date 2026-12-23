@@ -11,7 +11,8 @@ import {
 } from "../../console/cmd.ts";
 import { svSaveSpawnparms } from "../client_drop.ts";
 import { svStartSignon } from "../signon.ts";
-import { svSpawnServer } from "../spawn.ts";
+import { svMapProblem, svSpawnServer } from "../spawn.ts";
+import { svBroadcastPrintf } from "../messages.ts";
 import { localClientPort, sv, svs } from "../state.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import {
@@ -55,6 +56,53 @@ export function hostSetChangelevelFetch(
   fetch: ((filename: string) => Promise<boolean>) | null,
 ): void {
   changelevelFetch = fetch !== null ? fetch : comEnsureFile;
+}
+
+/**
+ * A dedicated room's answer to a level change to a map that can't load
+ * (svs.survivesBadMap): the players are told and stay in the running level
+ * until the next map is known to load. That is the next one of the map list,
+ * and after the list the map now running, which restarts. A map the room
+ * can't load at all ends the game, once the players are told. Not in C, which
+ * ends the game at the first failure. A map that loads here and then fails
+ * while it spawns (its entities, its QuakeC) still ends the game.
+ */
+function svSurviveBadMap(level: string, problem: string): void {
+  const tell = (text: string) => {
+    conPrintf(text + "\n");
+    svBroadcastPrintf(text + "\n");
+  };
+  tell("Can't load map " + level + ": " + problem);
+
+  const list = svs.mapRotation;
+  const tries: string[] = [];
+  // the failed map is the list's own when QuakeC's changelevel took it from there
+  if (list[svs.mapRotationIndex] === level) {
+    for (let step = 1; step < list.length; step++) {
+      tries.push(list[(svs.mapRotationIndex + step) % list.length]);
+    }
+  }
+  tries.push(sv.name);
+
+  const failed = new Set<string>([level]);
+  for (const next of tries) {
+    if (failed.has(next)) continue;
+    failed.add(next);
+    const why = svMapProblem(next);
+    if (why !== null) {
+      tell("Can't load map " + next + ": " + why);
+      continue;
+    }
+    const at = list.indexOf(next);
+    if (at !== -1) svs.mapRotationIndex = at;
+    tell(next === sv.name ? "Restarting " + next : "Going to " + next);
+    svSaveSpawnparms();
+    svSpawnServer(next);
+    return;
+  }
+
+  tell("No map can be loaded: the game ends");
+  progsDeps.hostError("no map can be loaded");
 }
 
 /**
@@ -137,6 +185,10 @@ export function svChangelevelF(
     // runs on until then, and the fetch queues the command again. hostError
     // must come from a command, where the frame catches what it throws.
     if (missing === true) {
+      if (svs.survivesBadMap === true) {
+        svSurviveBadMap(level, "cannot find " + filename);
+        return;
+      }
       progsDeps.hostError("cannot find map %s", filename);
     }
 
@@ -164,6 +216,14 @@ export function svChangelevelF(
     sv.name === level &&
     svAutoLoad("changelevel " + level, ask)
   ) return;
+
+  if (svs.survivesBadMap === true) {
+    const problem = svMapProblem(level);
+    if (problem !== null) {
+      svSurviveBadMap(level, problem);
+      return;
+    }
+  }
 
   svSaveSpawnparms();
   svSpawnServer(level);

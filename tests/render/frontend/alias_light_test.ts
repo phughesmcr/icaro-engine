@@ -36,7 +36,7 @@ import {
 } from "../../../src/render/shared/tables.ts";
 import { r_shadows } from "../../../src/render/frontend/refdef.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
-import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
+import { colormodEncode, MAX_DLIGHTS } from "../../../src/sim/limits.ts";
 import {
   type LightGrid,
   parseLightGrid,
@@ -562,6 +562,24 @@ Deno.test("aliasLightFill gives each alias and skeletal row its own light, shade
     assertNear(rows[0].vector[2], half, 1e-7, "yaw 90, z");
     assertNear(rows[1].vector[0], half, 1e-7, "yaw 0, x");
     assertEqual(Math.abs(rows[1].vector[1]), 0, "yaw 0, y");
+  });
+});
+
+Deno.test("aliasLightFill multiplies the light by the entity's colormod, and only that entity's", () => {
+  const plain = entityAt(1, 10);
+  const tinted = entityAt(1, 10);
+  tinted.colormod = colormodEncode(0.5, 2, 1); // red 16, green 64, blue 32
+  const neutral = entityAt(1, 10);
+  neutral.colormod = colormodEncode(1, 1, 1);
+  withClient({ world: floor([30]) }, () => {
+    const rows = lit([plain, tinted, neutral], [
+      INSTANCE_ALIAS,
+      INSTANCE_ALIAS,
+      INSTANCE_SKELETAL,
+    ]);
+    assertEquals(rows[0].shade, [30 / 200, 30 / 200, 30 / 200]);
+    assertEquals(rows[1].shade, [15 / 200, 60 / 200, 30 / 200]);
+    assertEquals(rows[2].shade, rows[0].shade, "1 1 1 is no tint");
   });
 });
 

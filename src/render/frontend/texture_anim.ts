@@ -2,7 +2,6 @@
 // R_TextureAnimation: the frame a texture shows (world_materials.ts writes each
 // view's).
 
-import { sysError } from "../../platform/sys.ts";
 import type { Texture } from "../../sim/model/types_brush.ts";
 
 /**
@@ -26,17 +25,21 @@ export function textureAnimation(
     return base;
   }
 
+  // Deviation: the C stops with Sys_Error on a ring that is not closed. Mod_LoadTextures
+  // closes every ring it makes, so a map cannot cause this; a texture that
+  // still has a broken ring is shown as it is, as no content may stop the engine.
+  const first = base;
   const reletive = tenths % base.animTotal;
 
   let count = 0;
   while (base.animMin > reletive || base.animMax <= reletive) {
     const next = base.animNext ?? null;
     if (next === null) {
-      sysError("R_TextureAnimation: broken cycle");
+      return first;
     }
     base = next;
     if (++count > 100) {
-      sysError("R_TextureAnimation: infinite cycle");
+      return first;
     }
   }
 

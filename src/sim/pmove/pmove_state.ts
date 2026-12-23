@@ -45,6 +45,12 @@ export interface Movevars {
   rollangle: number;
   rollspeed: number;
   waterdrag: number;
+  /**
+   * 1 when the server's progs has SV_RunClientCommand: its players fly by
+   * PM_FLY and noclip by QW's spectator move (runstandardplayerphysics), so
+   * the client's replay takes those arms (prediction.ts clPredictUsercmd)
+   */
+  programmove: number;
 }
 
 /** Movevars at QW's and WinQuake's defaults, for one side to own */
@@ -77,6 +83,7 @@ export const createMovevars = (): Movevars => ({
   // 0.8 when the server saw the progs apply it, else 0. The server's own
   // movevars keep 0, as its QuakeC has already dragged the velocity.
   waterdrag: 0,
+  programmove: 0,
 });
 
 // Movetypes understood by the NetQuake-physics mode (server.h values)
@@ -241,6 +248,18 @@ export interface PlayerMove {
   punchangle: Float32Array;
   numphysent: number;
   physents: PhysEnt[];
+  /**
+   * The player's box, relative to its origin: what every trace of the move
+   * clips with. A side sets it before each move, from the edict's own mins
+   * and maxs or the state the server sent; the standard box (playerMins,
+   * playerMaxs) is Quake's. A BSP is clipped by the hull that fits its
+   * width, with an offset where its mins differ from the hull's (pmove_hull.ts
+   * pmHullFor), so both sides clip alike.
+   * @see FTEQW engine/common/pmove.c pmove.player_mins
+   * @see Quakespasm-Spiked Quake/pmove.c pmove.player_mins
+   */
+  mins: Float32Array;
+  maxs: Float32Array;
   cmd: PmUsercmd;
   numtouch: number;
   touchindex: number[];
@@ -297,6 +316,8 @@ export function createPlayerMove(): PlayerMove {
     // World state - physics entities to collide with
     numphysent: 0,
     physents: [], // Array of PhysEnt, [0] is world
+    mins: new Float32Array(playerMins),
+    maxs: new Float32Array(playerMaxs),
 
     // Input command
     cmd: {

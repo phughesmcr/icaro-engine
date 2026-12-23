@@ -130,7 +130,9 @@ Deno.test("a hull's nodes hold their planes' values and their children", () => {
     const { hulls } = loadBsp(writeMap(format, map));
     const fields = (hull) =>
       Object.fromEntries(
-        Object.entries(hull.tree).map(([k, v]) => [k, Array.from(v)]),
+        Object.entries(hull.tree).filter(([k]) => k !== "file").map((
+          [k, v],
+        ) => [k, Array.from(v)]),
       );
     assertEquals(fields(hulls[0]), {
       child0: [1, bspfile.CONTENTS_WATER],
@@ -447,30 +449,46 @@ Deno.test("a face's plane, texinfo, surfedges, edges and vertexes are bounds che
   const faces = "^Host_Error: Mod_LoadFaces: ";
   const extents = "^Host_Error: CalcSurfaceExtents: ";
   const cases = [
-    ["planenum 3", (m) => m.faces[0].planenum = 3, faces + "bad planenum 3$"],
+    [
+      "planenum 3",
+      (m) => m.faces[0].planenum = 3,
+      faces + "bad planenum 3 in maps/",
+    ],
     [
       "planenum -1",
       (m) => m.faces[0].planenum = -1,
-      faces + "bad planenum -1$",
+      faces + "bad planenum -1 in maps/",
     ],
-    ["texinfo 1", (m) => m.faces[0].texinfo = 1, faces + "bad texinfo 1$"],
-    ["texinfo -1", (m) => m.faces[0].texinfo = -1, faces + "bad texinfo -1$"],
+    [
+      "texinfo 1",
+      (m) => m.faces[0].texinfo = 1,
+      faces + "bad texinfo 1 in maps/",
+    ],
+    [
+      "texinfo -1",
+      (m) => m.faces[0].texinfo = -1,
+      faces + "bad texinfo -1 in maps/",
+    ],
     ["surfedges", (m) => m.faces[1].firstedge = 5, faces + "bad surfedges"],
     ["firstedge", (m) => m.faces[1].firstedge = -1, faces + "bad surfedges"],
     // 7 edges and C's spare one: edge 8 is past them
-    ["edge", (m) => m.surfedges[1] = 8, extents + "bad edge 8$"],
-    ["back edge", (m) => m.surfedges[4] = -8, extents + "bad edge -8$"],
-    ["vertex", (m) => m.edges[2] = [5, 2], extents + "bad vertex in edge 2$"],
+    ["edge", (m) => m.surfedges[1] = 8, extents + "bad edge 8 in maps/"],
+    ["back edge", (m) => m.surfedges[4] = -8, extents + "bad edge -8 in maps/"],
+    [
+      "vertex",
+      (m) => m.edges[2] = [5, 2],
+      extents + "bad vertex in edge 2 in maps/",
+    ],
     [
       "back vertex",
       (m) => m.edges[3] = [3, 5],
-      extents + "bad vertex in edge -3$",
+      extents + "bad vertex in edge -3 in maps/",
     ],
     // the renderer reads edge 0's second vertex
     ["edge 0", (m) => {
       m.surfedges[0] = 0;
       m.edges[0] = [0, 5];
-    }, extents + "bad vertex in edge 0$"],
+    }, extents + "bad vertex in edge 0 in maps/"],
   ];
   for (const format of [false, true]) {
     for (const [what, edit, pattern] of cases) {

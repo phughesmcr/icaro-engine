@@ -154,6 +154,7 @@ import {
   pfFindchainfloat,
   pfFindflags,
   pfFindfloat,
+  pfSetattachment,
 } from "../../vm/builtins/entities.ts";
 import {
   pfMemalloc,
@@ -480,6 +481,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["tracebox", pfTracebox, 90, null], // void(vector v1, vector mins, vector maxs, vector v2, float nomonsters, entity ignore)
   ["findfloat", pfFindfloat, 98, null], // entity(entity start, .float fld, float match)
   ["copyentity", pfCopyentity, 400, null], // entity(entity from, optional entity to)
+  ["setattachment", pfSetattachment, 443, null], // void(entity ent, entity tagent, string tagname)
   ["findchain", pfFindchain, 402, null], // entity(.string fld, string match, optional .entity chain)
   ["findchainfloat", pfFindchainfloat, 403, null], // entity(.float fld, float match, optional .entity chain)
   ["findflags", pfFindflags, 449, null], // entity(entity start, .float fld, float match)

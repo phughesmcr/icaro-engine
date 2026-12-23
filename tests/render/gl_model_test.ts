@@ -1088,3 +1088,31 @@ Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs t
   const bsp = loadBsp(buildBsp(lumps));
   assertEqual(bsp.leafs.visofs[1], -1, "visofs < 0 -> no vis");
 });
+
+Deno.test("a cut can leave a piece of 61 vertices: a Host_Error, not a Sys_Error", () => {
+  // 59 vertices of a convex 60-gon on one side of the cut at x = 256
+  const verts = [];
+  for (let i = 0; i < 59; i++) {
+    const x = (i * 100) / 58;
+    verts.push([x, (x * x) / 100, 0]);
+  }
+  verts.push([400, 1600, 0]);
+  const model = makeBrushModel({
+    surfaces: [{
+      verts,
+      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    }],
+  });
+  let error = null;
+  try {
+    gl_warp.glSubdivideSurface(model, 0);
+  } catch (e) {
+    error = e;
+  }
+  assertEqual(error !== null, true, "stopped");
+  assertEqual(
+    error.constructor.name,
+    "HostError",
+    "a Host_Error: " + error,
+  );
+});

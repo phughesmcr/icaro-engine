@@ -24,7 +24,6 @@ import {
 } from "../../sim/mathlib.ts";
 import { type AliasHdr } from "../../sim/model/types_alias.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
-import { playerMaxs, playerMins } from "../../sim/pmove/pmove_state.ts";
 import { hullLogHooks, hullRecursiveCheck } from "../../sim/hull.ts";
 import { Trace } from "../../sim/trace.ts";
 import {
@@ -302,8 +301,8 @@ function scanPlayers(rules: TargetRules): void {
       _eye,
       _forward,
       clEntities[j + 1].origin,
-      playerMins,
-      playerMaxs,
+      player.mins,
+      player.maxs,
     );
     const enemy = cl.gametype === GAME_DEATHMATCH &&
       ((cl.scores[j]?.colors ?? 0) & 15) !== team;
@@ -312,7 +311,7 @@ function scanPlayers(rules: TargetRules): void {
     } else if (
       cl.modelPrecache[player.modelindex]?.name === rules.playerModel
     ) {
-      consider(j + 1, playerMins, playerMaxs, onRay);
+      consider(j + 1, player.mins, player.maxs, onRay);
     }
   }
 }

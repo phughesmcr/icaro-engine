@@ -249,8 +249,12 @@ hangs. Starting a local
 game stops the retries. In a local game, `reconnect` is on [server](server.md). A
 `reconnect` that a remote server sends at a level change only waits for the level: a
 server can't make the client connect anywhere. If that level can't start (a damaged
-map), a server in a browser ends the game and tells every client; a dedicated room
-exits, and its clients see a lost connection.
+map), a server in a browser ends the game and tells every client. A dedicated room
+checks the map before it ends the running level: if it won't load (or its world has a headnode past its hull), the room tells its
+players and goes on with the next map of its list, or else restarts the one it runs, and
+nobody loses their place. A map that loads and then fails while it spawns, or no map
+that loads at all, ends the room after the players are told, and they see a lost
+connection.
 
 ### Holding a place
 
@@ -355,9 +359,6 @@ day, the certificate expires and the player gets back in.
 
 ## In flight and planned
 
-- Planned: an entity's `colormod` on the wire, with the renderer drawing it
-  ([renderer](renderer.md)). It needs free `PE_*` and `PF_*` bits and a new
-  revision ([net](net.md#versioning-rules)).
 - Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
   for one is on the branch `archive/desktop-electron`.
 
@@ -440,6 +441,15 @@ Prediction, in units, with lag as each way:
   the median of the per-run average error was 0.020 before and 0.008 after, and the
   worst error 4.4 before and 0.18 after; lifts and trains (`movers.js`, 150 and
   400, 100 ms) did not change.
+
+- Revision 25 predicts a player of any size (`PF_SIZE`; before, a resized player was
+  `PF_NOPREDICT` and not predicted at all). On 22 December 2026 (the base game's
+  `start`, 50 ms, seed 1000, two runs each, with a QuakeC change that sets the box)
+  the average and 95th percentile error were 0.019 to 0.021 and 0.048 to 0.049 for a
+  standard player, 0.020 to 0.021 and 0.048 to 0.051 crouching (32x32x36), 0.020 to
+  0.023 and 0.050 to 0.053 small (16x16x32), and 0.017 to 0.018 and 0.047 to 0.049
+  for one 64 wide. A single 16-unit error appears in one seeded run on `lqdm7` for a
+  standard player, the same before and after; its cause wasn't looked into.
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit

@@ -35,6 +35,7 @@ import {
   CM_UP,
   DEFAULT_VIEWHEIGHT,
   PF_ALPHA,
+  PF_COLORMOD,
   PF_COMMAND,
   PF_EFFECTS,
   PF_EMITEFFECT,
@@ -47,6 +48,7 @@ import {
   PF_MSEC,
   PF_ORIGIN1,
   PF_SCALE,
+  PF_SIZE,
   PF_SKINNUM,
   PF_STATE,
   PF_TELEPORT,
@@ -115,6 +117,7 @@ import {
   PS_ALPHA,
   PS_ANGLES,
   PS_BUTTONS,
+  PS_COLORMOD,
   PS_EFFECTS,
   PS_EMITEFFECT,
   PS_FIELDS,
@@ -122,6 +125,8 @@ import {
   PS_FRAME,
   PS_IMPULSE,
   PS_LERPFINISH,
+  PS_MAXS,
+  PS_MINS,
   PS_MODEL,
   PS_ORIGIN,
   PS_SCALE,
@@ -535,6 +540,23 @@ export function clParsePlayerInfo() {
   ti[tat + PS_EMITEFFECT] = (flags & PF_EMITEFFECT) !== 0 ?
     msgReadShort() & 0xFFFF :
     fi[fat + PS_EMITEFFECT];
+  if (flags & PF_COLORMOD) {
+    const r = msgReadByte();
+    const g = msgReadByte();
+    ti[tat + PS_COLORMOD] = r | (g << 8) | (msgReadByte() << 16);
+  } else {
+    ti[tat + PS_COLORMOD] = fi[fat + PS_COLORMOD];
+  }
+  // the box, six floats; the base's, or the standard, where it isn't sent
+  if (flags & PF_SIZE) {
+    for (let i = 0; i < 3; i++) tf[tat + PS_MINS + i] = msgReadFloat();
+    for (let i = 0; i < 3; i++) tf[tat + PS_MAXS + i] = msgReadFloat();
+  } else {
+    for (let i = 0; i < 3; i++) {
+      tf[tat + PS_MINS + i] = ff[fat + PS_MINS + i];
+      tf[tat + PS_MAXS + i] = ff[fat + PS_MAXS + i];
+    }
+  }
 
   if (valid === false) return;
   record.present |= 1 << playernum;
@@ -568,6 +590,7 @@ export function clParsePlayerInfo() {
     ti[tat + PS_LERPFINISH],
     ti[tat + PS_TRAILEFFECT],
     ti[tat + PS_EMITEFFECT],
+    ti[tat + PS_COLORMOD],
   );
 
   // Store the player info for prediction and rendering; its flags are the
@@ -586,6 +609,8 @@ export function clParsePlayerInfo() {
     ti[tat + PS_MODEL],
     teleport,
     ti[tat + PS_ALPHA],
+    tf,
+    tat,
   );
 }
 

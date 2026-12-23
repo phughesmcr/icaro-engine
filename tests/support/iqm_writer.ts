@@ -54,6 +54,46 @@ export function iqmDefaultModel() {
   };
 }
 
+/** Three meshes of two materials: "a" twice, "b" between them; vertices at x 0, 100 and 200 */
+export function iqmThreeMeshModel() {
+  const m = iqmDefaultModel();
+  const base = m.verts;
+  m.verts = [];
+  for (let k = 0; k < 3; k++) {
+    for (const v of base) {
+      m.verts.push({ ...v, p: [v.p[0] + k * 100, v.p[1], v.p[2]] });
+    }
+  }
+  m.tris = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
+  m.meshes = [
+    {
+      name: "body",
+      material: "a",
+      firstVert: 0,
+      numVerts: 3,
+      firstTri: 0,
+      numTris: 1,
+    },
+    {
+      name: "head",
+      material: "b",
+      firstVert: 3,
+      numVerts: 3,
+      firstTri: 1,
+      numTris: 1,
+    },
+    {
+      name: "arm",
+      material: "a",
+      firstVert: 6,
+      numVerts: 3,
+      firstTri: 2,
+      numTris: 1,
+    },
+  ];
+  return m;
+}
+
 /** The bytes of the IQM file `m` (see `iqmDefaultModel`) describes */
 export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   const version = m.version ?? 2;
@@ -76,7 +116,17 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
     }
     return strings.get(s);
   };
-  const material = text(m.material ?? "");
+  // `meshes`: {name, material, firstVert, numVerts, firstTri, numTris} each;
+  // by default one mesh of everything, with `material`
+  const meshes = m.meshes ?? [{
+    name: "",
+    material: m.material ?? "",
+    firstVert: 0,
+    numVerts: m.verts.length,
+    firstTri: 0,
+    numTris: m.tris.length,
+  }];
+  const meshText = meshes.map((x) => [text(x.name ?? ""), text(x.material)]);
   const jointNames = joints.map((j) => text(j.name));
   const animNames = anims.map((a) => text(a.name));
   // extensions: `events` ({anim, t, code, data}) are the FTE_EVENT one, and
@@ -117,7 +167,7 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   const ofsText = at;
   at += textBytes.length;
   const ofsMeshes = at;
-  at += 24;
+  at += 24 * meshes.length;
   const ofsArrays = at;
   at += arrays.length * 20;
   const ofsTris = at;
@@ -157,7 +207,7 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   u32(20, opts.filesize ?? filesize);
   u32(28, textBytes.length);
   u32(32, ofsText);
-  u32(36, 1);
+  u32(36, meshes.length);
   u32(40, ofsMeshes);
   u32(44, arrays.length);
   u32(48, numVerts);
@@ -178,11 +228,15 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   u32(120, ofsExts);
 
   out.set(textBytes, ofsText);
-  u32(ofsMeshes + 4, material);
-  u32(ofsMeshes + 8, 0);
-  u32(ofsMeshes + 12, numVerts);
-  u32(ofsMeshes + 16, 0);
-  u32(ofsMeshes + 20, tris.length);
+  meshes.forEach((x, i) => {
+    const o = ofsMeshes + i * 24;
+    u32(o, meshText[i][0]);
+    u32(o + 4, meshText[i][1]);
+    u32(o + 8, x.firstVert);
+    u32(o + 12, x.numVerts);
+    u32(o + 16, x.firstTri);
+    u32(o + 20, x.numTris);
+  });
 
   arrays.forEach((a, i) => {
     const o = ofsArrays + i * 20;

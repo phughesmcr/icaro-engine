@@ -53,7 +53,9 @@ type QcExtensionGate =
   /** when entities carry scale (PR_Can_Ent_Scale) */
   | 3
   /** while the rerelease's effect bits are translated (PR_Can_EX_EXTENDED_EF) */
-  | 4;
+  | 4
+  /** when entities carry a colormod (PR_Can_Ent_ColorMod): Icaro's protocol */
+  | 5;
 
 /** One extension checkextension offers */
 interface QcExtension {
@@ -92,6 +94,7 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("DP_EF_RED", []),
   qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
+  qcExtension("DP_ENT_COLORMOD", [], 5),
   qcExtension("DP_ENT_SCALE", [], 3),
   qcExtension("DP_ENT_TRAILEFFECTNUM", []),
   qcExtension("DP_QC_AUTOCVARS", []),
@@ -238,6 +241,8 @@ function prExtensionGateOpen(gate: QcExtensionGate): boolean {
         qcvm.protocol === PROTOCOL_ICARO;
     case 4:
       return qcvm.brokenEffects;
+    case 5:
+      return qcvm.protocol === PROTOCOL_ICARO;
   }
 }
 

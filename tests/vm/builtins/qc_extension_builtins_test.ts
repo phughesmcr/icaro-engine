@@ -1190,7 +1190,7 @@ const PROBED_NAMES = [
 
 const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_INPUTBUTTONS DP_ENT_ALPHA " +
-  "DP_ENT_SCALE DP_ENT_TRAILEFFECTNUM DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN " +
+  "DP_ENT_COLORMOD DP_ENT_SCALE DP_ENT_TRAILEFFECTNUM DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN " +
   "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
@@ -1338,9 +1338,15 @@ Deno.test("checkextension offers alpha and scale only where entities carry them"
   try {
     const ask = (protocol) => {
       qcvm.protocol = protocol;
-      return offered(["DP_ENT_ALPHA", "DP_ENT_SCALE"]).join(" ");
+      return offered(["DP_ENT_ALPHA", "DP_ENT_COLORMOD", "DP_ENT_SCALE"]).join(
+        " ",
+      );
     };
-    assertEqual(ask(PROTOCOL_ICARO), "DP_ENT_ALPHA DP_ENT_SCALE", "icaro");
+    assertEqual(
+      ask(PROTOCOL_ICARO),
+      "DP_ENT_ALPHA DP_ENT_COLORMOD DP_ENT_SCALE",
+      "icaro",
+    );
     assertEqual(ask(PROTOCOL_RMQ), "DP_ENT_ALPHA DP_ENT_SCALE", "999");
     assertEqual(ask(PROTOCOL_FITZQUAKE), "DP_ENT_ALPHA", "666");
     assertEqual(ask(PROTOCOL_VERSION), "", "15");
@@ -2169,6 +2175,46 @@ Deno.test("registercvar's saved flag is capped in count and in stored keys, and 
     forget(...names, "sv_savetest_full", "sv_savetest_late");
     setLocalClient(null);
     storageRegisterSettings(null);
+    restore();
+  }
+});
+
+Deno.test("the server's setattachment sets tag_entity and tag_index, and the world detaches", () => {
+  const restore = setup();
+  const sv = server.sv;
+  const oldState = serverState.sv;
+  const { edicts: oldEdicts, numEdicts, maxEdicts } = sv;
+  const saved = [qcvm.extfields.tag_entity, qcvm.extfields.tag_index];
+  try {
+    serverState.sv = sv;
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = sv.maxEdicts = 4;
+    qcvm.extfields.tag_entity = 100;
+    qcvm.extfields.tag_index = 101;
+    const [, builtin] = prExtbuiltins.find(([n]) => n === "setattachment");
+    const at = qcvm.prBuiltins.indexOf(builtin);
+    assertEqual(at, 443, "its number is DarkPlaces's");
+    const [, child, parent] = sv.edicts;
+    child._floatView[101] = 5;
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(parent) }, "");
+    assertEqual(child._intView[100], prEdictToProg(parent), "attached");
+    assertEqual(child._floatView[101], 0, "a tag name is not looked up");
+    call(at, { int: prEdictToProg(child) }, {
+      int: prEdictToProg(sv.edicts[0]),
+    }, "");
+    assertEqual(child._intView[100], 0, "the world detaches");
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(child) }, "");
+    assertEqual(child._intView[100], 0, "not to itself");
+    qcvm.extfields.tag_entity = -1;
+    qcvm.extfields.tag_index = -1;
+    call(at, { int: prEdictToProg(child) }, { int: prEdictToProg(parent) }, "");
+    assertEqual(child._intView[100], 0, "a progs without the fields: nothing");
+  } finally {
+    [qcvm.extfields.tag_entity, qcvm.extfields.tag_index] = saved;
+    sv.edicts = oldEdicts;
+    sv.numEdicts = numEdicts;
+    sv.maxEdicts = maxEdicts;
+    serverState.sv = oldState;
     restore();
   }
 });
