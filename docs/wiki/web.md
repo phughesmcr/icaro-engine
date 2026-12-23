@@ -162,6 +162,31 @@ ASCII and "…"; anything else falls back to the system's monospace. The Vite de
 worker (offline play is tried on the built site); `?sw=off` removes one
 registered before.
 
+## A game's look
+
+A game's `icaro.json` can set a `style` (`tools/client-build/game_settings.js`),
+every key optional, for the launcher and the loading screen:
+
+| Key | Does |
+| --- | --- |
+| `backdropWide`, `backdropTall` | a `.png` or `.jpg` beside `icaro.json`, behind the launcher, Game data and the loading screen, in landscape and portrait. One alone is used for both. Drawn smoothly, not pixelated |
+| `accent` | `#rrggbb`, in place of the gold of the launcher title's letters, the main button's border and text, the status text and the loading bar. Other colours stay. The build warns when its contrast on the launcher's dark background (`#0b0b0f`) is under 4.5:1 |
+| `font` | a `.woff2`, `.woff`, `.ttf` or `.otf` beside `icaro.json`, for the launcher and the loading screen, with normal font smoothing in place of the pixel font's |
+| `loadingText` | one line, on the loading screen in place of the description |
+
+Text sits on the backdrop, so a busy or bright picture should be darkened first.
+The build checks each file's first bytes against its extension, writes it under
+a fixed name (`static/game-backdrop-wide.png`, `static/game-font.woff2`), and
+leaves out Icaro's backdrops and font. The page reads the look from custom
+properties (`--g-still`, `--g-accent`, ...) that one `<style>` block sets, with
+Icaro's look as each one's fallback, so a game's page doesn't break when the
+launcher's markup changes. Forced colours and `prefers-contrast: more` drop the
+backdrop as before. The build id includes the style files' contents, so a
+changed backdrop under the same name reaches a returning player.
+
+A game sets its own default keys with a `default.cfg` in its pak: Icaro's
+built-in one runs only when no pak has one (`src/console/cmd_cmds.ts`).
+
 ## itch.io
 
 `deno task client-build-itch <game>` makes `apps/web/dist-itch/<game>.zip`, an
@@ -181,6 +206,10 @@ and the page names the game's itch page (`<meta name="icaro-itch">`, the `url`):
   the launcher, as the default,
   `/mp/lobby` on the page's host, would be itch's CDN.
 
+A game whose `icaro.json` has `players.max` of 1 gets `<meta name="icaro-solo">` and
+offers no rooms on any page, itch or not, with or without a `lobby`: no Rooms row,
+no Join a room on the launcher, no Multiplayer menu. A `?room=` link still joins.
+
 Rooms need [the game's own lobby](../../apps/lobby/worker/README.md#a-game-on-itchio).
 An invite there links to the itch page with `?room=<code>`, as itch doesn't support sharing the
 frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to the game:
@@ -196,7 +225,14 @@ frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to t
   type, or points to the code when the link is over 40 characters.
 
 The build stops at itch's limits: 1,000 files, 500 MB in all, 200 MB a file,
-240 characters a path (and at the client build's own 25 MiB a file).
+240 characters a path. A pak over Cloudflare's 25 MiB is fine here, and is
+refused by `client-build` and `client-build-game`. An icon, share picture and
+`icaro.json` keep the 25 MiB limit.
+
+`client-build-itch` leaves its `apps/web/dist/` behind, and that may hold a file
+Cloudflare's assets refuse (over 25 MiB). The build says so when it does. Don't
+deploy that `dist/`: `deno task client-build` empties it first, and a deploy of
+the oversized one would hit Cloudflare's limit.
 
 On itch's Edit game page:
 

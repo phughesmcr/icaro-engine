@@ -9,13 +9,14 @@
 // Client_CommercialMatches refuses a pak holding a file of id's or commercial
 // data found in the same data folder (CLIENT_COMMERCIAL_DIRS). Loose files in
 // the game directory don't ship, but for what its icaro.json asks of the page
-// (game_settings.js): the icon and share picture it names.
+// (game_settings.js): the pictures and font it names.
 //
 // The pak reader here is the build's own, a pure function: src/fs/game_files.ts
 // COM_LoadPackDirectory writes comModified, prints and records the pack.
 
 import {
   Client_CheckIcon,
+  Client_CheckStyleFile,
   Client_GameSettings,
   Client_PngSize,
   CLIENT_SETTINGS_FILE,
@@ -23,7 +24,11 @@ import {
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { MAX_FILES_IN_PACK } from "../../src/fs/pak_format.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
-import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
+import {
+  CLIENT_CLOUDFLARE_LIMIT,
+  CLIENT_DATA_DIRS,
+  Client_LimitText,
+} from "./policy.js";
 
 /**
  * The game named by --game <game> in args (the build's command line), or null
@@ -417,14 +422,16 @@ async function readPlainFile(dir, name) {
   }
   if (info.isSymlink) throw new Error(path + " is a symlink");
   if (info.isFile === false) throw new Error(path + " is not a file");
-  if (info.size > CLIENT_MAX_FILE_BYTES) {
-    throw new Error(path + " is over the 25 MiB asset limit");
+  if (info.size > CLIENT_CLOUDFLARE_LIMIT.bytes) {
+    throw new Error(
+      path + " is over the " + Client_LimitText(CLIENT_CLOUDFLARE_LIMIT),
+    );
   }
   return await Deno.readFile(path);
 }
 
-// What gameDir's icaro.json asks of the page: { settings, icon, shareImage },
-// the last two the files' bytes or null. Null without an icaro.json
+// What gameDir's icaro.json asks of the page: { settings, icon, shareImage,
+// style }, the last three the files' bytes or null. Null without an icaro.json
 async function readSettings(gameDir, game) {
   const bytes = await readPlainFile(gameDir, CLIENT_SETTINGS_FILE);
   if (bytes === null) return null;
@@ -448,26 +455,40 @@ async function readSettings(gameDir, game) {
     }
     return file;
   };
+  const styled = (name) => (bytes) => Client_CheckStyleFile(name, bytes);
+  const style = settings.style ?? {};
   return {
     settings,
     file: bytes,
     icon: await image(settings.icon, Client_CheckIcon),
     shareImage: await image(settings.shareImage, Client_PngSize),
+    // the bytes of the files the style names, by the setting that names each
+    style: settings.style === undefined ? null : {
+      backdropWide: await image(style.backdropWide, styled(style.backdropWide)),
+      backdropTall: await image(style.backdropTall, styled(style.backdropTall)),
+      font: await image(style.font, styled(style.font)),
+    },
   };
 }
 
 /**
  * A game directory's paks from <dataDir>/icaro/<game>/ (dataDir ending in
  * "/"), checked: the name (Client_GameDenyReason), the listing
- * (Client_GamePaks), no symlink on the way, each a pak under the asset limit,
- * and none repeating a file of id's or commercial data in the same data folder
+ * (Client_GamePaks), no symlink on the way, each a pak under limit ({ bytes,
+ * host }; Cloudflare's unless given; icaro.json and the images it names keep
+ * Cloudflare's), and none repeating a file of id's or commercial data in the same data folder
  * (Client_CommercialMatches; own are Icaro's own paks). Its icaro.json, if it
  * has one, is checked with the files it names (game_settings.js). Resolves to
  * { paks, skipped, compared, page }: paks [{ path, from, bytes }] with path in
  * dist/, skipped the names left out, compared how many commercial paks were
  * read, page { settings, icon, shareImage } or null. Throws on a problem. Needs --allow-read for the data folder.
  */
-export async function Client_ReadGame(dataDir, game, own) {
+export async function Client_ReadGame(
+  dataDir,
+  game,
+  own,
+  limit = CLIENT_CLOUDFLARE_LIMIT,
+) {
   const reason = Client_GameDenyReason(game);
   if (reason !== null) {
     throw new Error(
@@ -500,19 +521,24 @@ export async function Client_ReadGame(dataDir, game, own) {
   if (error !== null) throw new Error(gameDir + "/: " + error);
 
   const page = await readSettings(gameDir, game);
-  const used = page === null ?
-    [] :
-    [CLIENT_SETTINGS_FILE, page.settings.icon, page.settings.shareImage];
+  const used = page === null ? [] : [
+    CLIENT_SETTINGS_FILE,
+    page.settings.icon,
+    page.settings.shareImage,
+    page.settings.style?.backdropWide,
+    page.settings.style?.backdropTall,
+    page.settings.style?.font,
+  ];
 
   const paks = [];
   for (let i = 0; i < names.length; i++) {
     const from = gameDir + "/" + names[i];
     const info = await Deno.lstat(from);
     if (info.isFile === false) throw new Error(from + " is not a file");
-    if (info.size > CLIENT_MAX_FILE_BYTES) {
+    if (info.size > limit.bytes) {
       throw new Error(
-        from + " is " + info.size + " bytes, over the 25 MiB asset limit: " +
-          "split it into more paks",
+        from + " is " + info.size + " bytes, over the " +
+          Client_LimitText(limit) + ": split it into more paks",
       );
     }
     const bytes = await Deno.readFile(from);
@@ -564,10 +590,10 @@ export async function Client_ReadGame(dataDir, game, own) {
     } catch (e) {
       throw new Error(last.from + ": " + e.message);
     }
-    if (last.bytes.byteLength > CLIENT_MAX_FILE_BYTES) {
+    if (last.bytes.byteLength > limit.bytes) {
       throw new Error(
-        last.from + " with " + CLIENT_SETTINGS_FILE +
-          " is over the 25 MiB asset limit: split it into more paks",
+        last.from + " with " + CLIENT_SETTINGS_FILE + " is over the " +
+          Client_LimitText(limit) + ": split it into more paks",
       );
     }
   }

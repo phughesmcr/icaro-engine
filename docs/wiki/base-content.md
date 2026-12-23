@@ -14,7 +14,7 @@ It comes as two paks, both built from sources in this repository:
   with no `id1` below it) is what a first visit plays. It may be at most
   2 MiB, and was 1,541 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
-  today one picture, and is there under every game.
+  today one picture, LibreQuake's Continue row, and is there under every game.
 
 ## In the code
 

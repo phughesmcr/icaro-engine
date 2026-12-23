@@ -173,6 +173,7 @@ writes from it), `GameManifest` (code) or `icaro-module.txt` (which names a game
   "contact": "mailto:someone@swarm.example",
   "icon": "icon.png",
   "shareImage": "share.png",
+  "style": { "accent": "#d0a040", "backdropWide": "wide.png" },
   "firstMap": "arena",
   "players": { "default": 4, "max": 8 },
   "rooms": { "type": "coop", "hide": ["teamplay", "fraglimit", "timelimit"] },
@@ -189,6 +190,7 @@ writes from it), `GameManifest` (code) or `icaro-module.txt` (which names a game
 | `source` | build, engine | the "Source" link for the game's own GPL parts; the engine's own link is always there |
 | `contact` | build | the privacy page, which today gives Icaro's address |
 | `icon`, `shareImage` | build | page, app and share card. Icaro's launch images are left out |
+| `style` | build | the launcher's and loading screen's look, every key optional: `backdropWide` and `backdropTall` (a `.png` or `.jpg` beside `icaro.json`; one alone does for both orientations, and is drawn smoothly), `accent` (`#rrggbb`, in place of the gold of the title's letters, the main button's border and text, the status text and the loading bar; the build warns under 4.5:1 contrast on the launcher's dark background), `font` (a `.woff2`, `.woff`, `.ttf` or `.otf` beside `icaro.json`, with normal font smoothing) and `loadingText` (one line, in place of the description on the loading screen). Text sits on the backdrop, so darken a busy or bright picture first. Icaro's own backdrops and font are left out of the build |
 | `firstMap` | engine | New Game, the page's first map and the room menu |
 | `players` | engine | the room menu; `max` is at most 16, the engine's limit |
 | `rooms` | engine | the room menu's first choices, and the rows to leave out |
