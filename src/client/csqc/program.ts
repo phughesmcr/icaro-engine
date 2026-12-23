@@ -1262,6 +1262,22 @@ function csqcExecute(fnum: number): void {
 }
 
 /**
+ * Whether the `csprogs.dat` that wins comes from the game the page was built
+ * for: the game directory of the page's `icaro-game` meta, with the file the
+ * site serves in it. A page not built for a game (no meta), another game
+ * directory (a link's `?game=`, an added pak) and a file the player stored
+ * all answer no. The program can't change any of it, nor a server, nor a link.
+ * Used with a program loaded from the files, never a downloaded one.
+ */
+export function csqcIsPageGame(
+  doc: Document | undefined = globalThis.document,
+  dir: string | null = comCsprogsGameDir(),
+): boolean {
+  const page = pageSetting(PAGE_GAME_META, doc);
+  return page !== null && dir !== null && dir === page.toLowerCase();
+}
+
+/**
  * host.c CL_LoadCSProgs, from CL_SignonReply. Deviation: a client with no
  * renderer (the headless host, agents) loads none.
  * @see Ironwail Quake/host.c CL_LoadCSProgs
@@ -1277,11 +1293,10 @@ export function clLoadCSProgs(): void {
     return;
   }
 
-  const page = pageSetting(PAGE_GAME_META)?.toLowerCase() ?? null;
   clLoadCSProgsFrom(
     (name) => name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name),
     false,
-    page !== null && comCsprogsGameDir() === page,
+    csqcIsPageGame(),
   );
   // a program of the server's own that this client doesn't have is fetched,
   // and replaces a HUD set it did load (as FTEQW's validate-and-download does)

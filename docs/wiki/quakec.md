@@ -89,7 +89,23 @@ the menu.
 In the game, `CSQC_InputEvent` sees an Escape press first, as in FTEQW, so a program can
 close a screen of its own with it; returning true keeps the menu shut. It never sees
 Shift+Escape, and a second Escape in a row, with no other key pressed between, always
-opens the menu, so a program can't keep a player on touch or a gamepad out of it.
+opens the menu, so a program can't keep a player on touch or a gamepad out of it. One
+program is offered every Escape, so that a menu of its own can open and close on it: the
+`csprogs.dat` of the game the page was built for (the page's `icaro-game` meta), as the
+site serves it. A program from a server or a room, one sent over the connection, one from
+a game directory a link's `?game=` or an added pak names, or from a file the player
+stored, keeps the rule above. The engine decides this from where the file was read
+(`csprogsGameDir`), and nothing the program, a server or a link sets can change it. A
+program that declines an Escape still gets the engine's menu, and Shift+Escape is always
+the console's.
+
+A program that holds the cursor (`setcursormode(TRUE)`) has a screen of its own up, so the
+engine sends it no Escape of its own: not when the pointer lock is lost, which the
+program's own request causes, and not when the page is hidden. Hiding a single-player
+game over such a screen pauses it with `setpause` instead (so it can't unpause a game the
+program had paused), with no menu of the engine's over the program's, and the pause the
+page took ends at the player's first key, click, touch or gamepad press after they come
+back. A pause the program took itself is left to the program.
 
 `setpause(paused)` (#531, `DP_CSQC_SETPAUSE`) pauses or unpauses the game. Unlike the
 `pause` command it sets the state, so asking twice, or for the state the game is in, does
