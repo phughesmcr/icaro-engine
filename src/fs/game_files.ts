@@ -329,6 +329,11 @@ export function comFileUnfetched(filename: string): boolean {
   return defaultPakFs.isUnfetched(filename);
 }
 
+/** See `PakFileSystem.unfetchedSize`. */
+export function comUnfetchedSize(filename: string): number {
+  return defaultPakFs.unfetchedSize(filename);
+}
+
 /** Drops what a map's precache fetched, once it is all decoded. */
 export function comReleaseDecoded(): void {
   defaultPakFs.releaseDecoded();

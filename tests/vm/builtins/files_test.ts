@@ -37,7 +37,13 @@ import {
   pfSearchGetsize,
   pfWhichpack,
 } from "../../../src/vm/builtins/search.ts";
-import { comAddVirtualFile } from "../../../src/fs/game_files.ts";
+import {
+  comAddVirtualFile,
+  comEnsureFile,
+  comUnfetchedSize,
+} from "../../../src/fs/game_files.ts";
+import { addStoredPak } from "../../support/stored_pak.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import {
   pfBufCreate,
   pfBufGetsize,
@@ -515,6 +521,71 @@ Deno.test("fopen and search_fopen read a file's bytes as Latin-1, past one decod
     );
     call(pfSearchEnd, search);
   } finally {
+    restore();
+  }
+});
+
+Deno.test("a file the page has yet to fetch opens with its size, and reads once it is here", async () => {
+  const restore = setup();
+  const printed = [];
+  conSetPrintFunctions((_fmt, ...args) => printed.push(args.join(" ")), null);
+  const told = () => printed.filter((m) => m.includes("latefile/")).length;
+  const text = (s) => new TextEncoder().encode(s);
+
+  try {
+    await addStoredPak([
+      ["sound/latefile/a.wav", text("one\ntwo")],
+      ["sound/latefile/b.wav", text("three")],
+      ["sound/latefile/c.wav", text("four\nfive")],
+      ["sound/latefile/d.wav", text("six")],
+    ]);
+    const a = "sound/latefile/a.wav";
+    const b = "sound/latefile/b.wav";
+    const c = "sound/latefile/c.wav";
+    const d = "sound/latefile/d.wav";
+
+    assertEqual(open("sound/latefile/none.wav", READ), -1, "no such file");
+    const handle = open(a, READ);
+    assertEqual(handle >= 0, true, "fopen");
+    qcvm.prArgc = 1;
+    qcvm.prGlobalsFloat[OFS_PARM0] = handle;
+    pfFsize();
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 7, "its size is known");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assertEqual(comUnfetchedSize(a), 7, "opening it fetched nothing");
+    assertEqual(told(), 0, "nor said anything");
+
+    assertEqual(gets(handle), null, "nothing to read yet");
+    assertEqual(gets(handle), null, "nor now");
+    assertEqual(told(), 1, "said once");
+    await comEnsureFile(a); // the fetch the read started
+    assertEqual(gets(handle), "one", "read from the start");
+    assertEqual(gets(handle), "two", "to the end");
+    assertEqual(gets(handle), null, "the end");
+    close(handle);
+
+    const search = call(pfSearchBegin, "sound/latefile/b.*", 0, 1);
+    const found = call(pfSearchFopen, search, 0);
+    assertEqual(found >= 0, true, "search_fopen");
+    call(pfSearchEnd, search);
+    assertEqual(gets(found), null, "nothing to read yet");
+    await comEnsureFile(b);
+    assertEqual(gets(found), "three", "search_fopen's text");
+    close(found);
+
+    const buf = call(pfBufCreate);
+    assertEqual(call(pfBufLoadfile, c, buf), 0, "buf_loadfile");
+    await comEnsureFile(c);
+    assertEqual(call(pfBufLoadfile, c, buf), 1, "buf_loadfile, once here");
+    assertEqual(call(pfBufGetsize, buf), 2, "its lines");
+
+    assertEqual(call(pfFcopy, d, "copy.txt"), -1, "fcopy");
+    await comEnsureFile(d);
+    assertEqual(call(pfFcopy, d, "copy.txt"), 0, "fcopy, once here");
+    assertEqual(lines("copy.txt").join(), "six", "the copy");
+    assertEqual(told(), 4, "each said so");
+  } finally {
+    conSetPrintFunctions(null, null);
     restore();
   }
 });
