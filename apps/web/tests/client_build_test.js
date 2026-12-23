@@ -727,7 +727,7 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ rooms: { hidden: [] } }, "hidden isn't a setting"],
       [{ rooms: { hide: ["skil"] } }, "hide"],
       [{ rooms: { type: "horde" } }, "type"],
-      [{ players: { max: 17 } }, "max"],
+      [{ players: { max: 25 } }, "max"],
       [{ players: { default: 8, max: 4 } }, "over max"],
       [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
       [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
