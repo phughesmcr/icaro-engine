@@ -81,6 +81,13 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
     if (path !== undefined) {
       return path;
     }
+    // On Windows Vite writes a Worker's sources with more ../ than there are
+    // folders, so they resolve outside the repository. Read the rest as a
+    // repository path; it still has to be one of inputs.
+    const fromRoot = source.replace(/^(?:\.\.\/)+/, "");
+    if (paths.get(new URL(fromRoot, rootURL).href) === fromRoot) {
+      return fromRoot;
+    }
     for (const name of BUNDLED_PACKAGES) {
       const prefix = new URL("node_modules/" + name + "/", rootURL).href;
       if (resolved.startsWith(prefix)) {

@@ -1433,10 +1433,29 @@ Deno.test("client build: source map names repository paths, selected ones only",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");
+  // Windows: Vite writes a Worker's sources with extra ../, past the root
+  const worker = Client_SourceMap(
+    {
+      sources: [
+        "../../../../../../src/platform/sys.ts",
+        "../../../../../../apps/web/src/main.ts",
+      ],
+    },
+    mapURL,
+    repo,
+    inputs,
+  );
+  assert(
+    worker.sources.join() === "src/platform/sys.ts,apps/web/src/main.ts",
+    worker.sources.join(),
+  );
   for (
     const source of [
       "../../../server/x.js",
       "../../../../other/y.js",
+      "../../../../../../src/platform/untracked.ts",
+      "../../../../../../server/x.js",
+      "../../../../../../node_modules/.deno/left-pad@1.3.0/node_modules/left-pad/index.js",
       "../../../node_modules/.deno/left-pad@1.3.0/node_modules/left-pad/index.js",
     ]
   ) {
