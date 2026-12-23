@@ -278,7 +278,7 @@ full and draws its own view.
 | Input and player movement | partial | `getmousepos`, `setmousepos`, `input_cursor_*`, `input_clienttime`, gyro and VR input, the `pmove_*` and `movevar_*` variables, rumble |
 | Polygons, lines and turned pictures | partial | repeating textures, `addtrisoup_simple`, DarkPlaces' guess between 2D and 3D |
 | Drawing into textures | partial | 2D, depth (`VF_RT_DEPTH`), more colours, `VF_RT_SOURCECOLOUR`, `VF_RT_RIPPLE`, cube maps, `r_uploadimage`, `r_readimage`, VR |
-| Fonts (`loadfont`) | partial | `scale=`, `outline=`, `blur=`, `voffset=`, `drawfontscale`, font maps, the system's fonts, a font in a loose file |
+| Fonts (`loadfont`) | partial | `scale=`, `outline=`, `blur=`, `voffset=`, `drawfontscale`, font maps, the system's fonts |
 | Custom skins, and light for an entity | partial | `compose`, `geomset`, `qwskin`, `h2class`, models of several surfaces, the light's direction |
 | Skeletons | partial | ragdolls, `skel_mmap`, the `_ptr` forms, so `FTE_CSQC_SKELETONOBJECTS` isn't offered |
 | `sendpacket` to the server | done | it goes over the game's connection, to that server only |
