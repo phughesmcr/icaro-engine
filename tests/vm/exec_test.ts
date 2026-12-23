@@ -11,9 +11,17 @@ import {
   prProfile,
   qcvm,
 } from "../../src/vm/progs.ts";
-import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import {
+  prGetString,
+  prSetStringsData,
+  prSetTempString,
+  prZoneString,
+} from "../../src/vm/progs_strings.ts";
+import {
+  ev_entity,
+  ev_float,
   ev_function,
+  ev_string,
   OP_ADD_F,
   OP_ADD_I,
   OP_ADD_PIW,
@@ -43,8 +51,10 @@ import {
   OP_MUL_V,
   OP_NE_S,
   OP_POP,
+  OP_STORE_ENT,
   OP_STORE_F,
   OP_STORE_I,
+  OP_STORE_S,
   OP_STOREF_F,
   OP_STOREF_I64,
   OP_STOREF_V,
@@ -80,7 +90,13 @@ import {
   PTR_GLOBALS,
   PTR_HEAP,
 } from "../../src/vm/pointer.ts";
-import { MAX_THREADS, prThreadsRun } from "../../src/vm/thread.ts";
+import {
+  MAX_THREADS,
+  prThreadsClear,
+  prThreadsLoad,
+  prThreadsRun,
+  prThreadsSave,
+} from "../../src/vm/thread.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 
 await import("../support/server_calls.ts");
@@ -1404,5 +1420,252 @@ Deno.test("a trace of a version 7 progs names each statement's opcode", () => {
         prNumbuiltins: saved.numbuiltins,
       });
     }
+  }, { bits: 16 });
+});
+
+// A sleeping thread in a savegame: a program with a string and an entity in
+// its locals, which wakes after the save is made and loaded again
+function sleeperProgs(
+  extra = false,
+  mode: "typed" | "none" | "mixed" = "typed",
+) {
+  const p = new ProgsWriter();
+  const half = p.float(0.5);
+  const out = p.global("out", ev_string);
+  const outEnt = p.global("outent", ev_entity);
+  const done = p.float(0);
+  const sleep = p.builtin("sleep", 212);
+  const slots = [];
+  const f = p.function("sleeper", { locals: 3 }, (s) => {
+    slots.push(...s);
+    if (mode !== "none") {
+      p.globaldefs.push({ type: ev_string, ofs: s[0], name: p.string("str") });
+    }
+    if (mode === "mixed") {
+      p.globaldefs.push({ type: ev_float, ofs: s[0], name: p.string("flt") });
+    }
+    p.globaldefs.push({ type: ev_entity, ofs: s[1], name: p.string("ent") });
+    return [
+      [OP_STORE_F, half, 4], // OFS_PARM0
+      [OP_CALL1, sleep],
+      [OP_STORE_S, s[0], out],
+      [OP_STORE_ENT, s[1], outEnt],
+      [OP_STORE_F, s[2], done],
+      ...(extra ? [[OP_STORE_F, s[2], done]] : []),
+      [OP_DONE],
+    ];
+  });
+  return { p, out, outEnt, done, slots, f };
+}
+
+Deno.test("a savegame keeps a string local that no def types, and a float that shares a string's slot", () => {
+  for (const mode of ["none", "mixed"] as const) {
+    const a = sleeperProgs(false, mode);
+    const lines: string[] = [];
+    withProgs(a.p, () => {
+      prInitBuiltins();
+      prGlobalStruct().time = 10;
+      const word = mode === "none" ?
+        prSetTempString("untyped text") :
+        new Int32Array(new Float32Array([7.5]).buffer)[0];
+      qcvm.prGlobalsInt[a.slots[0]] = word;
+      prExecuteProgram(a.f.number);
+      prThreadsSave(lines);
+      const text = lines.some((l) => l.includes('"untyped text"'));
+      assert(
+        text === (mode === "none"),
+        mode + ": text saved only for a string",
+      );
+    }, { bits: 16 });
+    withProgs(sleeperProgs(false, mode).p, () => {
+      prInitBuiltins();
+      prThreadsClear();
+      prThreadsLoad(lines, 10);
+      assert(qcvm.prThreads.length === 1, mode + ": it is back");
+      const w = qcvm.prThreads[0].frames[0].locals[0];
+      if (mode === "none") {
+        assert(prGetString(w) === "untyped text", "the string came back");
+      } else {
+        assert(
+          new Float32Array(new Int32Array([w]).buffer)[0] === 7.5,
+          "the float kept",
+        );
+      }
+    }, { bits: 16 });
+  }
+});
+
+Deno.test("a savegame keeps an integer in an untyped local that is not a string's start", () => {
+  const a = sleeperProgs(false, "none");
+  const lines: string[] = [];
+  let word = 0;
+  withProgs(a.p, () => {
+    prInitBuiltins();
+    prGlobalStruct().time = 10;
+    // inside a string that is not empty, but not at its start
+    word = prSetTempString("some text") + 3;
+    qcvm.prGlobalsInt[a.slots[0]] = word;
+    prExecuteProgram(a.f.number);
+    prThreadsSave(lines);
+  }, { bits: 16 });
+  withProgs(sleeperProgs(false, "none").p, () => {
+    prInitBuiltins();
+    prThreadsClear();
+    prThreadsLoad(lines, 10);
+    assert(qcvm.prThreads.length === 1, "it is back");
+    assert(qcvm.prThreads[0].frames[0].locals[0] === word, "the integer kept");
+  }, { bits: 16 });
+});
+
+Deno.test("a savegame saves an empty zoned or temp string in an untyped local as text", () => {
+  for (const kind of ["zoned", "temp"]) {
+    const a = sleeperProgs(false, "none");
+    const lines: string[] = [];
+    let word = 0;
+    withProgs(a.p, () => {
+      prInitBuiltins();
+      prGlobalStruct().time = 10;
+      prZoneString("some text");
+      word = kind === "zoned" ? prZoneString("") : prSetTempString("");
+      qcvm.prGlobalsInt[a.slots[0]] = word;
+      prExecuteProgram(a.f.number);
+      prThreadsSave(lines);
+    }, { bits: 16 });
+    const frame = lines.find((l) => l.startsWith("qc.frame "))!;
+    assert(
+      frame.includes(' ""'),
+      kind + " empty string saved as text: " + frame,
+    );
+    // still asleep at the next save: it must not become a raw offset
+    const again: string[] = [];
+    withProgs(sleeperProgs(false, "none").p, () => {
+      prInitBuiltins();
+      prThreadsClear();
+      prThreadsLoad(lines, 10);
+      const back = qcvm.prThreads[0].frames[0].locals[0];
+      assert(back !== 0, kind + " empty string isn't the null one, for `if`");
+      assert(prGetString(back) === "", kind + " empty string comes back");
+      prThreadsSave(again);
+    }, { bits: 16 });
+    assert(
+      again.find((l) => l.startsWith("qc.frame ")) === frame,
+      kind + " second save: " + again.join("|"),
+    );
+  }
+});
+
+Deno.test("a savegame keeps a sleeping thread, with its strings and entities", () => {
+  const a = sleeperProgs();
+  const lines = [];
+  withProgs(a.p, () => {
+    prInitBuiltins();
+    const gi = qcvm.prGlobalsInt;
+    const globals = prGlobalStruct();
+    globals.time = 10;
+    globals.self = 3;
+    globals.other = 4;
+    gi[a.slots[0]] = prSetTempString("temp string");
+    gi[a.slots[1]] = 5;
+    qcvm.prGlobalsFloat[a.slots[2]] = 0.125;
+    prExecuteProgram(a.f.number);
+    assert(qcvm.prThreads.length === 1, "it sleeps");
+    prThreadsSave(lines);
+    assert(lines.some((l) => l.startsWith("qc.progs ")), "names the program");
+    assert(
+      lines.some((l) => l.includes('"temp string"')),
+      "a temp string is saved as its text",
+    );
+    assert(lines.every((l) => !l.includes("*/") && !/[\n\r]/.test(l)), "safe");
+  }, { bits: 16 });
+
+  // the same program, a new run: the string table has other strings in it
+  withProgs(sleeperProgs().p, () => {
+    prInitBuiltins();
+    for (let i = 0; i < 300; i++) prSetTempString("other " + i);
+    prThreadsClear();
+    prThreadsLoad(lines, 10);
+    assert(qcvm.prThreads.length === 1, "it is back");
+    const globals = prGlobalStruct();
+    globals.time = 10.4;
+    prThreadsRun();
+    assert(qcvm.prGlobalsInt[a.out] === 0, "not before its time");
+    globals.time = 10.5;
+    globals.self = 1;
+    prThreadsRun();
+    assert(qcvm.prThreads.length === 0, "gone");
+    assert(
+      prGetString(qcvm.prGlobalsInt[a.out]) === "temp string",
+      "the string",
+    );
+    assert(qcvm.prGlobalsInt[a.outEnt] === 5, "the entity");
+    assert(qcvm.prGlobalsFloat[a.done] === 0.125, "the float, bit for bit");
+    assert(globals.self === 1, "self put back after the thread");
+  }, { bits: 16 });
+
+  // another program: its function and statement numbers mean nothing
+  withProgs(sleeperProgs(true).p, () => {
+    prThreadsClear();
+    prThreadsLoad(lines, 10);
+    assert(qcvm.prThreads.length === 0, "dropped for a program that differs");
+  }, { bits: 16 });
+});
+
+Deno.test("a savegame's damaged thread is dropped and the others stay", () => {
+  const a = sleeperProgs();
+  const save = [];
+  withProgs(a.p, () => {
+    prInitBuiltins();
+    prGlobalStruct().time = 10;
+    prExecuteProgram(a.f.number);
+    prThreadsSave(save);
+  }, { bits: 16 });
+  const progs = save.find((l) => l.startsWith("qc.progs "));
+  const head = save.find((l) => l.startsWith("qc.thread "));
+  const frame = save.find((l) => l.startsWith("qc.frame "));
+  const parts = frame.split(" ");
+  const variants = {
+    "a function that is not there": [
+      head,
+      ["qc.frame", 9999, ...parts.slice(2)].join(" "),
+    ],
+    "a builtin": [head, ["qc.frame", 1, ...parts.slice(2)].join(" ")],
+    "a statement past the end": [
+      head,
+      ["qc.frame", parts[1], 999999, ...parts.slice(3)].join(" "),
+    ],
+    "too few locals": [head, parts.slice(0, -1).join(" ")],
+    "a word that is not hex": [head, [...parts.slice(0, -1), "xyz"].join(" ")],
+    "a string where none is": [
+      head,
+      [...parts.slice(0, 4), '"s"', parts[5]].join(" "),
+    ],
+    "an entity the game lacks": [
+      head,
+      [...parts.slice(0, 4), "0000ffff", parts[5]].join(" "),
+    ],
+    "a self the game lacks": [
+      head.replace(/^(qc.thread \S+) \d+/, "$1 99"),
+      frame,
+    ],
+    "no frames": [head.replace(/ 1$/, " 0")],
+    "too many frames": [head.replace(/ 1$/, " 2"), frame],
+    "a wake time that is no number": [
+      head.replace(/^qc.thread \S+/, "qc.thread soon"),
+      frame,
+    ],
+    "a head with no fields": ["qc.thread", frame],
+  };
+  for (const [what, damaged] of Object.entries(variants)) {
+    withProgs(sleeperProgs().p, () => {
+      prThreadsClear();
+      // a whole thread follows, to show the damage does not end the load
+      prThreadsLoad([progs, ...damaged, head, frame], 10);
+      assert(qcvm.prThreads.length === 1, what + ": only the good one stays");
+    }, { bits: 16 });
+  }
+  withProgs(sleeperProgs().p, () => {
+    prThreadsClear();
+    prThreadsLoad(save.filter((l) => !l.startsWith("qc.progs ")), 10);
+    assert(qcvm.prThreads.length === 0, "no program named: none loaded");
   }, { bits: 16 });
 });

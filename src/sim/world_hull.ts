@@ -1,7 +1,7 @@
 // Origin: WinQuake/world.c; WinQuake/world.h; Ironwail Quake/world.c; Quakespasm-Spiked Quake/world.c; FTEQW engine/server/world.c
 // world queries: hulls for boxes and entities, and point and line tests in a hull
 
-import { sysError } from "../platform/sys.ts";
+import { comHostError } from "../net/sizebuf.ts";
 import { conDPrintf } from "../console/print.ts";
 import {
   type Vec3Read,
@@ -20,7 +20,7 @@ import {
   hullRecursiveCheck,
 } from "./hull.ts";
 import type { Edict } from "../vm/edict_mem.ts";
-import { Hull } from "./model/types_brush.ts";
+import { Hull, type HullTree } from "./model/types_brush.ts";
 import { type Model } from "./model/types.ts";
 import { Trace } from "./trace.ts";
 
@@ -107,11 +107,18 @@ export function svHullForEntity(
 
 // POINT TESTING IN HULLS
 
-// The server stops on a bad node number and prints a trace that backs up to
-// nothing (pmove's walk logs the node and goes on, and prints nothing)
+// Deliberate deviation: the C's Sys_Error on a bad node number is a Host_Error,
+// as it is a damaged or unusual map's fault (a headnode outside its hull).
+// pmove's walk logs the node and goes on, and prints nothing
+
 const svHullHooks: HullHooks = {
-  badNode(where: string): void {
-    sysError("SV_%s: bad node number", where);
+  badNode(where: string, tree: HullTree): void {
+    // the file is named by the tree, so a separate brush model is blamed and
+    // not the map; the string is built only here
+    comHostError(
+      "SV_" + where + ": bad node number in " +
+        (tree.file === "" ? "a hull" : tree.file),
+    );
   },
   debug: conDPrintf,
 };

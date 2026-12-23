@@ -46,7 +46,6 @@ import {
 } from "../../sim/mathlib.ts";
 import { mod_brush } from "../../sim/model/types.ts";
 import type { Hull } from "../../sim/model/types_brush.ts";
-import { playerMaxs, playerMins } from "../../sim/pmove/pmove_state.ts";
 import { MOVE_NOMONSTERS, Trace } from "../../sim/trace.ts";
 import { svHullForBox, svRecursiveHullCheck } from "../../sim/world_hull.ts";
 import type { Edict } from "../../vm/edict_mem.ts";
@@ -195,7 +194,7 @@ function clipPlayers(mins: Vec3Read, maxs: Vec3Read, trace: Trace): void {
       player === null || player.serverSequence !== serverSequence ||
       player.modelindex <= 0 || (player.flags & PF_DEAD) !== 0
     ) continue;
-    if (clipBox(player.origin, playerMins, playerMaxs, mins, maxs, trace)) {
+    if (clipBox(player.origin, player.mins, player.maxs, mins, maxs, trace)) {
       _hit = j + 1;
     }
     if (trace.allsolid) return;

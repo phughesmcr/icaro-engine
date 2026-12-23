@@ -7,7 +7,8 @@
  * @module
  */
 
-import { conWarning } from "../../console/print.ts";
+import { conDPrintf, conWarning } from "../../console/print.ts";
+import { prGlobalString } from "../progs_strings.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import type { Model } from "../../sim/model/types.ts";
@@ -155,4 +156,30 @@ export function prCheckpvs(worldmodel: Model | null): void {
       return;
     }
   }
+}
+
+/**
+ * setattachment #443 (ent, tagent, tagname): the entity follows another's
+ * origin and angles, as an offset from them (its `.tag_entity`); the world
+ * as the parent detaches it. The client draws it there, whether the program
+ * is the server's (PE_TAGINFO) or a client program's own (csqc/entities.ts).
+ * Deviation: Quakespasm-Spiked keeps the two fields and ignores the tag name;
+ * no model here has tags to look up, so a name is reported not found and the
+ * entity follows the origin, as there. An entity can't be attached to itself.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_setattachment
+ */
+export function pfSetattachment(): void {
+  const e = prGlobalEdict(OFS_PARM0);
+  const parent = prGlobalEdict(OFS_PARM1);
+  const name = prGlobalString(OFS_PARM2);
+  const ext = qcvm.extfields;
+  if (name.length !== 0) {
+    conDPrintf("PF_setattachment: tag %s not found\n", name);
+  }
+  if (ext.tag_entity >= 0) {
+    e._intView[ext.tag_entity] = parent.index === 0 || parent === e ?
+      0 :
+      prEdictToProg(parent);
+  }
+  if (ext.tag_index >= 0) e._floatView[ext.tag_index] = 0;
 }

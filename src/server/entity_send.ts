@@ -12,6 +12,7 @@ import {
   msgWriteShort,
 } from "../net/msg_write.ts";
 import {
+  colormodEncode,
   ENTALPHA_ZERO,
   ENTSCALE_DEFAULT,
   entScaleEncode,
@@ -29,6 +30,7 @@ import {
   momentToWire,
   PE_UPDATE_MASK,
   PF_ALPHA,
+  PF_COLORMOD,
   PF_COMMAND,
   PF_DEAD,
   PF_EFFECTS,
@@ -45,6 +47,7 @@ import {
   PF_NOPREDICT,
   PF_ORIGIN1,
   PF_SCALE,
+  PF_SIZE,
   PF_SKINNUM,
   PF_TELEPORT,
   PF_TRAILEFFECT,
@@ -65,7 +68,7 @@ import {
 import { prExtfields } from "../vm/edict.ts";
 import { type Edict, prEdictToProg } from "../vm/edict_mem.ts";
 import { qcvm } from "../vm/progs.ts";
-import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
+import { svNoDrawToClient, svTagEntity, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./client_move.ts";
 import { svModelIndex } from "./precache.ts";
@@ -93,6 +96,7 @@ import {
   PS_ALPHA,
   PS_ANGLES,
   PS_BUTTONS,
+  PS_COLORMOD,
   PS_EFFECTS,
   PS_EMITEFFECT,
   PS_FIELDS,
@@ -100,6 +104,8 @@ import {
   PS_FRAME,
   PS_IMPULSE,
   PS_LERPFINISH,
+  PS_MAXS,
+  PS_MINS,
   PS_MODEL,
   PS_ORIGIN,
   PS_SCALE,
@@ -248,6 +254,9 @@ export function svWriteEntitiesToClient(
     // the rest are fields of the delta (svWriteDelta), whatever they were
     // for the entity before: _state is reused
     state.scale = svEntScale(ent); // QuakeSpasm sv_main.c: ent->scale
+    state.colormod = svEntColormod(ent);
+    state.tagEntity = svTagEntityWire(ent);
+    state.tagIndex = state.tagEntity === 0 ? 0 : svTagIndexWire(ent);
     state.lerpFinish = svLerpFinishWire(ent);
     state.trailEffect = svTrailEffect(ent);
     state.emitEffect = svEmitEffect(ent);
@@ -285,6 +294,41 @@ export function svEntScale(ent: Edict): number {
     return ENTSCALE_DEFAULT;
   }
   return entScaleEncode(ent._fieldAccessor.getFloat(prExtfields.scale));
+}
+
+/**
+ * `.tag_entity` as an entity number for PE_TAGINFO, 0 for none. A number past
+ * what the wire holds (a short) is none.
+ */
+function svTagEntityWire(ent: Edict): number {
+  const num = svTagEntity(ent);
+  return num > 0 && num <= 0xFFFF ? num : 0;
+}
+
+/** `.tag_index` as the byte PE_TAGINFO holds, 0 for none */
+function svTagIndexWire(ent: Edict): number {
+  const at = prExtfields.tag_index;
+  if (at < 0) return 0;
+  const index = ent._fieldAccessor.getFloat(at);
+  return index >= 0 && index <= 255 ? index | 0 : 0;
+}
+
+/**
+ * Quakespasm-Spiked sv_main.c SV_BuildEntityState: the "colormod" field as
+ * colormodEncode packs it, or 0 (untinted) when the progs lacks it or it is
+ * 0 0 0.
+ */
+export function svEntColormod(ent: Edict): number {
+  const at = prExtfields.colormod;
+  if (at < 0) {
+    return 0;
+  }
+  const fields = ent._fieldAccessor;
+  return colormodEncode(
+    fields.getFloat(at),
+    fields.getFloat(at + 1),
+    fields.getFloat(at + 2),
+  );
 }
 
 /**
@@ -479,6 +523,12 @@ export function svWritePlayersToClient(
     ti[tat + PS_LERPFINISH] = svLerpFinishWire(ent) & 0xFFFF;
     ti[tat + PS_TRAILEFFECT] = svTrailEffect(ent) & 0xFFFF;
     ti[tat + PS_EMITEFFECT] = svEmitEffect(ent) & 0xFFFF;
+    ti[tat + PS_COLORMOD] = svEntColormod(ent);
+    // the box prediction moves and clips this player by, exactly
+    for (let i = 0; i < 3; i++) {
+      tf[tat + PS_MINS + i] = ent.v.mins[i];
+      tf[tat + PS_MAXS + i] = ent.v.maxs[i];
+    }
 
     // the delta bits: what differs from the base
     let pflags = 0;
@@ -513,6 +563,19 @@ export function svWritePlayersToClient(
     }
     if (ti[tat + PS_EMITEFFECT] !== fi[fat + PS_EMITEFFECT]) {
       pflags |= PF_EMITEFFECT;
+    }
+    if (ti[tat + PS_COLORMOD] !== fi[fat + PS_COLORMOD]) {
+      pflags |= PF_COLORMOD;
+    }
+
+    for (let i = 0; i < 3; i++) {
+      if (
+        tf[tat + PS_MINS + i] !== ff[fat + PS_MINS + i] ||
+        tf[tat + PS_MAXS + i] !== ff[fat + PS_MAXS + i]
+      ) {
+        pflags |= PF_SIZE;
+        break;
+      }
     }
 
     // the value bits: the state, in every message
@@ -590,6 +653,16 @@ export function svWritePlayersToClient(
     if (pflags & PF_LERPFINISH) msgWriteShort(msg, ti[tat + PS_LERPFINISH]);
     if (pflags & PF_TRAILEFFECT) msgWriteShort(msg, ti[tat + PS_TRAILEFFECT]);
     if (pflags & PF_EMITEFFECT) msgWriteShort(msg, ti[tat + PS_EMITEFFECT]);
+    if (pflags & PF_COLORMOD) {
+      const colormod = ti[tat + PS_COLORMOD];
+      msgWriteByte(msg, colormod & 0xFF);
+      msgWriteByte(msg, (colormod >> 8) & 0xFF);
+      msgWriteByte(msg, (colormod >> 16) & 0xFF);
+    }
+    if (pflags & PF_SIZE) {
+      for (let i = 0; i < 3; i++) msgWriteFloat(msg, tf[tat + PS_MINS + i]);
+      for (let i = 0; i < 3; i++) msgWriteFloat(msg, tf[tat + PS_MAXS + i]);
+    }
 
     record.present |= 1 << j;
   }

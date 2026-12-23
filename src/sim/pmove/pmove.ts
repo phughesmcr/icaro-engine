@@ -64,6 +64,7 @@ function runPlayerMove(): void {
   angleVectors(pmove.angles, forward, right, up);
 
   if (pmove.spectator) {
+    pmove.work.onladder = false; // a spectator climbs nothing; nothing stale
     spectatorMove();
     return;
   }

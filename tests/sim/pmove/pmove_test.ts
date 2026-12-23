@@ -25,6 +25,7 @@ import {
   pmBind,
   pmGetOnGround,
   pmGetOnLadder,
+  pmGetWaterLevel,
   pmGetWaterType,
   pmove as boundMove,
   PmTrace,
@@ -1531,4 +1532,145 @@ Deno.test("a player over a floor portal isn't on the ground", () => {
   playerMove(inHole, vars);
   assertEqual(pmGetOnGround(inHole), -1, "in the hole: in the air");
   runUntil(inHole, (s) => s.origin[0] > 0);
+});
+
+/** A world whose hulls 0, 1 and 2 are floors at the given heights, with solid below */
+function floorHulls(z0, z1, z2) {
+  const floor = (z) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 0,
+      clipnodes: [{
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      }],
+      planes: [{ type: 2, dist: z, normal: new Float32Array([0, 0, 1]) }],
+    });
+  return { hulls: [floor(z0), floor(z1), floor(z2)] };
+}
+
+/** A world whose hulls 0, 1 and 2 are walls at the given x, with solid beyond */
+function wallHulls(x0, x1, x2) {
+  const wall = (x) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 0,
+      clipnodes: [{
+        planenum: 0,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      }],
+      planes: [{ type: 0, dist: x, normal: new Float32Array([1, 0, 0]) }],
+    });
+  return { hulls: [wall(x0), wall(x1), wall(x2)] };
+}
+
+/** Where a player of box (mins, maxs) walking +x from the origin stops, in world */
+function wallStop(world, mins, maxs) {
+  const state = createPlayerMove();
+  state.numphysent = 1;
+  state.physents[0].model = world;
+  state.mins.set(mins);
+  state.maxs.set(maxs);
+  const trace = pmPlayerMove(state, [0, 0, 0], [200, 0, 0]);
+  return trace.endpos[0];
+}
+
+Deno.test("a player's box clips the world with the hull that fits its width, offset by where its mins differ", () => {
+  const world = wallHulls(100, 84, 68);
+  const std = [-16, -16, -24];
+  assertNear(wallStop(world, std, [16, 16, 32]), 84, 0.1, "standard: hull 1");
+  assertNear(wallStop(world, std, [16, 16, 12]), 84, 0.1, "crouched: hull 1");
+  assertNear(
+    wallStop(world, [-32, -32, -24], [32, 32, 32]),
+    68,
+    0.1,
+    "64 wide: hull 2",
+  );
+  assertNear(
+    wallStop(world, [-16, -16, -24], [17, 16, 32]),
+    52,
+    0.1,
+    "33 wide: hull 2, offset 16",
+  );
+  assertNear(
+    wallStop(world, [0, 0, 0], [0, 0, 0]),
+    100,
+    0.1,
+    "a point: hull 0",
+  );
+  // narrower, mins -8: the hull's left edge is the box's, so the point is 8 on
+  assertNear(
+    wallStop(world, [-8, -8, -24], [8, 8, 8]),
+    76,
+    0.1,
+    "16 wide: hull 1, offset",
+  );
+});
+
+Deno.test("a player's box falls to the floor of the hull that fits it", () => {
+  const settle = (mins, maxs) => {
+    const state = worldMove(floorHulls(0, 0, 10), [0, 0, 60], 0, 0);
+    state.mins.set(mins);
+    state.maxs.set(maxs);
+    const vars = createMovevars();
+    for (let i = 0; i < 100; i++) playerMove(state, vars);
+    return state.origin[2];
+  };
+  assertNear(settle([-16, -16, -24], [16, 16, 32]), 0, 0.1, "standard");
+  assertNear(
+    settle([-32, -32, -24], [32, 32, 32]),
+    10,
+    0.1,
+    "64 wide, hull 2's floor",
+  );
+  // mins 8 above the hull's: the box stands 8 lower on the same floor
+  assertNear(settle([-16, -16, -16], [16, 16, 16]), -8, 0.1, "mins z -16");
+});
+
+Deno.test("a player's box is grown into other players' boxes, not the standard one", () => {
+  const stop = (mins, maxs) => {
+    const state = createPlayerMove();
+    state.numphysent = 2;
+    state.physents[0].model = wallHulls(1e6, 1e6, 1e6);
+    const other = state.physents[1];
+    other.model = null;
+    other.origin.set([100, 0, 0]);
+    other.mins.set([-16, -16, -24]);
+    other.maxs.set([16, 16, 32]);
+    other.contents = 0;
+    other.isportal = false;
+    state.mins.set(mins);
+    state.maxs.set(maxs);
+    return pmPlayerMove(state, [0, 0, 0], [200, 0, 0]).endpos[0];
+  };
+  assertNear(stop([-16, -16, -24], [16, 16, 32]), 68, 0.1, "standard");
+  assertNear(stop([-8, -8, -24], [8, 8, 8]), 76, 0.1, "16 wide");
+  assertNear(stop([-32, -32, -24], [32, 32, 32]), 52, 0.1, "64 wide");
+});
+
+Deno.test("the water checks and the ground probe use the player's box", () => {
+  const level = (mins, maxs) => {
+    // water above z 0 in the world's hull 0, nothing else solid
+    const water = makeHull({
+      firstclipnode: 0,
+      lastclipnode: 0,
+      clipnodes: [{
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
+      }],
+      planes: [{ type: 2, dist: 0, normal: new Float32Array([0, 0, 1]) }],
+    });
+    const state = worldMove({ hulls: [water, water, water] }, [0, 0, 20], 0, 0);
+    state.mins.set(mins);
+    state.maxs.set(maxs);
+    state.cmd.msec = 1;
+    playerMove(state, createMovevars());
+    return pmGetWaterLevel(state);
+  };
+  // feet at z -4 (mins -24): wet; with mins -16 they are dry
+  assertEqual(
+    level([-16, -16, -16], [16, 16, 32]) < level([-16, -16, -24], [16, 16, 32]),
+    true,
+    "feet",
+  );
 });

@@ -66,6 +66,11 @@ export interface SkelModel {
   relposes?: Float32Array;
   /** The first mesh's material name (an MD5's shader). */
   shader: string;
+  /**
+   * An IQM's names of the meshes this surface draws (the meshes that share
+   * its material); an MD5's meshes have none.
+   */
+  meshNames?: string[];
   numverts: number;
   numtris: number;
   st: Float32Array;
@@ -81,9 +86,9 @@ export interface SkelModel {
   /** An IQM's animations; an MD5 has none. */
   anims?: SkelAnim[];
   /**
-   * An .md5mesh's meshes after the first (Ironwail draws each as a surface of
-   * its own): each has its own material and streams, and shares this
-   * model's joints and poses.
+   * The surfaces after the first, of an .md5mesh (Ironwail draws each mesh as
+   * a surface of its own) or of an IQM with several materials: each has its
+   * own material and streams, and shares this model's joints and poses.
    */
   extra?: SkelModel[];
 }
@@ -292,46 +297,49 @@ export function skelCalcBounds(
   let maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
   const nj = skel.numjoints;
   const pd = skel.posedata;
+  const surfaces = skel.extra === undefined ? [skel] : [skel, ...skel.extra];
   for (let p = 0; p < skel.numposes; p++) {
     const base = p * nj * 12;
-    for (let v = 0; v < skel.numverts; v++) {
-      let m0 = 0, m1 = 0, m2 = 0, m3 = 0, m4 = 0, m5 = 0;
-      let m6 = 0, m7 = 0, m8 = 0, m9 = 0, m10 = 0, m11 = 0;
-      for (let k = 0; k < SKEL_MAX_INFLUENCES; k++) {
-        const w = skel.weight[v * SKEL_MAX_INFLUENCES + k];
-        if (w === 0) continue;
-        const b = base + skel.idx[v * SKEL_MAX_INFLUENCES + k] * 12;
-        m0 += pd[b] * w;
-        m1 += pd[b + 1] * w;
-        m2 += pd[b + 2] * w;
-        m3 += pd[b + 3] * w;
-        m4 += pd[b + 4] * w;
-        m5 += pd[b + 5] * w;
-        m6 += pd[b + 6] * w;
-        m7 += pd[b + 7] * w;
-        m8 += pd[b + 8] * w;
-        m9 += pd[b + 9] * w;
-        m10 += pd[b + 10] * w;
-        m11 += pd[b + 11] * w;
-      }
+    for (const surface of surfaces) {
+      for (let v = 0; v < surface.numverts; v++) {
+        let m0 = 0, m1 = 0, m2 = 0, m3 = 0, m4 = 0, m5 = 0;
+        let m6 = 0, m7 = 0, m8 = 0, m9 = 0, m10 = 0, m11 = 0;
+        for (let k = 0; k < SKEL_MAX_INFLUENCES; k++) {
+          const w = surface.weight[v * SKEL_MAX_INFLUENCES + k];
+          if (w === 0) continue;
+          const b = base + surface.idx[v * SKEL_MAX_INFLUENCES + k] * 12;
+          m0 += pd[b] * w;
+          m1 += pd[b + 1] * w;
+          m2 += pd[b + 2] * w;
+          m3 += pd[b + 3] * w;
+          m4 += pd[b + 4] * w;
+          m5 += pd[b + 5] * w;
+          m6 += pd[b + 6] * w;
+          m7 += pd[b + 7] * w;
+          m8 += pd[b + 8] * w;
+          m9 += pd[b + 9] * w;
+          m10 += pd[b + 10] * w;
+          m11 += pd[b + 11] * w;
+        }
 
-      const x = skel.xyz[v * 3], y = skel.xyz[v * 3 + 1];
-      const z = skel.xyz[v * 3 + 2];
-      const px = m0 * x + m1 * y + m2 * z + m3;
-      const py = m4 * x + m5 * y + m6 * z + m7;
-      const pz = m8 * x + m9 * y + m10 * z + m11;
-      if (
-        Number.isFinite(px) === false || Number.isFinite(py) === false ||
-        Number.isFinite(pz) === false
-      ) {
-        continue;
+        const x = surface.xyz[v * 3], y = surface.xyz[v * 3 + 1];
+        const z = surface.xyz[v * 3 + 2];
+        const px = m0 * x + m1 * y + m2 * z + m3;
+        const py = m4 * x + m5 * y + m6 * z + m7;
+        const pz = m8 * x + m9 * y + m10 * z + m11;
+        if (
+          Number.isFinite(px) === false || Number.isFinite(py) === false ||
+          Number.isFinite(pz) === false
+        ) {
+          continue;
+        }
+        if (px < minx) minx = px;
+        if (px > maxx) maxx = px;
+        if (py < miny) miny = py;
+        if (py > maxy) maxy = py;
+        if (pz < minz) minz = pz;
+        if (pz > maxz) maxz = pz;
       }
-      if (px < minx) minx = px;
-      if (px > maxx) maxx = px;
-      if (py < miny) miny = py;
-      if (py > maxy) maxy = py;
-      if (pz < minz) minz = pz;
-      if (pz > maxz) maxz = pz;
     }
   }
 

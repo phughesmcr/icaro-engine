@@ -18,6 +18,7 @@ import { rState } from "./render_state.ts";
 import {
   type AliasPoseTemplate,
   rAliasMeshAdd,
+  rBoneTextureAcquire,
   rIndexAttr,
   rMesh,
 } from "./mesh_handles.ts";
@@ -87,7 +88,7 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
     boneIdxAttr: new THREE.BufferAttribute(boneIdx, 4),
     boneWtAttr: new THREE.BufferAttribute(desc.weights, 4),
     indexAttr,
-    boneTexture: glSkelBoneTexture(desc.poses),
+    boneTexture: rBoneTextureAcquire(desc.poses, glSkelBoneTexture),
     numjoints: desc.numJoints,
     numposes: desc.numPoses,
   };

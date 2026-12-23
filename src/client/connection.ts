@@ -71,7 +71,11 @@ import {
   clParseServerMessage,
   clSetProtocol,
 } from "./net/parse/message.ts";
-import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
+import {
+  clEntityLerpFinish,
+  clEntityScale,
+  clPlayerColormodOf,
+} from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
 import { colorValue } from "../console/player_args.ts";
 import {
@@ -155,6 +159,7 @@ import { rRemoveEfrags } from "../render/frontend/efrags.ts";
 import { traceLine } from "./view/chase.ts";
 import { clParticles } from "./frame.ts";
 import { clState, DELTA_NOTRAILS, DELTA_TAKEN } from "./client_state.ts";
+import { clAttachEntities } from "./attach.ts";
 import {
   clAllocDlight,
   clEntityEmitEffect,
@@ -1284,6 +1289,18 @@ function clLinkPacketEntities(frac: number): boolean {
       (s1.effects & EF_ADDITIVE) !== 0;
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = clEntityScale(s1.number); // PE_SCALE (entity_ext.ts)
+    ent.colormod = s1.colormod; // PE_COLORMOD
+    // PE_TAGINFO, from the snapshot the origin below comes from: a world
+    // position and an offset are not to be mixed up
+    const tagSrc: EntityState = lerpTo !== null ? lerpTo : s1;
+    const tagChanged = ent.tagEntity !== tagSrc.tagEntity ||
+      ent.tagIndex !== tagSrc.tagIndex;
+    ent.tagEntity = tagSrc.tagEntity;
+    ent.tagIndex = tagSrc.tagIndex;
+    // attached, detached or moved to another parent: no slide (r_lerpmove)
+    // from the old place to the new, whose origins the tag change makes equal
+    if (tagChanged) ent.lerpflags |= LERP_RESETMOVE;
+    if (tagSrc.tagEntity === 0) ent.eflags = 0; // clAttachEntities sets it
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
@@ -1335,6 +1352,11 @@ function clLinkPacketEntities(frac: number): boolean {
       vectorCopy(s1.origin, ent.msgOrigins[0]);
       vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
       vectorCopy(s1.angles, ent.msgAngles[0]);
+      if (tagChanged) {
+        // attached or detached: nothing to lerp between an offset and a place
+        vectorCopy(s1.origin, ent.msgOrigins[1]);
+        vectorCopy(s1.angles, ent.msgAngles[1]);
+      }
       ent._lastPESeq = seq;
     }
 
@@ -1358,7 +1380,10 @@ function clLinkPacketEntities(frac: number): boolean {
     if (lerpTo !== null) {
       toOrigin = lerpTo.origin;
       toAngles = lerpTo.angles;
-      if (lerpFrom === null) {
+      if (
+        lerpFrom === null || lerpFrom.tagEntity !== lerpTo.tagEntity ||
+        lerpFrom.tagIndex !== lerpTo.tagIndex
+      ) {
         fromOrigin = toOrigin;
         fromAngles = toAngles;
       } else {
@@ -1414,7 +1439,7 @@ function clLinkPacketEntities(frac: number): boolean {
 
     // spawn light flashes at the origin the model is drawn at (lerped to the
     // render time, not the newest snapshot's), whether or not it has a model
-    if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
+    if ((s1.effects & 0x0001) !== 0 && tagSrc.tagEntity === 0) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
 
@@ -1424,12 +1449,17 @@ function clLinkPacketEntities(frac: number): boolean {
       clState.csqcDeltaUpdate(ent, s1.number) :
       0;
     const taken = (delta & DELTA_TAKEN) !== 0;
-    if (!taken) clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
+    // an attached entity's light and trail are at the place clAttachEntities
+    // gives it, not at its offset
+    if (!taken && tagSrc.tagEntity === 0) {
+      clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
+    }
 
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
-      model != null && (delta & DELTA_NOTRAILS) === 0 &&
+      model != null && tagSrc.tagEntity === 0 &&
+      (delta & DELTA_NOTRAILS) === 0 &&
       (mflags !== 0 || trailEffect !== 0 ||
         clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
@@ -1477,8 +1507,9 @@ function clLinkPacketEntities(frac: number): boolean {
     ent.forcelink = false;
     if (taken) continue;
 
+    // an attached entity's emit effects are at its place (clAttachedEffects)
     const emitEffect = clEntityEmitEffect(s1.number);
-    if (model != null) {
+    if (model != null && tagSrc.tagEntity === 0) {
       if (emitEffect !== 0) emit(emitEffect, s1.number, ent);
       else if (modelEmit(s1.number, ent)) continue;
     }
@@ -1582,8 +1613,9 @@ function clLinkPlayers(frac: number): void {
 
     const pplayer = clGetPredictedPlayer(j);
     if (pplayer == null) {
+      // nothing for rMirror to draw, nor for an attached entity to follow
+      ent.model = null;
       if (isView) {
-        ent.model = null; // nothing for rMirror to draw
         // a player QuakeC has given no model (an observer) still leans
         clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
@@ -1626,8 +1658,8 @@ function clLinkPlayers(frac: number): void {
     // the program's deltalisten listener has been offered it, below.
     if (pplayer.modelindex <= 0) {
       clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
+      ent.model = null;
       if (isView) {
-        ent.model = null;
         clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
@@ -1651,6 +1683,9 @@ function clLinkPlayers(frac: number): void {
       (pplayer.effects & EF_ADDITIVE) !== 0;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
     ent.scale = clEntityScale(j + 1); // PE_SCALE (entity_ext.ts)
+    ent.colormod = clPlayerColormodOf(j + 1); // PF_COLORMOD (entity_ext.ts)
+    ent.tagEntity = 0; // a player isn't attached to another entity
+    ent.tagIndex = 0;
     clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations
@@ -1847,7 +1882,7 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
-    if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
+    if ((ent.effects & 0x0001) !== 0 && ent.tagEntity === 0) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
 
@@ -1857,7 +1892,9 @@ export function clRelinkEntities(): void {
       clState.csqcDeltaUpdate(ent, i) :
       0;
     const taken = (delta & DELTA_TAKEN) !== 0;
-    if (!taken) clEffectLights(ent.effects, i, ent.origin, ent.angles);
+    if (!taken && ent.tagEntity === 0) {
+      clEffectLights(ent.effects, i, ent.origin, ent.angles);
+    }
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1870,7 +1907,9 @@ export function clRelinkEntities(): void {
     // Particle trails: the entity's own (an FTE delta's traileffect, as in
     // QSS), else its model's. Ported from WinQuake/cl_main.c:587-606
     const trailEffect = clEntityTrailEffect(i);
-    if (ent.model != null && (delta & DELTA_NOTRAILS) === 0) {
+    if (
+      ent.model != null && ent.tagEntity === 0 && (delta & DELTA_NOTRAILS) === 0
+    ) {
       if (trailEffect !== 0) {
         ownTrail(trailEffect, i, _relinkOldorg, ent.origin);
       } else if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
@@ -1902,7 +1941,7 @@ export function clRelinkEntities(): void {
     if (taken) continue;
 
     const emitEffect = clEntityEmitEffect(i);
-    if (ent.model != null) {
+    if (ent.model != null && ent.tagEntity === 0) {
       if (emitEffect !== 0) emit(emitEffect, i, ent);
       else if (modelEmit(i, ent)) continue;
     }
@@ -1936,6 +1975,20 @@ function clLocalPredictedOrigin(): Vec3Read | null {
   if (vUsePrediction() === false) return null;
   vectorAdd(clSimorg, clSimsmooth, _localOrg);
   return _localOrg;
+}
+
+// the light, particles and emit effects of an attached entity, at the place clAttachEntities
+// put it: its own origin before that is an offset
+function clAttachedEffects(ent: Entity, num: number): boolean {
+  clEffectLights(ent.effects, num, ent.origin, ent.angles);
+  if ((ent.effects & 0x0001) !== 0) clParticles.entityParticles(ent); // EF_BRIGHTFIELD
+  if (ent.model === null) return true;
+  const emitEffect = clEntityEmitEffect(num);
+  if (emitEffect !== 0) {
+    emit(emitEffect, num, ent);
+    return true;
+  }
+  return !modelEmit(num, ent);
 }
 
 /**
@@ -2025,6 +2078,8 @@ export function clReadFromServer(): number {
   // linked, so it has to follow them. What it works out for this frame is
   // put on the local player afterwards instead.
   clPlaceLocalPlayer();
+  // after the player is, so that what is attached to it goes with it
+  clAttachEntities(cvarVariableValue("chase_active") !== 0, clAttachedEffects);
   clUpdateTEnts(clLocalPredictedOrigin());
 
   return 0;
