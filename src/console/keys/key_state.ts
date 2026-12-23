@@ -102,6 +102,13 @@ export interface KeyState {
       device?: number,
     ) => boolean)
     | null;
+  /**
+   * Not in C: the program behind `csqcKeyHook` is the page's own game's (it was
+   * built for that game, and the program is that game's, not a server's or an
+   * added pak's), so it is offered every Escape, not every other. Set by the
+   * loader alone, from where the program's file came from.
+   */
+  csqcKeyOwn: boolean;
   /** True while a key is held (`WinQuake/keys.c` `keydown`), per key slot. */
   readonly keyDown: Uint8Array;
   /** Auto-repeat counters per key slot, incremented on held presses (`key_repeats`). */
@@ -153,6 +160,7 @@ export function createKeyState(): KeyState {
     chatBuffer: "",
     teamMessage: false,
     csqcKeyHook: null,
+    csqcKeyOwn: false,
     keyDown: new Uint8Array(KEY_COUNT),
     keyRepeats: new Int32Array(KEY_COUNT),
     modalCallback: null,

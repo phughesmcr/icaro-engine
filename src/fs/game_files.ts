@@ -140,6 +140,14 @@ export function comLoadCsprogs(): ArrayBuffer | null {
   return defaultPakFs.loadCsprogs();
 }
 
+/**
+ * The game directory (lower case) whose own content holds the `csprogs.dat`
+ * that wins, or `null` for none, one in memory, or one the player stored.
+ */
+export function comCsprogsGameDir(): string | null {
+  return defaultPakFs.csprogsGameDir();
+}
+
 /** Returns true when the base `pak0.pak` (`BASE_PATH_ID`) declares its own game data. */
 export function comBaseIsOwnData(): boolean {
   return defaultPakFs.baseIsOwnData();

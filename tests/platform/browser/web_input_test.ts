@@ -2554,6 +2554,173 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   }
 });
 
+Deno.test("IN: a program holding the cursor keeps its own menu: no Escape on lock loss or hiding, a pause instead", async () => {
+  const { cls } = await import("../../../src/client/session.ts");
+  const { ca_connected } = await import("../../../src/host/client_port.ts");
+  const { sv, svs } = await import("../../../src/server/state.ts");
+  const { TC_BindClient } = await import("../../support/client_bind.ts");
+  TC_BindClient().initMenus();
+  const saved = {
+    csqcCursor: inWebPort.csqcCursor,
+    csqcPauseWish: inWebPort.csqcPauseWish,
+    cbufAddText: inWebPort.cbufAddText,
+    cl: inWebPort.cl,
+  };
+  const old = [
+    keyState.keyDest,
+    cls.state,
+    cls.demoplayback,
+    sv.active,
+    svs.maxclients,
+  ];
+  let cursor = true;
+  let wish = -1;
+  const queued = [];
+  const clStand = { paused: 0 };
+  Object.assign(inWebPort, {
+    csqcCursor: () => cursor,
+    csqcPauseWish: () => wish,
+    cbufAddText: (text) => queued.push(text),
+    cl: clStand,
+  });
+  try {
+    withFakeDom((dom) => {
+      cls.state = ca_connected;
+      cls.demoplayback = false;
+      sv.active = true;
+      svs.maxclients = 1;
+      const hide = () => {
+        keyState.keyDest = keyCodes.key_game;
+        dom.document.visibilityState = "hidden";
+        dom.document.fire("visibilitychange", {});
+        dom.document.visibilityState = "visible";
+      };
+      const loseLock = () => {
+        keyState.keyDest = keyCodes.key_game;
+        dom.document.pointerLockElement = dom.body;
+        dom.document.fire("pointerlockchange", {});
+        dom.document.pointerLockElement = null;
+        dom.document.fire("pointerlockchange", {});
+      };
+      const press = () =>
+        dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
+      /** the frame after an input: what was sent since the last call */
+      const frame = () => {
+        input.inCommands();
+        const sent = queued.join("");
+        queued.length = 0;
+        return sent;
+      };
+      const reset = () => {
+        // get any resume of an earlier case out of the way
+        press();
+        frame();
+        cursor = true;
+        wish = -1;
+        clStand.paused = 0;
+        queued.length = 0;
+      };
+
+      // the lock the program let go of is no Escape
+      loseLock();
+      assertEqual(
+        keyState.keyDest,
+        keyCodes.key_game,
+        "lock loss, cursor held",
+      );
+      cursor = false;
+      loseLock();
+      assertEqual(keyState.keyDest, keyCodes.key_menu, "lock loss, no cursor");
+      reset();
+
+      // a cursor screen that never calls setpause: paused for the hidden
+      // page, with no menu of the engine's, and the first input resumes
+      hide();
+      assertEqual(keyState.keyDest, keyCodes.key_game, "no engine menu");
+      assertEqual(frame(), "setpause 1\n", "paused, not toggled");
+      press();
+      assertEqual(frame(), "setpause 0\n", "the first input resumes");
+      press();
+      assertEqual(frame(), "", "once");
+      reset();
+
+      // a pointer press resumes as well
+      hide();
+      frame();
+      dom.document.fire("pointerdown", makeEvent({ pointerType: "mouse" }));
+      assertEqual(frame(), "setpause 0\n", "a pointer press");
+      reset();
+
+      // tab switch: the lock is lost, the program takes the Escape, opens its
+      // menu and asks for the pause (queued: a hidden page runs no frames,
+      // so cl.paused is 0 still); then the page is hidden
+      wish = 1;
+      loseLock();
+      hide();
+      assertEqual(
+        queued.join(""),
+        "",
+        "the page adds no pause to the program's",
+      );
+      press();
+      assertEqual(frame(), "", "and its first input ends none");
+      reset();
+      // the other order: hidden first, then the lock
+      wish = 1;
+      hide();
+      loseLock();
+      press();
+      assertEqual(frame(), "", "hidden before the lock was lost");
+      assertEqual(
+        keyState.keyDest,
+        keyCodes.key_game,
+        "no menu of the engine's",
+      );
+      reset();
+
+      // the page's pause is on, and the program asks for its own after the
+      // player's first input, which it hears first
+      hide();
+      frame();
+      press();
+      wish = 1;
+      assertEqual(frame(), "", "the program's pause outlives the page's");
+      reset();
+      // or asks for none: the pause ends
+      hide();
+      frame();
+      wish = 0;
+      press();
+      assertEqual(frame(), "setpause 0\n", "the program wants none");
+      reset();
+
+      // a pause the program took already is left to it
+      clStand.paused = 1;
+      hide();
+      assertEqual(frame(), "", "already paused: nothing sent");
+      press();
+      assertEqual(frame(), "", "and not ended");
+      reset();
+
+      // no cursor held: the engine's menu, as before, and no setpause
+      cursor = false;
+      hide();
+      assertEqual(keyState.keyDest, keyCodes.key_menu, "the engine's menu");
+      assertEqual(frame(), "", "no setpause");
+      reset();
+
+      // not in multiplayer
+      svs.maxclients = 4;
+      hide();
+      assertEqual(frame(), "", "multiplayer is left alone");
+    });
+  } finally {
+    Object.assign(inWebPort, saved);
+    [keyState.keyDest, cls.state, cls.demoplayback, sv.active, svs.maxclients] =
+      old;
+  }
+});
+
 Deno.test("audio is unlocked when a finger lifts, which browsers count as a gesture", () => {
   withFakeDom((dom) => {
     // earlier tests can leave sound blocked, which skips the callback

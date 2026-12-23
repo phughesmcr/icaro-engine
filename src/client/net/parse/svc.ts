@@ -350,7 +350,7 @@ export function clParseSvcTempEntity(_cmd: number) {
 
 export function clParseSvcSetpause(_cmd: number) {
   cl.paused = msgReadByte();
-  clState.csqcSetpause?.();
+  clState.csqcSetpause?.(cl.paused);
   if (cl.paused !== 0) {
     cdAudioPause();
   } else {

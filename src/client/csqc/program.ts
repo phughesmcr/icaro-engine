@@ -45,7 +45,9 @@ import {
   keyStringToKeynum,
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
+import { PAGE_GAME_META, pageSetting } from "../../platform/page_settings.ts";
 import {
+  comCsprogsGameDir,
   comKeepModels,
   comLoadCsprogs,
   comLoadFile,
@@ -271,6 +273,13 @@ const csqc = {
    * the server's code, so it is never trusted, whoever the server is
    */
   downloaded: false,
+  /**
+   * the program is the page's own game's: `csprogs.dat` of the game directory
+   * the page was built for (its `icaro-game` meta), from the site's own content
+   * and not one the player stored. Nothing the program, the server or a link
+   * can set, so key.ts may offer such a program every Escape.
+   */
+  own: false,
   parse_stuffcmd: 0,
   drawhud: 0,
   drawscores: 0,
@@ -347,9 +356,29 @@ function pfClBreak(): void {
  */
 let setpauseAsked = -1;
 
-/** clState.csqcSetpause: the server told the client the pause (svc_setpause) */
-function csqcSetpauseAnswered(): void {
+/**
+ * what the program last asked of `setpause` (a call that sent nothing too), or
+ * -1: the page reads it so as never to end a pause the program wants
+ */
+let setpauseWish = -1;
+
+/** @see InWebPort.csqcPauseWish */
+export function csqcPauseWish(): number {
+  return setpauseWish;
+}
+
+/**
+ * clState.csqcSetpause: the server told the client the pause (svc_setpause).
+ * One that nothing the program asked for explains (the player's own pause
+ * key) ends the wish too, or a stale one would keep the page from ending its
+ * own pause.
+ */
+function csqcSetpauseAnswered(paused: number): void {
+  const explained = setpauseAsked !== -1;
   setpauseAsked = -1;
+  if (explained === false && (paused !== 0 ? 1 : 0) !== setpauseWish) {
+    setpauseWish = -1;
+  }
 }
 
 /**
@@ -369,6 +398,7 @@ function csqcSetpauseAnswered(): void {
 function pfSetpause(): void {
   const want = prGlobalFloat(OFS_PARM0) !== 0 ? 1 : 0;
   if (cls.demoplayback === true || cls.state !== ca_connected) return;
+  setpauseWish = want;
   const now = setpauseAsked !== -1 ? setpauseAsked : (cl.paused !== 0 ? 1 : 0);
   if (want === now) return;
   setpauseAsked = want;
@@ -1264,6 +1294,22 @@ function csqcExecute(fnum: number): void {
 }
 
 /**
+ * Whether the `csprogs.dat` that wins comes from the game the page was built
+ * for: the game directory of the page's `icaro-game` meta, with the file the
+ * site serves in it. A page not built for a game (no meta), another game
+ * directory (a link's `?game=`, an added pak) and a file the player stored
+ * all answer no. The program can't change any of it, nor a server, nor a link.
+ * Used with a program loaded from the files, never a downloaded one.
+ */
+export function csqcIsPageGame(
+  doc: Document | undefined = globalThis.document,
+  dir: string | null = comCsprogsGameDir(),
+): boolean {
+  const page = pageSetting(PAGE_GAME_META, doc);
+  return page !== null && dir !== null && dir === page.toLowerCase();
+}
+
+/**
  * host.c CL_LoadCSProgs, from CL_SignonReply. Deviation: a client with no
  * renderer (the headless host, agents) loads none.
  * @see Ironwail Quake/host.c CL_LoadCSProgs
@@ -1279,8 +1325,10 @@ export function clLoadCSProgs(): void {
     return;
   }
 
-  clLoadCSProgsFrom((name) =>
-    name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name)
+  clLoadCSProgsFrom(
+    (name) => name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name),
+    false,
+    csqcIsPageGame(),
   );
   // a program of the server's own that this client doesn't have is fetched,
   // and replaces a HUD set it did load (as FTEQW's validate-and-download does)
@@ -1328,6 +1376,7 @@ export function clCsqcUriFrame(): void {
 export function clLoadCSProgsFrom(
   read: (filename: string) => ArrayBuffer | null,
   downloaded = false,
+  own = false,
 ): boolean {
   clShutdownCSProgs();
   if (csqcCanCall() === false) return false;
@@ -1337,6 +1386,7 @@ export function clLoadCSProgsFrom(
     // only a progs with CSQC_DrawHud is of use: else it is a (misnamed)
     // server progs, or a full csqc one, which isn't supported
     let data = read("csprogs.dat");
+    let file = "csprogs.dat";
     // (a program the server's own, with CSQC_UpdateView, needs no DrawHud:
     // as in Quakespasm-Spiked, whose own HUD it is)
     let usable = prLoadClientProgs(data, "csprogs.dat") &&
@@ -1345,6 +1395,7 @@ export function clLoadCSProgsFrom(
         (csqcFunction("CSQC_UpdateView") !== 0 && csqcIsFull(data!)));
     if (usable === false) {
       data = read("progs.dat");
+      file = "progs.dat";
       usable = prLoadClientProgs(data, "progs.dat") &&
         csqcFunction("CSQC_DrawHud") !== 0;
     }
@@ -1363,6 +1414,7 @@ export function clLoadCSProgsFrom(
     // own server: it never runs the player's commands
     csqc.downloaded = downloaded;
     csqc.trusted = downloaded === false && clStuffTextIsLocal();
+    csqc.own = own && downloaded === false && file === "csprogs.dat";
     csqc.full = csqcIsFull(data!);
     csqcDraw.drawClearCachePicQC();
     csqcInitBuiltins();
@@ -1541,6 +1593,7 @@ function clClearCSProgs(): void {
   csqcTargetClear();
   csqcFontClear();
   setpauseAsked = -1;
+  setpauseWish = -1;
   clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
@@ -1548,6 +1601,7 @@ function clClearCSProgs(): void {
   csqc.held.length = 0;
   csqc.trusted = false;
   csqc.downloaded = false;
+  csqc.own = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
   csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
@@ -1595,6 +1649,7 @@ function csqcSetHooks(): void {
     null;
   clState.csqcUpdateView = csqc.updateview !== 0 ? csqcUpdateView : null;
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
+  keyState.csqcKeyOwn = csqc.inputevent !== 0 && csqc.own;
 }
 
 /**

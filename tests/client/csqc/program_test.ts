@@ -46,6 +46,8 @@ import {
   clShutdownCSProgs,
   clUpdateCSQCView,
   csqcIsDownloaded,
+  csqcIsPageGame,
+  csqcPauseWish,
 } from "../../../src/client/csqc/program.ts";
 import {
   csqcView,
@@ -199,6 +201,7 @@ import {
   K_F11,
   K_F12,
   K_MOUSE1,
+  K_SHIFT,
   key_console,
   key_game,
   key_menu,
@@ -725,6 +728,119 @@ Deno.test("csqc trust: localcmd on the player's own server runs as typed", () =>
   }
 });
 
+/** Loads a program as clLoadCSProgsFrom does, with its provenance given */
+function loadFrom(functions, downloaded, own, file = "csprogs.dat") {
+  const p = program(functions);
+  assert(
+    clLoadCSProgsFrom((f) => f === file ? p.data : null, downloaded, own),
+    "the program didn't load",
+  );
+  return (name) => clQcvm.prGlobalsFloat[p.ofs[name]];
+}
+
+Deno.test("csqc Escape: the page's own game's program is offered every one, any other program's the first of a row", () => {
+  const savedDest = keyState.keyDest;
+  const esc = () => {
+    keyEvent(K_ESCAPE, true);
+    keyEvent(K_ESCAPE, false);
+  };
+  const offered = (functions, downloaded, own, file, presses = 2) => {
+    // another key, so that no Escape is "in a row" with an earlier test's
+    keyState.keyDest = key_game;
+    keyEvent(97, true);
+    keyEvent(97, false);
+    const g = loadFrom(functions, downloaded, own, file);
+    try {
+      const dests = [];
+      for (let i = 0; i < presses; i++) {
+        esc();
+        dests.push(keyState.keyDest === key_game ? "game" : "menu");
+        keyState.keyDest = key_game;
+      }
+      return g("n_input") + " " + dests.join();
+    } finally {
+      clShutdownCSProgs();
+      keyState.keyDest = savedDest;
+    }
+  };
+  const takes = {
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 1 },
+  };
+  const declines = {
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 0 },
+  };
+  // each press is a down and a release the program hears: 2 per press it took
+  assertEqual(
+    offered(takes, false, true),
+    "4 game,game",
+    "own: both, and the game stays",
+  );
+  // not own: the first only; the second is the engine's menu
+  assertEqual(offered(takes, false, false), "2 game,menu", "the usual rule");
+  // the proofs of origin: a downloaded program, or one from progs.dat, is never own
+  assertEqual(offered(takes, true, true), "2 game,menu", "downloaded");
+  assertEqual(
+    offered(takes, false, true, "progs.dat"),
+    "2 game,menu",
+    "progs.dat",
+  );
+  // a program that declines still gets the engine's menu
+  assertEqual(
+    offered(declines, false, true, "csprogs.dat", 1),
+    "1 menu",
+    "declined",
+  );
+  // the key's flag goes with the program
+  loadFrom(takes, false, true);
+  assertEqual(keyState.csqcKeyOwn, true, "set while it runs");
+  clShutdownCSProgs();
+  assertEqual(keyState.csqcKeyOwn, false, "and gone with it");
+  // Shift+Escape is the console's, for any program, and never offered
+  const g = loadFrom(takes, false, true);
+  try {
+    keyState.keyDest = key_game;
+    keyEvent(K_SHIFT, true);
+    keyEvent(K_ESCAPE, true);
+    keyEvent(K_ESCAPE, false);
+    keyEvent(K_SHIFT, false);
+    assertEqual(
+      keyState.keyDest,
+      key_console,
+      "Shift+Escape opens the console",
+    );
+    assertEqual(g("n_input"), 2, "only Shift's press and release were offered");
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+  }
+});
+
+Deno.test("csqc Escape: only the page's game directory, with the site's file, is the page's own game", () => {
+  const doc = (content) => ({
+    querySelector: () =>
+      content === null ? null : { getAttribute: () => content },
+  });
+  assertEqual(csqcIsPageGame(doc("Mine"), "mine"), true, "named by the page");
+  assertEqual(
+    csqcIsPageGame(doc("mine"), "other"),
+    false,
+    "a link's or added game",
+  );
+  assertEqual(
+    csqcIsPageGame(doc(null), "mine"),
+    false,
+    "a page built for no game",
+  );
+  assertEqual(
+    csqcIsPageGame(doc("mine"), null),
+    false,
+    "a file nobody can vouch for",
+  );
+  assertEqual(csqcIsPageGame(undefined, "mine"), false, "no page");
+});
+
 Deno.test("csqc setpause compares with the request in flight, then the client's state", () => {
   const was = cl.paused;
   const before = cls.message.cursize;
@@ -751,7 +867,7 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
   /** the server's svc_setpause */
   const answer = (v) => {
     cl.paused = v;
-    clState.csqcSetpause?.();
+    clState.csqcSetpause?.(v);
   };
   const asks = (...vs) =>
     vs.map(ask).join(",").replace(/,+/g, ",").replace(/^,|,$/g, "");
@@ -767,8 +883,18 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
     answer(1);
     assertEqual(asks(1), "", "paused already");
     assertEqual(asks(7), "", "any non-zero is 1");
+    assertEqual(csqcPauseWish(), 1, "the wish, though nothing was sent");
     assertEqual(asks(0), "0", "unpause once");
+    assertEqual(csqcPauseWish(), 0, "the wish follows the program");
     assertEqual(asks(0), "");
+    answer(0);
+    // an answer to what it asked keeps the wish; one nothing explains (the
+    // player's pause key) ends a stale one
+    assertEqual(asks(1), "1");
+    answer(1);
+    assertEqual(csqcPauseWish(), 1, "answered as asked");
+    answer(0);
+    assertEqual(csqcPauseWish(), -1, "the player's own unpause");
     answer(0);
     // the player's own PAUSE key paused, then unpaused, between
     assertEqual(asks(1), "1");
@@ -779,8 +905,10 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
     // a refusal is no answer, and isn't repeated each frame
     answer(0);
     assertEqual(asks(1, 1, 1, 1), "1", "a refused request is sent once");
-    // the program going clears the request in flight
+    assertEqual(csqcPauseWish(), 1, "the wish of a refused request");
+    // the program going clears the request in flight and the wish
     clShutdownCSProgs();
+    assertEqual(csqcPauseWish(), -1, "gone with the program");
     cl.paused = 0;
     load({ CSQC_DrawHud: [] });
     assertEqual(asks(1), "1", "a new program asks afresh");

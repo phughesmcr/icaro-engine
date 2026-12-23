@@ -1641,6 +1641,68 @@ Deno.test("csprogs.dat: another game module's is passed over, a game directory's
   );
 });
 
+Deno.test("csprogsGameDir: the game directory whose own content holds the program, never a stored or loose one", async () => {
+  const hud = { "csprogs.dat": "hud" };
+  const mount = async (url, userPaks, extra = []) => {
+    const files = new Map([
+      [
+        "http://h.test/icaro/pak0.pak",
+        makePak({ [GAME_MODULE_FILE]: "icaro\n" }),
+      ],
+      ["http://h.test/mine/pak0.pak", makePak(hud)],
+      ["http://h.test/other/pak0.pak", makePak(hud)],
+      ...extra,
+    ]);
+    const fs = new PakFileSystem({
+      fetchFn: listedServer(files, []),
+      userPaks,
+    });
+    await fs.addPakSequence("http://h.test/icaro/pak0.pak");
+    if (url !== null) await fs.addPakSequence(url);
+    return fs;
+  };
+  assertEqual((await mount(null, undefined)).csprogsGameDir(), null, "none");
+  assertEqual(
+    (await mount("http://h.test/mine/pak0.pak")).csprogsGameDir(),
+    "mine",
+    "the site's own pak of a game directory",
+  );
+  // an added game directory is another name, so it is not the page's
+  const fs = await mount("http://h.test/mine/pak0.pak");
+  await fs.addPakSequence("http://h.test/other/pak0.pak");
+  assertEqual(fs.csprogsGameDir(), "other", "the one added last wins, by name");
+  // the player's stored pak in the same game directory wins by name, but is stored
+  const stored = new Map([
+    ["http://h.test/mine/pak1.pak", new Blob([makePak({ "a.txt": "" })])],
+  ]);
+  assertEqual(
+    (await mount("http://h.test/mine/pak0.pak", stored)).csprogsGameDir(),
+    "mine",
+    "a stored pak that no program is in changes nothing",
+  );
+  const own = new Map([
+    [
+      "http://h.test/mine/pak0.pak",
+      new Blob([makePak({ "csprogs.dat": "evil" })]),
+    ],
+  ]);
+  assertEqual(
+    (await mount("http://h.test/mine/pak0.pak", own)).csprogsGameDir(),
+    null,
+    "the player's stored pak in the page's own directory",
+  );
+  // a loose file kept by the player
+  const looseStored = new PakFileSystem({
+    fetchFn: listedServer(
+      new Map([["http://h.test/mine/pak0.pak", makePak({ "a.txt": "" })]]),
+      [],
+    ),
+    userFiles: new Map([["http://h.test/mine/csprogs.dat", new Blob(["x"])]]),
+  });
+  await looseStored.addPakSequence("http://h.test/mine/pak0.pak");
+  assertEqual(looseStored.csprogsGameDir(), null, "a stored loose file");
+});
+
 Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing or a progs.dat", async () => {
   const log = [];
   const files = new Map([

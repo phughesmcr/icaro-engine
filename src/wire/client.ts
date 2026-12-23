@@ -14,7 +14,11 @@ import {
   m_yaw,
   sensitivity,
 } from "../client/connection.ts";
-import { clCSQCIsFull, csqcMouseEvent } from "../client/csqc/program.ts";
+import {
+  clCSQCIsFull,
+  csqcMouseEvent,
+  csqcPauseWish,
+} from "../client/csqc/program.ts";
 import { csqcInput } from "../client/csqc/input.ts";
 import {
   cl_alwaysrun,
@@ -136,6 +140,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     csqcMouse: csqcMouseEvent,
     csqcSensitivity: () => csqcInput.sensitivity,
     csqcCursor: () => csqcInput.cursor,
+    csqcPauseWish,
     scrFovScale,
     movevars: clientMovevars,
     cl_backspeed,

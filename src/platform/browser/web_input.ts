@@ -753,6 +753,7 @@ function gpKeyEdge(
   if (isDown) {
     if (sent !== 0 || quakeKey === 0) return;
     gamepadLastActive = true;
+    inResumeFromHide();
     if (quakeKey === K_ESCAPE) lastEscapeTime = inNow();
     prev[storeKey] = quakeKey;
     keyEvent(quakeKey, true);
@@ -1556,6 +1557,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   // Unlock audio on first user gesture
   sUnlockAudio();
   gamepadLastActive = false;
+  inResumeFromHide();
 
   // Cmd/Windows is COMMAND (Ironwail). macOS does not send keyup for keys
   // released while Cmd is held, so anything down when Cmd goes down could
@@ -1896,8 +1898,11 @@ function handlePointerLockChange(): void {
       // dialog): nothing may stay held, as on Win32 focus loss
       inClearAllStates();
 
-      // Show the menu when pointer lock is lost while in-game
-      if (_keyDest() === key_game) {
+      // Show the menu when pointer lock is lost while in-game. Not for a
+      // program that holds the cursor: it has a menu of its own up, and it
+      // is the program that let go of the lock (setcursormode), so this
+      // Escape would close that menu or open the engine's over it.
+      if (_keyDest() === key_game && !inWebPort.csqcCursor()) {
         keyEvent(K_ESCAPE, true);
         keyEvent(K_ESCAPE, false);
       }
@@ -1978,6 +1983,29 @@ function handlePageHide(): void {
   if (inAgentDriven === false) hostAutoSave();
 }
 
+// The game was paused by handleVisibilityChange for a program's cursor screen
+let hidePaused = false;
+// the player has given an input since, and inCommands ends the pause
+let resumeDue = false;
+
+/**
+ * The player's first input after the page was hidden over a program's cursor
+ * screen ends the pause that hiding began, and no other. It is ended at the
+ * next frame (inCommands), once the program has heard that input: a program
+ * that answers it with `setpause(1)` wants the pause, and `setpause 0` does
+ * nothing if the program (or the player) has unpaused already.
+ */
+function inResumeFromHide(): void {
+  if (hidePaused) resumeDue = true;
+}
+
+function inEndHidePause(): void {
+  resumeDue = false;
+  hidePaused = false;
+  // the program's own wish for a pause is the program's to end
+  if (inWebPort.csqcPauseWish() !== 1) cbufAddText("setpause 0\n");
+}
+
 function handleVisibilityChange(): void {
   if (!inInitialized) return;
 
@@ -1994,6 +2022,14 @@ function handleVisibilityChange(): void {
     // desktop; whichever runs first leaves keyDest at key_menu, so the
     // other does nothing. Never in multiplayer or demos, or while an
     // agent drives the game (agents often run in a background tab).
+    //
+    // A program that holds the cursor has a menu of its own up, with keyDest
+    // still key_game, and the engine's must not open over it (nor may an
+    // Escape close the program's). Its game is paused with `setpause`
+    // instead, which sets the state, so it can't unpause a game the program
+    // had paused. Only a pause taken here is let go of, at the player's
+    // first input after they return (inResumeFromHide): a program's own pause
+    // stays the program's to end.
     const server = inWebPort.server;
     const cls = inWebPort.cls;
     if (
@@ -2002,8 +2038,19 @@ function handleVisibilityChange(): void {
       inAgentDriven === false &&
       cls !== null && cls.state === ca_connected && !cls.demoplayback
     ) {
-      keyEvent(K_ESCAPE, true);
-      keyEvent(K_ESCAPE, false);
+      if (inWebPort.csqcCursor()) {
+        // not when the program has asked for the pause itself: its request
+        // may be only queued (a hidden page runs no frames), so cl.paused is
+        // 0 still, and ending the page's would end the program's
+        const cl = inWebPort.cl;
+        if (cl !== null && cl.paused === 0 && inWebPort.csqcPauseWish() !== 1) {
+          cbufAddText("setpause 1\n");
+          hidePaused = true;
+        }
+      } else {
+        keyEvent(K_ESCAPE, true);
+        keyEvent(K_ESCAPE, false);
+      }
     }
   }
 
@@ -2049,6 +2096,7 @@ function inSetTouchMode(on: boolean): void {
 // Decide touch vs mouse per input event (IN-2)
 function handlePointerDown(event: PointerEvent): void {
   if (!inInitialized) return;
+  inResumeFromHide();
 
   if (event.pointerType === "touch" || event.pointerType === "pen") {
     gamepadHidTouch = false;
@@ -2333,6 +2381,8 @@ export function inShutdown(): void {
  */
 export function inCommands(): void {
   if (!inInitialized) return;
+
+  if (resumeDue) inEndHidePause();
 
   // Ironwail IN_DeactivateForMenu: free the cursor while a menu is up, so
   // it can point at menu items. The menu requests the lock again when it
