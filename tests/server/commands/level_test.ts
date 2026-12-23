@@ -35,6 +35,7 @@ import {
   svc_signonnum,
 } from "../../../src/games/shared/protocol.ts";
 import { localClient, setLocalClient } from "../../../src/host/local_player.ts";
+import { modClearAll } from "../../../src/sim/model/load.ts";
 import { svConnectClient } from "../../../src/server/signon.ts";
 import { svExecuteUserCommand } from "../../../src/server/client_messages.ts";
 import {
@@ -48,6 +49,8 @@ import { netState } from "../../../src/net/globals.ts";
 import { openSocket } from "../../support/net_sockets.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { comAddPack } from "../../../src/fs/game_files.ts";
+import { comLoadFile } from "../../../src/fs/game_files.ts";
+import { svMapProblem } from "../../../src/server/spawn.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone
@@ -230,6 +233,121 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
   } finally {
     setLocalClient(null);
     sv.paused = false;
+  }
+});
+
+// What a dedicated room does with a level change to a map that won't load
+// (svs.survivesBadMap, commands/level.ts): the players stay, are told, and play
+// the next map.
+function roomMaps() {
+  const lumps = new Uint8Array(200);
+  const view = new DataView(lumps.buffer);
+  view.setInt32(0, 29, true);
+  for (let i = 0; i < 15; i++) {
+    view.setInt32(4 + i * 8, 124, true);
+    view.setInt32(8 + i * 8, 7, true);
+  }
+  const files = [
+    { name: "maps/roombad1.bsp", data: new Uint8Array(3) }, // truncated
+    { name: "maps/roombad2.bsp", data: lumps }, // a bad lump
+  ].map((f) => ({ ...f, filepos: 0, filelen: f.data.length }));
+  comAddPack(handPack({ filename: "roombad.pak", files }));
+}
+
+/** QuakeC's changelevel(mapname), as a match ends, and what the console and the first client's message say */
+function endMatchAndListen() {
+  const said = [];
+  conSetPrintFunctions((text) => said.push(text), null);
+  try {
+    prSetGlobalInt(OFS_PARM0, qcvm.prGlobalStruct.mapname);
+    qcvm.prBuiltins[70]();
+    for (let i = 0; i < 3; i++) frame();
+  } finally {
+    conSetPrintFunctions(null, null);
+  }
+  return said.join("");
+}
+
+Deno.test("a room skips a map that won't load and keeps its players", () => {
+  roomMaps();
+  const { hub, next } = GD_BASE_MAPS;
+  spawnMap(hub);
+  local.signon();
+  remote.connect();
+  frame();
+  const spawncount = svs.spawncount;
+  svs.survivesBadMap = true;
+  svs.mapRotation = [hub, "roombad1", "roombad2", next];
+  svs.mapRotationIndex = 0;
+  try {
+    const said = endMatchAndListen();
+    assertEqual(sv.name, next, "the next map that loads");
+    assertEqual(svs.mapRotationIndex, 3, "its place in the list");
+    assertEqual(svs.spawncount, spawncount + 1, "one new level");
+    assert(
+      said.includes("Can't load map roombad1"),
+      "the first is named: " + said,
+    );
+    assert(
+      said.includes("Can't load map roombad2"),
+      "the second is named: " + said,
+    );
+    assert(said.includes("Going to " + next), "the choice is said: " + said);
+    assert(remote.client.active === true, "the players stay");
+    assert(local.client.active === true, "the players stay");
+  } finally {
+    svs.survivesBadMap = false;
+    svs.mapRotation = [];
+  }
+  local.signon();
+});
+
+Deno.test("a room whose list ends in a map that won't load restarts the one it runs", () => {
+  const { hub } = GD_BASE_MAPS;
+  spawnMap(hub);
+  local.signon();
+  remote.connect();
+  frame();
+  const spawncount = svs.spawncount;
+  svs.survivesBadMap = true;
+  svs.mapRotation = [hub, "roombad1"];
+  svs.mapRotationIndex = 0;
+  try {
+    const said = endMatchAndListen();
+    assertEqual(sv.name, hub, "the same map");
+    assertEqual(svs.spawncount, spawncount + 1, "a restart");
+    assert(said.includes("Restarting " + hub), said);
+    assert(remote.client.active === true, "the players stay");
+  } finally {
+    svs.survivesBadMap = false;
+    svs.mapRotation = [];
+  }
+  local.signon();
+});
+
+Deno.test("a room with no list stays on its map when QuakeC asks for one that is missing or damaged", async () => {
+  const { hub } = GD_BASE_MAPS;
+  spawnMap(hub);
+  local.signon();
+  remote.connect();
+  frame();
+  svs.survivesBadMap = true;
+  try {
+    for (const name of ["roombad2", "nosuchroommap"]) {
+      const spawncount = svs.spawncount;
+      cbufAddText("changelevel " + name + "\n");
+      for (let i = 0; i < 3; i++) {
+        frame();
+        // a map that isn't there is fetched, and found missing, first
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assertEqual(sv.name, hub, name + ": the map");
+      assertEqual(svs.spawncount, spawncount + 1, name + ": a restart");
+      assert(remote.client.active === true, name + ": the players stay");
+      local.signon();
+    }
+  } finally {
+    svs.survivesBadMap = false;
   }
 });
 
@@ -426,4 +544,70 @@ Deno.test("svConnectClient resets every record of the slot", () => {
     assert(client[key] !== dirtied[i], key + " is a new record");
   });
   local.signon();
+});
+
+Deno.test("a room that can't load any map, its own included, tells its players and ends the game", () => {
+  const { hub } = GD_BASE_MAPS;
+  spawnMap(hub);
+  // the running level's file goes bad: a restart can't read it
+  modClearAll();
+  comAddPack(handPack({
+    filename: "roomgone.pak",
+    files: [{
+      name: "maps/" + hub + ".bsp",
+      filepos: 0,
+      filelen: 3,
+      data: new Uint8Array(3),
+    }],
+  }));
+  svs.survivesBadMap = true;
+  svs.mapRotation = [hub, "roombad1"];
+  svs.mapRotationIndex = 0;
+  let said = "";
+  conSetPrintFunctions((text) => said += text, () => {});
+  const error = console.error;
+  console.error = () => {};
+  try {
+    cbufAddText("changelevel roombad1\n");
+    for (let i = 0; i < 3; i++) frame();
+  } finally {
+    console.error = error;
+    conSetPrintFunctions(null, null);
+    svs.survivesBadMap = false;
+    svs.mapRotation = [];
+  }
+  assert(said.includes("Can't load map roombad1"), said);
+  assert(said.includes("Can't load map " + hub), said);
+  assert(said.includes("No map can be loaded"), said);
+  assert(sv.active === false, "the game goes on with nothing to play");
+});
+
+Deno.test("svMapProblem refuses a world whose headnode is past its hull", () => {
+  const good = new Uint8Array(
+    comLoadFile("maps/" + GD_BASE_MAPS.next + ".bsp")!,
+  );
+  const view = (bytes) => new DataView(bytes.buffer);
+  const modelsAt = view(good).getInt32(4 + 14 * 8, true);
+  const make = (name, hull, headnode) => {
+    const bad = good.slice();
+    view(bad).setInt32(modelsAt + 36 + hull * 4, headnode, true);
+    const data = bad;
+    comAddPack(handPack({
+      filename: name + ".pak",
+      files: [{
+        name: "maps/" + name + ".bsp",
+        data,
+        filepos: 0,
+        filelen: data.length,
+      }],
+    }));
+  };
+  make("roomhead0", 0, 30000);
+  make("roomhead1", 1, 30000);
+  make("roomhead2", 2, 30000);
+  assertEqual(svMapProblem(GD_BASE_MAPS.next), null, "the map as shipped");
+  for (let h = 0; h < 3; h++) {
+    const why = svMapProblem("roomhead" + h);
+    assert(why !== null && why.includes("hull " + h), "hull " + h + ": " + why);
+  }
 });

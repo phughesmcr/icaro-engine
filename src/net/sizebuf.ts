@@ -42,6 +42,29 @@ export function comHostError(msg: string): never {
   throw new HostError("Host_Error: " + msg);
 }
 
+/**
+ * Runs `body` with Host_Error as a throw only: the HostError unwinds to the
+ * caller, and the server and the client stay as they are (hostError would end
+ * both). For finding out that a file can't be loaded before anything is torn
+ * down. Returns the message of the Host_Error, or null when there was none;
+ * any other throw goes on.
+ */
+export function comCatchHostError(body: () => void): string | null {
+  const saved = szHooks.hostError;
+  szHooks.hostError = (msg: string): never => {
+    throw new HostError("Host_Error: " + msg);
+  };
+  try {
+    body();
+    return null;
+  } catch (e) {
+    if (e instanceof HostError) return e.message.replace(/^Host_Error: /, "");
+    throw e;
+  } finally {
+    szHooks.hostError = saved;
+  }
+}
+
 function getSpaceSlow(buf: SizeBufLike, length: number): number {
   if (length < 0) {
     sysError("SZ_GetSpace: negative length " + length);

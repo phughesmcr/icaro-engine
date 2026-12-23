@@ -746,6 +746,38 @@ Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes a
   }
 });
 
+Deno.test("comCatchHostError returns a Host_Error's message without calling the host's hook", () => {
+  let hooked = 0;
+  sizebuf.comSetHostError((msg) => {
+    hooked++;
+    throw new Error("hook: " + msg);
+  });
+  try {
+    assertEqual(sizebuf.comCatchHostError(() => {}), null, "no error");
+    assertEqual(
+      sizebuf.comCatchHostError(() => sizebuf.comHostError("bad file")),
+      "bad file",
+      "the message",
+    );
+    assertEqual(hooked, 0, "the host's hook ran");
+    assertThrows(
+      () =>
+        sizebuf.comCatchHostError(() => {
+          throw new TypeError("a bug");
+        }),
+      /a bug/,
+      "another error goes on",
+    );
+    assertThrows(
+      () => sizebuf.comHostError("later"),
+      /^hook: later/,
+      "the host's hook is back",
+    );
+  } finally {
+    sizebuf.comSetHostError(null);
+  }
+});
+
 Deno.test("SizeBuf instances operate independently; overflow uses the comSetHostError hook", () => {
   const customErrors: string[] = [];
   const bufA = new SizeBuf({ size: 256 });
