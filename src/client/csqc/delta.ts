@@ -29,8 +29,8 @@
  * - A taken player (`svc_playerinfo`) still gets the engine's emitted effects
  *   (`clPlayerEffects`), which a taken packet entity does not.
  * - A mirror holds the entity's number, model, origin, angles, frame, skin,
- *   effects, colormap, alpha and scale. The solid, movetype, velocity,
- *   colormod, glowmod, fatness and tag fields are left as the program set
+ *   effects, colormap, alpha, scale and colormod. The solid, movetype,
+ *   velocity, glowmod, fatness and tag fields are left as the program set
  *   them: Icaro's entity state does not carry them.
  * - A listener is looked up by the model's name when the entity is offered, so
  *   a model the server precaches after the call is found too (FTEQW binds the
@@ -46,6 +46,7 @@
 
 import { conPrintf } from "../../console/print.ts";
 import {
+  colormodChannel,
   entAlphaDecode,
   ENTSCALE_DEFAULT,
   MAX_EDICTS,
@@ -296,6 +297,11 @@ export function csqcDeltaUpdate(ent: Entity, entnum: number): number {
     ed._floatView[ext.alpha] = ent.alpha === 0 ? 0 : entAlphaDecode(ent.alpha);
   }
   if (ext.scale >= 0) ed._floatView[ext.scale] = ent.scale / ENTSCALE_DEFAULT;
+  if (ext.colormod >= 0) {
+    for (let k = 0; k < 3; k++) {
+      ed._floatView[ext.colormod + k] = colormodChannel(ent.colormod, k);
+    }
+  }
   seenIn[entnum] = frameStamp;
 
   const g = prGlobalStruct();
@@ -440,8 +446,11 @@ function pfGetentity(): void {
       prSetGlobalFloat(OFS_RETURN, entAlphaDecode(ent.alpha));
       break;
     case GE_COLORMOD:
-      // Icaro's entities carry none: no change
-      returnVector(1, 1, 1);
+      returnVector(
+        colormodChannel(ent.colormod, 0),
+        colormodChannel(ent.colormod, 1),
+        colormodChannel(ent.colormod, 2),
+      );
       break;
     case GE_PANTSCOLOR:
       playerColour(ent, false);

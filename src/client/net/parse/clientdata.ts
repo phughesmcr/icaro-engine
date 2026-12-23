@@ -35,6 +35,7 @@ import {
   CM_UP,
   DEFAULT_VIEWHEIGHT,
   PF_ALPHA,
+  PF_COLORMOD,
   PF_COMMAND,
   PF_EFFECTS,
   PF_EMITEFFECT,
@@ -115,6 +116,7 @@ import {
   PS_ALPHA,
   PS_ANGLES,
   PS_BUTTONS,
+  PS_COLORMOD,
   PS_EFFECTS,
   PS_EMITEFFECT,
   PS_FIELDS,
@@ -535,6 +537,13 @@ export function clParsePlayerInfo() {
   ti[tat + PS_EMITEFFECT] = (flags & PF_EMITEFFECT) !== 0 ?
     msgReadShort() & 0xFFFF :
     fi[fat + PS_EMITEFFECT];
+  if (flags & PF_COLORMOD) {
+    const r = msgReadByte();
+    const g = msgReadByte();
+    ti[tat + PS_COLORMOD] = r | (g << 8) | (msgReadByte() << 16);
+  } else {
+    ti[tat + PS_COLORMOD] = fi[fat + PS_COLORMOD];
+  }
 
   if (valid === false) return;
   record.present |= 1 << playernum;
@@ -568,6 +577,7 @@ export function clParsePlayerInfo() {
     ti[tat + PS_LERPFINISH],
     ti[tat + PS_TRAILEFFECT],
     ti[tat + PS_EMITEFFECT],
+    ti[tat + PS_COLORMOD],
   );
 
   // Store the player info for prediction and rendering; its flags are the

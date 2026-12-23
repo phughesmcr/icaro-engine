@@ -1184,7 +1184,7 @@ const PROBED_NAMES = [
 
 const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_INPUTBUTTONS DP_ENT_ALPHA " +
-  "DP_ENT_SCALE DP_ENT_TRAILEFFECTNUM DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN " +
+  "DP_ENT_COLORMOD DP_ENT_SCALE DP_ENT_TRAILEFFECTNUM DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN " +
   "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
   "DP_QC_COPYENTITY DP_QC_FINDCHAIN DP_QC_FINDCHAINFLAGS DP_QC_FINDCHAINFLOAT " +
   "DP_QC_FINDFLAGS DP_QC_FINDFLOAT DP_QC_TRACEBOX " +
@@ -1332,9 +1332,15 @@ Deno.test("checkextension offers alpha and scale only where entities carry them"
   try {
     const ask = (protocol) => {
       qcvm.protocol = protocol;
-      return offered(["DP_ENT_ALPHA", "DP_ENT_SCALE"]).join(" ");
+      return offered(["DP_ENT_ALPHA", "DP_ENT_COLORMOD", "DP_ENT_SCALE"]).join(
+        " ",
+      );
     };
-    assertEqual(ask(PROTOCOL_ICARO), "DP_ENT_ALPHA DP_ENT_SCALE", "icaro");
+    assertEqual(
+      ask(PROTOCOL_ICARO),
+      "DP_ENT_ALPHA DP_ENT_COLORMOD DP_ENT_SCALE",
+      "icaro",
+    );
     assertEqual(ask(PROTOCOL_RMQ), "DP_ENT_ALPHA DP_ENT_SCALE", "999");
     assertEqual(ask(PROTOCOL_FITZQUAKE), "DP_ENT_ALPHA", "666");
     assertEqual(ask(PROTOCOL_VERSION), "", "15");

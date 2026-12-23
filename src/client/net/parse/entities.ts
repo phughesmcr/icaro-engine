@@ -40,6 +40,7 @@ import {
   PE_ANGLE2,
   PE_ANGLE3,
   PE_COLORMAP,
+  PE_COLORMOD,
   PE_EFFECTS,
   PE_EMITEFFECT,
   PE_ENT_MASK,
@@ -240,6 +241,11 @@ function clParseDelta(
   }
   if (bits & PE_PUSHSTOP) {
     to.pushStop = msgReadShort() & 0xFFFF;
+  }
+  if (bits & PE_COLORMOD) {
+    const r = msgReadByte();
+    const g = msgReadByte();
+    to.colormod = r | (g << 8) | (msgReadByte() << 16);
   }
 }
 
@@ -690,6 +696,7 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
     } else {
       ent.scale = ent.baseline.scale;
     }
+    ent.colormod = 0; // 666 and 999 have none
     if (bits & U_FRAME2) {
       ent.frame = (ent.frame & 0x00FF) | (msgReadByte() << 8);
     }
@@ -705,6 +712,7 @@ export function clParseUpdate(bits: number, fitz: boolean): void {
   } else {
     ent.alpha = ent.baseline.alpha;
     ent.scale = ent.baseline.scale;
+    ent.colormod = 0;
     // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
     // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
     if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {

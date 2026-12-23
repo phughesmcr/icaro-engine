@@ -5,7 +5,7 @@ import { EntityState } from "../../sim/entity_types.ts";
 
 // The bytes PacketEntities takes for each entity, and what a ring holds until
 // its first one: most rings are a client slot's that never connects
-const PE_ENTITY_BYTES = 83;
+const PE_ENTITY_BYTES = 87;
 const PE_NO_FLOATS = new Float32Array(0);
 const PE_NO_INTS = new Int32Array(0);
 const PE_NO_SHORTS = new Uint16Array(0);
@@ -38,6 +38,7 @@ export class PacketEntities {
   colormap: Float32Array = PE_NO_FLOATS;
   skin: Float32Array = PE_NO_FLOATS;
   effects: Int32Array = PE_NO_INTS;
+  colormod: Int32Array = PE_NO_INTS;
   number: Uint16Array = PE_NO_SHORTS;
   flags: Uint16Array = PE_NO_SHORTS;
   lerpFinish: Uint16Array = PE_NO_SHORTS;
@@ -87,6 +88,10 @@ export class PacketEntities {
     effects.set(this.effects);
     this.effects = effects;
     at += effects.byteLength;
+    const colormod = new Int32Array(buffer, at, n);
+    colormod.set(this.colormod);
+    this.colormod = colormod;
+    at += colormod.byteLength;
     this.number = shorts(this.number);
     this.flags = shorts(this.flags);
     this.lerpFinish = shorts(this.lerpFinish);
@@ -125,6 +130,7 @@ export class PacketEntities {
     this.maxs[at + 2] = state.maxs[2];
     this.alpha[i] = state.alpha;
     this.scale[i] = state.scale;
+    this.colormod[i] = state.colormod;
     this.lerpFinish[i] = state.lerpFinish;
     this.trailEffect[i] = state.trailEffect;
     this.emitEffect[i] = state.emitEffect;
@@ -156,6 +162,7 @@ export class PacketEntities {
     out.maxs[2] = this.maxs[at + 2];
     out.alpha = this.alpha[i];
     out.scale = this.scale[i];
+    out.colormod = this.colormod[i];
     out.lerpFinish = this.lerpFinish[i];
     out.trailEffect = this.trailEffect[i];
     out.emitEffect = this.emitEffect[i];
@@ -184,6 +191,7 @@ export class PacketEntities {
     this.solid[i] = from.solid[j];
     this.alpha[i] = from.alpha[j];
     this.scale[i] = from.scale[j];
+    this.colormod[i] = from.colormod[j];
     this.lerpFinish[i] = from.lerpFinish[j];
     this.trailEffect[i] = from.trailEffect[j];
     this.emitEffect[i] = from.emitEffect[j];

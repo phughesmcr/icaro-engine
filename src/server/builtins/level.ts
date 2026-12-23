@@ -40,7 +40,7 @@ import {
 import { prParmKey } from "../../vm/progdefs.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { svEmitEffect } from "./particles.ts";
-import { svEntScale, svWireEffects } from "../entity_send.ts";
+import { svEntColormod, svEntScale, svWireEffects } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { svs, svServer } from "../state.ts";
@@ -115,6 +115,7 @@ export function pfMakestatic(): void {
   state.effects = svWireEffects(ent.v.effects);
   state.alpha = ent.alpha; //johnfitz -- alpha
   state.scale = svEntScale(ent);
+  state.colormod = svEntColormod(ent);
   state.emitEffect = svEmitEffect(ent);
   svReserveSignonSpace(1 + SV_DELTA_MAX_BYTES);
 

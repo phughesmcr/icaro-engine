@@ -16,6 +16,7 @@
  */
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import {
+  colormodEncode,
   EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
   ENTALPHA_DEFAULT,
@@ -921,8 +922,8 @@ export function csqcReadFrameState(ed: Edict, fs: SkelFrameState): number {
  * `scale` (0 is 1), `renderflags` `RF_VIEWMODEL`, `RF_EXTERNALMODEL` and
  * `RF_WEIRDFRAMETIMES`, and on a model with bones `skeletonindex` and the
  * `basebone` and `baseframe` fields (`skeleton_object.ts`; the shadow and the
- * culling sphere are still the animation's). `colormod` and the other `RF_*`
- * flags are not drawn yet. `.effects` is not copied, as in QSS.
+ * culling sphere are still the animation's), and `colormod` (a zero vector is
+ * no tint). The other `RF_*` flags are not drawn yet. `.effects` is not copied, as in QSS.
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_addentity_internal
  */
 function csqcAddEdict(ed: Edict): Entity | null {
@@ -942,6 +943,14 @@ function csqcAddEdict(ed: Edict): Entity | null {
   e.alpha = alpha !== 0 ? entAlphaEncode(alpha) : ENTALPHA_DEFAULT;
   const scale = ext.scale >= 0 ? ed._floatView[ext.scale] : 0;
   e.scale = scale !== 0 ? entScaleEncode(scale) : ENTSCALE_DEFAULT;
+  // a zero vector is no tint (Quakespasm-Spiked's PF_cs_addentity)
+  e.colormod = ext.colormod >= 0 ?
+    colormodEncode(
+      ed._floatView[ext.colormod],
+      ed._floatView[ext.colormod + 1],
+      ed._floatView[ext.colormod + 2],
+    ) :
+    0;
   e.lerpflags = LERP_EXPLICIT | LERP_RESETANIM | LERP_RESETMOVE;
   const fs = scratchFrameState;
   const rf = csqcReadFrameState(ed, fs);
