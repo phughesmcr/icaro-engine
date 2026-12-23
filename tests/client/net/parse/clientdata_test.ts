@@ -196,8 +196,8 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
     throw new Error(text);
   };
   try {
-    // the player, the flags with both extend bytes, and bit 27
-    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x08];
+    // the player, the flags with both extend bytes, and bit 28, which no revision defines
+    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x10];
     let thrown = null;
     try {
       withServerBytes(PROTOCOL_ICARO, bytes, () => {
@@ -209,7 +209,7 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
     }
     assertEqual(thrown !== null, true, "an unknown bit is a host error");
     assertEqual(
-      errors[0].includes("unknown bits 0x8"),
+      errors[0].includes("unknown bits 0x10"),
       true,
       "the error names the bits",
     );
@@ -380,4 +380,52 @@ Deno.test("svc_playerinfo with a model index past MAX_MODELS is a host error", a
       clParsePlayerInfo();
     });
   }, "CL_ParsePlayerInfo: bad modelindex");
+});
+
+Deno.test("svc_playerinfo reads a player's box, and a player with none sent has the standard one", async () => {
+  const { withServerBytes } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { clGetPredictedPlayer } = await import(
+    "../../../../src/client/predict/prediction.ts"
+  );
+  const { clSnapshotReset } = await import(
+    "../../../../src/client/net/parse/snapshot.ts"
+  );
+  const { PROTOCOL_ICARO, PF_SIZE, PF_EXTEND, PF_EXTEND2 } = protocol_defs;
+  const read = (slot, box) => {
+    const bytes = [];
+    const float = (v) => {
+      const d = new DataView(new ArrayBuffer(4));
+      d.setFloat32(0, v, true);
+      for (let i = 0; i < 4; i++) bytes.push(d.getUint8(i));
+    };
+    const flags = box === null ? 0 : PF_SIZE | PF_EXTEND | PF_EXTEND2;
+    bytes.push(slot, flags & 255, (flags >> 8) & 255);
+    if (box !== null) bytes.push((flags >> 16) & 255, (flags >>> 24) & 255);
+    if (box !== null) { for (const v of box) float(v); }
+    withServerBytes(PROTOCOL_ICARO, bytes, () => {
+      clSnapshotReset();
+      msg.msgBeginReading();
+      clParsePlayerInfo();
+      assertEqual(msgState.msgBadRead, false, "read to the end");
+      assertEqual(msgState.msgReadCount === bytes.length, true, "all of it");
+    });
+    return clGetPredictedPlayer(slot);
+  };
+  let p = read(7, [-16, -16, -24, 16, 16, 12.5]);
+  assertEqual(Array.from(p.mins).join(), "-16,-16,-24", "mins");
+  assertEqual(Array.from(p.maxs).join(), "16,16,12.5", "maxs, exactly");
+  p = read(7, null);
+  assertEqual(Array.from(p.mins).join(), "-16,-16,-24", "the standard mins");
+  assertEqual(Array.from(p.maxs).join(), "16,16,32", "the standard maxs");
+  // a box that is not a number or is past any map is the standard one
+  p = read(7, [NaN, -16, -24, 16, 16, 32]);
+  assertEqual(Array.from(p.maxs).join(), "16,16,32", "NaN");
+  p = read(7, [-16, -16, -24, 16, 1e9, 32]);
+  assertEqual(Array.from(p.maxs).join(), "16,16,32", "too large");
+  p.active = false;
 });

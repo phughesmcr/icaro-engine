@@ -362,10 +362,10 @@ function addProgramPhysents(state: PlayerMove): void {
  * world.
  *
  * It is the server's #347 (pmove's own for `WALK`, Quakespasm-Spiked's
- * `PM_FLY` for `FLY`) or the physics the client predicts with (NetQuake's for
- * `NOCLIP`), so a program's prediction matches the server's. Deviations from
- * Quakespasm-Spiked's `PF_both_pmove`: the hull is the standard player's
- * whatever the entity's box; the program's entities go in after the
+ * `PM_FLY` for `FLY` and its spectator move for `NOCLIP`) in the entity's own
+ * box (`mins` and `maxs`, the BSP hull that fits it), so a program's
+ * prediction matches the server's. Deviations from
+ * Quakespasm-Spiked's `PF_both_pmove`: the program's entities go in after the
  * server's, not before, so a full list drops the program's first; the box
  * searched is around the entity's origin, not its last link; and nothing is
  * touched, nor is the entity linked again (the program moves it with
@@ -442,7 +442,16 @@ function pfRunstandardplayerphysics(): void {
   _self = ed;
   _frametime = c.msec * 0.001;
   try {
-    clRunPlayerPhysics(from, _to, c, movetype, dead, addProgramPhysents);
+    clRunPlayerPhysics(
+      from,
+      _to,
+      c,
+      movetype,
+      dead,
+      addProgramPhysents,
+      v.mins,
+      v.maxs,
+    );
   } finally {
     _self = null;
   }

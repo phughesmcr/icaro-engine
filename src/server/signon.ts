@@ -51,6 +51,7 @@ import { netCheckNewConnections, netClose } from "../net/driver.ts";
 import { joinLog } from "../platform/join_log.ts";
 import { netState } from "../net/globals.ts";
 import { prEdictNum } from "../vm/edict_mem.ts";
+import { prExtfuncs } from "../vm/progs_init.ts";
 import { prGetString } from "../vm/progs_strings.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
@@ -195,6 +196,7 @@ export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
   v.entgravity = entgravity;
   v.altnoclip = sv_altnoclip.value;
   v.waterdrag = svPredictedWaterdrag();
+  v.programmove = prExtfuncs.SV_RunClientCommand !== 0 ? 1 : 0;
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
@@ -215,10 +217,12 @@ export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
       // the sv_gameplayfix_* mask, pm_bunnyspeedcap and the water drag the
       // client predicts: only when one is on, so the command is as it always
       // was with all of them at their defaults
-      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ?
+      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ||
+          v.programmove !== 0 ?
         " " + v.gameplayfix + " " + v.bunnyspeedcap :
         "") +
-      (v.waterdrag !== 0 ? " " + v.waterdrag : "") +
+      (v.waterdrag !== 0 || v.programmove !== 0 ? " " + v.waterdrag : "") +
+      (v.programmove !== 0 ? " 1" : "") +
       "\n",
   );
 }

@@ -49,6 +49,7 @@ import {
   svMovevars,
   svPlayerGravity,
   svPmove,
+  svPmoveBox,
   svPmoveDetectDrag,
   svPmoveSnapshot,
   svPmoveSnapshotLock,
@@ -261,7 +262,7 @@ function clientOf(ent: Edict): Client | null {
  * teleport_time and no lock. Jump held is .pmove_flags (and the ladder),
  * or the client's without the field.
  *
- * Deviations from Quakespasm-Spiked: one hull for any box; .gravity scales
+ * Deviations from Quakespasm-Spiked: .gravity scales
  * gravity as on a pmove step; a move's solid touches run once each; and
  * PM_FLY's friction is pm_flyfriction's default, 4 (pmove.ts PM_FLYFRICTION).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
@@ -348,6 +349,7 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   }
   s.dead = dead;
   s.spectator = spectator;
+  svPmoveBox(s, ent);
   // fly is Quakespasm-Spiked's PM_FLY, on pmove's own arm as CSQC's #347
   s.nqphysics = false;
   s.movetype = fly ? PM_MOVETYPE_FLY : PM_MOVETYPE_WALK;

@@ -91,11 +91,18 @@ Each command a client sends is run when it arrives, for the time it covers, and
 the client runs the same code to predict it ([netplay](netplay.md)). A client more
 than 0.25 s behind is moved by its last command until it catches up.
 
-`pmove_driver.ts` moves a player who walks in the standard hull. These aren't moved
-by it, and a player among them isn't predicted:
+`pmove_driver.ts` moves a player who walks, in the box the player's `.mins` and
+`.maxs` give (a crouch, a small or a large player, as well as the standard one).
+In a BSP the world is clipped by the hull that fits the box's width, as id's
+`SV_HullForEntity` picks it (hull 0 under 3 units, hull 1 up to 32, hull 2 above),
+moved by how far the box's mins are from the hull's; the client chooses the same
+hull and offset for the world, doors and other brush entities, boxes, portals,
+the position nudge, stepping, the water checks and the room to stand up. When the
+box changes between two steps, `SV_CheckStuck` puts a player the new box leaves
+inside a wall back at `.oldorigin`. A standard player takes none of this. These
+aren't moved by `pmove`, and a player among them isn't predicted:
 
-- a player whom a mod has resized, such as one crouching, who keeps NetQuake's
-  movement, as does one whose `.pausetime` hasn't passed;
+- a player whose `.pausetime` hasn't passed, who keeps NetQuake's movement;
 - a player with `.customphysics` set, whom the mod's function moves;
 - a monster or bot that walks and isn't a client, which keeps NetQuake's.
 
@@ -136,8 +143,8 @@ rerelease save goes to the game it names, over the running base.
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | The server in a Worker | Icaro | done | |
-| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk in the standard hull; the exceptions are above |
-| A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
+| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk, in any box; the exceptions are above |
+| A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4. Under `SV_RunClientCommand` flying is `PM_FLY` and noclip the spectator move, on both sides, as QSS and FTEQW predict them (`_movevars`' 17th argument says the progs has one) |
 | `PlayerPostThink` once for each message from a client that moves it, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | for players moved by `pmove`, whose swimming `sv_friction` no longer changes. The drag grows with depth, so it is NetQuake's under water and two thirds of it at the surface; QuakeWorld's 4 would be three times and twice |
 | Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept for each map, as Ironwail does, and when storage is full the oldest give way to any other save, only as many as it needs (the time is kept beside each, `quake_savetime:`; an imported one has none and goes first). The page's own, made when it is hidden, is a separate slot and doesn't |

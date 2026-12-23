@@ -112,6 +112,9 @@ export const PROTOCOL_ICARO = 1015;
 // say what differs from it (above), and a player not in a snapshot is gone.
 // Revision 23 adds PE_COLORMOD and PF_COLORMOD: an entity's `.colormod` tint.
 // Revision 24 adds PE_TAGINFO: the entity an entity is attached to.
+// Revision 25 adds PF_SIZE: a player's box (the edict's mins and maxs), so
+// the client predicts a player of any size with the hull the server moves it
+// by (docs/wiki/netplay.md).
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -504,9 +507,13 @@ export const PF_TRAILEFFECT = 1 << 24;
 export const PF_EMITEFFECT = 1 << 25;
 // delta: [byte] x 3 the player's `.colormod`, as PE_COLORMOD's (default 0)
 export const PF_COLORMOD = 1 << 26;
-// Bits 27 to 30 are free; 31 is kept for a third byte of bits (rule 7)
+// delta: [float] x6 the player's mins then maxs, as the edict has them; the
+// standard box (-16 -16 -24, 16 16 32) is the default, so only a player of
+// another size sends it, and only when it changes (revision 25)
+export const PF_SIZE = 1 << 27;
+// Bits 28 to 30 are free; 31 is kept for a third byte of bits (rule 7)
 /** The PF_* bits this revision defines */
-export const PF_KNOWN = 0x07FFFFFF;
+export const PF_KNOWN = 0x0FFFFFFF;
 /** The value bits: the player's state in every message they are in */
 export const PF_STATE = PF_DEAD | PF_GIB | PF_FLY | PF_NOCLIP | PF_NOPREDICT |
   PF_TELEPORT;
