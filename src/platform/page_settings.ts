@@ -14,6 +14,12 @@ export const PAGE_NAME_META = "icaro-name";
 export const PAGE_LOBBY_META = "icaro-lobby";
 
 /**
+ * The <meta name> of a page built for a single-player game, icaro.json's
+ * players.max of 1 (tools/client-build/game_settings.js). It offers no rooms.
+ */
+export const PAGE_SOLO_META = "icaro-solo";
+
+/**
  * The <meta name> of a page packaged for itch.io (tools/client-build/itch.js),
  * holding the address of the game's itch page, icaro.json's url. It has no
  * service worker, and itch's games share one origin.
@@ -49,12 +55,15 @@ export function pageOnItch(
 }
 
 /**
- * Whether rooms can be offered: not on an itch.io page with no lobby of its
- * own, whose default, /mp on the page's host, is itch's CDN.
+ * Whether rooms can be offered: not on a single-player game's page, whatever
+ * its lobby, and not on an itch.io page with no lobby of its own, whose
+ * default, /mp on the page's host, is itch's CDN. A ?room= link still joins:
+ * someone chose it, and the room's server decides who fits.
  */
 export function pageHasRooms(
   doc: Document | undefined = globalThis.document,
 ): boolean {
+  if (pageSetting(PAGE_SOLO_META, doc) !== null) return false;
   return pageOnItch(doc) === false ||
     pageSetting(PAGE_LOBBY_META, doc) !== null;
 }
