@@ -9,13 +9,14 @@
 // Client_CommercialMatches refuses a pak holding a file of id's or commercial
 // data found in the same data folder (CLIENT_COMMERCIAL_DIRS). Loose files in
 // the game directory don't ship, but for what its icaro.json asks of the page
-// (game_settings.js): the icon and share picture it names.
+// (game_settings.js): the pictures and font it names.
 //
 // The pak reader here is the build's own, a pure function: src/fs/game_files.ts
 // COM_LoadPackDirectory writes comModified, prints and records the pack.
 
 import {
   Client_CheckIcon,
+  Client_CheckStyleFile,
   Client_GameSettings,
   Client_PngSize,
   CLIENT_SETTINGS_FILE,
@@ -423,8 +424,8 @@ async function readPlainFile(dir, name) {
   return await Deno.readFile(path);
 }
 
-// What gameDir's icaro.json asks of the page: { settings, icon, shareImage },
-// the last two the files' bytes or null. Null without an icaro.json
+// What gameDir's icaro.json asks of the page: { settings, icon, shareImage,
+// style }, the last three the files' bytes or null. Null without an icaro.json
 async function readSettings(gameDir, game) {
   const bytes = await readPlainFile(gameDir, CLIENT_SETTINGS_FILE);
   if (bytes === null) return null;
@@ -448,11 +449,19 @@ async function readSettings(gameDir, game) {
     }
     return file;
   };
+  const styled = (name) => (bytes) => Client_CheckStyleFile(name, bytes);
+  const style = settings.style ?? {};
   return {
     settings,
     file: bytes,
     icon: await image(settings.icon, Client_CheckIcon),
     shareImage: await image(settings.shareImage, Client_PngSize),
+    // the bytes of the files the style names, by the setting that names each
+    style: settings.style === undefined ? null : {
+      backdropWide: await image(style.backdropWide, styled(style.backdropWide)),
+      backdropTall: await image(style.backdropTall, styled(style.backdropTall)),
+      font: await image(style.font, styled(style.font)),
+    },
   };
 }
 
@@ -500,9 +509,14 @@ export async function Client_ReadGame(dataDir, game, own) {
   if (error !== null) throw new Error(gameDir + "/: " + error);
 
   const page = await readSettings(gameDir, game);
-  const used = page === null ?
-    [] :
-    [CLIENT_SETTINGS_FILE, page.settings.icon, page.settings.shareImage];
+  const used = page === null ? [] : [
+    CLIENT_SETTINGS_FILE,
+    page.settings.icon,
+    page.settings.shareImage,
+    page.settings.style?.backdropWide,
+    page.settings.style?.backdropTall,
+    page.settings.style?.font,
+  ];
 
   const paks = [];
   for (let i = 0; i < names.length; i++) {

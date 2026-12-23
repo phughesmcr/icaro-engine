@@ -18,7 +18,9 @@ import {
   udProgress,
 } from "../../../src/platform/browser/userdata.ts";
 
-// index.html has the font. Its letters are 8 pixels tall, so text sizes are
+// A game's own look (tools/client-build/game_settings.js) arrives as the custom
+// properties --g-still, --g-render, --g-smooth, --g-accent and --g-fill, which
+// have Icaro's values as fallbacks here. index.html has the font. Its letters are 8 pixels tall, so text sizes are
 // multiples of 8 px (in rem, to follow the browser's text size). The backdrop is
 // a file for each orientation (content/base/gen/launcher_art.js, dimmed so the
 // text on it stays readable).
@@ -29,12 +31,13 @@ const UI_STYLE = `
     #cbb70f 62.5% 75%, #bba70f 75% 87.5%, #ab970b 87.5%);
   --cream: linear-gradient(#fff7c7 37.5%, #f7d38b 37.5% 62.5%,
     #efbf77 62.5% 75%, #e7ab5f 75% 87.5%, #e3974f 87.5%);
-  --still: url("static/backdrop-wide.png"); --shade: transparent;
+  --still: var(--g-still, url("static/backdrop-wide.png"));
+  --shade: transparent;
   background: linear-gradient(var(--shade), var(--shade)),
     var(--still) center / cover no-repeat #0b0b0f;
-  image-rendering: pixelated; color: #ebebeb; color-scheme: dark;
+  image-rendering: var(--g-render, pixelated); color: #ebebeb; color-scheme: dark;
   font: 1rem/1.5 Pixel, ui-monospace, monospace;
-  -webkit-font-smoothing: none; overflow-wrap: anywhere; overflow: auto;
+  -webkit-font-smoothing: var(--g-smooth, none); overflow-wrap: anywhere; overflow: auto;
   padding: max(16px, env(safe-area-inset-top))
     max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom))
@@ -51,14 +54,15 @@ const UI_STYLE = `
 .ui-letters { display: inline-block; filter: drop-shadow(0.0625em 0 #2b1f00)
   drop-shadow(-0.0625em 0 #2b1f00) drop-shadow(0 0.0625em #2b1f00)
   drop-shadow(0 -0.0625em #2b1f00); }
-.ui-letters span { background: var(--gold); -webkit-background-clip: text;
+.ui-letters span { background: var(--g-fill, var(--gold)); -webkit-background-clip: text;
   background-clip: text; color: transparent; line-height: 1;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .ui button { font: inherit; min-height: 48px; min-width: 48px;
   padding: 6px 14px; color: #fff; background: #37374b;
   border: 2px solid var(--line); border-radius: 0; cursor: pointer;
   overflow-wrap: normal; flex-shrink: 0; max-width: 100%; }
-.ui button.ui-main { border-color: var(--edge); color: #fff393; }
+.ui button.ui-main { border-color: var(--g-accent, var(--edge));
+  color: var(--g-accent, #fff393); }
 .ui button.ui-quiet { background: none; border-color: transparent;
   color: #c9c8e6; text-decoration: underline; text-underline-offset: 4px; }
 .ui button:disabled { opacity: 0.5; cursor: default; }
@@ -78,7 +82,7 @@ const UI_STYLE = `
   border-radius: 0; }
 .ui input[aria-invalid="true"] { border-color: #ff8b7b; }
 .ui-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.ui-status { white-space: pre-wrap; color: #fff393; }
+.ui-status { white-space: pre-wrap; color: var(--g-accent, #fff393); }
 /* out of the way, not hidden: a screen reader reads what is put in it */
 .ui-status:empty { position: absolute; }
 .ui-help summary { color: #c9c8e6; text-decoration: underline;
@@ -96,7 +100,7 @@ const UI_STYLE = `
   .ui-name.ui-wide { flex-basis: 100%; }
 }
 @media (orientation: portrait) {
-  .ui { --still: url("static/backdrop-tall.png"); }
+  .ui { --still: var(--g-still, url("static/backdrop-tall.png")); }
 }
 @media (forced-colors: active), (prefers-contrast: more) {
   .ui { background-image: none; }

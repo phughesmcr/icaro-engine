@@ -34,6 +34,8 @@ import {
   Client_ReadGame,
 } from "../../../tools/client-build/game_ship.js";
 import {
+  Client_AccentContrast,
+  Client_CheckStyleFile,
   Client_GameSettings,
   CLIENT_ICARO_ICONS,
   Client_PngSize,
@@ -41,6 +43,8 @@ import {
   Client_SettingsPage,
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
+  Client_StylePlan,
+  Client_StyleWarnings,
 } from "../../../tools/client-build/game_settings.js";
 import {
   CLIENT_ITCH_LIMITS,
@@ -1755,5 +1759,425 @@ Deno.test("client build: a build over itch's limits is refused", () => {
     ]
   ) {
     assertThrows(() => Client_ItchCheck(files), why);
+  }
+});
+
+// ---- a game's style: colours, backdrops, font and loading text
+
+const bytesStarting = (head, size = 16) => {
+  const bytes = new Uint8Array(size);
+  bytes.set(head);
+  return bytes;
+};
+const PNG_HEAD = [137, 80, 78, 71, 13, 10, 26, 10];
+const FILES = {
+  png: bytesStarting(PNG_HEAD),
+  jpg: bytesStarting([0xff, 0xd8, 0xff]),
+  woff2: bytesStarting([0x77, 0x4f, 0x46, 0x32]),
+  woff: bytesStarting([0x77, 0x4f, 0x46, 0x46]),
+  ttf: bytesStarting([0, 1, 0, 0]),
+  otf: bytesStarting([0x4f, 0x54, 0x54, 0x4f]),
+};
+
+Deno.test("client build: style takes a strict colour, files beside icaro.json and one line of text", () => {
+  const style = settingsOf({
+    style: {
+      backdropWide: "wide.PNG",
+      backdropTall: "tall.jpg",
+      accent: "#D0A040",
+      font: "title.woff2",
+      loadingText: "The house lights go down.",
+    },
+  }).style;
+  assert(style.accent === "#d0a040", "the colour is lower case");
+  assert(Object.keys(style).length === 5, "all five");
+  assert(
+    settingsOf({ style: {} }).style !== undefined,
+    "every key is optional",
+  );
+
+  for (
+    const [bad, part] of [
+      [{ accent: "#fff" }, "accent: must be a colour"],
+      [{ accent: "#d0a040;}" }, "accent: must be a colour"],
+      [{ accent: "red" }, "accent: must be a colour"],
+      [{ accent: "#d0a04\n" }, "accent: must be a colour"],
+      [{ backdropWide: "a.gif" }, "backdropWide: must name"],
+      [{ backdropWide: "../a.png" }, "backdropWide: must name"],
+      [{ backdropTall: "dir/a.jpg" }, "backdropTall: must name"],
+      [{ font: "a.png" }, "font: must name"],
+      [{ font: "a.woff2.exe" }, "font: must name"],
+      [{ loadingText: "two\nlines" }, "loadingText: must be a line"],
+      [{ loadingText: " " }, "loadingText: must be a line"],
+      [{ colour: "#d0a040" }, "colour isn't a setting"],
+    ]
+  ) {
+    assertThrows(
+      () => settingsOf({ style: bad }),
+      new RegExp("style: .*" + part.replaceAll(".", "\\.")),
+      JSON.stringify(bad),
+    );
+  }
+  assertThrows(() => settingsOf({ style: [] }), /style: must be an object/);
+});
+
+Deno.test("client build: a style file must begin as its extension says", () => {
+  for (const [ext, bytes] of Object.entries(FILES)) {
+    Client_CheckStyleFile("a." + ext.toUpperCase(), bytes);
+    for (const [other, head] of Object.entries(FILES)) {
+      if (other === ext || (ext === "ttf" && other === "ttf")) continue;
+      assertThrows(
+        () => Client_CheckStyleFile("a." + ext, head),
+        /isn't a \./,
+        other + " passed as " + ext,
+      );
+    }
+  }
+  Client_CheckStyleFile("a.ttf", bytesStarting([0x74, 0x72, 0x75, 0x65]));
+  assertThrows(
+    () => Client_CheckStyleFile("a.png", new Uint8Array(0)),
+    /isn't/,
+  );
+});
+
+Deno.test("client build: a style plan has fixed paths, and one backdrop does for both", () => {
+  const plan = (style, files) =>
+    Client_StylePlan(settingsOf({ style }).style, files);
+  const wide = plan({ backdropWide: "My Picture.JPG" }, {
+    backdropWide: FILES.jpg,
+  });
+  assert(wide.wide === "static/game-backdrop-wide.jpg", wide.wide);
+  assert(wide.tall === wide.wide, "the tall one is the wide one");
+  assert(wide.files.length === 1, "written once");
+  const tall = plan({ backdropTall: "t.png" }, { backdropTall: FILES.png });
+  assert(
+    tall.wide === "static/game-backdrop-tall.png" && tall.tall === tall.wide,
+  );
+  const both = plan(
+    { backdropWide: "a.png", backdropTall: "b.jpg", font: "f.ttf" },
+    { backdropWide: FILES.png, backdropTall: FILES.jpg, font: FILES.ttf },
+  );
+  assert(
+    both.files.map(([p]) => p).join() ===
+      "static/game-backdrop-wide.png,static/game-backdrop-tall.jpg,static/game-font.ttf",
+  );
+  assert(both.font.type === "font/ttf" && both.font.format === "truetype");
+  const none = plan({}, {});
+  assert(none.files.length === 0 && none.wide === null && none.font === null);
+  assertThrows(() => plan({ font: "f.otf" }, {}), /no bytes/);
+});
+
+Deno.test("client build: a style's page keeps Icaro's look for what it doesn't set, and nothing of the game's names", async () => {
+  const index = await Deno.readTextFile(new URL("apps/web/index.html", root));
+  const page = (style, extra = {}) => {
+    const settings = settingsOf({ style, ...extra });
+    return Client_SettingsPage(index, settings, {
+      icon: false,
+      share: null,
+      style: style === undefined ? null : Client_StylePlan(settings.style, {
+        backdropWide: FILES.png,
+        backdropTall: FILES.jpg,
+        font: FILES.woff2,
+      }),
+    });
+  };
+  const plain = page(undefined);
+  assert(page({}) === plain, "an empty style changed the page");
+  assert(!plain.includes("game-style"), "a style block without a style");
+  assert(plain.includes('href="static/icaro.woff"'), "Icaro's font stays");
+
+  // the colour only
+  const coloured = page({ accent: "#d0a040" });
+  assert(coloured.includes("--g-accent: #d0a040;"), "the colour");
+  assert(!coloured.includes("--g-still:"), "a backdrop that isn't set");
+  assert(coloured.includes('href="static/icaro.woff"'), "the font stays");
+
+  // everything: the names the maker chose reach the page nowhere
+  const all = page({
+    backdropWide: "My Wide.png",
+    backdropTall: "tall one.jpg",
+    accent: "#112233",
+    font: "Title Font.woff2",
+    loadingText: 'Dark <b>& "quiet"',
+  });
+  for (const gone of ["My Wide", "tall one", "Title Font"]) {
+    assert(!all.includes(gone), gone + " is in the page");
+  }
+  for (
+    const part of [
+      '--g-still: url("static/game-backdrop-wide.png");',
+      '--g-still: url("static/game-backdrop-tall.jpg");',
+      "@media (orientation: portrait)",
+      "--g-render: auto;",
+      "--g-smooth: auto;",
+      '<link rel="preload" href="static/game-font.woff2" as="font" type="font/woff2" crossorigin>',
+      'src: url("static/game-font.woff2") format("woff2");',
+      '<p class="loading-line">Dark &lt;b&gt;&amp; &quot;quiet&quot;</p>',
+    ]
+  ) {
+    assert(all.includes(part), "missing " + part);
+  }
+  assert(!all.includes("icaro.woff"), "Icaro's font is still named");
+  // Vite writes the rule without spaces or quotes
+  const minified = Client_SettingsPage(
+    index.replace(
+      'src: url("static/icaro.woff") format("woff");',
+      'src:url(static/icaro.woff)format("woff")',
+    ),
+    settingsOf({ style: { font: "f.ttf" } }),
+    {
+      icon: false,
+      share: null,
+      style: Client_StylePlan(settingsOf({ style: { font: "f.ttf" } }).style, {
+        font: FILES.ttf,
+      }),
+    },
+  );
+  assert(
+    minified.includes('src: url("static/game-font.ttf") format("truetype");') &&
+      !minified.includes("icaro.woff"),
+    "the minified rule",
+  );
+  assert(!all.includes('<p class="loading-line">Hold'), "the description");
+  // one backdrop is both, with no orientation rule
+  const one = page({ backdropWide: "w.png" });
+  assert(!one.includes("@media (orientation: portrait) {\n\t\t\t:root"));
+  assert(one.includes("--g-still:"), "the one backdrop");
+  // the page reads the properties, with today's values as the fallbacks
+  const ui = await Deno.readTextFile(new URL("apps/web/src/page_ui.ts", root));
+  for (
+    const part of [
+      'var(--g-still, url("static/backdrop-wide.png"))',
+      'var(--g-still, url("static/backdrop-tall.png"))',
+      "var(--g-render, pixelated)",
+      "var(--g-smooth, none)",
+      "var(--g-fill, var(--gold))",
+      "var(--g-accent, #fff393)",
+    ]
+  ) {
+    assert(ui.includes(part), "page_ui.ts: " + part);
+  }
+  assert(index.includes("var(--g-accent, #fff)"), "the loading bar");
+});
+
+Deno.test("client build: the accent's contrast against the launcher is warned about under 4.5:1", () => {
+  const warn = (accent) =>
+    Client_StyleWarnings(settingsOf({ style: { accent } }));
+  assert(warn("#d0a040").length === 0, "gold is readable");
+  assert(warn("#ffffff").length === 0);
+  const dark = warn("#202030");
+  assert(
+    dark.length === 1 && /style\.accent #202030/.test(dark[0]),
+    dark.join(),
+  );
+  assert(
+    Client_StyleWarnings(settingsOf()).length === 0,
+    "no style, no warning",
+  );
+  const white = Client_AccentContrast("#ffffff");
+  assert(white > 19 && white < 20, "white on #0b0b0f is " + white);
+});
+
+Deno.test("client build: a built page's headers already allow a game's style, unloosened", async () => {
+  const csp = (await Client_Headers("<html></html>")).match(
+    /Content-Security-Policy: (.*)/,
+  )[1];
+  const rule = (name) => csp.split("; ").find((r) => r.startsWith(name + " "));
+  // fonts fall to default-src; images and the inline <style> are allowed
+  assert(rule("font-src") === undefined, "font-src: " + rule("font-src"));
+  assert(rule("default-src") === "default-src 'self'", rule("default-src"));
+  assert(rule("img-src") === "img-src 'self' data: blob:", rule("img-src"));
+  assert(
+    rule("style-src") === "style-src 'self' 'unsafe-inline'",
+    rule("style-src"),
+  );
+});
+
+Deno.test("client build: a game's style files are read from its folder and checked", async () => {
+  const text = (style) =>
+    new TextEncoder().encode(JSON.stringify({ ...REQUIRED, style }));
+  const pak = Pak_Write([{ name: "a.txt", data: new Uint8Array([1]) }]);
+  const dirs = [];
+  const read = async (files, style) => {
+    const dir = await dataDirOf({
+      "icaro/mygame/pak0.pak": pak,
+      "icaro/mygame/icaro.json": text(style),
+      ...Object.fromEntries(
+        Object.entries(files).map(([n, b]) => ["icaro/mygame/" + n, b]),
+      ),
+    });
+    dirs.push(dir);
+    return await Client_ReadGame(dir, "mygame", []).then(
+      (r) => r,
+      (e) => e.message,
+    );
+  };
+  try {
+    const good = await read(
+      { "w.png": FILES.png, "f.otf": FILES.otf, "x.txt": FILES.png },
+      { backdropWide: "w.png", font: "f.otf", accent: "#d0a040" },
+    );
+    assert(
+      good.page.style.backdropWide.byteLength === 16,
+      "the picture's bytes",
+    );
+    assert(good.page.style.backdropTall === null, "no tall one");
+    assert(good.skipped.join() === "x.txt", "skipped " + good.skipped.join());
+    assert(
+      (await read({}, undefined)).page.style === null,
+      "a style from no settings",
+    );
+    for (
+      const [files, style, part] of [
+        [{}, { backdropWide: "w.png" }, "which isn't there"],
+        [
+          { "w.png": FILES.jpg },
+          { backdropWide: "w.png" },
+          "isn't a .png file",
+        ],
+        [{ "f.woff2": FILES.woff }, { font: "f.woff2" }, "isn't a .woff2 file"],
+        [
+          { "w.jpg": new Uint8Array(0) },
+          { backdropTall: "w.jpg" },
+          "isn't a .jpg file",
+        ],
+      ]
+    ) {
+      const error = await read(files, style);
+      assert(
+        typeof error === "string" && error.includes(part),
+        JSON.stringify(style) + ": " + error,
+      );
+    }
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a game with a style joins with its own backdrops and font, and a new build id when they change", async () => {
+  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const page = await read("index.html");
+  const assets = ["assets/index-abcdefgh.js"];
+  const sw = Client_ServiceWorker(await read("sw.js"), assets, "e1");
+  const engineFiles = new Map([
+    ["index.html", page],
+    ["assets/index-abcdefgh.js", "code"],
+    ["sw.js", sw],
+    ["_headers", await Client_Headers(page)],
+    ["manifest.webmanifest", await read("manifest.webmanifest")],
+    ["privacy/index.html", await read("privacy/index.html")],
+    ["static/splash/1x2.png", "Icaro's"],
+    ...[
+      "static/backdrop-wide.png",
+      "static/backdrop-tall.png",
+      "static/icaro.woff",
+    ].map((path) => [path, "Icaro's"]),
+  ]);
+  const paks = [{
+    path: Client_GamePakPath("mygame", 0),
+    bytes: new Uint8Array([1]),
+  }];
+  const dirs = [];
+  const join = async (style, files) => {
+    const dir = await Deno.makeTempDir();
+    dirs.push(dir);
+    const dist = new URL("file://" + dir + "/");
+    for (const [path, text] of engineFiles) {
+      await Deno.mkdir(new URL(".", new URL(path, dist)), { recursive: true });
+      await Deno.writeTextFile(new URL(path, dist), text);
+    }
+    const result = await Client_JoinGame(dist, "mygame", paks, {
+      settings: settingsOf({ style }),
+      icon: null,
+      shareImage: null,
+      style: files,
+    });
+    const has = (path) =>
+      Deno.stat(new URL(path, dist)).then(() => true, () => false);
+    return {
+      ...result,
+      has,
+      sw: await Deno.readTextFile(new URL("sw.js", dist)),
+      page: await Deno.readTextFile(new URL("index.html", dist)),
+    };
+  };
+  try {
+    const style = { backdropWide: "w.png", font: "f.woff2", accent: "#d0a040" };
+    const files = { backdropWide: FILES.png, font: FILES.woff2 };
+    const first = await join(style, files);
+    assert(
+      first.added.includes("static/game-backdrop-wide.png") &&
+        first.added.includes("static/game-font.woff2"),
+      "added " + first.added.join(),
+    );
+    assert(
+      [
+        "static/backdrop-wide.png",
+        "static/backdrop-tall.png",
+        "static/icaro.woff",
+      ]
+        .every((path) => first.removed.includes(path)),
+      "removed " + first.removed.join(),
+    );
+    for (const path of first.removed) {
+      assert(await first.has(path) === false, path + " is still in dist");
+    }
+    assert(await first.has("static/game-backdrop-wide.png"), "the backdrop");
+    assert(await first.has("static/game-font.woff2"), "the font");
+    // the worker precaches the game's files in place of Icaro's
+    for (
+      const gone of [
+        '"static/backdrop-wide.png"',
+        '"static/backdrop-tall.png"',
+        '"static/icaro.woff"',
+      ]
+    ) {
+      assert(!first.sw.includes(gone), gone + " is still precached");
+    }
+    for (
+      const kept of [
+        '"static/game-backdrop-wide.png"',
+        '"static/game-font.woff2"',
+      ]
+    ) {
+      assert(first.sw.includes(kept), kept + " isn't precached");
+    }
+    assert(
+      !first.sw.includes("game-backdrop-tall"),
+      "a tall one that isn't there",
+    );
+    assert(first.page.includes("--g-accent: #d0a040;"), "the page's colour");
+
+    // the same files give the same build, a changed backdrop under the same
+    // name another, so a returning player's cached one is dropped
+    const again = await join(style, files);
+    assert(again.buildId === first.buildId, "the same files, another build");
+    const repainted = await join(style, {
+      ...files,
+      backdropWide: bytesStarting(PNG_HEAD, 17),
+    });
+    assert(
+      repainted.buildId !== first.buildId,
+      "a new backdrop, the same build",
+    );
+    assert(repainted.sw.includes(repainted.buildId), "the worker's cache name");
+    assert(!repainted.sw.includes(first.buildId), "the old cache name");
+    const refont = await join(style, {
+      ...files,
+      font: bytesStarting([0x77, 0x4f, 0x46, 0x32, 1]),
+    });
+    assert(refont.buildId !== first.buildId, "a new font, the same build");
+
+    // no style: Icaro's files stay, and nothing is added
+    const plain = await join(undefined, undefined);
+    assert(
+      plain.added.every((path) => path.startsWith("static/icaro/")),
+      "added " + plain.added.join(),
+    );
+    assert(await plain.has("static/backdrop-wide.png"), "Icaro's backdrop");
+    assert(await plain.has("static/icaro.woff"), "Icaro's font");
+    assert(plain.sw.includes('"static/icaro.woff"'), "Icaro's font precached");
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
   }
 });
