@@ -32,13 +32,25 @@
  *   folder of `data/`.
  * - `fexists` and `fremove` see only the written files, as FTEQW's do in its
  *   writable path.
+ * - The references have every file on disk. A page fetches some (sounds, music,
+ *   maps, pictures) only when they are asked for, and a builtin can't wait, so
+ *   `fopen` and `search_fopen` open such a file and `fsize` gives its size, but
+ *   a read gives nothing, with a warning, until the fetch it starts is done.
+ *   `buf_loadfile` and `fcopy` fail with the same warning, and work once the
+ *   file is here. Opening alone fetches nothing: programs use it to ask
+ *   whether a file exists.
  *
  * @module
  */
 
 import { conPrintf, conWarning } from "../../console/print.ts";
 import { USER_FILE_PREFIX } from "../../console/console_state.ts";
-import { comFindFile, comModDirs } from "../../fs/game_files.ts";
+import {
+  comEnsureFile,
+  comFindFile,
+  comModDirs,
+  comUnfetchedSize,
+} from "../../fs/game_files.ts";
 import { decodeLatin1 } from "../../fs/pak_format.ts";
 import {
   storageGetSetting,
@@ -105,6 +117,14 @@ export const PR_FILE_NAME_MAX = 128;
 /** Files a VM may hold open at once (FTEQW's `MAX_QC_FILES`) */
 const MAX_FILES = 256;
 
+/** A file the game has, but whose bytes the page has yet to fetch. */
+interface LateFile {
+  readonly path: string;
+  readonly size: number;
+  /** A read found no text yet, and the console was told */
+  told: boolean;
+}
+
 /** An open file: its text, one byte per character. */
 export interface QcFile {
   /** Settings key a written file is saved under; null when open for reading */
@@ -113,6 +133,8 @@ export interface QcFile {
   readonly folder: Folder | null;
   /** FTEQW's `FRIK_FILE_READNL`: fgets keeps the end of the line */
   readonly keepEnd: boolean;
+  /** Set until `data` has the text of a file opened before it was fetched */
+  late: LateFile | null;
   data: string;
   /** Next character fgets and fread read, and fputs and fwrite write */
   offset: number;
@@ -286,6 +308,46 @@ export function prLoadFile(name: string): string | null {
   return prLoad(qcvm, name);
 }
 
+function prLateAt(path: string): LateFile | null {
+  const size = comUnfetchedSize(path);
+  return size < 0 ? null : { path, size, told: false };
+}
+
+// The file prLoad would read as `name` if it were fetched, or null
+function prFindLate(name: string): LateFile | null {
+  const fixed = prFixFileName(name);
+  if (fixed === null) return null;
+  return prLateAt(fixed.path) ??
+    (fixed.fallback === null ? null : prLateAt(fixed.fallback));
+}
+
+// Fetches a late file (once, however often it is asked for), and says that
+// there is nothing to read until it is here
+function prFetchLate(late: LateFile, builtin: string): void {
+  comEnsureFile(late.path).catch(() => {});
+  if (late.told) return;
+  late.told = true;
+  conWarning(
+    "%s: %s is still being fetched, try again later\n",
+    builtin,
+    late.path,
+  );
+}
+
+// Whether an open file's text is here to read; if not, it is fetched
+function prArrived(file: QcFile, builtin: string): boolean {
+  const late = file.late;
+  if (late === null) return true;
+  const found = comUnfetchedSize(late.path) < 0 ? comFindFile(late.path) : null;
+  if (found === null) {
+    prFetchLate(late, builtin);
+    return false;
+  }
+  file.data = decodeLatin1(found.data.subarray(0, found.size));
+  file.late = null;
+  return true;
+}
+
 // Counts `length` characters of text under `key` in a folder, in place of what
 // was counted
 function prCharge(folder: Folder, key: string, length: number): void {
@@ -400,15 +462,21 @@ function prNewFile(file: QcFile): number {
 }
 
 /**
- * Opens text for reading as the active VM's file: a handle, for
- * `search_fopen`.
+ * Opens a file of the search path for reading as the active VM's, for
+ * `search_fopen`: a handle, or -1.
  */
-export function prOpenText(data: string): number {
+export function prOpenFound(path: string): number {
+  const late = prLateAt(path);
+  const found = late === null ? comFindFile(path) : null;
+  if (late === null && found === null) return -1;
   return prNewFile({
     key: null,
     folder: null,
     keepEnd: false,
-    data,
+    late,
+    data: found === null ?
+      "" :
+      decodeLatin1(found.data.subarray(0, found.size)),
     offset: 0,
     refused: false,
   });
@@ -457,8 +525,9 @@ function prPut(file: QcFile, text: string, builtin: string): number {
 /**
  * float(string filename, float mode, optional float mmapminsize) fopen =
  * #110: a handle, or -1. Modes are 0 read, 1 append, 2 write and FTEQW's 3
- * (read, and fgets keeps the line ends). Deviation: appending keeps the
- * file's text, which Quakespasm-Spiked truncates (it opens with "w+b").
+ * (read, and fgets keeps the line ends). Deviations: appending keeps the
+ * file's text, which Quakespasm-Spiked truncates (it opens with "w+b"), and a
+ * file the page has yet to fetch opens with nothing to read yet.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fopen
  */
 export function pfFopen(): void {
@@ -475,12 +544,14 @@ export function pfFopen(): void {
   let file: QcFile;
   if (mode === FRIK_FILE_READ || mode === FRIK_FILE_READNL) {
     const data = prLoad(qcvm, name, true);
-    if (data === null) return;
+    const late = data === null ? prFindLate(name) : null;
+    if (data === null && late === null) return;
     file = {
       key: null,
       folder: null,
       keepEnd: mode === FRIK_FILE_READNL,
-      data,
+      late,
+      data: data ?? "",
       offset: 0,
       refused: false,
     };
@@ -491,6 +562,7 @@ export function pfFopen(): void {
       key,
       folder: qcvm.builtinState.files.folder,
       keepEnd: false,
+      late: null,
       data,
       offset: data.length,
       refused: false,
@@ -527,6 +599,7 @@ export function pfFgets(): void {
     conWarning("PF_fgets: file not open for reading\n");
     return;
   }
+  if (!prArrived(file, "PF_fgets")) return;
   const { data, offset } = file;
   if (offset >= data.length) return;
   let end = data.indexOf("\n", offset);
@@ -619,7 +692,7 @@ export function pfFseek64(): void {
 // fsize's work: the size before; a size to change it to, for a written file,
 // cuts or pads it with NULs
 function prSize(file: QcFile, to: number | null): number {
-  const was = file.data.length;
+  const was = file.late !== null ? file.late.size : file.data.length;
   if (to === null || to < 0) return was;
   if (file.key === null) {
     conWarning("PF_fsize: a file open for reading can't change size\n");
@@ -684,6 +757,7 @@ export function pfFread(): void {
     conWarning("PF_fread: file not opened for reading\n");
     return;
   }
+  if (!prArrived(file, "PF_fread")) return;
   const count = Math.max(0, Math.min(size, file.data.length - file.offset));
   prPtrWriteChars(at, file.data, file.offset, count);
   file.offset += count;
@@ -724,8 +798,13 @@ export function pfBufLoadfile(): void {
   prSetGlobalFloat(OFS_RETURN, 0);
   const buf = prStrbufOf(prGlobalFloat(OFS_PARM1));
   if (buf === null) return;
-  const text = prLoad(qcvm, prGlobalString(OFS_PARM0));
-  if (text === null) return;
+  const name = prGlobalString(OFS_PARM0);
+  const text = prLoad(qcvm, name);
+  if (text === null) {
+    const late = prFindLate(name);
+    if (late !== null) prFetchLate(late, "PF_buf_loadfile");
+    return;
+  }
   // as the reference, a file that ends with a line end ends with an empty line
   for (const line of text.split("\n")) {
     if (!prStrbufPush(buf, line)) return;
@@ -859,6 +938,8 @@ export function pfFcopy(): void {
   const pair = prFixPair(prGlobalString(OFS_PARM0), prGlobalString(OFS_PARM1));
   const text = pair === null ? null : prLoad(qcvm, pair[0], true);
   if (pair === null || text === null) {
+    const late = pair === null ? null : prFindLate(pair[0]);
+    if (late !== null) prFetchLate(late, "PF_fcopy");
     prSetGlobalFloat(OFS_RETURN, -1);
     return;
   }

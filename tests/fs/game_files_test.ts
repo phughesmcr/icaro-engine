@@ -1550,6 +1550,7 @@ Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched a
     "the .lit has the map's path_id",
   );
   assertEqual(fs.findFile("demos/a.dem"), null, "a demo waits");
+  assertEqual(fs.unfetchedSize("demos/a.dem"), 4, "with its listed size");
   assertEqual(
     log.some((line) => line.startsWith("id1/csprogs.dat")),
     false,
@@ -1557,6 +1558,7 @@ Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched a
   );
   assertEqual(await fs.ensureFile("demos/a.dem"), true, "demo fetched");
   assertEqual(fs.loadFileAsString("demos/a.dem"), "demo", "demo read");
+  assertEqual(fs.unfetchedSize("demos/a.dem"), -1, "nothing left to fetch");
   fs.releaseFile("demos/a.dem");
   assertEqual(fs.findFile("demos/a.dem"), null, "let go");
   assertEqual(await fs.ensureFile("demos/a.dem"), true, "and fetched again");
@@ -2302,6 +2304,7 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
   for (const name of names.slice(0, 3)) {
     assertEqual(pakfs.findFile(name), null, name + " not held");
     assertEqual(pakfs.isUnfetched(name), true, name);
+    assertEqual(pakfs.unfetchedSize(name) > 0, true, name + "'s size");
     assertEqual(await pakfs.ensureFile(name), true, name + " fetched");
   }
   // a map a mod precaches as a model
@@ -2314,6 +2317,8 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
     assertEqual(pakfs.findFile(name), null, name + " let go");
   }
   assertEqual(pakfs.findFile("progs.dat").size, 1, "the rest stays");
+  assertEqual(pakfs.unfetchedSize("progs.dat"), -1, "nothing to fetch");
+  assertEqual(pakfs.unfetchedSize("sound/none.wav"), -1, "no such file");
 
   // the model cache takes a map's bytes, which it frees once they are read
   await pakfs.ensureFile("maps/a.bsp");

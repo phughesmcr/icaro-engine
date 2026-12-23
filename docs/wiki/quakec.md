@@ -399,6 +399,13 @@ scripts and debugger. `js_run_script` is refused.
   style past 255 (Quakespasm-Spiked takes 1024; id and QuakeSpasm 64). Demos keep 64.
 - `clientstat` refuses strings, as Ironwail and Quakespasm-Spiked do, though Arcane Dimensions asks for
   them.
+- A page fetches sounds, music, maps and most pictures only when something needs them,
+  and a builtin can't wait for a fetch. `fopen` and `search_fopen` open such a file all the
+  same, so a program can use them to ask whether it exists, and `fsize` knows its size.
+  The first read starts the fetch: until it is done `fgets` and `fread` give nothing, and
+  `buf_loadfile` and `fcopy` fail, each with a console warning, so try again in a later
+  frame. `whichpack` also says whether a file exists, and opens nothing. The headless
+  tools and servers read every file at once, so only a browser shows this.
 - A `cmd` that a client program sends while joining waits until the player is in the
   game. Quakespasm-Spiked sends it at once, and Arcane Dimensions' is lost.
 - Temporary strings share a ring of buffers, as in QuakeSpasm, so a mod that keeps one

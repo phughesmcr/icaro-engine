@@ -1385,6 +1385,27 @@ export class PakFileSystem {
   }
 
   /**
+   * The size of a file the search path has but `findFile` can't read yet, in
+   * a pak or listed loose: `ensureFile` has to fetch it first. Else -1.
+   */
+  unfetchedSize(filename: string): number {
+    const found = this.#locate(filename.toLowerCase(), filename);
+    if (found === null) return -1;
+    if (found.kind === "gamedir") {
+      const entry = found.entry;
+      return entry !== null && entry.data === null &&
+          (entry.blob === null || !canReadBlobSync()) ?
+        entry.size :
+        -1;
+    }
+    const { pack, file } = found;
+    const reader = pack.reader;
+    return reader !== null && reader.readSync === null && file.data === null ?
+      file.filelen :
+      -1;
+  }
+
+  /**
    * Not in C: the first `n` bytes of `filename` (all of it if shorter), or
    * `null`: from the bytes already read, else one ranged read of its pak
    * entry or loose file (a server that ignores the range sends the whole

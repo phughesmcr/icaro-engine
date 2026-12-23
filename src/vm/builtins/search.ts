@@ -25,11 +25,9 @@ import { conPrintf } from "../../console/print.ts";
 import {
   comAllFiles,
   comFileOrigin,
-  comFindFile,
   comListGameDirs,
 } from "../../fs/game_files.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_PARM3, OFS_RETURN } from "../opcodes.ts";
-import { decodeLatin1 } from "../../fs/pak_format.ts";
 import { prWildcmp } from "../string_buffer.ts";
 import {
   prGlobalFloat,
@@ -38,7 +36,7 @@ import {
   qcvm,
 } from "../progs.ts";
 import { prGlobalString, prSetTempString } from "../progs_strings.ts";
-import { prOpenText } from "./files.ts";
+import { prOpenFound } from "./files.ts";
 
 /** Searches open at once (Quakespasm-Spiked's `searches[16]`) */
 const MAX_SEARCHES = 16;
@@ -205,15 +203,8 @@ export function pfSearchGetpackagename(): void {
  * @see FTEQW engine/common/pr_bgcmd.c PF_search_fopen
  */
 export function pfSearchFopen(): void {
-  prSetGlobalFloat(OFS_RETURN, -1);
   const entry = prEntryOf();
-  if (entry === null) return;
-  const found = comFindFile(entry.name);
-  if (found === null) return;
-  prSetGlobalFloat(
-    OFS_RETURN,
-    prOpenText(decodeLatin1(found.data.subarray(0, found.size))),
-  );
+  prSetGlobalFloat(OFS_RETURN, entry === null ? -1 : prOpenFound(entry.name));
 }
 
 /**
