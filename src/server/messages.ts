@@ -223,7 +223,8 @@ export function svStartSound(
   }
 
   if (soundNum === MAX_SOUNDS || sv.soundPrecache[soundNum] == null) {
-    conPrintf("SV_StartSound: " + sample + " not precacheed\n");
+    // "precached", not WinQuake's misspelt "precacheed"
+    conPrintf("SV_StartSound: " + sample + " not precached\n");
     return;
   }
 
