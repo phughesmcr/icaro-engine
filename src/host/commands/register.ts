@@ -17,6 +17,7 @@ import {
   hostPingF,
   hostRateF,
   hostServerinfoF,
+  hostSetpauseF,
   hostStatusF,
 } from "./client.ts";
 import {
@@ -73,6 +74,7 @@ export function hostInitCommands(game: HostGame): void {
   cmdAddCommand("connect", hostConnectF);
   cmdAddCommand("name", hostNameF, CLIENT_OK);
   cmdAddCommand("pause", hostPauseF, CLIENT_OK);
+  cmdAddCommand("setpause", hostSetpauseF, CLIENT_OK);
   cmdAddCommand("say", hostSayF, CLIENT_OK);
   cmdAddCommand("say_team", hostSayTeamF, CLIENT_OK);
   cmdAddCommand("tell", hostTellF, CLIENT_OK);

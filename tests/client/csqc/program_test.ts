@@ -302,6 +302,7 @@ const BUILTINS = {
   break: 6,
   cvar: 45,
   localcmd: 46,
+  setpause: 531,
   cvar_set: 72,
   registercommand: 352,
   spawn: 14,
@@ -720,6 +721,56 @@ Deno.test("csqc trust: localcmd on the player's own server runs as typed", () =>
     assertEqual(keyState.keybindings[K_F12], "impulse 9", "local bind");
   } finally {
     cmdExecuteString("unbind F12", srcCommand);
+  }
+});
+
+Deno.test("csqc setpause asks the server once per state, and not for the state it has", () => {
+  const was = cl.paused;
+  const asked = (calls) => {
+    const sent = runInit(calls, false).forwarded;
+    return sent.split("setpause ").slice(1).map((s) => s[0]).join();
+  };
+  try {
+    cl.paused = 0;
+    assertEqual(
+      asked([["setpause", { f: 1 }], ["setpause", { f: 1 }]]),
+      "1",
+      "twice",
+    );
+    assertEqual(asked([["setpause", { f: 0 }]]), "", "unpaused already");
+    // the program sees the state it wants, so it may ask for the other later
+    assertEqual(
+      asked([["setpause", { f: 1 }], ["setpause", { f: 0 }], ["setpause", {
+        f: 1,
+      }]]),
+      "1,1",
+      "back and forth while the client's state stays",
+    );
+    cl.paused = 1;
+    assertEqual(asked([["setpause", { f: 1 }]]), "", "paused already");
+    assertEqual(
+      asked([["setpause", { f: 7 }], ["setpause", { f: 0 }]]),
+      "0",
+      "any non-zero is 1",
+    );
+    assertEqual(
+      asked([["setpause", { f: 0 }], ["setpause", { f: 0 }]]),
+      "0",
+      "unpause once",
+    );
+    const demo = cls.demoplayback;
+    cls.demoplayback = true;
+    try {
+      assertEqual(
+        asked([["setpause", { f: 0 }]]),
+        "",
+        "a demo's pause is the player's",
+      );
+    } finally {
+      cls.demoplayback = demo;
+    }
+  } finally {
+    cl.paused = was;
   }
 });
 
@@ -4406,6 +4457,7 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
     "EXT_CSQC",
     "EXT_CSQC_1",
     "DP_GFX_FONTS",
+    "DP_CSQC_SETPAUSE",
     "FTE_QC_CUSTOMSKINS",
     "FTE_CSQC_SERVERBROWSER",
     "FTE_CSQC_ALTCONSOLES",

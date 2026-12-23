@@ -91,6 +91,16 @@ close a screen of its own with it; returning true keeps the menu shut. It never 
 Shift+Escape, and a second Escape in a row, with no other key pressed between, always
 opens the menu, so a program can't keep a player on touch or a gamepad out of it.
 
+`setpause(paused)` (#531, `DP_CSQC_SETPAUSE`) pauses or unpauses the game. Unlike the
+`pause` command it sets the state, so asking twice, or for the state the game is in, does
+nothing, and a program that opens a menu can't swap "menu open" and "paused" with a lost
+or doubled command. It sends the `setpause <0|1>` command, so the server's rules apply
+as to `pause`: a guest can't pause, `pausable 0` refuses, and a pause tells every client
+(`svc_setpause`). A state it has asked for isn't asked again until the client shows
+another, so a refusal isn't repeated each frame. A demo ignores it. A `pause` the player
+types still toggles. DarkPlaces pauses a local game only and FTEQW sets an implicit
+pause of its own; here a program on any server asks and the server decides.
+
 ### Clicks and taps
 
 A program that is the server's own and has asked for the cursor (`setcursormode(TRUE)`)
@@ -209,6 +219,7 @@ Also missing from the server:
 
 - `traceline`'s extra flags and forms; it takes id's four arguments.
 - `WritePicture` and the `SV_PausedTic` hook.
+- `setpause` (#531, DarkPlaces and FTEQW have it in a server program too).
 - `sv_gameplayfix_random` (IW): `random()` can return 0, which Ironwail's never does.
 
 MenuQC, where a mod writes its own menus in `menu.dat` (QSS, FTE), is **not planned**:
@@ -275,7 +286,7 @@ full and draws its own view.
 
 | Area | Status | Not there yet |
 | --- | --- | --- |
-| HUD, console, print, damage and key hooks | done | `setpause`, `keynumtostring_omgwtf`, the `_menu` forms, the `vid_conwidth` and `vid_conheight` variables |
+| HUD, console, print, damage and key hooks | done | `keynumtostring_omgwtf`, the `_menu` forms, the `vid_conwidth` and `vid_conheight` variables |
 | Drawing the view (`CSQC_UpdateView`), up to four views a frame | partial | a skyroom outside what the server sends shows nothing; only the first view in VR |
 | Its own entities and models | partial | `RF_DEPTHHACK`, `RF_ADDITIVE`, `RF_USEAXIS`, `RF_NOSHADOW`; tags (`gettagindex`, `gettaginfo`, `rotatevectorsbytag`); `pushmove`, `getlight`, `frameforname`, `loadfromdata`; colliding with the server's entities |
 | Entities the server sends it (`SendEntity`, `CSQC_Ent_Update`), and messages both ways | done | `CSQC_Event`, and `F`, `I` and `U` in `sendevent` |

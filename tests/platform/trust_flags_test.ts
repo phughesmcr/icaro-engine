@@ -183,6 +183,8 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
     // Quakespasm-Spiked's (Cmd_AddCommand_ClientCommand): from a client it
     // only prints the serverinfo to it
     "serverinfo",
+    // Icaro's, for a client program's setpause
+    "setpause",
   ].sort();
   assertJson(flagged(CLIENT_OK), expected, "flagged");
   assertJson([...cmdClientNames()].sort(), expected, "Cmd_ClientNames");

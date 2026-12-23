@@ -49,6 +49,7 @@ export interface HostServerCmds {
   status: ServerCmd;
   name: ServerCmd;
   pause: ServerCmd;
+  setpause: ServerCmd;
   rate: ServerCmd;
   color: ServerCmd;
   ping: ServerCmd;
@@ -93,6 +94,7 @@ export const hostServerCmds: HostServerCmds = {
   status: missing,
   name: missing,
   pause: missing,
+  setpause: missing,
   rate: missing,
   color: missing,
   ping: missing,

@@ -336,6 +336,34 @@ function pfClBreak(): void {
   conPrintf("break statement\n");
 }
 
+/** the state `setpause` last asked the server for, or -1 */
+let setpauseAsked = -1;
+
+/**
+ * setpause #531: (paused) pauses the game, or unpauses it. Setting the state
+ * it is in does nothing, so unlike `pause` it can't swap "menu open" and
+ * "paused". The server decides as for `pause`: a guest can't, and
+ * `pausable 0` refuses. It asks the server with the `setpause` command,
+ * which tells every client. A state the server has already been asked for
+ * isn't asked again until the client shows another, so a refused request
+ * isn't repeated each frame.
+ * Deviation: DarkPlaces pauses a local game only, and FTEQW sets an implicit
+ * pause of its own; here a program on any server asks, and a demo ignores it.
+ * @see DarkPlaces clvm_cmds.c VM_CL_setpause (DP_CSQC_SETPAUSE)
+ * @see FTEQW engine/client/pr_csqc.c PF_cl_setpause
+ */
+function pfSetpause(): void {
+  const want = prGlobalFloat(OFS_PARM0) !== 0 ? 1 : 0;
+  if (cls.demoplayback === true || cls.state !== ca_connected) return;
+  if (want === (cl.paused !== 0 ? 1 : 0)) {
+    setpauseAsked = -1;
+    return;
+  }
+  if (want === setpauseAsked) return;
+  setpauseAsked = want;
+  cbufAddText("setpause " + want + "\n");
+}
+
 /**
  * localcmd #46. A server that isn't the player's own gets whole lines only,
  * run as its stuffed text is, with "cmd" allowed.
@@ -1029,6 +1057,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["fabs", pfMath.pfFabs, 43],
   ["cvar", pfCvars.pfCvar, 45],
   ["localcmd", pfClLocalcmd, 46],
+  ["setpause", pfSetpause, 531],
   ["vectoangles", pfMath.pfVectoangles, 51],
   ["sin", pfMath.pfSin, 60],
   ["cos", pfMath.pfCos, 61],
@@ -1498,6 +1527,7 @@ function clClearCSProgs(): void {
   scenePolyClear();
   csqcTargetClear();
   csqcFontClear();
+  setpauseAsked = -1;
   clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;

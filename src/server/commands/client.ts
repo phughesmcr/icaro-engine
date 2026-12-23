@@ -156,19 +156,24 @@ export function svNameF(ctx: CmdExecutionContext) {
   msgWriteString(sv.reliableDatagram, hostClient.name);
 }
 
-/** @see WinQuake/host_cmd.c Host_Pause_f */
-export function svPauseF(ctx: CmdExecutionContext) {
+/**
+ * Pauses or unpauses for `pause` (`want` null: toggles, as id's) and
+ * `setpause` (sets it, and does nothing when it is so already).
+ * @see WinQuake/host_cmd.c Host_Pause_f
+ */
+function svSetPaused(ctx: CmdExecutionContext, want: boolean | null) {
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
   const hostClient = hostCtxClient(ctx);
   if (hostClientIsGuest(hostClient)) {
     svClientPrintf(hostClient, "Only the host can pause.\n");
     return;
   }
+  if (want === sv.paused) return;
 
   if (cvarVariableValue("pausable") === 0) {
     svClientPrintf(hostClient, "Pause not allowed.\n");
   } else {
-    sv.paused = !sv.paused; // C: sv.paused ^= 1
+    sv.paused = want ?? !sv.paused; // C: sv.paused ^= 1
 
     if (sv.paused) {
       svBroadcastPrintf(
@@ -186,6 +191,26 @@ export function svPauseF(ctx: CmdExecutionContext) {
     msgWriteByte(sv.reliableDatagram, svc_setpause);
     msgWriteByte(sv.reliableDatagram, sv.paused ? 1 : 0);
   }
+}
+
+/** @see WinQuake/host_cmd.c Host_Pause_f */
+export function svPauseF(ctx: CmdExecutionContext) {
+  svSetPaused(ctx, null);
+}
+
+/**
+ * `setpause 0|1`: Icaro's, for a client program's `setpause` (#531, which
+ * DarkPlaces' and FTEQW's server programs have too), because `pause` only
+ * toggles and one command lost or sent twice swaps the two states.
+ * @see DarkPlaces svvm_cmds.c VM_SV_setpause
+ */
+export function svSetpauseF(ctx: CmdExecutionContext) {
+  const arg = cmdArgv(1);
+  if (cmdArgc() !== 2 || (arg !== "0" && arg !== "1")) {
+    svClientPrintf(hostCtxClient(ctx), "usage: setpause <0|1>\n");
+    return;
+  }
+  svSetPaused(ctx, arg === "1");
 }
 
 /**
