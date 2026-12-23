@@ -949,8 +949,12 @@ Deno.test("globalstat registers a stat that reads a global by name (#233)", () =
       ]),
       "registered stats",
     );
+    call(232, 52, 2, { int: 9 }); // the same again
+    assertEqual(printed.length, 0, "nothing to warn of");
     call(232, 50, 2, { int: 7 }); // the same index again is a field
     assertEqual(svCustomstats[0].glob, undefined, "replaced");
+    assertEqual(svCustomstats[0].fld, 7, "by the field");
+    assertEqual(printed.length, 2, "with a warning"); // its prefix, its text
   } finally {
     qcvm.prGlobaldefs = oldDefs;
     svCustomstats.length = 0;
