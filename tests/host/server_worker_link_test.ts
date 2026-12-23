@@ -19,6 +19,7 @@ import {
 import { serverWorkerStart } from "../../src/host/server_worker_link.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { cvarFindVar, cvarSet } from "../../src/console/cvar.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 
 /** A Worker that is ready at once and answers only what the test says. */
@@ -70,6 +71,37 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
     const worker = FakeWorker.last;
     try {
       assertEqual(await runFrames(worker, 8), 8, "answering");
+
+      // a cvar a program made as saved is the page's too, with its default;
+      // a bare change of one the page lacks is not made
+      const got = [];
+      const first = worker.port.onmessage;
+      worker.port.onmessage = (e) => {
+        if (e.data.t === "cvar") got.push(e.data);
+        first(e);
+      };
+      worker.port.postMessage({ t: "cvar", name: "zz_plain", value: "3" });
+      worker.port.postMessage({
+        t: "cvar",
+        name: "zz_prog",
+        value: "5",
+        def: "1",
+      });
+      await until(() => cvarFindVar("zz_prog") !== null);
+      assert(cvarFindVar("zz_plain") === null, "no cvar from a bare change");
+      const made = cvarFindVar("zz_prog");
+      assert(made !== null, "the page has it");
+      assertEqual(made.string, "5", "the Worker's value");
+      assertEqual(made.defaultString, "1", "and its registered default");
+      assertEqual(got.length, 0, "nothing sent back");
+      cvarSet("zz_prog", "9");
+      await until(() => got.length > 0);
+      assertEqual(
+        got[0].value,
+        "9",
+        "a change in the page's console reaches it",
+      );
+      worker.port.onmessage = first;
 
       // a save the page refuses is the Worker's to forget (sv_autoload)
       const invalid = [];

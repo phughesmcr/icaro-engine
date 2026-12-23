@@ -372,7 +372,16 @@ function changelevelFetch(filename: string): Promise<boolean> {
 
 function cvarChanged(variable: Cvar): void {
   if (mirroring === false) {
-    post({ t: "cvar", name: variable.name, value: variable.string });
+    post(
+      variable.program === true && variable.defaultString !== null ?
+        {
+          t: "cvar",
+          name: variable.name,
+          value: variable.string,
+          def: variable.defaultString,
+        } :
+        { t: "cvar", name: variable.name, value: variable.string },
+    );
   }
 }
 
