@@ -55,8 +55,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   in memory, so a reload starts a new room (except the reload after a lost graphics
   device). The ticket isn't tied to an address, and coming back has its own limit.
   Someone who knows only the code can join, but can't take, end or free it.
-- A room holds up to 16 players, or a game's `players.max`: _Max players_ in
-  Start Game, which starts at the game's `players.default` (`icaro.json`), else 4,
+- A room hosted in a browser holds up to 16 players, or a game's `players.max` if
+  that is less: _Max players_ in Start Game, which starts at the game's `players.default` (`icaro.json`), else 4,
   never above its `players.max`.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
@@ -118,8 +118,8 @@ play, so without the lobby a relayed player drops when theirs run out.
 
 Whoever publishes a game can run official servers for it: rooms that don't end when a
 player leaves, always on or only for an event such as a tournament. Each is one
-[game server](../../apps/room-server/README.md), which holds one room of up to 16 players
-over a WebSocket. Players don't need it to play with friends.
+[game server](../../apps/room-server/README.md), which holds one room of up to 24 players
+(see [Room size](#room-size)) over a WebSocket. Players don't need it to play with friends.
 
 1. Start the server with the game's map and rules, on a machine that stays on.
    `-maxperip` is the number of connections one address may open: for an event give it the
@@ -148,6 +148,57 @@ over a WebSocket. Players don't need it to play with friends.
   `http://127.0.0.1:8137/?base=librequake&connect=ws://127.0.0.1:26000`.
 - A player who couldn't join (the server was full or not up yet) is back at the menu, and
   has to join again: reloading the page doesn't retry.
+
+### Room size
+
+A dedicated room takes up to 24 players (`ROOM_MAX_PLAYERS` in
+`src/platform/player_limits.ts`; the engine's other limits on players follow it, and
+`tests/platform/player_limits_test.ts` checks that they do). A room hosted in a browser
+takes 16 (`BROWSER_HOST_MAX_PLAYERS`): the host's page serves every guest over WebRTC,
+whose datagrams are 1200 bytes, and 15 busy guests took 5.4 Mbit/s. The room's default
+size is unchanged (`players.default`, else 4), as is `maxclients`, so a mod that
+assumes 16 sees what it did.
+
+What the number rests on, measured with `deno task netplay` on a 12-core M4 Pro,
+32 headless clients at most on the same machine, LibreQuake's `lqdm7`, everyone running,
+jumping, turning and firing, 20 s windows, 2 runs each, the room at 60 Hz:
+
+| players | tick mean / p99 (ms) | room CPU | datagram, largest / mean (bytes) | down per client (KB/s) | busy snapshots over 1400 bytes |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 0.25 / 0.50 | 4 % | 675 / 152 | 9.8 | 0 |
+| 16 | 0.49 / 0.86 | 7 % | 1398 / 279 | 17 | 0 |
+| 24 | 0.85 / 1.66 | 11 % | 1399 / 428 | 26 | 0.1 to 0.5 % |
+| 32 | 1.5 / 4.0 | 16 % | 1399 / 565 | 35 | 3.1 to 3.8 % |
+
+- The server is cheap (16.7 ms is a tick), and prediction error did not grow with the
+  count: its p95 stayed at 0.02 to 0.05 units from 8 to 32 players, with 50 ms of lag or 5 %
+  loss too. The longest gap between snapshots went from 31 ms to 37 ms at 32.
+- The first hard limit is the datagram (`DATAGRAM_MTU`, 1400 bytes). At 24 a busy
+  snapshot fills it now and then, and `packet overflow` is printed: some packet entities
+  wait for the next snapshot. At 32 about 3.5 % of busy snapshots overflowed. A player's own
+  `svc_playerinfo` is never left out: players go out in slot order, and a player
+  stops being written when the datagram has no room for the player's own entry after it.
+  (Before, a high slot's own entry was lost the one time in four runs at 32 that the
+  datagram was full.)
+- Past 24, the 1400 bytes would need priority between players and other entities, or
+  a larger limit where the transport allows it. That is not done.
+- A quarter vCPU would hold 16 players if its core were within 3.5 times as slow as that Mac,
+  and 32 only within 1.6 times. A full room sends about 0.6 MB/s at 24 players.
+- Not measured: a real host's CPU, a real network, a browser's drawing of 24 players.
+
+**Spawn points are the limit in practice.** LibreQuake's deathmatch maps have 8 to 12
+(`lqdm1` 8, `lqdm3` 10, `lqdm7` 12, `lqdm4` 9, `lqdm10` 10), so a room larger than
+that has players spawn where another stands, and the spawn telefrags them: on `lqdm7`
+without cheats, 12 players left 1 dead at the end of a window and 24 left 11. The rules
+are Quake's (`SelectSpawnPoint`): a random point with no player near it, else any one.
+A game that wants 24 players needs 24 `info_player_deathmatch` entities, and the maps here
+are not changed. A game sets its own size with `players.default` and `players.max`
+in `icaro.json`, and the room picks `-maxclients` from them.
+
+The deathmatch scoreboard (Tab) is one column up to 16 players, as Quake's, and two
+columns of 16 rows for 17 to 32, which fit 200 lines; with more, the lowest rows are left
+out and the player's own row is kept. `record` refuses a game of more than 16 players
+(demos are for other engines, which stop there) and says how many it has.
 
 #### Where to host one
 
@@ -396,10 +447,11 @@ Connecting:
   the menu. An [official server](#official-servers) doesn't use the lobby; its
   `-maxperip` is the answer for a venue.
 - No official server is set up and no event has been run: the link and 16 players from one
-  address were tried only on one machine.
+  address were tried only on one machine, and 24 only with headless clients on one machine.
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
   each other, and the host prints `packet overflow` while some entities wait for a later
-  frame. No deathmatch map has been tried with 16 players.
+  frame. No deathmatch map has been tried with 16 players in a browser, and no map has the
+  spawn points for 24 (see [Room size](#room-size)).
 - On a Mac, a join between two browsers on one network stalls while macOS's
   firewall waits for the player to allow the browser's incoming connections,
   then fails with "Could not connect to the room". The local network permission
