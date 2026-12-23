@@ -101,7 +101,7 @@ Deno.test("two-column scoreboard fits 15-character names in 320 pixels", () => {
     let maxX = 0;
     for (const [x] of chars) maxX = Math.max(maxX, x + 8);
     assertEqual(maxX <= 320, true, "the right column ends at " + maxX);
-    for (const [x, w] of fills) {
+    for (const [x, , w] of fills) {
       assertEqual(x + w <= 320, true, "a box ends on the canvas");
     }
     const marker = chars.filter(([, , c]) => c === 12);
