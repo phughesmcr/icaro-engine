@@ -112,8 +112,11 @@ back. A pause the program took itself is left to the program.
 nothing, and a program that opens a menu can't swap "menu open" and "paused" with a lost
 or doubled command. It sends the `setpause <0|1>` command, so the server's rules apply
 as to `pause`: a guest can't pause, `pausable 0` refuses, and a pause tells every client
-(`svc_setpause`). A state it has asked for isn't asked again until the client shows
-another, so a refusal isn't repeated each frame. A demo ignores it. A `pause` the player
+(`svc_setpause`). It compares with the request not yet answered if there is one, else
+with the client's state, which lags behind a request: so open, close and open again
+before any answer sends 1, 0 and 1, and a state already asked for isn't asked again, so a
+refusal isn't repeated each frame. The server's answer, a level change and the program
+going end the request. A demo ignores it. A `pause` the player
 types still toggles. DarkPlaces pauses a local game only and FTEQW sets an implicit
 pause of its own; here a program on any server asks and the server decides.
 

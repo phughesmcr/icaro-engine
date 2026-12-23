@@ -349,17 +349,27 @@ function pfClBreak(): void {
   conPrintf("break statement\n");
 }
 
-/** the state `setpause` last asked the server for, or -1 */
+/**
+ * the state `setpause` last asked the server for and has no answer to (an
+ * svc_setpause, or the program going), or -1. While there is one the state to
+ * compare with is that request, not cl.paused, which lags behind it.
+ */
 let setpauseAsked = -1;
+
+/** clState.csqcSetpause: the server told the client the pause (svc_setpause) */
+function csqcSetpauseAnswered(): void {
+  setpauseAsked = -1;
+}
 
 /**
  * setpause #531: (paused) pauses the game, or unpauses it. Setting the state
  * it is in does nothing, so unlike `pause` it can't swap "menu open" and
  * "paused". The server decides as for `pause`: a guest can't, and
  * `pausable 0` refuses. It asks the server with the `setpause` command,
- * which tells every client. A state the server has already been asked for
- * isn't asked again until the client shows another, so a refused request
- * isn't repeated each frame.
+ * which tells every client. It compares with the request still unanswered if
+ * there is one, else with the client's state, so a close, a reopen and a close
+ * are three requests, and one that was asked for isn't asked again: a refusal
+ * (a guest, `pausable 0`) is no answer, and isn't repeated each frame.
  * Deviation: DarkPlaces pauses a local game only, and FTEQW sets an implicit
  * pause of its own; here a program on any server asks, and a demo ignores it.
  * @see DarkPlaces clvm_cmds.c VM_CL_setpause (DP_CSQC_SETPAUSE)
@@ -368,11 +378,8 @@ let setpauseAsked = -1;
 function pfSetpause(): void {
   const want = prGlobalFloat(OFS_PARM0) !== 0 ? 1 : 0;
   if (cls.demoplayback === true || cls.state !== ca_connected) return;
-  if (want === (cl.paused !== 0 ? 1 : 0)) {
-    setpauseAsked = -1;
-    return;
-  }
-  if (want === setpauseAsked) return;
+  const now = setpauseAsked !== -1 ? setpauseAsked : (cl.paused !== 0 ? 1 : 0);
+  if (want === now) return;
   setpauseAsked = want;
   cbufAddText("setpause " + want + "\n");
 }
@@ -1614,6 +1621,7 @@ function csqcSetHooks(): void {
   clState.csqcDeltaUpdate = csqc.full ? csqcDeltaUpdateHook : null;
   clState.csqcDeltaEnd = csqc.full ? csqcDeltaEndHook : null;
   clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
+  clState.csqcSetpause = csqc.active ? csqcSetpauseAnswered : null;
   clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
     csqcParseTempEntityHook :
     null;

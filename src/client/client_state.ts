@@ -163,6 +163,8 @@ interface ClState {
    * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
    */
   csqcParseTempEntity: (() => boolean) | null;
+  /** Not in C: svc_setpause arrived, so `setpause`'s request has its answer */
+  csqcSetpause: (() => void) | null;
   /**
    * scrUpdateScreen's view, in the program (CSQC_UpdateView): draws the frame's
    * view and returns true, or returns false when the engine has to
@@ -205,5 +207,6 @@ export const clState: ClState = {
   csqcDeltaEnd: null,
   csqcParseEvent: null,
   csqcParseTempEntity: null,
+  csqcSetpause: null,
   csqcUpdateView: null,
 };
