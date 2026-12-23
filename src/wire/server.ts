@@ -18,6 +18,7 @@ import {
   svPauseF,
   svPingF,
   svRateF,
+  svSetpauseF,
   svStatusF,
 } from "../server/commands/client.ts";
 import {
@@ -132,6 +133,7 @@ export function wireServerCalls(): void {
     status: svStatusF,
     name: svNameF,
     pause: svPauseF,
+    setpause: svSetpauseF,
     rate: svRateF,
     color: svColorF,
     ping: svPingF,

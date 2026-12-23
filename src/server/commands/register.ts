@@ -37,6 +37,7 @@ import {
   svPauseF,
   svPingF,
   svRateF,
+  svSetpauseF,
   svStatusF,
 } from "./client.ts";
 
@@ -79,6 +80,7 @@ export function svInitClientCommands(game: GameModule): void {
   cmdAddCommand("status", svStatusCmdF, CLIENT_OK);
   cmdAddCommand("name", withArgument(fromClient(svNameF)), CLIENT_OK);
   cmdAddCommand("pause", fromClient(svPauseF), CLIENT_OK);
+  cmdAddCommand("setpause", fromClient(svSetpauseF), CLIENT_OK);
   cmdAddCommand("say", svSayCmdF, CLIENT_OK);
   cmdAddCommand("say_team", svSayTeamCmdF, CLIENT_OK);
   cmdAddCommand("tell", fromClient(svTellF), CLIENT_OK);

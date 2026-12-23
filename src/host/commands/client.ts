@@ -83,6 +83,21 @@ export function hostPauseF(ctx: CmdExecutionContext) {
   hostServerCmds.pause(ctx);
 }
 
+/**
+ * `setpause 0|1`: a client program's `setpause` (csqc/program.ts), which
+ * sets the pause, where `pause` toggles it. A demo has none of it: its
+ * pause is the player's.
+ */
+export function hostSetpauseF(ctx: CmdExecutionContext) {
+  const clhost = clientHostState.host;
+  if (clhost !== null && clhost.cls.demoplayback) return;
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.setpause(ctx);
+}
+
 /** @see QW/server/sv_user.c SV_Rate_f */
 export function hostRateF(ctx: CmdExecutionContext) {
   if (ctx.source !== srcCommand) {

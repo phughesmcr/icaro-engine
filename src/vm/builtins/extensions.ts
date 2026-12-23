@@ -209,6 +209,7 @@ export const prClientQcextensions: readonly QcExtension[] = [
   qcExtension("EXT_CSQC", [300, 301, 302, 303, 304]),
   qcExtension("EXT_CSQC_1", [300, 301, 302, 303, 304, 371]),
   qcExtension("DP_GFX_FONTS", [356, 357]),
+  qcExtension("DP_CSQC_SETPAUSE", [531]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
   // the client's common builtins (shared.ts)
   // the server list (host_cache.ts)
