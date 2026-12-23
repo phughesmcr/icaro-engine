@@ -196,6 +196,42 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
   }
 });
 
+Deno.test("setpause sets the pause and does nothing twice; a guest can't, pausable 0 refuses", async () => {
+  await setup();
+  if (cvar.cvarFindVar("pausable") === null) {
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar("pausable", "1"));
+  }
+  const oldPausable = cvar.cvarVariableString("pausable");
+  try {
+    reset();
+    cvar.cvarSet("pausable", "1");
+    const rd = server.sv.reliableDatagram;
+    runAs(guestClient, "setpause 1");
+    assertEqual(server.sv.paused, false, "guest refused");
+    runAs(hostClient, "setpause 1");
+    assertEqual(server.sv.paused, true, "host pauses");
+    const told = rd.cursize;
+    runAs(hostClient, "setpause 1");
+    assertEqual(server.sv.paused, true, "twice is still paused");
+    assertEqual(rd.cursize, told, "and nothing more is sent");
+    runAs(hostClient, "setpause 0");
+    runAs(hostClient, "setpause 0");
+    assertEqual(server.sv.paused, false, "twice is still running");
+    runAs(hostClient, "setpause bogus");
+    assertEqual(server.sv.paused, false, "a bad argument changes nothing");
+    runAs(hostClient, "pause");
+    assertEqual(server.sv.paused, true, "pause still toggles");
+    runAs(hostClient, "pause");
+    assertEqual(server.sv.paused, false, "pause still toggles back");
+    cvar.cvarSet("pausable", "0");
+    runAs(hostClient, "setpause 1");
+    assertEqual(server.sv.paused, false, "pausable 0 refuses");
+  } finally {
+    cvar.cvarSet("pausable", oldPausable);
+    reset();
+  }
+});
+
 Deno.test("a guest's status shows only its own address", async () => {
   await setup();
   reset();

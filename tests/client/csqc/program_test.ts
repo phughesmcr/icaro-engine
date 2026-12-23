@@ -303,6 +303,7 @@ const BUILTINS = {
   break: 6,
   cvar: 45,
   localcmd: 46,
+  setpause: 531,
   cvar_set: 72,
   registercommand: 352,
   spawn: 14,
@@ -721,6 +722,81 @@ Deno.test("csqc trust: localcmd on the player's own server runs as typed", () =>
     assertEqual(keyState.keybindings[K_F12], "impulse 9", "local bind");
   } finally {
     cmdExecuteString("unbind F12", srcCommand);
+  }
+});
+
+Deno.test("csqc setpause compares with the request in flight, then the client's state", () => {
+  const was = cl.paused;
+  const before = cls.message.cursize;
+  const g = load({ CSQC_DrawHud: [] });
+  /** the program's setpause(v): what the server is sent, or "" */
+  const ask = (v) => {
+    const start = cls.message.cursize;
+    prSwitchQCVM(clQcvm);
+    try {
+      clQcvm.prGlobalsFloat[OFS_PARM0] = v;
+      clQcvm.prBuiltins[531]();
+    } finally {
+      prSwitchQCVM(null);
+    }
+    cbufExecute();
+    let sent = "";
+    for (let i = start; i < cls.message.cursize; i++) {
+      sent += String.fromCharCode(cls.message.data[i]);
+    }
+    cls.message.cursize = start;
+    const at = sent.indexOf("setpause ");
+    return at === -1 ? "" : sent[at + 9];
+  };
+  /** the server's svc_setpause */
+  const answer = (v) => {
+    cl.paused = v;
+    clState.csqcSetpause?.();
+  };
+  const asks = (...vs) =>
+    vs.map(ask).join(",").replace(/,+/g, ",").replace(/^,|,$/g, "");
+  try {
+    assert(g !== null, "loaded");
+    cl.paused = 0;
+    answer(0);
+    assertEqual(asks(1, 1), "1", "twice");
+    assertEqual(asks(0), "0", "closed before the answer: a 0 follows the 1");
+    assertEqual(asks(0), "", "and once");
+    answer(0);
+    assertEqual(asks(1, 0, 1), "1,0,1", "open, close, open before any answer");
+    answer(1);
+    assertEqual(asks(1), "", "paused already");
+    assertEqual(asks(7), "", "any non-zero is 1");
+    assertEqual(asks(0), "0", "unpause once");
+    assertEqual(asks(0), "");
+    answer(0);
+    // the player's own PAUSE key paused, then unpaused, between
+    assertEqual(asks(1), "1");
+    answer(1);
+    answer(0); // the key
+    assertEqual(asks(1), "1", "asked again after the player's unpause");
+    answer(1);
+    // a refusal is no answer, and isn't repeated each frame
+    answer(0);
+    assertEqual(asks(1, 1, 1, 1), "1", "a refused request is sent once");
+    // the program going clears the request in flight
+    clShutdownCSProgs();
+    cl.paused = 0;
+    load({ CSQC_DrawHud: [] });
+    assertEqual(asks(1), "1", "a new program asks afresh");
+    // a demo's pause is the player's
+    const demo = cls.demoplayback;
+    cls.demoplayback = true;
+    try {
+      answer(0);
+      assertEqual(asks(1), "", "demo");
+    } finally {
+      cls.demoplayback = demo;
+    }
+  } finally {
+    clShutdownCSProgs();
+    cl.paused = was;
+    cls.message.cursize = before;
   }
 });
 
@@ -4447,6 +4523,7 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
     "EXT_CSQC",
     "EXT_CSQC_1",
     "DP_GFX_FONTS",
+    "DP_CSQC_SETPAUSE",
     "FTE_QC_CUSTOMSKINS",
     "FTE_CSQC_SERVERBROWSER",
     "FTE_CSQC_ALTCONSOLES",
