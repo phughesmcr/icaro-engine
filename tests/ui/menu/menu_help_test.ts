@@ -2,6 +2,7 @@
 // limit rows) against WinQuake/menu.c.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { Pak_Write } from "../../../tools/formats/pak.js";
 import { assertEqual } from "../../support/assert.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 
@@ -11,6 +12,10 @@ const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../src/games/quake/menu.ts");
+const { comAddPack, comLoadPackFile } = await import(
+  "../../../src/fs/game_files.ts"
+);
+const { comArgsState } = await import("../../../src/console/args_state.ts");
 const menu_dispatch = await import(
   "../../../src/ui/menu/dispatch.ts"
 );
@@ -57,9 +62,10 @@ TC_BindClient({
   drawCachePic: pic,
   drawPic: record,
   drawTransPic: record,
-  drawSubPic: (x, y, p, srcY, srcH) =>
+  drawSubPic: (x, y, p, srcY, srcH, srcX, srcW) =>
     drawn.push(
-      p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH + "]",
+      p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH +
+        (srcW === p.width ? "" : " of " + srcX + "+" + srcW) + "]",
     ),
   drawCharacter: (_x, _y, num) => {
     characters += String.fromCharCode(num & 127);
@@ -155,31 +161,20 @@ stateTest(
 );
 
 stateTest(
-  "in a game the main menu adds Continue above Help, as a pic from the engine pak or as text",
+  "in a game the main menu adds Continue above Help, as text over a menu it doesn't know",
   () =>
     withMenu(() => {
-      // In a game the port adds Continue above the C rows: only that row
-      // comes from the engine pak
       TC_SetState({ sv: { active: true } });
-      cmd.cmdExecuteString("menu_main");
-      // without the engine pak the row is text
-      const bare = draw();
-      assertEqual(characters.includes("CONTINUE"), true, "text row");
-      assertEqual(bare.join().includes("continue"), false, "no pic");
       menu.mSetContinuePic(pic(menu.M_CONTINUE_PIC));
-      const inGame = draw();
-      for (
-        const want of [
-          menu.M_CONTINUE_PIC + "@72,32[0+21]",
-          "gfx/mainmenu.lmp@72,52[0+60]",
-        ]
-      ) {
-        if (inGame.includes(want) === false) {
-          throw new Error(
-            "in-game main menu lacks " + want + ": " + inGame.join(" "),
-          );
-        }
-      }
+      cmd.cmdExecuteString("menu_main");
+      const rows = draw();
+      assertEqual(characters.includes("CONTINUE"), true, "text row");
+      assertEqual(rows.join().includes("continue"), false, "no pic");
+      assertEqual(
+        rows.includes("gfx/mainmenu.lmp@72,52[0+60]"),
+        true,
+        "the C rows below it: " + rows.join(" "),
+      );
       while (mainCursor() !== 5) {
         menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
       }
@@ -323,3 +318,113 @@ stateTest(
     }
   },
 );
+
+// A gfx/mainmenu.lmp whose mMainLetters is `letters`: all transparent but for
+// 16 pixels of one row of its E, which are enough to give any CRC
+function mainMenu(letters) {
+  const lmp = new Uint8Array(8 + 240 * 112).fill(255);
+  const view = new DataView(lmp.buffer);
+  view.setInt32(0, 240, true);
+  view.setInt32(4, 112, true);
+  for (let bits = 0; bits < 65536; bits++) {
+    for (let i = 0; i < 16; i++) {
+      lmp[8 + 9 * 240 + 87 + i] = (bits >> i) & 1 ? 7 : 255;
+    }
+    if (menu.mMainLetters(lmp) === letters) return lmp;
+  }
+  throw new Error("no picture has the letters " + letters);
+}
+
+/** Mounts files as a game's pak, above the ones before, and opens the menu */
+function mainRowsWith(files) {
+  const modified = comArgsState.comModified;
+  const pak = Pak_Write(
+    Object.entries(files).map(([name, data]) => ({ name, data })),
+  );
+  comAddPack(comLoadPackFile("game.pak", pak.slice().buffer));
+  comArgsState.comModified = modified;
+  cmd.cmdExecuteString("menu_main");
+  return draw();
+}
+
+// These mount paks for the rest of the file, each above the last
+stateTest(
+  "Continue is in the letters of the menu it stands in, or the mod's own picture",
+  () =>
+    withMenu(() => {
+      TC_SetState({ sv: { active: true } });
+      menu.mSetContinuePic(pic(menu.M_CONTINUE_PIC));
+      const own = new Uint8Array(8);
+      const letters = (rows) => rows.filter((r) => r.includes(" of "));
+
+      let rows = mainRowsWith({
+        "gfx/mainmenu.lmp": mainMenu(menu.LETTERS_LIBREQUAKE),
+      });
+      assertEqual(
+        rows.includes(menu.M_CONTINUE_PIC + "@72,32[0+20]"),
+        true,
+        "LibreQuake: the engine pak's: " + rows.join(" "),
+      );
+      menu.mSetContinuePic(null);
+      draw();
+      assertEqual(characters.includes("CONTINUE"), true, "text without it");
+      menu.mSetContinuePic(pic(menu.M_CONTINUE_PIC));
+
+      const quake = mainMenu(menu.LETTERS_QUAKE);
+      rows = mainRowsWith({ "gfx/mainmenu.lmp": quake });
+      assertEqual(characters.includes("CONTINUE"), false, "id's: no text");
+      assertEqual(rows.join().includes("continue"), false, "id's: no picture");
+      // the C in three parts, then O N T I N U E
+      assertEqual(letters(rows).length, 10, "id's letters");
+      assertEqual(
+        letters(rows)[3],
+        "gfx/mainmenu.lmp@91,35[43+13 of 67+21]",
+        "the O of OPTIONS",
+      );
+
+      // a mod's recoloured menu has the same letters
+      const recoloured = quake.map((c, i) => i >= 8 && c !== 255 ? 99 : c);
+      rows = mainRowsWith({ "gfx/mainmenu.lmp": recoloured });
+      assertEqual(letters(rows).length, 10, "recoloured");
+
+      rows = mainRowsWith({ "gfx/menucontinue.lmp": own });
+      assertEqual(
+        rows.includes("gfx/menucontinue.lmp@72,32[0+20]"),
+        true,
+        "the mod's own: " + rows.join(" "),
+      );
+      assertEqual(letters(rows).length, 0, "instead of the letters");
+
+      // under a mod with a menu of its own, that picture isn't for this menu
+      rows = mainRowsWith({ "gfx/mainmenu.lmp": quake });
+      assertEqual(rows.join().includes("menucontinue"), false, "another mod's");
+    }),
+);
+
+stateTest(
+  "the Launcher row is a mod's gfx/menulauncher.lmp, or text",
+  () =>
+    withMenu(() => {
+      if (cmd.cmdExists("menu_launcher") === false) {
+        cmd.cmdAddCommand("menu_launcher", () => {});
+      }
+      mainRowsWith({ "a.txt": new Uint8Array(1) });
+      assertEqual(characters.includes("LAUNCHER"), true, "text");
+      const rows = mainRowsWith({ "gfx/menulauncher.lmp": new Uint8Array(8) });
+      assertEqual(characters.includes("LAUNCHER"), false, "no text");
+      assertEqual(
+        rows.includes("gfx/menulauncher.lmp@72,152[0+20]"),
+        true,
+        rows.join(" "),
+      );
+    }),
+);
+
+Deno.test("mMainLetters: a picture of another size, or cut short, has none", () => {
+  const lmp = mainMenu(menu.LETTERS_QUAKE);
+  assertEqual(menu.mMainLetters(lmp), menu.LETTERS_QUAKE, "whole");
+  assertEqual(menu.mMainLetters(lmp.subarray(0, 5000)), -1, "cut short");
+  assertEqual(menu.mMainLetters(null), -1, "none");
+  new DataView(lmp.buffer).setInt32(0, 142, true);
+  assertEqual(menu.mMainLetters(lmp), -1, "another width");
+});

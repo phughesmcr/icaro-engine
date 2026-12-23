@@ -151,12 +151,15 @@ export function mDrawTransPic(x: number, y: number, pic: ClientPic): void {
   }
 }
 
+/** Part of a pic: the whole width of its rows, unless srcX and srcW are given */
 export function mDrawSubPic(
   x: number,
   y: number,
   pic: ClientPic,
   srcY: number,
   srcH: number,
+  srcX = 0,
+  srcW: number = pic !== null ? pic.width : 0,
 ): void {
   if (pic !== null) {
     qcServices.drawSubPic(
@@ -165,6 +168,8 @@ export function mDrawSubPic(
       pic,
       srcY,
       srcH,
+      srcX,
+      srcW,
     );
   }
 }

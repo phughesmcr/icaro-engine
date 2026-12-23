@@ -18,6 +18,7 @@ import {
 } from "../../platform/key_codes.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { comFindFile } from "../../fs/game_files.ts";
+import { crcInit, crcProcessByte, crcValue } from "../../util/crc.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
 import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";
 import {
@@ -159,7 +160,72 @@ function mMainRowCount() {
 // Whether the content has the two rows Ironwail adds (M_CheckMods)
 let mMainModsgfx = false;
 
-/** The Continue row's picture, in Icaro's engine pak */
+// Pictures a mod can give for the two rows the port adds, as gfx/menumods.lmp
+// is Ironwail's for Mods. Whether the content has them: mMenuMainF
+const CONTINUE_GFX = "gfx/menucontinue.lmp";
+const LAUNCHER_GFX = "gfx/menulauncher.lmp";
+let mMainContinuegfx = false;
+let mMainLaunchergfx = false;
+
+// CONTINUE in the letters of id's gfx/mainmenu.lmp, which has no such row:
+// source x, y, width and height, then where that goes in the row. There is no
+// C, so it is the left of OPTIONS' O with the ends of SINGLE's S and E.
+// deno-fmt-ignore
+const CONTINUE_LETTERS = new Uint8Array([
+  0,  41, 11, 16,  0,   1,
+  13, 0,  7,  6,   12,  1,
+  98, 10, 6,  5,   12,  12,
+  67, 43, 21, 13,  19,  3, // O
+  88, 43, 18, 14,  40,  3, // N
+  52, 83, 18, 16,  59,  3, // T
+  43, 83, 8,  13,  78,  3, // I
+  88, 43, 18, 14,  88,  3, // N
+  23, 83, 19, 13,  107, 3, // U
+  87, 2,  17, 13,  127, 3, // E
+]);
+const MAINMENU_WIDTH = 240;
+const MAINMENU_HEIGHT = 112;
+
+/**
+ * mMainLetters of id's gfx/mainmenu.lmp. The rerelease's, Copper's and Arcane
+ * Dimensions' have the same letters there.
+ */
+export const LETTERS_QUAKE = 0x5f3d;
+/** mMainLetters of LibreQuake's, whose letters M_CONTINUE_PIC is drawn like. */
+export const LETTERS_LIBREQUAKE = 0x8cb7;
+// of the content's gfx/mainmenu.lmp (mMenuMainF)
+let mMainLettering = -1;
+
+/**
+ * Not in C: a CRC of the shapes, whatever their colours, that CONTINUE_LETTERS
+ * takes from a gfx/mainmenu.lmp; -1 for one of another size.
+ */
+export function mMainLetters(lmp: Uint8Array | null): number {
+  if (lmp === null || lmp.length < 8 + MAINMENU_WIDTH * MAINMENU_HEIGHT) {
+    return -1;
+  }
+  const view = new DataView(lmp.buffer, lmp.byteOffset, 8);
+  if (
+    view.getInt32(0, true) !== MAINMENU_WIDTH ||
+    view.getInt32(4, true) !== MAINMENU_HEIGHT
+  ) {
+    return -1;
+  }
+  let crc = crcInit();
+  for (let i = 0; i < CONTINUE_LETTERS.length; i += 6) {
+    const x = CONTINUE_LETTERS[i];
+    const y = CONTINUE_LETTERS[i + 1];
+    for (let row = y; row < y + CONTINUE_LETTERS[i + 3]; row++) {
+      const start = 8 + row * MAINMENU_WIDTH + x;
+      for (let p = start; p < start + CONTINUE_LETTERS[i + 2]; p++) {
+        crc = crcProcessByte(crc, lmp[p] === 255 ? 0 : 1); // 255: transparent
+      }
+    }
+  }
+  return crcValue(crc);
+}
+
+/** The Continue row's picture under LibreQuake, in Icaro's engine pak */
 export const M_CONTINUE_PIC = "icaro/menu/continue.png";
 // decoded by the app (mLoadPics); null without the engine pak
 let mContinuePic: ClientPic = null;
@@ -170,8 +236,8 @@ export function mSetContinuePic(pic: ClientPic): void {
 }
 
 /**
- * Not in C: GameClient.loadPics. Without the Continue picture the main menu
- * draws the row as text.
+ * Not in C: GameClient.loadPics. Without the Continue picture LibreQuake's main
+ * menu draws the row as text.
  */
 export async function mLoadPics(
   load: (path: string) => Promise<ClientPic>,
@@ -200,6 +266,43 @@ function mCheckCustomGfx(path: string, basepath: string) {
 export function mMenuMainF(): void {
   mMainOpen();
   mMainModsgfx = mCheckCustomGfx("gfx/menumods.lmp", "gfx/mainmenu.lmp");
+  mMainContinuegfx = mCheckCustomGfx(CONTINUE_GFX, "gfx/mainmenu.lmp");
+  mMainLaunchergfx = mCheckCustomGfx(LAUNCHER_GFX, "gfx/mainmenu.lmp");
+  const main = comFindFile("gfx/mainmenu.lmp");
+  mMainLettering = mMainLetters(main !== null ? main.data : null);
+}
+
+/**
+ * Not in C: the Continue row, with its middle line of text at y. The mod's own
+ * picture, or else CONTINUE in the letters of the menu it stands in; text where
+ * those aren't known.
+ */
+function mDrawContinue(y: number) {
+  if (mMainContinuegfx) {
+    mDrawPicRow(y, qcServices.drawCachePic(CONTINUE_GFX), 0, "CONTINUE");
+  } else if (mMainLettering === LETTERS_QUAKE) {
+    const p = qcServices.drawCachePic("gfx/mainmenu.lmp");
+    for (let i = 0; i < CONTINUE_LETTERS.length; i += 6) {
+      mDrawSubPic(
+        72 + CONTINUE_LETTERS[i + 4],
+        y - 6 + CONTINUE_LETTERS[i + 5],
+        p,
+        CONTINUE_LETTERS[i + 1],
+        CONTINUE_LETTERS[i + 3],
+        CONTINUE_LETTERS[i],
+        CONTINUE_LETTERS[i + 2],
+      );
+    }
+  } else {
+    const librequake = mMainLettering === LETTERS_LIBREQUAKE;
+    mDrawPicRow(y, librequake ? mContinuePic : null, 0, "CONTINUE");
+  }
+}
+
+/** Not in C: the Launcher row, with its middle line of text at y. */
+function mDrawLauncher(y: number) {
+  const p = mMainLaunchergfx ? qcServices.drawCachePic(LAUNCHER_GFX) : null;
+  mDrawPicRow(y, p, 0, "LAUNCHER");
 }
 
 // mainmenu.lmp with the Mods row in the middle (Ironwail M_Main_Draw)
@@ -235,27 +338,20 @@ function mMainDraw() {
   mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
-  // above it while in a game. Only that row comes from Icaro's engine pak
-  // (M_CONTINUE_PIC, 21 px of Icaro's own plain lettering, since neither id1
-  // nor LibreQuake has a Continue graphic), as text without it; the five C
-  // rows always come from the game's data, whose fourth row reads HELP,
-  // because it opens M_Menu_Help_f. Ironwail's Mods row splits them after the
-  // third.
+  // above it while in a game (mDrawContinue). The five C rows always come from
+  // the game's data, whose fourth row reads HELP, because it opens
+  // M_Menu_Help_f. Ironwail's Mods row splits them after the third.
   const mainPic = qcServices.drawCachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
-    if (mContinuePic !== null) {
-      mDrawSubPic(72, 32, mContinuePic, 0, 21);
-    } else {
-      mPrint(74, 32 + 6, "CONTINUE");
-    }
+    mDrawContinue(32 + 6);
     mMainDrawRows(52, mainPic);
   } else {
     mMainDrawRows(32, mainPic);
   }
 
   if (cmdExists(LAUNCHER_COMMAND)) {
-    mPrint(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
+    mDrawLauncher((inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6);
   }
 
   mDrawDot(38 + mMainCursor * 20);
@@ -270,12 +366,12 @@ function mMainDrawRow(i: number, y: number) {
       null;
     mDrawPicRow(y, mods, 0, "MODS");
   } else if (row < 0) {
-    mDrawPicRow(y, mContinuePic, 0, "CONTINUE");
+    mDrawContinue(y);
   } else if (row < MAIN_ITEMS) {
     const p = qcServices.drawCachePic("gfx/mainmenu.lmp");
     mDrawPicRow(y, p, row < 3 ? row : row - 1, MAIN_NAMES[row]);
   } else {
-    mPrint(74, y, "LAUNCHER");
+    mDrawLauncher(y);
   }
 }
 

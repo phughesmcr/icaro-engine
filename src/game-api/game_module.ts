@@ -226,6 +226,8 @@ export interface ClientServices {
     pic: ClientPic,
     srcY: number,
     srcH: number,
+    srcX?: number,
+    srcW?: number,
   ) => void;
   readonly drawCharacter: (x: number, y: number, num: number) => void;
   readonly drawString: (x: number, y: number, str: string) => void;

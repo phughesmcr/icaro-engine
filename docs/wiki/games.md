@@ -48,6 +48,35 @@ letters, digits, `_`, `-` and `.`, because it goes into URLs and storage keys;
 QuakeSpasm refuses only paths. `id1`, `rerelease`, `librequake`, `icaro`,
 `maps`, `music`, `screenshots` and `splash` are reserved.
 
+## A mod's own menu pictures
+
+Put these in the mod's pak, or loose in its folder. Nothing else names them, so
+`icaro.json` has no setting for them. They are Quake's `.lmp` pictures, in the
+palette, with colour 255 transparent. Under Quake's menus:
+
+| Picture | Row or part | Without it |
+| --- | --- | --- |
+| `gfx/mainmenu.lmp` | the main menu's own five rows, 20 pixels each: Single Player, Multiplayer, Options, Help, Quit | id's |
+| `gfx/menucontinue.lmp` | Continue, in a game | see below |
+| `gfx/menumods.lmp` | Mods, as in Ironwail | text |
+| `gfx/menulauncher.lmp` | Launcher, on the web page | text |
+| `gfx/sp_maps.lmp` | the single player menu's Maps, as in Ironwail | text |
+| `gfx/qplaque.lmp`, `gfx/ttl_main.lmp`, `gfx/menudot1.lmp` to `6` | the plaque, the title and the cursor | id's |
+
+A single row's picture is 20 pixels high (a shorter one gives text) and is drawn
+where `mainmenu.lmp`'s rows are, 72 pixels from the left of the 320-pixel menu.
+It counts only from the same game directory as the `mainmenu.lmp` in use, or one
+above it, so a mod with its own menu never shows another mod's row.
+
+Without `menucontinue.lmp`, the engine spells CONTINUE from the letters of
+`mainmenu.lmp` when they have the shapes of id's, whatever their colours, as in
+the rerelease, Copper and Arcane Dimensions. LibreQuake has a picture in the
+engine pak, and any other menu gets text (`mDrawContinue` in
+`src/games/quake/menu.ts`).
+
+Under the base's menus (`src/games/icaro/menu.ts`) all eight rows, from Continue
+to Launcher, are one picture, `gfx/icaro_main.lmp`, 20 pixels each.
+
 ## The portal game
 
 `content/portal/` is a game directory of Icaro's own over the base, `portal`,

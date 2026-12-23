@@ -88,11 +88,12 @@ Software's art.
   backdrops are the base's start map through the base's palette,
   `content/base/gfx/palette.lmp`, which is Quake's (above). The font is the
   base's own small lettering (`content/base/gen/webfont.js`), drawn for Icaro.
-- **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
-  which Icaro adds above Quake's rows while in a game, in plain block letters
-  drawn for Icaro as a text bitmap and built into the engine pak
+- **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row
+  under LibreQuake, which Icaro adds above the game's rows while in a game, in plain
+  block letters drawn for Icaro as a text bitmap and built into the engine pak
   (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
-  other menu rows and graphics come from the loaded game data.
+  other menu rows and graphics come from the loaded game data; under Quake, so do
+  the letters of Continue, taken from its menu picture as it is drawn.
 - **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
