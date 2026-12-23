@@ -181,6 +181,10 @@ and the page names the game's itch page (`<meta name="icaro-itch">`, the `url`):
   the launcher, as the default,
   `/mp/lobby` on the page's host, would be itch's CDN.
 
+A game whose `icaro.json` has `players.max` of 1 gets `<meta name="icaro-solo">` and
+offers no rooms on any page, itch or not, with or without a `lobby`: no Rooms row,
+no Join a room on the launcher, no Multiplayer menu. A `?room=` link still joins.
+
 Rooms need [the game's own lobby](../../apps/lobby/worker/README.md#a-game-on-itchio).
 An invite there links to the itch page with `?room=<code>`, as itch doesn't support sharing the
 frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to the game:
@@ -196,7 +200,14 @@ frame's own address (`src/ui/menu/invite.ts`). itch doesn't pass that query to t
   type, or points to the code when the link is over 40 characters.
 
 The build stops at itch's limits: 1,000 files, 500 MB in all, 200 MB a file,
-240 characters a path (and at the client build's own 25 MiB a file).
+240 characters a path. A pak over Cloudflare's 25 MiB is fine here, and is
+refused by `client-build` and `client-build-game`. An icon, share picture and
+`icaro.json` keep the 25 MiB limit.
+
+`client-build-itch` leaves its `apps/web/dist/` behind, and that may hold a file
+Cloudflare's assets refuse (over 25 MiB). The build says so when it does. Don't
+deploy that `dist/`: `deno task client-build` empties it first, and a deploy of
+the oversized one would hit Cloudflare's limit.
 
 On itch's Edit game page:
 

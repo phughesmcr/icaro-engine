@@ -9,6 +9,7 @@
 import { zipSync } from "fflate";
 import { PAGE_ITCH_META } from "../../src/platform/page_settings.ts";
 import { CLIENT_HEADERS_FILE, Client_ReplaceOnce } from "./bundle.js";
+import { CLIENT_CLOUDFLARE_LIMIT } from "./policy.js";
 
 /** Where the zips go (git ignores it). */
 export const CLIENT_ITCH_DIR = "apps/web/dist-itch/";
@@ -21,6 +22,16 @@ export const CLIENT_ITCH_LIMITS = Object.freeze({
   fileBytes: 200e6,
   pathLength: 240,
 });
+
+/**
+ * The per-file limit a build is checked against: itch's for an itch.io build,
+ * Cloudflare's for the rest. { bytes, host }.
+ */
+export function Client_FileLimit(itch) {
+  return itch ?
+    { bytes: CLIENT_ITCH_LIMITS.fileBytes, host: "itch.io" } :
+    CLIENT_CLOUDFLARE_LIMIT;
+}
 
 // The headers file is Cloudflare's, the worker and the manifest are what make
 // an installed, offline app of a site, which a frame on another's page isn't

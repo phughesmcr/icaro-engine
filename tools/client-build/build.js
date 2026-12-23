@@ -55,18 +55,19 @@ import {
   CLIENT_SETTINGS_FILE,
   CLIENT_SETTINGS_UNUSED,
 } from "./game_settings.js";
-import { CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.js";
+import { Client_FileLimit, CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.js";
 import { Client_JoinGame } from "./join.js";
 import {
   CLIENT_BASE_PAK,
   Client_CheckDist,
+  CLIENT_CLOUDFLARE_LIMIT,
   CLIENT_DIRS,
   Client_DistPath,
   CLIENT_EMPTY_LISTING,
   CLIENT_ENGINE_PAK,
   CLIENT_FILES,
+  Client_LimitText,
   Client_ListingPath,
-  CLIENT_MAX_FILE_BYTES,
   CLIENT_PAK_DIRS,
   CLIENT_PAKS,
   Client_SelectFiles,
@@ -133,10 +134,10 @@ async function listDist(dist, prefix, out) {
 
 // Client_ReadGame for the build: reports what it left out and compared, and
 // exits on a problem
-async function readGame(dataDir, game, own) {
+async function readGame(dataDir, game, own, limit) {
   let result;
   try {
-    result = await Client_ReadGame(dataDir, game, own);
+    result = await Client_ReadGame(dataDir, game, own, limit);
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));
   }
@@ -190,11 +191,11 @@ async function zipForItch(root, dist, paths, game) {
   );
 }
 
-/** Throws if dist/ has a file over the asset limit; returns its size. */
-async function checkSize(url, path) {
+/** Fails if dist/ has a file over limit ({ bytes, host }); returns its size. */
+async function checkSize(url, path, limit) {
   const size = (await Deno.stat(url)).size;
-  if (size > CLIENT_MAX_FILE_BYTES) {
-    fail(path + " is " + size + " bytes, over the 25 MiB asset limit");
+  if (size > limit.bytes) {
+    fail(path + " is " + size + " bytes, over the " + Client_LimitText(limit));
   }
   return size;
 }
@@ -368,10 +369,11 @@ async function main() {
 
   // a game directory's paks, checked before dist/ is touched
   const game = Client_GameArg(Deno.args);
+  const itch = Deno.args.includes("--itch");
+  const limit = Client_FileLimit(itch);
   const { paks: gamePaks, page: pageSettings } = game === null ?
     { paks: [], page: null } :
-    await readGame(DataDir_Get(), game, [pak, enginePak]);
-  const itch = Deno.args.includes("--itch");
+    await readGame(DataDir_Get(), game, [pak, enginePak], limit);
   if (itch && pageSettings === null) {
     fail(
       "an itch.io build needs a game with " + CLIENT_SETTINGS_FILE +
@@ -408,7 +410,7 @@ async function main() {
 
   let bytes = 0;
   for (const path of landed) {
-    bytes += await checkSize(new URL(path, dist), path);
+    bytes += await checkSize(new URL(path, dist), path, limit);
   }
   console.log(
     "client-build: " + landed.length + " files, " +
@@ -423,7 +425,22 @@ async function main() {
         (await Client_Sha256(p.bytes)) + ", from " + p.from,
     );
   }
-  if (itch) await zipForItch(root, dist, landed, game);
+  if (itch) {
+    await zipForItch(root, dist, landed, game);
+    // dist/ is the itch build's input and stays: a deploy of it would hand
+    // Cloudflare a file it refuses (wrangler stops, nothing goes live)
+    for (const path of landed) {
+      const size = (await Deno.stat(new URL(path, dist))).size;
+      if (size > CLIENT_CLOUDFLARE_LIMIT.bytes) {
+        console.warn(
+          "client-build: " + path + " is " + size + " bytes, over the " +
+            Client_LimitText(CLIENT_CLOUDFLARE_LIMIT) + ": apps/web/dist/ " +
+            "is for the itch.io zip only. Run deno task client-build " +
+            "before deploying to Cloudflare",
+        );
+      }
+    }
+  }
 }
 
 if (import.meta.main) await main();
