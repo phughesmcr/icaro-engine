@@ -1147,7 +1147,7 @@ function sbarDrawPing() {
 const DM_ROWS = 16;
 
 /** @see WinQuake/sbar.c Sbar_DeathmatchOverlay */
-function sbarDeathmatchOverlay() {
+export function sbarDeathmatchOverlay() {
   const pic = qcServices.drawCachePic("gfx/ranking.lmp");
   if (pic != null) {
     // as C's M_DrawPic: centred across, not down, so the title stays above
@@ -1192,6 +1192,9 @@ function sbarDeathmatchOverlay() {
       continue;
     }
     const col = wide ? (shown >= DM_ROWS ? 1 : 0) : 0;
+    // two columns: [own marker over the box][box 32][name 15 chars] is 152
+    // wide, so the right column ends on the canvas edge and 8 px of the
+    // left one's width stay free before it
     const x = wide ? left + 8 + col * 160 : 80 + left;
     const y = 40 + (wide ? shown - col * DM_ROWS : shown) * 10;
     shown++;
@@ -1215,11 +1218,11 @@ function sbarDeathmatchOverlay() {
     qcServices.drawCharacter(x + 24, y, num.charCodeAt(2));
 
     if (k === own) {
-      qcServices.drawCharacter(x - 8, y, 12);
+      qcServices.drawCharacter(wide ? x : x - 8, y, 12);
     }
 
     // draw name
-    const nameX = x + (wide ? 36 : 64);
+    const nameX = x + (wide ? 32 : 64);
     const nameLen = wide ? Math.min(s.name.length, 15) : s.name.length;
     for (let j = 0; j < nameLen; j++) {
       qcServices.drawCharacter(nameX + j * 8, y, s.name.charCodeAt(j));

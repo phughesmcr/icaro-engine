@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
+import { PE_UPDATE_MASK } from "../../src/net/protocol/protocol_defs.ts";
 import {
   msgBeginReading,
   msgReadAngle16,
@@ -630,5 +631,23 @@ Deno.test("SV_WritePlayersToClient keeps room for the player's own entry when th
     assert(msg.cursize > 0, "an entry was written");
     assertEqual(msg.data[0], svc_playerinfo, "a playerinfo came first");
     assertEqual(msg.data[1], 2, "the player's own entry, in the last slot");
+
+    // the slots left out change from one snapshot to the next
+    const mask = (1 << 2) | (1 << 0) | (1 << 1);
+    const sent = [];
+    for (let seq = 0; seq < 3; seq++) {
+      const self = svs.clients[2];
+      self.outgoingSequence = seq;
+      const m = makeMsg(1024);
+      m.maxsize = msg.maxsize;
+      svWritePlayersToClient(self, edicts[3], pvs, m);
+      const present = self.frames[seq & PE_UPDATE_MASK].players.present;
+      assertEqual(present & 4, 4, "the own entry is always sent, seq " + seq);
+      sent.push(present & mask);
+    }
+    assert(
+      new Set(sent).size > 1,
+      "the same slot is not always the one left out: " + sent,
+    );
   });
 });

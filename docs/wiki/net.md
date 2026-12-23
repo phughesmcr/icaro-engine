@@ -284,6 +284,7 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
   are 16 bits, effects are a long, the active weapon is the whole `.weapon` and
   `svc_icaro_stopsound` (105, what `stopsound()` sends) is a short entity and a byte channel, as `svc_sound` can start them; `svc_stopsound` keeps NetQuake's packed short for the progs that write it.
 - Revision 25 sends a player's box exactly, as `PF_SIZE`, so the client can predict a player of any size; `PS_FIELDS` is 31 (`PS_COLORMOD` is slot 24, the box takes slots 25 to 30) and `_movevars` has a 17th argument, `programmove`.
+- Revision 26 raises the player limit to 24: `svc_playerinfo` slots go up to 23, which a client built for 16 can't predict itself in.
 - Revision 21's deltas keep velocity in `svc_clientdata`, keep the `from` byte of
   `svc_deltapacketentities`, send `PF_*`'s extension byte while a rare value bit
   is set, and keep float origins (owner, 21 December 2026).

@@ -176,8 +176,9 @@ jumping, turning and firing, 20 s windows, 2 runs each, the room at 60 Hz:
 - The first hard limit is the datagram (`DATAGRAM_MTU`, 1400 bytes). At 24 a busy
   snapshot fills it now and then, and `packet overflow` is printed: some packet entities
   wait for the next snapshot. At 32 about 3.5 % of busy snapshots overflowed. A player's own
-  `svc_playerinfo` is never left out: players go out in slot order, and a player
-  stops being written when the datagram has no room for the player's own entry after it.
+  `svc_playerinfo` is never left out: a player stops being written (and `packet overflow`
+  is printed) when the datagram has no room for the player's own entry after it. Players
+  go out from a different slot each snapshot, so the same slots aren't always the ones left out.
   (Before, a high slot's own entry was lost the one time in four runs at 32 that the
   datagram was full.)
 - Past 24, the 1400 bytes would need priority between players and other entities, or
