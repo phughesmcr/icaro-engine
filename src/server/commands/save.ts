@@ -2,8 +2,10 @@
 // Server. save, load and the server's autosave write.
 
 import {
+  svClearProgramState,
   svDropBoundsMarks,
   svLoadExtended,
+  svLoadProgramState,
   svSaveExtended,
 } from "../precache.ts";
 import {
@@ -289,6 +291,9 @@ export function svLoadSave(save: SaveToLoad): boolean {
     return false;
   }
   svDropBoundsMarks();
+  // what the spawn functions made goes: the save has the buffers, tables and
+  // threads the game had, and its handles must mean the same
+  svClearProgramState();
 
   sv.paused = true; // pause until all clients connect
   sv.loadgame = true;
@@ -345,6 +350,7 @@ export function svLoadSave(save: SaveToLoad): boolean {
   svs.serverflags = prGlobalStruct().serverflags;
 
   svLoadExtended(allLines);
+  svLoadProgramState(allLines, entnum);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
   // last one, so none is left in the world (id leaves them linked).

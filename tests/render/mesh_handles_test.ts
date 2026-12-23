@@ -150,6 +150,36 @@ Deno.test("disposeMesh frees a skeletal model's bone texture with its mesh", () 
   assertEquals(rMesh(handle), null, "no mesh");
 });
 
+Deno.test("surfaces of one model share a bone texture, freed with the last", () => {
+  const poses = new Float32Array(12 * 64);
+  const make = () =>
+    threeResources.createAliasMesh({
+      kind: "skeletal",
+      numVerts: 3,
+      numPoses: 64,
+      numJoints: 1,
+      indices: Uint32Array.from([0, 1, 2]),
+      uv: new Float32Array(6),
+      position: new Float32Array(9),
+      normal: new Float32Array(9),
+      joints: new Uint16Array(12),
+      weights: new Float32Array(12),
+      poses,
+      cullCenter: new Float64Array(3),
+      cullRadius: 1,
+    });
+  const a = make();
+  const b = make();
+  const tex = rMesh(a)!.skel!.boneTexture;
+  assertEquals(rMesh(b)!.skel!.boneTexture === tex, true, "one texture");
+  let freed = 0;
+  tex.addEventListener("dispose", () => freed++);
+  threeResources.disposeMesh(a);
+  assertEquals(freed, 0, "still used");
+  threeResources.disposeMesh(b);
+  assertEquals(freed, 1, "freed once");
+});
+
 Deno.test("disposeMesh frees the materials the model has made", () => {
   const { mesh: handle } = header();
   const freed: string[] = [];

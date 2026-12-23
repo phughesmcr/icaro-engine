@@ -19,7 +19,6 @@ import {
   NUM_AMBIENTS,
   SIZEOF_DLEAF,
 } from "./bspfile.ts";
-import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
 import { DModel } from "./types.ts";
@@ -32,7 +31,7 @@ import {
   SURF_UNDERWATER,
 } from "./types_brush.ts";
 import { modAllocVisBuffers, modHasUploader } from "./known.ts";
-import { readString } from "./cache.ts";
+import { MAX_SUBMODELS, readString } from "./cache.ts";
 import {
   assertNeverFormat,
   BSP_FORMAT_29,
@@ -90,7 +89,7 @@ export function loadPlanes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DPLANE !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DPLANE;
@@ -161,7 +160,7 @@ export function loadLeafs(
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -281,7 +280,11 @@ const TREE_DONE = 4;
  * negative one ends the walk. Two parents may share a child only with
  * `mayShare`: a walk that takes both sides of a node takes every path down to a
  * shared one, twice as many at each such node. Nodes that no root reaches
- * aren't read, and a root outside the tree is left alone. Linear in
+ * aren't read, and a root outside a tree that has nodes is left alone (a
+ * mod's brush model may name one; a walk of it is a Host_Error, see
+ * svHullHooks.badNode); any root of an
+ * empty tree is refused unless `emptyOk` (the hull is then a Host_Error when
+ * walked). Linear in
  * `count`, and iterative: a damaged map's tree can be as deep as it is large.
  *
  * Deliberate deviation: no reference checks this. They hang in their hull walks
@@ -296,6 +299,7 @@ function checkTree(
   errPrefix: string,
   name: string,
   mayShare: boolean,
+  emptyOk = false,
 ): void {
   const state = new Uint8Array(count);
   const path = new Int32Array(count);
@@ -303,6 +307,9 @@ function checkTree(
 
   for (let r = 0; r < roots.length; r++) {
     const root = roots[r];
+    if (count === 0 && root >= 0 && !emptyOk) {
+      comHostError(errPrefix + ": no nodes in " + name);
+    }
     if (root < 0 || root >= count || state[root] !== TREE_NEW) continue;
     state[root] = TREE_FRONT;
     path[0] = root;
@@ -425,7 +432,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -439,7 +446,11 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const planes = loadmodel.planes;
   const leafs = loadmodel.leafs;
   if (count > 0 && (planes === null || leafs === null)) {
-    sysError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
+    comHostError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
+  }
+  // a child that is a leaf is read from the leafs, whose first is the solid one
+  if (count > 0 && loadmodel.numleafs === 0) {
+    comHostError("Mod_LoadNodes: no leafs in " + loadmodel.name);
   }
 
   for (let i = 0; i < count; i++) {
@@ -450,7 +461,9 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
       // Deliberate deviation: Mod_LoadClipnodes' check, which the C's
       // Mod_LoadNodes lacks (it points past the planes)
       if (planenum < 0 || planenum >= loadmodel.numplanes) {
-        comHostError("Mod_LoadNodes: planenum out of bounds");
+        comHostError(
+          "Mod_LoadNodes: planenum out of bounds in " + loadmodel.name,
+        );
       }
       out.setPlane(i, planes, planenum);
     }
@@ -576,7 +589,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
+    comHostError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -587,6 +600,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   loadmodel.numclipnodes = count;
 
   // hull 1 - player standing
+  tree.file = loadmodel.name;
   const hull1 = loadmodel.hulls[1];
   hull1.tree = tree;
   hull1.firstclipnode = 0;
@@ -619,7 +633,9 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
     // Deliberate deviation (QuakeSpasm Mod_LoadClipnodes): bounds check,
     // with Host_Error as Ironwail has it
     if (planenum < 0 || planenum >= loadmodel.numplanes) {
-      comHostError("Mod_LoadClipnodes: planenum out of bounds");
+      comHostError(
+        "Mod_LoadClipnodes: planenum out of bounds in " + loadmodel.name,
+      );
     }
 
     switch (ctx.format) {
@@ -683,10 +699,16 @@ export function loadSubmodels(ctx: BspLoadContext, lump: Lump): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DMODEL !== 0) {
-    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DMODEL;
+  if (count > MAX_SUBMODELS) {
+    comHostError(
+      "Mod_LoadSubmodels: " + count + " submodels in " + loadmodel.name +
+        " (max " + MAX_SUBMODELS + ")",
+    );
+  }
   const view = ctx.view;
   const out = new Array<DModel>(count);
 
@@ -757,6 +779,10 @@ function checkSubmodelTrees(
       roots,
       "Mod_LoadClipnodes",
       name,
+      true,
+      // a compiler's -noclip leaves no clipnodes, and the headnodes at 0: a
+      // brush model that is only drawn or touched never walks them, and one
+      // that is walked is a Host_Error there (svHullHooks.badNode)
       true,
     );
   }

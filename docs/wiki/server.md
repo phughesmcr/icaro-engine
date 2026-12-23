@@ -91,11 +91,18 @@ Each command a client sends is run when it arrives, for the time it covers, and
 the client runs the same code to predict it ([netplay](netplay.md)). A client more
 than 0.25 s behind is moved by its last command until it catches up.
 
-`pmove_driver.ts` moves a player who walks in the standard hull. These aren't moved
-by it, and a player among them isn't predicted:
+`pmove_driver.ts` moves a player who walks, in the box the player's `.mins` and
+`.maxs` give (a crouch, a small or a large player, as well as the standard one).
+In a BSP the world is clipped by the hull that fits the box's width, as id's
+`SV_HullForEntity` picks it (hull 0 under 3 units, hull 1 up to 32, hull 2 above),
+moved by how far the box's mins are from the hull's; the client chooses the same
+hull and offset for the world, doors and other brush entities, boxes, portals,
+the position nudge, stepping, the water checks and the room to stand up. When the
+box changes between two steps, `SV_CheckStuck` puts a player the new box leaves
+inside a wall back at `.oldorigin`. A standard player takes none of this. These
+aren't moved by `pmove`, and a player among them isn't predicted:
 
-- a player whom a mod has resized, such as one crouching, who keeps NetQuake's
-  movement, as does one whose `.pausetime` hasn't passed;
+- a player whose `.pausetime` hasn't passed, who keeps NetQuake's movement;
 - a player with `.customphysics` set, whom the mod's function moves;
 - a monster or bot that walks and isn't a client, which keeps NetQuake's.
 
@@ -131,13 +138,55 @@ files are named `<slot>@<directory>.sav`, with `+` for the `/` after a base
 `s0.sav` goes to the mod folder named with it, else to the running game's; a
 rerelease save goes to the game it names, over the running base.
 
+### What a save keeps of the program's own data
+
+A save keeps, besides the globals and edicts, the server program's string buffers
+(`buf_create`), hash tables (`hash_createtab`, and FTEQW's table 0) and waiting
+threads (`sleep`, `fork`), all of them: FTEQW's own saves only the buffers a program
+flags. They sit in the extended block (`svSaveExtended`), the `/* */` comment that
+Quakespasm-Spiked and Ironwail skip, as `qc.*` lines after the precache lines. A string
+is in quotes with its quote, backslash, control characters and a `/` after a `*`
+escaped (`src/vm/save_text.ts`), so none ends the comment, starts a line or is the
+block's header. FTEQW writes a float with `%f`; here a word that isn't a string is its
+8 hex digits, so a vector, an int or a NaN comes back bit for bit.
+
+- **Handles** come back as the numbers they had, holes in a buffer too, and so do the
+  order of `hash_getkey` and of the entries that share a key.
+- **Threads** are frames of function and statement numbers with their locals, `self`
+  and `other` and the time to wake. Those numbers mean something only in one
+  `progs.dat`, so the save names the program (the header checksum, the table sizes and a
+  hash of its statements and functions) and a different one drops every thread, with a
+  warning. A local that the program's defs type as a string, and that isn't in
+  `progs.dat`'s own table (a temp string, a zoned one, one a parse made), is saved as its
+  text and put back in the string table; entities are edict numbers, which the loaded game
+  keeps. A local no def covers (an optimising compiler gives locals no defs) is saved as text only when its
+  word is the start of a string past `progs.dat`'s own strings (the byte before it is 0) that is
+  non-empty, or empty and a live zoned string or the start of a temp buffer; otherwise the raw word
+  is kept (so another empty string, as a parse made, can read as other text after a load). An integer that lands exactly on such a string start is still
+  misread as that string (an `-O2` program with an `int` local across `sleep()` can hit this);
+  a slot a string def and another type share is converted only in the range, as before.
+  Not kept: a `memalloc` pointer (the heap isn't saved), and a thread that is running when the save
+  is written (a save is made between frames, so none).
+- **Loading** first empties the buffers, tables (table 0 too) and threads that the new
+  level's spawn functions made, then puts back the save's. A save with none of them gives a
+  game with none, whatever table 0 held in the level before.
+- **Untrusted.** A save may be imported from a file, so every count, handle, index, type
+  and size is checked against the limits the builtins keep (64 buffers and tables, 65,536
+  strings or entries each, 8 million characters in all, 4,096 threads, the stack and locals
+  stack), and an entity against the save's edicts. A buffer, table or thread with a bad
+  line is left out whole with a warning; the rest of the game loads.
+- **Storage.** What is saved counts towards the browser's storage, which is about five
+  million units: the save is deflated, so 8 million characters of buffers are about 27,000
+  units if they repeat, 2.8 million as lower-case letters and 5.6 million as random bytes,
+  which is over it. A save that doesn't fit fails with the usual "couldn't save" message.
+
 ## Features
 
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | The server in a Worker | Icaro | done | |
-| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk in the standard hull; the exceptions are above |
-| A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
+| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk, in any box; the exceptions are above |
+| A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4. Under `SV_RunClientCommand` flying is `PM_FLY` and noclip the spectator move, on both sides, as QSS and FTEQW predict them (`_movevars`' 17th argument says the progs has one) |
 | `PlayerPostThink` once for each message from a client that moves it, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | for players moved by `pmove`, whose swimming `sv_friction` no longer changes. The drag grows with depth, so it is NetQuake's under water and two thirds of it at the surface; QuakeWorld's 4 would be three times and twice |
 | Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept for each map, as Ironwail does, and when storage is full the oldest give way to any other save, only as many as it needs (the time is kept beside each, `quake_savetime:`; an imported one has none and goes first). The page's own, made when it is hidden, is a separate slot and doesn't |
