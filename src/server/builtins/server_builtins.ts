@@ -710,11 +710,6 @@ export const prExtbuiltins: PrExtBuiltin[] = [
 ];
 
 /**
- * float(string name) builtin_find = #100: the number the builtin of that name
- * has, or 0
- * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
- */
-/**
  * registercvar #93: the server's program is from the player's own files, and
  * may keep a setting where a player is at this machine (single player, or a
  * host); a dedicated room has no settings of a player's, so it makes the cvar
@@ -724,6 +719,11 @@ function pfSvRegistercvar(): void {
   pfRegistercvarSaving(localClientPort.localClient().present);
 }
 
+/**
+ * float(string name) builtin_find = #100: the number the builtin of that name
+ * has, or 0
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
+ */
 function pfBuiltinFind(): void {
   prSetGlobalFloat(
     OFS_RETURN,
