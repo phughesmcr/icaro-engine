@@ -12,7 +12,7 @@ import { fakeRenderer, fakeXr, meshOf } from "../support/render_fakes.ts";
 import { stubWindow } from "../support/stub_window.ts";
 import type { Cvar } from "../../src/console/cvar_registry.ts";
 import { vidState } from "../../src/platform/vid_state.ts";
-import type { GammaUniforms } from "../../src/render/materials.ts";
+import type { GammaUniforms } from "../../src/render/materials/passes.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");

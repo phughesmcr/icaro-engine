@@ -3,7 +3,7 @@
 // calls that shut a game down, which src/wire/client_calls.ts fills from
 // host/abort.ts and host/startup.ts. client/ may import host/'s ports
 // (client_port.ts, game_client.ts and the like) but not server/
-// (tools/layer_graph.js).
+// (tools/layer_graph.ts).
 
 /** @see WinQuake/host.c Host_Error, Host_EndGame, Host_ClearMemory, Host_ShutdownServer */
 export interface ClientHostCalls {
