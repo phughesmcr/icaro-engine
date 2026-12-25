@@ -3,6 +3,7 @@ import {
   byId,
   fingers,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import { ca_connected } from "../../../../src/platform/key_codes.ts";
@@ -20,7 +21,6 @@ const setHints = (value: number) => {
   touch_hints.string = String(value);
 };
 
-type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
 interface HintsPage extends TouchPage {
   cl: { intermission: number };
   cls: { state: number; demoplayback: boolean };

@@ -1,6 +1,10 @@
 import { assertEqual, assertExists } from "../../../support/assert.ts";
 import { stubGlobal } from "../../../support/stub_global.ts";
-import { byId, withTouchControls } from "../../../support/touch_input.ts";
+import {
+  byId,
+  type TouchPage,
+  withTouchControls,
+} from "../../../support/touch_input.ts";
 import { Model } from "../../../../src/sim/model/types.ts";
 
 const { touchPort } = await import(
@@ -32,7 +36,6 @@ async function withFakeClock(
 }
 
 type Cvars = Parameters<typeof withTouchControls>[0];
-type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
 interface GamePage extends TouchPage {
   state: { worldmodel: Model; intermission: number; stats: number[] };
   push(ms?: number): void;

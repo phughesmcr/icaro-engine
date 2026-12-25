@@ -4,6 +4,7 @@ import {
   byId,
   fingers,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import {
@@ -17,7 +18,6 @@ import { touchSyncCustom } from "../../../../src/platform/browser/touch/touch_bu
 const STAT_SHELLS = 6, STAT_ACTIVEWEAPON = 10;
 const SHOTGUN = 1, AXE = 4096, NAILGUN = 4;
 
-type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
 type FakeElement = TouchPage["body"];
 interface Client {
   items: number;

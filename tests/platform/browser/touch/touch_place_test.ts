@@ -2,6 +2,7 @@ import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
 import {
   byId,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import { inDown } from "../../../../src/client/input.ts";
@@ -42,8 +43,6 @@ Deno.test("place: DOWN hidden in the layout stays hidden in water", () =>
     touch.touchSetEditing(false);
     assertEqual(byId(body, "touch-movedown")?.style.display, "none");
   }));
-
-type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
 
 // The controls on an upright phone as circles, the stick as its resting base
 function uprightCircles(page: TouchPage, w: number, h: number) {

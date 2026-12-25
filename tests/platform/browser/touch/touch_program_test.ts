@@ -1,13 +1,15 @@
 // Fingers offered to client QuakeC while it holds the cursor (touch_program.ts):
 // what the program is told, and which touch control has the finger
 import { assertEqual } from "../../../support/assert.ts";
-import { withTouchControls } from "../../../support/touch_input.ts";
+import {
+  type TouchPage,
+  withTouchControls,
+} from "../../../support/touch_input.ts";
 
 const { touchPort } = await import(
   "../../../../src/platform/ports/touch_port.ts"
 );
 
-type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
 interface Program {
   cursor: boolean;
   takes: boolean;

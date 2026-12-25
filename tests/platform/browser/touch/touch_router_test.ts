@@ -29,11 +29,6 @@ Deno.test("pointers: move, look and fire at once, each on its own", () =>
 
 Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
   withTouchControls({}, ({ body, window, document, touch, touched }) => {
-    // FakePage's document type is never: its textContent types conflict
-    const doc: {
-      visibilityState: DocumentVisibilityState;
-      fire(type: string, event: object): void;
-    } = document;
     const hold = () => {
       resetButtons();
       touched.down(1, 150, 300);
@@ -53,7 +48,9 @@ Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
 
     hold();
     // A child losing the pointer to the overlay's capture is not a loss
-    byId(body, "touch-controls")?.fire("lostpointercapture", {
+    const overlay = byId(body, "touch-controls");
+    assertExists(overlay);
+    overlay.fire("lostpointercapture", {
       pointerId: 1,
       target: byId(body, "touch-fire"),
     });
@@ -67,10 +64,10 @@ Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
     released("blur");
 
     hold();
-    doc.visibilityState = "hidden";
-    doc.fire("visibilitychange", {});
+    document.visibilityState = "hidden";
+    document.fire("visibilitychange", {});
     released("hidden page");
-    doc.visibilityState = "visible";
+    document.visibilityState = "visible";
   }));
 
 Deno.test("hit areas reach past the drawn button, and the nearest centre wins", () =>
