@@ -1,11 +1,18 @@
 // materials.ts: the node materials' settings, uniforms and texture swaps;
 // with them, ?renderer= and the WebGPU device loss, and their shaders compiled
 // on a GPU where there is one.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
+import { texelsOf } from "../support/model_parts.ts";
+import { fakeRenderer } from "../support/render_fakes.ts";
 import * as THREE from "three";
-import { RenderTarget, WebGPURenderer } from "three/webgpu";
+import {
+  type NodeBuilder,
+  NodeFrame,
+  RenderTarget,
+  UniformNode,
+  WebGPURenderer,
+} from "three/webgpu";
 import { uniform, uniformArray } from "three/tsl";
 import {
   GL_NEAREST,
@@ -63,6 +70,9 @@ import {
   rClusterZScale,
 } from "../../src/render/shared/dlight_clusters.ts";
 import { newDlightList } from "../../src/render/shared/tables.ts";
+import type { DlightList } from "../../src/platform/ports/scene_port.ts";
+import type { FogScene } from "../../src/render/definitions.ts";
+import type { ParticleBlend } from "../../src/fx/particle_type.ts";
 import { viewCopyCount, viewCopyRelease } from "../../src/render/view_copy.ts";
 import { rPostprocessWarmupTarget } from "../../src/render/post_process.ts";
 import { vidParseRenderer } from "../../src/platform/browser/video.ts";
@@ -79,9 +89,10 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
     lightmap: { mono: true, styles: [makeTex()], dlight: null },
   });
   const bound = glBindWorldMaterial(material);
+  assertExists(bound.fullbright);
   // an animation can put a map there later: WebGPU keeps the wrap, and no
   // sampler for nearest both ways, of the texture the shader was compiled with
-  for (const tex of [bound.diffuse, bound.fullbright!]) {
+  for (const tex of [bound.diffuse, bound.fullbright]) {
     assertEqual(tex.wrapS, THREE.RepeatWrapping, "wrapS");
     assertEqual(tex.wrapT, THREE.RepeatWrapping, "wrapT");
     assertEqual(
@@ -91,8 +102,8 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
       "read with a sampler",
     );
   }
-  assertEqual(bound.diffuse.image.data.join(), "255,255,255,255");
-  assertEqual(bound.fullbright!.image.data.join(), "0,0,0,0");
+  assertEqual(texelsOf(bound.diffuse).join(), "255,255,255,255");
+  assertEqual(texelsOf(bound.fullbright).join(), "0,0,0,0");
   assertEqual(bound.hasDiffuse, 0, "no diffuse");
 
   const glow = makeTex();
@@ -104,8 +115,9 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
   );
   glUpdateWorldMaterialTextures(material, null, null);
   const back = glBindWorldMaterial(material);
+  assertExists(back.fullbright);
   assertEqual(back.diffuse.wrapS, THREE.RepeatWrapping, "put back");
-  assertEqual(back.fullbright!.wrapS, THREE.RepeatWrapping, "put back");
+  assertEqual(back.fullbright.wrapS, THREE.RepeatWrapping, "put back");
 });
 
 Deno.test("a world material's texture swap needs no recompile", () => {
@@ -303,18 +315,23 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
 
   glContextLossReset();
   let chained = 0;
-  const fakeWebGPU = {
-    domElement: null,
+  const fakeWebGPU = fakeRenderer({
+    domElement: {},
     onDeviceLost() {
       chained++;
     },
-  };
+  });
   try {
     glContextLossInit(fakeWebGPU);
     assertEqual(glContextLost(), false, "initially active");
 
     // Explicit dispose ("destroyed") does not trigger lost pause
-    fakeWebGPU.onDeviceLost({ api: "WebGPU", reason: "destroyed" });
+    fakeWebGPU.onDeviceLost({
+      api: "WebGPU",
+      reason: "destroyed",
+      message: "",
+      originalEvent: null,
+    });
     assertEqual(glContextLost(), false, "destroyed ignored");
     assertEqual(chained, 1, "existing handler chained");
 
@@ -323,6 +340,7 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
       api: "WebGPU",
       reason: "unknown",
       message: "GPU reset",
+      originalEvent: null,
     });
     assertEqual(glContextLost(), true, "unexpected device loss marks lost");
     assertEqual(chained, 2, "existing handler chained again");
@@ -341,13 +359,32 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
 // Chrome's Tint, reads the shaders.
 const adapter = await navigator.gpu?.requestAdapter() ?? null;
 
+/** The canvas as far as three uses one it never presents to. */
+const fakeCanvas = (): OffscreenCanvas =>
+  ({
+    width: 1,
+    height: 1,
+    addEventListener() {},
+    removeEventListener() {},
+    getContext: () => null,
+  }) as Partial<OffscreenCanvas> as OffscreenCanvas;
+
+/** The renderer's device, which three's types leave out. */
+function deviceOf({ backend }: WebGPURenderer): GPUDevice | null {
+  return "device" in backend && backend.device instanceof GPUDevice ?
+    backend.device :
+    null;
+}
+
 /**
  * Runs fn(renderer, errors) on a WebGPU renderer made as the app makes it
  * (platform/browser/video.ts), on the machine's device; errors collects what
  * three logs.
  */
-async function withWebGPU(fn) {
-  const errors = [];
+async function withWebGPU(
+  fn: (renderer: WebGPURenderer, errors: string[]) => Promise<void>,
+): Promise<void> {
+  const errors: string[] = [];
   const consoleError = console.error;
   const consoleWarn = console.warn;
   console.error = console.warn = (...args) => errors.push(args.join(" "));
@@ -356,21 +393,12 @@ async function withWebGPU(fn) {
   const raf = globalThis.requestAnimationFrame;
   const caf = globalThis.cancelAnimationFrame;
   globalThis.requestAnimationFrame = (callback) =>
-    setTimeout(() => callback(performance.now()), 4);
+    Number(setTimeout(() => callback(performance.now()), 4));
   globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-  let renderer = null;
+  let renderer: WebGPURenderer | null = null;
   try {
-    const canvas = {
-      width: 1,
-      height: 1,
-      style: {},
-      addEventListener() {},
-      removeEventListener() {},
-      getContext: () => null,
-      getRootNode: () => null,
-    };
     renderer = new WebGPURenderer({
-      canvas,
+      canvas: fakeCanvas(),
       antialias: false,
       alpha: false,
       depth: false,
@@ -379,8 +407,10 @@ async function withWebGPU(fn) {
     await renderer.init();
     await fn(renderer, errors);
   } finally {
-    await renderer?.dispose();
-    renderer?.backend.device?.destroy();
+    if (renderer !== null) {
+      await renderer.dispose();
+      deviceOf(renderer)?.destroy();
+    }
     console.error = consoleError;
     console.warn = consoleWarn;
     globalThis.requestAnimationFrame = raf;
@@ -393,24 +423,24 @@ Deno.test({
   ignore: adapter === null,
   fn: () =>
     withWebGPU(async (renderer, errors) => {
-      const device = renderer.backend.device;
+      const device = deviceOf(renderer);
+      assertExists(device);
       // three logs a failed pipeline and carries on, and draws nothing with it
-      const pipelines = [];
+      const pipelines: string[] = [];
       const create = device.createRenderPipelineAsync.bind(device);
       device.createRenderPipelineAsync = (descriptor) => {
-        pipelines.push(descriptor.label);
+        pipelines.push(descriptor.label ?? "");
         return create(descriptor);
       };
 
       const camera = new THREE.PerspectiveCamera();
       const canvasTarget = new RenderTarget(1, 1, { depthBuffer: false });
-      for (
-        const [target, depth, cases] of [
-          [rPostprocessWarmupTarget(), true, viewCases()],
-          [canvasTarget, false, canvasCases()],
-        ]
-      ) {
-        const scene = new THREE.Scene();
+      const passes: [target: RenderTarget, depth: boolean, cases: Cases][] = [
+        [rPostprocessWarmupTarget(), true, viewCases()],
+        [canvasTarget, false, canvasCases()],
+      ];
+      for (const [target, depth, cases] of passes) {
+        const scene: FogScene = new THREE.Scene();
         scene.fog = new THREE.FogExp2(0x808080, 0.001);
         scene.fogNode = glGetSceneFogNode();
         for (const [name, object] of Object.entries(cases)) {
@@ -441,7 +471,11 @@ Deno.test({
 // Draws `meshes` side by side in a row of pixels, each over its own, and reads
 // them back (RGBA bytes a mesh). three builds a program from a material's
 // node graph the first time it draws, and `builds` counts the builds.
-async function drawRow(renderer, meshes, builds) {
+async function drawRow(
+  renderer: WebGPURenderer,
+  meshes: THREE.Mesh[],
+  builds: { count: number },
+): Promise<number[]> {
   const target = new RenderTarget(meshes.length, 1, { depthBuffer: false });
   const camera = new THREE.OrthographicCamera(0, meshes.length, 1, 0, -1, 1);
   const scene = new THREE.Scene();
@@ -466,8 +500,13 @@ async function drawRow(renderer, meshes, builds) {
   return Array.from(pixels);
 }
 
-/** A unit square (two triangles) with the attributes of a world or alias mesh. */
-function square(attributes) {
+/**
+ * A unit square (two triangles) with the attributes of a world or alias mesh,
+ * each filled with one value, or with the corners when that is null.
+ */
+function square(
+  attributes: Record<string, [size: number, fill: number | null]>,
+): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   const corners = [0, 0, 1, 0, 1, 1, 0, 1];
   for (const [name, [size, fill]] of Object.entries(attributes)) {
@@ -484,7 +523,7 @@ function square(attributes) {
 }
 
 // A texture of one colour
-function colour(r, g, b) {
+function colour(r: number, g: number, b: number): THREE.DataTexture {
   const t = new THREE.DataTexture(
     new Uint8Array([r, g, b, 255]),
     1,
@@ -511,7 +550,7 @@ Deno.test({
         pose1: [3, null],
         normal1: [3, 0],
       });
-      const layer = (r, g, b, a) => {
+      const layer = (r: number, g: number, b: number, a: number) => {
         const t = new THREE.DataTexture(
           new Uint8Array([r, g, b, a]),
           1,
@@ -524,7 +563,7 @@ Deno.test({
         t.needsUpdate = true;
         return t;
       };
-      const aliasMesh = (map, fullbrightMap) => {
+      const aliasMesh = (map: THREE.Texture, fullbrightMap: THREE.Texture) => {
         const material = glCreateAliasMaterial({ map, fullbrightMap });
         material.setLighting(1, 1, 1, 0, 0, 0, true);
         material.side = THREE.DoubleSide;
@@ -539,7 +578,7 @@ Deno.test({
         // (149 encoded) and 0.3 alpha, which adds 30% on screen
         aliasMesh(dark, layer(149, 0, 0, 77)),
       ], { count: 0 });
-      const hue = (i) =>
+      const hue = (i: number) =>
         pixels.slice(i * 4, i * 4 + 3).map((v) => v >> 6).join();
       assertEqual(hue(0), "0,0,3", "the glow's colour on a dark skin");
       assertEqual(hue(1), "0,3,0", "the layer replaces the lit skin");
@@ -570,7 +609,7 @@ Deno.test({
         pose1: [3, null],
         normal1: [3, 0],
       });
-      const aliasMesh = (map, hasLighting = true) => {
+      const aliasMesh = (map: THREE.Texture, hasLighting = true) => {
         const material = glCreateAliasMaterial({ map, hasLighting });
         // light of 1, so the skin's own colour is what is drawn
         material.setLighting(1, 1, 1, 0, 0, 0, hasLighting);
@@ -611,7 +650,10 @@ Deno.test({
         4,
       );
       surface.setAttribute("lmStyles", lmStyles);
-      const worldMesh = (diffuse, lightmapColour) =>
+      const worldMesh = (
+        diffuse: THREE.Texture,
+        lightmapColour: THREE.Texture,
+      ) =>
         new THREE.Mesh(
           surface,
           glCreateWorldMaterial({
@@ -625,7 +667,7 @@ Deno.test({
         );
       // a lightmap of 0.5 grey: the diffuse colour shows, and only it
       const grey = colour(128, 128, 128);
-      const hues = (row) =>
+      const hues = (row: number[]) =>
         [row.slice(0, 3), row.slice(4, 7), row.slice(8, 11)]
           .map((c) => c.map((v) => v >> 6).join()).join(" ");
       const lit = [worldMesh(red, grey), worldMesh(blue, grey)];
@@ -671,7 +713,7 @@ Deno.test({
       // sided and transparent, which three draws as two passes, each a build
       // (a decal's polygon offset makes its own two)
       const quad = square({ position: [3, null], uv: [2, null] });
-      const spriteMesh = (map, decal = false) =>
+      const spriteMesh = (map: THREE.Texture, decal = false) =>
         new THREE.Mesh(quad, glCreateSpriteMaterial(map, decal));
       builds.count = 0;
       const sprites = await drawRow(
@@ -713,7 +755,10 @@ Deno.test({
 // A texture of two texels, red and blue. Drawn over one pixel, a texture read
 // with its filter is the mean of them, and one read at level 0 without a
 // sampler (three's isUnfilterable: nearest both ways) is one of them.
-function twoTexels(min, mag) {
+function twoTexels(
+  min: THREE.MinificationTextureFilter,
+  mag: THREE.MagnificationTextureFilter,
+): THREE.DataTexture {
   const t = new THREE.DataTexture(
     new Uint8Array([255, 0, 0, 255, 0, 0, 255, 255]),
     2,
@@ -727,7 +772,7 @@ function twoTexels(min, mag) {
   return t;
 }
 
-const modelOf = (alias, map) => {
+const modelOf = (alias: THREE.BufferGeometry, map: THREE.Texture) => {
   const material = glCreateAliasMaterial({ map, hasLighting: false });
   material.side = THREE.DoubleSide;
   return new THREE.Mesh(alias, material);
@@ -838,7 +883,7 @@ Deno.test({
         THREE.RGBAFormat,
       );
       dark.needsUpdate = true;
-      const maskTexture = (bits) => {
+      const maskTexture = (bits: number) => {
         const t = new THREE.DataTexture(
           new Uint8Array([bits & 255, (bits >> 8) & 255, 0, 0]),
           1,
@@ -850,7 +895,7 @@ Deno.test({
         t.needsUpdate = true;
         return t;
       };
-      const wallWith = (bits, styleLight = dark) =>
+      const wallWith = (bits: number, styleLight = dark) =>
         new THREE.Mesh(
           wall,
           glCreateWorldMaterial({
@@ -862,7 +907,7 @@ Deno.test({
             },
           }),
         );
-      const light = (list, x) => {
+      const light = (list: DlightList, x: number) => {
         list.data.fill(0);
         list.data.set([x, 0, -90, 120, 1, 1, 1, 0], 0);
         list.count = 1;
@@ -873,15 +918,15 @@ Deno.test({
       light(away, 5000); // off to the side: no cluster of the view has it
       const proj = camera.projectionMatrix.elements;
       const view = camera.matrixWorldInverse.elements;
-      const grid = (list) => {
+      const grid = (list: DlightList) => {
         rBuildLightClusters(list, view, proj[0], proj[5], 4, 1000);
         return list.clusters;
       };
       // `units`: Quake units to a unit of the scene, XR_SCALE in a headset's
       // metres, where the lights are still in Quake units
       const draw = async (
-        mesh,
-        clusters,
+        mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
+        clusters: Uint32Array | null,
         scale = 2,
         list = lit,
         units = 1,
@@ -915,7 +960,7 @@ Deno.test({
           size,
         );
         target.dispose();
-        const at = (x, y) => px[(y * size + x) * 4];
+        const at = (x: number, y: number) => px[(y * size + x) * 4];
         return { centre: at(size / 2, size / 2), corner: at(3, size / 2) };
       };
       glSetFullLight(0);
@@ -1013,7 +1058,13 @@ Deno.test({
       });
       const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
       camera.position.z = 5;
-      const quad = (material, z, x0 = -1, x1 = 1, uvScale = 1) => {
+      const quad = (
+        material: THREE.Material,
+        z: number,
+        x0 = -1,
+        x1 = 1,
+        uvScale = 1,
+      ) => {
         const geo = new THREE.PlaneGeometry(x1 - x0, 2, 1, H);
         geo.translate((x0 + x1) / 2, 0, 0);
         // the waves are worked out at the vertices, a row of pixels apart, and
@@ -1058,7 +1109,7 @@ Deno.test({
       scene.remove(plain);
 
       // see-through: all of what is behind, none of the water
-      const builders = [];
+      const builders: NodeBuilder[] = [];
       renderer.debug.onNodeBuilderCreated = (b) => builders.push(b);
       const water = quad(
         glCreateTurbMaterial({
@@ -1080,7 +1131,8 @@ Deno.test({
       // red, but a position bent up to 6 pixels may fall on the green, which
       // is nearer than the water and must not show through. The filter lets a
       // little of it into a pixel whose position is at its edge, never most.
-      const at = (x, y, channel) => pixels[(y * W + x) * 4 + channel];
+      const at = (x: number, y: number, channel: number) =>
+        pixels[(y * W + x) * 4 + channel];
       let bent = 0;
       for (let y = 0; y < H; y++) {
         assertEqual(at(W / 4, y, 1) > 0x3000, true, "the green over the water");
@@ -1094,7 +1146,8 @@ Deno.test({
 
       // the copy is read through a sampler, not texel by texel: the only
       // texture here that is, as the water's own is nearest
-      const shaders = builders.map((b) => b.fragmentShader ?? "").join("\n");
+      const shaders = builders
+        .map((b) => "fragmentShader" in b ? b.fragmentShader : "").join("\n");
       assertEqual(
         shaders.includes("textureSample("),
         true,
@@ -1105,8 +1158,20 @@ Deno.test({
     }),
 });
 
-/** A geometry of one triangle with attributes of [array type, size, normalized]. */
-function geometry(attributes) {
+type Attributes = Record<
+  string,
+  [
+    type: new (length: number) => THREE.TypedArray,
+    size: number,
+    normalized?: boolean,
+  ]
+>;
+
+/** What a pass draws, by the name its material gets */
+type Cases = Record<string, THREE.Object3D & { material: THREE.Material }>;
+
+/** A geometry of one triangle with `attributes`. */
+function geometry(attributes: Attributes): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   for (const [name, [Type, size, normalized]] of Object.entries(attributes)) {
     geo.setAttribute(
@@ -1119,10 +1184,13 @@ function geometry(attributes) {
   return geo;
 }
 
-const mesh = (material, attributes) =>
+const mesh = (material: THREE.Material, attributes: Attributes) =>
   new THREE.Mesh(geometry(attributes), material);
 
-function batched(material, attributes) {
+function batched(
+  material: THREE.Material,
+  attributes: Attributes,
+): THREE.BatchedMesh {
   const batch = new THREE.BatchedMesh(1, 3, 0, material);
   batch.addInstance(batch.addGeometry(geometry(attributes)));
   batch.perObjectFrustumCulled = false;
@@ -1136,22 +1204,22 @@ function arrayTex() {
 }
 
 /** The materials drawn into the view's target (post_process.ts). */
-function viewCases() {
-  const float2 = [Float32Array, 2];
-  const float3 = [Float32Array, 3];
-  const float4 = [Float32Array, 4];
+function viewCases(): Cases {
+  const float2: Attributes[string] = [Float32Array, 2];
+  const float3: Attributes[string] = [Float32Array, 3];
+  const float4: Attributes[string] = [Float32Array, 4];
   const position = { position: float3 };
   const textured = { position: float3, uv: float2 };
-  const colored = { ...textured, color: [Uint8Array, 4, true] };
+  const colored: Attributes = { ...textured, color: [Uint8Array, 4, true] };
   // world_meshes.ts and water.ts
-  const surface = {
+  const surface: Attributes = {
     position: float3,
     normal: [Int8Array, 4, true],
     uv: float2,
     uv1: [Uint16Array, 2, true],
     lmStyles: [Uint8Array, 4, true],
   };
-  const paged = { ...surface, layerPage: [Int16Array, 2, true] };
+  const paged: Attributes = { ...surface, layerPage: [Int16Array, 2, true] };
   // mesh.ts
   const alias = {
     ...textured,
@@ -1166,25 +1234,31 @@ function viewCases() {
     boneWt: float4,
   };
 
-  const mono = (dlight = null) => ({ mono: true, styles: [makeTex()], dlight });
-  const rgb = (planes, dlight = null) => ({
+  const mono = (dlight: THREE.Texture | null = null) => ({
+    mono: true,
+    styles: [makeTex()],
+    dlight,
+  });
+  const rgb = (planes: number, dlight: THREE.Texture | null = null) => ({
     mono: false,
     styles: Array.from({ length: planes }, makeTex),
     dlight,
   });
-  const monoArray = (dlight = null) => ({
+  const monoArray = (dlight: THREE.Texture | null = null) => ({
     mono: true,
     styles: [arrayTex()],
     dlight,
   });
-  const rgbArray = (dlight = null) => ({
+  const rgbArray = (dlight: THREE.Texture | null = null) => ({
     mono: false,
     styles: [arrayTex(), arrayTex(), arrayTex()],
     dlight,
   });
-  const world = (options) => mesh(glCreateWorldMaterial(options), surface);
-  const worldArray = (options) =>
-    batched(glCreateWorldArrayMaterial(options), paged);
+  const world = (options: Parameters<typeof glCreateWorldMaterial>[0]) =>
+    mesh(glCreateWorldMaterial(options), surface);
+  const worldArray = (
+    options: Parameters<typeof glCreateWorldArrayMaterial>[0],
+  ) => batched(glCreateWorldArrayMaterial(options), paged);
 
   const cube = new THREE.CubeTexture(Array.from({ length: 6 }, makeTex));
   cube.needsUpdate = true;
@@ -1201,7 +1275,10 @@ function viewCases() {
     new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true),
   ));
   particle.count = 1;
-  const script = (source, blend) =>
+  const script = (
+    source: THREE.Texture | "ball" | "beam",
+    blend: ParticleBlend,
+  ) =>
     mesh(glCreateScriptParticleMaterial(source, blend, true), {
       ...textured,
       tint: float4,
@@ -1307,15 +1384,18 @@ function viewCases() {
 }
 
 /** The passes drawn to the canvas or a CSQC render target, without depth. */
-function canvasCases() {
-  const quad = { position: [Float32Array, 3], uv: [Float32Array, 2] };
-  const vertex2d = {
+function canvasCases(): Cases {
+  const quad: Attributes = {
+    position: [Float32Array, 3],
+    uv: [Float32Array, 2],
+  };
+  const vertex2d: Attributes = {
     position: [Float32Array, 2],
     uv: [Float32Array, 2],
     color: [Uint8Array, 4, true],
   };
   const size = uniform(new THREE.Vector2(320, 200));
-  const cases = {
+  const cases: Cases = {
     softEmuLut: mesh(glCreateSoftEmuLutMaterial(makeTex()), quad),
     draw2d: mesh(glCreateDraw2DMaterial(makeTex(), size), vertex2d),
     draw2dAdd: mesh(glCreateDraw2DMaterial(makeTex(), size, 1), vertex2d),
@@ -1326,8 +1406,8 @@ function canvasCases() {
     ),
   };
   const uniforms = glCreateGammaUniforms();
-  for (const kind of ["view", "warp", "over"]) {
-    for (const palettize of [0, 1, 2]) {
+  for (const kind of ["view", "warp", "over"] as const) {
+    for (const palettize of [0, 1, 2] as const) {
       cases[`gamma-${kind}-${palettize}`] = mesh(
         glCreateGammaMaterial(palettize, uniforms, kind),
         quad,
@@ -1338,7 +1418,7 @@ function canvasCases() {
 }
 
 Deno.test("gl_materials: under a scene's overrideMaterial (r_showtris) a model draws with its own pose", () => {
-  const monster = (lerp) => {
+  const monster = (lerp: number) => {
     const material = glCreateAliasMaterial({});
     material.lerpBlend = lerp;
     return new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -1347,15 +1427,20 @@ Deno.test("gl_materials: under a scene's overrideMaterial (r_showtris) a model d
   // three draws the override with the source's positionNode, and holds the
   // source as the renderer's _currentSourceMaterial while it does
   const override = new THREE.MeshBasicMaterial();
-  override.positionNode = a.material.positionNode;
-  const lerpDrawn = (mesh) => {
-    const renderer = { _currentSourceMaterial: mesh.material };
-    const values = [];
-    override.positionNode.traverse((node) => {
-      if (node.updateType === "object") {
-        node.update({ material: override, object: mesh, renderer });
-      }
-      if (node.isUniformNode === true && typeof node.value === "number") {
+  const { positionNode } = a.material;
+  assertExists(positionNode);
+  override.positionNode = positionNode;
+  const lerpDrawn = (mesh: typeof a) => {
+    // three's types leave the renderer's private field out
+    const frame = Object.assign(new NodeFrame(), {
+      material: override,
+      object: mesh,
+      renderer: { _currentSourceMaterial: mesh.material },
+    });
+    const values: number[] = [];
+    positionNode.traverse((node) => {
+      if (node.updateType === "object") node.update(frame);
+      if (node instanceof UniformNode && typeof node.value === "number") {
         values.push(node.value);
       }
     });
