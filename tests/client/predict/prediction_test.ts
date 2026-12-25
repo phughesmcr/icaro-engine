@@ -1774,18 +1774,16 @@ Deno.test("a rider isn't predicted past where the server stops the lift", () => 
 
 Deno.test("a lift the server lists as still isn't moved on", () => {
   // the snapshot in which it has just stopped, which still shows it moving
-  const still: PushStop[][] = [[[2, PUSHSTOP_STILL]]];
-  for (const entries of still) {
-    withBrush(brushModel(2, 24), pit, () => {
-      withPushStop((stops) => {
-        stops(1, [[2, 70]]);
-        brushMessage(1, 1, onLift(0), [0, 0, 0]);
-        stops(1.05, entries);
-        brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
-        assertNear(idleThree()[2], onLift(5)[2], 0.1, String(entries));
-      });
+  const entries: PushStop[] = [[2, PUSHSTOP_STILL]];
+  withBrush(brushModel(2, 24), pit, () => {
+    withPushStop((stops) => {
+      stops(1, [[2, 70]]);
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      stops(1.05, entries);
+      brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+      assertNear(idleThree()[2], onLift(5)[2], 0.1, String(entries));
     });
-  }
+  });
 });
 
 Deno.test("a brush never listed, and a pusher whose think doesn't stop it, are moved on as before", () => {

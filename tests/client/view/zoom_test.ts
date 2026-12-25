@@ -7,7 +7,7 @@ import {
   type FakeElement,
   withInputDom,
 } from "../../support/fake_input_dom.ts";
-import { stubGlobal } from "../../support/stub_global.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 import { fingers } from "../../support/touch_input.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -59,7 +59,7 @@ vidXRInstall(webxrDriver);
 
 const { cl, cls } = client;
 
-stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts reads it
+stubWindow({ devicePixelRatio: 1 }); // canvas.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();
