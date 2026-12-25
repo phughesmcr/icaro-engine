@@ -1,8 +1,11 @@
 // reconnect.ts: reconnecting, rejoining and disconnects.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
+import { fakeLocalServerLink } from "../../support/host_fakes.ts";
+import { required } from "../../support/required.ts";
+import type { QSocket } from "../../../src/net/framing.ts";
+import type { NetSocket } from "../../../src/net/socket.ts";
 import { saveEncode } from "../../../src/platform/save_store.ts";
 import { useSockets } from "../../support/net_sockets.ts";
 
@@ -70,52 +73,75 @@ clientScreen.scrEndLoadingPlaque = () => {};
 // Tests for the reconnect controller (src/client/net/reconnect.ts):
 // backoff, address
 // filtering, retry bounds, and the cases that must not reconnect.
-// Fake dependencies with a manual clock and timer list
-function makeEnv(opts = {}) {
-  const env = {
-    time: 0,
-    timers: [],
-    nextId: 1,
-    log: [],
-    notes: [],
-    giveUps: [],
-    connects: [],
-    results: opts.results ?? [],
-    allowed: true,
-    hidden: false,
-    pending: null,
-  };
-  env.deps = {
+type ClrDeps = Parameters<typeof r.clrInit>[0];
+type TimerId = ReturnType<ClrDeps["setTimer"]>;
+
+/** A timer handle, which only the fake clocks below read */
+function timerId(): TimerId {
+  const id = setTimeout(() => {}, 0);
+  clearTimeout(id);
+  return id;
+}
+
+/** Fake dependencies with a manual clock and timer list */
+class RetryEnv {
+  time = 0;
+  timers: { id: TimerId; fn: () => void; ms: number }[] = [];
+  readonly log: string[] = [];
+  readonly notes: string[] = [];
+  readonly giveUps: string[] = [];
+  readonly connects: string[] = [];
+  /** What each connect answers; once they run out, it fails */
+  readonly results: (boolean | Error)[];
+  allowed = true;
+  hidden = false;
+  /** When set, what every connect waits for instead */
+  pending: Promise<boolean> | null = null;
+  /** Seconds since the server's last message (makeStallEnv) */
+  age = 0;
+
+  readonly deps: ClrDeps = {
     connect: (host) => {
-      env.connects.push(host);
-      if (env.pending !== null) return env.pending;
-      const res = env.results.length > 0 ? env.results.shift() : false;
+      this.connects.push(host);
+      if (this.pending !== null) return this.pending;
+      const res = this.results.shift() ?? false;
       if (res instanceof Error) return Promise.reject(res);
       return Promise.resolve(res);
     },
-    canReconnect: () => env.allowed,
-    isHidden: () => env.hidden,
-    print: (s) => env.log.push(s),
-    notify: (s) => env.notes.push(s),
-    giveUp: (s) => env.giveUps.push(s),
-    now: () => env.time,
+    canReconnect: () => this.allowed,
+    isHidden: () => this.hidden,
+    print: (s) => this.log.push(s),
+    notify: (s) => this.notes.push(s),
+    giveUp: (s) => this.giveUps.push(s),
+    now: () => this.time,
     setTimer: (fn, ms) => {
-      const id = env.nextId++;
-      env.timers.push({ id, fn, ms });
+      const id = timerId();
+      this.timers.push({ id, fn, ms });
       return id;
     },
     clearTimer: (id) => {
-      env.timers = env.timers.filter((t) => t.id !== id);
+      this.timers = this.timers.filter((t) => t.id !== id);
     },
   };
-  // Fire the next timer and let its async work settle
-  env.fire = async () => {
-    const t = env.timers.shift();
+
+  constructor(results: (boolean | Error)[]) {
+    this.results = results;
+  }
+
+  /** Fires the next timer and lets its async work settle */
+  async fire(): Promise<number> {
+    const t = this.timers.shift();
     if (t === undefined) throw new Error("no timer pending");
     await t.fn();
     await Promise.resolve();
     return t.ms;
-  };
+  }
+}
+
+function makeEnv(
+  { results = [] }: { results?: (boolean | Error)[] } = {},
+): RetryEnv {
+  const env = new RetryEnv(results);
   r.clrInit(env.deps);
   return env;
 }
@@ -302,10 +328,8 @@ Deno.test("a server that accepts and drops us repeatedly ends in a give up", asy
 
 Deno.test("CLR_GiveUp ends a retry in flight with its reason, once", async () => {
   const env = makeEnv();
-  let resolve;
-  env.pending = new Promise((res) => {
-    resolve = res;
-  });
+  const connect = Promise.withResolvers<boolean>();
+  env.pending = connect.promise;
   r.clrConnected("rtc:ABCDEFGH");
   r.clrConnectionLost();
   const fired = env.fire();
@@ -313,7 +337,7 @@ Deno.test("CLR_GiveUp ends a retry in flight with its reason, once", async () =>
 
   // The driver learns the room is gone, then its connect fails
   assertEqual(r.clrGiveUp("The host has left the room"), true, "gave up");
-  resolve(false);
+  connect.resolve(false);
   await fired;
 
   assertEqual(env.giveUps.join("|"), "The host has left the room", "reason");
@@ -367,9 +391,8 @@ Deno.test("CLR_Reconnect joins the last server again, with all its attempts", as
   assertEqual(r.clrLastHost(), null, "after a local game");
 });
 
-function makeStallEnv(host) {
+function makeStallEnv(host: string): RetryEnv {
   const env = makeEnv();
-  env.age = 0;
   env.deps.messageAge = () => env.age;
   r.clrInit(env.deps);
   r.clrConnected(host);
@@ -478,7 +501,7 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
 // socket that arrives afterwards is closed, not adopted. Runs the real
 // clEstablishConnection (connection.ts) over a WebSocket driver whose Connect
 // settles when the test says.
-const printed = [];
+const printed: string[] = [];
 
 printModule.conSetPrintFunctions((str) => printed.push(str), () => {});
 
@@ -509,26 +532,46 @@ const level = net.netDrivers.findIndex((d) => d.connect === wsConnect);
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** A connect in flight, settled by the test */
+interface PendingConnect extends PromiseWithResolvers<QSocket | null> {
+  host: string | null;
+}
+
+/** What withPendingDriver gives a test */
+interface PendingEnv {
+  connects: PendingConnect[];
+  closed: QSocket[];
+  timers: Map<TimerId, () => void>;
+  /** A new socket of the driver, for a connect to resolve to */
+  socket(): NetSocket;
+  /** Fires the first retry timer and lets its async work settle */
+  fire(): Promise<void>;
+}
+
 /** Runs body with every remote connect left pending and retry timers held. */
-async function withPendingDriver(body) {
+async function withPendingDriver(
+  body: (env: PendingEnv) => Promise<void>,
+): Promise<void> {
   const driver = net.netDrivers[level];
   const saved = { connect: driver.connect, close: driver.close };
-  const env = { connects: [], closed: [], timers: new Set() };
+  const env: PendingEnv = {
+    connects: [],
+    closed: [],
+    timers: new Map(),
+    socket: () => required(net_qsocket.netNewQSocket(level), "a free socket"),
+    fire: async () => {
+      const [[id, fn]] = env.timers;
+      env.timers.delete(id);
+      fn();
+      await settle();
+    },
+  };
   driver.connect = (host) => {
-    const pending = Promise.withResolvers();
-    pending.host = host;
-    env.connects.push(pending);
+    const pending = Promise.withResolvers<QSocket | null>();
+    env.connects.push({ ...pending, host });
     return pending.promise;
   };
   driver.close = (sock) => env.closed.push(sock);
-
-  env.socket = () => net_qsocket.netNewQSocket(level);
-  env.fire = async () => {
-    const [timer] = env.timers;
-    env.timers.delete(timer);
-    timer.fn();
-    await settle();
-  };
 
   r.clrInit({
     connect: (host) => clEstablishConnection(host, true),
@@ -539,11 +582,11 @@ async function withPendingDriver(body) {
     giveUp: () => {},
     now: () => Date.now(),
     setTimer: (fn) => {
-      const timer = { fn };
-      env.timers.add(timer);
-      return timer;
+      const id = timerId();
+      env.timers.set(id, fn);
+      return id;
     },
-    clearTimer: (timer) => env.timers.delete(timer),
+    clearTimer: (id) => env.timers.delete(id),
   });
 
   try {
@@ -556,7 +599,7 @@ async function withPendingDriver(body) {
 }
 
 /** Starts a reconnect and leaves its connect in flight. */
-async function startRetry(env) {
+async function startRetry(env: PendingEnv) {
   r.clrConnected(HOST);
   r.clrConnectionLost();
   await env.fire();
@@ -565,7 +608,7 @@ async function startRetry(env) {
 }
 
 /** The stale socket arrives: nothing may adopt it or retry again. */
-async function assertCancelled(env, sock) {
+async function assertCancelled(env: PendingEnv, sock: NetSocket) {
   env.connects[0].resolve(sock);
   await settle();
   assertEqual(cls.state, ca_disconnected, "stays disconnected");
@@ -713,7 +756,7 @@ const typeReconnect = () =>
   cmd.cmdExecuteString("reconnect", cmd_state.srcCommand);
 
 /** Joins ROOM by the connect command. */
-async function joinRoom(env) {
+async function joinRoom(env: PendingEnv) {
   cmd.cmdExecuteString('connect "' + ROOM + '"', cmd_state.srcCommand);
   const sock = env.socket();
   env.connects[0].resolve(sock);
@@ -723,7 +766,7 @@ async function joinRoom(env) {
 }
 
 /** The connect in flight, the second, joins ROOM. */
-async function assertRejoins(env) {
+async function assertRejoins(env: PendingEnv) {
   assertEqual(env.connects.length, 2, "one connect");
   assertEqual(env.connects[1].host, ROOM, "to the same room");
   const sock = env.socket();
@@ -893,11 +936,11 @@ Deno.test("starting a local game ends the automatic reconnect", async () => {
     for (const start of ["map ", "load "]) {
       for (const inFlight of [false, true]) {
         const label = start + map + (inFlight ? ", connecting" : ", waiting");
-        const spawned = [];
-        setLocalServerLink(null, {
-          spawning: false,
-          spawn: (text) => spawned.push(text),
-        });
+        const spawned: string[] = [];
+        setLocalServerLink(
+          null,
+          fakeLocalServerLink({ spawn: (text) => spawned.push(text) }),
+        );
         try {
           await withPendingDriver(async (env) => {
             if (inFlight) {
@@ -927,7 +970,7 @@ Deno.test("starting a local game ends the automatic reconnect", async () => {
 });
 
 Deno.test("a map still to be fetched leaves a connection that is up", async () => {
-  setLocalServerLink(null, { spawning: false, spawn: () => {} });
+  setLocalServerLink(null, fakeLocalServerLink({ spawn: () => {} }));
   try {
     await withPendingDriver(async (env) => {
       const sock = await joinRoom(env);

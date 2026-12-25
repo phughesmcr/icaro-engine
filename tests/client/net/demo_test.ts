@@ -1,7 +1,11 @@
 // demo.ts: demo playback, map fetches and pausing.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.ts";
+import { fakeNetDriver } from "../../support/fake_net_driver.ts";
+import { makeSocket } from "../../support/make_socket.ts";
+import { required } from "../../support/required.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
+import type { CmdExecutionContext } from "../../../src/console/cmd_state.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -83,9 +87,44 @@ TC_BindClientHost({
   clStopPlayback: demo.clStopPlayback,
 });
 
+/** What a command typed at the console gets */
+const TYPED: CmdExecutionContext = {
+  source: cmd_state.srcCommand,
+  client: null,
+  textSource: "console",
+  fromServer: false,
+  csqcUntrusted: false,
+};
+
+/** A page whose download of a finished recording is kept, until disposed */
+function stubPage(): Disposable & { demo(): Promise<Uint8Array> } {
+  let captured: Blob | null = null;
+  const url = stubGlobal("URL", {
+    createObjectURL(blob: Blob) {
+      captured = blob;
+      return "blob:test-demo";
+    },
+    revokeObjectURL() {},
+  });
+  const page = stubGlobal("document", {
+    createElement: () => ({ href: "", download: "", click() {} }),
+  });
+  return {
+    demo: async () =>
+      new Uint8Array(
+        await required<Blob | null>(captured, "a downloaded demo")
+          .arrayBuffer(),
+      ),
+    [Symbol.dispose]() {
+      page[Symbol.dispose]();
+      url[Symbol.dispose]();
+    },
+  };
+}
+
 Deno.test("a recording begins with the forced track and ends with a disconnect", async () => {
   const oldDriver = net.netDrivers[7];
-  const driver = {};
+  const driver = fakeNetDriver();
   net.netDrivers[7] = driver;
   const oldCommonNetMessage = msgState.netMessage;
   const oldNetData = net_framing.netMessage.data;
@@ -99,33 +138,9 @@ Deno.test("a recording begins with the forced track and ends with a disconnect",
   const oldDemofile = cls.demofile;
   const oldForcetrack = cls.forcetrack;
   const oldAngles = new Float32Array(cl.viewangles);
-  const oldURLDescriptor = Object.getOwnPropertyDescriptor(globalThis, "URL");
-  const oldDocumentDescriptor = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "document",
-  );
-  let capturedBlob = null;
+  using page = stubPage();
   let messageIndex = 0;
   let recordingStarted = false;
-
-  Object.defineProperty(globalThis, "URL", {
-    configurable: true,
-    value: {
-      createObjectURL(blob) {
-        capturedBlob = blob;
-        return "blob:test-demo";
-      },
-      revokeObjectURL() {},
-    },
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: {
-      createElement() {
-        return { href: "", download: "", click() {} };
-      },
-    },
-  });
 
   try {
     sizebuf.szAlloc(net_framing.netMessage, 256);
@@ -134,7 +149,7 @@ Deno.test("a recording begins with the forced track and ends with a disconnect",
     cls.state = ca_connected; // in a game
     cls.demoplayback = false;
     // closed already, so leaving it sends nothing
-    cls.netcon = { driver: 7, disconnected: true };
+    cls.netcon = makeSocket({ driver: 7, disconnected: true });
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.qGetMessage = () => {
       sizebuf.szClear(net_framing.netMessage);
@@ -156,22 +171,19 @@ Deno.test("a recording begins with the forced track and ends with a disconnect",
     // `map` returns at once here, as it does while it fetches the map's file;
     // it disconnects when it runs again, then connects to the new server
     cmd.cmdTokenizeString("record capture start");
-    demo.clRecordF({ source: 1, client: null });
+    demo.clRecordF(TYPED);
     recordingStarted = true;
     cl_main.clDisconnect();
     cls.state = ca_connected;
-    cls.netcon = { driver: 7, disconnected: false, lastMessageTime: 0 };
+    cls.netcon = makeSocket({ driver: 7 });
     assertEqual(demo.clGetMessage(), 2, "unreliable network message result");
     cl.viewangles.set([-1.5, 2.25, 180]);
     assertEqual(demo.clGetMessage(), 1, "reliable network message result");
     cmd.cmdTokenizeString("stop");
-    demo.clStopF({ source: 1, client: null });
+    demo.clStopF(TYPED);
     recordingStarted = false;
 
-    if (capturedBlob === null) {
-      throw new Error("demo download was not captured");
-    }
-    const bytes = new Uint8Array(await capturedBlob.arrayBuffer());
+    const bytes = await page.demo();
     assertEqual(
       String.fromCharCode(bytes[0], bytes[1], bytes[2]),
       "-1\n",
@@ -189,7 +201,7 @@ Deno.test("a recording begins with the forced track and ends with a disconnect",
   } finally {
     if (recordingStarted === true) {
       cmd.cmdTokenizeString("stop");
-      demo.clStopF({ source: 1, client: null });
+      demo.clStopF(TYPED);
     }
     net.netDrivers[7] = oldDriver;
     net_framing.netMessage.data = oldNetData;
@@ -204,10 +216,6 @@ Deno.test("a recording begins with the forced track and ends with a disconnect",
     cls.demofile = oldDemofile;
     cls.forcetrack = oldForcetrack;
     cl.viewangles.set(oldAngles);
-    if (oldURLDescriptor === undefined) delete globalThis.URL;
-    else Object.defineProperty(globalThis, "URL", oldURLDescriptor);
-    if (oldDocumentDescriptor === undefined) delete globalThis.document;
-    else Object.defineProperty(globalThis, "document", oldDocumentDescriptor);
   }
 });
 
@@ -224,29 +232,8 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
   const oldRecording = cls.demorecording;
   const oldDemofile = cls.demofile;
   const oldForcetrack = cls.forcetrack;
-  const oldURL = Object.getOwnPropertyDescriptor(globalThis, "URL");
-  const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
-  let capturedBlob = null;
+  using page = stubPage();
   let recording = false;
-
-  Object.defineProperty(globalThis, "URL", {
-    configurable: true,
-    value: {
-      createObjectURL(blob) {
-        capturedBlob = blob;
-        return "blob:test-demo";
-      },
-      revokeObjectURL() {},
-    },
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: {
-      createElement() {
-        return { href: "", download: "", click() {} };
-      },
-    },
-  });
 
   try {
     sizebuf.szAlloc(net_framing.netMessage, 256);
@@ -257,13 +244,13 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
     cl.playerentity = 1;
     cl.viewentity = 5;
     cmd.cmdTokenizeString("record camera");
-    demo.clRecordF({ source: 1, client: null });
+    demo.clRecordF(TYPED);
     recording = true;
     cmd.cmdTokenizeString("stop");
-    demo.clStopF({ source: 1, client: null });
+    demo.clStopF(TYPED);
     recording = false;
 
-    const bytes = new Uint8Array(await capturedBlob.arrayBuffer());
+    const bytes = await page.demo();
     const views = [];
     for (let i = 0; i + 2 < bytes.length; i++) {
       if (bytes[i] === svc_setview && bytes[i + 2] === 0) {
@@ -274,7 +261,7 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
   } finally {
     if (recording === true) {
       cmd.cmdTokenizeString("stop");
-      demo.clStopF({ source: 1, client: null });
+      demo.clStopF(TYPED);
     }
     cls.state = oldState;
     cls.signon = oldSignon;
@@ -288,14 +275,10 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
     cls.demorecording = oldRecording;
     cls.demofile = oldDemofile;
     cls.forcetrack = oldForcetrack;
-    if (oldURL === undefined) delete globalThis.URL;
-    else Object.defineProperty(globalThis, "URL", oldURL);
-    if (oldDocument === undefined) delete globalThis.document;
-    else Object.defineProperty(globalThis, "document", oldDocument);
   }
 });
 
-const printed = [];
+const printed: string[] = [];
 
 print.conSetPrintFunctions(
   (fmt, ...args) => {
@@ -311,7 +294,7 @@ print.conSetPrintFunctions(
 const enc = new TextEncoder();
 
 /** A message: svc_serverinfo for map, then svc_signonnum 1 */
-function serverinfo(map) {
+function serverinfo(map: string): number[] {
   const bytes = [svc_serverinfo];
   const long = new Uint8Array(4);
   new DataView(long.buffer).setInt32(0, PROTOCOL_VERSION, true);
@@ -327,7 +310,7 @@ function serverinfo(map) {
 const TRACK = "-1\n";
 
 /** Demo data: the track line, then each message with its angles */
-function demoData(messages) {
+function demoData(messages: ArrayLike<number>[]): ArrayBuffer {
   let size = TRACK.length;
   for (const m of messages) size += 16 + m.length;
   const data = new Uint8Array(size);
@@ -343,7 +326,9 @@ function demoData(messages) {
 }
 
 // A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
-function makePak(entries) {
+function makePak(
+  entries: [name: string, body: Uint8Array][],
+): Uint8Array<ArrayBuffer> {
   let dirofs = 12;
   for (const [, body] of entries) dirofs += body.length;
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
@@ -364,18 +349,19 @@ function makePak(entries) {
 }
 
 // Stub fetch serving one pak by URL, with HTTP Range
-function stubFetch(url, body) {
-  return (u, init) => {
-    if (u !== url) {
+function stubFetch(
+  url: string,
+  body: Uint8Array<ArrayBuffer>,
+): typeof fetch {
+  return (input, init) => {
+    if (input !== url) {
       return Promise.resolve(new Response("missing", { status: 404 }));
     }
-    const range = init !== undefined && init.headers !== undefined ?
-      init.headers.Range :
-      undefined;
-    if (range === undefined) {
+    const range = new Headers(init?.headers).get("range");
+    if (range === null) {
       return Promise.resolve(new Response(body, { status: 200 }));
     }
-    const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    const m = required(/^bytes=(\d+)-(\d+)$/.exec(range), range);
     const start = parseInt(m[1], 10);
     const end = Math.min(parseInt(m[2], 10), body.length - 1);
     return Promise.resolve(
@@ -388,7 +374,7 @@ function stubFetch(url, body) {
 }
 
 /** Waits until the demo stops holding (clGetMessage reads again) */
-async function untilRead(timeoutMs) {
+async function untilRead(timeoutMs: number): Promise<number> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -404,10 +390,8 @@ async function untilRead(timeoutMs) {
  * Plays a demo whose first message needs map, and parses that message.
  * Returns where the message starts.
  */
-function startDemo(map, second) {
-  const messages = [serverinfo(map)];
-  if (second !== undefined) messages.push(second);
-  demo.clPlayDemoFromData(demoData(messages));
+function startDemo(map: string): number {
+  demo.clPlayDemoFromData(demoData([serverinfo(map)]));
   cls.signon = 0; // always grab until fully connected
   cls.demonum = 0; // in the attract loop
   printed.length = 0;
@@ -420,7 +404,7 @@ function startDemo(map, second) {
 }
 
 /** The checks after clParseServerMessage for a map that isn't there yet */
-function assertHolding(start, map) {
+function assertHolding(start: number, map: string) {
   assertEqual(cls.demoplayback, true, "still playing");
   assertEqual(cls.demopos, start, "rewound to the serverinfo message");
   assertEqual(cls.signon, 0, "rest of the message (svc_signonnum) discarded");
@@ -434,7 +418,7 @@ function assertHolding(start, map) {
   assertEqual(cls.demopos, start, "nothing read while holding");
 }
 
-async function withDemo(fn) {
+async function withDemo(fn: (tempDir: string) => Promise<void>) {
   const oldMessage = msgState.netMessage;
   const message = new sizebuf.SizeBuf();
   message.data = new Uint8Array(1024);
@@ -566,7 +550,7 @@ Deno.test("intermission, finale and cutscene recalc the refdef", () => {
         ["svc_intermission", [svc_intermission]],
         ["svc_finale", [svc_finale, ...enc.encode("The end"), 0]],
         ["svc_cutscene", [svc_cutscene, 0]],
-      ]
+      ] as const
     ) {
       vid.recalcRefdef = 0;
       message.data.set(bytes);
@@ -658,7 +642,7 @@ print.conSetPrintFunctions(
   () => {},
 );
 
-function output(fn) {
+function output(fn: () => void): string {
   printed.length = 0;
   fn();
   return printed.join("");
@@ -753,7 +737,7 @@ Deno.test("record while connected waits until the client is in the game", () => 
     for (const signon of [2, 3]) {
       cls.signon = signon;
       cmd.cmdTokenizeString("record early");
-      demo.clRecordF({ source: 1, client: null });
+      demo.clRecordF(TYPED);
       assertEqual(cls.demorecording, false, "signon " + signon);
     }
   } finally {
