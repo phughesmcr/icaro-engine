@@ -98,10 +98,10 @@ const TYPED: CmdExecutionContext = {
 
 /** A page whose download of a finished recording is kept, until disposed */
 function stubPage(): Disposable & { demo(): Promise<Uint8Array> } {
-  let captured: Blob | null = null;
+  const captured: Blob[] = [];
   const url = stubGlobal("URL", {
     createObjectURL(blob: Blob) {
-      captured = blob;
+      captured.push(blob);
       return "blob:test-demo";
     },
     revokeObjectURL() {},
@@ -112,8 +112,7 @@ function stubPage(): Disposable & { demo(): Promise<Uint8Array> } {
   return {
     demo: async () =>
       new Uint8Array(
-        await required<Blob | null>(captured, "a downloaded demo")
-          .arrayBuffer(),
+        await required(captured.at(-1), "a downloaded demo").arrayBuffer(),
       ),
     [Symbol.dispose]() {
       page[Symbol.dispose]();

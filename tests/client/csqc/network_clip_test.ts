@@ -377,6 +377,7 @@ Deno.test("csqc network clip: no entity's whole state is loaded", () =>
     { number: 31, solid: PS_BOX, x: 0, y: 500, box: true }, // culled
   ], () => {
     const pak = clGetEntityFrame(1).packetEntities;
+    const { load } = pak;
     pak.load = () => {
       throw new Error("loaded");
     };
@@ -387,6 +388,6 @@ Deno.test("csqc network clip: no entity's whole state is loaded", () =>
         30,
       );
     } finally {
-      Reflect.deleteProperty(pak, "load");
+      pak.load = load;
     }
   }));
