@@ -89,16 +89,19 @@ Deno.test("Icaro's base starts its start map when nothing else was asked for", (
 });
 
 Deno.test("the start map waits for the Continue answer, and yields to any other game", () => {
+  const unexpected = (): never => {
+    throw new Error("the step only reads the link");
+  };
   const link = {
     spawning: false,
     lastSave: null,
-    command: () => {},
-    ran: () => Promise.resolve(),
-    spawn: () => {},
-    shutdown: () => {},
-    autosave: () => {},
-    invalidateSave: () => {},
-    viewthing: () => {},
+    command: unexpected,
+    ran: unexpected,
+    spawn: unexpected,
+    shutdown: unexpected,
+    autosave: unexpected,
+    invalidateSave: unexpected,
+    viewthing: unexpected,
   };
   const view = {
     active: false,

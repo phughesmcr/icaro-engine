@@ -53,13 +53,7 @@ Deno.test("another origin or a bad URL is ignored", () => {
     "origin",
   );
   assertEqual(pwaLaunchURL("not a url", BASE, false), null, "bad target");
-  // a browser may give a launch no URL, which its type here doesn't say
-  const noTarget = Reflect.apply(pwaLaunchURL, undefined, [
-    undefined,
-    BASE,
-    false,
-  ]);
-  assertEqual(noTarget, null, "no target");
+  assertEqual(pwaLaunchURL(null, BASE, false), null, "no target");
 });
 
 type LaunchWindow = Parameters<typeof pwaInitLaunchQueue>[0];
