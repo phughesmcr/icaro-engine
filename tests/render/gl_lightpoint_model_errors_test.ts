@@ -1,8 +1,12 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEqual, assertThrows } from "../support/assert.ts";
-import { makeBrushModel } from "../support/brush_model.ts";
+import {
+  makeBrushModel,
+  type NodeFixture,
+  type SurfaceFixture,
+} from "../support/brush_model.ts";
 import { handPack } from "../support/hand_pack.ts";
+import type { PlaneFixture } from "../support/hull.ts";
+import type { Model } from "../../src/sim/model/types.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
@@ -43,8 +47,8 @@ Deno.test("a missing model with crash set is a Host_Error, not a Sys_Error", () 
 });
 
 // A BSP29 with one texture and the lumps modLoadBrushModel needs.
-function buildBspWithTexture(width, height) {
-  const lumps = [];
+function buildBspWithTexture(width: number, height: number): Uint8Array {
+  const lumps: Uint8Array[] = [];
   const numleafs = 2;
 
   const planes = new Uint8Array(20);
@@ -129,8 +133,8 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
   const { conSetPrintFunctions } = await import("../../src/console/print.ts");
   // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
   // the zero size check, so a zero sized texture gets only that message.
-  const printed = [];
-  const load = (width, height) => {
+  const printed: string[] = [];
+  const load = (width: number, height: number) => {
     const bytes = buildBspWithTexture(width, height);
     const name = "maps/__odd_texture_" + width + "x" + height + ".bsp";
     comAddPack(handPack({
@@ -139,15 +143,15 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
     }));
     printed.length = 0;
     const mod = model_mod.modForName(name, true);
-    return { mod: mod, text: printed.join("") };
+    return { mod, text: printed.join("") };
   };
   conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     for (const [width, height] of [[24, 8], [20, 12]]) {
       const { mod, text } = load(width, height);
       assertEqual(mod.numtextures, 1, "numtextures");
-      assertEqual(mod.textures[0].width, width, "texture width");
-      assertEqual(mod.textures[0].height, height, "texture height");
+      assertEqual(mod.textures?.[0]?.width, width, "texture width");
+      assertEqual(mod.textures?.[0]?.height, height, "texture height");
       const warning = "\x02Warning: Texture odd (" + width + " x " + height +
         ") is not 16 aligned\n";
       if (!text.includes(warning)) {
@@ -161,7 +165,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
     }
 
     const zero = load(24, 0);
-    assertEqual(zero.mod.textures[0], null, "zero sized texture skipped");
+    assertEqual(zero.mod.textures?.[0], null, "zero sized texture skipped");
     if (
       !zero.text.includes("Zero sized texture odd") ||
       zero.text.includes("16 aligned")
@@ -177,15 +181,15 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
 
 const LEAF = { contents: -1 };
 
-function zPlane(dist) {
-  return { type: 2, normal: [0, 0, 1], dist: dist };
+function zPlane(dist: number): PlaneFixture {
+  return { type: 2, normal: [0, 0, 1], dist };
 }
 
 // A lightmapped surface on plane, 128x128 units around the origin. With
 // samples, every luxel is `value` in light style 0.
-function surface(plane, value) {
+function surface(plane: PlaneFixture, value: number | null): SurfaceFixture {
   return {
-    plane: plane,
+    plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
     extents: [128, 128],
@@ -194,13 +198,19 @@ function surface(plane, value) {
   };
 }
 
-// nodes: array of { dist, surfaces }; each node's back child is the next.
-function worldOf(nodes) {
-  const surfaces = [];
+// A node at z = dist and the light value of each surface on it (see surface)
+interface LitNode {
+  dist: number;
+  surfaces: (number | null)[];
+}
+
+// Each node's back child is the next.
+function worldOf(nodes: LitNode[]): Model {
+  const surfaces: SurfaceFixture[] = [];
   const out = nodes.map((n) => {
     const plane = zPlane(n.dist);
-    const node = {
-      plane: plane,
+    const node: NodeFixture = {
+      plane,
       children: [LEAF, LEAF],
       firstsurface: surfaces.length,
       numsurfaces: n.surfaces.length,
@@ -212,7 +222,7 @@ function worldOf(nodes) {
   return makeBrushModel({ root: out[0], surfaces });
 }
 
-function withWorld(worldmodel, fn) {
+function withWorld(worldmodel: Model, fn: () => void): void {
   const oldWorld = cl.worldmodel;
   const oldStyle = dLightStyleValue[0];
   try {
@@ -228,7 +238,7 @@ function withWorld(worldmodel, fn) {
 const ORIGIN = new Float32Array([0, 0, 0]);
 
 Deno.test("R_LightPoint traces through more than 32 planes", () => {
-  const nodes = [];
+  const nodes: LitNode[] = [];
   for (let i = 0; i < 48; i++) {
     nodes.push({ dist: -10 * (i + 1), surfaces: [] });
   }

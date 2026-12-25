@@ -1,10 +1,11 @@
 // GL cvars that GLQuake reads at texture upload and in R_SetupGL:
 // gl_picmip, gl_max_size, gl_playermip (gl_draw.c GL_Upload32,
 // gl_rmisc.c R_TranslatePlayerSkin) and gl_cull (gl_rmain.c R_SetupGL).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import * as THREE from "three";
+import type { DecodedImage } from "../../src/fs/image.ts";
+import type { CvarDesc } from "../../src/platform/cvar_desc.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -22,8 +23,13 @@ const { gl_max_size } = await import("../../src/render/shared/cvars.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 
-function withCvars(values, fn) {
-  const saved = values.map(([cvar]) => [cvar, cvar.value, cvar.string]);
+function withCvars(
+  values: [cvar: CvarDesc, value: number][],
+  fn: () => void,
+): void {
+  const saved = values.map(([cvar]) =>
+    [cvar, cvar.value, cvar.string] as const
+  );
   try {
     for (const [cvar, value] of values) {
       cvar.value = value;
@@ -81,7 +87,11 @@ Deno.test("GL_ResampleTexture8 point-samples like GL_ResampleTexture", () => {
 });
 
 // A width x height image whose texel (x, y) is texel(x, y)
-function image(width, height, texel) {
+function image(
+  width: number,
+  height: number,
+  texel: (x: number, y: number) => number[],
+): DecodedImage {
   const data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) data.set(texel(x, y), (y * width + x) * 4);
@@ -89,7 +99,8 @@ function image(width, height, texel) {
   return { data, width, height };
 }
 
-const reds = (img) => Array.from(img.data.filter((_, i) => i % 4 === 0));
+const reds = (img: DecodedImage) =>
+  Array.from(img.data.filter((_, i) => i % 4 === 0));
 
 Deno.test("glShrinkImage averages pairs down to gl_picmip and gl_max_size, in a buffer its own size", () => {
   const grid = () => image(4, 2, (x, y) => [x * 10 + y * 4, 0, 0, 255]);
