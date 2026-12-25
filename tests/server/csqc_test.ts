@@ -3,9 +3,8 @@
 // svcdp_csqcentities the client skips. The progs are built by
 // synthetic_progs.ts; its SendEntity calls a builtin that this file's `plan`
 // answers, writing to MSG_ENTITY as QuakeC's WriteByte does.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
 import { msgBeginReading, msgState } from "../../src/net/msg_read.ts";
 import {
   msgWriteByte,
@@ -38,9 +37,10 @@ import {
   prLoadProgs,
 } from "../../src/vm/progs_init.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
-import { prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { type Edict, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
-import { prProfile, qcvm } from "../../src/vm/progs.ts";
+import { prGlobalStruct, prProfile, qcvm } from "../../src/vm/progs.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   Client,
@@ -77,7 +77,6 @@ import { ICARO_EXT_PACKET } from "../../src/net/protocol/protocol_defs.ts";
 import { netState } from "../../src/net/globals.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import {
   svParsePacket,
   svReadClientMessage,
@@ -86,6 +85,7 @@ import {
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
+import type { PlayerClient } from "../support/sv_client_fixtures.ts";
 
 const CRC = 5927;
 const ENTITYFIELDS = 128;
@@ -95,10 +95,17 @@ const PVS_FLAGS = 112;
 const SS_ACTIVE = 1;
 const MSG_ENTITY = 5;
 
-/** What the next SendEntity does: (entnum, flags, to) => bytes or null */
-let plan = () => null;
-/** every SendEntity call: [entnum, flags] */
-let calls = [];
+/** The bytes a SendEntity call writes, or null for a return of 0 */
+type SendEntity = (
+  entnum: number,
+  flags: number,
+  to: number,
+) => number[] | null;
+
+/** What the next SendEntity does */
+let plan: SendEntity = () => null;
+/** every SendEntity call */
+let calls: [entnum: number, flags: number][] = [];
 
 /**
  * A server progs with the three CSQC fields. send() calls the test's builtin
@@ -134,7 +141,7 @@ function csqcProgs() {
 
 /** The hook builtin: SendEntity's body */
 function sendEntityBuiltin() {
-  const self = qcvm.prGlobalStruct.self;
+  const self = prGlobalStruct().self;
   const flags = qcvm.prGlobalsFloat[OFS_PARM1];
   calls.push([self, flags]);
   const bytes = plan(self, flags, qcvm.prGlobalsInt[OFS_PARM0]);
@@ -145,12 +152,21 @@ function sendEntityBuiltin() {
   }
 }
 
+interface CsqcServer {
+  client: PlayerClient;
+  progs: ReturnType<typeof csqcProgs>;
+  edicts: Edict[];
+}
+
 /**
  * Loads the progs with `count` edicts and one client (edict 1), runs body and
  * puts the server back. Edicts from 2 are free to be CSQC entities, each in
  * leaf 0 (visible) unless a test moves it.
  */
-function withCsqcServer(body, { count = 8 } = {}) {
+function withCsqcServer(
+  body: (server: CsqcServer) => void,
+  { count = 8 } = {},
+) {
   const savedSv = serverState.sv;
   const savedSvs = serverState.svs;
   const savedCrc = prProfile.headerCrc;
@@ -171,22 +187,22 @@ function withCsqcServer(body, { count = 8 } = {}) {
     qcvm.prBuiltins[1] = sendEntityBuiltin;
     serverState.sv = sv;
     serverState.svs = svs;
-    sv.edicts = prAllocEdicts(count, ENTITYFIELDS);
+    const edicts = prAllocEdicts(count, ENTITYFIELDS);
+    sv.edicts = edicts;
     sv.numEdicts = count;
     sv.maxEdicts = count;
     sv.state = SS_ACTIVE;
     sv.time = 1;
     svs.maxclients = 1;
-    const client = new Client();
-    client.edict = sv.edicts[1];
+    const client = Object.assign(new Client(), { edict: edicts[1] });
     svs.clients = [client];
     for (let e = 2; e < count; e++) {
-      const ent = sv.edicts[e];
+      const ent = edicts[e];
       ent.numLeafs = 1;
       ent.leafnums[0] = 0;
     }
     prSetStringsData(new Uint8Array([0x61, 0]));
-    body({ client, progs, edicts: sv.edicts });
+    body({ client, progs, edicts });
   } finally {
     Object.assign(sv, savedFields);
     serverState.sv = savedSv;
@@ -210,23 +226,34 @@ function makeMsg(size = 1400) {
 }
 
 /** Makes `edict` a CSQC entity: SendEntity set to send(), flags to `flags` */
-function makeCsqc(progs, edict, flags = 0) {
+function makeCsqc(progs: CsqcServer["progs"], edict: Edict, flags = 0) {
   edict._fieldAccessor.setInt32(SEND_ENTITY, progs.send.number);
   edict._fieldAccessor.setFloat(SEND_FLAGS, flags);
 }
 
 /** One datagram's CSQC part: snapshot (all in the PVS unless told), write */
-function datagram(client, pvs = new Uint8Array([1]), msg = makeMsg()) {
+function datagram(
+  client: PlayerClient,
+  pvs = new Uint8Array([1]),
+  msg = makeMsg(),
+) {
   svCsqcSnapshot(client, client.edict, pvs);
   svCsqcWriteEntities(client, msg);
   client.outgoingSequence++;
   return msg;
 }
 
-/** The entries of an svcdp_csqcentities list, as { number, remove, bytes } */
-function parse(msg, trailing = false) {
+/** An entry of an svcdp_csqcentities list */
+interface CsqcEntry {
+  number: number;
+  remove: boolean;
+  bytes: number[];
+}
+
+/** The entries of an svcdp_csqcentities list */
+function parse(msg: SizeBuf, trailing = false): CsqcEntry[] {
   const d = msg.data;
-  const out = [];
+  const out: CsqcEntry[] = [];
   if (msg.cursize === 0) return out;
   assertEqual(d[0], svcdp_csqcentities, "svc");
   let p = 1;
@@ -253,6 +280,13 @@ function parse(msg, trailing = false) {
   return out;
 }
 
+/** The SendFlags entity `num` has pending for a client that sent enablecsqc */
+function pendingBits(client: Client, num: number): number {
+  const { bits } = client.csqc;
+  assertExists(bits, "no enablecsqc yet");
+  return bits[num];
+}
+
 Deno.test("enablecsqc allocates the masks, and disablecsqc and a new level reset them", () => {
   withCsqcServer(({ client, progs, edicts }) => {
     assert(!svCsqcActive(client), "off until enablecsqc");
@@ -261,19 +295,19 @@ Deno.test("enablecsqc allocates the masks, and disablecsqc and a new level reset
     makeCsqc(progs, edicts[2], 1);
     plan = () => [1];
     datagram(client);
-    assert((client.csqc.bits[2] & SENDFLAG_PRESENT) !== 0, "present");
+    assert((pendingBits(client, 2) & SENDFLAG_PRESENT) !== 0, "present");
 
     // enabling again flags what it has to go out whole
     svCsqcEnable(client, true);
     assertEqual(
-      client.csqc.bits[2] & SENDFLAG_USABLE,
+      pendingBits(client, 2) & SENDFLAG_USABLE,
       SENDFLAG_USABLE,
       "resend",
     );
 
     svCsqcEnable(client, false);
     assert(!svCsqcActive(client), "off");
-    assertEqual(client.csqc.bits[2], 0, "mask cleared");
+    assertEqual(pendingBits(client, 2), 0, "mask cleared");
     svCsqcEnable(client, true);
     svCsqcReset(client);
     assert(!client.csqc.active, "a new level starts without it");
@@ -332,9 +366,9 @@ Deno.test("SendEntity runs with self and its caller's globals put back", () => {
       assertEqual(to, prEdictToProg(edicts[1]), "to is the client's edict");
       return [];
     };
-    qcvm.prGlobalStruct.self = 7;
+    prGlobalStruct().self = 7;
     datagram(client);
-    assertEqual(qcvm.prGlobalStruct.self, 7, "self put back");
+    assertEqual(prGlobalStruct().self, 7, "self put back");
   });
 });
 
@@ -483,12 +517,13 @@ Deno.test("an acknowledgement of a stale, repeated or future sequence changes no
     datagram(client);
     datagram(client);
     svCsqcAck(client, 1);
-    const before = client.csqc.bits[2];
+    const before = pendingBits(client, 2);
     svCsqcAck(client, 1); // repeated
     svCsqcAck(client, 0); // stale
+    assertEqual(client.csqc.lastAck, 1, "the last one read");
     svCsqcAck(client, client.outgoingSequence); // the frame being built
     svCsqcAck(client, client.outgoingSequence + 5); // from the future
-    assertEqual(client.csqc.bits[2], before, "mask");
+    assertEqual(pendingBits(client, 2), before, "mask");
   });
 });
 
@@ -539,7 +574,7 @@ Deno.test("a client that takes CSQC entities gets them as updates and not as pac
     }
     makeCsqc(progs, edicts[2], 1);
     svs.clients[0] = client;
-    const sent = (c) => {
+    const sent = (c: Client) => {
       c.frames[0].entities.numEntities = 0;
       svWriteEntitiesToClient(c, edicts[1], new Uint8Array([1]), makeMsg());
       return c.frames[0].entities.numEntities;
@@ -608,7 +643,7 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
   const { clState } = await import("../../src/client/client_state.ts");
   const { msgReadByte } = await import("../../src/net/msg_read.ts");
   const net_framing = await import("../../src/net/framing.ts");
-  const seen = [];
+  const seen: [hook: string, ...values: number[]][] = [];
   const savedHooks = [clState.csqcEntUpdate, clState.csqcEntRemove];
   clState.csqcEntUpdate = (entnum) => {
     seen.push(["update", entnum, msgReadByte(), msgReadByte(), msgReadByte()]);
@@ -619,8 +654,8 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
     net_framing.netMessage.data,
     net_framing.netMessage.maxsize,
     net_framing.netMessage.cursize,
-  ];
-  const feed = (written) => {
+  ] as const;
+  const feed = (written: SizeBuf) => {
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(written.cursize + 1);
     net_framing.netMessage.maxsize = written.cursize + 1;
@@ -662,22 +697,22 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
  * canSendUnreliableMessage is `canSend()`. The world is one leaf with no
  * vis, so every entity is in the PVS. body gets the datagrams sent.
  */
-async function withSendingServer(canSend, body) {
+async function withSendingServer(
+  canSend: () => boolean,
+  body: (server: CsqcServer & { sent: Uint8Array[]; send: () => void }) => void,
+) {
   const net = await import("../../src/net/socket.ts");
   const { svSendClientMessages } = await import("../../src/server/datagram.ts");
   const { svCheckMovevars } = await import("../../src/server/signon.ts");
-  const { hostState } = await import("../../src/host/host_state.ts");
   const driverIndex = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driverIndex];
-  const savedHostClient = hostState.hostClient;
   const savedPlayer = svUser.svPlayer;
   const savedWorld = sv.worldmodel;
   const savedPaused = sv.paused;
   const rd = sv.reliableDatagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
-  const sent = [];
-  net.netDrivers[driverIndex] = {
-    initialized: true,
+  const sent: Uint8Array[] = [];
+  net.netDrivers[driverIndex] = fakeNetDriver({
     canSendMessage: () => true,
     canSendUnreliableMessage: () => canSend(),
     qSendMessage: () => 1,
@@ -685,7 +720,7 @@ async function withSendingServer(canSend, body) {
       sent.push(data.data.slice(0, data.cursize));
       return 1;
     },
-  };
+  });
   try {
     withCsqcServer(({ client, progs, edicts }) => {
       sv.worldmodel = makeBrushModel({ root: { contents: -1 } });
@@ -701,13 +736,14 @@ async function withSendingServer(canSend, body) {
       client.spawned = true;
       client.message.data = client.msgbuf;
       client.message.maxsize = client.msgbuf.length;
-      client.netconnection = { driver: driverIndex, disconnected: false };
+      client.netconnection = Object.assign(new net.NetSocket(), {
+        driver: driverIndex,
+      });
       client.edict.v.origin[0] = 0;
       body({ client, progs, edicts, sent, send: svSendClientMessages });
     });
   } finally {
     net.netDrivers[driverIndex] = savedDriver;
-    hostState.hostClient = savedHostClient;
     svUser.svPlayer = savedPlayer;
     sv.worldmodel = savedWorld;
     sv.paused = savedPaused;
@@ -718,7 +754,7 @@ async function withSendingServer(canSend, body) {
 }
 
 /** The CSQC entries of a datagram, found by walking to svc 58 after svc_time */
-function csqcEntries(datagramBytes) {
+function csqcEntries(datagramBytes: Uint8Array) {
   const at = datagramBytes.indexOf(svcdp_csqcentities, 5);
   if (at < 0) return [];
   const msg = makeMsg(datagramBytes.length);
@@ -754,6 +790,7 @@ Deno.test("svSendClientMessages writes the CSQC entities and a choked frame keep
       canSend = false;
       send();
       assertEqual(sent.length, 1, "nothing sent while choked");
+      assertEqual(client.rate.chokecount, 1, "counted");
       assertEqual(
         edicts[2]._fieldAccessor.getFloat(SEND_FLAGS),
         0,
@@ -775,7 +812,7 @@ Deno.test("a client that acknowledges every second snapshot is sent each flag, a
   withCsqcServer(({ client, progs, edicts }) => {
     svCsqcEnable(client, true);
     makeCsqc(progs, edicts[2], 0);
-    const seen = new Set();
+    const seen = new Set<number>();
     plan = (_self, flags) => {
       for (let b = 0; b < 8; b++) if ((flags & (1 << b)) !== 0) seen.add(b);
       return [1];
@@ -804,8 +841,18 @@ Deno.test("a client that acknowledges every second snapshot is sent each flag, a
 
 // clcfte_qcrequest: the client program's sendevent, run as CSEv_<name>_<types>
 
-/** The CSEv_ functions that ran: [name, self, parm0 .. parm4 as ints] */
-let events = [];
+/** A CSEv_ function that ran, with its parms */
+interface QcEvent {
+  name: string;
+  self: number;
+  /** parm0 .. parm4 */
+  ints: number[];
+  /** the same words as floats, three to a parm */
+  floats: number[];
+}
+
+/** The CSEv_ functions that ran */
+let events: QcEvent[] = [];
 
 /** A progs with four CSEv_ functions, each calling its own recording builtin */
 function eventProgs() {
@@ -821,7 +868,9 @@ function eventProgs() {
   return { data: p.build({ crc: CRC, entityfields: ENTITYFIELDS }), names };
 }
 
-function withEvents(body) {
+function withEvents(
+  body: (server: Pick<CsqcServer, "client" | "edicts">) => void,
+) {
   withCsqcServer(({ client, edicts }) => {
     const progs = eventProgs();
     prLoadProgs(progs.data);
@@ -830,13 +879,13 @@ function withEvents(body) {
     events = [];
     progs.names.forEach((name, i) => {
       qcvm.prBuiltins[1 + i] = () => {
-        const ints = [];
+        const ints: number[] = [];
         for (let k = 0; k < 5; k++) {
           ints.push(qcvm.prGlobalsInt[OFS_PARM0 + k * 3]);
         }
         events.push({
           name,
-          self: qcvm.prGlobalStruct.self,
+          self: prGlobalStruct().self,
           ints,
           floats: Array.from(
             qcvm.prGlobalsFloat.subarray(OFS_PARM0, OFS_PARM0 + 15),
@@ -851,7 +900,7 @@ function withEvents(body) {
 }
 
 /** Reads a request written by `write` as the server does; its result */
-function readRequest(client, write) {
+function readRequest(client: Client, write: (msg: SizeBuf) => void) {
   const msg = makeMsg(512);
   write(msg);
   const saved = msgState.netMessage;
@@ -967,7 +1016,8 @@ Deno.test("a bad entity number in a qcrequest is the world, and a bad request is
     });
     assertEqual(events[0].ints[3], prEdictToProg(edicts[0]), "the world");
 
-    const bad = (write) => readRequest(client, write).ok;
+    const bad = (write: (msg: SizeBuf) => void) =>
+      readRequest(client, write).ok;
     assertEqual(
       bad((m) => {
         msgWriteByte(m, 77);
@@ -1007,10 +1057,13 @@ Deno.test("a bad entity number in a qcrequest is the world, and a bad request is
 // ICARO_EXT_PACKET: the client program's sendpacket, for the server progs'
 // SV_ParseConnectionlessPacket(sender, body)
 
-/** What the hook was called with: [self, sender, body] */
-let packets = [];
+/** What the hook was called with */
+let packets: [self: number, sender: string, body: string][] = [];
 
-function withPacketHook(hook, body) {
+function withPacketHook(
+  hook: boolean,
+  body: (server: Pick<CsqcServer, "client">) => void,
+) {
   withCsqcServer(({ client }) => {
     const p = new ProgsWriter();
     p.field("SendEntity", ev_function, SEND_ENTITY);
@@ -1029,7 +1082,7 @@ function withPacketHook(hook, body) {
     packets = [];
     qcvm.prBuiltins[1] = () => {
       packets.push([
-        qcvm.prGlobalStruct.self,
+        prGlobalStruct().self,
         prGetString(qcvm.prGlobalsInt[OFS_PARM0]),
         prGetString(qcvm.prGlobalsInt[OFS_PARM0 + 3]),
       ]);
@@ -1042,7 +1095,9 @@ function withPacketHook(hook, body) {
       edFindFunctionIndex("SV_ParseConnectionlessPacket") :
       0;
     client.spawned = true;
-    client.netconnection = { address: "10.0.0.7:4455" };
+    client.netconnection = Object.assign(new net.NetSocket(), {
+      address: "10.0.0.7:4455",
+    });
     try {
       body({ client });
     } finally {
@@ -1094,7 +1149,7 @@ Deno.test("packets are limited to 10 a second with a burst of 10, per client", (
  * Runs svReadClientMessage over one reliable message of `bytes` from `client`,
  * as a transport delivers it
  */
-function readMessage(client, bytes) {
+function readMessage(client: Client, bytes: Uint8Array) {
   const driver = net.MAX_NET_DRIVERS - 1;
   const sock = new net.NetSocket();
   sock.disconnected = false;
@@ -1106,11 +1161,9 @@ function readMessage(client, bytes) {
   const savedDriver = net.netDrivers[driver];
   const savedData = net_framing.netMessage.data;
   const savedMaxsize = net_framing.netMessage.maxsize;
-  const savedClient = hostState.hostClient;
   const savedPlayer = svUser.svPlayer;
   let given = false;
-  net.netDrivers[driver] = {
-    initialized: true,
+  net.netDrivers[driver] = fakeNetDriver({
     qGetMessage() {
       if (given) return 0;
       given = true;
@@ -1118,13 +1171,12 @@ function readMessage(client, bytes) {
       szWrite(net_framing.netMessage, bytes, bytes.length);
       return 1;
     },
-  };
+  });
   net_framing.netMessage.data = new Uint8Array(2048);
   net_framing.netMessage.maxsize = 2048;
   try {
     return svReadClientMessage(client);
   } finally {
-    hostState.hostClient = savedClient;
     svUser.svPlayer = savedPlayer;
     net_framing.netMessage.data = savedData;
     net_framing.netMessage.maxsize = savedMaxsize;
@@ -1133,7 +1185,7 @@ function readMessage(client, bytes) {
 }
 
 /** A clc_icaro_ext ICARO_EXT_PACKET of `body` (one byte a char), then clc_nop */
-function packetMessage(body) {
+function packetMessage(body: string) {
   return Uint8Array.of(
     clc_icaro_ext,
     ICARO_EXT_PACKET & 0xff,

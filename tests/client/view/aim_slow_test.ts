@@ -1,6 +1,5 @@
 // aim_slow.ts: how much of a finger drag's turn is left with the crosshair on,
 // near and away from a live enemy.
-// @ts-nocheck: a fake world, models and snapshot
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
 

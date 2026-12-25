@@ -1,33 +1,48 @@
 // Fingers offered to client QuakeC while it holds the cursor (touch_program.ts):
 // what the program is told, and which touch control has the finger
-// @ts-nocheck: the fake page is untyped
 import { assertEqual } from "../../../support/assert.ts";
-import { withTouchControls } from "../../../support/touch_input.ts";
+import {
+  type TouchPage,
+  withTouchControls,
+} from "../../../support/touch_input.ts";
 
 const { touchPort } = await import(
   "../../../../src/platform/ports/touch_port.ts"
 );
+
+interface Program {
+  cursor: boolean;
+  takes: boolean;
+}
 
 /**
  * Runs fn(page, told, program) with a program that holds the cursor on a
  * 640x480 page. told: what it was sent, "at device x,y", "down device" and
  * "up device"; program.takes: whether it swallows a press
  */
-const withCursor = (fn) =>
+const withCursor = (
+  fn: (page: TouchPage, told: string[], program: Program) => void,
+) =>
   withTouchControls({}, (page) => {
     const { csqcCursor, csqcPointer, csqcPress } = touchPort;
     const innerSize = [page.window.innerWidth, page.window.innerHeight];
-    const told = [];
+    const told: string[] = [];
     const program = { cursor: true, takes: true };
     page.window.innerWidth = 640;
     page.window.innerHeight = 480;
     Object.assign(touchPort, {
       csqcCursor: () => program.cursor,
-      csqcPointer: (device, x, y, w, h) => {
+      csqcPointer: (
+        device: number,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+      ) => {
         assertEqual([w, h].join(), "640,480", "the surface's size");
         told.push(`at ${device} ${x},${y}`);
       },
-      csqcPress: (down, device) => {
+      csqcPress: (down: boolean, device: number) => {
         told.push(`${down ? "down" : "up"} ${device}`);
         return program.takes;
       },
@@ -41,7 +56,7 @@ const withCursor = (fn) =>
     }
   });
 
-const take = (told) => told.splice(0).join("; ");
+const take = (told: string[]) => told.splice(0).join("; ");
 
 Deno.test("a finger the program takes is its own: place, press, moves, release", () =>
   withCursor(({ touch, touched }, told) => {
@@ -89,7 +104,7 @@ Deno.test("each finger is a device: the lowest number free, from 1", () =>
 Deno.test("the menu button and the bar are never the program's", () =>
   withCursor(({ touched }, told) => {
     const { keyEvent } = touchPort;
-    const keys = [];
+    const keys: [key: number, down: boolean][] = [];
     touchPort.keyEvent = (key, down) => keys.push([key, down]);
     try {
       touched.downOn(1, "touch-pause");

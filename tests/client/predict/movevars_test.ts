@@ -1,5 +1,4 @@
 // movevars.ts: the server's _movevars, read by the client.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
@@ -56,7 +55,7 @@ Deno.test("_movevars bounds a value too long to be finite", () => {
 });
 
 // The server's _movevars, read by the client (clMovevarsF)
-function stufftextOf(msg) {
+function stufftextOf(msg: SizeBuf) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
     "expected a stufftext",
@@ -107,7 +106,7 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
   init();
   const cvars = [
     [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
-  ];
+  ] as const;
   const oldCvars = cvars.map(([cvar]) => cvar.value);
   const oldMask = clientMovevars.gameplayfix;
   const oldCap = [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap];

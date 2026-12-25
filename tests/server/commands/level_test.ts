@@ -3,9 +3,8 @@
 // isn't there raises hostError before anything else, as QuakeSpasm and
 // Ironwail's Host_Changelevel_f do. The page's half (map, the loading
 // plaque) is tests/host/commands/level_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import {
   changeLevel,
   frame,
@@ -46,6 +45,7 @@ import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
 import { prSetGlobalInt, qcvm } from "../../../src/vm/progs.ts";
 import * as net from "../../../src/net/socket.ts";
 import { netState } from "../../../src/net/globals.ts";
+import { fakeNetDriver } from "../../support/fake_net_driver.ts";
 import { openSocket } from "../../support/net_sockets.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { comAddPack } from "../../../src/fs/game_files.ts";
@@ -61,9 +61,11 @@ cmdAddCommand("changelevel", () => svChangelevelF(false, () => false));
 
 // What a client's message holds once svReconnect has sent it the level, and
 // after its spawn
-const unsent = (client) => client.message.data.slice(0, client.message.cursize);
+const unsent = (client: Client) =>
+  client.message.data.slice(0, client.message.cursize);
 // svc_signonnum 3 ends hostSpawnF's message: the bytes before it
-const beforeSignon3 = (client) => Array.from(unsent(client)).slice(0, -2);
+const beforeSignon3 = (client: Client) =>
+  Array.from(unsent(client)).slice(0, -2);
 
 // the pool has one loopback connection, so the reconnect tests share it
 const local = await loopbackPeer(0);
@@ -74,6 +76,7 @@ frame();
 
 Deno.test("reconnect signs the local client on again, its player as it was", () => {
   const client = local.client;
+  assertExists(client.edict);
   const v = client.edict.v;
   v.health = 55;
   v.ammo_shells = 61;
@@ -105,6 +108,7 @@ Deno.test("reconnect signs the local client on again, its player as it was", () 
 
 Deno.test("reconnect leaves a dead player dead", () => {
   const client = local.client;
+  assertExists(client.edict);
   const v = client.edict.v;
   const alive = [v.health, v.deadflag, v.solid, v.movetype];
   [v.health, v.deadflag, v.solid, v.movetype] = [-12, 2, 0, 6];
@@ -120,6 +124,7 @@ Deno.test("reconnect leaves a dead player dead", () => {
 
 Deno.test("a client that connects again after a reconnect isn't rejoining", () => {
   const client = local.client;
+  assertExists(client.edict);
   const page = { ...localClient(), intermission: 1 };
   setLocalClient(page);
   try {
@@ -137,6 +142,7 @@ Deno.test("a client that connects again after a reconnect isn't rejoining", () =
 
 Deno.test("a level change before a reconnect's spawn puts the player in the new level", () => {
   const client = local.client;
+  assertExists(client.edict);
   svReconnect();
   changeLevel(GD_BASE_MAPS.next);
   assertEqual(client.edict.v.health, 0, "in the level before its spawn");
@@ -160,7 +166,7 @@ Deno.test("reconnect in a loaded game keeps its pause", () => {
 
 Deno.test("reconnect waits for a begin that is still to come", () => {
   const client = local.client;
-  const say = (text) => svExecuteUserCommand(client, text, false);
+  const say = (text: string) => svExecuteUserCommand(client, text, false);
   // the svc_signonnum that ends a message the page reads
   const signonnum = () => {
     for (let i = 0; i < 20; i++) {
@@ -195,6 +201,7 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
   setLocalClient(page);
   try {
     const client = local.client;
+    assertExists(client.edict);
     const rejoin = () => {
       frame();
       svReconnect();
@@ -212,7 +219,7 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
     const bytes = Array.from(view.data.slice(0, view.cursize)).join();
     assert(rejoin().join().includes(bytes), "the view");
     client.edict.v.v_angle[0] = 0;
-    const extra = (message) => message.slice(neither.length).join();
+    const extra = (message: number[]) => message.slice(neither.length).join();
 
     sv.paused = true;
     assertEqual(extra(rejoin()), [svc_setpause, 1].join(), "the pause");
@@ -256,9 +263,10 @@ function roomMaps() {
 
 /** QuakeC's changelevel(mapname), as a match ends, and what the console and the first client's message say */
 function endMatchAndListen() {
-  const said = [];
+  const said: string[] = [];
   conSetPrintFunctions((text) => said.push(text), null);
   try {
+    assertExists(qcvm.prGlobalStruct);
     prSetGlobalInt(OFS_PARM0, qcvm.prGlobalStruct.mapname);
     qcvm.prBuiltins[70]();
     for (let i = 0; i < 3; i++) frame();
@@ -415,11 +423,10 @@ Deno.test("changelevel to a damaged map tells the players, who wait for its leve
   const connection = player.netconnection;
   for (const name of Object.keys(maps)) {
     spawnMap(GD_BASE_MAPS.hub);
-    const sent = [];
+    const sent: number[] = [];
     const sock = openSocket({ driver: 0, lastMessageTime: Infinity });
     const saved = net.netDrivers[0];
-    net.netDrivers[0] = {
-      initialized: true,
+    net.netDrivers[0] = fakeNetDriver({
       canSendMessage: () => true,
       canSendUnreliableMessage: () => true,
       qSendMessage: (_sock, data) => {
@@ -430,7 +437,7 @@ Deno.test("changelevel to a damaged map tells the players, who wait for its leve
       qGetMessage: () => 0,
       checkNewConnections: () => null,
       close() {},
-    };
+    });
     try {
       netState.netActiveConnections++;
       player.netconnection = sock;
@@ -466,6 +473,7 @@ Deno.test("changelevel to a damaged map tells the players, who wait for its leve
 Deno.test("a server with a map list plays the next map, whatever QuakeC asks for", () => {
   // GotoNextMap with samelevel set: changelevel(mapname)
   const endMatch = () => {
+    assertExists(qcvm.prGlobalStruct);
     prSetGlobalInt(OFS_PARM0, qcvm.prGlobalStruct.mapname);
     qcvm.prBuiltins[70]();
     // QuakeC may call it again before the map changes
@@ -493,6 +501,7 @@ Deno.test("a server with a map list plays the next map, whatever QuakeC asks for
 Deno.test("a new level starts with no pusher marked as moving on", () => {
   const num = svs.maxclients + 1;
   const mark = () => {
+    assertExists(sv.edicts);
     const ent = sv.edicts[num];
     ent.freetime = 0;
     ent.v.velocity.set([0, 0, 40]);
@@ -501,20 +510,23 @@ Deno.test("a new level starts with no pusher marked as moving on", () => {
   };
   assertEqual(svPusherMovesOn(mark()), true, "marked");
   changeLevel(sv.name);
+  assertExists(sv.edicts);
   const ent = sv.edicts[num];
   ent.freetime = 0;
   assertEqual(svPusherMovesOn(ent), false, "the same edict on the new level");
 });
 
 /** Changes every field of a record, to a value its constructor doesn't give */
-function dirty(record) {
+function dirty(record: object) {
   for (const key of Object.keys(record)) {
-    const value = record[key];
-    if (typeof value === "number") record[key] = value + 7;
-    else if (typeof value === "boolean") record[key] = !value;
-    else if (value === null) record[key] = new Uint32Array(2).fill(5);
-    else if (ArrayBuffer.isView(value)) value.fill(3);
-    else if (typeof value === "object") dirty(value);
+    const value: unknown = Reflect.get(record, key);
+    if (typeof value === "number") Reflect.set(record, key, value + 7);
+    else if (typeof value === "boolean") Reflect.set(record, key, !value);
+    else if (value === null) {
+      Reflect.set(record, key, new Uint32Array(2).fill(5));
+    } else if (typeof value === "object") {
+      dirty(value); // a typed array too, element by element
+    }
   }
 }
 
@@ -529,7 +541,7 @@ Deno.test("svConnectClient resets every record of the slot", () => {
     "rate",
     "csqc",
     "flood",
-  ];
+  ] as const;
   const client = local.client;
   for (const key of records) dirty(client[key]);
   for (const key of records) assertNotEquals(client[key], new Client()[key]);
@@ -586,9 +598,9 @@ Deno.test("svMapProblem refuses a world whose headnode is past its hull", () => 
   const good = new Uint8Array(
     comLoadFile("maps/" + GD_BASE_MAPS.next + ".bsp")!,
   );
-  const view = (bytes) => new DataView(bytes.buffer);
+  const view = (bytes: Uint8Array) => new DataView(bytes.buffer);
   const modelsAt = view(good).getInt32(4 + 14 * 8, true);
-  const make = (name, hull, headnode) => {
+  const make = (name: string, hull: number, headnode: number) => {
     const bad = good.slice();
     view(bad).setInt32(modelsAt + 36 + hull * 4, headnode, true);
     const data = bad;

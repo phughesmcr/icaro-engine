@@ -1,5 +1,4 @@
 // lerp.ts: the render time of other players and packet entities.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertNear } from "../support/assert.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
@@ -25,7 +24,7 @@ const NOANGLES = [0, 0, 0];
  * a client drawing at `fps` whose snapshots each arrive `delay(n)` seconds
  * after they are sent; returns each frame's realtime, render time and drawn x
  */
-function play(fps, seconds, delay) {
+function play(fps: number, seconds: number, delay: (n: number) => number) {
   const { realtime, hostFrametime } = hostTiming;
   const frames = [];
   try {
@@ -59,7 +58,7 @@ function play(fps, seconds, delay) {
 }
 
 /** Each frame's step over what even motion would show, after the first second */
-function ratios(frames, fps) {
+function ratios(frames: ReturnType<typeof play>, fps: number) {
   const out = [];
   for (let i = 1; i < frames.length; i++) {
     if (frames[i].real < 1) continue;
@@ -76,7 +75,7 @@ Deno.test("a player is drawn where its snapshots put it at the render time", () 
 
 Deno.test("a 66 fps client draws a 60 Hz player evenly through arrival jitter", () => {
   // up to 20 ms late, so two snapshots often arrive in one frame
-  const late = (n) => ((n * 7919) % 20) / 1000;
+  const late = (n: number) => ((n * 7919) % 20) / 1000;
   const steps = ratios(play(66, 4, late), 66);
   const min = Math.min(...steps);
   const max = Math.max(...steps);
@@ -130,7 +129,7 @@ Deno.test("a player that teleported or came into view is not lerped into", () =>
   const origin = new Float32Array(3);
   const angles = new Float32Array(3);
   try {
-    for (const [x2, snapped] of [[500, false], [10, true]]) {
+    for (const [x2, snapped] of [[500, false], [10, true]] as const) {
       clLerpReset();
       hostTiming.realtime = 0;
       clLerpRecordPlayer(1, 1, [0, 0, 0], NOANGLES, false);

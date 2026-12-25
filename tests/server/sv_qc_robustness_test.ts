@@ -2,14 +2,15 @@
 // fatal, empty float keys parse as 0, bad edict numbers in the interpreter
 // become a prRunError, edFieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
 import * as common from "../../src/console/print.ts";
 import { serverState } from "../support/server_state.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
+import { Model } from "../../src/sim/model/types.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import {
+  DFunction,
   ev_entity,
   ev_float,
   ev_string,
@@ -25,6 +26,8 @@ import {
   OP_STOREP_F,
 } from "../../src/vm/opcodes.ts";
 import { edParseEdict, edParseEpair } from "../../src/vm/edict_text.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
+import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { edFieldAtOfs } from "../../src/vm/value_print.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
@@ -37,7 +40,9 @@ import { svClearWorld, svLinkEdict, svMoveInto } from "../../src/sim/world.ts";
 import { MOVE_NORMAL, Trace } from "../../src/sim/trace.ts";
 import { svStartSound } from "../../src/server/messages.ts";
 import { makeHull } from "../support/hull.ts";
+import { withSavedServer } from "../support/sv_client_fixtures.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 
 const { Room_RunFrame } = await import(
   "../../apps/room-server/game_server.ts"
@@ -46,9 +51,9 @@ await import("../support/server_calls.ts");
 
 const PF_OBJERROR = 11;
 
-const printed = [];
+const printed: string[] = [];
 
-const dprinted = [];
+const dprinted: string[] = [];
 
 common.conSetPrintFunctions(
   (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
@@ -90,8 +95,8 @@ function saveVM() {
   };
 }
 
-// A world with no brushes and numEdicts edicts
-function setupWorld(numEdicts) {
+// A world with no brushes and numEdicts edicts, which it returns
+function setupWorld(numEdicts: number): Edict[] {
   const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
@@ -99,12 +104,12 @@ function setupWorld(numEdicts) {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.numEdicts = numEdicts;
@@ -115,6 +120,7 @@ function setupWorld(numEdicts) {
   sv.time = 1;
   serverState.sv = sv;
   svClearWorld(sv.world);
+  return sv.edicts;
 }
 
 function setupGlobals() {
@@ -125,9 +131,9 @@ function setupGlobals() {
 }
 
 // Runs action and returns the hostError message it raised, or null
-function hostErrorOf(action) {
+function hostErrorOf(action: () => void): string | null {
   const sentinel = new Error("Host_Error sentinel");
-  let message = null;
+  let message: string | null = null;
   const old = progsDeps.hostError;
   progsDeps.hostError = (m) => {
     message = m;
@@ -147,17 +153,8 @@ function hostErrorOf(action) {
   return message;
 }
 
-function makeFunction(firstStatement) {
-  return {
-    firstStatement,
-    parmStart: 0,
-    locals: 0,
-    profile: 0,
-    sName: 1,
-    sFile: 0,
-    numparms: 0,
-    parmSize: [],
-  };
+function makeFunction(firstStatement: number): DFunction {
+  return Object.assign(new DFunction(), { firstStatement, sName: 1 });
 }
 
 Deno.test("PF_objerror frees self without ending the level", () => {
@@ -167,14 +164,14 @@ Deno.test("PF_objerror frees self without ending the level", () => {
     setupWorld(4);
     setupGlobals();
     qcvm.prFielddefs = [];
-    qcvm.prGlobalStruct = { self: 2 };
+    qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), { self: 2 });
     qcvm.prXfunction = makeFunction(0);
     prInitBuiltins();
     qcvm.prGlobalsInt[OFS_PARM0] = 1; // "test_fn"
 
     const message = hostErrorOf(() => qcvm.prBuiltins[PF_OBJERROR]());
     assertEqual(message, null, "objerror raised Host_Error");
-    assertEqual(sv.edicts[2].free, true, "self freed");
+    assertEqual(sv.edicts?.[2].free, true, "self freed");
   } finally {
     restore();
   }
@@ -184,12 +181,14 @@ Deno.test("ED_ParseEpair stores 0 for an empty or non-numeric float, as atof doe
   const restore = saveVM();
 
   try {
-    setupWorld(2);
-    const ent = sv.edicts[1];
+    const ent = setupWorld(2)[1];
     const key = { type: ev_float, ofs: 30, sName: 0 };
 
     for (
-      const [text, want] of [["", 0], ["abc", 0], ["2.5", 2.5], [" 7xyz", 7]]
+      const [text, want] of [["", 0], ["abc", 0], ["2.5", 2.5], [
+        " 7xyz",
+        7,
+      ]] as const
     ) {
       ent._fieldAccessor.setFloat(30, 99);
       edParseEpair(ent._fieldAccessor, key, text);
@@ -204,15 +203,14 @@ Deno.test("ED_ParseEpair reads a non-numeric entity number as world, as atoi doe
   const restore = saveVM();
 
   try {
-    setupWorld(4);
-    const ent = sv.edicts[1];
+    const ent = setupWorld(4)[1];
     const key = { type: ev_entity, ofs: 30, sName: 0 };
 
     for (
       const [text, want] of [["", 0], ["abc", 0], ["0x2", 0], ["2", 2], [
         " 3z",
         3,
-      ]]
+      ]] as const
     ) {
       ent._fieldAccessor.setInt32(30, 1);
       edParseEpair(ent._fieldAccessor, key, text);
@@ -244,7 +242,7 @@ Deno.test("ED_ParseEdict reports unknown keys only to developers, and never sky,
   const restore = saveVM();
 
   try {
-    setupWorld(2);
+    const edicts = setupWorld(2);
     prSetStringsData(new TextEncoder().encode("\0classname\0"));
     qcvm.prFielddefs = [{ type: 0, ofs: 0, sName: 0 }, {
       type: ev_string,
@@ -256,7 +254,7 @@ Deno.test("ED_ParseEdict reports unknown keys only to developers, and never sky,
     dprinted.length = 0;
     edParseEdict(
       '"classname" "x" "bogus" "1" "sky" "s" "skyfog" "1" "fog" "f" "alpha" "0.5" }',
-      sv.edicts[1],
+      edicts[1],
     );
 
     assertEqual(printed.length, 0, "nothing printed without developer");
@@ -277,9 +275,9 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.prGlobalStruct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     sv.state = ss_active;
-    qcvm.prFunctions = [null, makeFunction(0)];
+    qcvm.prFunctions = [new DFunction(), makeFunction(0)];
 
     const ENT = 40, FLD = 41, OUT = 42;
     const programs = [
@@ -329,12 +327,12 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     );
 
     // A TypeError thrown by a builtin is not an edict opcode error: rethrown as is
-    const builtins = [null, () => {
+    const builtins = [() => {}, () => {
       throw new TypeError("from a builtin");
     }];
     qcvm.prBuiltins = builtins;
     qcvm.prNumbuiltins = 2;
-    qcvm.prFunctions = [null, makeFunction(0), makeFunction(-1)];
+    qcvm.prFunctions = [new DFunction(), makeFunction(0), makeFunction(-1)];
     qcvm.prCode = statementCode([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
@@ -367,11 +365,15 @@ Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError"
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.prGlobalStruct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     sv.state = ss_active;
     prInitBuiltins();
     const PF_SETORIGIN = 2;
-    qcvm.prFunctions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
+    qcvm.prFunctions = [
+      new DFunction(),
+      makeFunction(0),
+      makeFunction(-PF_SETORIGIN),
+    ];
     const FN = 40;
     qcvm.prCode = statementCode([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
       op: OP_DONE,
@@ -409,9 +411,9 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     setupWorld(4);
     sv.maxEdicts = 64; // C allocates all 64; sv.edicts holds 4
     setupGlobals();
-    qcvm.prGlobalStruct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     sv.state = ss_active;
-    qcvm.prFunctions = [null, makeFunction(0)];
+    qcvm.prFunctions = [new DFunction(), makeFunction(0)];
 
     const ENT = 40, FLD = 41, OUT = 42;
     for (const op of [OP_LOAD_F, OP_LOAD_V, OP_ADDRESS]) {
@@ -446,7 +448,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
       if (op === OP_LOAD_V) {
         assertEqual(qcvm.prGlobalsFloat[OUT + 2], 0, "vector reads zeroed");
       }
-      assertEqual(sv.edicts[20].index, 20, "edict 20 allocated");
+      assertEqual(sv.edicts?.[20].index, 20, "edict 20 allocated");
 
       qcvm.prGlobalsInt[ENT] = 64;
       assertEqual(
@@ -475,7 +477,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
       null,
       "store to edict 30",
     );
-    assertEqual(sv.edicts[30]._fieldAccessor.getFloat(5), 12.5, "stored");
+    assertEqual(sv.edicts?.[30]._fieldAccessor.getFloat(5), 12.5, "stored");
 
     // OP_STATE on a self past the allocated edicts
     qcvm.prCode = statementCode([{ op: OP_STATE, a: OUT, b: FLD, c: 0 }, {
@@ -507,10 +509,8 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
   const restore = saveVM();
 
   try {
-    setupWorld(4);
-    const near = sv.edicts[1];
-    const far = sv.edicts[2];
-    for (const [ent, x] of [[near, 100], [far, 200]]) {
+    const [, near, far] = setupWorld(4);
+    for (const [ent, x] of [[near, 100], [far, 200]] as const) {
       ent.free = false;
       ent.v.solid = SOLID_BBOX;
       ent.v.origin[0] = x;
@@ -569,26 +569,8 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
   }
 });
 
-// Save and restore every sv field a test may change (hostShutdownServer
-// replaces them all).
-function withSavedServer(fn) {
-  const saved = Object.assign({}, sv);
-  const oldProgsSV = serverState.sv;
-  const oldClients = svs.clients;
-  const oldMaxclients = svs.maxclients;
-
-  try {
-    return fn();
-  } finally {
-    Object.assign(sv, saved);
-    serverState.sv = oldProgsSV;
-    svs.clients = oldClients;
-    svs.maxclients = oldMaxclients;
-  }
-}
-
-function expectHostError(action, message) {
-  let caught = null;
+function expectHostError(action: () => void, message: string) {
+  let caught: unknown = null;
   try {
     action();
   } catch (error) {
@@ -596,7 +578,7 @@ function expectHostError(action, message) {
   }
 
   assert(
-    caught !== null && caught.message === "Host_Error: " + message,
+    caught instanceof Error && caught.message === "Host_Error: " + message,
     `expected Host_Error ${message}, got ${caught}`,
   );
 }
@@ -604,16 +586,17 @@ function expectHostError(action, message) {
 Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error", () => {
   withSavedServer(() => {
     sv.active = false; // no server to shut down
+    const [ent] = prAllocEdicts(1, ENTVARS_COUNT);
     expectHostError(
-      () => svStartSound(null, 0, "x.wav", -1, 1),
+      () => svStartSound(ent, 0, "x.wav", -1, 1),
       "SV_StartSound: volume = -1",
     );
     expectHostError(
-      () => svStartSound(null, 0, "x.wav", 255, 5),
+      () => svStartSound(ent, 0, "x.wav", 255, 5),
       "SV_StartSound: attenuation = 5",
     );
     expectHostError(
-      () => svStartSound(null, 256, "x.wav", 255, 1),
+      () => svStartSound(ent, 256, "x.wav", 255, 1),
       "SV_StartSound: channel = 256",
     );
   });
@@ -635,7 +618,7 @@ Deno.test("Room_RunFrame ends the room on any error, shutting the server down", 
       }) === true,
       "a throw ends the room",
     );
-    assert(sv.active === false, "the server was shut down");
+    assertEqual(sv.active, false, "the server was shut down");
 
     // hostError has already shut the server down before throwing
     sv.active = true;

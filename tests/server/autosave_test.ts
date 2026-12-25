@@ -7,9 +7,9 @@
 // own to a Worker (setLocalClient). The hidden-tab save and the Continue
 // offer are the page's: tests/platform/browser/autosave_test.ts.
 // The realm boots once per process, so the tests share it and run in order.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
+import { assert, assertExists } from "../support/assert.ts";
+import { fakeGameClient } from "../support/host_fakes.ts";
 import { serverRealm, step } from "../support/server_realm.ts";
 import { serverPeer } from "../support/net_driver.ts";
 import { sv, svs } from "../../src/server/state.ts";
@@ -67,7 +67,7 @@ function waitSignon() {
   step(1);
 }
 
-function cbufRun(text) {
+function cbufRun(text: string) {
   cbufAddText(text + "\n");
   step(1);
 }
@@ -77,7 +77,11 @@ function cbufRun(text) {
 const AUTOSAVE_PREFIX = "quake_save_autosave/";
 const LEVEL_KEY = AUTOSAVE_PREFIX + MAP;
 
-const player = () => svs.clients[0].edict.v;
+function player() {
+  const { edict } = svs.clients[0];
+  assertExists(edict);
+  return edict.v;
+}
 
 function newGame() {
   cbufRun("map " + MAP);
@@ -93,7 +97,7 @@ function removeSaves() {
 }
 
 // A healthy player standing still, `elapsed` seconds after the last autosave
-function calm(elapsed) {
+function calm(elapsed: number) {
   const v = player();
   v.health = 100;
   v.armortype = 0;
@@ -105,6 +109,7 @@ function calm(elapsed) {
   v.teleport_time = 0;
   v.velocity[0] = v.velocity[1] = v.velocity[2] = 0;
   sv.time = 1000;
+  assertExists(qcvm.prGlobalStruct);
   Object.assign(sv.autosave, {
     secretBoost: 0,
     prevHealth: 100,
@@ -131,7 +136,7 @@ function checkSaves() {
 // ammo_shells marks which state came back: the base's progs give none at a new
 // level start
 const NEW_LEVEL_SHELLS = 0;
-const mark = (n) => player().ammo_shells = n;
+const mark = (n: number) => player().ammo_shells = n;
 
 function die(command = "restart") {
   player().health = 0;
@@ -140,8 +145,10 @@ function die(command = "restart") {
   waitSignon();
 }
 
-async function withAutoload(value, fn) {
-  const saved = cvarFindVar("sv_autoload").string;
+async function withAutoload(value: number, fn: () => void | Promise<void>) {
+  const autoload = cvarFindVar("sv_autoload");
+  assertExists(autoload);
+  const saved = autoload.string;
   cvarSetValue("sv_autoload", value);
   try {
     await fn();
@@ -150,7 +157,7 @@ async function withAutoload(value, fn) {
   }
 }
 
-function expectShells(n, what) {
+function expectShells(n: number, what: string) {
   assert(
     player().ammo_shells === n,
     what + ": " + player().ammo_shells + " shells, not " + n,
@@ -178,7 +185,12 @@ Deno.test("sv_autosave: saves autosave/<map> once the interval has passed", () =
 
 Deno.test("sv_autosave: what holds a save back", () => {
   newGame();
-  const held = (what, change, elapsed = 100) => {
+  // change may return what undoes it
+  const held = (
+    what: string,
+    change: () => void | (() => void),
+    elapsed = 100,
+  ) => {
     calm(elapsed);
     const undo = change();
     try {
@@ -187,8 +199,10 @@ Deno.test("sv_autosave: what holds a save back", () => {
       if (undo !== undefined) undo();
     }
   };
-  const cvar = (name, value) => () => {
-    const old = cvarFindVar(name).value;
+  const cvar = (name: string, value: number) => () => {
+    const found = cvarFindVar(name);
+    assertExists(found);
+    const old = found.value;
     cvarSetValue(name, value);
     return () => cvarSetValue(name, old);
   };
@@ -258,9 +272,10 @@ Deno.test("sv_autosave: what holds a save back", () => {
 Deno.test("a save during a reconnect has the player alive, and none is made in an intermission", () => {
   newGame();
   const socket = peer.client.netconnection;
+  assertExists(socket);
   const address = socket.address;
   socket.address = "LOCAL";
-  const save = (name) => {
+  const save = (name: string) => {
     cbufAddText("save " + name + "\n");
     cbufExecute();
     return storageListSettingKeys().includes("quake_save_" + name);
@@ -302,12 +317,17 @@ Deno.test("a save during a reconnect has the player alive, and none is made in a
 
 Deno.test("sv_autosave: Ironwail's score", () => {
   newGame();
-  const at = (what, elapsed, change, saves) => {
+  const at = (
+    what: string,
+    elapsed: number,
+    change: () => void,
+    saves: boolean,
+  ) => {
     calm(elapsed);
     change();
     assert(checkSaves() === saves, what);
   };
-  const health = (now, before = now) => () => {
+  const health = (now: number, before = now) => () => {
     player().health = now;
     sv.autosave.prevHealth = before;
   };
@@ -392,7 +412,7 @@ Deno.test("sv_autoload: death loads the last autosave, save or load", async () =
 });
 
 Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
-  const run = async (value, alive, loads) => {
+  const run = async (value: number, alive: boolean, loads: boolean) => {
     newGame();
     mark(61);
     cbufRun("save s0");
@@ -532,18 +552,20 @@ Deno.test("a hide autosave is the same moment only in the same game", () => {
 // The page's half, in the Worker, is tests/platform/browser/autosave_test.ts.
 
 /** Runs fn with a screen to ask on; answer is the pending prompt's */
-function withScreen(fn) {
+function withScreen(
+  fn: (prompted: () => boolean, answer: (yes: boolean) => void) => void,
+) {
   const saved = gameClientState.client;
-  let pending = null;
-  gameClientState.client = {
+  let pending: ((yes: boolean) => void) | null = null;
+  gameClientState.client = fakeGameClient({
     ...saved,
     modalMessage: (_text, done) => pending = done,
     beginLoadingPlaque() {},
     endLoadingPlaque() {},
-  };
+  });
   const prompted = () => pending !== null;
-  const answer = (yes) => {
-    assert(pending !== null, "no prompt");
+  const answer = (yes: boolean) => {
+    assertExists(pending, "no prompt");
     pending(yes);
     pending = null;
     cbufExecute();
@@ -558,7 +580,9 @@ function withScreen(fn) {
 
 Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
   await withAutoload(1, () => {
-    for (const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]]) {
+    for (
+      const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]] as const
+    ) {
       newGame();
       mark(61);
       cbufRun("save s0");
@@ -582,12 +606,14 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
  * Runs fn in a server Worker's realm: no screen, and a page to ask on
  * (hostSetAskPage); answer is the page's reply to the last ask.
  */
-function withPage(fn) {
+function withPage(
+  fn: (asked: () => number, answer: (yes: boolean) => void) => void,
+) {
   const saved = gameClientState.client;
-  const asks = [];
+  const asks: ((yes: boolean) => void)[] = [];
   gameClientState.client = null;
   hostSetAskPage((done) => asks.push(done));
-  const answer = (yes) => {
+  const answer = (yes: boolean) => {
     assert(asks.length > 0, "the page wasn't asked");
     asks[0](yes);
     asks.length = 0;
@@ -604,7 +630,9 @@ function withPage(fn) {
 
 Deno.test("sv_autoload: 1 in a Worker asks its page, and no restarts the level", async () => {
   await withAutoload(1, () => {
-    for (const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]]) {
+    for (
+      const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]] as const
+    ) {
       newGame();
       mark(61);
       cbufRun("save s0");
