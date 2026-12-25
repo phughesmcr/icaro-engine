@@ -1,5 +1,4 @@
 // parse/effects.ts: sounds and static entities.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
 import { MSG_COORD_FLOAT, msgState } from "../../../../src/net/msg_read.ts";
@@ -59,7 +58,7 @@ Deno.test("a sound with no precached sfx is skipped without a print", () => {
   };
   const savedCommonMessage = msgState.netMessage;
   const savedPrecache = cl.soundPrecache[3];
-  const printed = [];
+  const printed: string[] = [];
   const { svc_localsound, svc_sound } = defs;
   try {
     msgState.netMessage = net_framing.netMessage;
