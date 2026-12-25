@@ -184,6 +184,7 @@ const _damageFrom = new Float32Array(3);
 const _damageForward = new Float32Array(3);
 const _damageRight = new Float32Array(3);
 const _damageUp = new Float32Array(3);
+const _damageAngles = new Float32Array(3);
 
 // Reused by vCalcRefdef, which runs every frame
 const _calcrefdefForward = new Float32Array(3);
@@ -539,7 +540,15 @@ export function vParseDamage(): void {
   const forward = _damageForward;
   const right = _damageRight;
   const up = _damageUp;
-  angleVectors(usePrediction ? clSimangles : ent.angles, forward, right, up);
+  // The angles of the view the hit is felt in, as FTEQW's simangles, with the
+  // pitch and the model's roll as id has them in the model. The model itself
+  // has a third of the pitch, and one the view has just moved to (svc_setview)
+  // still has its own angles.
+  const angles = _damageAngles;
+  angles[PITCH] = -cl.viewangles[PITCH];
+  angles[YAW] = cl.viewangles[YAW];
+  angles[ROLL] = ent.angles[ROLL];
+  angleVectors(usePrediction ? clSimangles : angles, forward, right, up);
 
   let side = dotProduct(from, right);
   vDmgRoll = count * side * v_kickroll.value;
