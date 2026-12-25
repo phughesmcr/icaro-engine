@@ -1,30 +1,32 @@
 // Web Audio for sound tests: a fake AudioContext that records what output.ts
 // plays, and WAV files in a pak in memory.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import * as snd_dma from "../../src/audio/output.ts";
 import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
-import { handPack } from "./hand_pack.ts";
+import type { StreamChunk } from "../../src/platform/browser/audio/stream_worklet.ts";
+import { handPack, type HandPackEntry } from "./hand_pack.ts";
+import { stubGlobal } from "./stub_global.ts";
 
 class FakeParam {
-  constructor(value) {
+  value: number;
+  /** how many setTargetAtTime calls it has had */
+  writes = 0;
+
+  constructor(value: number) {
     this.value = value;
-    /** how many setTargetAtTime calls it has had */
-    this.writes = 0;
   }
-  setTargetAtTime(value) {
+  setTargetAtTime(value: number) {
     this.writes++;
     this.value = value;
   }
 }
 
-/** A node that remembers its connections, as [node, output, input] */
-class FakeNode {
-  constructor() {
-    this.outputs = [];
-  }
-  connect(node, output = 0, input = 0) {
+/** A node that remembers its connections; `Out` is what the code connects it to */
+class FakeNode<Out = unknown> {
+  readonly outputs: [node: Out, output: number, input: number][] = [];
+
+  connect(node: Out, output = 0, input = 0) {
     this.outputs.push([node, output, input]);
   }
   disconnect() {
@@ -32,18 +34,47 @@ class FakeNode {
   }
 }
 
-class FakeSource extends FakeNode {
-  constructor() {
-    super();
-    this.buffer = null;
-    this.loop = false;
-    this.loopStart = 0;
-    this.loopEnd = 0;
-    this.onended = null;
-    /** the offset start() was given, in seconds; null until then */
-    this.offset = null;
-    this.stopped = false;
+export class FakeGain extends FakeNode {
+  readonly gain = new FakeParam(1);
+}
+
+class FakeBuffer {
+  readonly numberOfChannels: number;
+  readonly length: number;
+  readonly sampleRate: number;
+  /** what copyToChannel was given, by channel */
+  readonly channels: Float32Array[] = [];
+  readonly #data: Float32Array;
+
+  constructor(numberOfChannels: number, length: number, sampleRate: number) {
+    this.numberOfChannels = numberOfChannels;
+    this.length = length;
+    this.sampleRate = sampleRate;
+    this.#data = new Float32Array(length);
   }
+  getChannelData() {
+    return this.#data;
+  }
+  copyToChannel(source: Float32Array, channel: number) {
+    this.channels[channel] = Float32Array.from(source);
+  }
+}
+
+class FakeConvolver extends FakeNode<FakeGain> {
+  buffer: FakeBuffer | null = null;
+  normalize = true;
+}
+
+class FakeSource extends FakeNode<FakeGain> {
+  buffer: FakeBuffer | null = null;
+  loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  onended: (() => void) | null = null;
+  /** the offset start() was given, in seconds; null until then */
+  offset: number | null = null;
+  stopped = false;
+
   start(_when = 0, offset = 0) {
     this.offset = offset;
   }
@@ -55,11 +86,11 @@ class FakeSource extends FakeNode {
     this.stopped = true;
     if (this.onended !== null) this.onended();
   }
-  get playing() {
+  get playing(): boolean {
     return this.offset !== null && !this.stopped;
   }
   /** The gain this source reaches each ear with */
-  get ears() {
+  get ears(): { left: number; right: number } {
     const ears = [0, 0];
     for (const [gain] of this.outputs) {
       for (const [, , ear] of gain.outputs) ears[ear] += gain.gain.value;
@@ -68,54 +99,74 @@ class FakeSource extends FakeNode {
   }
 }
 
-export class FakeAudioContext {
-  constructor() {
-    this.state = "running";
-    this.sampleRate = 48000;
-    this.destination = new FakeNode();
-    this.currentTime = 0;
-    this.buffers = [];
-    /** every source made, in order */
-    this.sources = [];
+/** What the audio stream posts to its worklet */
+interface StreamMessage {
+  chunk?: StreamChunk;
+  clear?: true;
+}
+
+/** An AudioWorkletNode of a FakeAudioContext, which lists it */
+class FakeWorkletNode extends FakeNode {
+  readonly name: string;
+  readonly options: AudioWorkletNodeOptions;
+  readonly parameters = new Map([["alpha", { value: 1 }]]);
+  /** what was posted, in order */
+  readonly messages: StreamMessage[] = [];
+  readonly port: {
+    postMessage(message: StreamMessage): void;
+    onmessage: ((e: { data: unknown }) => void) | null;
+  } = {
+    postMessage: (message) => this.messages.push(message),
+    onmessage: null,
+  };
+
+  constructor(
+    context: FakeAudioContext,
+    name: string,
+    options: AudioWorkletNodeOptions,
+  ) {
+    super();
+    this.name = name;
+    this.options = options;
+    context.workletNodes.push(this);
   }
+}
+
+export class FakeAudioContext {
+  state: AudioContextState = "running";
+  readonly sampleRate = 48000;
+  readonly destination = new FakeNode();
+  currentTime = 0;
+  readonly buffers: FakeBuffer[] = [];
+  /** every source made, in order */
+  readonly sources: FakeSource[] = [];
+  /** every convolver made, in order */
+  readonly convolvers: FakeConvolver[] = [];
+  /** every worklet node made, in order */
+  readonly workletNodes: FakeWorkletNode[] = [];
+  /** only in withWorkletSound, as a browser may have none */
+  audioWorklet?: { addModule(): Promise<void> };
 
   /** The sources that are playing, in the order they started */
-  get playing() {
+  get playing(): FakeSource[] {
     return this.sources.filter((source) => source.playing);
   }
 
   addEventListener() {}
   createGain() {
-    const node = new FakeNode();
-    node.gain = new FakeParam(1);
-    return node;
+    return new FakeGain();
   }
   createChannelMerger() {
     return new FakeNode();
   }
-  createBuffer(numberOfChannels, length, sampleRate) {
-    const data = new Float32Array(length);
-    const channels = [];
-    const buffer = {
-      numberOfChannels,
-      length,
-      sampleRate,
-      getChannelData: () => data,
-      /** what copyToChannel was given, by channel */
-      channels,
-      copyToChannel: (source, channel) => {
-        channels[channel] = Float32Array.from(source);
-      },
-    };
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+    const buffer = new FakeBuffer(numberOfChannels, length, sampleRate);
     this.buffers.push(buffer);
     return buffer;
   }
-  /** A convolver, and the ones made so far in `convolvers` */
   createConvolver() {
-    const node = new FakeNode();
-    node.buffer = null;
-    node.normalize = true;
-    (this.convolvers ??= []).push(node);
+    const node = new FakeConvolver();
+    this.convolvers.push(node);
     return node;
   }
   createBufferSource() {
@@ -138,6 +189,15 @@ export class FakeAudioContext {
   }
 }
 
+/** A window whose AudioContext constructor gives `ctx` */
+function audioWindow(ctx: FakeAudioContext) {
+  return {
+    AudioContext: function () {
+      return ctx;
+    },
+  };
+}
+
 /**
  * Runs fn(ctx) with sound started on a FakeAudioContext that has an
  * AudioWorklet, whose nodes (the underwater filter, a program's audio stream)
@@ -145,39 +205,17 @@ export class FakeAudioContext {
  * posted to its port. addModule resolves at once; the nodes are there when fn
  * runs.
  */
-export async function withWorkletSound(fn, { worklet = true } = {}) {
-  const names = ["window", "AudioWorkletNode"];
-  const old = names.map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]);
+export async function withWorkletSound(
+  fn: (ctx: FakeAudioContext) => void | Promise<void>,
+  { worklet = true } = {},
+): Promise<void> {
   const ctx = new FakeAudioContext();
-  ctx.workletNodes = [];
-  if (worklet) {
-    ctx.audioWorklet = { addModule: () => Promise.resolve() };
-    globalThis.AudioWorkletNode = class extends FakeNode {
-      constructor(context, name, options) {
-        super();
-        this.name = name;
-        this.options = options;
-        this.parameters = new Map([["alpha", { value: 1 }]]);
-        /** what was posted, in order */
-        this.messages = [];
-        this.port = {
-          postMessage: (message) => this.messages.push(message),
-          onmessage: null,
-        };
-        context.workletNodes.push(this);
-      }
-    };
-  } else {
-    delete globalThis.AudioWorkletNode;
-  }
-  globalThis.window = {
-    AudioContext: function () {
-      return ctx;
-    },
-  };
+  if (worklet) ctx.audioWorklet = { addModule: () => Promise.resolve() };
+  using _node = stubGlobal(
+    "AudioWorkletNode",
+    worklet ? FakeWorkletNode : undefined,
+  );
+  using _window = stubGlobal("window", audioWindow(ctx));
 
   try {
     snd_dma.sSetOutput(webAudioOutput);
@@ -187,24 +225,13 @@ export async function withWorkletSound(fn, { worklet = true } = {}) {
   } finally {
     snd_dma.sStopAllSounds();
     snd_dma.sShutdown();
-    for (const [name, descriptor] of old) {
-      if (descriptor !== undefined) {
-        Object.defineProperty(globalThis, name, descriptor);
-      } else delete globalThis[name];
-    }
   }
 }
 
 /** Runs fn(ctx) with sound started on a FakeAudioContext, then shuts it down */
-export function withSound(fn) {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
+export function withSound(fn: (ctx: FakeAudioContext) => void): void {
   const ctx = new FakeAudioContext();
-  globalThis.window = {
-    AudioContext: function () {
-      return ctx;
-    },
-  };
+  using _window = stubGlobal("window", audioWindow(ctx));
 
   try {
     snd_dma.sSetOutput(webAudioOutput);
@@ -213,8 +240,6 @@ export function withSound(fn) {
   } finally {
     snd_dma.sStopAllSounds();
     snd_dma.sShutdown();
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
   }
 }
 
@@ -223,9 +248,14 @@ export function withSound(fn) {
  * getWavInfo reads, and mark (a loop length, needs a cue) the LIST chunk.
  */
 export function makeWav(
-  samples,
-  { rate = 11025, bits = 8, loopstart = -1, mark } = {},
-) {
+  samples: number,
+  { rate = 11025, bits = 8, loopstart = -1, mark }: {
+    rate?: number;
+    bits?: number;
+    loopstart?: number;
+    mark?: number;
+  } = {},
+): Uint8Array<ArrayBuffer> {
   const width = bits === 16 ? 2 : 1;
   const cue = loopstart >= 0 ? 8 + 28 : 0;
   const list = mark !== undefined ? 8 + 28 : 0;
@@ -234,7 +264,7 @@ export function makeWav(
     12 + 8 + 16 + cue + list + 8 + datalen + (datalen & 1),
   );
   const view = new DataView(bytes.buffer);
-  const tag = (ofs, s) => {
+  const tag = (ofs: number, s: string) => {
     for (let i = 0; i < 4; i++) bytes[ofs + i] = s.charCodeAt(i);
   };
 
@@ -258,7 +288,7 @@ export function makeWav(
     view.setUint32(p + 32, loopstart, true); // sampleOffset, read at chunk + 32
     p += cue;
   }
-  if (list > 0) {
+  if (mark !== undefined) {
     tag(p, "LIST");
     view.setUint32(p + 4, 28, true);
     view.setUint32(p + 24, mark, true); // samples in loop, read at chunk + 24
@@ -273,11 +303,13 @@ export function makeWav(
 }
 
 /** Mounts a pak in memory holding files, each { name, data } */
-export function addFakePack(files) {
+export function addFakePack(
+  files: readonly { name: string; data: Uint8Array }[],
+): void {
   let size = 0;
   for (const f of files) size += f.data.length;
   const data = new Uint8Array(size);
-  const entries = [];
+  const entries: HandPackEntry[] = [];
   let pos = 0;
   for (const f of files) {
     data.set(f.data, pos);

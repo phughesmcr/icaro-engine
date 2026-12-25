@@ -3,10 +3,21 @@
 // textures and warp polygons.
 // A dedicated load must still give everything the server reads; a client
 // load must still give the drawing data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import {
+  aliasOf,
+  assertBrush,
+  type BrushModel,
+  texelsOf,
+} from "../../support/model_parts.ts";
+import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -84,7 +95,7 @@ function buildMdl() {
 
 let serial = 0;
 
-function loadAlias(dedicated) {
+function loadAlias(dedicated: boolean): { mod: Model; hdr: AliasHdr } {
   const load = () => {
     const bytes = buildMdl();
     const name = "progs/__ded_" + (serial++) + ".mdl";
@@ -93,7 +104,7 @@ function loadAlias(dedicated) {
       data: bytes.buffer,
     }));
     const mod = model_mod.modForName(name, true);
-    return { mod, hdr: model_mod.modExtradata(mod) };
+    return { mod, hdr: aliasOf(model_mod.modExtradata(mod)) };
   };
   return dedicated ? TR_AsDedicated(load) : load();
 }
@@ -131,11 +142,14 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   // no uploader, so no texture object
   assertEqual(ded.hdr.glTextureNum[0][0], -1, "dedicated: no skin texture");
 
-  assertEqual(cl.hdr.posedata.length, 2, "client: posedata");
+  assertEqual(cl.hdr.posedata?.length, 2, "client: posedata");
+  assertExists(cl.hdr.commands);
   assertEqual(cl.hdr.commands.length > 0, true, "client: commands");
-  assertEqual(cl.hdr.texels[0].length, 64, "client: texels");
+  const texels = cl.hdr.texels[0];
+  assertInstanceOf(texels, Uint8Array);
+  assertEqual(texels.length, 64, "client: texels");
   assertEqual(
-    rTexture(cl.hdr.glTextureNum[0][0]).image.data.length,
+    texelsOf(rTexture(cl.hdr.glTextureNum[0][0])).length,
     8 * 8 * 4,
     "client: RGBA pixels",
   );
@@ -147,8 +161,9 @@ Deno.test("a brush model keeps its hulls in both modes, and what only a renderer
   const name = "maps/" + GD_MAPS.level + ".bsp";
   if (await comEnsureFile(name) !== true) throw new Error(name + " missing");
   const found = comFindFile(name);
+  assertExists(found?.data);
   const bytes = found.data.slice();
-  const results = [];
+  const results: { mod: BrushModel }[] = [];
   for (const dedicated of [true, false]) {
     const load = () => {
       const name = "maps/__ded_" + (serial++) + ".bsp";
@@ -157,6 +172,7 @@ Deno.test("a brush model keeps its hulls in both modes, and what only a renderer
         data: bytes.buffer,
       }));
       const mod = model_mod.modForName(name, true);
+      assertBrush(mod);
       results.push({ mod });
     };
     if (dedicated) TR_AsDedicated(load);
@@ -181,12 +197,13 @@ Deno.test("a brush model keeps its hulls in both modes, and what only a renderer
     assertEqual(mod.maxs[0] > mod.mins[0], true, "a box, not zero");
   }
   // a server's QuakeC can ask for a surface's texture name, never its pixels
-  const names = (mod) => mod.textures.map((t) => t?.name).join();
-  const pixels = (mod) => mod.textures.some((t) => t !== null && t.pixels);
+  const names = (mod: Model) => mod.textures?.map((t) => t?.name).join();
+  const pixels = (mod: Model) =>
+    mod.textures?.some((t) => t !== null && t.pixels !== null) === true;
   assertEqual(names(ded.mod), names(cl.mod), "texture names");
   assertEqual(!pixels(ded.mod), true, "dedicated: no texture pixels");
   assertEqual(!pixels(cl.mod), false, "client: texture pixels");
-  const drawn = ({ mod: { surfaces, nodes, leafs } }) =>
+  const drawn = ({ mod: { surfaces, nodes, leafs } }: { mod: BrushModel }) =>
     [surfaces.extents, nodes.minmaxs, leafs.visframe].map((a) => a.length);
   assertEqual(drawn(ded).join(), "0,0,0", "dedicated: no draw-only fields");
   const { numsurfaces, numnodes, leafs } = cl.mod;

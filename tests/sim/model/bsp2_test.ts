@@ -1,14 +1,20 @@
 // BSP2 map loading (Ironwail Mod_LoadBrushModel and the bsp2 variants of the
 // edge, face, marksurface, leaf, node and clipnode loaders). Every map here is
 // synthetic: commercial BSP2 data must never be committed.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assertEqual,
   assertEquals,
+  assertExists,
   assertThrows,
 } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import {
+  assertBrush,
+  type BrushModel,
+  pixelsOf,
+} from "../../support/model_parts.ts";
+import type { Hull, HullTree } from "../../../src/sim/model/types_brush.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -38,24 +44,57 @@ const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const sky = await import("../../../src/render/sky_chain.ts");
 await import("../../support/model_bind.ts");
 
+type SmallMap = ReturnType<typeof smallMap>;
+
+/** What writeMap reads: smallMap, and the lumps it leaves to the default */
+interface MapFixture extends Omit<SmallMap, "planes"> {
+  planes: number | { normal: number[]; dist: number; type: number }[];
+  texinfos?: { vecs: number[][]; miptex: number; flags: number }[];
+  models?: {
+    mins: number[];
+    maxs: number[];
+    origin: number[];
+    headnode: number[];
+    visleafs: number;
+    firstface: number;
+    numfaces: number;
+  }[];
+}
+
+const mapFixture = (): MapFixture => smallMap();
+
+/** BSP29, RMQ's 2PSB and BSP2, as writeMap names them */
+type MapFormat = false | "2psb" | true;
+
 let pakSerial = 0;
 
-function loadBsp(bytes) {
+function loadBsp(bytes: Uint8Array): BrushModel {
   const name = "maps/__bsp2_" + (pakSerial++) + ".bsp";
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   }));
-  return model_mod.modForName(name, true);
+  const mod = model_mod.modForName(name, true);
+  assertBrush(mod);
+  return mod;
 }
 
+/** The nodes of one of a loaded model's first three hulls */
+function treeOf(hull: Hull): HullTree {
+  assertExists(hull.tree);
+  return hull.tree;
+}
+
+const isColumn = (v: unknown): v is ArrayBufferView & ArrayLike<number> =>
+  ArrayBuffer.isView(v) && !(v instanceof DataView);
+
 // The tables of a loaded model, for comparing two loads
-function describe(mod) {
+function describe(mod: BrushModel): string {
   const { planes, surfaces, nodes, leafs, marksurfaces, edges } = mod;
   const tables = [planes, surfaces, nodes, leafs, { marksurfaces, edges }];
   return JSON.stringify(
-    [...tables, ...mod.hulls.slice(0, 3).map((h) => h.tree)].map((table) =>
-      Object.values(table).filter(ArrayBuffer.isView).map((a) => Array.from(a))
+    [...tables, ...mod.hulls.slice(0, 3).map(treeOf)].map((table) =>
+      Object.values(table).filter(isColumn).map((a) => Array.from(a))
     ),
   );
 }
@@ -115,7 +154,7 @@ Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
 });
 
 Deno.test("a hull's nodes hold their planes' values and their children", () => {
-  const map = smallMap();
+  const map = mapFixture();
   map.planes = [
     { normal: [0.25, -0.5, 0.75], dist: -12.625, type: 5 },
     { normal: [-0.75, 0.125, 0.5], dist: 100.375, type: 3 },
@@ -126,13 +165,13 @@ Deno.test("a hull's nodes hold their planes' values and their children", () => {
     [1, 1, bspfile.CONTENTS_EMPTY],
     [0, bspfile.CONTENTS_WATER, bspfile.CONTENTS_SOLID],
   ];
-  for (const format of [false, "2psb", true]) {
+  for (const format of [false, "2psb", true] as const) {
     const { hulls } = loadBsp(writeMap(format, map));
-    const fields = (hull) =>
+    const fields = (hull: Hull) =>
       Object.fromEntries(
-        Object.entries(hull.tree).filter(([k]) => k !== "file").map((
-          [k, v],
-        ) => [k, Array.from(v)]),
+        Object.entries(treeOf(hull)).flatMap(([k, v]) =>
+          isColumn(v) ? [[k, Array.from(v)] as const] : []
+        ),
       );
     assertEquals(fields(hulls[0]), {
       child0: [1, bspfile.CONTENTS_WATER],
@@ -174,7 +213,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.surfaces.sampleOffset[1], 64, "lightofs");
   assertEqual(b.surfaces.numedges[0], 4, "numedges");
   assertEqual(b.leafs.ambientSoundLevel[2 * 4 + 3], 7, "ambient level");
-  const mark = b.marksurfaces[b.leafs.firstmarksurface[2]];
+  const mark = b.marksurfaces?.[b.leafs.firstmarksurface[2]];
   assertEqual(mark, 1, "marksurface");
   assertEqual(
     b.surfaces.flags[1] & types_mod.SURF_UNDERWATER,
@@ -184,7 +223,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.nodes.children[0], 1, "node child");
   assertEqual(b.nodes.children[3], ~0, "leaf 0 child");
   assertEqual(
-    b.hulls[1].tree.child0[1],
+    b.hulls[1].tree?.child0[1],
     bspfile.CONTENTS_WATER,
     "clipnode contents",
   );
@@ -207,14 +246,15 @@ Deno.test("a surface's corners follow its surfedges, and 0 names either end", ()
   const map = smallMap();
   map.edges[0] = [4, 1];
   map.surfedges[0] = 0;
-  const points = (ids) => JSON.stringify(ids.map((v) => map.vertexes[v]));
-  for (const format of [false, true, "2psb"]) {
+  const points = (ids: number[]) =>
+    JSON.stringify(ids.map((v) => map.vertexes[v]));
+  for (const format of [false, true, "2psb"] as const) {
     const mod = loadBsp(writeMap(format, map));
-    const corners = (surf, zeroEnd) =>
+    const corners = (surf: number, zeroEnd?: 0 | 1) =>
       JSON.stringify(
         Array.from({ length: mod.surfaces.numedges[surf] }, (_, n) => {
           const v = types_mod.surfaceVertex(mod, surf, n, zeroEnd);
-          return Array.from(mod.vertexes.subarray(v, v + 3));
+          return Array.from(mod.vertexes?.subarray(v, v + 3) ?? []);
         }),
       );
     const square = 0, triangle = 1;
@@ -259,7 +299,7 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   assertEqual(children[3], ~0, "child past the nodes is a bad leaf");
 
   // hull 0 keeps the node index
-  assertEqual(mod.hulls[0].tree.child0[0], count - 1, "hull 0 child");
+  assertEqual(mod.hulls[0].tree?.child0[0], count - 1, "hull 0 child");
 });
 
 Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", () => {
@@ -282,13 +322,13 @@ Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", (
   const mod = loadBsp(writeMap(true, map));
   const hull = mod.hulls[1];
   assertEqual(
-    hull.tree.child0[0],
+    hull.tree?.child0[0],
     count - 1,
     "clipnode index past 65535",
   );
   assertEqual(hull.lastclipnode, count - 1, "lastclipnode");
 
-  const cases = [
+  const cases: [point: number[], contents: number][] = [
     [[10, 20, 0], bspfile.CONTENTS_WATER],
     [[10, 0, 0], bspfile.CONTENTS_SOLID],
     [[-10, 20, 0], bspfile.CONTENTS_EMPTY],
@@ -332,9 +372,9 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   map.leafs[2].firstmark = 3;
 
   const mod = loadBsp(writeMap(true, map));
-  assertEqual(mod.edges[7 * 2 + 1], far, "edge vertex past 65535");
+  assertEqual(mod.edges?.[7 * 2 + 1], far, "edge vertex past 65535");
   assertEqual(
-    mod.marksurfaces[mod.leafs.firstmarksurface[1] + 2],
+    mod.marksurfaces?.[mod.leafs.firstmarksurface[1] + 2],
     far,
     "marksurface past 65535",
   );
@@ -345,7 +385,7 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
 });
 
 Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
-  const map = smallMap();
+  const map = mapFixture();
   // an 80-unit square at (928, 392) with one 64-unit tile fitted to it
   map.vertexes.splice(
     0,
@@ -372,7 +412,7 @@ Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
 Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
   // smallMap has 3 marksurfaces. BSP2's 32-bit count on an empty leaf would
   // spin the render loops; on a liquid leaf it threw a TypeError.
-  const cases = [
+  const cases: [MapFormat, leaf: number, first: number, num: number][] = [
     [true, 1, 0, 0xffffffff],
     ["2psb", 2, 2, 2],
     [false, 2, 0xffff, 1], // BSP29's 16 bits can still run past
@@ -398,7 +438,12 @@ Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
 
 Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
   // smallMap has 2 faces
-  const nodeCases = [
+  const nodeCases: [
+    MapFormat,
+    node: number,
+    first: number,
+    num: number,
+  ][] = [
     [true, 1, 1, 0xffffffff],
     ["2psb", 0, 3, 0],
     [false, 1, 1, 2], // BSP29's 16 bits can still run past
@@ -428,7 +473,7 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
   const modelCases = [[0, 3], [3, 0], [-1, 1], [1, -1], [0x7fffffff, 1]];
   for (const format of [false, true]) {
     for (const [firstface, numfaces] of modelCases) {
-      const map = smallMap();
+      const map = mapFixture();
       map.models = [model, { ...model, firstface, numfaces }];
       assertThrows(
         () => loadBsp(writeMap(format, map)),
@@ -438,7 +483,7 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
     }
   }
 
-  const map = smallMap();
+  const map = mapFixture();
   map.nodes[1].firstface = 2; // empty, at the end: fine
   map.nodes[1].numfaces = 0;
   map.models = [model, { ...model, firstface: 2, numfaces: 0 }];
@@ -448,7 +493,11 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
 Deno.test("a face's plane, texinfo, surfedges, edges and vertexes are bounds checked", () => {
   const faces = "^Host_Error: Mod_LoadFaces: ";
   const extents = "^Host_Error: CalcSurfaceExtents: ";
-  const cases = [
+  const cases: [
+    what: string,
+    edit: (m: MapFixture) => void,
+    pattern: string,
+  ][] = [
     [
       "planenum 3",
       (m) => m.faces[0].planenum = 3,
@@ -529,17 +578,13 @@ Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
 
   // an edict touching that leaf keeps its number (Edict.leafnums is int)
   const ent = new Edict(1, 0);
-  ent.v = {
-    absmin: new Float32Array([8, 16, -8]),
-    absmax: new Float32Array([12, 20, 8]),
-  };
   svFindTouchedLeafs(
     ent,
     mod.nodes,
     mod.leafs,
     0,
-    ent.v.absmin,
-    ent.v.absmax,
+    new Float32Array([8, 16, -8]),
+    new Float32Array([12, 20, 8]),
   );
   assertEqual(ent.numLeafs, 1, "one leaf touched");
   assertEqual(ent.leafnums[0], far - 1, "leaf number past 32767");
@@ -610,7 +655,13 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
     "truncated BSP header",
   );
 
-  const cases = [
+  const cases: [
+    lump: number,
+    ofs: number,
+    len: number,
+    pattern: RegExp,
+    label: string,
+  ][] = [
     [
       bspfile.LUMP_VERTEXES,
       -4,
@@ -723,13 +774,24 @@ Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f
 });
 
 /** smallMap as a Quake 64 file: BSP29 lumps, miptex64_t headers. */
-function quake64Map(textures, lighting) {
-  const map = smallMap();
-  map.textures = textures.map(() => ({ flags: 0 }));
-  map.lighting = lighting;
+function quake64Map(
+  textures: {
+    name: string;
+    width: number;
+    height: number;
+    shift: number;
+    pixels: Uint8Array;
+  }[],
+  lighting: Uint8Array,
+): Uint8Array {
+  const map = {
+    ...smallMap(),
+    textures: textures.map(() => ({ flags: 0 })),
+    lighting,
+  };
   const bsp = writeMap(false, map);
   const header = new DataView(bsp.buffer, bsp.byteOffset);
-  const lumps = [];
+  const lumps: Uint8Array[] = [];
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
     const ofs = header.getInt32(4 + i * 8, true);
     const len = header.getInt32(8 + i * 8, true);
@@ -771,14 +833,14 @@ Deno.test('a "Q64 " map loads its shifted miptex and 16-bit lightmaps', () => {
   ));
 
   assertEqual(mod.bspversion, bspfile.BSPVERSION_QUAKE64, "version");
-  const tx = mod.textures[0];
-  assertEqual(tx.shift, 2, "shift");
-  assertEqual(tx.width, 24, "a width no 16 multiple");
-  assertEqual(tx.pixels[24 * 8 - 1], 7, "first mip copied");
-  assertEqual(mod.lightdata.length, 240, "three bytes a sample");
+  const tx = mod.textures?.[0];
+  assertEqual(tx?.shift, 2, "shift");
+  assertEqual(tx?.width, 24, "a width no 16 multiple");
+  assertEqual(tx?.pixels?.[24 * 8 - 1], 7, "first mip copied");
+  assertEqual(mod.lightdata?.length, 240, "three bytes a sample");
   assertEqual(mod.litfile, true, "RGB lightdata");
   assertEqual(
-    mod.lightdata.subarray(96, 99).join(),
+    mod.lightdata?.subarray(96, 99).join(),
     [0b10101000, 0b10100000 + 0b110, 0b01010100].join(),
     "RRRRRGGG GGBBBBBB",
   );
@@ -796,8 +858,8 @@ Deno.test("a Quake 64 sky is its top half over its bottom half", () => {
     new Uint8Array(0),
   ));
   sky.rEnsureSkyMaterials();
-  const solid = sky.solidSkyMaterial.map.image;
-  const alpha = sky.alphaSkyMaterial.map.image;
+  const solid = pixelsOf(sky.solidSkyMaterial?.map);
+  const alpha = pixelsOf(sky.alphaSkyMaterial?.map);
   sky.rDisposeSkyMaterials();
   assertEqual([solid.width, solid.height].join(), "32,32", "back layer");
   assertEqual([alpha.width, alpha.height].join(), "32,32", "front layer");
@@ -811,5 +873,5 @@ Deno.test("a Quake 64 animation missing a frame loads unanimated", () => {
     [{ name: "+1light", width: 16, height: 16, shift: 0, pixels }],
     new Uint8Array(0),
   ));
-  assertEqual(mod.textures[0].animNext, null, "not linked");
+  assertEqual(mod.textures?.[0]?.animNext, null, "not linked");
 });

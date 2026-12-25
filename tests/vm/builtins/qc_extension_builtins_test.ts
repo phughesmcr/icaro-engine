@@ -2,12 +2,11 @@
 // sprintf, clientstat, checkcommand, clientcommand, checkextension, the
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import * as cmd from "../../../src/console/cmd.ts";
 import * as cmd_state from "../../../src/console/cmd_state.ts";
-import { serverState } from "../../support/server_state.ts";
+import { newServer, serverState } from "../../support/server_state.ts";
 import * as print from "../../../src/console/print.ts";
 import * as sizebuf from "../../../src/net/sizebuf.ts";
 import {
@@ -20,7 +19,10 @@ import { Cvar, MAX_PROGRAM_CVARS } from "../../../src/console/cvar_registry.ts";
 import { cvarState } from "../../../src/console/cvar_state.ts";
 import { cvarWriteVariables } from "../../../src/console/cvar.ts";
 import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
-import { setLocalClient } from "../../../src/host/local_player.ts";
+import {
+  type LocalClient,
+  setLocalClient,
+} from "../../../src/host/local_player.ts";
 import { swIsServerKey } from "../../../src/host/server_worker_protocol.ts";
 import { pfFixme } from "../../../src/vm/builtins/core.ts";
 import {
@@ -53,7 +55,7 @@ import {
   OP_DONE,
 } from "../../../src/vm/opcodes.ts";
 import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
-import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { Edict, prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import { prPtrGetInt } from "../../../src/vm/pointer.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
@@ -65,20 +67,23 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
-import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
-import { DDef } from "../../../src/vm/opcodes.ts";
+import { type Builtin, progsDeps, qcvm } from "../../../src/vm/progs.ts";
+import { DDef, DFunction } from "../../../src/vm/opcodes.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { statementCode } from "../../support/synthetic_progs.ts";
+import { zeroedGlobals } from "../../support/vm_words.ts";
 
 await import("../../support/server_calls.ts");
 
-const printed = [];
-const dprinted = [];
+const printed: string[] = [];
+const dprinted: string[] = [];
 print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(args.length > 0 ? String(args[0]) : String(fmt)),
   (fmt, ...args) => dprinted.push([fmt, ...args].join("|")),
 );
+
+const ENTITYFIELDS = 105; // the system fields (progdefs.h entvars_t)
 
 // Fresh globals, string table and builtins for one test; returns a restore function
 function setup() {
@@ -121,12 +126,16 @@ function setup() {
   };
 }
 
-const str = (s) => prAppendString(s);
+const str = (s: string) => prAppendString(s);
 
-// Calls builtin n directly with the given argument count and parameters.
-// Each parameter is a number (float), a string, [ x, y, z ], or { int: n }
-// for an entity or field offset.
-function call(n, ...parms) {
+/**
+ * A builtin's parameter: a number (float), a string, [ x, y, z ], or
+ * { int: n } for an entity or field offset
+ */
+type QcParm = number | string | number[] | { readonly int: number };
+
+// Calls builtin n directly with the given argument count and parameters
+function call(n: number, ...parms: QcParm[]): void {
   qcvm.prArgc = parms.length;
   parms.forEach((p, i) => {
     const o = OFS_PARM0 + i * 3;
@@ -146,17 +155,31 @@ function call(n, ...parms) {
 const retF = () => qcvm.prGlobalsFloat[OFS_RETURN];
 const retS = () => prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
 
-function makeFunction(firstStatement, sName = 0) {
-  return {
-    firstStatement,
-    parmStart: 0,
-    locals: 0,
-    profile: 0,
-    sName,
-    sFile: 0,
-    numparms: 0,
-    parmSize: [],
-  };
+function makeFunction(firstStatement: number, sName = 0): DFunction {
+  return Object.assign(new DFunction(), { firstStatement, sName });
+}
+
+/** The function of a row of prExtbuiltins */
+function extBuiltin(name: string): Builtin {
+  const row = prExtbuiltins.find(([n]) => n === name);
+  assertExists(row, name);
+  return row[1];
+}
+
+/** A client with these fields set, the rest as a new one has them */
+function newClient(fields: Partial<server.Client>): server.Client {
+  return Object.assign(new server.Client(), fields);
+}
+
+const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
+const bytes = (b: sizebuf.SizeBuf) =>
+  Array.from(b.data.subarray(0, b.cursize)).join();
+
+/** A client of the multicast tests, its player at `x` */
+function clientAt(x: number, active = true): server.Client {
+  const edict = new Edict(0, ENTITYFIELDS);
+  edict.v.origin[0] = x;
+  return newClient({ active, edict, message: buf(), datagram: buf() });
 }
 
 Deno.test("Maths builtins use Ironwail's numbers", () => {
@@ -220,10 +243,10 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
     );
     const oldSv = serverState.sv;
     try {
-      serverState.sv = {
-        edicts: [0, 1, 2, 3].map((index) => ({ index })),
+      serverState.sv = newServer({
+        edicts: prAllocEdicts(4, ENTITYFIELDS),
         numEdicts: 4,
-      };
+      });
       qcvm.prGlobalsInt[OFS_PARM0] = 3;
       qcvm.prArgc = 1;
       qcvm.prBuiltins[65]();
@@ -491,9 +514,7 @@ Deno.test("finaleFinished returns false", () => {
 
   try {
     // numberless, as in Quakespasm-Spiked: #79 is not finaleFinished
-    const finaleFinished = prExtbuiltins.find((row) =>
-      row[0] === "ex_finalefinished"
-    )[1];
+    const finaleFinished = extBuiltin("ex_finalefinished");
     qcvm.prGlobalsFloat[OFS_RETURN] = 5;
     finaleFinished();
     assertEqual(retF(), 0, "finaleFinished");
@@ -516,7 +537,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
     assertEqual(unported > 0, true, "an unported extension number");
     assertEqual(qcvm.prBuiltins[last], pfFixme, "the last slot is unported");
     qcvm.prFunctions = [
-      null,
+      new DFunction(),
       makeFunction(0),
       makeFunction(-94),
       makeFunction(-unported),
@@ -613,7 +634,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     assertEqual(functions[8].firstStatement, -1272, "ex_localsound");
     assertEqual(
       qcvm.prBuiltins[1272],
-      prExtbuiltins.find((row) => row[0] === "ex_localsound")[1],
+      extBuiltin("ex_localsound"),
       "ex_localsound is localsound",
     );
     assertEqual(
@@ -626,7 +647,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     assertEqual(finale > 80, true, "ex_finaleFinished: a numberless slot");
     assertEqual(
       qcvm.prBuiltins[finale],
-      prExtbuiltins.find((row) => row[0] === "ex_finalefinished")[1],
+      extBuiltin("ex_finalefinished"),
       "ex_finaleFinished is finaleFinished",
     );
   } finally {
@@ -691,7 +712,7 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
   }
 });
 
-const f32 = (x) => Math.fround(x);
+const f32 = (x: number) => Math.fround(x);
 
 Deno.test("Inverse trig and tan: asin, acos, atan, atan2, tan (#471-#475)", () => {
   const restore = setup();
@@ -728,38 +749,35 @@ Deno.test("Inverse trig and tan: asin, acos, atan, atan2, tan (#471-#475)", () =
 Deno.test("vectorvectors sets v_forward, v_right and v_up from a direction (#432)", () => {
   const restore = setup();
   const savedGlobals = qcvm.prGlobalStruct;
-  qcvm.prGlobalStruct = {
-    v_forward: new Float32Array(3),
-    v_right: new Float32Array(3),
-    v_up: new Float32Array(3),
-  };
-  const vec = (v) => Array.from(v).join(" ");
+  const globals = zeroedGlobals();
+  qcvm.prGlobalStruct = globals;
+  const vec = (v: Float32Array) => Array.from(v).join(" ");
 
   try {
     // facing +x: right is -y, up is +z (as makevectors '0 0 0')
     call(432, [3, 0, 0]);
-    assertEqual(vec(qcvm.prGlobalStruct.v_forward), "1 0 0", "forward of +x");
-    assertEqual(vec(qcvm.prGlobalStruct.v_right), "0 -1 0", "right of +x");
-    assertEqual(vec(qcvm.prGlobalStruct.v_up), "0 0 1", "up of +x");
+    assertEqual(vec(globals.v_forward), "1 0 0", "forward of +x");
+    assertEqual(vec(globals.v_right), "0 -1 0", "right of +x");
+    assertEqual(vec(globals.v_up), "0 0 1", "up of +x");
 
     // straight up: right is -y, up = right x forward = -x
     call(432, [0, 0, 5]);
-    assertEqual(vec(qcvm.prGlobalStruct.v_forward), "0 0 1", "forward of +z");
-    assertEqual(vec(qcvm.prGlobalStruct.v_right), "0 -1 0", "right of +z");
-    assertEqual(vec(qcvm.prGlobalStruct.v_up), "-1 0 0", "up of +z");
+    assertEqual(vec(globals.v_forward), "0 0 1", "forward of +z");
+    assertEqual(vec(globals.v_right), "0 -1 0", "right of +z");
+    assertEqual(vec(globals.v_up), "-1 0 0", "up of +z");
 
     // diagonal: right is normalized
     call(432, [1, 1, 0]);
     const h = f32(Math.SQRT1_2);
-    assertEqual(vec(qcvm.prGlobalStruct.v_forward), `${h} ${h} 0`, "forward");
-    assertEqual(vec(qcvm.prGlobalStruct.v_right), `${h} ${-h} 0`, "right");
+    assertEqual(vec(globals.v_forward), `${h} ${h} 0`, "forward");
+    assertEqual(vec(globals.v_right), `${h} ${-h} 0`, "right");
 
     // zero: everything zero, and v_right[1] is 0, not -1
-    qcvm.prGlobalStruct.v_right.set([9, 9, 9]);
+    globals.v_right.set([9, 9, 9]);
     call(432, [0, 0, 0]);
-    assertEqual(vec(qcvm.prGlobalStruct.v_forward), "0 0 0", "forward of 0");
-    assertEqual(vec(qcvm.prGlobalStruct.v_right), "0 0 0", "right of 0");
-    assertEqual(vec(qcvm.prGlobalStruct.v_up), "0 0 0", "up of 0");
+    assertEqual(vec(globals.v_forward), "0 0 0", "forward of 0");
+    assertEqual(vec(globals.v_right), "0 0 0", "right of 0");
+    assertEqual(vec(globals.v_up), "0 0 0", "up of 0");
   } finally {
     qcvm.prGlobalStruct = savedGlobals;
     restore();
@@ -896,7 +914,7 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
 cmd.cmdInit();
 // the client command list is the CLIENT_OK commands (platform/trust.ts)
 cmd.cmdAddCommand("say", () => {}, CLIENT_OK);
-const ran = [];
+const ran: [client: server.Client | null, argument: string][] = [];
 cmd.cmdAddCommand("zz_qc_command", () => {});
 cmd.cmdAddCommand(
   "sayzz_qc",
@@ -967,28 +985,21 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
   const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
-  const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
-  const clients = [0, 1, 2].map((i) => ({
-    active: i !== 1,
-    edict: { v: { origin: new Float32Array(3) } },
-    message: buf(),
-    datagram: buf(),
-  }));
-  const sv = {
+  const clients = [clientAt(0), clientAt(0, false), clientAt(0)];
+  const sv = newServer({
     state: 1, // ss_active
     worldmodel: null,
     datagram: buf(),
     reliableDatagram: buf(),
     signon: buf(),
-    edicts: [0, 1, 2, 3].map((index) => ({ index })),
+    edicts: prAllocEdicts(4, ENTITYFIELDS),
     numEdicts: 4,
     maxEdicts: 4,
-  };
+  });
   serverState.sv = sv;
   server.svs.clients = clients;
   server.svs.maxclients = 3;
-  const write = (...values) => {
+  const write = (...values: number[]) => {
     for (const v of values) call(52, 4, v); // WriteByte(MSG_MULTICAST, v)
   };
 
@@ -1033,12 +1044,16 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     const savedGlobals = qcvm.prGlobalStruct;
     try {
       for (const c of clients) c.message = buf();
-      qcvm.prGlobalStruct = { msg_entity: 3 };
+      qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), {
+        msg_entity: 3,
+      });
       write(10);
       call(82, [0, 0, 0], 7); // MULTICAST_ONE_R
       assertEqual(bytes(clients[2].message), "10", "msg_entity's client");
       assertEqual(clients[0].message.cursize, 0, "no other");
-      qcvm.prGlobalStruct = { msg_entity: 2 }; // slot 1, inactive
+      qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), {
+        msg_entity: 2,
+      }); // slot 1, inactive
       write(11);
       call(82, [0, 0, 0], 6); // MULTICAST_ONE_U
       assertEqual(clients[1].datagram.cursize, 0, "an inactive one");
@@ -1062,8 +1077,6 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
   const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
-  const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
   // x > 0 is leaf 1 (it sees only itself), x < 0 is leaf 2; leaf 0 is solid
   const worldmodel = makeBrushModel({
     root: {
@@ -1072,20 +1085,15 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
     },
     visdata: new Uint8Array([0b01, 0b10]),
   });
-  const at = (x) => ({
-    active: true,
-    edict: { v: { origin: new Float32Array([x, 0, 0]) } },
-    message: buf(),
-    datagram: buf(),
-  });
-  const clients = [at(5), at(-5), at(1)];
-  serverState.sv = {
+  const clients = [clientAt(5), clientAt(-5), clientAt(1)];
+  const sv = newServer({
     state: 1,
     worldmodel,
     datagram: buf(),
     reliableDatagram: buf(),
     signon: buf(),
-  };
+  });
+  serverState.sv = sv;
   server.svs.clients = clients;
   server.svs.maxclients = 3;
 
@@ -1095,7 +1103,7 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
     assertEqual(bytes(clients[0].datagram), "9", "a client in the leaf");
     assertEqual(clients[1].datagram.cursize, 0, "a client in the other leaf");
     assertEqual(bytes(clients[2].datagram), "9", "another in the leaf");
-    assertEqual(serverState.sv.datagram.cursize, 0, "not for all");
+    assertEqual(sv.datagram.cursize, 0, "not for all");
 
     call(52, 4, 10);
     call(82, [-5, 0, 0], 5); // MULTICAST_PVS_R from leaf 2
@@ -1119,12 +1127,12 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
   const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const client = { active: true, name: "Ranger" };
-  serverState.sv = {
-    edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
+  const client = newClient({ active: true, name: "Ranger" });
+  serverState.sv = newServer({
+    edicts: prAllocEdicts(3, ENTITYFIELDS),
     numEdicts: 3,
     maxEdicts: 3,
-  };
+  });
   server.svs.clients = [client];
   server.svs.maxclients = 1;
 
@@ -1216,8 +1224,8 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "FTE_SV_POINTPARTICLES KRIMZON_SV_PARSECLIENTCOMMAND";
 
 // Asks checkextension for each name; returns the ones it offers
-function offered(names) {
-  const claimed = [];
+function offered(names: Iterable<string>): string[] {
+  const claimed: string[] = [];
   for (const name of names) {
     qcvm.prGlobalsFloat[OFS_RETURN] = 5;
     call(99, name);
@@ -1340,7 +1348,7 @@ Deno.test("checkextension offers alpha and scale only where entities carry them"
   const restoreExt = extState();
 
   try {
-    const ask = (protocol) => {
+    const ask = (protocol: number) => {
       qcvm.protocol = protocol;
       return offered(["DP_ENT_ALPHA", "DP_ENT_COLORMOD", "DP_ENT_SCALE"]).join(
         " ",
@@ -1418,7 +1426,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
 });
 
 // the slot of a numberless builtin: they count down from 1278 in table order
-const PR_Number = (name) =>
+const PR_Number = (name: string) =>
   1278 -
   prExtbuiltins.filter((row) => row[2] === 0).findIndex((row) =>
     row[0] === name
@@ -1665,16 +1673,17 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
   const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const client = { colors: 0 };
-  const ed = { index: 1, v: { team: 0 } };
+  const client = newClient({ colors: 0 });
+  const edicts = prAllocEdicts(2, ENTITYFIELDS);
+  const ed = edicts[1];
   const datagram = new sizebuf.SizeBuf();
   sizebuf.szAlloc(datagram, 64);
-  serverState.sv = {
-    edicts: [{ index: 0, v: {} }, ed],
+  serverState.sv = newServer({
+    edicts,
     numEdicts: 2,
     maxEdicts: 2,
     reliableDatagram: datagram,
-  };
+  });
   server.svs.clients = [client];
   server.svs.maxclients = 1;
 
@@ -1735,9 +1744,13 @@ Deno.test("the server has string buffers, hash tables and JSON at the reference 
   const restore = setup();
 
   try {
-    const row = new Map(prExtbuiltins.map(([n, f, num]) => [n, [f, num]]));
-    const slot = (name) => {
-      const [func, number] = row.get(name);
+    const rows = new Map(
+      prExtbuiltins.map(([n, func, number]) => [n, { func, number }]),
+    );
+    const slot = (name: string) => {
+      const row = rows.get(name);
+      assertExists(row, name);
+      const { func, number } = row;
       return number !== 0 ? number : qcvm.prBuiltins.indexOf(func);
     };
     call(460);
@@ -1775,7 +1788,7 @@ Deno.test("the server's utility builtins are at the reference numbers, registerc
     assertEqual(retF(), 1, "registercvar of a new cvar");
     call(93, "sv_utiltest_cvar", "6");
     assertEqual(retF(), 0, "of one that exists");
-    assertEqual(cvarFindVar("sv_utiltest_cvar").string, "5", "left as it is");
+    assertEqual(cvarFindVar("sv_utiltest_cvar")?.string, "5", "left as it is");
     call(100, "crc16");
     assertEqual(retF(), 494, "builtin_find");
     call(100, "nothing");
@@ -1795,9 +1808,9 @@ Deno.test("the server writes, renames and removes its data files", () => {
   const restore = setup();
 
   try {
-    const slot = (name) =>
+    const slot = (name: string) =>
       qcvm.prBuiltins.indexOf(
-        prExtbuiltins.find(([n]) => n === name)[1],
+        extBuiltin(name),
       );
     call(110, "svfiles_a.txt", 2);
     const file = retF();
@@ -1843,7 +1856,7 @@ Deno.test("the server's getmodelindex and stopsound", () => {
     sv.numEdicts = sv.maxEdicts = 3;
     sv.reliableDatagram = new sizebuf.SizeBuf();
     sizebuf.szAlloc(sv.reliableDatagram, 16);
-    const stop = prExtbuiltins.find(([n]) => n === "stopsound")[1];
+    const stop = extBuiltin("stopsound");
     call(
       qcvm.prBuiltins.indexOf(stop),
       { int: prEdictToProg(sv.edicts[2]) },
@@ -1895,13 +1908,15 @@ Deno.test("the server's te_ builtins write the temp entity they name", () => {
 
   try {
     serverState.sv = sv;
-    sv.protocolflags = 0;
     sv.worldmodel = null;
     // one player, whose datagram the PVS sends go to
-    const player = { active: true, edict: { v: {} } };
+    const player = newClient({
+      active: true,
+      edict: new Edict(1, ENTITYFIELDS),
+    });
     svs.clients = [player];
     svs.maxclients = 1;
-    const sent = (n, ...parms) => {
+    const sent = (n: number, ...parms: QcParm[]) => {
       sv.datagram = new sizebuf.SizeBuf();
       sizebuf.szAlloc(sv.datagram, 64);
       player.datagram = sv.datagram;
@@ -1946,8 +1961,7 @@ Deno.test("findradius_list lists what is in reach, and isbackbuffered a full cli
     clients: svs.clients,
     maxclients: svs.maxclients,
   };
-  const builtin = (name) =>
-    qcvm.prBuiltins.indexOf(prExtbuiltins.find(([n]) => n === name)[1]);
+  const builtin = (name: string) => qcvm.prBuiltins.indexOf(extBuiltin(name));
 
   try {
     serverState.sv = sv;
@@ -1970,10 +1984,11 @@ Deno.test("findradius_list lists what is in reach, and isbackbuffered a full cli
     call(builtin("findradius_list"), [0, 0, 0], 60, 0);
     assertEqual(qcvm.prGlobalsInt[OFS_PARM2], 2, "findable though not solid");
 
-    const player = { active: true, message: { cursize: 1400 } };
+    const player = newClient({ active: true });
+    player.message.cursize = 1400;
     svs.clients = [player];
     svs.maxclients = 1;
-    const clogged = (ed) => {
+    const clogged = (ed: Edict) => {
       call(234, { int: prEdictToProg(ed) });
       return retF();
     };
@@ -1994,8 +2009,8 @@ Deno.test("findradius_list lists what is in reach, and isbackbuffered a full cli
 
 // registercvar's saved flag (DarkPlaces' 1<<5): a cvar a program of the
 // player's own keeps in the settings, under keys of its own
-function memorySettings() {
-  const map = new Map();
+function memorySettings(): Map<string, string> {
+  const map = new Map<string, string>();
   storageRegisterSettings({
     get: (key) => map.get(key) ?? null,
     set: (key, value) => void map.set(key, value),
@@ -2005,19 +2020,30 @@ function memorySettings() {
   return map;
 }
 
-const forget = (...names) =>
+const forget = (...names: string[]) =>
   names.forEach((name) => cvarState.cvarVars.delete(name));
+
+/** A player's client, or none with `present` false: a dedicated server */
+const localClient = (present: boolean): LocalClient => ({
+  present,
+  inGame: true,
+  signedOn: present,
+  intermission: 0,
+  levelName: "",
+  killedMonsters: 0,
+  totalMonsters: 0,
+});
 
 const SAVE = 32;
 
 Deno.test("registercvar's saved flag keeps a server program's setting, and a new run reads it back", () => {
   const restore = setup();
   const map = memorySettings();
-  setLocalClient({ present: true });
+  setLocalClient(localClient(true));
   try {
     call(93, "sv_savetest_a", "5", SAVE);
     assertEqual(retF(), 1, "made");
-    assertEqual(cvarFindVar("sv_savetest_a").program, true, "a saved one");
+    assertEqual(cvarFindVar("sv_savetest_a")?.program, true, "a saved one");
     assertEqual(map.size, 0, "nothing stored until it changes");
     cvarSet("sv_savetest_a", "8");
     assertEqual(map.get("quake_progcvar_sv_savetest_a"), "8", "stored");
@@ -2031,10 +2057,14 @@ Deno.test("registercvar's saved flag keeps a server program's setting, and a new
     forget("sv_savetest_a");
     call(93, "sv_savetest_a", "5", SAVE);
     assertEqual(retF(), 1, "made again");
-    assertEqual(cvarFindVar("sv_savetest_a").string, "8", "read back");
-    assertEqual(cvarFindVar("sv_savetest_a").defaultString, "5", "its default");
+    assertEqual(cvarFindVar("sv_savetest_a")?.string, "8", "read back");
+    assertEqual(
+      cvarFindVar("sv_savetest_a")?.defaultString,
+      "5",
+      "its default",
+    );
     cmd.cmdExecuteString("reset sv_savetest_a");
-    assertEqual(cvarFindVar("sv_savetest_a").string, "5", "reset");
+    assertEqual(cvarFindVar("sv_savetest_a")?.string, "5", "reset");
     assertEqual(map.get("quake_progcvar_sv_savetest_a"), "5", "reset is saved");
     assertEqual(
       cvarWriteVariables().includes("sv_savetest_a"),
@@ -2045,12 +2075,16 @@ Deno.test("registercvar's saved flag keeps a server program's setting, and a new
     // without the flag, with only two arguments: not saved, and no value read
     call(93, "sv_savetest_plain", "1");
     cvarSet("sv_savetest_plain", "2");
-    assertEqual(cvarFindVar("sv_savetest_plain").program, false, "unsaved");
+    assertEqual(cvarFindVar("sv_savetest_plain")?.program, false, "unsaved");
     assertEqual(map.has("quake_progcvar_sv_savetest_plain"), false, "unsaved");
     call(93, "sv_savetest_flag", "1", 0);
-    assertEqual(cvarFindVar("sv_savetest_flag").program, false, "flag 0");
+    assertEqual(cvarFindVar("sv_savetest_flag")?.program, false, "flag 0");
     call(93, "sv_savetest_other", "1", 16 + 256 + 512 + 2048);
-    assertEqual(cvarFindVar("sv_savetest_other").program, false, "other flags");
+    assertEqual(
+      cvarFindVar("sv_savetest_other")?.program,
+      false,
+      "other flags",
+    );
   } finally {
     forget(
       "sv_savetest_a",
@@ -2067,8 +2101,8 @@ Deno.test("registercvar's saved flag keeps a server program's setting, and a new
 Deno.test("registercvar's saved flag tells a Worker's page: the change listener sees the new cvar with its default", () => {
   const restore = setup();
   memorySettings();
-  setLocalClient({ present: true });
-  const seen = [];
+  setLocalClient(localClient(true));
+  const seen: (string | null)[][] = [];
   cvarSetChangeListener((v) => seen.push([v.name, v.string, v.defaultString]));
   try {
     call(93, "sv_savetest_tell", "5", SAVE);
@@ -2088,16 +2122,16 @@ Deno.test("registercvar's saved flag: a dedicated room, a bad name and a remote 
   const restore = setup();
   const map = memorySettings();
   try {
-    setLocalClient({ present: false });
+    setLocalClient(localClient(false));
     map.set("quake_progcvar_sv_savetest_room", "7");
     call(93, "sv_savetest_room", "1", SAVE);
     assertEqual(retF(), 1, "made for the run");
-    assertEqual(cvarFindVar("sv_savetest_room").program, false, "no player");
-    assertEqual(cvarFindVar("sv_savetest_room").string, "1", "no value read");
+    assertEqual(cvarFindVar("sv_savetest_room")?.program, false, "no player");
+    assertEqual(cvarFindVar("sv_savetest_room")?.string, "1", "no value read");
     cvarSet("sv_savetest_room", "3");
     assertEqual(map.get("quake_progcvar_sv_savetest_room"), "7", "no write");
 
-    setLocalClient({ present: true });
+    setLocalClient(localClient(true));
     for (const name of ["a/b", "x y", "a".repeat(65), "\xe9"]) {
       call(93, name, "1", SAVE);
       const made = cvarFindVar(name);
@@ -2110,7 +2144,7 @@ Deno.test("registercvar's saved flag: a dedicated room, a bad name and a remote 
     cvarSet("sv_savetest_srv", "4");
     assertEqual(map.get("quake_progcvar_sv_savetest_srv"), "4", "the player's");
     cvarSet("sv_savetest_srv", "9", { fromServer: true });
-    assertEqual(cvarFindVar("sv_savetest_srv").string, "9", "the server's");
+    assertEqual(cvarFindVar("sv_savetest_srv")?.string, "9", "the server's");
     assertEqual(map.get("quake_progcvar_sv_savetest_srv"), "4", "not saved");
 
     // too long a value is not stored
@@ -2133,15 +2167,15 @@ Deno.test("registercvar's saved flag: a dedicated room, a bad name and a remote 
 Deno.test("registercvar's saved flag is capped in count and in stored keys, and an engine cvar made later takes the name", () => {
   const restore = setup();
   const map = memorySettings();
-  setLocalClient({ present: true });
-  const names = [];
+  setLocalClient(localClient(true));
+  const names: string[] = [];
   try {
     let saved = 0;
     for (let i = 0; i < MAX_PROGRAM_CVARS + 8; i++) {
       names.push("sv_savetest_n" + i);
       call(93, names[i], "1", SAVE);
       assertEqual(retF(), 1, "still made");
-      if (cvarFindVar(names[i]).program === true) saved++;
+      if (cvarFindVar(names[i])?.program === true) saved++;
     }
     assert(saved <= MAX_PROGRAM_CVARS && saved < names.length, "capped");
     forget(...names);
@@ -2195,7 +2229,7 @@ Deno.test("the server's setattachment sets tag_entity and tag_index, and the wor
     sv.numEdicts = sv.maxEdicts = 4;
     qcvm.extfields.tag_entity = 100;
     qcvm.extfields.tag_index = 101;
-    const [, builtin] = prExtbuiltins.find(([n]) => n === "setattachment");
+    const builtin = extBuiltin("setattachment");
     const at = qcvm.prBuiltins.indexOf(builtin);
     assertEqual(at, 443, "its number is DarkPlaces's");
     const [, child, parent] = sv.edicts;

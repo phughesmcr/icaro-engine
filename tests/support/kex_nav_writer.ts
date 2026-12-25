@@ -1,21 +1,65 @@
 // Writes the 2021 rerelease's bot navigation files (NAV2) from invented
 // values, for tests of the parser (src/fs/nav/kex_nav.ts) and of loading
 // a map's graph (src/server/nav_graph.ts). No id data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-// Writes a .nav file. `nodes` are { flags, radius, origin, links }, a link
-// { to, type, extra, traversal, edict }; an edict is { mins, maxs, keys }.
-// Links are laid out node by node, traversals and edicts in link order.
-export function writeNav(version, nodes, opts = {}) {
-  const bytes = [];
-  const u8 = (v) => bytes.push(v & 0xff);
-  const u16 = (v) => bytes.push(v & 0xff, (v >> 8) & 0xff);
-  const i32 = (v) => bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
-  const f32 = (v) =>
+/** An entity a link waits on */
+export interface NavEdictFixture {
+  mins: number[];
+  maxs: number[];
+  keys: number[];
+  /** Written in place of the number of the link that has it */
+  linkIndex?: number;
+}
+
+/** A way from its node to node `to` */
+export interface NavLinkFixture {
+  to: number;
+  type?: number;
+  extra?: number;
+  /** The points it goes through, of three numbers each */
+  traversal?: number[][];
+  /** Written in place of the number of its traversal */
+  traversalIndex?: number;
+  edict?: NavEdictFixture;
+}
+
+export interface NavNodeFixture {
+  flags?: number;
+  radius?: number;
+  origin: number[];
+  links: NavLinkFixture[];
+  /** Written in place of the number of its first link */
+  firstLink?: number;
+}
+
+interface NavOptions {
+  /** Written in place of the number of nodes */
+  nodeCount?: number;
+  headerValue?: number;
+  /** How many bytes follow the graph; 0 when absent */
+  trailing?: number;
+}
+
+/**
+ * Writes a .nav file. Links are laid out node by node, traversals and edicts
+ * in link order.
+ */
+export function writeNav(
+  version: number,
+  nodes: NavNodeFixture[],
+  opts: NavOptions = {},
+): Uint8Array<ArrayBuffer> {
+  const bytes: number[] = [];
+  const u8 = (v: number) => bytes.push(v & 0xff);
+  const u16 = (v: number) => bytes.push(v & 0xff, (v >> 8) & 0xff);
+  const i32 = (v: number) =>
+    bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
+  const f32 = (v: number) =>
     bytes.push(...new Uint8Array(new Float32Array([v]).buffer));
   const links = nodes.flatMap((n) => n.links);
-  const traversals = links.filter((l) => l.traversal !== undefined);
-  const edicts = [];
+  const traversals = links.map((l) => l.traversal)
+    .filter((points) => points !== undefined);
+  const edicts: (NavEdictFixture & { link: number })[] = [];
   links.forEach((l, i) => {
     if (l.edict !== undefined) edicts.push({ ...l.edict, link: i });
   });
@@ -46,7 +90,7 @@ export function writeNav(version, nodes, opts = {}) {
     }
     u16(l.traversalIndex ?? (l.traversal !== undefined ? t++ : 0xffff));
   }
-  for (const tr of traversals) tr.traversal.flat().forEach(f32);
+  for (const points of traversals) points.flat().forEach(f32);
   i32(edicts.length);
   for (const e of edicts) {
     u16(e.linkIndex ?? e.link);

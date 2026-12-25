@@ -335,8 +335,9 @@ alone, so a portal entity follows this contract (`src/sim/portal_pair.ts`,
 
 ## Client QuakeC
 
-Every hook, field and builtin of Quakespasm-Spiked was the goal, with FTE's and
-DarkPlaces' where it has none. Most of it is built. Arcane Dimensions' program runs in
+FTEQW is the [reference](README.md#the-reference-and-010). The first goal was every
+hook, field and builtin of Quakespasm-Spiked, with FTE's and DarkPlaces' where it has
+none, and most of that is built. Arcane Dimensions' program runs in
 full and draws its own view.
 
 | Area | Status | Not there yet |

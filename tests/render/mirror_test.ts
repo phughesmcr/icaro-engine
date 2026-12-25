@@ -1,7 +1,15 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual, assertNear } from "../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertNear,
+} from "../support/assert.ts";
+import type { PlaneFixture } from "../support/hull.ts";
+import { fakeRenderer, makeEntity, meshOf } from "../support/render_fakes.ts";
+import * as THREE from "three";
 import { frontState } from "../../src/render/frontend/state.ts";
+import { Texture } from "../../src/sim/model/types_brush.ts";
+
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
@@ -24,15 +32,19 @@ const { mirrorGate, worldFill } = await import(
 const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { clFrame, TR_BindClient } = await import("../support/render_bind.ts");
 const { makeBrushModel } = await import("../support/brush_model.ts");
+const { WorldBatch } = await import("../../src/render/world_batch.ts");
 TR_BindClient();
 
-function norm(v) {
+const textureNamed = (name: string): Texture =>
+  Object.assign(new Texture(), { name });
+
+function norm(v: number[]): number[] {
   const l = Math.hypot(v[0], v[1], v[2]);
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
 // column-major 4x4 times [x,y,z,w]
-function mul(m, v) {
+function mul(m: ArrayLike<number>, v: number[]): number[] {
   return [
     m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12] * v[3],
     m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13] * v[3],
@@ -41,9 +53,14 @@ function mul(m, v) {
   ];
 }
 
-function perspective(fovY, aspect, near, far) {
+function perspective(
+  fovY: number,
+  aspect: number,
+  near: number,
+  far: number,
+): number[] {
   const f = 1 / Math.tan(fovY / 2);
-  const m = new Array(16).fill(0);
+  const m = new Array<number>(16).fill(0);
   m[0] = f / aspect;
   m[5] = f;
   m[10] = (far + near) / (near - far);
@@ -53,7 +70,12 @@ function perspective(fovY, aspect, near, far) {
 }
 
 // the same with a 0..1 depth range, as three builds for WebGPU
-function perspectiveZeroToOne(fovY, aspect, near, far) {
+function perspectiveZeroToOne(
+  fovY: number,
+  aspect: number,
+  near: number,
+  far: number,
+): number[] {
   const m = perspective(fovY, aspect, near, far);
   m[10] = far / (near - far);
   m[14] = far * near / (near - far);
@@ -61,7 +83,7 @@ function perspectiveZeroToOne(fovY, aspect, near, far) {
 }
 
 // camera world matrix like rSetupGL builds: x = right, y = up, z = -forward
-function cameraWorld(pos, fwd, up) {
+function cameraWorld(pos: number[], fwd: number[], up: number[]): number[] {
   const r = [
     fwd[1] * up[2] - fwd[2] * up[1],
     fwd[2] * up[0] - fwd[0] * up[2],
@@ -184,7 +206,7 @@ Deno.test("R_ObliqueProjection puts the near plane on the mirror plane", () => {
   const clip = gl_rmirror.rPlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
   gl_rmirror.rObliqueProjection(proj, clip);
 
-  function clipOf(p) {
+  function clipOf(p: number[]): number[] {
     return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
   }
 
@@ -223,7 +245,7 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
   const clip = gl_rmirror.rPlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
   gl_rmirror.rObliqueProjection(proj, clip, 0, true);
 
-  function clipOf(p) {
+  function clipOf(p: number[]): number[] {
     return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
   }
 
@@ -255,9 +277,9 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
  */
 function mirrorWorld() {
   const plane = { normal: [0, 1, 0], dist: 10 };
-  const glass = { name: "window02_1", animTotal: 0 };
-  const wall = { name: "wall", animTotal: 0 };
-  const face = (texture, plane) => ({
+  const glass = textureNamed("window02_1");
+  const wall = textureNamed("wall");
+  const face = (texture: Texture, plane: PlaneFixture) => ({
     plane,
     styles: [255],
     dlightframe: -1,
@@ -283,7 +305,11 @@ function mirrorWorld() {
 }
 
 /** Runs worldFill on mirrorWorld from x = 64, its mirror's items made. */
-function withWorld(alpha, texsort, fn) {
+function withWorld(
+  alpha: number,
+  texsort: number,
+  fn: (world: typeof threeTables.world) => void,
+) {
   const oldTables = threeTables.world;
   const oldState = { ...frontState };
   const oldAlpha = r_mirroralpha.value;
@@ -293,7 +319,7 @@ function withWorld(alpha, texsort, fn) {
 
   const worldmodel = mirrorWorld();
   rSceneSizeWorld(worldmodel.numsurfaces);
-  frontState.rWorldEntity = { model: null, frame: 0 };
+  frontState.rWorldEntity = makeEntity();
   frontState.mirrortexturenum = 1;
   frontState.cBrushPolys = 0;
   frontState.rViewLeaf = -1; // marks every leaf
@@ -308,15 +334,24 @@ function withWorld(alpha, texsort, fn) {
   }
   r_mirroralpha.value = alpha;
   gl_texsort.value = texsort;
+  const batch = new WorldBatch(0, 0, new THREE.MeshBasicMaterial());
   for (const i of [0, 1, 3]) {
     gl_mirrorchain.worldMirrors.set(i, {
-      geom: { dispose() {} },
+      geom: new THREE.BufferGeometry(),
+      texture: null,
+      batch,
       instanceId: i,
     });
   }
 
   try {
-    worldFill({ tables: threeTables }, frontState, clFrame, { worldmodel });
+    worldFill({ tables: threeTables }, frontState, clFrame, {
+      worldmodel,
+      modelPrecache: [],
+      entities: [],
+      staticEntities: [],
+      tempEntities: [],
+    });
     fn(threeTables.world);
   } finally {
     gl_mirrorchain.rClearMirrors();
@@ -334,7 +369,7 @@ for (
   const [name, alpha, texsort] of [
     ["default r_mirroralpha 1", 1, 1],
     ["gl_texsort 0", 0.5, 0],
-  ]
+  ] as const
 ) {
   Deno.test(`${name} never starts a mirror pass`, () => {
     withWorld(alpha, texsort, ({ mirror }) => {
@@ -373,12 +408,12 @@ Deno.test("r_mirroralpha below 1 lists the mirror's surfaces on its plane", () =
 
 Deno.test("mirror texture is recognised by name, independent of mirrortexturenum", () => {
   assertEqual(
-    isMirrorTexture({ name: "window02_1" }),
+    isMirrorTexture(textureNamed("window02_1")),
     true,
     "window02_1",
   );
   assertEqual(
-    isMirrorTexture({ name: "window02_2" }),
+    isMirrorTexture(textureNamed("window02_2")),
     false,
     "other window",
   );
@@ -386,35 +421,29 @@ Deno.test("mirror texture is recognised by name, independent of mirrortexturenum
 
 // Golden Rule #4: after the first frame, the pass reuses its scratch objects.
 // The shim has no GPU, so the renderer is a stub that only counts calls.
-Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", async () => {
-  const THREE = await import("three");
-
-  const renderer = {
-    renders: 0,
-    targets: [],
-    cameras: [],
-    viewports: [],
-    target: null,
-    getViewport(v) {
-      this.viewports.push(v);
+Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", () => {
+  let renders = 0;
+  let target: unknown = null;
+  const targets: unknown[] = [];
+  const cameras: unknown[] = [];
+  const viewports: unknown[] = [];
+  const renderer = fakeRenderer({
+    getViewport(v: THREE.Vector4) {
+      viewports.push(v);
       return v.set(0, 0, 320, 200);
     },
-    getPixelRatio() {
-      return 1;
-    },
-    getRenderTarget() {
-      return this.target;
-    },
-    setRenderTarget(t) {
-      if (t !== null) this.targets.push(t);
-      this.target = t;
+    getPixelRatio: () => 1,
+    getRenderTarget: () => target,
+    setRenderTarget(t: unknown) {
+      if (t !== null) targets.push(t);
+      target = t;
     },
     clear() {},
-    render(_s, cam) {
-      this.renders++;
-      this.cameras.push(cam);
+    render(_scene: unknown, cam: unknown) {
+      renders++;
+      cameras.push(cam);
     },
-  };
+  });
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(90, 1.6, 4, 4096);
@@ -440,20 +469,14 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     1,
   ]);
 
-  function makeBatch() {
-    const vis = [true, true, true];
-    return {
-      getVisibleAt(id) {
-        return vis[id];
-      },
-      setVisibleAt(id, v) {
-        vis[id] = v;
-      },
-      vis,
-    };
-  }
+  // three shown surfaces
+  const batch = new WorldBatch(3, 9, new THREE.MeshBasicMaterial());
+  const triangle = new THREE.BufferGeometry().setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(9), 3),
+  );
+  for (let i = 0; i < 3; i++) batch.addSurface(triangle);
 
-  const batch = makeBatch();
   const geoms = [
     new THREE.BufferGeometry(),
     new THREE.BufferGeometry(),
@@ -468,10 +491,10 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
   const weapon = new THREE.Object3D();
   const hide = [weapon, null];
 
-  let group = null;
-  let meshes = null;
-  let material = null;
-  let textureMatrix = null;
+  let group: THREE.Object3D | null = null;
+  let meshes: THREE.Mesh[] = [];
+  let material: THREE.Material | null = null;
+  let textureMatrix: unknown = null;
 
   for (let frame = 0; frame < 4; frame++) {
     // frame 3 has fewer surfaces than before: the spare mesh is hidden
@@ -492,16 +515,19 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       `frame ${frame} weapon shown again after the reflection`,
     );
     assertEqual(
-      batch.vis[0],
+      batch.getVisibleAt(0),
       false,
       `frame ${frame} real mirror surface hidden in the main view`,
     );
 
     const g = scene.children.find((c) => c.name === "quake_mirror");
+    assertExists(g, `frame ${frame} overlay group`);
     if (group === null) {
       group = g;
-      meshes = g.children.slice();
-      material = meshes[0].material;
+      meshes = g.children.map(meshOf);
+      const first = meshes[0].material;
+      assertInstanceOf(first, THREE.Material);
+      material = first;
       textureMatrix = material.userData.uTextureMatrix.value;
     }
 
@@ -510,12 +536,12 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     assertEqual(g.children[0], meshes[0], `frame ${frame} mesh 0 reused`);
     assertEqual(g.children[1], meshes[1], `frame ${frame} mesh 1 reused`);
     assertEqual(
-      g.children[0].material,
+      meshOf(g.children[0]).material,
       material,
       `frame ${frame} same material`,
     );
     assertEqual(
-      material.userData.uTextureMatrix.value,
+      material?.userData.uTextureMatrix.value,
       textureMatrix,
       `frame ${frame} same texture matrix`,
     );
@@ -533,12 +559,12 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       `frame ${frame} overlay removed after the frame`,
     );
     assertEqual(
-      batch.vis[0],
+      batch.getVisibleAt(0),
       true,
       `frame ${frame} mirror surface visibility restored`,
     );
     assertEqual(
-      batch.vis[1],
+      batch.getVisibleAt(1),
       true,
       `frame ${frame} second surface visibility restored`,
     );
@@ -552,13 +578,22 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     instanceId: 2,
   }];
   gl_rmirror.rMirrorPass(renderer, scene, camera, plane, moreItems, 0.5, hide);
+  assertExists(group, "overlay group");
   assertEqual(group.children.length, 3, "pool grown to three meshes");
   assertEqual(group.children[0], meshes[0], "grown pool keeps mesh 0");
   assertEqual(group.children[1], meshes[1], "grown pool keeps mesh 1");
-  assertEqual(group.children[2].geometry, geoms[2], "new mesh geometry");
-  assertEqual(batch.vis[2], false, "third surface hidden in the main view");
+  assertEqual(
+    meshOf(group.children[2]).geometry,
+    geoms[2],
+    "new mesh geometry",
+  );
+  assertEqual(
+    batch.getVisibleAt(2),
+    false,
+    "third surface hidden in the main view",
+  );
   gl_rmirror.rMirrorCleanup();
-  assertEqual(batch.vis[2], true, "third surface visibility restored");
+  assertEqual(batch.getVisibleAt(2), true, "third surface visibility restored");
 
   // a new map with fewer mirror surfaces: geometries replaced, meshes kept,
   // and no pooled mesh still holds the old map's (disposed) geometries
@@ -575,7 +610,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     "mesh takes the new map geometry",
   );
   for (let i = 1; i < group.children.length; i++) {
-    const m = group.children[i];
+    const m = meshOf(group.children[i]);
     assertEqual(m.visible, false, `spare pooled mesh ${i} hidden`);
     assertEqual(
       geoms.includes(m.geometry),
@@ -586,7 +621,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
 
   gl_rmirror.rMirrorCleanup();
   for (let i = 0; i < group.children.length; i++) {
-    const g = group.children[i].geometry;
+    const g = meshOf(group.children[i]).geometry;
     assertEqual(
       geoms.includes(g) || g === newItems[0].geom,
       false,
@@ -594,26 +629,26 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     );
   }
 
-  assertEqual(renderer.renders, 6, "one reflection render per frame");
-  for (let i = 1; i < renderer.viewports.length; i++) {
+  assertEqual(renders, 6, "one reflection render per frame");
+  for (let i = 1; i < viewports.length; i++) {
     assertEqual(
-      renderer.viewports[i],
-      renderer.viewports[0],
+      viewports[i],
+      viewports[0],
       `viewport scratch reused (call ${i})`,
     );
   }
-  assertEqual(renderer.targets.length, 6, "one render target bind per frame");
-  for (let i = 1; i < renderer.targets.length; i++) {
+  assertEqual(targets.length, 6, "one render target bind per frame");
+  for (let i = 1; i < targets.length; i++) {
     assertEqual(
-      renderer.targets[i],
-      renderer.targets[0],
+      targets[i],
+      targets[0],
       `render target reused (frame ${i})`,
     );
   }
-  for (let i = 1; i < renderer.cameras.length; i++) {
+  for (let i = 1; i < cameras.length; i++) {
     assertEqual(
-      renderer.cameras[i],
-      renderer.cameras[0],
+      cameras[i],
+      cameras[0],
       `virtual camera reused (frame ${i})`,
     );
   }
@@ -631,7 +666,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
   );
   assertEqual(onPlane, false, "eye on the plane draws nothing");
   assertEqual(
-    renderer.renders,
+    renders,
     6,
     "no reflection render with the eye on the plane",
   );
@@ -641,13 +676,13 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     "no overlay with the eye on the plane",
   );
   assertEqual(
-    batch.vis[0],
+    batch.getVisibleAt(0),
     true,
     "mirror surface left visible with the eye on the plane",
   );
   gl_rmirror.rMirrorCleanup();
   assertEqual(
-    batch.vis[0],
+    batch.getVisibleAt(0),
     true,
     "cleanup after an early return changes nothing",
   );

@@ -1,6 +1,5 @@
 // host/frame.ts: the frame's reports. serverprofile counts on what the
 // host_speeds test before it leaves, so it fails when run alone.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { output } from "../support/host_commands.ts";
@@ -106,7 +105,7 @@ Deno.test("hostFrame runs no second half after a Host_Error in the first", () =>
 
 Deno.test("hostFrameStep marks its frame stepped, and only its frame", async () => {
   const { hostFrameStep } = await import("../../src/host/frame.ts");
-  const seen = [];
+  const seen: [half: string, stepped: boolean][] = [];
   // run once, in the frame's first half
   const begin = () =>
     hostSetConfigDoneCallback(() => {
@@ -141,7 +140,7 @@ Deno.test("hostFrameStep marks its frame stepped, and only its frame", async () 
 });
 
 Deno.test("hostFrame runs what a fetched file was for, and catches its Host_Error", async () => {
-  const ran = [];
+  const ran: string[] = [];
   // in memory, so both arrive at once and in order, however slow the disk is
   comAddVirtualFile("late.file", new Uint8Array(1));
   comFetchThen("late.file", () => {

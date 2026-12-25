@@ -1,9 +1,16 @@
 // The audio a client program queues (stream.ts): the sample types, the
 // codes queueaudio returns, the queue's limit and the time left in it.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
-import { withWorkletSound } from "../support/fake_audio.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../support/assert.ts";
+import {
+  type FakeAudioContext,
+  withWorkletSound,
+} from "../support/fake_audio.ts";
 import {
   QUEUEAUDIO_BADARGS,
   QUEUEAUDIO_BADTYPE,
@@ -22,8 +29,10 @@ import {
 
 const NAME = "icaro-snd-stream";
 
-function streamNode(ctx) {
-  return ctx.workletNodes.find((node) => node.name === NAME);
+function streamNode(ctx: FakeAudioContext) {
+  const node = ctx.workletNodes.find(({ name }) => name === NAME);
+  assertExists(node, "no stream node");
+  return node;
 }
 
 Deno.test("samples of each type become stereo floats", () => {
@@ -105,16 +114,16 @@ Deno.test("queued chunks reach the worklet and the queued time follows its repor
     // the module loads after the first call: the chunks were held for it
     await new Promise((resolve) => setTimeout(resolve, 0));
     const node = streamNode(ctx);
-    assert(node !== undefined, "no stream node");
     assertEqual(node.options.numberOfInputs, 0);
     assertEqual(node.messages.length, 2);
-    assertEqual(node.messages[0].chunk.hz, 8000);
-    assertEqual(node.messages[0].chunk.data.length, 16000);
+    assertEqual(node.messages[0].chunk?.hz, 8000);
+    assertEqual(node.messages[0].chunk?.data.length, 16000);
     // it joins the master gain, so volume and the underwater filter apply
     assert(node.outputs.length === 1, "not connected");
 
     assertEqual(sStreamQueued(), 2);
     // the worklet has played 0.5 s as of 0.5 s on the context's clock
+    assertExists(node.port.onmessage);
     node.port.onmessage({ data: { played: 0.5, time: 0.5, playing: true } });
     ctx.currentTime = 0.75;
     assertEqual(sStreamQueued(), 1.25);

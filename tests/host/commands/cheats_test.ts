@@ -1,7 +1,6 @@
 // host/ and server/commands/cheats.ts: cheat command arguments.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { qcvm } from "../../../src/vm/progs.ts";
 import { FL_GODMODE, FL_NOTARGET } from "../../../src/sim/edict_constants.ts";
@@ -47,11 +46,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.privileged = true;
     svUser.svPlayer = c.edict;
     const v = c.edict.v;
-    const run = (text) =>
+    const run = (text: string) =>
       output(() =>
         cmd.cmdExecuteString(text, cmd_state.srcClient, { client: c })
       );
-    const has = (flag) => ((v.flags | 0) & flag) !== 0;
+    const has = (flag: number) => ((v.flags | 0) & flag) !== 0;
 
     v.flags = 0;
     run("god");
@@ -74,6 +73,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
     const prGlobalStruct = qcvm.prGlobalStruct;
+    assertExists(prGlobalStruct);
     const oldDeathmatch = prGlobalStruct.deathmatch;
     try {
       prGlobalStruct.deathmatch = 1;

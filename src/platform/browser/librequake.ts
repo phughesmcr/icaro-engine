@@ -18,6 +18,7 @@
 
 /// <reference lib="dom" />
 
+import { isFiniteNumber, isJsonObject, parseJson } from "../json.ts";
 import type { StorageStore } from "../ports/storage_port.ts";
 // @ts-types="../zipjs.d.ts"
 import type * as LQZipModule from "@zip.js/zip.js";
@@ -35,7 +36,7 @@ import {
   udOpenStore,
 } from "./userdata.ts";
 
-/** The manifest lqInstall writes; lqInstalled checks only its version */
+/** The manifest lqInstall writes once every file is unpacked */
 interface LQManifest {
   readonly version: string;
   readonly variant: string;
@@ -100,7 +101,7 @@ function lqDownloadURL(
   return new URL(LQ_DOWNLOAD_BASE + release.file, base).href;
 }
 
-/** The stored manifest ({ version, variant, files }), or null. */
+/** The stored manifest, or null when there is none or it isn't whole. */
 export async function lqInstalled(
   store: StorageStore | null,
 ): Promise<LQManifest | null> {
@@ -108,9 +109,14 @@ export async function lqInstalled(
   try {
     const blob = await store.get(UD_LQ_MANIFEST);
     if (blob === null) return null;
-    const manifest = JSON.parse(await blob.text());
-    if (typeof manifest?.version !== "string") return null;
-    return manifest;
+    const json = parseJson(await blob.text());
+    if (!isJsonObject(json)) return null;
+    const { version, variant, sha256, files } = json;
+    if (
+      typeof version !== "string" || typeof variant !== "string" ||
+      typeof sha256 !== "string" || !isFiniteNumber(files)
+    ) return null;
+    return { version, variant, sha256, files };
   } catch {
     return null;
   }

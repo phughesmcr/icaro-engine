@@ -2,11 +2,10 @@
 // Ironwail, when no pak has one (the 2021 re-release's id1). A default.cfg
 // in a pak (shareware or registered id1) still runs as before. Then the
 // startup order of quake.rc's configs with the web defaults (host.ts).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the client graph in its established safe import order.
 import { keyState } from "../../src/console/keys/key_state.ts";
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import { handPack } from "../support/hand_pack.ts";
 await import("../../src/render/world_surfaces.ts");
 
@@ -30,7 +29,7 @@ const { comAddPack, comFindFile } = await import(
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { hostQueueStartupConfigs } = await import("../../src/host/startup.ts");
 
-const printed = [];
+const printed: string[] = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -56,7 +55,7 @@ for (
   }
 }
 
-function exec(text) {
+function exec(text: string): string {
   printed.length = 0;
   cmd.cbufAddText(text);
   cmd.cbufExecute();
@@ -164,8 +163,12 @@ for (const name of ["cl_forwardspeed", "cl_backspeed"]) {
   }
 }
 
-function addPak(filename, files, pathId) {
-  const data = new Map();
+function addPak(
+  filename: string,
+  files: Record<string, string>,
+  pathId?: number,
+): void {
+  const data = new Map<string, Uint8Array>();
   for (const [name, text] of Object.entries(files)) {
     data.set(name, new TextEncoder().encode(text));
   }
@@ -187,10 +190,11 @@ function addPak(filename, files, pathId) {
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
   "stuffcmds\n";
 
-const bind = (key) => keyState.keybindings[keyStringToKeynum(key)] || "";
+const bind = (key: string) =>
+  keyState.keybindings[keyStringToKeynum(key)] || "";
 
 // Runs the startup configs as hostInit does, from the engine's start state
-function startup(saved, check) {
+function startup(saved: string | null, check: (out: string) => void): void {
   const restore = snapshot();
   const speeds = ["cl_forwardspeed", "cl_backspeed"].map((
     name,
@@ -216,7 +220,7 @@ function startup(saved, check) {
   }
 }
 
-function assertBinds(expected, message) {
+function assertBinds(expected: string[], message: string): void {
   assertEqual(
     JSON.stringify(MOVE_KEYS.map(bind)),
     JSON.stringify(expected),
@@ -252,7 +256,11 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
   });
 });
 
-const source = (name) => cvar.cvarFindVar(name).source;
+function source(name: string) {
+  const variable = cvar.cvarFindVar(name);
+  assertExists(variable);
+  return variable.source;
+}
 
 Deno.test("startup: a cvar's source names the config that set it last", () => {
   startup(null, () => {
@@ -279,7 +287,7 @@ Deno.test("startup: a game directory with no configs changes nothing", () => {
       cvar.cvarVariableString("cl_forwardspeed"),
       cvar.cvarVariableString("cl_backspeed"),
     ]);
-  let base = null;
+  let base: string | null = null;
   startup(null, () => base = read());
 
   addPak("mod_plain.pak", { "progs.dat": "x" });

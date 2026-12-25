@@ -1,9 +1,10 @@
 // cmd_system.ts: what a command line runs as, and the loops it stops. Each test
 // starts from a console reset to just-started, so this file keeps to its own.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { CmdExecutionContext } from "../../src/console/cmd_state.ts";
 import { assert, assertEqual } from "../support/assert.ts";
 import { resetConsole } from "../support/console.ts";
+import { fakeGameClient } from "../support/host_fakes.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -26,14 +27,21 @@ const {
   comSetLooseFileBasePaths,
   comSetUserFiles,
 } = await import("../../src/fs/game_files.ts");
+const { ClientStatic } = await import("../../src/client/session.ts");
+const { Client } = await import("../../src/server/state.ts");
+const { TC_ClientHost } = await import("../support/client_host_bind.ts");
 const { SERVER_OK } = await import("../../src/platform/trust.ts");
 
 // A test on a reset console that prints to `lines`, with `files` as the loose
 // configs `exec` reads.
-function consoleTest(name, fn, files = {}) {
+function consoleTest(
+  name: string,
+  fn: (lines: string[]) => void,
+  files: Record<string, string> = {},
+): void {
   Deno.test(name, async () => {
     resetConsole();
-    const lines = [];
+    const lines: string[] = [];
     print.conSetPrintFunctions(
       (fmt, ...args) => lines.push(sprintf_ns.sprintf(fmt, ...args)),
       () => {},
@@ -50,7 +58,7 @@ function consoleTest(name, fn, files = {}) {
     try {
       await comPreloadLooseConfigs();
       cmd.cmdInit();
-      await fn(lines);
+      fn(lines);
     } finally {
       comSetUserFiles(new Map());
       comSetLooseFileBasePaths(["static/"]);
@@ -64,7 +72,7 @@ function consoleTest(name, fn, files = {}) {
 }
 
 // `cbufAddServerText` and `cbufAddUntrustedQCText` for a mark
-const addMarked = (text, mark) =>
+const addMarked = (text: string, mark: "server" | "csqc") =>
   mark === "server" ?
     cmd.cbufAddServerText(text) :
     cmd.cbufAddUntrustedQCText(text);
@@ -77,7 +85,7 @@ consoleTest(
     cvar.cvarRegisterVariable(localVar);
     cvar.cvarRegisterVariable(srvVar);
 
-    const observed = [];
+    const observed: string[] = [];
     cmd.cmdAddCommand("reent_trigger", () => {
       observed.push(`before:${cmd.cmdFromServer()}:${cmd.cmdTextSource()}`);
       cmd.cbufAddServerText("reent_srv 9\n");
@@ -102,7 +110,11 @@ consoleTest(
 
 // A test whose `tick` command counts, and throws well past the limits so a
 // loop the limits miss fails the test rather than hanging it
-function loopTest(name, fn, files = {}) {
+function loopTest(
+  name: string,
+  fn: (counter: { ticks: number; after: number; lines: string[] }) => void,
+  files: Record<string, string> = {},
+): void {
   consoleTest(name, (lines) => {
     const counter = { ticks: 0, after: 0, lines };
     cmd.cmdAddCommand("after", () => counter.after++);
@@ -215,15 +227,18 @@ loopTest(
 consoleTest(
   "a demo's and CSQC's blocked lines print once each, even across a demo loop's disconnects",
   (lines) => {
-    const cls = { state: 0, demoplayback: true, message: null };
-    clientHostState.host = { cls };
-    const play = (mark) => {
+    const cls = Object.assign(new ClientStatic(), {
+      state: 0,
+      demoplayback: true,
+    });
+    clientHostState.host = TC_ClientHost({ cls });
+    const play = (mark: "server" | "csqc") => {
       lines.length = 0;
       addMarked("bind x quit\n", mark);
       cmd.cbufExecute();
       return lines.join("");
     };
-    const notice = (who) =>
+    const notice = (who: string) =>
       `${who} tried to run "bind", which Icaro doesn't allow from a server\n`;
     assertEqual(play("server"), notice("A demo"), "first loop");
     cvar.cvarRestoreServerChanges(); // the next demo starts with a disconnect
@@ -238,11 +253,16 @@ consoleTest(
 // Con_SafePrintf reaches the console without a redraw: the print forwarders go
 // to the console, a game client counts the redraws, and the agent hook sees
 // what the console took
-function safeConsoleTest(name, fn) {
+function safeConsoleTest(
+  name: string,
+  fn: (seen: { taken: string[]; client: { redraws: number } }) => void,
+): void {
   consoleTest(name, () => {
-    const taken = [];
-    const client = { redraws: 0, updateScreen: () => client.redraws++ };
-    gameClientState.client = client;
+    const taken: string[] = [];
+    const client = { redraws: 0 };
+    gameClientState.client = fakeGameClient({
+      updateScreen: () => client.redraws++,
+    });
     con.conInit();
     print.conSetPrintFunctions(
       (fmt, ...args) => con.conPrintf(fmt, ...args),
@@ -302,7 +322,7 @@ consoleTest(
 consoleTest(
   "text a SERVER_OK handler queues keeps the running line's mark",
   () => {
-    const ran = [];
+    const ran: string[] = [];
     cmd.cmdAddCommand("zz_probe", (ctx) => ran.push(`probe ${ctx.fromServer}`));
     cmd.cmdAddCommand(
       "zz_probe_ok",
@@ -318,7 +338,7 @@ consoleTest(
       const [label, mark, okLine] of [
         ["server", "server", "ok true false"],
         ["csqc", "csqc", "ok true true"],
-      ]
+      ] as const
     ) {
       ran.length = 0;
       addMarked("zz_queue\n", mark);
@@ -344,7 +364,7 @@ consoleTest(
 consoleTest(
   "a server line never runs a player's alias named like a SERVER_OK cvar",
   () => {
-    const ran = [];
+    const ran: string[] = [];
     cmd.cmdAddCommand("zz_probe", () => ran.push("probe"));
     cvar.cvarRegisterVariable(
       new Cvar("zz_srv_cvar", "0", false, false, SERVER_OK),
@@ -356,7 +376,7 @@ consoleTest(
     cmd.cbufExecute();
     assertEqual(ran.length, 0, "the alias did not run");
     assertEqual(
-      cvar.cvarFindVar("zz_srv_cvar").string,
+      cvar.cvarFindVar("zz_srv_cvar")?.string,
       "1",
       "the cvar was set",
     );
@@ -370,16 +390,17 @@ consoleTest(
 consoleTest(
   "a nested executeString inherits fromServer and textSource, resets client, and one record is restored",
   () => {
-    const seen = [];
-    const snap = (where, ctx) =>
-      seen.push({
-        where,
-        client: ctx.client,
-        textSource: ctx.textSource,
-        fromServer: ctx.fromServer,
-        csqc: ctx.csqcUntrusted,
-        api: `${cmd.cmdFromServer()} ${cmd.cmdTextSource()}`,
-      });
+    const snapshot = (ctx: CmdExecutionContext) => ({
+      client: ctx.client,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
+      csqc: ctx.csqcUntrusted,
+      api: `${cmd.cmdFromServer()} ${cmd.cmdTextSource()}`,
+    });
+    const by: Record<string, ReturnType<typeof snapshot>> = {};
+    const snap = (where: string, ctx: CmdExecutionContext) => {
+      by[where] = snapshot(ctx);
+    };
     cmd.cmdAddCommand("zz_inner", (ctx) => snap("inner", ctx), SERVER_OK);
     cmd.cmdAddCommand("zz_buffered", (ctx) => snap("buffered", ctx), SERVER_OK);
     cmd.cmdAddCommand("zz_outer", (ctx) => {
@@ -389,7 +410,7 @@ consoleTest(
       snap("after", ctx);
     }, SERVER_OK);
 
-    const client = { name: "c" };
+    const client = Object.assign(new Client(), { name: "c" });
     cmd.cbufAddText("zz_buffered\n"); // queued by the player, before the line runs
     cmd.cmdExecuteString("zz_outer", cmd_state.srcCommand, {
       client,
@@ -398,7 +419,6 @@ consoleTest(
       csqcUntrusted: true,
     });
 
-    const by = Object.fromEntries(seen.map((s) => [s.where, s]));
     assertEqual(by.before.client, client, "outer client");
     assertEqual(by.inner.client, null, "client resets");
     assertEqual(by.inner.fromServer, true, "fromServer inherited");

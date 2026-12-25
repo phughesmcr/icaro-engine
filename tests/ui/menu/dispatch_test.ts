@@ -1,10 +1,11 @@
 // The shared menus with a game that isn't Quake: the screens use its pictures,
 // go back to its menus, and list its keys, levels and teamplay names.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { assert, assertEqual } from "../../support/assert.ts";
+import type { MenuGame } from "../../../src/ui/menu/game.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
+import { menuRows } from "../../support/menu_pages.ts";
 
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
@@ -36,11 +37,11 @@ cmd.cbufInit();
 const { vidRendererSetting, vidSetRendererSetting } = await import(
   "../../../src/platform/vid_state.ts"
 );
-const opened = [];
-const pics = new Set();
+const opened: string[] = [];
+const pics = new Set<string>();
 const pic = { width: 100, height: 20 };
 
-const game = {
+const game: MenuGame = {
   screens: {
     [state.m_options]: options.optionsScreen,
     [state.m_video]: options.videoScreen,
@@ -86,7 +87,7 @@ function drawn() {
 
 function setUp() {
   TC_BindClient({
-    drawCachePic(name) {
+    drawCachePic(name: string) {
       pics.add(name);
       return pic;
     },
@@ -130,7 +131,7 @@ Deno.test("Options > Video chooses the renderer, which undoes a fallback to WebG
     dispatch.mKeydown(keyCodes.K_UPARROW);
     dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(state.menuState.mState, state.m_video);
-    assertEqual(dispatch.mMenuRows()[0].value, "WebGL2");
+    assertEqual(menuRows()[0].value, "WebGL2");
 
     dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     assertEqual(vidRendererSetting(), "auto");
@@ -149,7 +150,7 @@ Deno.test("the keys menu lists the game's commands, however few", () => {
   try {
     menuKeys.mMenuKeysF();
     assertEqual(
-      dispatch.mMenuRows().map((row) => row.id + "=" + row.label).join(),
+      menuRows().map((row) => row.id + "=" + row.label).join(),
       "keys.attack=fire,keys.jump=jump",
       "rows",
     );
@@ -203,14 +204,14 @@ Deno.test("binding a pad button takes _ALT with the modifier held, and the modif
   const key = keyStringToKeynum;
   const names = ["LSHOULDER", "ABUTTON", "ABUTTON_ALT", "q"];
   const saved = names.map((name) => keyState.keybindings[key(name)]);
-  const grab = (...pressed) => {
+  const grab = (...pressed: string[]) => {
     dispatch.mKeydown(keyCodes.K_ENTER);
     for (const name of pressed) keys.keyEvent(key(name), true);
     cmd.cbufExecute();
     for (const name of pressed) keys.keyEvent(key(name), false);
     cmd.cbufExecute();
   };
-  const bound = (name) => keyState.keybindings[key(name)] ?? "";
+  const bound = (name: string) => keyState.keybindings[key(name)] ?? "";
   keys.keyInit(); // the "bind" command
   try {
     for (const name of names) keys.keySetBinding(key(name), "");
@@ -269,7 +270,7 @@ const COMMANDS = [
   'a"b',
 ];
 
-function withKeysMenu(bindlist, fn) {
+function withKeysMenu(bindlist: string | null, fn: () => void): void {
   const { loadFileAsString } = defaultPakFs;
   const rows = game.bindnames;
   setUp();
@@ -293,16 +294,18 @@ function withKeysMenu(bindlist, fn) {
   }
 }
 
-const labels = () => dispatch.mMenuRows().map((row) => row.label);
+const labels = () => menuRows().map((row) => row.label);
 
 Deno.test("the keys menu has quick save, quick load and the menus, found by the keys default.cfg binds", () => {
-  for (const [cfg, name] of [[quakeCfg, "Quake"], [icaroCfg, "Icaro"]]) {
+  for (
+    const [cfg, name] of [[quakeCfg, "Quake"], [icaroCfg, "Icaro"]] as const
+  ) {
     withKeysMenu(null, () => {
       cmd.cbufAddText(cfg.defaultCfg);
       cmd.cbufExecute();
       menuKeys.mMenuKeysF();
-      const value = (id) =>
-        dispatch.mMenuRows().find((row) => row.id === "keys." + id)?.value;
+      const value = (id: string) =>
+        menuRows().find((row) => row.id === "keys." + id)?.value;
       assertEqual(value("quicksave"), "F6", name + " quick save");
       assertEqual(value("quickload"), "F9", name + " quick load");
       assertEqual(value("menu_load"), "F3", name + " load menu");
@@ -317,7 +320,7 @@ Deno.test("the keys menu has quick save, quick load and the menus, found by the 
       while (dispatch.mAgentState().cursor !== 0) {
         dispatch.mKeydown(keyCodes.K_DOWNARROW);
       }
-      const ids = dispatch.mMenuRows().map((row) => row.id);
+      const ids = menuRows().map((row) => row.id);
       while (ids[dispatch.mAgentState().cursor] !== "keys.quicksave") {
         dispatch.mKeydown(keyCodes.K_DOWNARROW);
       }
@@ -363,7 +366,7 @@ Deno.test("bindlist.lst adds a mod's rows, with gaps that take no cursor, and dr
     dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(dispatch.mAgentState().cursor, 0, "and Up");
     dispatch.mKeydown(keyCodes.K_UPARROW);
-    assertEqual(dispatch.mAgentState().cursor, dispatch.mMenuRows().length - 1);
+    assertEqual(dispatch.mAgentState().cursor, menuRows().length - 1);
   });
 });
 
@@ -421,7 +424,7 @@ Deno.test("bindlist.lst has a bounded number of rows, and a row's command can't 
   withKeysMenu(all + "\n" + evil.join("\n"), () => {
     menuKeys.mMenuKeysF();
     const q = keyStringToKeynum("q");
-    const ids = dispatch.mMenuRows().map((row) => row.label);
+    const ids = menuRows().map((row) => row.label);
     while (ids[dispatch.mAgentState().cursor] !== "Say") {
       dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }

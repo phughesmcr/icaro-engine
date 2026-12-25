@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEqual } from "../../support/assert.ts";
 import { conState } from "../../../src/console/console_state.ts";
 import { msgState } from "../../../src/net/msg_read.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
@@ -20,18 +18,19 @@ const { clParseServerMessage } = await import(
 );
 const { cl: client_cl } = await import("../../../src/client/session.ts");
 import { TC_StateTest } from "../../support/client_bind.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 const net_framing = await import("../../../src/net/framing.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const msgIo = await import("../../../src/net/msg_write.ts");
 await import("../../support/client_calls.ts");
 
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the console from it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
 
 // Console output, read back by drawing the console
-const drawn = new Map();
+const drawn = new Map<number, number[]>();
 con.conSetExternals({
   drawCharacter: (x, y, c) => {
     const row = drawn.get(y) ?? [];
@@ -45,13 +44,13 @@ let realtime = 0;
 function consoleText() {
   drawn.clear();
   con.conDrawConsole(8 * 200, false);
-  const rows = [...drawn.keys()].sort((a, b) => a - b);
-  return rows.map((y) =>
-    String.fromCharCode(...drawn.get(y).map((c) => c ?? 32)).trimEnd()
+  const rows = [...drawn].sort(([a], [b]) => a - b);
+  return rows.map(([, row]) =>
+    String.fromCharCode(...row.map((c) => c ?? 32)).trimEnd()
   ).join("\n");
 }
 
-function count(haystack, needle) {
+function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
@@ -59,7 +58,7 @@ function count(haystack, needle) {
 const FILE_STATE = {
   cl: {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
     gametype: 0,
@@ -67,7 +66,8 @@ const FILE_STATE = {
 };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const stateTest = (name: string, fn: () => void) =>
+  TC_StateTest(name, FILE_STATE, fn);
 const cl = client_cl;
 
 // Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
@@ -297,7 +297,7 @@ const { scrCenterPrint, scrGetCenterPrintWrapLimit, scrGetCenterString } =
 
 // Sets the physical size with a UI scale of 1, so the centerprint canvas is
 // width units wide; returns a restore function
-function useScreen(width, height) {
+function useScreen(width: number, height: number): () => void {
   const savedConHeight = scrGetConHeight();
   drawSetExternals({ vid: { width, height } });
   scrSetConHeight(height);

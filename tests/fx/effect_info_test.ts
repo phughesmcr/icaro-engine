@@ -1,6 +1,4 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual, assertNear } from "../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../support/assert.ts";
 import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
@@ -45,7 +43,9 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
 
   const decal = effects[0];
   const spark = decal.next;
+  assertExists(spark);
   const blood = spark.next;
+  assertExists(blood);
   assertEqual(blood.next, null);
   assertEqual(decal.decal, true);
   assertEqual(decal.blend, "invmodc");

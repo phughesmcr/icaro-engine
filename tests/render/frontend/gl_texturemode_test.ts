@@ -1,7 +1,8 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import * as THREE from "three";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { fakeRenderer } from "../../support/render_fakes.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { glTexFilter } from "../../../src/render/shared/texture_filter.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -17,7 +18,6 @@ const gl_texfilter_ns = await import(
   "../../../src/render/shared/texture_filter.ts"
 );
 const cmd = await import("../../../src/console/cmd.ts");
-const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 const { rTexture } = await import(
   "../../../src/render/texture_handles.ts"
@@ -32,21 +32,19 @@ drawSetExternals({
   textureModeChanged: threeResources.textureModeChanged,
 });
 
-function makeTexture(mipmap) {
-  return {
-    generateMipmaps: mipmap,
-    needsUpdate: false,
-    minFilter: null,
-    magFilter: null,
-  };
+// `needsUpdate = true` only counts a texture's `version` up, from 0
+function makeTexture(mipmap: boolean): THREE.Texture {
+  const texture = new THREE.Texture();
+  texture.generateMipmaps = mipmap;
+  return texture;
 }
 
-function run(text) {
+function run(text: string): void {
   cmd.cmdTokenizeString(text);
   drawTextureModeF();
 }
 
-function withRegistry(fn) {
+function withRegistry(fn: () => void): void {
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = glTexFilter.glFilterMin;
   const oldMax = glTexFilter.glFilterMax;
@@ -88,30 +86,44 @@ Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
       THREE.LinearMipmapLinearFilter,
       THREE.LinearFilter,
     ],
-  ];
+  ] as const;
 
   withRegistry(() => {
     for (const [name, min, mag] of table) {
-      const mipmapped = makeTexture(true);
-      const flat = makeTexture(false);
+      // three has no filter outside the six modes, so each texture starts with
+      // ones that this mode sets nowhere
+      const before = {
+        minFilter: min === THREE.LinearMipmapLinearFilter ?
+          THREE.NearestMipmapNearestFilter :
+          THREE.LinearMipmapLinearFilter,
+        magFilter: mag === THREE.LinearFilter ?
+          THREE.NearestFilter :
+          THREE.LinearFilter,
+      };
+      const mipmapped = Object.assign(makeTexture(true), before);
+      const flat = Object.assign(makeTexture(false), before);
       glquake.glRegisterTexture(mipmapped);
       glquake.glRegisterTexture(flat);
 
       run(`gl_texturemode ${name.toLowerCase()}`); // Q_strcasecmp
       assertEqual(mipmapped.minFilter, min, `${name} min`);
       assertEqual(mipmapped.magFilter, mag, `${name} mag`);
-      assertEqual(mipmapped.needsUpdate, true, `${name} re-upload`);
+      assertEqual(mipmapped.version, 1, `${name} re-upload`);
       // C only re-filters "existing mipmap texture objects"
       assertEqual(
-        flat.needsUpdate,
-        false,
+        flat.version,
+        0,
         `${name} leaves unmipmapped textures`,
       );
-      assertEqual(flat.minFilter, null, `${name} unmipmapped min untouched`);
+      assertEqual(
+        flat.minFilter,
+        before.minFilter,
+        `${name} unmipmapped min untouched`,
+      );
 
       // GL_Upload32: new textures take the mode; unmipmapped ones use
       // glFilterMax both ways
-      const loaded = makeTexture(false);
+      const loaded = Object.assign(makeTexture(false), before);
       glquake.glSetTextureFilter(loaded, false);
       assertEqual(loaded.minFilter, mag, `${name} unmipmapped load min`);
       assertEqual(loaded.magFilter, mag, `${name} unmipmapped load mag`);
@@ -139,7 +151,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
         gl_texfilter_ns.GL_NEAREST,
         `${bad} keeps max`,
       );
-      assertEqual(texture.needsUpdate, false, `${bad} re-filters nothing`);
+      assertEqual(texture.version, 0, `${bad} re-filters nothing`);
     }
 
     // no argument only prints the current mode
@@ -149,7 +161,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
       gl_texfilter_ns.GL_NEAREST,
       "query keeps the mode",
     );
-    assertEqual(texture.needsUpdate, false, "query re-filters nothing");
+    assertEqual(texture.version, 0, "query re-filters nothing");
   });
 });
 
@@ -168,15 +180,15 @@ Deno.test("gl_texturemode rebuilds WebGPU's shaders into and out of GL_NEAREST o
     ["GL_LINEAR", 0],
     ["GL_NEAREST", 1],
     ["GL_LINEAR_MIPMAP_LINEAR", 1],
-  ];
+  ] as const;
   try {
     for (const webgpu of [true, false]) {
       withRegistry(() => {
         const contextNode = context({});
-        vidState.renderer = {
+        vidState.renderer = fakeRenderer({
           backend: { isWebGPUBackend: webgpu },
           contextNode,
-        };
+        });
         run("gl_texturemode GL_LINEAR_MIPMAP_LINEAR");
         const skin = makeTexture(true);
         glquake.glSetTextureFilter(skin, true);
@@ -224,9 +236,9 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
     await TD_MountBase();
     const player = model_mod.modForName("progs/player.mdl", true);
     const skin = [...player._textures].map((h) => rTexture(h)).find((t) =>
-      t.name === "progs/player.mdl_0"
+      t?.name === "progs/player.mdl_0"
     );
-    if (skin === undefined) throw new Error("player.mdl skin 0 was not loaded");
+    assertExists(skin, "player.mdl skin 0 was not loaded");
     assertEqual(skin.generateMipmaps, true, "alias skin is mipmapped");
     assertEqual(
       skin.minFilter,

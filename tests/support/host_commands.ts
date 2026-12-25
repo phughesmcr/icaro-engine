@@ -2,7 +2,6 @@
 // on a new command system, and one print capture. Each test file evaluates this
 // once. A test file imports it statically, then loads engine modules with
 // `await import`, so that the module order here is kept.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -20,7 +19,7 @@ await import("./model_bind.ts");
 await import("./server_calls.ts");
 
 /** What conPrintf printed, formatted the way console.ts does. */
-export const printed = [];
+export const printed: string[] = [];
 
 print.conSetPrintFunctions(
   (fmt, ...args) =>
@@ -36,14 +35,14 @@ zone.memoryInit();
 hostInitCommands(quakeGame);
 
 /** What fn prints. */
-export function output(fn) {
+export function output(fn: () => void): string {
   printed.length = 0;
   fn();
   return printed.join("");
 }
 
 /** What running `text` through the command buffer prints. */
-export function exec(text) {
+export function exec(text: string): string {
   printed.length = 0;
   cmd.cbufAddText(text);
   cmd.cbufExecute();

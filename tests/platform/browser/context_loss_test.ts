@@ -1,5 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertEquals } from "@std/assert";
 import { assert, assertEqual } from "../../support/assert.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 
@@ -580,6 +581,57 @@ Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game t
     loss.glDropLossResume(rig.page);
     assertEqual(read(), "null", "spent once carried on");
   });
+});
+
+Deno.test("a mark that can't be read is removed, and nothing carries on", () => {
+  const marks = new Map();
+  const page = {
+    storage: {
+      getItem: (key) => marks.get(key) ?? null,
+      setItem: (key, value) => marks.set(key, value),
+      removeItem: (key) => marks.delete(key),
+    },
+    address: () => "/",
+  };
+  const read = (mark) => {
+    marks.set("icaro_gpu_resume", JSON.stringify(mark));
+    return loss.glReadLossResume(page);
+  };
+  const whole = (resume) => ({ at: Date.now(), address: "/", resume });
+  const single = { kind: "single", map: "e1m1", skill: 1, slot: null };
+  const host = {
+    kind: "host",
+    code: "ABCD",
+    ticket: "t",
+    map: "dm4",
+    maxPlayers: 4,
+    hostName: "Host",
+    public: true,
+    options: { coop: true },
+    cvars: { coop: "1" },
+  };
+  for (const good of [{ kind: "none" }, single, host]) {
+    assertEquals(read(whole(good)), good);
+    assertEquals(marks.size, 1, "kept while the page starts");
+  }
+  for (
+    const bad of [
+      null,
+      [],
+      { ...whole(single), at: "now" },
+      whole(undefined),
+      whole({ kind: "other", map: "e1m1" }),
+      whole({ ...single, map: 1 }),
+      whole({ ...single, skill: "1" }),
+      whole({ ...single, slot: 1 }),
+      whole({ ...host, ticket: null }),
+      whole({ ...host, cvars: null }),
+      whole({ ...host, cvars: { coop: 1 } }),
+    ]
+  ) {
+    assertEquals(read(bad), null, JSON.stringify(bad));
+    assertEquals(marks.size, 0, "removed: " + JSON.stringify(bad));
+  }
 });
 
 Deno.test("a WebGPU device that keeps being lost falls back too, even when saving fails", async () => {

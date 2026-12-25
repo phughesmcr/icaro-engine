@@ -2,8 +2,8 @@
 // localization/loc_<language>.txt, and pfVarString and pfWriteString
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { SizeBuf } from "../../src/net/sizebuf.ts";
 import { assert, assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
@@ -21,16 +21,17 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
-import { svs } from "../../src/server/state.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
+import { Client, Server, svs } from "../../src/server/state.ts";
 import { svc_centerprint, svc_print } from "../../src/games/shared/protocol.ts";
 import { serverState } from "../support/server_state.ts";
-import { handPack } from "../support/hand_pack.ts";
+import { handPack, type HandPackEntry } from "../support/hand_pack.ts";
 
 // %s and %d are the only conversions these messages use
-const format = (fmt, args) =>
+const format = (fmt: string, args: unknown[]) =>
   String(fmt).replace(/%[sd]/g, () => String(args.shift()));
-const printed = [];
-const dprinted = [];
+const printed: string[] = [];
+const dprinted: string[] = [];
 print.conSetPrintFunctions(
   (fmt, ...args) => printed.push(format(fmt, args)),
   (fmt, ...args) => dprinted.push(format(fmt, args)),
@@ -54,7 +55,7 @@ const FIXTURE_LINES = [
   'qc_braces = "{x} {"',
 ];
 
-function fixtureBytes(lines) {
+function fixtureBytes(lines: string[]): Uint8Array {
   const body = new TextEncoder().encode(lines.join("\r\n") + "\r\n");
   const bytes = new Uint8Array(body.length + 3);
   bytes.set([0xEF, 0xBB, 0xBF]);
@@ -97,11 +98,14 @@ function mountFixtures() {
   ]);
 }
 
-function addPack(filename, files) {
+function addPack(
+  filename: string,
+  files: [name: string, data: Uint8Array][],
+): void {
   let size = 0;
   for (const [, data] of files) size += data.length;
   const data = new Uint8Array(size);
-  const dir = [];
+  const dir: HandPackEntry[] = [];
   let pos = 0;
   for (const [name, bytes] of files) {
     data.set(bytes, pos);
@@ -113,7 +117,7 @@ function addPack(filename, files) {
 }
 
 // Loads the fixture through locInit; returns a restore function
-function useLanguage(lang) {
+function useLanguage(lang: string): () => void {
   mountFixtures();
   loc.locInit();
   const saved = cvarVariableString("language");
@@ -163,7 +167,7 @@ function setupProgs() {
 }
 
 // Calls builtin n with numbers (floats), strings or { ent } as parameters
-function call(n, ...parms) {
+function call(n: number, ...parms: (number | string | { ent: number })[]) {
   qcvm.prArgc = parms.length;
   parms.forEach((p, i) => {
     const o = OFS_PARM0 + i * 3;
@@ -179,14 +183,14 @@ function call(n, ...parms) {
 }
 
 // dprint (#25) runs pfVarString( 0 ) and hands the result to conDPrintf
-function dprint(...strings) {
+function dprint(...strings: string[]): string {
   dprinted.length = 0;
   call(25, ...strings);
   return dprinted.join("");
 }
 
 // The strings a sizebuf holds after a one-byte svc
-function readSvcString(buf, svc) {
+function readSvcString(buf: SizeBuf, svc: number): string {
   assertEqual(buf.data[0], svc, "svc byte");
   let s = "";
   for (let i = 1; i < buf.cursize && buf.data[i] !== 0; i++) {
@@ -362,12 +366,12 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
     const datagram = new sizebuf.SizeBuf();
     sizebuf.szAlloc(datagram, 256);
     svs.maxclients = 1;
-    svs.clients = [{ message }];
-    serverState.sv = {
-      edicts: [0, 1].map((index) => ({ index })),
+    svs.clients = [Object.assign(new Client(), { message })];
+    serverState.sv = Object.assign(new Server(), {
+      edicts: [0, 1].map((index) => new Edict(index, 105)),
       numEdicts: 2,
       datagram,
-    };
+    });
 
     // sprint(client, s, ...): pfVarString( 1 ) takes its arguments after the format
     call(24, { ent: 1 }, "$qc_item_health", "15");
@@ -519,7 +523,7 @@ Deno.test("the browser's languages pick the strings, else English", () => {
     ],
   ]);
   const saved = cvarVariableString("language");
-  const setPreferred = (prefs) => {
+  const setPreferred = (prefs: string[]) => {
     sysSetPreferredLanguagesProvider(() => prefs);
     cvarSet("language", "auto");
     loc.locShutdown();
@@ -535,7 +539,7 @@ Deno.test("the browser's languages pick the strings, else English", () => {
         [["es-419"], "spanish"],
         [["ja-JP", "ko-KR"], "english"],
         [[], "english"],
-      ]
+      ] satisfies [prefs: string[], language: string][]
     ) {
       sysSetPreferredLanguagesProvider(() => prefs);
       assertEqual(loc.locGetSystemLanguage(), language, prefs.join());

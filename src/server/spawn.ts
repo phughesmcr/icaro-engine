@@ -34,7 +34,6 @@ import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
 import { mod_brush } from "../sim/model/types.ts";
-import type { Model } from "../sim/model/types.ts";
 import { comCatchHostError } from "../net/sizebuf.ts";
 import { svToShutdown } from "./host.ts";
 import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
@@ -120,19 +119,14 @@ function svCreateBaseline() {
  */
 export function svMapProblem(server: string): string | null {
   const name = "maps/" + server + ".bsp";
-  let world: Model | null = null;
-  const problem = comCatchHostError(() => {
-    world = modForName(name, true);
-  });
-  if (problem !== null) return problem;
-  if (world === null || (world as Model).type !== mod_brush) {
-    return name + " is not a Quake map";
-  }
+  const loaded = comCatchHostError(() => modForName(name, true));
+  if (!loaded.ok) return loaded.error;
+  const world = loaded.value;
+  if (world.type !== mod_brush) return name + " is not a Quake map";
   // the world's hulls are walked as soon as a player joins; a headnode past
   // its tree (or a tree with no nodes) would stop the level then
-  const hulls = (world as Model).hulls;
   for (let h = 0; h < 3; h++) {
-    const hull = hulls[h];
+    const hull = world.hulls[h];
     if (hull.firstclipnode >= 0 && hull.firstclipnode > hull.lastclipnode) {
       return name + " has a bad headnode in hull " + h;
     }

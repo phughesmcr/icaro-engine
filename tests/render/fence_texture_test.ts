@@ -3,10 +3,13 @@
 // palette index 255 is transparent, texmgrAlphaEdgeFix recolours those texels,
 // and the world and brush materials alpha-test it at 0.666. Other textures
 // load as before.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import * as THREE from "three";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import { handPack } from "../support/hand_pack.ts";
+import { texelsOf } from "../support/model_parts.ts";
+import type { QuakeTexture } from "../../src/render/definitions.ts";
+import type { Texture } from "../../src/sim/model/types_brush.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -23,7 +26,7 @@ const { rTexture } = await import(
 await import("../support/model_bind.ts");
 TR_BindClient();
 
-function buildBsp(lumps) {
+function buildBsp(lumps: Uint8Array[]): Uint8Array {
   const header = 4 + bspfile.HEADER_LUMPS * 8;
   let size = header;
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
@@ -49,7 +52,10 @@ function buildBsp(lumps) {
   return bytes;
 }
 
-function lump(size, fill) {
+function lump(
+  size: number,
+  fill: (view: DataView, bytes: Uint8Array) => void,
+): Uint8Array {
   const out = new Uint8Array(size);
   fill(new DataView(out.buffer), out);
   return out;
@@ -62,7 +68,7 @@ const MIPTEX = 40;
 // A 16 x 16 texture of index 10 with: index 255 at (1, 1), next to a
 // fullbright texel (index 240) at (1, 2); and index 255 at (15, 15), whose
 // neighbours wrap round both edges.
-function fencePixels(transparent) {
+function fencePixels(transparent: number): Uint8Array {
   const p = new Uint8Array(PIXELS).fill(10);
   p[SIZE + 1] = transparent;
   p[SIZE + 2] = 240;
@@ -70,9 +76,14 @@ function fencePixels(transparent) {
   return p;
 }
 
-// One empty leaf and a miptex for each { name, pixels }.
-function texturesBsp(textures) {
-  const lumps = [];
+interface MiptexFixture {
+  name: string;
+  pixels: Uint8Array;
+}
+
+// One empty leaf and a miptex for each texture.
+function texturesBsp(textures: MiptexFixture[]): Uint8Array {
+  const lumps: Uint8Array[] = [];
   lumps[bspfile.LUMP_PLANES] = lump(20, (v) => v.setFloat32(0, 1, true));
   lumps[bspfile.LUMP_LEAFS] = lump(2 * 28, (v) => {
     v.setInt32(0, bspfile.CONTENTS_SOLID, true);
@@ -126,7 +137,7 @@ function texturesBsp(textures) {
 
 let serial = 0;
 
-function loadTextures(textures) {
+function loadTextures(textures: MiptexFixture[]): Map<string, Texture> {
   const bytes = texturesBsp(textures);
   const name = "maps/__fence_" + (serial++) + ".bsp";
   comAddPack(handPack({
@@ -134,7 +145,8 @@ function loadTextures(textures) {
     data: bytes.buffer,
   }));
   const mod = model_mod.modForName(name, true);
-  const byName = new Map();
+  assertExists(mod.textures);
+  const byName = new Map<string, Texture>();
   for (let i = 0; i < mod.numtextures; i++) {
     const t = mod.textures[i];
     if (t !== null && t !== undefined) byName.set(t.name, t);
@@ -144,7 +156,7 @@ function loadTextures(textures) {
 
 // A palette where every entry has its own colour: (i, 255 - i, 7i), opaque
 // but for 255 (vidSetPalette's d8to24table)
-function withPalette(fn) {
+function withPalette(fn: () => void): void {
   const saved = d8to24table.slice();
   const savedFullbright = vid.fullbright;
   try {
@@ -161,16 +173,23 @@ function withPalette(fn) {
   }
 }
 
-function rgb(i) {
+function rgb(i: number): number[] {
   return [i, 255 - i, (i * 7) & 255];
 }
 
-function texel(texture, index) {
-  const d = texture.image.data;
+type MaybeTexture = QuakeTexture | null | undefined;
+
+function texel(texture: MaybeTexture, index: number): number[] {
+  const d = texelsOf(texture);
   return [d[index * 4], d[index * 4 + 1], d[index * 4 + 2], d[index * 4 + 3]];
 }
 
-function assertTexel(texture, index, expected, message) {
+function assertTexel(
+  texture: MaybeTexture,
+  index: number,
+  expected: number[],
+  message: string,
+): void {
   const got = texel(texture, index);
   for (let c = 0; c < 4; c++) {
     assertEqual(got[c], expected[c], `${message} [${c}]`);
@@ -184,14 +203,19 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
       { name: "grate", pixels: fencePixels(255) },
       { name: "{solid", pixels: fencePixels(10) },
     ]);
-    const fence = rTexture(textures.get("{grate").glTexture);
-    const plain = rTexture(textures.get("grate").glTexture);
-    const solid = rTexture(textures.get("{solid").glTexture);
+    const uploaded = (name: string): QuakeTexture => {
+      const texture = rTexture(textures.get(name)?.glTexture ?? -1);
+      assertExists(texture, name);
+      return texture;
+    };
+    const fence = uploaded("{grate");
+    const plain = uploaded("grate");
+    const solid = uploaded("{solid");
     const c10 = rgb(10);
 
     // texmgrAlphaEdgeFix: the average RGB of the opaque neighbours. (1, 1)
     // has seven of index 10 and the fullbright texel, black in the base.
-    const avg = (c) => Math.floor(c10[c] * 7 / 8);
+    const avg = (c: number) => Math.floor(c10[c] * 7 / 8);
     assertTexel(
       fence,
       SIZE + 1,
@@ -231,20 +255,20 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
     }
     assertEqual(plain._cutout, undefined, "plain not marked");
     assertEqual(
-      plain._fullbright.image.data[(SIZE + 1) * 4 + 3],
+      texelsOf(plain._fullbright)[(SIZE + 1) * 4 + 3],
       255,
       "plain fullbright map: index 255 is a fullbright texel",
     );
     // opaque everywhere, which gl_fullbrights 0 reads to put the colours back
     for (let i = 0; i < SIZE * SIZE; i++) {
-      assertEqual(plain._fullbright.image.data[i * 4 + 3], 255, `alpha ${i}`);
+      assertEqual(texelsOf(plain._fullbright)[i * 4 + 3], 255, `alpha ${i}`);
     }
 
     // "detect false alpha cases": a '{' texture with no index 255 is opaque
     assertEqual(solid._cutout, undefined, "no transparent texel, no cutout");
 
     // the materials: lightmapped and unlit world batches
-    for (const lm of [{}, null]) {
+    for (const lm of [new THREE.Texture(), null]) {
       assertEqual(
         gl_world_meshes.rCreateWorldMaterial(fence, lm, false).alphaTest,
         gl_world_meshes.FENCE_ALPHATEST,

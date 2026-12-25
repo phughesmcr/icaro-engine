@@ -204,7 +204,12 @@ function fakeStore(files = {}) {
 
 const INSTALLED = {
   [UD_LQ_MANIFEST]: new Blob([
-    JSON.stringify({ version: "v0.09-beta", variant: "full", files: 60 }),
+    JSON.stringify({
+      version: "v0.09-beta",
+      variant: "full",
+      sha256: "00",
+      files: 60,
+    }),
   ]),
 };
 
@@ -1814,6 +1819,7 @@ Deno.test("Intro_Gate: a refused ?game= goes straight in for a returning player,
             JSON.stringify({
               version: "v0.09-beta",
               variant: "full",
+              sha256: "00",
               files: 1,
             }),
           ]) :

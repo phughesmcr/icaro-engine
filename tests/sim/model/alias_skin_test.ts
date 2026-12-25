@@ -1,8 +1,15 @@
 // Alias model skins: fullbright texels and holey (alpha-tested) skins.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertThrows } from "../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import { aliasOf, texelsOf } from "../../support/model_parts.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
+import type { QuakeTexture } from "../../../src/render/definitions.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -37,7 +44,7 @@ TR_BindClient();
 // fullbright palette entries keep their colour in the skin and show unlit
 // through AliasMaterial's TSL NodeMaterial graph.
 // A one-frame, one-triangle MDL with a single 8x8 skin of the given pixels.
-function buildMdl(skin, flags = 0) {
+function buildMdl(skin: Uint8Array, flags = 0): Uint8Array<ArrayBuffer> {
   const numverts = 3;
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
@@ -74,7 +81,9 @@ function buildMdl(skin, flags = 0) {
 
 let serial = 0;
 
-function loadMdl(bytes) {
+function loadMdl(
+  bytes: Uint8Array<ArrayBuffer>,
+): { mod: Model; hdr: AliasHdr } {
   const name = "progs/__fullbright_" + (serial++) + ".mdl";
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
@@ -84,11 +93,18 @@ function loadMdl(bytes) {
   try {
     vid.fullbright = 224; // vidSetPalette's value; tests never run it
     const mod = model_mod.modForName(name, true);
-    const hdr = model_mod.modExtradata(mod);
+    const hdr = aliasOf(model_mod.modExtradata(mod));
     return { mod, hdr };
   } finally {
     vid.fullbright = oldFullbright;
   }
+}
+
+/** The texture of a glLoadTexture handle, which is a real one */
+function textureOf(handle: number): QuakeTexture {
+  const texture = rTexture(handle);
+  assertExists(texture);
+  return texture;
 }
 
 // pixel 0 (the flood fill seed) is a dark colour; pixel 9 is fullbright
@@ -104,23 +120,23 @@ function skinWithFullbright() {
 
 Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => {
   const { hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const texture = rTexture(hdr.glTextureNum[0][0]);
+  const texture = textureOf(hdr.glTextureNum[0][0]);
   const fullbright = texture._fullbright;
   if (fullbright == null) throw new Error("no fullbright texture");
 
   const color = d8to24table[FULLBRIGHT];
   assertEqual(
-    texture.image.data[9 * 4],
+    texelsOf(texture)[9 * 4],
     color & 0xff,
     "skin keeps the fullbright colour",
   );
-  assertEqual(fullbright.image.data[9 * 4], color & 0xff, "mask colour");
+  assertEqual(texelsOf(fullbright)[9 * 4], color & 0xff, "mask colour");
   assertEqual(
-    fullbright.image.data[9 * 4 + 3],
+    texelsOf(fullbright)[9 * 4 + 3],
     255,
     "mask alpha on the fullbright pixel",
   );
-  assertEqual(fullbright.image.data[8 * 4 + 3], 0, "mask alpha elsewhere");
+  assertEqual(texelsOf(fullbright)[8 * 4 + 3], 0, "mask alpha elsewhere");
 
   // without a palette (the server) no mask is made
   const name = "progs/__fullbright_nopalette.mdl";
@@ -129,9 +145,11 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   }));
-  const serverHdr = model_mod.modExtradata(model_mod.modForName(name, true));
+  const serverHdr = aliasOf(
+    model_mod.modExtradata(model_mod.modForName(name, true)),
+  );
   assertEqual(
-    rTexture(serverHdr.glTextureNum[0][0])._fullbright == null,
+    textureOf(serverHdr.glTextureNum[0][0])._fullbright == null,
     true,
     "no mask without a palette",
   );
@@ -139,7 +157,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   // a skin with no fullbright pixels gets no mask
   const { hdr: plain } = loadMdl(buildMdl(new Uint8Array(64).fill(NORMAL)));
   assertEqual(
-    rTexture(plain.glTextureNum[0][0])._fullbright == null,
+    textureOf(plain.glTextureNum[0][0])._fullbright == null,
     true,
     "no mask without fullbrights",
   );
@@ -160,7 +178,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   assertEqual(material.positionNode !== null, true, "TSL positionNode");
   assertEqual(
     material.fullbrightMap,
-    rTexture(hdr.glTextureNum[0][0])._fullbright,
+    textureOf(hdr.glTextureNum[0][0])._fullbright,
     "fullbright map",
   );
   assertEqual(
@@ -227,7 +245,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224;
-    const world = rTexture(shared_mod.glLoadTexture(
+    const world = textureOf(shared_mod.glLoadTexture(
       "__fb_world",
       8,
       8,
@@ -236,7 +254,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
       false,
       true,
     ));
-    const skin = rTexture(shared_mod.glLoadTexture(
+    const skin = textureOf(shared_mod.glLoadTexture(
       "__fb_skin",
       8,
       8,
@@ -247,13 +265,13 @@ Deno.test("world textures still black out their fullbright pixels by default", (
       true,
     ));
     assertEqual(
-      world.image.data[9 * 4],
+      texelsOf(world)[9 * 4],
       0,
       "world base is black on the fullbright pixel",
     );
-    assertEqual(world._fullbright.image.data[9 * 4 + 3], 255, "world mask");
+    assertEqual(texelsOf(world._fullbright)[9 * 4 + 3], 255, "world mask");
     assertEqual(
-      skin.image.data[9 * 4],
+      texelsOf(skin)[9 * 4],
       d8to24table[FULLBRIGHT] & 0xff,
       "keepBase keeps the colour",
     );
@@ -264,7 +282,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
 
 Deno.test("player skins and per-entity lerp materials carry the model skin mask", () => {
   const { mod, hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const mask = rTexture(hdr.glTextureNum[0][0])._fullbright;
+  const mask = textureOf(hdr.glTextureNum[0][0])._fullbright;
 
   // a translated player skin takes the model skin's mask
   const e = new Entity();
@@ -319,7 +337,10 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
 // MF_HOLEY (MarkV/QSS, QuakeSpasm, Ironwail): a model flag that makes
 // palette index 255 transparent in an mdl's skins, alpha-tested at 0.666.
 // A one-frame, one-triangle MDL with a single 8x8 skin of the given pixels.
-function buildMdlAliasHoley(skin, flags) {
+function buildMdlAliasHoley(
+  skin: Uint8Array,
+  flags: number,
+): Uint8Array<ArrayBuffer> {
   const numverts = 3;
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
@@ -354,7 +375,7 @@ function buildMdlAliasHoley(skin, flags) {
   return bytes;
 }
 
-function load(flags) {
+function load(flags: number) {
   const skin = new Uint8Array(64).fill(15);
   skin[9] = 255;
   const bytes = buildMdlAliasHoley(skin, flags);
@@ -364,7 +385,7 @@ function load(flags) {
     data: bytes.buffer,
   }));
   const mod = model_mod.modForName(name, true);
-  const hdr = model_mod.modExtradata(mod);
+  const hdr = aliasOf(model_mod.modExtradata(mod));
   const e = new Entity();
   e.model = mod;
   return { mod, hdr, e };
@@ -379,9 +400,9 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
     true,
     "flag kept after Mod_SetExtraFlags",
   );
-  const texture = rTexture(holey.hdr.glTextureNum[0][0]);
-  assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
-  assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
+  const texture = textureOf(holey.hdr.glTextureNum[0][0]);
+  assertEqual(texelsOf(texture)[9 * 4 + 3], 0, "index 255 is transparent");
+  assertEqual(texelsOf(texture)[8 * 4 + 3], 255, "other pixels are opaque");
   assertEqual(
     aliasMaterial(holey.hdr, 0, true, null, _noCache, true)
       .alphaTest,
@@ -392,7 +413,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
   // id's models: index 255 stays opaque, no alpha test
   const plain = load(0);
   assertEqual(
-    rTexture(plain.hdr.glTextureNum[0][0]).image.data[9 * 4 + 3],
+    texelsOf(textureOf(plain.hdr.glTextureNum[0][0]))[9 * 4 + 3],
     255,
     "opaque without the flag",
   );
@@ -552,7 +573,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
   const origError = console.error;
   console.error = () => {};
 
-  function loadRaw(bytes) {
+  function loadRaw(bytes: Uint8Array<ArrayBuffer>): void {
     const mod = new types_mod.Model();
     mod.name = "progs/__bad_alias.mdl";
     alias_mod.modLoadAliasModel(mod, bytes.buffer);

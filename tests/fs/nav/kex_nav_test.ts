@@ -1,16 +1,17 @@
 // The 2021 rerelease's bot navigation files (NAV2, versions 12 to 18):
 // parsing each layout and refusing broken files. The graphs are written
 // here from invented values; no id data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { KexNavErrorCode } from "../../../src/fs/nav/kex_nav.ts";
 import {
-  assert,
   assertEqual,
+  assertExists,
+  assertInstanceOf,
   assertJson,
   assertNear,
   assertThrows,
 } from "../../support/assert.ts";
-import { writeNav } from "../../support/kex_nav_writer.ts";
+import { type NavNodeFixture, writeNav } from "../../support/kex_nav_writer.ts";
 
 const {
   kexNavFileName,
@@ -26,7 +27,7 @@ const {
 
 // Three nodes: a walk from 0 to 1, a ledge drop from 1 to 2, and a lift
 // ride from 2 back to 0 that waits on a plat
-function sampleGraph() {
+function sampleGraph(): NavNodeFixture[] {
   return [
     {
       flags: 0,
@@ -102,7 +103,9 @@ Deno.test("kex nav: every layout from 12 to 18 reads the same graph", () => {
 });
 
 Deno.test("kex nav: version-specific fields", () => {
-  const keys = (v) => [...parseKexNav(writeNav(v, sampleGraph())).edictKeys];
+  const keys = (
+    v: number,
+  ) => [...parseKexNav(writeNav(v, sampleGraph())).edictKeys];
   assertJson(keys(12), [0, 0], "v12 stores no keys");
   assertJson(keys(13), [-7, -9], "v13 stores two");
   assertJson(keys(14), [-7, -9], "v14 stores two");
@@ -114,14 +117,15 @@ Deno.test("kex nav: version-specific fields", () => {
     null,
     "no header value before v16",
   );
-  assertNear(
-    parseKexNav(writeNav(16, sampleGraph(), { headerValue: 0.8 })).headerValue,
-    0.8,
-    1e-6,
-    "v16 header value",
+  const { headerValue } = parseKexNav(
+    writeNav(16, sampleGraph(), { headerValue: 0.8 }),
   );
+  assertExists(headerValue);
+  assertNear(headerValue, 0.8, 1e-6, "v16 header value");
 
-  const extra = (v) => [...parseKexNav(writeNav(v, sampleGraph())).linkExtra];
+  const extra = (
+    v: number,
+  ) => [...parseKexNav(writeNav(v, sampleGraph())).linkExtra];
   assertJson(extra(17), [0, 0, 0, 0], "no link extra before v18");
   assertJson(extra(18), [0xff, 0xff, 0xff, 0x0f], "v18 link extra");
 });
@@ -146,12 +150,17 @@ Deno.test("kex nav: reads from an unaligned view and keeps no reference", () => 
 });
 
 Deno.test("kex nav: refuses broken files", () => {
-  const refuse = (bytes, code, pattern, label) => {
+  const refuse = (
+    bytes: Uint8Array,
+    code: KexNavErrorCode,
+    pattern: RegExp,
+    label: string,
+  ) => {
     assertThrows(() => parseKexNav(bytes), pattern, label);
     try {
       parseKexNav(bytes);
     } catch (e) {
-      assert(e instanceof KexNavError, `${label}: KexNavError`);
+      assertInstanceOf(e, KexNavError, `${label}: KexNavError`);
       assertEqual(e.code, code, `${label}: code`);
     }
   };
@@ -195,7 +204,9 @@ Deno.test("kex nav: refuses broken files", () => {
   );
 
   const badEdict = sampleGraph();
-  badEdict[2].links[0].edict.linkIndex = 4;
+  const { edict } = badEdict[2].links[0];
+  assertExists(edict);
+  edict.linkIndex = 4;
   refuse(writeNav(15, badEdict), "range", /link 4 of 4/, "edict link");
 
   const badFirst = sampleGraph();

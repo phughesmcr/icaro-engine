@@ -1,16 +1,23 @@
 // Console input, scrolling and the console scale.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
 import { createKeyState, keyState } from "../../src/console/keys/key_state.ts";
-import { conState } from "../../src/console/console_state.ts";
+import {
+  type ConState,
+  conState,
+  createConState,
+} from "../../src/console/console_state.ts";
+import type { CmdFunction } from "../../src/console/cmd_state.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
 import { handPack } from "../support/hand_pack.ts";
+import { fakeGameClient } from "../support/host_fakes.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
+const { Cvar } = await import("../../src/console/cvar_registry.ts");
 const keys = await import("../../src/console/keys/keys.ts");
 const keyCodes = await import("../../src/platform/key_codes.ts");
 const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
@@ -36,7 +43,7 @@ const { TabCompleter } = await import("../../src/console/tab_complete.ts");
 const { comAddPack } = await import(
   "../../src/fs/game_files.ts"
 );
-globalThis.window = { devicePixelRatio: 1 };
+stubGlobal("window", { devicePixelRatio: 1 });
 const { scr_conscale } = await import("../../src/ui/screen/cvars.ts");
 const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetCanvasScale } =
   await import("../../src/ui/canvas.ts");
@@ -77,13 +84,13 @@ keys.keyInit();
 keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 
 // no scrUpdateScreen on Enter
-globalThis.window = { devicePixelRatio: 1 };
+stubGlobal("window", { devicePixelRatio: 1 });
 
 // canvas.ts sizes the console from it
 con.conInit();
 
 // Console output, read back by drawing the console
-const drawn = new Map();
+const drawn = new Map<number, number[]>();
 
 con.conSetExternals({
   drawCharacter: (x, y, c) => {
@@ -99,23 +106,23 @@ function consoleText() {
   con.conDrawConsole(8 * 200, false);
   const rows = [...drawn.keys()].sort((a, b) => a - b);
   return rows.map((y) =>
-    String.fromCharCode(...Array.from(drawn.get(y), (c) => c ?? 32))
+    String.fromCharCode(...Array.from(drawn.get(y) ?? [], (c) => c ?? 32))
       .trimEnd()
   ).join("\n");
 }
 
-function press(key) {
+function press(key: number): void {
   keys.keyEvent(key, true);
   keys.keyEvent(key, false);
 }
 
-function withKey(mod, key) {
+function withKey(mod: number, key: number): void {
   keys.keyEvent(mod, true);
   press(key);
   keys.keyEvent(mod, false);
 }
 
-function type(text) {
+function type(text: string): void {
   for (let i = 0; i < text.length; i++) {
     press(text.charCodeAt(i));
   }
@@ -141,7 +148,7 @@ function reset() {
   if (keyState.keyInsert === 0) press(K_INS);
 }
 
-function submit(text) {
+function submit(text: string): void {
   type(text);
   press(K_ENTER);
 }
@@ -293,7 +300,7 @@ Deno.test("console: Up/Down walk the history of entered lines", () => {
 
 Deno.test("console: Enter adds the line to the command buffer", () => {
   reset();
-  const ran = [];
+  const ran: string[] = [];
   cmd.cmdAddCommand("enter_probe", () => ran.push(cmd.cmdArgv(1)));
   type("enter_probe ok");
   press(K_LEFTARROW); // the whole line runs, wherever the cursor is
@@ -312,10 +319,10 @@ Deno.test("console: Enter adds the line to the command buffer", () => {
 });
 
 Deno.test("console: history is saved to storage and loaded back", () => {
-  const store = new Map();
+  const store = new Map<string, string>();
   const storage = {
-    getItem: (k) => store.has(k) ? store.get(k) : null,
-    setItem: (k, v) => store.set(k, v),
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
   };
 
   reset();
@@ -426,19 +433,12 @@ function tick() {
   return new Promise((resolve) => setTimeout(resolve, 5));
 }
 
-async function withNavigator(clipboard, fn) {
-  const desc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", {
-    value: { clipboard: clipboard },
-    configurable: true,
-    writable: true,
-  });
-  try {
-    await fn();
-  } finally {
-    if (desc) Object.defineProperty(globalThis, "navigator", desc);
-    else delete globalThis.navigator;
-  }
+async function withNavigator(
+  clipboard: Pick<Clipboard, "readText"> | undefined,
+  fn: () => Promise<void>,
+): Promise<void> {
+  using _navigator = stubGlobal("navigator", { clipboard });
+  await fn();
 }
 
 Deno.test("console: Ctrl+V reads the clipboard when no paste event comes", async () => {
@@ -501,21 +501,20 @@ Deno.test("console: a refused clipboard read pastes nothing and throws nothing",
 });
 
 Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readText", async () => {
-  const listeners = {};
-  const fakeDocument = {
-    addEventListener: (type, fn) => {
+  const listeners: Record<string, (event: object) => void> = {};
+  using _document = stubGlobal("document", {
+    addEventListener: (type: string, fn: (event: object) => void) => {
       listeners[type] = fn;
     },
-  };
-  const hadDocument = "document" in globalThis;
-  const oldDocument = globalThis.document;
-  globalThis.document = fakeDocument;
+  });
 
-  function pasteEvent(text, target) {
+  function pasteEvent(text: string, target: { tagName: string }): boolean {
     let prevented = false;
     listeners.paste({
       target: target,
-      clipboardData: { getData: (kind) => kind === "text/plain" ? text : "" },
+      clipboardData: {
+        getData: (kind: string) => kind === "text/plain" ? text : "",
+      },
       preventDefault: () => {
         prevented = true;
       },
@@ -523,46 +522,41 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
     return prevented;
   }
 
-  try {
-    keys.keyInit(); // installs the listener on this document
-    reset();
-    if (typeof listeners.paste !== "function") {
-      throw new Error("no paste listener");
-    }
-
-    // Cmd+V: web_input.ts doesn't pass it on, only the paste event arrives
-    assertEqual(
-      pasteEvent("connect a", { tagName: "CANVAS" }),
-      true,
-      "default prevented",
-    );
-    assertEqual(line(), "connect a", "pasted from the event");
-
-    // Ctrl+V: the key and then the event; readText isn't needed
-    let reads = 0;
-    await withNavigator({
-      readText: () => {
-        reads++;
-        return Promise.resolve("WRONG");
-      },
-    }, async () => {
-      withKey(K_CTRL, 118);
-      pasteEvent("b", { tagName: "BODY" });
-      await tick();
-    });
-    assertEqual(reads, 0, "readText skipped");
-    assertEqual(line(), "connect ab", "pasted once");
-
-    // text fields and other key destinations are left alone
-    assertEqual(pasteEvent("c", { tagName: "INPUT" }), false, "input field");
-    keyState.keyDest = keyCodes.key_menu;
-    assertEqual(pasteEvent("c", { tagName: "BODY" }), false, "menu");
-    keyState.keyDest = keyCodes.key_console;
-    assertEqual(line(), "connect ab", "unchanged");
-  } finally {
-    if (hadDocument) globalThis.document = oldDocument;
-    else delete globalThis.document;
+  keys.keyInit(); // installs the listener on this document
+  reset();
+  if (typeof listeners.paste !== "function") {
+    throw new Error("no paste listener");
   }
+
+  // Cmd+V: web_input.ts doesn't pass it on, only the paste event arrives
+  assertEqual(
+    pasteEvent("connect a", { tagName: "CANVAS" }),
+    true,
+    "default prevented",
+  );
+  assertEqual(line(), "connect a", "pasted from the event");
+
+  // Ctrl+V: the key and then the event; readText isn't needed
+  let reads = 0;
+  await withNavigator({
+    readText: () => {
+      reads++;
+      return Promise.resolve("WRONG");
+    },
+  }, async () => {
+    withKey(K_CTRL, 118);
+    pasteEvent("b", { tagName: "BODY" });
+    await tick();
+  });
+  assertEqual(reads, 0, "readText skipped");
+  assertEqual(line(), "connect ab", "pasted once");
+
+  // text fields and other key destinations are left alone
+  assertEqual(pasteEvent("c", { tagName: "INPUT" }), false, "input field");
+  keyState.keyDest = keyCodes.key_menu;
+  assertEqual(pasteEvent("c", { tagName: "BODY" }), false, "menu");
+  keyState.keyDest = keyCodes.key_console;
+  assertEqual(line(), "connect ab", "unchanged");
 });
 
 // Tab completion
@@ -697,6 +691,7 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   drawn.clear();
   con.conDrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
+  assertExists(inputRow);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
     if (keyState.keyLines[keyState.editLine][i] !== copy[i]) {
@@ -708,7 +703,7 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
 
 // gl_draw's default video is 640x480: the automatic UI scale is 2 (a
 // 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.
-function withConsole(conscale, fn) {
+function withConsole(conscale: number, fn: () => void): void {
   const oldScale = scr_conscale.value;
   const oldDest = keyState.keyDest;
   try {
@@ -775,7 +770,7 @@ Deno.test("Ctrl+Home skips the empty lines above the oldest text, under a row of
     ctrlHome();
     const rows = consoleText().split("\n");
     assertEqual(rows.at(-2), "line0", "the oldest line at the bottom");
-    assert(rows.at(-1).startsWith("^   ^   ^"), "then arrows: " + rows.at(-1));
+    assert(rows.at(-1)?.startsWith("^   ^   ^"), "then arrows: " + rows.at(-1));
 
     keys.keyEvent(K_CTRL, true);
     press(K_END);
@@ -819,14 +814,14 @@ Deno.test("Shift+Escape opens and closes the console before the menu sees Escape
   const prevClient = gameClientState.client;
   const prevDest = keyState.keyDest;
   let menuToggles = 0;
-  gameClientState.client = {
+  gameClientState.client = fakeGameClient({
     toggleMenu: () => menuToggles++,
     keydown: () => {},
     keyRepeats: () => false,
     menuMain: () => {},
     endLoadingPlaque: () => {},
     updateScreen: () => {},
-  };
+  });
   con.conSetExternals({ cls: { state: 2, signon: 0, demoplayback: false } });
   const shiftEscape = () => {
     keys.keyEvent(K_SHIFT, true);
@@ -921,12 +916,12 @@ Deno.test("Con_Clear_f resets the buffer to spaces", () => {
 Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on throw", () => {
   const prevClient = gameClientState.client;
   let updates = 0;
-  gameClientState.client = {
+  gameClientState.client = fakeGameClient({
     updateScreen: () => updates++,
     menuMain: () => {},
     endLoadingPlaque: () => {},
-  };
-  con.conSetExternals({ cls: { state: 2, signon: 0 } });
+  });
+  con.conSetExternals({ cls: { state: 2, signon: 0, demoplayback: false } });
   try {
     con.conPrintf("normal print\n");
     assertEqual(updates, 1, "Con_Printf triggers updateScreen before signon");
@@ -955,22 +950,24 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
     );
   } finally {
     gameClientState.client = prevClient;
-    con.conSetExternals({ cls: { state: 0, signon: 0 } });
+    con.conSetExternals({ cls: { state: 0, signon: 0, demoplayback: false } });
   }
 });
 
+/** The state of a console that hasn't been sized yet */
+function unsizedConsole(conBackscroll = 0): ConState {
+  return {
+    ...createConState(),
+    conLineWidth: -1,
+    conBackscroll,
+    conInitialized: true,
+  };
+}
+
 Deno.test("a chat line plays the talk sound, and condump's text has no colour mask", () => {
   const buf = new ConsoleBuffer();
-  const state = {
-    conLineWidth: -1,
-    conForcedUp: false,
-    conTotalLines: 0,
-    conBackscroll: 0,
-    conVisLines: 0,
-    conInitialized: true,
-    conNotifyLines: 0,
-  };
-  const sounds = [];
+  const state = unsizedConsole();
+  const sounds: string[] = [];
 
   buf.resize(state, 320);
 
@@ -981,7 +978,11 @@ Deno.test("a chat line plays the talk sound, and condump's text has no colour ma
 
 Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
   // Reference WinQuake O(N*W) character-by-character print algorithm
-  function refPrint(state, buf, txt) {
+  function refPrint(
+    state: ConState,
+    buf: InstanceType<typeof ConsoleBuffer>,
+    txt: string,
+  ): void {
     state.conBackscroll = 0;
     const lw = state.conLineWidth;
     const total = state.conTotalLines;
@@ -1037,27 +1038,11 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
 
   for (const vidWidth of [96, 160, 320]) { // linewidths: 10, 18, 38
     const actualBuf = new ConsoleBuffer();
-    const actualState = {
-      conLineWidth: -1,
-      conForcedUp: false,
-      conTotalLines: 0,
-      conBackscroll: 0,
-      conVisLines: 0,
-      conInitialized: true,
-      conNotifyLines: 0,
-    };
+    const actualState = unsizedConsole();
     actualBuf.resize(actualState, vidWidth);
 
     const refBuf = new ConsoleBuffer();
-    const refState = {
-      conLineWidth: -1,
-      conForcedUp: false,
-      conTotalLines: 0,
-      conBackscroll: 0,
-      conVisLines: 0,
-      conInitialized: true,
-      conNotifyLines: 0,
-    };
+    const refState = unsizedConsole();
     refBuf.resize(refState, vidWidth);
 
     for (const s of samples) {
@@ -1086,15 +1071,7 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
 
 Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and grow", () => {
   const buf = new ConsoleBuffer();
-  const state = {
-    conLineWidth: -1,
-    conForcedUp: false,
-    conTotalLines: 0,
-    conBackscroll: 3,
-    conVisLines: 0,
-    conInitialized: true,
-    conNotifyLines: 0,
-  };
+  const state = unsizedConsole(3);
 
   // Uninitialized width (< 1 col) defaults to 38 cols
   buf.resize(state, 0);
@@ -1132,15 +1109,26 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
   );
 });
 
+/** A command as the Tab completer lists it */
+const command = (name: string): CmdFunction => ({
+  name,
+  fn: null,
+  flags: 0,
+  qcInterceptable: false,
+});
+
 Deno.test("Tab completion sorts cvars, commands and aliases together, lists a name once and ignores case in what was typed", () => {
   const completer = new TabCompleter({
-    cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
+    cvars: () => [new Cvar("sv_gravity", "800"), new Cvar("sv_aim", "0.93")],
     commands: () => [
-      { name: "sv_cmd" },
-      { name: "sv_aim" }, // duplicate name
-      { name: "__sv_reserved" },
+      command("sv_cmd"),
+      command("sv_aim"), // duplicate name
+      command("__sv_reserved"),
     ],
-    aliases: () => [{ name: "sv_beta" }, { name: "sv_alpha" }],
+    aliases: () => [
+      { name: "sv_beta", value: "" },
+      { name: "sv_alpha", value: "" },
+    ],
   });
 
   reset();
@@ -1163,10 +1151,7 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
   let maxCols = 0;
   const state = createKeyState();
   const completer = new TabCompleter({
-    commands: () =>
-      ["ab", "ac", "ad", "ae", "af", "ag"].map((name) => ({
-        name,
-      })),
+    commands: () => ["ab", "ac", "ad", "ae", "af", "ag"].map(command),
     safePrintf: (fmt, ...args) => output += sprintf(fmt, ...args),
     lineWidth: () => 78,
     maxCols: () => maxCols,
@@ -1182,8 +1167,8 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
   };
 
   // "ab (command)" is 12 long: 15 with the indent, columns of 16, four in 78
-  const cell = (name) => `   ${name} (command)`;
-  const padded = (name) => `${cell(name)} `;
+  const cell = (name: string) => `   ${name} (command)`;
+  const padded = (name: string) => `${cell(name)} `;
   assertEqual(
     listing(),
     `\n${padded("ab")}${padded("ac")}${padded("ad")}${cell("ae")}\n` +
@@ -1200,7 +1185,7 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
 });
 
 Deno.test("a long chat line draws its end and the cursor on the screen", () => {
-  const glyphs = [];
+  const glyphs: { x: number; y: number; c: number }[] = [];
   con.conSetExternals({
     drawCharacter: (x, y, c) => glyphs.push({ x, y, c }),
     drawSetAlpha: () => {},
@@ -1236,8 +1221,8 @@ Deno.test("a long chat line draws its end and the cursor on the screen", () => {
 });
 
 Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
-  const glyphs = [];
-  const alphas = [];
+  const glyphs: { x: number; y: number; c: number }[] = [];
+  const alphas: number[] = [];
   let now = 0;
   con.conSetExternals({
     drawCharacter: (x, y, c) => glyphs.push({ x, y, c }),
@@ -1282,18 +1267,18 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
 });
 
 Deno.test("history wraparound and chat prompt (K_BACKSPACE=127)", () => {
-  const said = [];
+  const said: string[] = [];
   const dest = keyState.keyDest;
   cmd.cbufInit();
   cmd.cmdAddCommand("say_team", () => said.push(cmd.cmdArgv(1)));
   cmd.cmdAddCommand("say", () => said.push(cmd.cmdArgv(1)));
   keyState.keyDest = keyCodes.key_console;
 
-  const pressKey = (k) => {
+  const pressKey = (k: number) => {
     keys.keyEvent(k, true);
     keys.keyEvent(k, false);
   };
-  const typeText = (s) => {
+  const typeText = (s: string) => {
     for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
   };
   const currentLine = () =>
@@ -1363,9 +1348,9 @@ Deno.test("history wraparound and chat prompt (K_BACKSPACE=127)", () => {
 });
 
 // The default key bindings, emptied, and the console's output in `printed`
-function bindingsTest(name, fn) {
+function bindingsTest(name: string, fn: (printed: string[]) => void): void {
   Deno.test(name, () => {
-    const printed = [];
+    const printed: string[] = [];
     con.conSetAgentHook((text) => printed.push(text));
     cmd.cmdExecuteString("unbindall");
     csqcBindClear();
@@ -1411,9 +1396,9 @@ bindingsTest("bindings: set, unbind, unbindall and write", (printed) => {
 bindingsTest(
   "bindings: the program's layer comes first, is kept apart, and cannot cover the console, menu or Escape",
   (printed) => {
-    const setLayer = (keynum, binding, map) =>
+    const setLayer = (keynum: number, binding: string, map: number) =>
       keyLayerSet(keynum, binding, map);
-    const getBinding = (keynum) => keyLayerLookup(keynum);
+    const getBinding = (keynum: number) => keyLayerLookup(keynum);
     keys.keySetBinding(119, "+forward");
     keys.keySetBinding(59, "toggleconsole");
     keys.keySetBinding(keyCodes.K_F1, "  TogglEmenu");
@@ -1543,8 +1528,8 @@ Deno.test("console and chat type the character the browser reports, binds go by 
 });
 
 Deno.test("a yes/no prompt is answered by the character typed, else by the key's place", () => {
-  const ask = (key, text) => {
-    let answer = null;
+  const ask = (key: number, text: number | undefined) => {
+    let answer: boolean | null = null;
     keys.keyBeginModal((yes) => answer = yes);
     keys.keyEvent(key, true, text);
     keys.keyEvent(key, false);

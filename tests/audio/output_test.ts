@@ -1,15 +1,22 @@
 // output.ts: interrupted sounds and static sound combining.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import type { Sfx } from "../../src/audio/channels.ts";
+import type {
+  AudioDevice,
+  AudioVoice,
+  PcmClip,
+} from "../../src/platform/ports/audio_device.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
 import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 import {
   addFakePack,
+  type FakeAudioContext,
   makeWav,
   withSound,
   withWorkletSound,
 } from "../support/fake_audio.ts";
 import { addStoredPak } from "../support/stored_pak.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 
 const snd_dma = await import("../../src/audio/output.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -26,14 +33,15 @@ console_.conInit();
 
 // Web-only: sUnlockAudio must resume an iOS 'interrupted' AudioContext.
 class FakeContext {
-  static last = null;
+  static last: FakeContext | null = null;
+
+  state: AudioContextState = "running";
+  resumes = 0;
+  readonly listeners: (() => void)[] = [];
+  readonly sampleRate = 44100;
+  readonly destination = {};
 
   constructor() {
-    this.state = "running";
-    this.resumes = 0;
-    this.listeners = [];
-    this.sampleRate = 44100;
-    this.destination = {};
     FakeContext.last = this;
   }
 
@@ -41,7 +49,7 @@ class FakeContext {
     return { gain: { value: 1 }, connect() {} };
   }
 
-  addEventListener(type, fn) {
+  addEventListener(type: string, fn: () => void) {
     if (type === "statechange") this.listeners.push(fn);
   }
 
@@ -60,16 +68,20 @@ class FakeContext {
     return Promise.resolve();
   }
 
-  setState(state) {
+  setState(state: AudioContextState) {
     this.state = state;
     for (const fn of this.listeners) fn();
   }
 }
 
-async function withContext(fn) {
-  const hadWindow = "window" in globalThis;
-  const old = globalThis.window;
-  globalThis.window = { AudioContext: FakeContext, devicePixelRatio: 1 };
+/** Runs fn with sound started on a FakeContext, null if none was opened */
+async function withContext(
+  fn: (ctx: FakeContext | null) => void | Promise<void>,
+): Promise<void> {
+  using _window = stubGlobal("window", {
+    AudioContext: FakeContext,
+    devicePixelRatio: 1,
+  });
   cmd.cbufInit();
   cmd.cmdInit();
   try {
@@ -78,8 +90,6 @@ async function withContext(fn) {
     await fn(FakeContext.last);
   } finally {
     snd_dma.sShutdown();
-    if (hadWindow) globalThis.window = old;
-    else delete globalThis.window;
   }
 }
 
@@ -98,7 +108,8 @@ Deno.test("-nosound stops S_Init before it opens an audio context", async () => 
 
 Deno.test("S_UnlockAudio resumes an interrupted or suspended context", async () => {
   await withContext((ctx) => {
-    for (const state of ["interrupted", "suspended"]) {
+    assertExists(ctx);
+    for (const state of ["interrupted", "suspended"] as const) {
       ctx.state = state;
       ctx.resumes = 0;
       snd_dma.sUnlockAudio();
@@ -114,6 +125,7 @@ Deno.test("S_UnlockAudio resumes an interrupted or suspended context", async () 
 
 Deno.test("S_UnlockAudio does not resume a closed or blocked context", async () => {
   await withContext((ctx) => {
+    assertExists(ctx);
     ctx.state = "closed";
     snd_dma.sUnlockAudio();
     assertEqual(ctx.resumes, 0, "no resume when closed");
@@ -131,6 +143,7 @@ Deno.test("S_UnlockAudio does not resume a closed or blocked context", async () 
 
 Deno.test("statechange away from running tries to resume unless blocked", async () => {
   await withContext((ctx) => {
+    assertExists(ctx);
     assertEqual(
       ctx.listeners.length,
       1,
@@ -165,7 +178,7 @@ addFakePack([
 
 const zero = new Float32Array(3);
 
-function staticChannel(n) {
+function staticChannel(n: number) {
   return sound.channels[NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS + n];
 }
 
@@ -223,7 +236,7 @@ Deno.test("static sounds of one sfx combine into the first channel", () => {
 });
 
 /** Waits until none of `sounds` is being read from a stored pak */
-async function soundsRead(...sounds) {
+async function soundsRead(...sounds: Sfx[]): Promise<void> {
   const end = Date.now() + 5000;
   while (sounds.some(sSoundLoading)) {
     assert(Date.now() < end, "the sounds are read");
@@ -238,6 +251,7 @@ Deno.test("a static sound placed while its file is read plays once it is here", 
   ]);
   await withWorkletSound(async (ctx) => {
     const wind = snd_dma.sPrecacheSound("late/wind.wav");
+    assertExists(wind);
     assertEqual(wind.cache, null, "not read yet");
     snd_dma.sStaticSound(wind, zero, 100, 1);
     snd_dma.sStaticSound(wind, zero, 100, 1);
@@ -251,6 +265,7 @@ Deno.test("a static sound placed while its file is read plays once it is here", 
 
     // the map ends while one is read
     const left = snd_dma.sPrecacheSound("late/left.wav");
+    assertExists(left);
     snd_dma.sStaticSound(left, zero, 100, 1);
     snd_dma.sStopAllSounds();
     await soundsRead(left);
@@ -268,6 +283,8 @@ Deno.test("a static sound read late that doesn't loop, or can't be used, is drop
   await withWorkletSound(async (ctx) => {
     const shot = snd_dma.sPrecacheSound("late/shot.wav");
     const bad = snd_dma.sPrecacheSound("late/bad.wav");
+    assertExists(shot);
+    assertExists(bad);
     snd_dma.sStaticSound(shot, zero, 100, 1);
     snd_dma.sStaticSound(bad, zero, 100, 1);
     await soundsRead(shot, bad);
@@ -372,7 +389,7 @@ addFakePack([
   { name: "sound/pick/short.wav", data: makeWav(SHORT) },
 ]);
 
-function play(entnum, entchannel, name) {
+function play(entnum: number, entchannel: number, name: string): void {
   const sfx = snd_dma.sPrecacheSound("pick/" + name + ".wav");
   snd_dma.sStartSound(entnum, entchannel, sfx, zero, 1, 0);
 }
@@ -382,7 +399,7 @@ const N = sound.MAX_DYNAMIC_CHANNELS;
 
 // Starts one sound more than the channels hold and returns the indices of the
 // sources it stopped
-function stoppedByOneMore(ctx) {
+function stoppedByOneMore(ctx: FakeAudioContext): string {
   const before = ctx.sources.map((source) => source.playing);
   const count = ctx.sources.length;
   play(2, 1, "long");
@@ -392,10 +409,18 @@ function stoppedByOneMore(ctx) {
   ).join(" ");
 }
 
-function pickTest(name, fn) {
+function pickTest(name: string, fn: (ctx: FakeAudioContext) => void): void {
   Deno.test(name, () => {
-    const listener = { viewentity: 1, worldmodel: null, frametime: 0 };
-    snd_dma.sSetListener(listener);
+    snd_dma.sSetListener({
+      origin: zero,
+      forward: zero,
+      right: zero,
+      up: zero,
+      viewentity: 1,
+      worldmodel: null,
+      frametime: 0,
+      forceunderwater: false,
+    });
     try {
       withSound((ctx) => {
         snd_dma.sUpdate(zero, zero, zero, zero); // paintedtime from this clock
@@ -512,7 +537,7 @@ pickTest("a stopped sound's ended event leaves its successor alone", (ctx) => {
 });
 
 // The lines fn prints to the console
-function printed(fn) {
+function printed(fn: () => void): string[] {
   let text = "";
   console_.conSetAgentHook((txt) => text += txt);
   try {
@@ -523,7 +548,7 @@ function printed(fn) {
   return text.trimEnd().split("\n");
 }
 
-function command(text) {
+function command(text: string): string[] {
   return printed(() => cmd.cmdExecuteString(text, cmd_state.srcCommand));
 }
 
@@ -553,7 +578,7 @@ Deno.test("sound names are limited to 2048, and to 63 characters", () => {
   withSound(() => {
     cvar.cvarSet("precache", "0");
     try {
-      let last = null;
+      let last: Sfx | null = null;
       // sInit has named the two ambients
       for (let i = 2; i < 2048; i++) last = snd_dma.sPrecacheSound("n" + i);
       assert(last !== null, "the 2048th");
@@ -581,28 +606,45 @@ Deno.test("S_Init registers play2 and _snd_mixahead, as configs and QC use them"
 
 // The mixer against the port alone (audio_device.ts): a device that records
 // what it is told, with no Web Audio behind it.
-function fakeDevice() {
-  const calls = [];
-  const voices = Array.from({ length: sound.MAX_CHANNELS }, (_, i) => ({
-    ended: true,
-    gains: null,
-    clip: null,
-    offset: -1,
-    play(clip, offset) {
-      this.ended = false;
-      this.clip = clip;
-      this.offset = offset;
-      calls.push(["play", i]);
-    },
-    stop() {
-      this.ended = true;
-      calls.push(["stop", i]);
-    },
-    setGain(left, right) {
-      this.gains = [left, right];
-    },
-  }));
-  const device = {
+interface FakeVoice extends AudioVoice {
+  ended: boolean;
+  gains: [left: number, right: number] | null;
+  clip: PcmClip | null;
+  offset: number;
+}
+
+interface FakeDevice extends AudioDevice {
+  running: boolean;
+  readonly voices: FakeVoice[];
+  /** what the device was told, in order */
+  readonly calls: [name: string, value?: number][];
+}
+
+function fakeDevice(): FakeDevice {
+  const calls: FakeDevice["calls"] = [];
+  const voices = Array.from(
+    { length: sound.MAX_CHANNELS },
+    (_, i): FakeVoice => ({
+      ended: true,
+      gains: null,
+      clip: null,
+      offset: -1,
+      play(clip, offset) {
+        this.ended = false;
+        this.clip = clip;
+        this.offset = offset;
+        calls.push(["play", i]);
+      },
+      stop() {
+        this.ended = true;
+        calls.push(["stop", i]);
+      },
+      setGain(left, right) {
+        this.gains = [left, right];
+      },
+    }),
+  );
+  return {
     running: true,
     time: 0,
     sampleRate: 48000,
@@ -619,10 +661,9 @@ function fakeDevice() {
     reverb: { select() {}, clear() {} },
     dispose: () => calls.push(["dispose"]),
   };
-  return device;
 }
 
-function withDevice(fn) {
+function withDevice(fn: (device: FakeDevice) => void): void {
   const device = fakeDevice();
   cmd.cbufInit();
   cmd.cmdInit();
@@ -653,8 +694,9 @@ Deno.test("the mixer plays a channel through its own voice of the device", () =>
     const i = sound.channels.findIndex((ch) => ch.sfx === shot);
     const voice = device.voices[i];
     assertEqual(voice.ended, false, "the channel's voice plays");
-    assertEqual(voice.gains.join(), "1,1", "full volume, both ears");
+    assertEqual(voice.gains?.join(), "1,1", "full volume, both ears");
     assertEqual(voice.offset, 0, "from the start");
+    assertExists(voice.clip);
     assertEqual(voice.clip.rate, sound.SND_SPEED, "at the cache rate");
     assertEqual(voice.clip.loopStart, -1, "no loop");
     assertEqual(voice.clip.samples.length, 400, "the cached samples");
@@ -676,11 +718,12 @@ Deno.test("a device that isn't running starts nothing, and the volume follows th
     assert(!device.calls.some(([c]) => c === "play"), "no play");
 
     const volume = cvar.cvarFindVar("volume");
+    assertExists(volume);
     const saved = volume.string;
     try {
       cvar.cvarSet("volume", "0.25");
       snd_dma.sUpdate(zero, zero, zero, zero);
-      assertEqual(device.calls.at(-1).join(), "gain,0.25", "master gain");
+      assertEqual(device.calls.at(-1)?.join(), "gain,0.25", "master gain");
     } finally {
       cvar.cvarSet("volume", saved);
     }

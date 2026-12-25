@@ -1,12 +1,13 @@
 // The skeleton helpers of skeleton.ts a program's skeletons rest on: which
 // pose an explicit frame is, the matrices an animation gives each bone, and
 // how bones in a program's hands become the skin matrices the renderer draws.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
+import { aliasOf, skelOf } from "../../support/model_parts.ts";
 import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
 import { Model } from "../../../src/sim/model/types.ts";
+import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
 import {
   skelBoneRelations,
   skelBonesToSkin,
@@ -15,7 +16,7 @@ import {
   skelInverseBind,
 } from "../../../src/sim/model/skeleton.ts";
 
-function load(m = iqmDefaultModel()) {
+function load(m = iqmDefaultModel()): AliasHdr {
   const mod = new Model();
   mod.name = "progs/skel.iqm";
   mod.needload = true;
@@ -24,7 +25,7 @@ function load(m = iqmDefaultModel()) {
     mod,
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
   );
-  return mod.cache.data;
+  return aliasOf(mod.cache.data);
 }
 
 Deno.test("an explicit frame's pose follows the animation's time, a held one clamps", () => {
@@ -48,7 +49,7 @@ Deno.test("an explicit frame's pose follows the animation's time, a held one cla
 
 Deno.test("the relative matrices of an animation are blended per frame group, the base group first", () => {
   const model = load();
-  const skel = model.md5;
+  const skel = skelOf(model);
   const fs = new SkelFrameState();
   const out = new Float32Array(2 * 12).fill(-1);
 
@@ -83,18 +84,20 @@ Deno.test("the relative matrices of an animation are blended per frame group, th
   assertEqual(out[0], -1, "the root is as it was");
   assertNear(out[12 + 11], 10, 1e-6, "the head is not");
   // a model with no relative poses gives none
+  const { relposes: _, ...unposed } = skel;
   assertEqual(
-    skelBoneRelations({ numjoints: 2 }, model, fs, 0, 2, out),
+    skelBoneRelations(unposed, model, fs, 0, 2, out),
     false,
     "no poses",
   );
 });
 
 Deno.test("relative bones are posed under their parents and drawn from the bind pose, absolute ones as they are", () => {
-  const skel = load().md5;
+  const skel = skelOf(load());
   const out = new Float32Array(24);
 
   // the bind pose is no movement
+  assertExists(skel.relposes);
   const bind = new Float32Array(skel.relposes.subarray(0, 24));
   skelBonesToSkin(skel, bind, 2, false, out);
   for (let j = 0; j < 2; j++) {
@@ -151,7 +154,7 @@ Deno.test("relative bones are posed under their parents and drawn from the bind 
 });
 
 Deno.test("a model's inverse bind is each bone's bind pose undone, and kept", () => {
-  const skel = load().md5;
+  const skel = skelOf(load());
   const inverse = skelInverseBind(skel);
   assertNear(inverse[12 + 11], -10, 1e-6, "the head's 10 up, undone");
   assertEqual(skelInverseBind(skel), inverse, "the same one again");

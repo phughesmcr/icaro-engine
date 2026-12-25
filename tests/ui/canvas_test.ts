@@ -1,6 +1,5 @@
 // canvas.ts: the canvas scales (Ironwail scr_sbarscale and scr_conscale) and
 // the clip rectangle of the CSQC drawing.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertJson } from "../support/assert.ts";
 import { red } from "../support/csqc_draw.ts";
@@ -74,7 +73,7 @@ Deno.test("Draw_SetCanvasScale sizes the virtual screen and the list's scale", a
 });
 
 /** Whether the batches of the list after fn are clipped, in order */
-function clips(fn) {
+function clips(fn: () => void): boolean[] {
   drawBeginFrame();
   fn();
   const out = [];

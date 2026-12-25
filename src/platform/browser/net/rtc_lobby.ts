@@ -710,11 +710,11 @@ export async function rtcLobbyHostRoom(
     await _rtcLobbyWait(RTCLOBBY_POLL_MS);
   }
 
-  // From here hostShutdownServer ends this room, lobby or not. The awaits
-  // below can clear hostArmed (rtcLobbyServerShutdown), but TypeScript
-  // keeps this assignment's narrowing across them, so the later checks read
-  // it as a boolean.
+  // From here hostShutdownServer ends this room, lobby or not
   hostArmed = true;
+  // A function, as the awaits below can clear hostArmed
+  // (rtcLobbyServerShutdown) and TypeScript keeps the assignment's narrowing
+  const stillHosting = () => token === hostToken && hostArmed;
 
   const server = netPort.getServer();
   const request: RTCLobbyHostRequest = {
@@ -741,20 +741,17 @@ export async function rtcLobbyHostRoom(
       type: LOBBY_HOST,
       request: first,
       withToken: (verified) => ({ ...first, turnstile: verified }),
-      // The awaits can clear hostArmed; the cast reads it afresh
-      current: () => token === hostToken && (hostArmed as boolean) === true,
+      current: stillHosting,
       cancelled: _rtcLobbyCancelled,
       setVerifying: (on) => hostVerifying = on,
       waitMs: null,
     });
   } catch (error) {
     // Superseded while the lobby answered: a cancel, whatever it said
-    if (token !== hostToken || (hostArmed as boolean) === false) {
-      throw _rtcLobbyCancelled();
-    }
+    if (!stillHosting()) throw _rtcLobbyCancelled();
     throw error;
   }
-  if (token !== hostToken || (hostArmed as boolean) === false) {
+  if (!stillHosting()) {
     // The server stopped while the lobby answered
     _rtcLobbyEndRoom(session);
     throw _rtcLobbyCancelled();

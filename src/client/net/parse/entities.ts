@@ -83,6 +83,7 @@ import {
   U_ORIGIN1,
   U_ORIGIN2,
   U_ORIGIN3,
+  U_QC_CAMERA,
   U_SCALE,
   U_SKIN,
   U_TRANS,
@@ -522,6 +523,35 @@ const bitcounts = new Int32Array(16);
 
 /** Reset by svc_serverinfo (C: warn_about_nehahra_protocol) */
 export const clNehahra = { warn: true };
+
+/**
+ * The one fast update PROTOCOL_ICARO has (U_QC_CAMERA). Hipnotic's ending moves
+ * each player to its camera, then sends the origins of the player and of the
+ * ending's trigger in this message, NetQuake's bytes written by hand. The
+ * snapshots carry the player's too, and nothing is drawn from the trigger's, so
+ * what matters most is to read past it.
+ *
+ * Deviation: FTEQW's server strips this message, emulates the camera, and
+ * strips any other fast update with a warning. Here the client reads it and
+ * refuses the rest, which it can't tell from a corrupt stream.
+ * @see FTEQW engine/server/net_preparse.c NPP_NQWriteByte
+ */
+export function clParseQcCamera(_cmd: number): void {
+  if (msgReadByte() !== U_QC_CAMERA >> 8) {
+    clientHostCalls.hostError(
+      "CL_ParseServerMessage: Illegible server message\n",
+    );
+  }
+  const num = msgReadShort();
+  const x = msgReadCoord();
+  const y = msgReadCoord();
+  const z = msgReadCoord();
+  if (msgState.msgBadRead) return; // the caller drops the message
+  const { origin } = clEntityNum(num);
+  origin[0] = x;
+  origin[1] = y;
+  origin[2] = z;
+}
 
 /**
  * An entity update: a fast update's command byte, less its high bit, is

@@ -2,10 +2,10 @@
 // swaps the mesh's material for a cached transparent clone, keeps that
 // clone in step with a per-entity material mesh.ts changes in place
 // (the r_lerpmodels material), and swaps the base back when opaque.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import * as THREE from "three/webgpu";
 import { assertEqual } from "../support/assert.ts";
-const THREE = await import("three");
+
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
 const { rEntAlphaApply, rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
   "../../src/render/entity_alpha.ts"
@@ -13,44 +13,26 @@ const { rEntAlphaApply, rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, entAlphaEncode, entAlphaDecode } =
   await import("../../src/games/shared/protocol.ts");
 
-// The shim's Material has no clone(); this stands in for AliasMaterial
-class FakeAliasMaterial extends THREE.Material {
-  constructor() {
-    super();
-    this.map = null;
-    this.alphaTest = 0;
-    this.vertexColors = false;
-    this.fullbrightMap = null;
-    this.depthWrite = true;
-    this.needsUpdate = false;
-  }
+// Stands in for AliasMaterial
+class FakeAliasMaterial extends THREE.MeshBasicMaterial {
+  fullbrightMap: THREE.Texture | null = null;
 
-  onBeforeCompile() {}
-
-  customProgramCacheKey() {
-    return "alias";
-  }
-
-  clone() {
-    const m = new FakeAliasMaterial();
-    m.map = this.map;
-    m.alphaTest = this.alphaTest;
-    m.vertexColors = this.vertexColors;
-    m.fullbrightMap = this.fullbrightMap;
-    m.side = this.side;
-    return m;
+  override copy(source: this): this {
+    super.copy(source);
+    this.fullbrightMap = source.fullbrightMap;
+    return this;
   }
 }
 
 Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin changes", () => {
-  const skinA = { name: "a" },
-    skinB = { name: "b" },
-    fullbright = { name: "fb" };
+  const skinA = new THREE.Texture();
+  const skinB = new THREE.Texture();
+  const fullbright = new THREE.Texture();
   const base = new FakeAliasMaterial();
   base.map = skinA;
   const texNode = { value: skinA };
   base.userData = { quakeKind: "alias", texNode };
-  const mesh = { material: base };
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), base);
   const e = { alpha: ENTALPHA_DEFAULT };
   const cache = new DrawCache(); // its render key's record
 
@@ -123,32 +105,17 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   assertEqual(disposed, true, "clone disposed with its base");
 });
 
-// A brush entity's material: a world material's colour graph, which a clone
-// of it shares
-class FakeWorldMaterial extends THREE.Material {
-  constructor(colorNode) {
-    super();
-    this.alphaTest = 0;
-    this.colorNode = colorNode;
-  }
-
-  clone() {
-    const m = new FakeWorldMaterial(this.colorNode);
-    m.alphaTest = this.alphaTest;
-    m.side = this.side;
-    return m;
-  }
-}
-
 Deno.test("rEntAlphaApply draws a tinted brush entity with a clone whose graph reads the mesh's tint", async () => {
   const { vec4 } = await import("three/tsl");
   const { colormodEncode } = await import("../../src/sim/limits.ts");
   const graph = vec4(0.5, 0.5, 0.5, 1);
-  const base = new FakeWorldMaterial(graph);
+  // as a world material, it shares its colour graph with its clones
+  const base = new THREE.MeshBasicNodeMaterial();
+  base.colorNode = graph;
   base.userData = { quakeKind: "world" };
-  const mesh = { material: base, userData: {} };
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), base);
   const cache = new DrawCache();
-  cache.brushGroup = { children: [mesh] };
+  cache.brushGroup = new THREE.Group().add(mesh);
 
   // untinted and opaque: nothing is touched, and no mesh gets a tint
   rEntAlphaApply(ENTALPHA_DEFAULT, cache, false, 0);

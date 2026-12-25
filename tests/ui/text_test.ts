@@ -1,9 +1,14 @@
 // text.ts: the CSQC strings (drawCharacterEx through drawGetStringWidth, after
 // Ironwail's gl_draw.c and pr_cmds.c) against the 2D command list they append to.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertJson } from "../support/assert.ts";
-import { drawn, glyphOf, red, white } from "../support/csqc_draw.ts";
+import {
+  drawn,
+  type DrawnQuad,
+  glyphOf,
+  red,
+  white,
+} from "../support/csqc_draw.ts";
 
 const {
   drawCharacterEx,
@@ -39,7 +44,8 @@ Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
 });
 
 Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () => {
-  const glyphs = (quads) => quads.map((q) => [...glyphOf(q), q.box[0]]);
+  const glyphs = (quads: DrawnQuad[]) =>
+    quads.map((q) => [...glyphOf(q), q.box[0]]);
 
   assertJson(
     glyphs(drawn(() => drawRawStringEx(10, 0, 12, 12, "A B", white, 1))),

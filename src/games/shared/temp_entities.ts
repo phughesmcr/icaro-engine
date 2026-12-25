@@ -159,10 +159,6 @@ function clAddBeam(
   conPrintf("beam list overflow!\n");
 }
 
-const _mins = new Float32Array(3);
-const _maxs = new Float32Array(3);
-const _dir = new Float32Array(3);
-
 function clReadCoords(out: Float32Array) {
   for (let i = 0; i < 3; i++) out[i] = msgReadCoord();
 }

@@ -85,6 +85,7 @@ import {
 } from "./types.ts";
 import {
   agentNav,
+  agentNavFailed,
   enemyKnown,
   enemyModel,
   GOTO_AVOID_COST,
@@ -447,7 +448,13 @@ function agentGotoPlan() {
   gotoK = 0;
   const graph = agentNav();
   if (graph === null) return true;
-  const path = navFindPath(graph, gotoMe, gotoGoal);
+  let path;
+  try {
+    path = navFindPath(graph, gotoMe, gotoGoal);
+  } catch (e) {
+    agentNavFailed(e); // a plan links nodes, with the traces that can fail
+    return true;
+  }
   if (path === null) return false;
   const n = path.count;
   if (gotoNode.length < n) {
@@ -487,7 +494,7 @@ function agentGotoLink(k: number): number {
   const g = agentNav();
   if (g === null || k <= 0 || k >= gotoCount) return -1;
   const a = gotoNode[k - 1], b = gotoNode[k];
-  for (let l = g.linkStart[a]; l < g.linkStart[a + 1]; l++) {
+  for (let l = g.linkStart[a]; l < g.linkEnd[a]; l++) {
     if (g.linkTo[l] === b && g.linkFlags[l] === gotoFlags[k]) return l;
   }
   return -1;
@@ -540,28 +547,16 @@ function agentGotoAvoid(e: number, num: number) {
   });
 }
 
-// Sets the graph's link costs: as built, plus GOTO_AVOID_COST on the links
-// into what is avoided (the links agentGotoLinkEnt would blame it for)
+// Has the next plans go around what is avoided: the links agentGotoLinkEnt
+// would blame an entity for, and the links blocked with nothing to name
 function agentGotoApplyAvoid() {
-  // null only with nothing avoided (agentNavBuild clears the lists), which
-  // the early return below covers
-  const g = agentStore.navGraph!;
-  if (agentStore.gotoBaseCost === null) {
-    if (gotoAvoid.length === 0 && gotoAvoidLinks.length === 0) return;
-    agentStore.gotoBaseCost = g.linkCost.slice();
-  }
-
-  g.linkCost.set(agentStore.gotoBaseCost!);
-  for (const l of gotoAvoidLinks) g.linkCost[l] += GOTO_AVOID_COST;
-  if (gotoAvoid.length === 0) return;
-  for (let l = 0; l < g.linkEnt.length; l++) {
-    for (const a of gotoAvoid) {
-      if (g.linkEnt[l] === a.e || g.nodeEnt[g.linkTo[l]] === a.e) {
-        g.linkCost[l] += GOTO_AVOID_COST;
-        break;
-      }
-    }
-  }
+  const g = agentStore.navGraph;
+  if (g === null) return; // agentNavBuild cleared the lists with it
+  g.avoid = gotoAvoid.length === 0 && gotoAvoidLinks.length === 0 ? null : {
+    ents: gotoAvoid.map(({ e }) => e),
+    links: [...gotoAvoidLinks],
+    cost: GOTO_AVOID_COST,
+  };
 }
 
 // Stops avoiding entities that have moved since they blocked a goto (the

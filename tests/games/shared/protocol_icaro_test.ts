@@ -631,7 +631,7 @@ Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => 
   );
 });
 
-Deno.test("a fast update reads short coords under 15 and is illegible under PROTOCOL_ICARO", () => {
+Deno.test("a fast update reads short coords under 15; under PROTOCOL_ICARO only QuakeC's camera is read", () => {
   const U_ORIGIN1 = 1 << 1, U_ORIGIN3 = 1 << 3;
   clientParse(
     PROTOCOL_VERSION,
@@ -650,17 +650,60 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
     },
   );
 
-  // Icaro's server never sends them
+  // what Hipnotic's ending writes for the player, then for its trigger:
+  // SVC_UPDATEENTITY + 15, 64, the entity and its origin
+  const camera = (m, num) => {
+    msgIo.msgWriteByte(m, 128 + 15);
+    msgIo.msgWriteByte(m, 64);
+    msgIo.msgWriteShort(m, num);
+    msgIo.msgWriteCoord(m, 5000.25);
+    msgIo.msgWriteCoord(m, -300.5);
+    msgIo.msgWriteCoord(m, 12);
+  };
+  clientParse(PROTOCOL_ICARO, (m) => {
+    camera(m, 1);
+    camera(m, 300);
+  }, () => {
+    for (const num of [1, 300]) {
+      assertEqual(
+        clEntities[num].origin.join(),
+        "5000.25,-300.5,12",
+        `entity ${num}`,
+      );
+    }
+  });
+  for (const num of [-1, MAX_EDICTS]) {
+    expectParseError(
+      PROTOCOL_ICARO,
+      (m) => camera(m, num),
+      "invalid number",
+      `entity ${num}`,
+    );
+  }
   expectParseError(
     PROTOCOL_ICARO,
     (m) => {
-      msgIo.msgWriteByte(m, 128 | U_ORIGIN1);
-      msgIo.msgWriteByte(m, 20);
-      msgIo.msgWriteCoord(m, 1);
+      camera(m, 1);
+      m.cursize -= 2;
     },
-    "Illegible",
-    "a fast update under PROTOCOL_ICARO",
+    "Bad server message",
+    "a camera cut short",
   );
+
+  // any other is as illegible as a corrupt stream: with another first byte,
+  // and with the camera's first byte and other high bits
+  for (const [first, second] of [[128 | U_ORIGIN1, 20], [128 + 15, 65]]) {
+    expectParseError(
+      PROTOCOL_ICARO,
+      (m) => {
+        msgIo.msgWriteByte(m, first);
+        msgIo.msgWriteByte(m, second);
+        msgIo.msgWriteCoord(m, 1);
+      },
+      "Illegible",
+      `the fast update ${first} ${second}`,
+    );
+  }
 });
 
 // FitzQuake 666 and RMQ 999: hand-built messages in Ironwail's layouts

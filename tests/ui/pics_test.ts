@@ -1,9 +1,14 @@
 // pics.ts: the CSQC pics (drawSubPicScaled, drawCachePicQC, after Ironwail's
 // gl_draw.c and pr_cmds.c) against the 2D command list they append to, and the
 // conback's version stamp (port-inventory gap G7: Draw_CharToConback).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertJson, assertThrows } from "../support/assert.ts";
+import type { D2DImage, GLPic } from "../../src/platform/ports/draw2d_port.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertJson,
+  assertThrows,
+} from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import {
   addPic,
@@ -14,6 +19,7 @@ import {
   white,
   within,
 } from "../support/csqc_draw.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 
 const { drawBeginFrame, drawGetAlpha } = await import(
   "../../src/ui/canvas.ts"
@@ -38,6 +44,12 @@ const pak = await import("../../src/fs/game_files.ts");
 const wad = await import("../../src/fs/wad.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../../src/fs/readers.ts");
 
+/** Where a pic's texels are */
+function imageOf(pic: GLPic | null): D2DImage {
+  assertExists(pic?.image);
+  return pic.image;
+}
+
 Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha", () => {
   addPic("gfx/sub.lmp", 16, 8);
   const pic = drawCachePicQC("gfx/sub.lmp");
@@ -46,7 +58,7 @@ Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha",
     drawSubPicScaled(10, 20, 64, 32, pic, 0.25, 0.5, 0.5, 0.5, white, 0.5)
   );
   assertJson(quad.box, [10, 20, 64, 32], "box");
-  assertJson(within(quad, pic.image), [4, 4, 8, 4], "source");
+  assertJson(within(quad, imageOf(pic)), [4, 4, 8, 4], "source");
   // GL_SetCanvasColor rounds to a byte
   assertJson(quad.rgba, [255, 255, 255, 128], "white at half alpha");
 
@@ -74,7 +86,7 @@ Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha",
 Deno.test("a colour is the vertex colour: the pic's texels are not copied", () => {
   addPic("gfx/tint.lmp", 4, 4);
   const pic = drawCachePicQC("gfx/tint.lmp");
-  const frame = (rgb) => () =>
+  const frame = (rgb: number[] | null) => () =>
     drawSubPicScaled(0, 0, 4, 4, pic, 0, 0, 1, 1, rgb, 1);
 
   const [plain] = drawn(frame(null));
@@ -98,7 +110,7 @@ Deno.test("animating a colour adds nothing but quads", () => {
   assertJson(d2dList.quads, 300, "a quad each");
   assertJson(d2dList.batchCount, 1, "one batch");
   const last = listed().at(-1);
-  assertJson(last.rgba, [43, 0, 0, 255], "the last colour"); // 299 % 256 = 43
+  assertJson(last?.rgba, [43, 0, 0, 255], "the last colour"); // 299 % 256 = 43
 });
 
 Deno.test("a repeated frame of CSQC draws gives the same list", () => {
@@ -126,8 +138,8 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
 
   // drawInit loaded the disc, so its bare name finds it; no one loaded "num_0"
   assertJson(
-    drawCachePicQC("disc").image,
-    drawPicFromWad("disc").image,
+    imageOf(drawCachePicQC("disc")),
+    imageOf(drawPicFromWad("disc")),
     "a wad pic already loaded, by its lump name",
   );
   assertJson(drawCachePicQC("num_0"), null, "no such file");
@@ -153,9 +165,9 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
     null,
     "a query loads nothing",
   );
-  assertJson(drawCachePicQC("gfx/query.lmp").width, 2, "loaded");
+  assertJson(drawCachePicQC("gfx/query.lmp")?.width, 2, "loaded");
   assertJson(
-    drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD).width,
+    drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD)?.width,
     2,
     "now cached",
   );
@@ -164,7 +176,7 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
   addPic("gfx/late.lmp", 2, 2);
   assertJson(drawCachePicQC("gfx/late.lmp"), null, "remembered");
   drawClearCachePicQC();
-  assertJson(drawCachePicQC("gfx/late.lmp").width, 2, "until cleared");
+  assertJson(drawCachePicQC("gfx/late.lmp")?.width, 2, "until cleared");
 });
 
 Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
@@ -189,8 +201,10 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   }
 });
 
-/** An uncompressed 32-bit .tga, its rows from the top; pixels are RGBA */
-function tga(width, height, pixels) {
+type Rgba = [r: number, g: number, b: number, a: number];
+
+/** An uncompressed 32-bit .tga, its rows from the top */
+function tga(width: number, height: number, pixels: Rgba[]): Uint8Array {
   const data = new Uint8Array(18 + pixels.length * 4);
   const view = new DataView(data.buffer);
   data[2] = 2;
@@ -203,7 +217,7 @@ function tga(width, height, pixels) {
 }
 
 /** A .png's signature and IHDR size; the decoder is stubbed */
-function pngHeader(width, height) {
+function pngHeader(width: number, height: number): Uint8Array {
   const data = new Uint8Array(33);
   data.set([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]);
   data.set([0x49, 0x48, 0x44, 0x52], 12);
@@ -214,7 +228,7 @@ function pngHeader(width, height) {
 }
 
 /** Lets pending promises run until done() is true */
-async function until(done) {
+async function until(done: () => boolean): Promise<void> {
   for (let i = 0; i < 100 && !done(); i++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -222,13 +236,13 @@ async function until(done) {
 
 Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () => {
   drawClearCachePicQC();
-  const pixels = [[255, 0, 0, 255], [0, 255, 0, 128]];
+  const pixels: Rgba[] = [[255, 0, 0, 255], [0, 255, 0, 128]];
   pak.comAddVirtualFile("gfx/ext.tga", tga(2, 1, pixels));
 
   for (const name of ["gfx/ext.tga", "gfx/ext", "gfx/ext.png"]) {
     const pic = drawCachePicQC(name);
     assertJson([pic?.width, pic?.height], [2, 1], name + ": size");
-    assertJson(pixelsOf(pic.image), pixels.flat(), name + ": pixels");
+    assertJson(pixelsOf(imageOf(pic)), pixels.flat(), name + ": pixels");
   }
   // a name that asks for a .lmp gets no image
   assertJson(drawCachePicQC("gfx/ext.lmp"), null, "gfx/ext.lmp");
@@ -238,34 +252,35 @@ Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when deco
   drawClearCachePicQC();
   pak.comAddVirtualFile("gfx/shot.png", pngHeader(3, 2));
   const decoded = new Uint8ClampedArray(3 * 2 * 4).fill(9);
-  const saved = [globalThis.createImageBitmap, globalThis.OffscreenCanvas];
-  globalThis.createImageBitmap = () =>
-    Promise.resolve({ width: 3, height: 2, close() {} });
-  globalThis.OffscreenCanvas = class {
-    getContext() {
-      return {
-        drawImage() {},
-        getImageData: () => ({ data: decoded }),
-      };
-    }
-  };
-  try {
-    const pic = drawCachePicQC("gfx/shot.png");
-    assertJson([pic?.width, pic?.height], [3, 2], "size");
-    assertJson(
-      pixelsOf(pic.image).every((v) => v === 0),
-      true,
-      "blank until decoded",
-    );
-    await until(() => pixelsOf(pic.image).some((v) => v !== 0));
-    assertJson(pixelsOf(pic.image), Array.from(decoded), "painted");
-  } finally {
-    [globalThis.createImageBitmap, globalThis.OffscreenCanvas] = saved;
-  }
+  using _createImageBitmap = stubGlobal(
+    "createImageBitmap",
+    () => Promise.resolve({ width: 3, height: 2, close() {} }),
+  );
+  using _OffscreenCanvas = stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext() {
+        return {
+          drawImage() {},
+          getImageData: () => ({ data: decoded }),
+        };
+      }
+    },
+  );
+  const pic = drawCachePicQC("gfx/shot.png");
+  assertJson([pic?.width, pic?.height], [3, 2], "size");
+  const image = imageOf(pic);
+  assertJson(
+    pixelsOf(image).every((v) => v === 0),
+    true,
+    "blank until decoded",
+  );
+  await until(() => pixelsOf(image).some((v) => v !== 0));
+  assertJson(pixelsOf(image), Array.from(decoded), "painted");
 });
 
 // A pack of one entry: header, body, then the directory
-function makePak(name, body) {
+function makePak(name: string, body: Uint8Array) {
   const dirofs = 12 + body.length;
   const bytes = new Uint8Array(dirofs + 64);
   const view = new DataView(bytes.buffer);
@@ -289,7 +304,9 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
     if (url !== "http://pak.test/pics/pak0.pak") {
       return Promise.resolve(new Response(null, { status: 404 }));
     }
-    const m = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
+    const range = new Headers(init?.headers).get("range");
+    const m = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
+    assertExists(m, "not a Range request");
     const start = Number(m[1]);
     const end = Math.min(Number(m[2]), bytes.length - 1);
     return Promise.resolve(
@@ -310,7 +327,7 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
     assertJson(drawCachePicQC("gfx/lazy.tga"), null, "still not");
     await until(() => drawCachePicQC("gfx/lazy.tga") !== null);
     assertJson(
-      pixelsOf(drawCachePicQC("gfx/lazy.tga").image),
+      pixelsOf(imageOf(drawCachePicQC("gfx/lazy.tga"))),
       [1, 2, 3, 4],
       "loaded",
     );
@@ -390,9 +407,17 @@ Deno.test("the version string lands in the conback's bottom-right corner", () =>
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });
 
+interface DamagedLump {
+  name: string;
+  filepos: number;
+  size: number;
+  /** TYP_QPIC without it */
+  type?: number;
+}
+
 // A WAD2 of 64 bytes of pic data (width 2, height 2) followed by a directory
 // whose lumps carry the given filepos and size
-function damagedWad(lumps) {
+function damagedWad(lumps: DamagedLump[]): ArrayBuffer {
   const infotableofs = 12 + 64;
   const bytes = new Uint8Array(infotableofs + lumps.length * 32);
   const view = new DataView(bytes.buffer);
@@ -415,7 +440,9 @@ function damagedWad(lumps) {
 }
 
 Deno.test("a damaged gfx.wad lump is no pic, and does not throw", async () => {
-  const original = pak.comFindFile("gfx.wad").data.slice().buffer;
+  const gfxWad = pak.comFindFile("gfx.wad");
+  assertExists(gfxWad);
+  const original = gfxWad.data.slice().buffer;
   const { _loadCharset } = await import("../../src/ui/text.ts");
   try {
     wad.wLoadWadFile(damagedWad([
@@ -427,7 +454,7 @@ Deno.test("a damaged gfx.wad lump is no pic, and does not throw", async () => {
       { name: "pixels", filepos: 12, size: 11 },
       { name: "conchars", filepos: 12, size: 12, type: 68 },
     ]));
-    assertEqual(drawPicFromWad("good").width, 2, "a whole qpic");
+    assertEqual(drawPicFromWad("good")?.width, 2, "a whole qpic");
     for (const name of ["negative", "past", "long", "short", "pixels"]) {
       assertEqual(drawPicFromWad(name), null, name);
       assertEqual(drawCachePicQC(name, PICFLAG_WAD), null, "QC " + name);

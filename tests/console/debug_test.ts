@@ -1,6 +1,5 @@
 // -condebug (debug.ts): the log starts only with the parameter, the host
 // opens the file, and console prints reach it.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
@@ -8,11 +7,14 @@ import { conDebugStart } from "../../src/console/debug.ts";
 import { conDebugPort } from "../../src/platform/ports/condebug_port.ts";
 import { sysConPrintf } from "../../src/platform/sys.ts";
 
-async function withLog(argv, fn) {
+async function withLog(
+  argv: string[],
+  fn: (lines: string[], opened: () => number) => void,
+): Promise<void> {
   const savedArgv = comArgsState.comArgv;
   const savedArgc = comArgsState.comArgc;
   const savedOpen = conDebugPort.open;
-  const lines = [];
+  const lines: string[] = [];
   let opened = 0;
   conDebugPort.open = () => {
     opened++;

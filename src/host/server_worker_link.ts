@@ -42,6 +42,7 @@ import { DebugBoxes } from "./debug_boxes.ts";
 import type { DebugServerView } from "../platform/ports/view_port.ts";
 import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
+import { assertNever } from "../platform/assert_never.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
 import { createMsgPortDriver } from "../net/message_port.ts";
 import { clientHostState } from "./client_port.ts";
@@ -593,10 +594,8 @@ function createServerWorker(worker: Worker): ServerWorker {
         ready = true;
         startDone(null);
         return;
-      default: {
-        const _exhaustive: never = message;
-        return _exhaustive;
-      }
+      default:
+        return assertNever(message);
     }
   };
 

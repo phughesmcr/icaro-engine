@@ -76,9 +76,9 @@ it), and only `apps/` give the engine a renderer.
 ## Rules for changing code
 
 - A new check is a change in behaviour. One that refuses content that loads today
-  needs a reference engine that refuses it too, or a reason in a comment and the
-  PR. Damaged content is a `comHostError`, which the player can recover from,
-  unless the reference quits.
+  needs FTEQW, the [reference](README.md#the-reference-and-010), to refuse it too,
+  or a reason in a comment and the PR. Damaged content is a `comHostError`, which
+  the player can recover from, unless the reference quits.
 - What uses a file fetched during play and can fail, such as loading a model, goes
   through `comFetchThen` (`src/fs/late_files.ts`), not a promise's `then`: it runs
   in the next frame, which catches a `Host_Error`.
@@ -137,7 +137,7 @@ every render pipeline, which stalls the game. So the scene keeps one fog node, w
 density 0 when fog is off, and only its values change. The warm-up before a map's
 first frame must be given that frame's fog for the same reason.
 
-What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-threejs-to-r188).
+What is left from the upgrade to r188 is in [renderer](renderer.md#threejs-r188).
 
 ## In flight and planned
 
@@ -156,8 +156,8 @@ What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-thre
 - No test fails when a frame allocates, so that rule rests on review, and none
   checks a drawn frame's pixels.
 - CI measures no coverage, runs no benchmarks and scans no licences or
-  dependencies. `deno task check` covers only some of the JavaScript in `tools/`
-  and `content/base/`.
+  dependencies. `deno task check` type-checks no JavaScript: it only resolves
+  the imports of the `.js` files it reaches.
 - `src/fx/particle_script.ts` is about 2,800 lines.
 - Splitting `sv_main.c`'s port made sending 3.7% slower on `lq_e1m3`. That is within
   the map's noise of about 6%, and no cause was found.

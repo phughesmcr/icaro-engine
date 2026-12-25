@@ -541,13 +541,12 @@ function modLoadAllSkins(
         break;
       }
 
-      default: {
-        const exhaustive: never = skintype;
+      default:
+        skintype satisfies never;
         comHostError(
-          "Mod_LoadAllSkins: invalid skin type " + exhaustive + " in " +
+          "Mod_LoadAllSkins: invalid skin type " + skintype + " in " +
             mod.name,
         );
-      }
     }
   }
 
@@ -751,13 +750,12 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
             header.frames[i],
           );
           break;
-        default: {
-          const exhaustive: never = frametype;
+        default:
+          frametype satisfies never;
           comHostError(
-            "Mod_LoadAliasModel: invalid frame type " + exhaustive + " in " +
+            "Mod_LoadAliasModel: invalid frame type " + frametype + " in " +
               mod.name,
           );
-        }
       }
     }
 

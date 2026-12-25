@@ -42,24 +42,27 @@ export function comHostError(msg: string): never {
   throw new HostError("Host_Error: " + msg);
 }
 
+/** What a body run by `comCatchHostError` returned, or its Host_Error's message. */
+export type HostErrorResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: string };
+
 /**
  * Runs `body` with Host_Error as a throw only: the HostError unwinds to the
  * caller, and the server and the client stay as they are (hostError would end
  * both). For finding out that a file can't be loaded before anything is torn
- * down. Returns the message of the Host_Error, or null when there was none;
- * any other throw goes on.
+ * down. Any other throw goes on.
  */
-export function comCatchHostError(body: () => void): string | null {
+export function comCatchHostError<T>(body: () => T): HostErrorResult<T> {
   const saved = szHooks.hostError;
   szHooks.hostError = (msg: string): never => {
     throw new HostError("Host_Error: " + msg);
   };
   try {
-    body();
-    return null;
+    return { ok: true, value: body() };
   } catch (e) {
-    if (e instanceof HostError) return e.message.replace(/^Host_Error: /, "");
-    throw e;
+    if (!(e instanceof HostError)) throw e;
+    return { ok: false, error: e.message.replace(/^Host_Error: /, "") };
   } finally {
     szHooks.hostError = saved;
   }

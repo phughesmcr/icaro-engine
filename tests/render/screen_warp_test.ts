@@ -1,5 +1,4 @@
 // screen_warp.ts: when r_waterwarp warps the view.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 

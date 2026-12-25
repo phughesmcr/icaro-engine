@@ -1,10 +1,10 @@
 // r_gputime (src/render/gpu_time.ts): GPU timing is switched on for one frame at
 // a time, only when the cvar is on and the device can time passes, and costs
 // nothing otherwise. A stub renderer stands in for three's.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { vidState } from "../../src/platform/vid_state.ts";
+import { fakeRenderer } from "../support/render_fakes.ts";
+import { type RendererLike, vidState } from "../../src/platform/vid_state.ts";
 import {
   GPU_OFF,
   GPU_TIMING,
@@ -17,18 +17,43 @@ import {
 import { rState } from "../../src/render/render_state.ts";
 import { scrFormatGPU } from "../../src/ui/screen/overlays.ts";
 
+interface TimerResult {
+  start: number | null;
+  end: number | null;
+  delta: number;
+}
+
+/** What a stub's timers were asked for, and what they give */
+interface TimerLog {
+  begins: number;
+  ends: number;
+  resolves: number;
+  active: boolean;
+  /** Ends the last read-back: with `result`, or with an error */
+  settle(err?: Error): void;
+  /** null: the queries were lost */
+  result: TimerResult | null;
+}
+
+interface StubOptions {
+  /** whether the device has timer queries */
+  supported: boolean;
+}
+
 // three r188's GPUTimer calls backend.beginTimer and endTimer; the stub's
 // measurement settles when the test calls log.settle (the read-back)
-function stub({ supported }) {
-  const log = {
+function stub({ supported }: StubOptions) {
+  const log: TimerLog = {
     begins: 0,
     ends: 0,
     resolves: 0,
     active: false,
-    settle: null,
+    settle() {
+      throw new Error("no read-back to settle");
+    },
     result: { start: 0, end: 2.5, delta: 2.5 },
   };
-  const renderer = {
+  const renderer = fakeRenderer({
     _initialized: true,
     backend: {
       beginTimer() {
@@ -39,20 +64,23 @@ function stub({ supported }) {
       endTimer() {
         log.ends++;
         log.active = false;
-        return new Promise((resolve, reject) =>
-          log.settle = (err) => err ? reject(err) : resolve(log.result)
-        );
+        return new Promise<TimerResult | null>((resolve, reject) => {
+          log.settle = (err) => err ? reject(err) : resolve(log.result);
+        });
       },
       resolveTimestamps() {
         log.resolves++;
       },
     },
-    hasFeature: (name) => supported && name === "timestamp-query",
-  };
+    hasFeature: (name: string) => supported && name === "timestamp-query",
+  });
   return { renderer, log };
 }
 
-async function withStub(opts, fn) {
+async function withStub(
+  opts: StubOptions,
+  fn: (renderer: RendererLike, log: TimerLog) => void | Promise<void>,
+) {
   const saved = vidState.renderer;
   const { renderer, log } = stub(opts);
   vidState.renderer = renderer;

@@ -1,7 +1,6 @@
 // The second QuakeC VM: PR_SwitchQCVM, the
 // state each VM keeps, and the non-fatal load of a second progs. The progs are
 // built by synthetic_progs.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
 // registers the unload hook that saves open files
@@ -50,6 +49,7 @@ import {
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
+  type Builtin,
   clQcvm,
   prClearProgs,
   prGlobalStruct,
@@ -57,19 +57,32 @@ import {
   progsDeps,
   prProfile,
   prSwitchQCVM,
+  type Qcvm,
   qcvm,
   svQcvm,
 } from "../../src/vm/progs.ts";
-import { prEdictNum, prEdicts, prEdictTable } from "../../src/vm/edict_mem.ts";
+import {
+  edBlock,
+  type Edict,
+  prEdictNum,
+  prEdicts,
+  prEdictTable,
+} from "../../src/vm/edict_mem.ts";
+import type { HashTable } from "../../src/vm/string_buffer.ts";
 import {
   prGetString,
   prUnzoneString,
   prZoneString,
 } from "../../src/vm/progs_strings.ts";
-import { serverState } from "../support/server_state.ts";
-import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
+import { newServer, serverState } from "../support/server_state.ts";
+import {
+  type BuildOptions,
+  parm,
+  ProgsWriter,
+  type Statement,
+} from "../support/synthetic_progs.ts";
 
-const printed = [];
+const printed: string[] = [];
 common.conSetPrintFunctions(
   (fmt, ...args) => {
     let i = 0;
@@ -84,13 +97,22 @@ const SELF = 28; // progdefs.h globalvars_t
 const MARK_FIELD = 110;
 const SS_ACTIVE = 1;
 
+interface TestProgsOptions extends Pick<BuildOptions, "bits"> {
+  /** main() writes self's mark field */
+  write?: boolean;
+}
+
 /**
  * A progs whose main() tokenizes and zones its own strings, records etos(self)
  * and ftos(number), writes number to self's mark field, and calls inner(number),
  * which holds it in a local across a call to builtin #5 (the test's hook) and
  * returns it.
  */
-function testProgs(name, number, { write = true, bits = 0 } = {}) {
+function testProgs(
+  name: string,
+  number: number,
+  { write = true, bits = 0 }: TestProgsOptions = {},
+) {
   const p = new ProgsWriter();
   p.field("mark", ev_float, MARK_FIELD);
 
@@ -118,6 +140,13 @@ function testProgs(name, number, { write = true, bits = 0 } = {}) {
     [OP_RETURN, x],
   ]);
 
+  const store: Statement[] = write ?
+    [
+      [OP_ADDRESS, SELF, mark, out.pointer],
+      [OP_STOREP_F, value, out.pointer],
+    ] :
+    [];
+
   const main = p.function("main", {}, () => [
     [OP_STORE_S, tokens, parm(0)],
     [OP_CALL1, builtins.tokenize],
@@ -130,12 +159,7 @@ function testProgs(name, number, { write = true, bits = 0 } = {}) {
     [OP_STORE_ENT, SELF, parm(0)],
     [OP_CALL1, builtins.etos],
     [OP_STORE_S, OFS_RETURN, out.etos],
-    ...(write ?
-      [
-        [OP_ADDRESS, SELF, mark, out.pointer],
-        [OP_STOREP_F, value, out.pointer],
-      ] :
-      []),
+    ...store,
     [OP_STORE_F, value, parm(0)],
     [OP_CALL1, inner.global],
     [OP_STORE_F, OFS_RETURN, out.result],
@@ -150,8 +174,10 @@ function testProgs(name, number, { write = true, bits = 0 } = {}) {
   };
 }
 
+type TestProgs = ReturnType<typeof testProgs>;
+
 /** Gives the active VM the builtins testProgs calls */
-function setBuiltins(hook) {
+function setBuiltins(hook: Builtin): void {
   const fixme = () => {
     throw new Error("unexpected builtin");
   };
@@ -159,7 +185,7 @@ function setBuiltins(hook) {
   qcvm.prNumbuiltins = qcvm.prBuiltins.length;
 }
 
-function results(progs) {
+function results(progs: TestProgs): string {
   const gi = qcvm.prGlobalsInt;
   return [
     prGetString(gi[progs.out.zone]),
@@ -170,15 +196,27 @@ function results(progs) {
   ].join("|");
 }
 
+interface TwoVMs {
+  readonly server: TestProgs;
+  readonly client: TestProgs;
+  /** the server's four edicts */
+  readonly edicts: Edict[];
+  /** what hostError was given */
+  readonly errors: string[];
+}
+
 /**
  * Loads a server progs and a client progs, runs body, and puts back what it
  * set. The server has four edicts and is active; hostError throws.
  */
-function withTwoVMs(body, options = {}) {
+function withTwoVMs(
+  body: (vms: TwoVMs) => void,
+  options: TestProgsOptions = {},
+): void {
   const savedSv = serverState.sv;
   const savedError = progsDeps.hostError;
   const savedCrc = prProfile.headerCrc;
-  const errors = [];
+  const errors: string[] = [];
 
   progsDeps.hostError = (message) => {
     errors.push(message);
@@ -191,12 +229,13 @@ function withTwoVMs(body, options = {}) {
     const server = testProgs("server", 11, { bits: options.bits });
     const client = testProgs("client", 22, options);
     prLoadProgs(server.data);
-    serverState.sv = {
-      edicts: prAllocEdicts(4, ENTITYFIELDS),
+    const edicts = prAllocEdicts(4, ENTITYFIELDS);
+    serverState.sv = newServer({
+      edicts,
       numEdicts: 4,
       maxEdicts: 4,
       state: SS_ACTIVE,
-    };
+    });
     prSwitchQCVM(clQcvm);
     try {
       assertEqual(
@@ -209,7 +248,7 @@ function withTwoVMs(body, options = {}) {
       prSwitchQCVM(null);
     }
 
-    body({ server, client, errors });
+    body({ server, client, edicts, errors });
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
@@ -219,7 +258,7 @@ function withTwoVMs(body, options = {}) {
   }
 }
 
-function inClientVM(fn) {
+function inClientVM<T>(fn: () => T): T {
   prSwitchQCVM(clQcvm);
   try {
     return fn();
@@ -229,13 +268,12 @@ function inClientVM(fn) {
 }
 
 Deno.test("two progs run alternately with their own stacks, strings and edicts", () => {
-  withTwoVMs(({ server, client }) => {
-    const sv = serverState.sv;
+  withTwoVMs(({ server, client, edicts }) => {
     let depths = "";
 
     const runClient = () =>
       inClientVM(() => {
-        qcvm.prGlobalStruct.self = 0;
+        prGlobalStruct().self = 0;
         setBuiltins(() => {
           depths += ` client ${qcvm.prDepth}/${qcvm.localstackUsed}`;
         });
@@ -256,7 +294,7 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
       depths += ` server ${before}`;
     });
 
-    qcvm.prGlobalStruct.self = 2;
+    prGlobalStruct().self = 2;
     prExecuteProgram(server.main.number);
 
     const serverResults = "server zoned|11|entity 2|11|server,two,three";
@@ -273,18 +311,18 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
     assertEqual(results(server), serverResults, "server again");
 
     assertEqual(
-      sv.edicts[2]._floatView[MARK_FIELD],
+      edicts[2]._floatView[MARK_FIELD],
       11,
       "server edict written",
     );
-    assertEqual(sv.edicts[0]._floatView[MARK_FIELD], 0, "server world");
-    assertEqual(prEdictNum(3), sv.edicts[3], "server edict 3");
+    assertEqual(edicts[0]._floatView[MARK_FIELD], 0, "server world");
+    assertEqual(prEdictNum(3), edicts[3], "server edict 3");
     inClientVM(() => {
       const world = prEdictNum(0);
-      assertEqual(world === sv.edicts[0], false, "client's own world");
+      assertEqual(world === edicts[0], false, "client's own world");
       assertEqual(world._floatView[MARK_FIELD], 22, "client world written");
       assertEqual(prEdictNum(1).index, 1, "the client's table grows on demand");
-      assertEqual(prEdictNum(1) === sv.edicts[1], false, "client's own edict");
+      assertEqual(prEdictNum(1) === edicts[1], false, "client's own edict");
       assertThrows(
         () => prEdictNum(clQcvm.edictTable.maxEdicts),
         /prEdictNum: bad number/,
@@ -297,13 +335,13 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
 Deno.test("switching back leaves the server VM exactly as it was", () => {
   withTwoVMs(({ server, client }) => {
     setBuiltins(() => {});
-    qcvm.prGlobalStruct.self = 1;
+    prGlobalStruct().self = 1;
     prExecuteProgram(server.main.number);
 
     const view = prGlobalVector(server.out.result);
     const main = edFindFunction("main");
     const index = qcvm.htFunctions.map;
-    const fields = { ...qcvm };
+    const fields = fieldsOf(qcvm);
     const globals = qcvm.prGlobalsInt.join();
     const strings = qcvm.prStringsData.join();
     const kept = () =>
@@ -316,15 +354,16 @@ Deno.test("switching back leaves the server VM exactly as it was", () => {
     const before = kept();
 
     inClientVM(() => {
-      qcvm.prGlobalStruct.self = 0;
+      prGlobalStruct().self = 0;
       prExecuteProgram(client.main.number);
       prGlobalVector(client.out.result);
       assertEqual(edFindFunction("main") === main, false, "client index");
     });
 
     assertEqual(qcvm, svQcvm, "active VM");
-    for (const key of Object.keys(fields)) {
-      assertEqual(qcvm[key] === fields[key], true, key);
+    const now = fieldsOf(qcvm);
+    for (const [key, value] of fields) {
+      assertEqual(now.get(key) === value, true, key);
     }
     assertEqual(qcvm.prGlobalsInt.join(), globals, "globals");
     assertEqual(qcvm.prStringsData.join(), strings, "strings");
@@ -343,7 +382,7 @@ Deno.test("switching back leaves the server VM exactly as it was", () => {
 Deno.test("a run error in the second VM leaves the server's state", () => {
   withTwoVMs(({ server, client, errors }) => {
     setBuiltins(() => {});
-    qcvm.prGlobalStruct.self = 1;
+    prGlobalStruct().self = 1;
     prExecuteProgram(server.main.number);
     const state = () =>
       [
@@ -358,13 +397,17 @@ Deno.test("a run error in the second VM leaves the server's state", () => {
 
     // a builtin's prRunError, then an edict opcode on a number only the
     // server's table has
-    const runClient = (self, hook, etos = pfEtos) =>
+    const runClient = (
+      self: number,
+      hook: Builtin,
+      etos: Builtin = pfEtos,
+    ) =>
       assertThrows(
         () =>
           inClientVM(() => {
             setBuiltins(hook);
             qcvm.prBuiltins[4] = etos;
-            qcvm.prGlobalStruct.self = self;
+            prGlobalStruct().self = self;
             prExecuteProgram(client.main.number);
           }),
         /Program error/,
@@ -412,7 +455,7 @@ Deno.test("a progs can use 65536 globals, and its branches still go back", () =>
 
 Deno.test("a program that fails leaves nothing on the VM's stacks", () => {
   withTwoVMs(({ server }) => {
-    qcvm.prGlobalStruct.self = 1;
+    prGlobalStruct().self = 1;
     const stacks = () =>
       `${qcvm.prDepth}/${qcvm.localstackUsed}/${qcvm.prXfunction}`;
 
@@ -428,7 +471,7 @@ Deno.test("a program that fails leaves nothing on the VM's stacks", () => {
         ["run error", pfFixme, /Program error/],
         ["exception", fail, /a bug in a builtin/],
         ["exception in a nested program", nest, /a bug in a builtin/],
-      ]
+      ] as const
     ) {
       setBuiltins(hook);
       assertThrows(() => prExecuteProgram(server.main.number), message, name);
@@ -461,10 +504,15 @@ Deno.test("PR_SwitchQCVM switches only from the server's VM", () => {
   );
 });
 
+/** A VM's fields by name, as they are now */
+function fieldsOf(vm: Qcvm): Map<string, unknown> {
+  return new Map(Object.entries(vm));
+}
+
 /** A progs file that prLoadClientProgs must refuse, with what it prints */
-function badProgs() {
+function badProgs(): [name: string, data: ArrayBuffer, message: string][] {
   const good = () => testProgs("bad", 1).data;
-  const set = (offset, value) => {
+  const set = (offset: number, value: number) => {
     const data = good();
     new DataView(data).setInt32(offset, value, true);
     return data;
@@ -511,7 +559,7 @@ function badProgs() {
 
 Deno.test("a bad second progs is not fatal", () => {
   withTwoVMs(({ client, errors }) => {
-    const fields = { ...svQcvm };
+    const fields = fieldsOf(svQcvm);
 
     for (const [name, data, message] of badProgs()) {
       // the client runs a program of any other header, by name (layout.ts)
@@ -534,8 +582,9 @@ Deno.test("a bad second progs is not fatal", () => {
     });
 
     assertEqual(errors.length, 0, "no Host_Error");
-    for (const key of Object.keys(fields)) {
-      assertEqual(svQcvm[key] === fields[key], true, key);
+    const now = fieldsOf(svQcvm);
+    for (const [key, value] of fields) {
+      assertEqual(now.get(key) === value, true, key);
     }
   });
 });
@@ -549,7 +598,7 @@ Deno.test("a bad def or function names the file being loaded", () => {
     const cases = [
       ["field def", field, "field def 1 (128) is outside the 128 fields"],
       ["function", fn, "function 1 has -4 locals at "],
-    ];
+    ] as const;
     for (const [name, p, message] of cases) {
       const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
       if (p === fn) {
@@ -588,29 +637,30 @@ Deno.test("a bad def or function names the file being loaded", () => {
 
 Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", () => {
   withTwoVMs(({ errors }) => {
-    const fields = { ...svQcvm };
+    const fields = fieldsOf(svQcvm);
 
     const crc = "progs.dat system vars have been modified, " +
       "progdefs.h is out of date";
     const malformed = "progs.dat is truncated or malformed";
+    const messages: Record<string, string> = {
+      version: "progs.dat has wrong version number (8 should be 6 or 7)",
+      CRC: crc,
+      "other CRC": crc,
+      "no header": "progs.dat is not a progs file",
+      truncated: malformed,
+      "negative count": malformed,
+      "string offset": malformed,
+      "entity fields": malformed,
+      "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
+      opcode: "progs.dat statement 1: opcode " + OP_POP +
+        " is not supported",
+      "few globals":
+        "progs.dat has 91 globals, fewer than the 92 system globals",
+      "few fields":
+        "progs.dat has 104 entity fields, fewer than the 105 system fields",
+    };
     for (const [name, data, message] of badProgs()) {
-      const expected = {
-        version: "progs.dat has wrong version number (8 should be 6 or 7)",
-        CRC: crc,
-        "other CRC": crc,
-        "no header": "progs.dat is not a progs file",
-        truncated: malformed,
-        "negative count": malformed,
-        "string offset": malformed,
-        "entity fields": malformed,
-        "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
-        opcode: "progs.dat statement 1: opcode " + OP_POP +
-          " is not supported",
-        "few globals":
-          "progs.dat has 91 globals, fewer than the 92 system globals",
-        "few fields":
-          "progs.dat has 104 entity fields, fewer than the 105 system fields",
-      }[name];
+      const expected = messages[name];
       errors.length = 0;
       assertThrows(
         () => prLoadProgs(data),
@@ -618,8 +668,9 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
         `${name} ${message}`,
       );
       assertEqual(errors.join(), expected, name);
-      for (const key of Object.keys(fields)) {
-        assertEqual(svQcvm[key] === fields[key], true, `${name}: ${key}`);
+      const now = fieldsOf(svQcvm);
+      for (const [key, value] of fields) {
+        assertEqual(now.get(key) === value, true, `${name}: ${key}`);
       }
     }
   });
@@ -693,7 +744,7 @@ Deno.test("state read before it is set throws an error that names it", () => {
   try {
     qcvm.prGlobalStruct = null;
     assertThrows(() => prGlobalStruct(), /no progs loaded/);
-    serverState.sv = { edicts: null };
+    serverState.sv = newServer({ edicts: null });
     assertThrows(() => prEdicts(), /no map loaded/);
   } finally {
     qcvm.prGlobalStruct = saved.globals;
@@ -755,27 +806,26 @@ Deno.test("each VM runs a version 7 progs over its own heap and threads", () => 
 // OP_ADDRESS and OP_STOREP_F are rewritten when a version 7 progs loads, and
 // the entity field they write is the same one a version 6 progs writes
 Deno.test("a version 7 progs writes an entity's field in either VM, and not the world's", () => {
-  for (const bits of [16, 32]) {
-    withTwoVMs(({ server, client }) => {
+  for (const bits of [16, 32] as const) {
+    withTwoVMs(({ server, client, edicts }) => {
       setBuiltins(() => {});
-      const sv = serverState.sv;
-      qcvm.prGlobalStruct.self = 2;
+      prGlobalStruct().self = 2;
       prExecuteProgram(server.main.number);
       assertEqual(
         results(server),
         "server zoned|11|entity 2|11|server,two,three",
         "server",
       );
-      assertEqual(sv.edicts[2]._floatView[MARK_FIELD], 11, bits + " field");
+      assertEqual(edicts[2]._floatView[MARK_FIELD], 11, bits + " field");
 
       // the world's is refused while the server runs
-      qcvm.prGlobalStruct.self = 0;
+      prGlobalStruct().self = 0;
       assertThrows(() => prExecuteProgram(server.main.number), /./);
-      assertEqual(sv.edicts[0]._floatView[MARK_FIELD], 0, bits + " world");
+      assertEqual(edicts[0]._floatView[MARK_FIELD], 0, bits + " world");
 
       inClientVM(() => {
         setBuiltins(() => {});
-        qcvm.prGlobalStruct.self = 0;
+        prGlobalStruct().self = 0;
         prExecuteProgram(client.main.number);
         assertEqual(
           results(client),
@@ -804,7 +854,7 @@ Deno.test("a csprogs.dat load takes max_edicts rows", () => {
           assertEqual(prEdictTable().maxEdicts, rows, "limit at " + set);
           prAllocClientEdicts();
           assertEqual(
-            prEdicts().block.ints.length,
+            edBlock(prEdicts())?.ints.length,
             rows * prEdicts()[0]._entityfields,
             "block rows at " + set,
           );
@@ -823,7 +873,7 @@ Deno.test("the server's next progs saves the last one's files and frees its buil
   withTwoVMs(({ server }) => {
     localStorage.clear();
     const state = svQcvm.builtinState;
-    const table0 = {
+    const table0: HashTable = {
       defaultType: 1,
       entries: [{ key: "ab", type: 1, text: "cde", words: null, index: 0 }],
       byKey: new Map(),
@@ -832,12 +882,20 @@ Deno.test("the server's next progs saves the last one's files and frees its buil
     state.strbuf.table0 = table0;
     state.strbuf.buffers.push([]);
     state.strbuf.tables.push(table0);
-    state.json.nodes.set(1, {});
+    state.json.nodes.set(1, {
+      id: 1,
+      type: 0,
+      name: null,
+      num: 0,
+      str: "",
+      children: [],
+    });
     state.searches.push({ flags: 0, entries: [] });
     state.files.handles.push({
       key: "qcvm-reload-test",
       folder: null,
       keepEnd: false,
+      late: null,
       data: "kept",
       offset: 4,
       refused: false,

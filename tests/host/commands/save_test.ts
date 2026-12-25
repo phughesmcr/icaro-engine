@@ -2,10 +2,17 @@
 // (Ironwail host_cmd.c): save is refused while the current map was spawned with
 // nomonsters, and load turns the cvar off so the loaded game keeps its
 // monsters.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { handPack } from "../../support/hand_pack.ts";
-import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../../support/assert.ts";
+import { fakeGameClient } from "../../support/host_fakes.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { HostError } from "../../../src/util/host_error.ts";
@@ -35,6 +42,7 @@ const { comAddPack, comFindFile } = await import(
   "../../../src/fs/game_files.ts"
 );
 const server = await import("../../../src/server/state.ts");
+const { NetSocket } = await import("../../../src/net/socket.ts");
 const rules = await import("../../../src/sim/rules_cvars.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
@@ -66,12 +74,8 @@ const KEX_SAVE = Deno.readTextFileSync(
 );
 
 Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a string loads, and spawn sends v_angle", async () => {
-  const oldStorage = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "localStorage",
-  );
   const oldState = client.cls.state;
-  const store = new Map();
+  const store = new Map<string, string>();
   const oldNavStorage = Object.getOwnPropertyDescriptor(navigator, "storage");
   let persistCalls = 0;
   Object.defineProperty(navigator, "storage", {
@@ -86,17 +90,25 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       },
     },
   });
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem(key) {
-        return store.has(key) ? store.get(key) : null;
-      },
-      setItem(key, value) {
-        store.set(key, String(value));
-      },
+  using _storage = stubGlobal("localStorage", {
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
     },
   });
+  /** What storage has under key, which must be there */
+  const stored = (key: string): string => {
+    const text = store.get(key);
+    assertExists(text, key);
+    return text;
+  };
+  const decoded = (key: string): string => {
+    const text = saveDecode(stored(key));
+    assertExists(text, key);
+    return text;
+  };
 
   try {
     await TD_MountBase();
@@ -128,11 +140,11 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     output(() => cmd.cmdExecuteString("save t1", cmd_state.srcCommand));
     await new Promise((r) => setTimeout(r, 0));
     assertEqual(persistCalls, 1, "persist requested after the first save");
-    const lines = store.get("quake_save_t1").split("\n");
+    const lines = stored("quake_save_t1").split("\n");
     assertEqual(lines[1].startsWith("two_lines"), true, "comment: " + lines[1]);
     assertEqual(lines[2].length > 0, true, "spawn parms on the next line");
     assertEqual(
-      saveDecode(store.get("quake_save_t1"))!.split("\n").includes(
+      decoded("quake_save_t1").split("\n").includes(
         'sv.lightstyles 200 "azaz"',
       ),
       true,
@@ -144,7 +156,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     await new Promise((r) => setTimeout(r, 0));
     assertEqual(persistCalls, 1, "persist requested only once");
     assertEqual(
-      store.get("quake_save_t2").split("\n")[1].startsWith("start_"),
+      stored("quake_save_t2").split("\n")[1].startsWith("start_"),
       true,
       "map name fallback",
     );
@@ -177,7 +189,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     store.set(
       "quake_save_bad",
       saveEncode(
-        saveDecode(store.get("quake_save_t1"))!.replace(/\n\{\n/, "\nx\n"),
+        decoded("quake_save_t1").replace(/\n\{\n/, "\nx\n"),
       ),
     );
     output(() =>
@@ -195,7 +207,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
     c.edict = edict_mem.prEdictNum(1);
-    c.netconnection = { connecttime: 0 };
+    c.netconnection = Object.assign(new NetSocket(), { connecttime: 0 });
     svUser.svPlayer = c.edict;
     c.signon.stage = 1; // prespawn taken
     cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
@@ -208,21 +220,17 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     hostShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {
-      delete navigator.storage;
+      Reflect.deleteProperty(navigator, "storage");
     } else {
       Object.defineProperty(navigator, "storage", oldNavStorage);
-    }
-    if (oldStorage === undefined) {
-      delete globalThis.localStorage;
-    } else {
-      Object.defineProperty(globalThis, "localStorage", oldStorage);
     }
   }
 });
 
 Deno.test("load refuses a save whose missing map has an unsafe name, before any fetch", () => {
   const parms = new Array(16).fill("0").join("\n");
-  const save = (map) => ["5", "comment", parms, "1", map, "0", ""].join("\n");
+  const save = (map: string) =>
+    ["5", "comment", parms, "1", map, "0", ""].join("\n");
   try {
     putSave("evil", save("../../evil?x=1"));
     const out = exec("load evil\n");
@@ -240,7 +248,9 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
 Deno.test("load says it couldn't open a slot that doesn't decode", () => {
   const oldClient = gameClientState.client;
   let plaquesDown = 0;
-  gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
+  gameClientState.client = fakeGameClient({
+    endLoadingPlaque: () => plaquesDown++,
+  });
   try {
     localStorage.setItem("quake_save_bent", "5\ncomment\n0\n\u7fff\u7fff");
     const out = exec("load bent\n");
@@ -324,8 +334,9 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
 
 Deno.test("load refuses a version 6 save of another game, and a wrong version under kex", () => {
   const oldClient = gameClientState.client;
-  gameClientState.client = { endLoadingPlaque() {} };
-  const kex = (game) => KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n");
+  gameClientState.client = fakeGameClient({ endLoadingPlaque() {} });
+  const kex = (game: string) =>
+    KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n");
   try {
     putSave("kex", kex("mg1"));
     assertEqual(
@@ -381,10 +392,12 @@ Deno.test("a load that is refused leaves the running game as it was, and ends th
     }
   }
   const parms = new Array(16).fill("0").join("\n");
-  const save = (version, map) =>
+  const save = (version: number, map: string) =>
     [version, "comment", parms, "1", map, "0", ""].join("\n");
   let plaquesDown = 0;
-  gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
+  gameClientState.client = fakeGameClient({
+    endLoadingPlaque: () => plaquesDown++,
+  });
   try {
     cvar.cvarSetValue("nomonsters", 1);
     cvar.cvarSetValue("deathmatch", 1);
@@ -449,7 +462,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
   const oldState = client.cls.state;
   const oldSkill = rules.skill.value;
   cvar_ns.cvarRegisterVariable(rules.skill);
-  const linked = (e) => e.area.prev !== null && e.area.prev !== e.area;
+  const linked = (e: Edict) => e.area.prev !== null && e.area.prev !== e.area;
   try {
     await TD_MountBase();
     client.cls.state = client_host.ca_dedicated; // no local client connects
@@ -465,7 +478,10 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     // control: the load spawns the same map, which has more edicts than the
     // save's two, some of them linked
     const mapEdicts = server.sv.numEdicts;
-    const leftovers = () => server.sv.edicts.slice(2, mapEdicts);
+    const leftovers = () => {
+      assertExists(server.sv.edicts);
+      return server.sv.edicts.slice(2, mapEdicts);
+    };
     assert(mapEdicts > 2, "start spawns more than the save's edicts");
     assert(leftovers().some(linked), "some are linked");
     assertEqual(edict_mem.prEdictNum(0).v.solid, 4, "world solid (SOLID_BSP)");
@@ -490,7 +506,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
 
     // and one taken from past them again is zeroed whole, as Ironwail's
     // ED_Alloc does: what the map left outside its fields goes too
-    const left = server.sv.edicts[2];
+    const [left] = leftovers();
     left.baseline.modelindex = 5;
     left.baseline.origin[0] = 64;
     left.alpha = 3;
@@ -506,7 +522,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     putSave("kex", KEX_SAVE + "{\n}\n");
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.numEdicts, 3, "world, player and the empty one");
-    assertEqual(server.sv.edicts[2].free, true, "the empty block is free");
+    assertEqual(server.sv.edicts?.[2].free, true, "the empty block is free");
 
     // a damaged save whose block names a file that is no model is an error at
     // the console (Host_Error), not one that ends the program (Sys_Error)
@@ -515,7 +531,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
       KEX_SAVE + "/*\n// QuakeSpasm extended savegame\n" +
         'sv.model_precache 9 "progs.dat"\n*/\n',
     );
-    let error = null;
+    let error: unknown = null;
     output(() => {
       try {
         cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand);
@@ -539,7 +555,11 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
  * map, which its spawn frees ("No spawn function"), as a real map's spawn
  * frees what the skill or deathmatch inhibits.
  */
-async function loadOverNext(count, check, { unspawnable = false } = {}) {
+async function loadOverNext(
+  count: (mapEdicts: number) => number,
+  check: (mapEdicts: number, freed: number[]) => void,
+  { unspawnable = false } = {},
+): Promise<void> {
   let dropEnts = () => {};
   const oldState = client.cls.state;
   const oldSkill = rules.skill.value;
@@ -557,8 +577,10 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
       cmd.cmdExecuteString("map next", cmd_state.srcCommand);
       if (unspawnable) {
         // a .ent with one entity more, which each load of the map reads
+        const entities = server.sv.worldmodel?.entities;
+        assertExists(entities);
         const ents = new TextEncoder().encode(
-          server.sv.worldmodel.entities +
+          entities +
             '{\n"classname" "no_such_spawn"\n}\n',
         );
         const pack = handPack({
@@ -578,9 +600,11 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
       }
     });
     const mapEdicts = server.sv.numEdicts;
-    const freed = [];
+    const { edicts } = server.sv;
+    assertExists(edicts);
+    const freed: number[] = [];
     for (let i = 2; i < mapEdicts; i++) {
-      if (server.sv.edicts[i].free) freed.push(i);
+      if (edicts[i].free) freed.push(i);
     }
     const extra = '{\n"classname" "info_null"\n"origin" "0 0 0"\n}\n';
     putSave(
@@ -613,11 +637,11 @@ Deno.test("load of a save that fills a slot the map's spawn freed takes it", asy
   await loadOverNext((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
     assert(freed.length > 0, "next's spawn frees an edict");
     assert(
-      server.sv.worldmodel.entities.includes("no_such_spawn"),
+      server.sv.worldmodel?.entities?.includes("no_such_spawn"),
       "and so does the load's",
     );
     for (const i of freed) {
-      assertEqual(server.sv.edicts[i].free, false, "slot " + i + " loaded");
+      assertEqual(server.sv.edicts?.[i].free, false, "slot " + i + " loaded");
     }
     assertEqual(pr_edict.edAlloc().index, mapEdicts, "the next ED_Alloc");
   }, { unspawnable: true });
@@ -627,10 +651,10 @@ Deno.test("load takes a version 6 save of the running game directories, joined b
   const argv = comArgsState.comArgv;
   const { quakeContent } = await import("../../../src/games/quake/content.ts");
   // an unsafe map name stops the load just after the header
-  const save = (game) =>
+  const save = (game: string) =>
     KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n")
       .replace("\nstart\n", "\n../evil\n");
-  const passes = (game) => {
+  const passes = (game: string) => {
     putSave("kex", save(game));
     const out = exec("load kex\n");
     if (out.includes("Savegame has a bad map name: ../evil\n")) return true;
@@ -674,15 +698,8 @@ Deno.test("save is refused while the map was spawned with nomonsters", () => {
 });
 
 Deno.test("load turns nomonsters off before loading", () => {
-  const oldStorage = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "localStorage",
-  );
   const oldDemonum = client.cls.demonum;
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: { getItem: () => USABLE_SAVE },
-  });
+  using _storage = stubGlobal("localStorage", { getItem: () => USABLE_SAVE });
   try {
     cvar.cvarSetValue("nomonsters", 1);
     const text = output(() =>
@@ -703,19 +720,10 @@ Deno.test("load turns nomonsters off before loading", () => {
   } finally {
     cvar.cvarSetValue("nomonsters", 0);
     client.cls.demonum = oldDemonum;
-    if (oldStorage === undefined) {
-      delete globalThis.localStorage;
-    } else {
-      Object.defineProperty(globalThis, "localStorage", oldStorage);
-    }
   }
 });
 
 Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", () => {
-  const oldStorage = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "localStorage",
-  );
   const oldDemonum = client.cls.demonum;
   const registered = [];
   for (const v of [rules.deathmatch, rules.coop, rules.teamplay]) {
@@ -724,10 +732,7 @@ Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", 
       registered.push(v);
     }
   }
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: { getItem: () => USABLE_SAVE },
-  });
+  using _storage = stubGlobal("localStorage", { getItem: () => USABLE_SAVE });
   try {
     for (const name of ["deathmatch", "coop", "teamplay"]) {
       cvar.cvarSetValue(name, 1);
@@ -741,10 +746,5 @@ Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", 
       cvar.cvarSetValue(name, 0);
     }
     client.cls.demonum = oldDemonum;
-    if (oldStorage === undefined) {
-      delete globalThis.localStorage;
-    } else {
-      Object.defineProperty(globalThis, "localStorage", oldStorage);
-    }
   }
 });

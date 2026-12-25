@@ -1,6 +1,4 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import {
   addStain,
   lessenStains,
@@ -11,11 +9,19 @@ import {
   stainMaps,
   wipeStains,
 } from "../../src/fx/stain.ts";
-import { SURF_DRAWTURB } from "../../src/sim/model/types_brush.ts";
-import { makeBrushModel } from "../support/brush_model.ts";
+import { Entity } from "../../src/sim/entity_types.ts";
+import { Model } from "../../src/sim/model/types.ts";
+import { Hull, SURF_DRAWTURB } from "../../src/sim/model/types_brush.ts";
+import {
+  makeBrushModel,
+  type NodeFixture,
+  type SurfaceFixture,
+} from "../support/brush_model.ts";
 
 /** A 64x64 floor at z=0, 5x5 luxels 16 apart, under one node */
-function floor(flags = 0) {
+function floor(
+  flags = 0,
+): { root: NodeFixture; surfaces: SurfaceFixture[] } {
   const plane = { normal: [0, 0, 1] }, leaf = { contents: -1 };
   return {
     root: { plane, children: [leaf, leaf], numsurfaces: 1 },
@@ -28,13 +34,16 @@ function floor(flags = 0) {
   };
 }
 
-const floorWorld = (flags) => makeBrushModel(floor(flags));
+const floorWorld = (flags?: number) => makeBrushModel(floor(flags));
 
 /** The multiplier at luxel (s, t) */
-const luxel = (s, t) =>
-  Array.from(stainMaps.get(0).subarray((t * 5 + s) * 3, (t * 5 + s) * 3 + 3));
+function luxel(s: number, t: number): number[] {
+  const map = stainMaps.get(0);
+  assertExists(map);
+  return Array.from(map.subarray((t * 5 + s) * 3, (t * 5 + s) * 3 + 3));
+}
 
-function withCvars(strength, fn) {
+function withCvars(strength: number, fn: () => void) {
   const saved = [r_stains, r_stainfadetime, r_stainfadeammount].map((c) =>
     c.value
   );
@@ -60,7 +69,7 @@ Deno.test("a stain darkens the luxels inside its radius, by the distance in", ()
     assertEqual(luxel(2, 2).join(), "255,215,195");
     assertEqual(luxel(3, 2).join(), "255,247,243");
     assertEqual(luxel(4, 2).join(), "255,255,255");
-    assertEqual(world.surfaces.stained[0], 1);
+    assertEqual(world.surfaces?.stained[0], 1);
     assertEqual(stainChangedSurfaces.length, 1);
   });
 });
@@ -95,9 +104,13 @@ Deno.test("a brush entity takes a stain where it has moved and turned to", () =>
       },
       surfaces,
     });
-    const model = { ...world, hulls: [{ firstclipnode: 1 }] };
+    const hull = new Hull();
+    hull.firstclipnode = 1;
+    const ent = new Entity();
+    ent.model = Object.assign(new Model(), world, { hulls: [hull] });
+    ent.origin[0] = 100;
     // turned a quarter: the model's x runs along the world's y
-    const ent = { model, origin: [100, 0, 0], angles: [0, 90, 0] };
+    ent.angles[1] = 90;
     addStain(world, [100 - 16, 48, 0], -1, -1, -1, 8, [ent], 1);
     assertEqual(luxel(3, 1).join(), "247,247,247");
     assertEqual(luxel(1, 3).join(), "255,255,255");
@@ -109,6 +122,7 @@ Deno.test("stains fade a step each r_stainfadetime until they are gone", () => {
     const world = floorWorld();
     addStain(world, [32, 32, 0], -1, -1, -1, 4, [], 0);
     stainChangedSurfaces.length = 0;
+    assertExists(world.surfaces);
     world.surfaces.stainChanged[0] = 0;
     r_stainfadeammount.value = 3;
     lessenStains(0.5);
@@ -116,10 +130,10 @@ Deno.test("stains fade a step each r_stainfadetime until they are gone", () => {
     assertEqual(stainChangedSurfaces.length, 0);
     lessenStains(0.5);
     assertEqual(luxel(2, 2)[0], 254);
-    assertEqual(world.surfaces.stained[0], 1);
+    assertEqual(world.surfaces?.stained[0], 1);
     lessenStains(1);
     assertEqual(luxel(2, 2)[0], 255);
-    assertEqual(world.surfaces.stained[0], 0);
+    assertEqual(world.surfaces?.stained[0], 0);
     assertEqual(stainChangedSurfaces.length, 1);
   });
 });
@@ -131,6 +145,6 @@ Deno.test("r_stains 0 takes every stain off at once", () => {
     r_stains.value = 0;
     lessenStains(0.001);
     assertEqual(luxel(2, 2).join(), "255,255,255");
-    assertEqual(world.surfaces.stained[0], 0);
+    assertEqual(world.surfaces?.stained[0], 0);
   });
 });

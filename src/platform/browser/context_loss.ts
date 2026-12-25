@@ -39,6 +39,7 @@ import {
   vidSetRendererSetting,
   vidState,
 } from "../vid_state.ts";
+import { isFiniteNumber, isJsonObject, parseJson } from "../json.ts";
 import { sysErrorDisplayHook } from "../sys.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
 import { vidGeneration, vidRecreateRenderer } from "./video.ts";
@@ -120,10 +121,54 @@ export function glContextLossOnLeave(
   leave = fn;
 }
 
+function glParseStringRecord(value: unknown): Record<string, string> | null {
+  if (!isJsonObject(value)) return null;
+  const out: Record<string, string> = {};
+  for (const [name, text] of Object.entries(value)) {
+    if (typeof text !== "string") return null;
+    out[name] = text;
+  }
+  return out;
+}
+
+/** What a stored mark says to carry on with, or null when part of it is bad. */
+function glParseResume(value: unknown): LossResume | null {
+  if (!isJsonObject(value)) return null;
+  const { kind, map } = value;
+  if (kind === "none") return { kind };
+  if (typeof map !== "string") return null;
+  if (kind === "single") {
+    const { skill, slot } = value;
+    if (
+      !isFiniteNumber(skill) || (slot !== null && typeof slot !== "string")
+    ) return null;
+    return { kind, map, skill, slot };
+  }
+  if (kind !== "host") return null;
+  const { code, ticket, maxPlayers, hostName, options } = value;
+  const cvars = glParseStringRecord(value.cvars);
+  if (
+    typeof code !== "string" || typeof ticket !== "string" ||
+    !isFiniteNumber(maxPlayers) || typeof value.public !== "boolean" ||
+    cvars === null
+  ) return null;
+  return {
+    kind,
+    code,
+    ticket,
+    map,
+    maxPlayers,
+    hostName,
+    public: value.public,
+    options,
+    cvars,
+  };
+}
+
 /**
  * The mark of the page the fallback loaded, null in any other. It stays until
  * glDropLossResume, so a reload by hand before then still has it. One left for
- * another address, or too long ago, is removed.
+ * another address, or too long ago, or that can't be read, is removed.
  */
 export function glReadLossResume(
   lossPage: LossPage = browserPage,
@@ -131,14 +176,14 @@ export function glReadLossResume(
   try {
     const text = lossPage.storage.getItem(RESUME_KEY);
     if (text === null) return null;
-    const { at, address, resume } = JSON.parse(text) as {
-      at: number;
-      address: string;
-      resume: LossResume;
-    };
+    const mark = parseJson(text);
     if (
-      address === lossPage.address() && Date.now() - at < RESUME_MAX_AGE_MS
-    ) return resume;
+      isJsonObject(mark) && mark.address === lossPage.address() &&
+      isFiniteNumber(mark.at) && Date.now() - mark.at < RESUME_MAX_AGE_MS
+    ) {
+      const resume = glParseResume(mark.resume);
+      if (resume !== null) return resume;
+    }
     lossPage.storage.removeItem(RESUME_KEY);
     return null;
   } catch {

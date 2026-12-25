@@ -1,10 +1,27 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
 // alias-model animation (aliasSetupFrame, render/frontend/instances.ts) and
 // MOVETYPE_STEP movement (aliasSetupTransform), and the lerpflags the client sets for them.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
+import { makeAliasHdr, makeModel } from "../support/render_fakes.ts";
 import { snapshotFields } from "../support/sv_client_fixtures.ts";
+import type { CvarDesc } from "../../src/platform/cvar_desc.ts";
+import {
+  Entity,
+  EntityState,
+  entSyncBaseForModel,
+} from "../../src/sim/entity_types.ts";
+import type { Model } from "../../src/sim/model/types.ts";
+import {
+  type AliasHdr,
+  MAliasFrameDesc,
+} from "../../src/sim/model/types_alias.ts";
+import {
+  MSprite,
+  MSpriteFrame,
+  MSpriteGroup,
+  SPR_GROUP,
+} from "../../src/sim/model/types_sprite.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
@@ -15,13 +32,16 @@ const { aliasSetupFrame, aliasSetupTransform, LerpData, spriteFrame } =
   );
 const { clRelinkEntities } = await import("../../src/client/connection.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
+type LerpData = InstanceType<typeof LerpData>;
 // The front-end's lerp takes cl.time and whether e is the gun
-const rSetupAliasFrame = (e, hdr, f, ld) =>
-  aliasSetupFrame(e, hdr, f, cl.time, ld);
-const rSetupEntityTransform = (e, ld) =>
+const rSetupAliasFrame = (
+  e: Entity,
+  hdr: AliasHdr,
+  f: number,
+  ld: LerpData,
+) => aliasSetupFrame(e, hdr, f, cl.time, ld);
+const rSetupEntityTransform = (e: Entity, ld: LerpData) =>
   aliasSetupTransform(e, cl.time, e === cl.viewent, ld);
-const entityTypes = await import("../../src/sim/entity_types.ts");
-const { Entity, EntityState } = entityTypes;
 const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
@@ -56,13 +76,13 @@ const { TR_BindClient } = await import("../support/render_bind.ts");
 await import("../support/client_calls.ts");
 TR_BindClient();
 
-function setCvar(cvar, value) {
+function setCvar(cvar: CvarDesc, value: number): void {
   cvar.value = value;
   cvar.string = String(value);
 }
 
 // Runs fn with the lerp cvars and cl.time set, and restores them after.
-function withLerp(models, move, fn) {
+function withLerp(models: number, move: number, fn: () => void): void {
   const old = {
     models: r_lerpmodels.value,
     move: r_lerpmove.value,
@@ -80,29 +100,38 @@ function withLerp(models, move, fn) {
 }
 
 // frames 0 and 1: one pose each; frame 2: a two-pose group, 0.2 s per pose
-function makeHdr() {
-  return {
+function makeHdr(): AliasHdr {
+  const desc = (fields: Partial<MAliasFrameDesc>) =>
+    Object.assign(new MAliasFrameDesc(), fields);
+  return makeAliasHdr({
     numframes: 3,
     numposes: 4,
     frames: [
-      { firstpose: 0, numposes: 1, interval: 0 },
-      { firstpose: 1, numposes: 1, interval: 0 },
-      { firstpose: 2, numposes: 2, interval: 0.2 },
+      desc({ firstpose: 0, numposes: 1, interval: 0 }),
+      desc({ firstpose: 1, numposes: 1, interval: 0 }),
+      desc({ firstpose: 2, numposes: 2, interval: 0.2 }),
     ],
-  };
+  });
 }
 
-function makeEntity(name = "progs/ogre.mdl") {
-  const e = new Entity();
+function makeEntity(name = "progs/ogre.mdl"): Entity & { model: Model } {
   // a known model, as the callback of the list cvars reaches
   const model = modFindName(name);
   model.type = mod_alias;
   model.flags = 0;
-  e.model = model;
-  return e;
+  return Object.assign(new Entity(), { model });
 }
 
-function frame(e, hdr, f, time, ld) {
+/** What a model precache holds for an ogre */
+const ogreModel = () => makeModel({ name: "progs/ogre.mdl", type: mod_alias });
+
+function frame(
+  e: Entity,
+  hdr: AliasHdr,
+  f: number,
+  time: number,
+  ld: LerpData,
+): void {
   cl.time = time;
   e.frame = f;
   rSetupAliasFrame(e, hdr, f, ld);
@@ -162,20 +191,15 @@ Deno.test("an ST_FRAMETIME model's animation counts from syncbase", () =>
   }));
 
 Deno.test("an ST_FRAMETIME sprite group plays from its first frame when it appears", () => {
-  const { entSyncBaseForModel } = entityTypes;
-  const frames = [0, 1, 2, 3].map((i) => ({ i }));
-  const model = {
-    synctype: 2,
-    cache: {
-      data: {
-        numframes: 1,
-        frames: [{
-          type: 1,
-          frameptr: { numframes: 4, intervals: [0.1, 0.2, 0.3, 0.4], frames },
-        }],
-      },
-    },
-  };
+  const frames = Array.from({ length: 4 }, () => new MSpriteFrame());
+  const group = new MSpriteGroup();
+  group.numframes = 4;
+  group.intervals = new Float32Array([0.1, 0.2, 0.3, 0.4]);
+  group.frames = frames;
+  const sprite = new MSprite();
+  sprite.numframes = 1;
+  sprite.frames = [{ type: SPR_GROUP, frameptr: group }];
+  const model = makeModel({ synctype: 2, cache: { data: sprite } });
   const e = new Entity();
   e.model = model;
   e.frame = 0;
@@ -236,7 +260,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
 
 Deno.test("Mod_SetExtraFlags marks the game's double size and full light models", () => {
   const oldAssets = gameClientState.assets;
-  const flags = (name) => {
+  const flags = (name: string) => {
     const mod = makeEntity(name).model;
     modSetExtraFlags(mod);
     return [mod.doublesize, mod.fulllight].join();
@@ -421,7 +445,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     }
   }));
 
-function sendPacket(seq, x, effects) {
+function sendPacket(seq: number, x: number, effects: number): void {
   clSetServerSequence(seq);
   clSetValidSequence(seq);
   const pak = clGetEntityFrame(seq).packetEntities;
@@ -454,7 +478,7 @@ function saveClient() {
   };
 }
 
-function restoreClient(old) {
+function restoreClient(old: ReturnType<typeof saveClient>): void {
   clResetPrediction();
   sv.active = old.active;
   cl.maxclients = old.maxclients;
@@ -484,12 +508,7 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.maxclients = 1;
       cl.viewentity = 1;
       cl.numEntities = 4;
-      cl.modelPrecache[1] = {
-        name: "progs/ogre.mdl",
-        type: mod_alias,
-        flags: 0,
-        synctype: 0,
-      };
+      cl.modelPrecache[1] = ogreModel();
       clEntities[2]._lastPESeq = 0;
       clEntities[3]._lastPESeq = 0;
 
@@ -599,15 +618,8 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       cl.mtime[1] = 1.0;
       cl.mtime[0] = 1.1;
       cl.time = 1.05;
-      const model = {
-        name: "progs/ogre.mdl",
-        type: mod_alias,
-        flags: 0,
-        synctype: 0,
-      };
-
       const e = clEntities[2];
-      e.model = model;
+      e.model = ogreModel();
       e.msgtime = 1.1;
       e.forcelink = false;
       e.lerpflags = 0;
@@ -705,23 +717,29 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
 // U_LERPFINISH under PROTOCOL_ICARO (PE_LERPFINISH, PF_LERPFINISH): the real server
 // physics and datagram writers, then the client parser and relink.
 
+interface ThinkPlan {
+  interval: number;
+  /** MOVETYPE_NONE when absent */
+  movetype?: number;
+}
+
 // Runs one svPhysics frame over thinking entities, writes the datagram the
 // server would send, and has the client parse and link it. plans[num] is
-// that entity's think: { interval, movetype }. Calls check(bytes) with the
-// client state. staleFlags is the lerpflags the entities start with.
+// that entity's think. Calls check(bytes) with the client state. staleFlags is
+// the lerpflags the entities start with.
 async function lerpFinishRoundTrip(
-  plans,
-  check,
+  plans: Record<number, ThinkPlan>,
+  check: (bytes: Uint8Array) => void,
   staleFlags = 0,
-) {
-  const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
+): Promise<void> {
+  const { DFunction, OFS_RETURN, OP_CALL0, OP_DONE } = await import(
     "../../src/vm/opcodes.ts"
   );
   const { prAllocEdicts } = await import("../../src/vm/progs_init.ts");
   const { statementCode } = await import("../support/synthetic_progs.ts");
   const { qcvm } = await import("../../src/vm/progs.ts");
   const { serverState } = await import("../support/server_state.ts");
-  const { svs } = await import("../../src/server/state.ts");
+  const { Client, svs } = await import("../../src/server/state.ts");
   const { svPhysics } = await import("../../src/server/physics.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
     "../../src/server/entity_send.ts"
@@ -811,23 +829,16 @@ async function lerpFinishRoundTrip(
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     qcvm.prGlobalsInt[G_THINK] = 2;
-    qcvm.prBuiltins = [null, () => {
+    qcvm.prBuiltins = [() => {}, () => {
       const e = edicts[gs.self];
       e.v.frame = e.v.frame + 1;
       e.v.nextthink = gs.time + plans[gs.self].interval;
     }];
     qcvm.prNumbuiltins = 2;
-    const fn = (firstStatement) => ({
-      firstStatement,
-      parmStart: 0,
-      locals: 0,
-      profile: 0,
-      sName: 0,
-      numparms: 0,
-      parmSize: [],
-    });
+    const fn = (firstStatement: number) =>
+      Object.assign(new DFunction(), { firstStatement });
     // 1: the think; 2: its builtin; 3: does nothing
-    qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
+    qcvm.prFunctions = [new DFunction(), fn(0), fn(-1), fn(1)];
     qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_THINK, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
@@ -863,15 +874,8 @@ async function lerpFinishRoundTrip(
     msgIo.msgWriteByte(msg, protocol.svc_serversequence);
     msgIo.msgWriteLong(msg, 1);
     msgIo.msgWriteByte(msg, 0); // no base
-    const client = {
-      frames: snapshotFields().frames,
-      outgoingSequence: 1,
-      deltaSequence: -1,
-      peCursor: 0,
-      csqc: {},
-      hold: {},
-      move: {},
-    };
+    const client = new Client();
+    client.outgoingSequence = 1;
     const pvs = new Uint8Array([1]);
     svWritePlayersToClient(client, edicts[1], pvs, msg);
     svWriteEntitiesToClient(client, edicts[1], pvs, msg);
@@ -883,12 +887,7 @@ async function lerpFinishRoundTrip(
     cls.signon = 4; // SIGNONS: no reply to the server
     cl.maxclients = 1;
     cl.viewentity = 1;
-    cl.modelPrecache[1] = {
-      name: "progs/ogre.mdl",
-      type: mod_alias,
-      flags: 0,
-      synctype: 0,
-    };
+    cl.modelPrecache[1] = ogreModel();
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(4096);
     net_framing.netMessage.maxsize = 4096;
@@ -945,7 +944,7 @@ const MOVETYPE_STEP = 4;
 
 Deno.test("a 0.2 s think reaches the client as lerpfinish", async () => {
   // 1: the player; 2: a walking monster; 3: an animating MOVETYPE_NONE
-  const plans = {
+  const plans: Record<number, ThinkPlan> = {
     1: { interval: 0.2 },
     2: { interval: 0.2, movetype: MOVETYPE_STEP },
     3: { interval: 0.5 },

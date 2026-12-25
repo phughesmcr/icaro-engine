@@ -7,6 +7,7 @@
  * @module
  */
 
+import { assertNever } from "../platform/assert_never.ts";
 import { crcBlock } from "../util/crc.ts";
 
 /** Maximum number of directory entries permitted in a single `.pak` file (`common.c`). */
@@ -244,10 +245,8 @@ export function pakValidationMessage(code: PakValidationCode): string {
       return "too many files";
     case "file_outside_pak":
       return "a file outside the pak";
-    default: {
-      const _exhaustive: never = code;
-      return _exhaustive;
-    }
+    default:
+      return assertNever(code);
   }
 }
 

@@ -1,8 +1,20 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual, assertNear, assertThrows } from "../../support/assert.ts";
+import * as THREE from "three";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertNear,
+  assertThrows,
+} from "../../support/assert.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
-import { handPack } from "../../support/hand_pack.ts";
+import { handPack, type HandPackEntry } from "../../support/hand_pack.ts";
+import { aliasOf, pixelsOf, skelOf } from "../../support/model_parts.ts";
+import { makeEntity } from "../../support/render_fakes.ts";
+import type { AliasMeshData } from "../../../src/render/mesh_handles.ts";
+import type { SkelTemplate } from "../../../src/render/skeleton_draw.ts";
+import type { Entity } from "../../../src/sim/entity_types.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
@@ -35,7 +47,7 @@ const { md5NearestNormal, md5SkinPose } = await import(
 );
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");
 const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
-const { cl, clEntities } = await import(
+const { cl, clEntities, Scoreboard } = await import(
   "../../../src/client/session.ts"
 );
 const { playerSkinHandle, playerSkinsBind, playerSkinsTranslate } =
@@ -46,10 +58,47 @@ const { threeResources } = await import("../../../src/render/model_upload.ts");
 playerSkinsBind(threeResources);
 
 /** The texture of player `playernum`'s skin 0 of `hdr`, made or rebuilt now */
-// deno-lint-ignore no-explicit-any
-function skinOf(playernum: number, hdr: any) {
+function skinOf(playernum: number, hdr: AliasHdr) {
   return rTexture(playerSkinHandle(playernum, hdr, 0));
 }
+
+/** The header `mod` is drawn with: its MD5's, or the .mdl's */
+function drawnHeader(mod: Model): AliasHdr {
+  const hdr = alias_mod.modEnhancedAliasHeader(mod);
+  assertExists(hdr, "a header to draw");
+  return hdr;
+}
+
+/** The 8-bit pixels of skin `skinnum` */
+function skinTexels(hdr: AliasHdr, skinnum: number): Uint8Array {
+  const texels = hdr.texels[skinnum];
+  assertInstanceOf(texels, Uint8Array);
+  return texels;
+}
+
+function meshDataOf(hdr: AliasHdr): AliasMeshData {
+  const mesh = rMesh(hdr.mesh);
+  assertExists(mesh, "a mesh");
+  return mesh;
+}
+
+/** What the GPU skins a skeletal model from */
+function templateOf(hdr: AliasHdr): SkelTemplate {
+  const { skel } = meshDataOf(hdr);
+  assertExists(skel, "a skeletal template");
+  return skel;
+}
+
+/** The poses `e` was last drawn from */
+function boneTextureOf(e: Entity): THREE.DataTexture {
+  const texture = cacheOf(e).aliasLerpMaterial?.boneTexture;
+  assertInstanceOf(texture, THREE.DataTexture);
+  return texture;
+}
+
+const scoreboard = (colors: number) =>
+  Object.assign(new Scoreboard(), { colors });
+
 const { rAvertexNormals } = await import("../../../src/sim/model/normals.ts");
 const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
 const {
@@ -71,9 +120,16 @@ const encoder = new TextEncoder();
 
 // Synthetic files
 
+interface Md5MeshOptions {
+  weights?: string[];
+  /** The weights of each of the three vertices */
+  counts?: [first: number, count: number][];
+  nummeshes?: number;
+}
+
 // Two joints: root at the origin and child 10 up. v0 and v1 hang off root,
 // v2 off child, so moving child moves only v2.
-function md5mesh(shader, opts = {}) {
+function md5mesh(shader: string, opts: Md5MeshOptions = {}): string {
   const weights = opts.weights !== undefined ? opts.weights : [
     "weight 0 0 1 ( 10 0 0 )",
     "weight 1 0 1 ( 0 10 0 )",
@@ -82,7 +138,7 @@ function md5mesh(shader, opts = {}) {
   const counts = opts.counts !== undefined ?
     opts.counts :
     [[0, 1], [1, 1], [2, 1]];
-  const meshOf = (shader) =>
+  const meshOf = (shader: string) =>
     `mesh {
 	shader "${shader}"
 	numverts 3
@@ -173,7 +229,7 @@ function buildMdl() {
 }
 
 // A qpic: int width, int height, then 8-bit pixels
-function lmp(width, height, fill) {
+function lmp(width: number, height: number, fill: number): Uint8Array {
   const bytes = new Uint8Array(8 + width * height);
   const view = new DataView(bytes.buffer);
   view.setInt32(0, width, true);
@@ -182,29 +238,43 @@ function lmp(width, height, fill) {
   return bytes;
 }
 
-function addPack(entries) {
+type FileEntry = [name: string, body: Uint8Array];
+
+function addPack(entries: FileEntry[]): void {
   let size = 0;
   for (const [, body] of entries) size += body.length;
   const data = new Uint8Array(size);
-  const files = [];
+  const files: HandPackEntry[] = [];
   let pos = 0;
   for (const [name, body] of entries) {
     data.set(body, pos);
-    files.push({ name: name, filepos: pos, filelen: body.length });
+    files.push({ name, filepos: pos, filelen: body.length });
     pos += body.length;
   }
 
-  comAddPack(handPack({ files: files, data: data.buffer }));
+  comAddPack(handPack({ files, data: data.buffer }));
 }
 
 let serial = 0;
 
+interface ModelOptions {
+  /** The .md5mesh's text; null for no file */
+  mesh?: string | null;
+  /** The .md5anim's text; null for no file */
+  anim?: string | null;
+  nummeshes?: number;
+  /** The fill of each .lmp, per skin per frame */
+  skins?: number[][];
+  /** More files, named from the shader (an image skin) */
+  files?: (shader: string) => FileEntry[];
+}
+
 // progs/<name>.mdl and, unless left out, its .md5mesh, .md5anim and skins
 // in one pack. Returns the base name and shader.
-function addModel(opts = {}) {
+function addModel(opts: ModelOptions = {}): string {
   const name = "progs/__md5_" + (serial++);
   const shader = name.substring(6);
-  const entries = [[name + ".mdl", buildMdl()]];
+  const entries: FileEntry[] = [[name + ".mdl", buildMdl()]];
   if (opts.mesh !== null) {
     entries.push([
       name + ".md5mesh",
@@ -221,7 +291,7 @@ function addModel(opts = {}) {
       encoder.encode(opts.anim !== undefined ? opts.anim : MD5ANIM),
     ]);
   }
-  const skins = opts.skins !== undefined ? opts.skins : [[3]]; // fills, per skin per frame
+  const skins = opts.skins !== undefined ? opts.skins : [[3]];
   skins.forEach((frames, s) =>
     frames.forEach((fill, f) =>
       entries.push([
@@ -231,7 +301,6 @@ function addModel(opts = {}) {
       ])
     )
   );
-  // more files, named from the shader (an image skin)
   if (opts.files !== undefined) {
     for (const [file, body] of opts.files(shader)) entries.push([file, body]);
   }
@@ -240,7 +309,10 @@ function addModel(opts = {}) {
 }
 
 // Runs fn (sync or async) with r_enhancedmodels at value
-async function withEnhanced(value, fn) {
+async function withEnhanced<T>(
+  value: number,
+  fn: () => T,
+): Promise<Awaited<T>> {
   const oldValue = alias_mod.r_enhancedmodels.value;
   const oldString = alias_mod.r_enhancedmodels.string;
   alias_mod.r_enhancedmodels.value = value;
@@ -279,6 +351,7 @@ Deno.test("MD5_ParseModel reads every mesh, the later ones as extra", () => {
     MD5ANIM,
   );
   assertEqual(md5.shader, "x", "first shader");
+  assertExists(md5.extra);
   assertEqual(md5.extra.length, 2, "two more");
   assertEqual(md5.extra[0].shader, "x_1", "second shader");
   assertEqual(md5.extra[1].shader, "x_2", "third shader");
@@ -303,8 +376,9 @@ Deno.test("MD5 skins: an image skin of any format, and each mesh's own skins", (
       ],
     });
     const mod = model_mod.modForName(name + ".mdl", true);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    const hdr = drawnHeader(mod);
     assertEqual(hdr.numskins, 1, "numskins");
+    assertExists(hdr.surfaces);
     assertEqual(hdr.surfaces.length, 1, "one more mesh");
     const second = hdr.surfaces[0];
     assertEqual(second.mesh !== hdr.mesh, true, "a mesh of its own");
@@ -352,7 +426,7 @@ Deno.test("MD5 skins: an .md5mesh with only image skins keeps no 8-bit pixels", 
       ) => [["progs/" + shader + "_00_00.tga", new Uint8Array(8)]],
     });
     const mod = model_mod.modForName(name + ".mdl", true);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    const hdr = drawnHeader(mod);
     assertEqual(hdr.numskins, 1, "the image is a skin");
     assertEqual(hdr.glTextureNum[0][0] >= 0, true, "with a texture");
     assertEqual(hdr.texels[0], 0, "no texels for player colours");
@@ -367,9 +441,7 @@ Deno.test("MD5 skins: an image beats an .lmp of the same name, as in Ironwail", 
         ["progs/" + shader + "_00_00.png", new Uint8Array(8)],
       ],
     });
-    const hdr = alias_mod.modEnhancedAliasHeader(
-      model_mod.modForName(name + ".mdl", true),
-    );
+    const hdr = drawnHeader(model_mod.modForName(name + ".mdl", true));
     assertEqual(hdr.numskins, 1, "one skin");
     assertEqual(hdr.texels[0], 0, "the .lmp was not loaded");
   }));
@@ -382,12 +454,10 @@ Deno.test("MD5 skins: the skin size and texels come from a later .lmp when skin 
         ["progs/" + shader + "_00_00.tga", new Uint8Array(8)],
       ],
     });
-    const hdr = alias_mod.modEnhancedAliasHeader(
-      model_mod.modForName(name + ".mdl", true),
-    );
+    const hdr = drawnHeader(model_mod.modForName(name + ".mdl", true));
     assertEqual(hdr.numskins, 2, "two skins");
     assertEqual(hdr.texels[0], 0, "no texels for the image");
-    assertEqual(hdr.texels[1][0], 4, "texels of the .lmp");
+    assertEqual(skinTexels(hdr, 1)[0], 4, "texels of the .lmp");
     assertEqual(hdr.skinwidth, 16, "the .lmp's width");
     assertEqual(hdr.skinheight, 8, "the .lmp's height");
   }));
@@ -452,7 +522,7 @@ Deno.test("MD5 vertices keep their four strongest weights, renormalised", () => 
 });
 
 Deno.test("MD5_ParseModel rejects a missing anim and bad indices", () => {
-  const cases = [
+  const cases: [mesh: string, anim: string | null, message: string][] = [
     [md5mesh("x"), null, "has no poses"],
     [
       md5mesh("x", {
@@ -470,10 +540,11 @@ Deno.test("MD5_ParseModel rejects a missing anim and bad indices", () => {
     ["MD5Version 11", MD5ANIM, 'expected "10"'],
   ];
   for (const [mesh, anim, message] of cases) {
-    let error = null;
+    let error: Error | null = null;
     try {
       gl_md5.md5ParseModel("progs/x.md5mesh", mesh, anim);
     } catch (e) {
+      assertInstanceOf(e, Error);
       error = e;
     }
 
@@ -550,9 +621,9 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
       ),
       counts: [[0, 1], [1, 1], [2, 5]],
     });
-    const name = addModel({ mesh: mesh });
-    const printed = [];
-    const developer = [];
+    const name = addModel({ mesh });
+    const printed: string[] = [];
+    const developer: string[] = [];
     conSetPrintFunctions(
       (fmt) => printed.push(String(fmt)),
       (fmt) => developer.push(String(fmt)),
@@ -563,7 +634,7 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
     } finally {
       conSetPrintFunctions(null, null);
     }
-    const notice = (line) => line.includes("influences per vertex");
+    const notice = (line: string) => line.includes("influences per vertex");
     assertEqual(developer.filter(notice).length, 1, "Con_DPrintf");
     assertEqual(printed.filter(notice).length, 0, "not Con_Printf");
   }));
@@ -572,8 +643,8 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
   withEnhanced(1, () => {
     const name = addModel();
     const mod = model_mod.modForName(name + ".mdl", true);
-    const mdl = model_mod.modExtradata(mod);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    const mdl = aliasOf(model_mod.modExtradata(mod));
+    const hdr = drawnHeader(mod);
 
     assertEqual(
       mod.md5state,
@@ -597,7 +668,7 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
     assertEqual(hdr.numskins, 1, "numskins");
     assertEqual(hdr.skinwidth, 16, "skinwidth");
     assertEqual(hdr.skinheight, 8, "skinheight");
-    assertEqual(hdr.texels[0][0], 3, "texels");
+    assertEqual(skinTexels(hdr, 0)[0], 3, "texels");
     const slots = hdr.glTextureNum[0];
     assertEqual(
       slots[0] !== null && slots[0] !== undefined,
@@ -613,32 +684,31 @@ Deno.test("MD5 skins: several skins, and two frames fill four slots", () =>
   withEnhanced(1, () => {
     const name = addModel({ skins: [[1, 2], [4]] });
     const mod = model_mod.modForName(name + ".mdl", true);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    const hdr = drawnHeader(mod);
     assertEqual(hdr.numskins, 2, "numskins");
     const a = hdr.glTextureNum[0];
     assertEqual(a[0] !== a[1], true, "two frames");
     assertEqual(a[2], a[0], "slot 2 is frame 0");
     assertEqual(a[3], a[1], "slot 3 is frame 1");
-    assertEqual(hdr.texels[1][0], 4, "skin 1 texels");
+    assertEqual(skinTexels(hdr, 1)[0], 4, "skin 1 texels");
   }));
 
 Deno.test("r_enhancedmodels 0 draws the .mdl, and 1 loads the MD5 when first drawn", async () => {
-  let mod;
-  let mdl;
   const name = addModel();
-  await withEnhanced(0, () => {
-    mod = model_mod.modForName(name + ".mdl", true);
-    mdl = model_mod.modExtradata(mod);
+  const { mod, mdl } = await withEnhanced(0, () => {
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const mdl = aliasOf(model_mod.modExtradata(mod));
     assertEqual(mod.md5state, types_mod.MD5_UNTRIED, "not looked for");
-    assertEqual(alias_mod.modEnhancedAliasHeader(mod), mdl, "off: the .mdl");
+    assertEqual(drawnHeader(mod), mdl, "off: the .mdl");
+    return { mod, mdl };
   });
   await withEnhanced(1, () => {
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
+    const hdr = drawnHeader(mod);
     assertEqual(hdr !== mdl && hdr.md5 != null, true, "on: the MD5");
   });
   await withEnhanced(
     0,
-    () => assertEqual(alias_mod.modEnhancedAliasHeader(mod), mdl, "off again"),
+    () => assertEqual(drawnHeader(mod), mdl, "off again"),
   );
 });
 
@@ -651,7 +721,7 @@ Deno.test("a bad or incomplete MD5 leaves the .mdl, with a warning", () =>
       const mod = model_mod.modForName(name + ".mdl", true);
       assertEqual(mod.md5hdr, null, "no md5hdr");
       assertEqual(
-        alias_mod.modEnhancedAliasHeader(mod),
+        drawnHeader(mod),
         model_mod.modExtradata(mod),
         "the .mdl",
       );
@@ -693,7 +763,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
         "progs/%2e%2e/__md5_percent",
       ]
     ) {
-      const asked = [];
+      const asked: number[] = [];
       const mdl = buildMdl();
       // a lazily opened pak: the .mdl is here, the MD5 files are not yet
       comAddPack(handPack({
@@ -723,22 +793,9 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
 
 // Drawing
 
-function buildEntity(mod) {
-  return {
-    frame: 0,
-    lerpflags: 0,
-    customSkin: null,
-    skelBones: null,
-    colormap: 0,
-    skinnum: 0,
-    model: mod,
-    origin: new Float32Array(3),
-    angles: new Float32Array(3),
-    currentorigin: new Float32Array(3),
-    currentangles: new Float32Array(3),
-    previousorigin: new Float32Array(3),
-    previousangles: new Float32Array(3),
-  };
+// A new entity's lerpflags would reset its interpolation at the first draw
+function buildEntity(mod: Model): Entity {
+  return makeEntity({ model: mod, lerpflags: 0 });
 }
 
 const DOTS = new Float32Array(162).fill(1);
@@ -748,8 +805,8 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
   withEnhanced(1, () => {
     const name = addModel();
     const mod = model_mod.modForName(name + ".mdl", true);
-    const mdl = model_mod.modExtradata(mod);
-    const md5 = alias_mod.modEnhancedAliasHeader(mod);
+    const mdl = aliasOf(model_mod.modExtradata(mod));
+    const md5 = drawnHeader(mod);
     const e = buildEntity(mod);
     const lerpdata = new LerpData();
     const lightspot = new Float32Array(3);
@@ -759,26 +816,28 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     drawAlias(e, mdl, DOTS, SHADE);
     setupFrame(e, mdl, 0, lerpdata);
     drawShadow(aliasTable, lightspot, shadevector);
-    const mdlIndex = gl_mesh.glDrawAliasFrame(mdl.mesh, 0).indexAttr;
+    const mdlFrame = gl_mesh.glDrawAliasFrame(mdl.mesh, 0);
+    assertExists(mdlFrame);
     assertEqual(
-      cacheOf(e).aliasShadowGeo!.index,
-      mdlIndex,
+      cacheOf(e).aliasShadowGeo?.index,
+      mdlFrame.indexAttr,
       ".mdl shadow index",
     );
 
     e.frame = 1;
     drawAlias(e, md5, DOTS, SHADE);
     const t1 = gl_skel.glDrawSkelFrame(md5.mesh, 1);
+    assertExists(t1);
     assertEqual(
-      cacheOf(e).aliasGeo!.index,
-      rMesh(md5.mesh).skel.indexAttr,
+      cacheOf(e).aliasGeo?.index,
+      templateOf(md5).indexAttr,
       "MD5 index (the skinned template's)",
     );
     setupFrame(e, md5, 1, lerpdata);
     assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
     drawShadow(aliasTable, lightspot, shadevector);
     assertEqual(
-      cacheOf(e).aliasShadowGeo!.index,
+      cacheOf(e).aliasShadowGeo?.index,
       t1.indexAttr,
       "shadow rebuilt for the MD5",
     );
@@ -794,10 +853,10 @@ Deno.test("an alias entity whose colormap names a player wears that player's ski
   withEnhanced(0, () => {
     const name = addModel({ skins: [[3]] });
     const mod = model_mod.modForName(name + ".mdl", true);
-    const mdl = model_mod.modExtradata(mod);
+    const mdl = aliasOf(model_mod.modExtradata(mod));
     const old = { scores: cl.scores, maxclients: cl.maxclients };
     try {
-      cl.scores = [{ colors: 0x4c }, { colors: 0x21 }];
+      cl.scores = [scoreboard(0x4c), scoreboard(0x21)];
       cl.maxclients = 2;
       playerSkinsTranslate(0, 0x4c, clEntities);
       playerSkinsTranslate(1, 0x21, clEntities);
@@ -857,29 +916,29 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
     colormap: ent.colormap,
   };
   try {
-    cl.scores = [{ colors: 0x4c }];
+    cl.scores = [scoreboard(0x4c)];
     cl.maxclients = 1;
     ent.skinnum = 0;
     ent.colormap = 1;
     ent.frame = 0;
     ent.lerpflags = 0;
 
-    for (const [base, translates] of [[name, true], [bare, false]]) {
-      let mod;
-      let mdl;
-      let md5;
+    for (
+      const [base, translates] of [[name, true], [bare, false]] as const
+    ) {
       // translated while r_enhancedmodels was 0: the .mdl's skin
-      await withEnhanced(0, () => {
-        mod = model_mod.modForName(base + ".mdl", true);
-        mdl = model_mod.modExtradata(mod);
+      const { mod, mdl } = await withEnhanced(0, () => {
+        const mod = model_mod.modForName(base + ".mdl", true);
+        const mdl = aliasOf(model_mod.modExtradata(mod));
         ent.model = mod;
         playerSkinsTranslate(0, 0, clEntities);
+        return { mod, mdl };
       });
       const mdlTexture = skinOf(0, mdl);
       assertEqual(mdlTexture !== null, true, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
-        md5 = alias_mod.modEnhancedAliasHeader(mod);
+        const md5 = drawnHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
         drawAlias(ent, md5, DOTS, SHADE);
         const texture = skinOf(0, md5);
@@ -890,7 +949,7 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
             base + ": translated for the MD5, apart from the .mdl's",
           );
           assertEqual(
-            texture.image.width,
+            pixelsOf(texture).width,
             16,
             base + ": at the MD5 skin width",
           );
@@ -927,7 +986,7 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
 // Lazily opened paks
 
 // A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
-function makePak(entries) {
+function makePak(entries: FileEntry[]): Uint8Array<ArrayBuffer> {
   let dirofs = 12;
   for (const [, body] of entries) dirofs += body.length;
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
@@ -948,20 +1007,23 @@ function makePak(entries) {
 }
 
 // Stub fetch serving files by URL, honouring Range; logs each request
-function stubFetch(files, log) {
-  return (url, init) => {
+function stubFetch(
+  files: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  log: string[],
+) {
+  return (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
     const body = files.get(url);
-    const range = init !== undefined && init.headers !== undefined ?
-      init.headers.Range :
-      undefined;
-    log.push(url + (range === undefined ? "" : " " + range));
+    const range = new Headers(init?.headers).get("Range");
+    log.push(url + (range === null ? "" : " " + range));
     if (body === undefined) {
       return Promise.resolve(new Response("missing", { status: 404 }));
     }
-    if (range === undefined) {
+    if (range === null) {
       return Promise.resolve(new Response(body, { status: 200 }));
     }
     const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    assertExists(m, "a range of bytes");
     const start = parseInt(m[1], 10);
     const end = Math.min(parseInt(m[2], 10), body.length - 1);
     return Promise.resolve(
@@ -977,10 +1039,10 @@ Deno.test("a lazy pak fetches the .md5mesh and .md5anim when the model loads", (
   lazyTest(false));
 Deno.test("a failed MD5 fetch leaves the .mdl", () => lazyTest(true));
 
-async function lazyTest(fail) {
+async function lazyTest(fail: boolean): Promise<void> {
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
-  const log = [];
+  const log: string[] = [];
   const name = "progs/__md5_lazy" + (fail ? "_fail" : "");
   const shader = name.substring(6);
   const pak = makePak([
@@ -1002,7 +1064,7 @@ async function lazyTest(fail) {
       const mod = model_mod.modForName(name + ".mdl", true);
       assertEqual(mod.md5state, types_mod.MD5_PENDING, "fetching");
       assertEqual(
-        alias_mod.modEnhancedAliasHeader(mod),
+        drawnHeader(mod),
         model_mod.modExtradata(mod),
         ".mdl meanwhile",
       );
@@ -1014,7 +1076,7 @@ async function lazyTest(fail) {
       if (fail) {
         assertEqual(mod.md5hdr, null, "no MD5");
         assertEqual(
-          alias_mod.modEnhancedAliasHeader(mod),
+          drawnHeader(mod),
           model_mod.modExtradata(mod),
           "the .mdl",
         );
@@ -1027,7 +1089,7 @@ async function lazyTest(fail) {
         "MD5 loaded",
       );
       assertEqual(
-        mod.md5hdr.numskins,
+        mod.md5hdr?.numskins,
         1,
         "its .lmp skin, fetched with the pak",
       );
@@ -1051,8 +1113,9 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
   withEnhanced(1, () => {
     const name = addModel();
     const mod = model_mod.modForName(name + ".mdl", true);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
-    const t = rMesh(hdr.mesh).skel;
+    const hdr = drawnHeader(mod);
+    const md5 = skelOf(hdr);
+    const t = templateOf(hdr);
     assertEqual(t.numjoints, 2, "bones");
     assertEqual(t.numposes, 2, "poses");
     assertEqual(t.posAttr.count, 3, "vertices");
@@ -1063,8 +1126,9 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
     const tex = t.boneTexture;
     assertEqual(tex.image.width, 1024, "row of texels");
     const texels = tex.image.data;
-    for (let i = 0; i < hdr.md5.posedata.length; i++) {
-      assertEqual(texels[i], hdr.md5.posedata[i], "texel " + i);
+    assertExists(texels);
+    for (let i = 0; i < md5.posedata.length; i++) {
+      assertEqual(texels[i], md5.posedata[i], "texel " + i);
     }
     // pose 1 moves the child up 10: the third row of its matrix, translation
     assertNear(texels[(1 * 2 + 1) * 12 + 11], 10, 1e-4, "pose 1 child z");
@@ -1074,12 +1138,13 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
       "winding turned like the .mdl's",
     );
     assertEqual(
-      Array.from(hdr.md5.indexes).join(),
+      Array.from(md5.indexes).join(),
       "0,1,2",
       "turned into a copy: the model's own triangles keep the .mdl's winding",
     );
     // one index and one uv: the template's, a CPU pose's and the shadow's
     const p1 = gl_skel.glDrawSkelFrame(hdr.mesh, 1);
+    assertExists(p1);
     assertEqual(p1.indexAttr, t.indexAttr, "one index");
     assertEqual(p1.uvAttr, t.uvAttr, "one uv");
     assertEqual(
@@ -1090,11 +1155,11 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
     assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 2), null, "no pose 2");
     assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, -1), null, "no pose -1");
     // the sphere holds both poses: the child's vertex at z 0 and, posed, 10 up
-    const mesh = rMesh(hdr.mesh);
+    const mesh = meshDataOf(hdr);
     const pos = new Float32Array(9);
     let lo = Infinity, hi = -Infinity;
     for (let p = 0; p < 2; p++) {
-      md5SkinPose(hdr.md5, p, pos, null, null);
+      md5SkinPose(md5, p, pos, null, null);
       for (let i = 2; i < 9; i += 3) {
         lo = Math.min(lo, pos[i]);
         hi = Math.max(hi, pos[i]);
@@ -1111,18 +1176,18 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   const mod = model_mod.modForName(name + ".iqm", true);
   assertEqual(mod.type, types_mod.mod_alias, "an alias model");
   assertEqual(mod.numframes, 1, "a frame an animation");
-  const hdr = model_mod.modExtradata(mod);
-  assertEqual(hdr.md5.numjoints, 2, "its skeleton");
+  const hdr = aliasOf(model_mod.modExtradata(mod));
+  assertEqual(skelOf(hdr).numjoints, 2, "its skeleton");
   assertEqual(hdr.numskins, 1, "one skin, the placeholder");
-  const t = rMesh(hdr.mesh).skel;
+  const t = templateOf(hdr);
   assertEqual(t.numposes, 2, "template poses");
 
   const e = buildEntity(mod);
   const lerpdata = new LerpData();
   drawAlias(e, hdr, DOTS, SHADE);
-  assertEqual(cacheOf(e).aliasGeo!.index, t.indexAttr, "the template's index");
+  assertEqual(cacheOf(e).aliasGeo?.index, t.indexAttr, "the template's index");
   assertEqual(
-    cacheOf(e).aliasMesh!.frustumCulled,
+    cacheOf(e).aliasMesh?.frustumCulled,
     true,
     "culled by its sphere",
   );
@@ -1144,8 +1209,8 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   const name = "progs/__iqm_" + (serial++);
   addPack([[name + ".iqm", writeIqm()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
-  const hdr = model_mod.modExtradata(mod);
-  const t = rMesh(hdr.mesh).skel;
+  const hdr = aliasOf(model_mod.modExtradata(mod));
+  const t = templateOf(hdr);
 
   const a = buildEntity(mod);
   const b = buildEntity(mod);
@@ -1163,27 +1228,27 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   drawAlias(b, hdr, DOTS, SHADE);
   drawAlias(c, hdr, DOTS, SHADE);
 
-  const ta = cacheOf(a).aliasLerpMaterial!.boneTexture;
-  const tb = cacheOf(b).aliasLerpMaterial!.boneTexture;
-  const tc = cacheOf(c).aliasLerpMaterial!.boneTexture;
+  const ta = boneTextureOf(a);
+  const tb = boneTextureOf(b);
+  const tc = boneTextureOf(c);
   if (ta === t.boneTexture || ta === tb) {
     throw new Error("each such entity has a texture of its own");
   }
   assertEqual(tc, t.boneTexture, "the model's poses for one without");
-  assertEqual(ta.image.data[3], 7, "its joint 0, as the program set it");
-  assertEqual(tb.image.data[3], -7, "the other's");
+  assertEqual(ta.image.data?.[3], 7, "its joint 0, as the program set it");
+  assertEqual(tb.image.data?.[3], -7, "the other's");
   assertEqual(
-    cacheOf(a).aliasMesh!.frustumCulled,
+    cacheOf(a).aliasMesh?.frustumCulled,
     false,
     "the sphere is the poses'",
   );
   assertEqual(
-    cacheOf(c).aliasMesh!.frustumCulled,
+    cacheOf(c).aliasMesh?.frustumCulled,
     true,
     "an ordinary one is culled",
   );
   assertEqual(
-    cacheOf(a).aliasLerpMaterial!._state.pose1,
+    cacheOf(a).aliasLerpMaterial?._state.pose1,
     0,
     "from the texture's one pose",
   );
@@ -1192,7 +1257,7 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   a.skelBones = new Float32Array(12);
   drawAlias(a, hdr, DOTS, SHADE);
   assertEqual(
-    cacheOf(a).aliasLerpMaterial!.boneTexture,
+    boneTextureOf(a),
     t.boneTexture,
     "mismatch",
   );
@@ -1207,14 +1272,14 @@ function loadIqmHeader() {
   const name = "progs/__iqm_handle_" + (serial++);
   addPack([[name + ".iqm", writeIqm0()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
-  return { mod, hdr: model_mod.modExtradata(mod) };
+  return { mod, hdr: aliasOf(model_mod.modExtradata(mod)) };
 }
 const skel0 = loadIqmHeader();
 
 Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow", () => {
   const { mod, hdr } = skel0;
   assertEqual(hdr.mesh, 0, "the first handle");
-  assertEqual(rMesh(hdr.mesh).skel !== null, true, "GPU skinning");
+  assertEqual(meshDataOf(hdr).skel !== null, true, "GPU skinning");
   assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0) !== null, true, "CPU pose");
   const e = buildEntity(mod);
   const t = newInstanceTable(1); // pose 0, blend 0, at the origin
@@ -1239,8 +1304,9 @@ Deno.test("an IQM of several materials is a row a surface, each with its own ski
   const name = "progs/__iqm_multi_" + (serial++);
   addPack([[name + ".iqm", writeIqm(m)]]);
   const mod = model_mod.modForName(name + ".iqm", true);
-  const hdr = model_mod.modExtradata(mod);
-  assertEqual(hdr.md5.shader, "skin_a.png", "the first surface's material");
+  const hdr = aliasOf(model_mod.modExtradata(mod));
+  assertEqual(skelOf(hdr).shader, "skin_a.png", "the first surface's material");
+  assertExists(hdr.surfaces);
   assertEqual(hdr.surfaces.length, 1, "one more surface, not one a mesh");
   assertEqual(hdr.surfaces[0].mesh !== hdr.mesh, true, "a mesh of its own");
   const first = hdr.glTextureNum[0][0];
@@ -1283,8 +1349,11 @@ Deno.test("an IQM of several materials is a row a surface, each with its own ski
   instancesWriteAlias(t2, e, hdr, 1, false, 0);
   assertEqual(t2.skinImage[0], "f.png", "body and arm: the fallback");
   assertEqual(t2.skinImage[1], "h.png", "head: its own");
-  e.customSkin.surfaces = new Map([["arm", "a.png"]]);
-  e.customSkin.fallback = "";
+  e.customSkin = {
+    ...e.customSkin,
+    surfaces: new Map([["arm", "a.png"]]),
+    fallback: "",
+  };
   const t3 = newInstanceTable(4);
   instancesWriteAlias(t3, e, hdr, 1, false, 0);
   assertEqual(t3.skinImage[0], "a.png", "any mesh of a surface names it");
@@ -1296,7 +1365,7 @@ Deno.test("an IQM of one material is one row, and a one-mesh IQM takes a custom 
   const name = "progs/__iqm_single_" + (serial++);
   addPack([[name + ".iqm", writeIqm()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
-  const hdr = model_mod.modExtradata(mod);
+  const hdr = aliasOf(model_mod.modExtradata(mod));
   assertEqual(hdr.surfaces, undefined, "no more surfaces");
   const e = buildEntity(mod);
   e.customSkin = {

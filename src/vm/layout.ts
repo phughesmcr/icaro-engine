@@ -35,7 +35,11 @@ import {
 import type { ProgsFile } from "./progs_load.ts";
 import { EdictFieldAccessor } from "./progs.ts";
 import { ENTVARS_COUNT, entVarsFields } from "./entvars.ts";
-import { GLOBALVARS_COUNT, globalVarsFields } from "./progdefs.ts";
+import {
+  GLOBALVARS_COUNT,
+  globalVarsFields,
+  type ProgdefsType,
+} from "./progdefs.ts";
 
 /** The header CRC of FTE's full CSQC (`PROGHEADER_CRC_CSQC`) */
 export const PROGHEADER_CRC_FTE_CSQC = 22390;
@@ -82,17 +86,8 @@ export function prHeaderKind(
   return "fte";
 }
 
-/** progdefs' [name, offset, type] and [name, offset, slots, type] rows */
-const globalRows = globalVarsFields as unknown as [string, number, string][];
-const fieldRows = entVarsFields as unknown as [
-  string,
-  number,
-  number,
-  string,
-][];
-
 /** The globals the engine can't run without; FTE has no such rule */
-const REQUIRED_GLOBALS = ["self", "time"];
+const REQUIRED_GLOBALS: ReadonlySet<string> = new Set(["self", "time"]);
 
 /** A def's name in the program's string table */
 function defName(strings: Uint8Array, def: DDef): string {
@@ -103,9 +98,9 @@ function defName(strings: Uint8Array, def: DDef): string {
   return name;
 }
 
-/** The def type progdefs' type name stands for */
-function defType(name: string): number {
-  switch (name) {
+/** The def type a progdefs.h type stands for */
+function defType(type: ProgdefsType): number {
+  switch (type) {
     case "float":
       return ev_float;
     case "vec3":
@@ -114,7 +109,7 @@ function defType(name: string): number {
       return ev_string;
     case "int":
       return ev_entity;
-    default:
+    case "func":
       return ev_function;
   }
 }
@@ -132,8 +127,9 @@ function defSlots(def: DDef): number {
  */
 export function prRelocateFields(file: ProgsFile): number {
   const { strings, fielddefs, globaldefs } = file;
-  const std = new Map<string, [string, number, number, string]>();
-  for (const row of fieldRows) std.set(row[0], row);
+  const std = new Map<string, (typeof entVarsFields)[number]>(
+    entVarsFields.map((row) => [row[0], row]),
+  );
 
   // the std fields the program has, as ranges of old slots with their new ones
   const ranges: { from: number; slots: number; to: number }[] = [];
@@ -246,7 +242,7 @@ export function prNamedGlobals(file: ProgsFile): NamedGlobals | string {
   const map = new Int32Array(GLOBALVARS_COUNT);
   // the slots the program reserves for itself (OFS_*) stay where they are
   for (let i = 0; i < GLOBALVARS_COUNT; i++) map[i] = spare + i;
-  for (const [name, ofs, kind] of globalRows) {
+  for (const [name, ofs, kind] of globalVarsFields) {
     const def = found.get(name);
     if (def === undefined) continue;
     if ((def.type & ~DEF_SAVEGLOBAL) !== defType(kind)) continue;
@@ -256,9 +252,10 @@ export function prNamedGlobals(file: ProgsFile): NamedGlobals | string {
       map[ofs + 2] = def.ofs + 2;
     }
   }
-  for (const name of REQUIRED_GLOBALS) {
-    const ofs = globalRows.find((row) => row[0] === name)![1];
-    if (map[ofs] >= spare) return `no global ${name}`;
+  for (const [name, ofs] of globalVarsFields) {
+    if (REQUIRED_GLOBALS.has(name) && map[ofs] >= spare) {
+      return `no global ${name}`;
+    }
   }
 
   const globals = new ArrayBuffer((spare + GLOBALVARS_COUNT) * 4);

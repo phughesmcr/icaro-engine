@@ -1,7 +1,6 @@
 // host/commands/game_switch.ts over Icaro's own base. Not in
 // game_switch_test.ts: the base is the first pak a process mounts, and that
 // file's shareware cases need one that isn't Icaro's.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { TD_BasePakBytes } from "../../support/test_data.ts";
@@ -29,7 +28,7 @@ Deno.test("game switches on Icaro's base without the registered version, and ica
   );
   const argv = comArgsState.comArgv;
   const oldRegistered = comArgsState.registered;
-  const switches = [];
+  const switches: (readonly string[])[] = [];
   const { quakeContent } = await import("../../../src/games/quake/content.ts");
   try {
     argsModule.comSetContent(quakeContent); // it has a registered version

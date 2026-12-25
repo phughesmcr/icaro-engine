@@ -1,5 +1,4 @@
 // edict.ts, edict_text.ts and edict_mem.ts: edicts, their lookup and indices, and edParseGlobals.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
 import {
@@ -37,7 +36,7 @@ import {
 import { prEdictNum, prNumForEdict } from "../../src/vm/edict_mem.ts";
 import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
 import * as pr from "../../src/vm/progs_strings.ts";
-import { serverState, serverTable } from "../support/server_state.ts";
+import { newServer, serverState } from "../support/server_state.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";
 import {
@@ -51,6 +50,8 @@ import {
   ev_pointer,
   ev_vector,
 } from "../../src/vm/opcodes.ts";
+import type { Server } from "../../src/server/state.ts";
+import { zeroedGlobals, zeroedWords } from "../support/vm_words.ts";
 import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
 import { cmdTokenizeString } from "../../src/console/cmd.ts";
 import * as common from "../../src/console/print.ts";
@@ -60,7 +61,7 @@ await import("../support/server_calls.ts");
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = serverState.sv;
-  const server = serverTable({
+  const server = newServer({
     maxEdicts: 10,
     numEdicts: 6,
     time: 10,
@@ -83,7 +84,7 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     if (server.edicts[2].free !== true) {
       throw new Error("reserved client edict 2 was reused");
     }
-    if (server.edicts[5].free !== false) {
+    if (server.edicts[5].free) {
       throw new Error("allocated edict 5 was not activated");
     }
     if (server.numEdicts !== 6) {
@@ -99,14 +100,14 @@ const strings = new TextEncoder().encode("\0alpha\0beta\0alpha\0");
 
 const ALPHA = 1, BETA = 7, ALPHA2 = 12;
 
-function def(sName, ofs) {
+function def(sName: number, ofs: number): DDef {
   const d = new DDef();
   d.sName = sName;
   d.ofs = ofs;
   return d;
 }
 
-function func(sName) {
+function func(sName: number): DFunction {
   const f = new DFunction();
   f.sName = sName;
   return f;
@@ -127,14 +128,14 @@ Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", (
     const functions = [func(BETA), func(ALPHA), func(ALPHA2)];
     qcvm.prFunctions = functions;
 
-    if (edFindField("alpha").ofs !== 20) {
+    if (edFindField("alpha")?.ofs !== 20) {
       throw new Error("field: first duplicate must win");
     }
-    if (edFindField("beta").ofs !== 10) throw new Error("field beta");
+    if (edFindField("beta")?.ofs !== 10) throw new Error("field beta");
     if (edFindField("gamma") !== null) {
       throw new Error("field: a missing name gives null");
     }
-    if (edFindGlobal("alpha").ofs !== 20) {
+    if (edFindGlobal("alpha")?.ofs !== 20) {
       throw new Error("global: first duplicate must win");
     }
     if (edFindGlobal("gamma") !== null) {
@@ -149,7 +150,7 @@ Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", (
 
     // a new progs replaces the tables
     qcvm.prFielddefs = [def(ALPHA, 99)];
-    if (edFindField("alpha").ofs !== 99) {
+    if (edFindField("alpha")?.ofs !== 99) {
       throw new Error("field index went stale after a reload");
     }
     if (edFindField("beta") !== null) {
@@ -179,7 +180,7 @@ const S_FN = 17;
 
 // Runs fn on a progs with two vector fields, one float global and one
 // function, then restores the VM. fn gets what was printed.
-function withVM(fn) {
+function withVM(fn: (printed: string[]) => void): void {
   const saved = {
     prFielddefs: qcvm.prFielddefs,
     prFunctions: qcvm.prFunctions,
@@ -189,7 +190,7 @@ function withVM(fn) {
     prStringsData: qcvm.prStringsData,
     sv: serverState.sv,
   };
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
@@ -202,8 +203,9 @@ function withVM(fn) {
       { type: ev_vector, ofs: 4, sName: S_ORIGIN },
     ];
     qcvm.prGlobaldefs = [{ type: ev_float, ofs: 28, sName: S_G }];
-    qcvm.prFunctions = [{ sName: 0 }, { sName: S_FN }];
-    qcvm.prGlobals = { getFloat: () => 2 };
+    qcvm.prFunctions = [func(0), func(S_FN)];
+    qcvm.prGlobals = zeroedWords(32);
+    qcvm.prGlobals.setFloat(28, 2);
     fn(printed);
   } finally {
     prSetStringsData(saved.prStringsData);
@@ -227,7 +229,7 @@ Deno.test("ED_FindFieldOffset gives a field's offset, or -1 without one", () => 
 Deno.test("values of a type the engine can't show print as a bad type", () => {
   withVM(() => {
     const ed = prAllocEdicts(1, 8)[0];
-    const show = (type) =>
+    const show = (type: number) =>
       prValueString(type, ed._fieldAccessor, 0) + "|" +
       prUglyValueString(type, ed._fieldAccessor, 0);
     assertEqual(show(ev_pointer), "pointer|bad type 7", "pointer");
@@ -260,17 +262,29 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
   withVM((printed) => {
     const ed = prAllocEdicts(1, 8)[0];
     assertEqual(
-      edParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 0 }, "nope"),
+      edParseEpair(
+        ed._fieldAccessor,
+        { type: ev_field, ofs: 0, sName: 0 },
+        "nope",
+      ),
       false,
       "field",
     );
     assertEqual(
-      edParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "nope"),
+      edParseEpair(
+        ed._fieldAccessor,
+        { type: ev_function, ofs: 0, sName: 0 },
+        "nope",
+      ),
       false,
       "function",
     );
     assertEqual(
-      edParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "fn"),
+      edParseEpair(
+        ed._fieldAccessor,
+        { type: ev_function, ofs: 0, sName: 0 },
+        "fn",
+      ),
       true,
       "known function",
     );
@@ -278,7 +292,11 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
     // a field value is the global that holds the field's offset
     qcvm.prGlobalsInt = new Int32Array([0, 0, 0, 0, 123]);
     assertEqual(
-      edParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 1 }, "origin"),
+      edParseEpair(
+        ed._fieldAccessor,
+        { type: ev_field, ofs: 1, sName: 0 },
+        "origin",
+      ),
       true,
       "known field",
     );
@@ -294,7 +312,7 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
 Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to parse", () => {
   withVM(() => {
     qcvm.prGlobaldefs = [{ type: ev_function, ofs: 0, sName: S_G }];
-    const errors = [];
+    const errors: string[] = [];
     const oldHostError = progsDeps.hostError;
     progsDeps.hostError = (message) => {
       errors.push(message);
@@ -304,7 +322,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
       try {
         edParseGlobals('"g" "nope" }');
       } catch (e) {
-        if (e.message !== "host error") throw e;
+        if (!(e instanceof Error) || e.message !== "host error") throw e;
       }
       assertEqual(errors.join("|"), "ED_ParseGlobals: parse error", "error");
     } finally {
@@ -316,10 +334,10 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
 Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone', () => {
   withVM(() => {
     const edicts = prAllocEdicts(2, 8);
-    serverState.sv = { edicts };
+    serverState.sv = newServer({ edicts, numEdicts: edicts.length });
     const ent = edicts[1];
     edParseEdict('"angle" "90" "origin" "1 2 3" }', ent);
-    const f = (ofs) => ent._fieldAccessor.getFloat(ofs);
+    const f = (ofs: number) => ent._fieldAccessor.getFloat(ofs);
     assertEqual([f(1), f(2), f(3)].join(" "), "0 90 0", "angles");
     assertEqual([f(4), f(5), f(6)].join(" "), "1 2 3", "origin");
     assertEqual(ent.free, false, "in use");
@@ -332,7 +350,7 @@ Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone'
 Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
     const edicts = prAllocEdicts(8, 8, 8);
-    const fake = serverTable({
+    const fake = newServer({
       edicts,
       numEdicts: 4,
       maxEdicts: 8,
@@ -360,7 +378,7 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
     try {
       prLoadProgs(null);
     } catch (e) {
-      message = e.message;
+      message = e instanceof Error ? e.message : String(e);
     }
     assertEqual(message, "PR_LoadProgs: couldn't load progs.dat", "error");
   } finally {
@@ -371,7 +389,7 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
 // ED_ParseGlobals returns the text after the globals block (Ironwail), so
 // hostLoadgameF can go on to parse the edicts from there.
 Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions(
     (fmt, ...args) => printed.push(fmt.replace("%s", String(args[0]))),
     () => {},
@@ -379,7 +397,7 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   try {
     // no global defs: every key is reported and skipped
     const rest = edParseGlobals('"a" "1"\n"b" "x } y"\n}\n{ "c" "d" }');
-    assertEqual(rest.trim(), '{ "c" "d" }', "rest");
+    assertEqual(rest?.trim(), '{ "c" "d" }', "rest");
     assertEqual(
       printed.join(""),
       "'a' is not a global\n'b' is not a global\n",
@@ -391,7 +409,7 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
 });
 
 Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value position", () => {
-  const errors = [];
+  const errors: string[] = [];
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
     errors.push(message);
@@ -420,7 +438,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
 
 Deno.test("prEdictNum grows a table over its block, and raises Host_Error as prNumForEdict does", () => {
   const oldProgsSV = serverState.sv;
-  const errors = [];
+  const errors: string[] = [];
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
     errors.push(message);
@@ -430,7 +448,11 @@ Deno.test("prEdictNum grows a table over its block, and raises Host_Error as prN
   try {
     // the records view rows of one block; rows past it are the edict's own
     const grown = prAllocEdicts(2, 5, 10);
-    serverState.sv = { numEdicts: 2, maxEdicts: 12, edicts: grown };
+    serverState.sv = newServer({
+      numEdicts: 2,
+      maxEdicts: 12,
+      edicts: grown,
+    });
     assertEqual(grown.block.capacity, 10, "capacity rows");
     grown[1]._fieldAccessor.setFloat(4, 7);
     assertEqual(grown.block.floats[1 * 5 + 4], 7, "row 1");
@@ -446,7 +468,7 @@ Deno.test("prEdictNum grows a table over its block, and raises Host_Error as prN
     assertEqual(grown.block.floats[0], 0, "the world's row untouched");
 
     const edicts = prAllocEdicts(2, 105);
-    serverState.sv = { numEdicts: 1, maxEdicts: 2, edicts };
+    serverState.sv = newServer({ numEdicts: 1, maxEdicts: 2, edicts });
 
     let threw = false;
     try {
@@ -484,7 +506,7 @@ Deno.test("ED_Free unlinks the edict from the area node list", () => {
   clearLink(head);
 
   try {
-    serverState.sv = serverTable({
+    serverState.sv = newServer({
       time: 5,
       numEdicts: 4,
       maxEdicts: 4,
@@ -599,7 +621,7 @@ Deno.test("a string read again is what its bytes are now", () => {
 // id's prUglyValueString writes "%f", and edParseEpair reads it with atof
 Deno.test("saved floats are written as %f and read back", () => {
   const accessor = prAllocEdicts(1, 105)[0]._fieldAccessor;
-  const cases = [
+  const cases: [value: number, text: string][] = [
     [0.1, "0.100000"],
     [1e-7, "0.000000"],
     [100, "100.000000"],
@@ -620,9 +642,9 @@ Deno.test("saved floats are written as %f and read back", () => {
 Deno.test("a savegame keeps effect numbers for progs without the fields", () => {
   withVM(() => {
     const edicts = prAllocEdicts(3, 8);
-    serverState.sv = { edicts };
+    serverState.sv = newServer({ edicts, numEdicts: edicts.length });
     edParseEdict('"traileffectnum" "3" "emiteffectnum" "4" }', edicts[1]);
-    const lines = [];
+    const lines: string[] = [];
     qcvm.prFielddefs = [{ type: 0, ofs: 0, sName: 0 }];
     edWrite(lines, edicts[1]);
     assertEqual(
@@ -647,12 +669,12 @@ Deno.test("an integer field survives write and parse, and one of an unknown type
       { type: 9, ofs: 7, sName: 7 },
     ];
     const edicts = prAllocEdicts(3, 8);
-    serverState.sv = { edicts };
+    serverState.sv = newServer({ edicts, numEdicts: edicts.length });
 
     // -5, and a pattern that is a NaN as a float
     for (const value of [-5, 0x7fc00001, 7]) {
       edicts[1]._fieldAccessor.setInt32(6, value);
-      const lines = [];
+      const lines: string[] = [];
       edWrite(lines, edicts[1]);
       assertEqual(lines.join(" "), '{ "score" "' + value + '" }', "written");
       edParseEdict(lines.slice(1).join("\n"), edicts[2]);
@@ -663,7 +685,7 @@ Deno.test("an integer field survives write and parse, and one of an unknown type
     // as Ironwail does
     edicts[1]._fieldAccessor.setInt32(6, 0);
     edicts[1]._fieldAccessor.setInt32(7, 1);
-    const lines = [];
+    const lines: string[] = [];
     edWrite(lines, edicts[1]);
     assertEqual(lines.join(" "), "{ }", "unknown type written");
     printed.length = 0;
@@ -693,7 +715,7 @@ Deno.test("an integer is printed as %i and read as atoi", () => {
     accessor.setInt32(2, -7);
     assertEqual(prValueString(ev_ext_integer, accessor, 2), "-7", "value");
     assertEqual(prUglyValueString(ev_ext_integer, accessor, 2), "-7", "ugly");
-    const cases = [
+    const cases: [text: string, value: number][] = [
       ["+5", 5],
       [" 12", 12],
       ["5.9", 5],
@@ -722,7 +744,7 @@ Deno.test("an integer global is saved and read back", () => {
       sName: 1,
     }];
     globals.setInt32(3, -123456);
-    const lines = [];
+    const lines: string[] = [];
     edWriteGlobals(lines);
     assertEqual(lines.join(" "), '{ "count" "-123456" }', "written");
 
@@ -737,9 +759,12 @@ Deno.test("an integer global is saved and read back", () => {
  * (world) and 1 (the one client) taken, numEdicts 2. fn gets the table and a
  * clock to set sv.time with.
  */
-function withSlots(capacity, fn) {
+function withSlots(
+  capacity: number,
+  fn: (table: Server, at: (time: number) => void) => void,
+): void {
   const oldSV = serverState.sv;
-  const table = serverTable({
+  const table = newServer({
     edicts: prAllocEdicts(capacity, 105, capacity),
     numEdicts: 2,
     maxEdicts: capacity,
@@ -819,7 +844,7 @@ Deno.test("ED_Alloc: never past numEdicts, and the error at max_edicts", () => {
       live.push(e);
     }
     // fill the rest, then one more is the error
-    const errors = [];
+    const errors: string[] = [];
     const oldHostError = progsDeps.hostError;
     progsDeps.hostError = (m) => {
       errors.push(m);
@@ -853,8 +878,9 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
     numEdicts: 1,
     maxEdicts: 8,
   };
-  const globals = { time: 10 };
-  serverState.sv = serverTable({ time: 1e9 }); // a server clock far past the delay
+  const globals = zeroedGlobals();
+  globals.time = 10;
+  serverState.sv = newServer({ time: 1e9 }); // a server clock far past the delay
   clQcvm.edictTable = table;
   clQcvm.prGlobalStruct = globals;
   prSwitchQCVM(clQcvm);
@@ -879,18 +905,18 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
 // Quakespasm-Spiked's also refuse a negative one
 Deno.test("the edict command refuses a number outside the edicts", () => {
   const oldSV = serverState.sv;
-  const printed = [];
+  const printed: string[] = [];
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
     throw new Error("Host_Error: " + message);
   };
   common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   try {
-    serverState.sv = {
+    serverState.sv = newServer({
       numEdicts: 3,
       maxEdicts: 3,
       edicts: prAllocEdicts(3, 5),
-    };
+    });
     for (const arg of ["-1", "-100", "3", "99"]) {
       printed.length = 0;
       cmdTokenizeString("edict " + arg);

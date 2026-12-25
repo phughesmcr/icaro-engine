@@ -1,7 +1,12 @@
 // sample_cache.ts: the formats sLoadSound takes.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
+import type { Sfx } from "../../src/audio/channels.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../support/assert.ts";
 import { addFakePack, makeWav } from "../support/fake_audio.ts";
 
 const { sLoadSound, sSetDecoder } = await import(
@@ -19,10 +24,11 @@ addFakePack([
   { name: "sound/mem/song.ogg", data: new Uint8Array([1, 2, 3]) },
 ]);
 
-const sfx = (name) => ({ name, cache: null });
+const sfx = (name: string): Sfx => ({ name, cache: null });
 
 Deno.test("a stereo WAV is merged to mono (QSS)", () => {
   const sc = sLoadSound(sfx("mem/stereo.wav"));
+  assertExists(sc);
   assertEqual(sc.length, 2, "frames");
   assertEqual([...sc.data].join(), "148,108", "the mean of each frame");
 });
@@ -32,8 +38,8 @@ Deno.test("a sound not under sound/ is read from the game's root (QSS)", () => {
 });
 
 Deno.test("a compressed sound is cached once the output has decoded it", async () => {
-  const decoded = Promise.withResolvers();
-  const decodes = [];
+  const decoded = Promise.withResolvers<Float32Array[]>();
+  const decodes: [bytes: number, rate: number][] = [];
   sSetDecoder({
     open: () => {
       throw new Error("not opened here");
@@ -53,6 +59,7 @@ Deno.test("a compressed sound is cached once the output has decoded it", async (
     await decoded.promise;
     await Promise.resolve();
     const sc = sLoadSound(song);
+    assertExists(sc);
     assertEqual(sc.loopstart, -1, "no loop");
     const view = new DataView(sc.data.buffer);
     assertEqual(view.getInt16(0, true), 8192, "mean");

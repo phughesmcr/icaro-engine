@@ -6,6 +6,7 @@ import {
   CONTENTS_SOLID,
   PLANE_ANYZ,
 } from "../../src/sim/model/bspfile.ts";
+import { Model } from "../../src/sim/model/types.ts";
 import { Hull, HullTree, PlaneTable } from "../../src/sim/model/types_brush.ts";
 
 /** What a test says of a plane */
@@ -59,18 +60,25 @@ export function hullNode(
   };
 }
 
+/** A plane across axis `type`: PLANE_X, PLANE_Y or PLANE_Z */
+export function axialPlane(type: number, dist: number): Required<PlaneFixture> {
+  const normal = new Float32Array(3);
+  normal[type] = 1;
+  return { type, dist, normal };
+}
+
+/** A brush model of only its hulls, which is all a trace reads */
+export function hullModel(hulls: Hull[], fields: Partial<Model> = {}): Model {
+  return Object.assign(new Model(), fields, { hulls });
+}
+
 /**
  * A floor at z 0 and a wall from x 128 to 192, hulls 0 and 1, for portal
  * tests: a portal in the floor at x -256 facing up, and its partner on the
  * wall's +x face centred at z 64, reaches the floor (FTE's SOLID_PORTAL;
  * docs/wiki/quakec.md#portals)
  */
-export function portalWorld(): { hulls: Hull[] } {
-  const plane = (type: number, dist: number) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
+export function portalWorld(): Model {
   const hull = (floor: number, wallMin: number, wallMax: number) =>
     makeHull({
       firstclipnode: 0,
@@ -83,7 +91,11 @@ export function portalWorld(): { hulls: Hull[] } {
           children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
         },
       ],
-      planes: [plane(2, floor), plane(0, wallMin), plane(0, wallMax)],
+      planes: [
+        axialPlane(2, floor),
+        axialPlane(0, wallMin),
+        axialPlane(0, wallMax),
+      ],
     });
-  return { hulls: [hull(0, 128, 192), hull(24, 112, 208)] };
+  return hullModel([hull(0, 128, 192), hull(24, 112, 208)]);
 }

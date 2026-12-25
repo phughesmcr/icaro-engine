@@ -2,7 +2,6 @@
 // mapname, randmap and path, against QuakeSpasm and Ironwail host_cmd.c and
 // common.c, over
 // synthetic game directories.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { output } from "../../support/host_commands.ts";
@@ -10,6 +9,7 @@ import { gamedata, run } from "../../support/game_dirs.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
 const pak = await import("../../../src/fs/game_files.ts");
+const { Model } = await import("../../../src/sim/model/types.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
@@ -110,7 +110,9 @@ Deno.test("mapname prints the server's or the client's map (Host_Mapname_f)", ()
 
     server.sv.active = false;
     client.cls.state = 2; // ca_connected
-    client.cl.worldmodel = { name: "maps/zeta.bsp" };
+    client.cl.worldmodel = Object.assign(new Model(), {
+      name: "maps/zeta.bsp",
+    });
     const unbind = TC_BindClientHost();
     try {
       assertEqual(run("mapname"), '"mapname" is "zeta"\n', "client");

@@ -1,6 +1,27 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import type { Texture as ThreeTexture } from "three";
+import type { QuakeTexture, SkySurface } from "../../src/render/definitions.ts";
+import type { Entity } from "../../src/sim/entity_types.ts";
+import { DModel, type Model } from "../../src/sim/model/types.ts";
+import type { LeafFixture, SurfaceFixture } from "../support/brush_model.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertNear,
+} from "../support/assert.ts";
+import { Texture } from "../../src/sim/model/types_brush.ts";
+import {
+  assertBrush,
+  type BrushModel,
+  texelsOf,
+} from "../support/model_parts.ts";
+import {
+  fakeRenderer,
+  makeEntity,
+  makeQuakeTexture,
+  meshOf,
+} from "../support/render_fakes.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
@@ -12,7 +33,7 @@ const gl_brush = await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
-const brushCache = (e) => drawCache(instanceKey(e));
+const brushCache = (e: Entity) => drawCache(instanceKey(e));
 const { drawBrush, fillMaterials, loadBrushModels } = await import(
   "../support/brush_draw.ts"
 );
@@ -43,24 +64,36 @@ const { makeBrushModel, square } = await import("../support/brush_model.ts");
  * A map of `surfaces`, with a leaf for each of `lists`, which holds the
  * surfaces the leaf lists.
  */
-const worldOf = (surfaces, lists = [surfaces], fields = {}) =>
-  makeBrushModel({
+function worldOf(
+  surfaces: SurfaceFixture[],
+  lists = [surfaces],
+  fields: Partial<
+    Pick<
+      Model,
+      "name" | "litfile" | "contentstransparent" | "numsubmodels" | "submodels"
+    >
+  > = {},
+): BrushModel {
+  const model = makeBrushModel({
     surfaces,
     leafs: [null, ...lists.map((l) => ({ contents: -1, surfaces: l }))],
     ...fields,
   });
+  assertBrush(model);
+  return model;
+}
 
-const texture = (name, id) => ({
-  name,
-  width: 64,
-  height: 64,
-  animTotal: 0,
-  glTexture: rTextureAdd({ id }),
-});
+const texture = (name: string): Texture =>
+  Object.assign(new Texture(), {
+    name,
+    width: 64,
+    height: 64,
+    glTexture: rTextureAdd(makeQuakeTexture()),
+  });
 const VECS = [[1, 0, 0, 0], [0, 1, 0, 0]];
 
 /** rWorldSurfaceGeometry of a lone surface, through the front-end's WorldDesc. */
-const surfaceGeometry = (surf) =>
+const surfaceGeometry = (surf: SurfaceFixture) =>
   gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(worldOf([surf])), 0);
 
 const { r_lavaalpha, r_wateralpha } = await import(
@@ -96,32 +129,48 @@ const { rTexture, rTextureAdd } = await import(
 TR_BindClient();
 
 /** The texture a world surface of `base` shows at the record's time. */
-const textureAt = (base, frame) =>
+const textureAt = (base: Texture, frame: number) =>
   textureAnimation(
     base,
     frame,
     textureAnimationTenths(gl_scene_tables.threeTables.view.time),
   );
 
-function makeFrame(name, animMin, animMax, diffuse) {
-  return {
-    name: name,
+function makeFrame(
+  name: string,
+  animMin: number,
+  animMax: number,
+  diffuse: QuakeTexture,
+): Texture {
+  return Object.assign(new Texture(), {
+    name,
     animTotal: 2,
     animMin,
     animMax,
-    animNext: null,
-    alternateAnims: null,
     glTexture: rTextureAdd(diffuse),
-  };
+  });
+}
+
+// The parts of a rectangle and a place that WebGL2's row uploads pass
+interface Point {
+  x: number;
+  y: number;
+}
+interface Region {
+  min: Point;
+  max: Point;
 }
 
 Deno.test("cached world materials advance animated textures", () => {
   const oldTime = cl.time;
-  const fullbright = { name: "fullbright" };
-  const diffuse0 = { name: "primary 0", _fullbright: null };
-  const diffuse1 = { name: "primary 1", _fullbright: fullbright };
-  const diffuseA = { name: "alternate 0", _fullbright: null };
-  const diffuseB = { name: "alternate 1", _fullbright: null };
+  const fullbright = makeQuakeTexture({ name: "fullbright" });
+  const diffuse0 = makeQuakeTexture({ name: "primary 0", _fullbright: null });
+  const diffuse1 = makeQuakeTexture({
+    name: "primary 1",
+    _fullbright: fullbright,
+  });
+  const diffuseA = makeQuakeTexture({ name: "alternate 0", _fullbright: null });
+  const diffuseB = makeQuakeTexture({ name: "alternate 1", _fullbright: null });
   const primary0 = makeFrame("+0", 0, 1, diffuse0);
   const primary1 = makeFrame("+1", 1, 2, diffuse1);
   const alternate0 = makeFrame("+A", 0, 1, diffuseA);
@@ -133,22 +182,9 @@ Deno.test("cached world materials advance animated textures", () => {
   alternate1.animNext = alternate0;
   primary0.alternateAnims = alternate0;
 
-  const emissive = {
-    r: 0,
-    g: 0,
-    b: 0,
-    setRGB(r, g, b) {
-      this.r = r;
-      this.g = g;
-      this.b = b;
-    },
-  };
-  const material = {
-    map: diffuse0,
-    emissiveMap: null,
-    emissive: emissive,
-    needsUpdate: false,
-  };
+  // needsUpdate can only be set: each time is another version
+  const material = new THREE.MeshLambertMaterial({ map: diffuse0 });
+  const { version } = material;
 
   try {
     cl.time = 0.11;
@@ -177,9 +213,8 @@ Deno.test("cached world materials advance animated textures", () => {
     assertEqual(material.emissive.r, 1, "fullbright emissive red");
     assertEqual(material.emissive.g, 1, "fullbright emissive green");
     assertEqual(material.emissive.b, 1, "fullbright emissive blue");
-    assertEqual(material.needsUpdate, true, "fullbright shader update");
+    assertEqual(material.version, version + 1, "fullbright shader update");
 
-    material.needsUpdate = false;
     assertEqual(
       gl_surf_anim.rSetAnimatedMaterialDiffuse(
         material,
@@ -188,7 +223,7 @@ Deno.test("cached world materials advance animated textures", () => {
       false,
       "unchanged material update",
     );
-    assertEqual(material.needsUpdate, false, "unchanged shader state");
+    assertEqual(material.version, version + 1, "unchanged shader state");
 
     cl.time = 0.01;
     TR_FillView();
@@ -205,7 +240,11 @@ Deno.test("cached world materials advance animated textures", () => {
     assertEqual(material.emissive.r, 0, "cleared emissive red");
     assertEqual(material.emissive.g, 0, "cleared emissive green");
     assertEqual(material.emissive.b, 0, "cleared emissive blue");
-    assertEqual(material.needsUpdate, true, "cleared fullbright shader update");
+    assertEqual(
+      material.version,
+      version + 2,
+      "cleared fullbright shader update",
+    );
   } finally {
     cl.time = oldTime;
   }
@@ -219,19 +258,12 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
 
   try {
     assertEqual(textures.length, 0, "initial lightmap texture count");
-    textures.push(
-      {
-        dispose() {
-          firstDisposals++;
-        },
-      },
-      null,
-      {
-        dispose() {
-          secondDisposals++;
-        },
-      },
-    );
+    const first = new THREE.DataTexture();
+    first.dispose = () => firstDisposals++;
+    const second = new THREE.DataTexture();
+    second.dispose = () => secondDisposals++;
+    // an empty place, which the array's type doesn't have, is skipped
+    Object.assign(textures, [first, null, second]);
 
     TR_BuildLightmaps();
     assertEqual(
@@ -255,24 +287,36 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
 function makeLightmapTexture() {
   const w = BLOCK_WIDTH;
   const h = BLOCK_HEIGHT;
-  return {
-    image: { data: new Uint8Array(w * h * 4).fill(7), width: w, height: h },
-    needsUpdate: false,
-  };
+  return new THREE.DataTexture(new Uint8Array(w * h * 4).fill(7), w, h);
 }
 
 Deno.test("lightmap upload sends only the changed rows", () => {
   const textures = gl_lightmap.lightmapDlightTextures;
   const tex = makeLightmapTexture();
-  const calls = [];
-  const inits = [];
+  const calls: {
+    src: ThreeTexture;
+    dst: ThreeTexture;
+    inits: number;
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+    x: number;
+    y: number;
+  }[] = [];
+  const inits: ThreeTexture[] = [];
   // A WebGL2 renderer. Its own copyTextureToTexture registers the source with
   // a storage-less placeholder, which makes the backend copy through a
   // zero-size framebuffer, so the upload must go to the backend directly.
-  const fakeRenderer = {
+  const renderer = fakeRenderer({
     backend: {
       isWebGLBackend: true,
-      copyTextureToTexture(src, dst, region, position) {
+      copyTextureToTexture(
+        src: ThreeTexture,
+        dst: ThreeTexture,
+        region: Region,
+        position: Point,
+      ) {
         calls.push({
           src,
           dst,
@@ -286,22 +330,23 @@ Deno.test("lightmap upload sends only the changed rows", () => {
         });
       },
     },
-    initTexture(texture) {
+    initTexture(texture: ThreeTexture) {
       inits.push(texture);
     },
     copyTextureToTexture() {
       throw new Error("renderer.copyTextureToTexture registers the source");
     },
-  };
+  });
 
   try {
     textures.length = 0;
     textures.push(tex);
+    const { version } = tex;
 
     gl_lightmap.rUploadLightmapRect(
       0,
       { l: 5, t: 10, w: 3, h: 3 },
-      fakeRenderer,
+      renderer,
     );
 
     // GLQuake uploads full-width rows t..t+h (glTexSubImage2D in R_BlendLightmaps)
@@ -319,14 +364,14 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(c.maxY, 13, "region max y");
     assertEqual(c.x, 0, "destination x");
     assertEqual(c.y, 10, "destination y");
-    assertEqual(tex.needsUpdate, false, "no full re-upload");
+    assertEqual(tex.version, version, "no full re-upload");
 
     gl_lightmap.rUploadLightmapRect(0, {
       l: BLOCK_WIDTH,
       t: BLOCK_HEIGHT,
       w: 0,
       h: 0,
-    }, fakeRenderer);
+    }, renderer);
     assertEqual(calls.length, 1, "empty rect uploads nothing");
   } finally {
     textures.length = 0;
@@ -336,14 +381,20 @@ Deno.test("lightmap upload sends only the changed rows", () => {
 Deno.test("lightmap upload on WebGPUBackend writes the rows with writeTexture", () => {
   const textures = gl_lightmap.lightmapDlightTextures;
   const tex = makeLightmapTexture();
-  const writes = [];
-  const fakeWebGPURenderer = {
+  const writes: [dst: ThreeTexture, y: number, w: number, h: number][] = [];
+  const renderer = fakeRenderer({
     backend: {
       isWebGPUBackend: true,
-      get: (texture) => ({ texture }),
+      get: (texture: ThreeTexture) => ({ texture }),
       device: {
+        lost: new Promise<never>(() => {}), // it isn't
         queue: {
-          writeTexture(dst, _data, _layout, size) {
+          writeTexture(
+            dst: { texture: ThreeTexture; origin: Point },
+            _data: Uint8Array,
+            _layout: unknown,
+            size: { width: number; height: number },
+          ) {
             writes.push([dst.texture, dst.origin.y, size.width, size.height]);
           },
         },
@@ -353,7 +404,7 @@ Deno.test("lightmap upload on WebGPUBackend writes the rows with writeTexture", 
     copyTextureToTexture() {
       throw new Error("a GPU-to-GPU copy");
     },
-  };
+  });
 
   try {
     textures.length = 0;
@@ -363,7 +414,7 @@ Deno.test("lightmap upload on WebGPUBackend writes the rows with writeTexture", 
     gl_lightmap.rUploadLightmapRect(
       0,
       { l: 0, t: 4, w: 1, h: 2 },
-      fakeWebGPURenderer,
+      renderer,
     );
     assertEqual(writes.length, 1, "one write");
     assertEqual(writes[0][0], tex, "into the block texture");
@@ -403,23 +454,20 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
 
   try {
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = worldOf(
-      [makeBlockSizedSurface()],
-      [],
-      {
-        name: "maps/styles.bsp",
-      },
-    );
+    const world = worldOf([makeBlockSizedSurface()], [], {
+      name: "maps/styles.bsp",
+    });
+    cl.worldmodel = cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
     gl_texsort.value = 0;
     gl_texsort.string = "0";
 
-    const { surfaces } = cl.worldmodel;
+    const { surfaces } = world;
     const tex = gl_lightmap
       .lightmapDlightTextures[surfaces.lightmaptexturenum[0]];
     TR_BlendLightmaps(); // flush anything the build left marked
-    tex.image.data.fill(7);
+    texelsOf(tex).fill(7);
     let version = tex.version;
     TR_BlendLightmaps();
     assertEqual(tex.version, version, "nothing to upload yet");
@@ -427,14 +475,14 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     // a dynamic light is on the surface this frame
     surfaces.dlightframe[0] = frontState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      cl.worldmodel,
+      world,
       0,
       clFrame,
       frontState.rFrameCount,
     );
     TR_BlendLightmaps();
     assertEqual(tex.version > version, true, "changed block uploaded");
-    assertEqual(tex.image.data[0], 0, "changed rows written");
+    assertEqual(texelsOf(tex)[0], 0, "changed rows written");
 
     // the upload clears the block's change rect, as C does
     version = tex.version;
@@ -466,13 +514,12 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
       texinfo: { texture: { name: "wall", animTotal: 0 } },
     });
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = worldOf([surf], [], {
-      name: "maps/stains.bsp",
-    });
+    const world = worldOf([surf], [], { name: "maps/stains.bsp" });
+    cl.worldmodel = cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
 
-    const { surfaces } = cl.worldmodel;
+    const { surfaces } = world;
     const i = surfaces.lightmaptexturenum[0];
     const style = gl_lightmap.lightmapTextures[i];
     const dlight = gl_lightmap.lightmapDlightTextures[i];
@@ -482,7 +529,7 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
 
     surfaces.dlightframe[0] = frontState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      cl.worldmodel,
+      world,
       0,
       clFrame,
       frontState.rFrameCount,
@@ -493,7 +540,7 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
 
     frontState.rFrameCount++; // the light has gone
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      cl.worldmodel,
+      world,
       0,
       clFrame,
       frontState.rFrameCount,
@@ -533,26 +580,31 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
       styles: [0, 1, 255, 255],
     });
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = worldOf([surf], [], {
+    const world = worldOf([surf], [], {
       name: "maps/planes.bsp",
       litfile: true,
     });
+    cl.worldmodel = cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
 
-    const i = cl.worldmodel.surfaces.lightmaptexturenum[0];
+    const i = world.surfaces.lightmaptexturenum[0];
     const block = gl_lightmap.rBlockLightmap(i);
+    assertExists(block);
     assertEqual(gl_lightmap_fe.lightmapPlanes, 2, "the map's style planes");
     assertEqual(block.styles.length, 2, "a texture a style plane");
     assertEqual(gl_lightmap.rLightmapPages(), 1, "the descriptor's pages");
     // written after the load: the textures see it (no copy was taken)
     const at = i * BLOCK_BYTES + 4 * 17;
-    const planes = gl_lightmap_fe.lightmapShared;
-    planes[1][at] = 77;
-    planes[LM_DLIGHT][at] = 99;
-    assertEqual(block.styles[1].image.data[4 * 17], 77, "the second plane");
-    assertEqual(block.dlight.image.data[4 * 17], 99, "the dlight plane");
-    assertEqual(block.styles[0].image.data[4 * 17] !== 77, true, "not plane 0");
+    const second = gl_lightmap_fe.lightmapShared[1];
+    const dlight = gl_lightmap_fe.lightmapShared[LM_DLIGHT];
+    assertExists(second);
+    assertExists(dlight);
+    second[at] = 77;
+    dlight[at] = 99;
+    assertEqual(texelsOf(block.styles[1])[4 * 17], 77, "the second plane");
+    assertEqual(texelsOf(block.dlight)[4 * 17], 99, "the dlight plane");
+    assertEqual(texelsOf(block.styles[0])[4 * 17] !== 77, true, "not plane 0");
 
     const changes = gl_scene_tables.threeTables.lightmaps;
     assertEqual(changes.dirty[i], 0, "the load leaves the page clean");
@@ -576,15 +628,15 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   const count = gl_lightmap_fe.MAX_LIGHTMAPS + 6;
 
   try {
-    const surfaces = [];
+    const surfaces: SurfaceFixture[] = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
-    surfaces[count - 1].styles[0] = 0;
-    surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
-      .fill(200);
-    // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = worldOf(surfaces, [], {
-      name: "maps/big.bsp",
+    Object.assign(surfaces[count - 1], {
+      styles: [0, 255, 255, 255],
+      samples: new Uint8Array(FULL_LUXELS * FULL_LUXELS).fill(200),
     });
+    // the world: SceneResources.loadWorld makes the pages' textures
+    const world = worldOf(surfaces, [], { name: "maps/big.bsp" });
+    cl.worldmodel = cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
 
     TR_BuildLightmaps();
@@ -595,7 +647,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
       count,
       "one texture per block",
     );
-    const { lightmaptexturenum, lightS, lightT } = cl.worldmodel.surfaces;
+    const { lightmaptexturenum, lightS, lightT } = world.surfaces;
     const last = count - 1;
     assertEqual(lightmaptexturenum[last], last, "last surface block");
     assertEqual(lightS[last], 0, "last surface s");
@@ -603,7 +655,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 
     // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
-    const data = gl_lightmap.lightmapTextures[count - 1].image.data;
+    const data = texelsOf(gl_lightmap.lightmapTextures[count - 1]);
     const BW = BLOCK_WIDTH;
     assertEqual(data[0], 200, "surface texel in the grown block");
     assertEqual(
@@ -646,11 +698,22 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   const count = gl_lightmap_fe.MAX_LIGHTMAPS + 2;
   const last = count - 1;
   const BW = BLOCK_WIDTH;
-  const calls = [];
-  const fakeRenderer = {
+  const calls: {
+    src: ThreeTexture;
+    dst: ThreeTexture;
+    minY: number;
+    maxY: number;
+    y: number;
+  }[] = [];
+  const renderer = fakeRenderer({
     backend: {
       isWebGLBackend: true,
-      copyTextureToTexture(src, dst, region, position) {
+      copyTextureToTexture(
+        src: ThreeTexture,
+        dst: ThreeTexture,
+        region: Region,
+        position: Point,
+      ) {
         calls.push({
           src,
           dst,
@@ -661,10 +724,10 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
       },
     },
     initTexture() {},
-  };
+  });
 
   try {
-    const surfaces = [];
+    const surfaces: SurfaceFixture[] = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
     // the world: SceneResources.loadWorld makes the pages' textures
     cl.worldmodel = cl.modelPrecache[1] = worldOf(surfaces, [], {
@@ -681,7 +744,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     gl_lightmap.rUploadLightmapRect(
       last,
       { l: 0, t: BW - 8, w: BW, h: 8 },
-      fakeRenderer,
+      renderer,
     );
     assertEqual(calls.length, 1, "copy calls");
     assertEqual(calls[0].dst, tex, "grown block texture");
@@ -715,7 +778,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
 // gl_rsurf.c DrawGLWaterPoly: SURF_UNDERWATER vertices move by
 // 8*sin(other*0.05+realtime)*sin(z*0.05+realtime) in x and y, z unchanged.
 Deno.test("underwater world materials warp vertices via TSL positionNode", () => {
-  const diffuse = new THREE.DataTexture(
+  const diffuse: QuakeTexture = new THREE.DataTexture(
     new Uint8Array(4),
     1,
     1,
@@ -775,12 +838,14 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const surf = {
     verts: [...square(16), [8, -8, 0]],
     plane: { normal: [0.6, -0.8, 0] },
-    texinfo: { texture: texture("wall", 1), vecs: VECS },
+    texinfo: { texture: texture("wall"), vecs: VECS },
     styles: [0, 5, 255, 3],
   };
   const p = buildSurfaceDisplayList(worldOf([surf]), 0);
+  assertExists(p);
   assertEqual(p.numverts, 5);
   const want = gl_polys.drawGLPoly(p, new Float32Array(surf.plane.normal));
+  assertExists(want);
   const scratch = surfaceGeometry(surf);
   const batch = new gl_world_batch.WorldBatch(
     1,
@@ -846,7 +911,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   const { realtime } = hostTiming;
 
   try {
-    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
+    frontState.rWorldEntity = makeEntity(); // frontInit's Entity
 
     _hostFilterTime(7.25); // realtime += 7.25
     const expected = gl_surf_anim.rWaterWarpTime(hostTiming.realtime);
@@ -913,7 +978,7 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
   const oldWorldentity = frontState.rWorldEntity;
   const oldOrigin = Float32Array.from(view.origin);
   try {
-    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
+    frontState.rWorldEntity = makeEntity(); // frontInit's Entity
     cl.worldmodel = worldOf([], []); // solid: nothing to recurse into
     view.origin.set([96, -48, 24]);
     worldFill(
@@ -937,7 +1002,7 @@ Deno.test("a world mirror's geometry matches drawGLPoly", () => {
     flags: mod_types.SURF_PLANEBACK,
     verts: square(100, 7),
     plane: { normal: [0, 0.6, 0.8] },
-    texinfo: { texture: texture("window02_1", 1), vecs: VECS },
+    texinfo: { texture: texture("window02_1"), vecs: VECS },
   }]);
   const p = buildSurfaceDisplayList(worldmodel, 0);
   const [group] = gl_world_meshes.rCollectWorldBatchGroups(
@@ -945,6 +1010,8 @@ Deno.test("a world mirror's geometry matches drawGLPoly", () => {
   ).values();
   const got = group.surfaceData[0].mirrorGeom;
   const want = gl_polys.drawGLPoly(p, new Float32Array([-0, -0.6, -0.8]));
+  assertExists(got);
+  assertExists(want);
   for (const name of ["position", "normal", "uv", "uv1"]) {
     assertEqual(
       Array.from(got.attributes[name].array).join(),
@@ -957,8 +1024,8 @@ Deno.test("a world mirror's geometry matches drawGLPoly", () => {
 // gl_rsurf.c R_RenderBrushPoly: only SURF_UNDERWATER surfaces take
 // drawGLWaterPoly, so they need batches of their own with the warping material.
 Deno.test("underwater surfaces get their own unculled world batches", () => {
-  const brick = texture("wbrick1_5", 1);
-  const makeSurf = (flags, tex = brick) => ({
+  const brick = texture("wbrick1_5");
+  const makeSurf = (flags: number, tex = brick): SurfaceFixture => ({
     flags,
     verts: square(64).slice(1),
     texinfo: { texture: tex, vecs: VECS },
@@ -989,6 +1056,8 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   );
   const dryGroup = groups.find((g) => g.underwater === false);
   const wetGroup = groups.find((g) => g.underwater === true);
+  assertExists(dryGroup);
+  assertExists(wetGroup);
   assertEqual(dryGroup.surfaceData.length, 1, "dry group surfaces");
   assertEqual(
     dryGroup.surfaceData[0].surface,
@@ -1011,15 +1080,12 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
 // Three.js still binds the program and textures of a visible batch that draws
 // nothing, so a world batch with nothing in the PVS is hidden.
 Deno.test("world batches with no instance in the PVS are hidden", () => {
-  const makeBatch = () => ({
-    visible: true,
-    shown: [],
-    setVisibleAt(id, v) {
-      this.shown[id] = v;
-    },
-  });
-  const a = makeBatch();
-  const b = makeBatch();
+  const material = new THREE.MeshBasicMaterial();
+  const a = new gl_world_batch.WorldBatch(2, 6, material);
+  const b = new gl_world_batch.WorldBatch(1, 3, material);
+  // the opposite of what frame 1 wants, so that it has each to set
+  a.setVisibleAt(0, true);
+  b.setVisibleAt(0, true);
   // surfaceVisible's bytes (frontend/world_vis.ts) for surfaces 0..2
   const visInfo = [
     { batch: a, batchIndex: 0, instanceId: 0, surface: 0 },
@@ -1032,9 +1098,9 @@ Deno.test("world batches with no instance in the PVS are hidden", () => {
 
   shown.set([0, 1, 0]);
   gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, shown);
-  assertEqual(a.shown[0], false, "frame 1 instance a0");
-  assertEqual(a.shown[1], true, "frame 1 instance a1");
-  assertEqual(b.shown[0], false, "frame 1 instance b0");
+  assertEqual(a.getVisibleAt(0), false, "frame 1 instance a0");
+  assertEqual(a.getVisibleAt(1), true, "frame 1 instance a1");
+  assertEqual(b.getVisibleAt(0), false, "frame 1 instance b0");
   assertEqual(counts[0], 1, "frame 1 batch a count");
   assertEqual(a.visible, true, "frame 1 batch a visible");
   assertEqual(b.visible, false, "frame 1 empty batch b hidden");
@@ -1065,7 +1131,8 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
     ),
     vertexCount: 3,
   });
-  const surface = { _skyGeoCache: layer(), _skyGeoCache2: layer() };
+  const solid = layer();
+  const surface: SkySurface = { _skyGeoCache: solid, _skyGeoCache2: layer() };
 
   try {
     cl.worldmodel = worldOf([], []);
@@ -1074,15 +1141,17 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
 
     _skySurfaces.add(surface);
     gl_sky_chain.rDrawSkySurfaces([surface], 1);
-    const geometry = surface._skyGeoCache.geometry;
     let disposed = 0;
-    geometry.dispose = () => disposed++;
+    solid.geometry.dispose = () => disposed++;
 
     // Off screen at the map change: rCleanupSkyMeshes took it out
-    const mesh = surface._skyMesh;
+    const mesh = meshOf(surface._skyMesh);
+    assertExists(mesh.parent);
     mesh.parent.remove(mesh);
     let materialDisposed = 0;
-    mesh.material.dispose = () => materialDisposed++;
+    const { material } = mesh;
+    assertInstanceOf(material, THREE.Material);
+    material.dispose = () => materialDisposed++;
 
     TR_BuildLightmaps();
     assertEqual(disposed, 1, "geometry disposed once");
@@ -1100,8 +1169,11 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
 const TILED = SURF_DRAWTURB | mod_types.SURF_DRAWTILED;
 
 /** Liquid quads one above the other, of *water1 and *lava1 by turns. */
-function waterSurfaces(count, flagsOf) {
-  const textures = [texture("*water1", 880001), texture("*lava1", 880002)];
+function waterSurfaces(
+  count: number,
+  flagsOf: (i: number) => number,
+): SurfaceFixture[] {
+  const textures = [texture("*water1"), texture("*lava1")];
   return Array.from({ length: count }, (_, i) => ({
     flags: flagsOf(i),
     verts: [[0, 0, i], [64, 0, i], [64, 64, i], [0, 64, i]],
@@ -1116,11 +1188,14 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   let desc = worldDescBuild(
     worldOf(surfaces, [surfaces.filter((_, i) => i !== 4)]),
   );
-  const materialName = (g) => desc.materialName[g.material];
+  const materialName = (g: { material: number }) =>
+    desc.materialName[g.material];
   const groups = [...gl_water.rCollectWaterBatchGroups(desc).values()];
   assertEqual(groups.length, 2, "one group a liquid texture");
   const water = groups.find((g) => materialName(g) === "*water1");
   const lava = groups.find((g) => materialName(g) === "*lava1");
+  assertExists(water);
+  assertExists(lava);
   assertEqual(
     water.surfaceData.length,
     2,
@@ -1143,7 +1218,7 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
     ...gl_water.rCollectWaterBatchGroups(desc).values(),
   ].find((g) => materialName(g) === "*water1");
   assertEqual(
-    orderedWater.surfaceData.map((d) => d.surface).join(),
+    orderedWater?.surfaceData.map((d) => d.surface).join(),
     "2,4,0",
     "leaf 1's (2, 4) before leaf 2's (0)",
   );
@@ -1188,7 +1263,7 @@ Deno.test("a world liquid's geometry uses DrawGLPoly's winding and the unwarped 
 });
 
 Deno.test("a liquid's WorldBatch draws its shown triangle lists as given", () => {
-  const tri = (z) => {
+  const tri = (z: number) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute(
       "position",
@@ -1206,8 +1281,10 @@ Deno.test("a liquid's WorldBatch draws its shown triangle lists as given", () =>
     true,
   );
   for (let i = 0; i < 3; i++) batch.addSurface(tri(i));
+  const indices = batch.geometry.index?.array;
+  assertExists(indices);
   const index = () =>
-    Array.from(batch.geometry.index.array)
+    Array.from(indices)
       .slice(0, batch.geometry.drawRange.count).join();
   assertEqual(index(), "0,1,2,3,4,5,6,7,8", "every surface, in order");
   batch.setVisibleAt(1, false);
@@ -1263,9 +1340,11 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(batches.length, 2, "a batch a liquid texture");
     const water = batches.find((b) => b.name === "water_*water1");
     const lava = batches.find((b) => b.name === "water_*lava1");
+    assertExists(water);
+    assertExists(lava);
     assertEqual(water.material.side, THREE.FrontSide, "front faces only");
     assertEqual(water.material.transparent, false, "opaque by default");
-    assertEqual(water.parent.name, "quake_water", "not in the hashed group");
+    assertEqual(water.parent?.name, "quake_water", "not in the hashed group");
     assertEqual(water.liquid, true, "a liquid's WorldBatch: one draw");
     assertEqual(water.material.depthWrite, true, "opaque writes depth");
 
@@ -1308,14 +1387,11 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
 // it. What the scale does to culling is in frontend/brush_entity_test.ts.
 Deno.test("a brush entity is posed with its scale", () => {
   const model = worldOf([]);
-  const entity = {
-    origin: new Float32Array(3),
-    angles: new Float32Array(3),
-    frame: 0,
+  const entity = makeEntity({
     alpha: ENTALPHA_DEFAULT,
     scale: ENTSCALE_DEFAULT,
     model,
-  };
+  });
   const oldScene = rState.scene;
 
   try {
@@ -1324,6 +1400,7 @@ Deno.test("a brush entity is posed with its scale", () => {
     loadBrushModels();
     drawBrush(entity, cache);
     const group = cache.brushGroup;
+    assertExists(group);
     assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
 
     entity.scale = entScaleEncode(2);
@@ -1341,14 +1418,13 @@ Deno.test("a brush entity is posed with its scale", () => {
 });
 
 Deno.test("rDrawBrushModel poses the group by the row", () => {
-  const entity = {
+  const entity = makeEntity({
     origin: new Float32Array([1, 2, 3]),
     angles: new Float32Array([0, 90, 0]),
-    frame: 0,
     alpha: ENTALPHA_DEFAULT,
     scale: ENTSCALE_DEFAULT,
     model: worldOf([]),
-  };
+  });
   const oldScene = rState.scene;
   try {
     rState.scene = new THREE.Scene();
@@ -1356,6 +1432,7 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
     loadBrushModels();
     drawBrush(entity, cache);
     const group = cache.brushGroup;
+    assertExists(group);
     assertEqual(group.position.toArray().join(), "1,2,3", "origin");
     group.updateMatrix();
     const x = new THREE.Vector3(1, 0, 0).transformDirection(group.matrix);
@@ -1377,11 +1454,10 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
 
 Deno.test("an inline model's entities share its loadWorld geometry, freed only at clearWorld", async () => {
   const brushMeshes = await import("../../src/render/brush_meshes.ts");
-  const door = {
-    ...texture("door", 880101),
-    alternateAnims: texture("+adoor", 880102),
-  };
-  const surf = (lightmaptexturenum, x) => ({
+  const door = texture("door");
+  const alternate = texture("+adoor");
+  door.alternateAnims = alternate;
+  const surf = (lightmaptexturenum: number, x: number): SurfaceFixture => ({
     verts: square(16, x),
     texinfo: { texture: door, vecs: VECS },
     lightmaptexturenum,
@@ -1389,7 +1465,10 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
   });
   const worldmodel = worldOf([surf(0, 0), surf(0, 10), surf(1, 20)], [], {
     numsubmodels: 2,
-    submodels: [{ firstface: 0, numfaces: 1 }, { firstface: 1, numfaces: 2 }],
+    submodels: [
+      Object.assign(new DModel(), { firstface: 0, numfaces: 1 }),
+      Object.assign(new DModel(), { firstface: 1, numfaces: 2 }),
+    ],
   });
   const model = {
     ...worldmodel,
@@ -1399,14 +1478,8 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     firstmodelsurface: 1,
     nummodelsurfaces: 2,
   };
-  const makeEntity = () => ({
-    origin: new Float32Array(3),
-    angles: new Float32Array(3),
-    frame: 0,
-    alpha: ENTALPHA_DEFAULT,
-    scale: ENTSCALE_DEFAULT,
-    model,
-  });
+  const makeDoor = () =>
+    makeEntity({ alpha: ENTALPHA_DEFAULT, scale: ENTSCALE_DEFAULT, model });
   const oldFrustum = frustum.map((p) => ({
     dist: p.dist,
     normal: Array.from(p.normal),
@@ -1430,32 +1503,53 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     gl_scene_tables.rSceneAddMaterials(0, desc.materialFrames);
     brushMeshes.rBuildBrushModelMeshes(desc);
     loadBrushModels();
-    const shared = brushMeshes.rBrushModelMeshes(1).solid
-      .map((g) => g.geometry);
+    const meshes = brushMeshes.rBrushModelMeshes(1);
+    assertExists(meshes);
+    const shared = meshes.solid.map((g) => g.geometry);
     assertEqual(shared.length, 2, "a geometry a page");
     const disposed = shared.map(() => 0);
     shared.forEach((g, i) => (g.dispose = () => disposed[i]++));
 
-    const a = makeEntity();
-    const b = makeEntity();
+    const a = makeDoor();
+    const b = makeDoor();
     drawBrush(a, brushCache(a));
     drawBrush(b, brushCache(b));
-    const meshesOf = (e) =>
-      brushCache(e).brushGroup.children.map((c) => c.geometry);
-    assertEqual(meshesOf(a)[0], shared[0], "a draws the table's geometry");
-    assertEqual(meshesOf(b)[1], shared[1], "so does b");
+    const meshesOf = (e: Entity) => {
+      const { brushGroup } = brushCache(e);
+      assertExists(brushGroup);
+      return brushGroup.children.map(meshOf);
+    };
+    assertEqual(
+      meshesOf(a)[0].geometry,
+      shared[0],
+      "a draws the table's geometry",
+    );
+    assertEqual(meshesOf(b)[1].geometry, shared[1], "so does b");
     assertEqual(used.slice(0, 2).join(), "1,1", "the draw marks its pages");
 
     gl_brush.rReleaseBrushCache(brushCache(a));
-    const shown = () =>
-      gl_materials.glWorldMaterialDiffuse(
-        brushCache(b).brushGroup.children[0].material,
-      ).id;
-    assertEqual(shown(), 880101, "frame 0 shows the texture itself");
+    const shown = () => {
+      const { material } = meshesOf(b)[0];
+      assertInstanceOf(material, THREE.Material);
+      return gl_materials.glWorldMaterialDiffuse(material);
+    };
+    assertEqual(
+      shown(),
+      rTexture(door.glTexture),
+      "frame 0 shows the texture itself",
+    );
     b.frame = 1; // rebuilds b's group
     drawBrush(b, brushCache(b));
-    assertEqual(shown(), 880102, "frame 1 its alternate");
-    assertEqual(meshesOf(b)[0], shared[0], "b's new group shares it too");
+    assertEqual(
+      shown(),
+      rTexture(alternate.glTexture),
+      "frame 1 its alternate",
+    );
+    assertEqual(
+      meshesOf(b)[0].geometry,
+      shared[0],
+      "b's new group shares it too",
+    );
     assertEqual(disposed.join(), "0,0", "an entity's release keeps it");
 
     brushMeshes.rDisposeBrushModelMeshes();
@@ -1487,17 +1581,21 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
   const { brushModelFirstRow } = await import(
     "../../src/render/frontend/brush_models.ts"
   );
-  const load = (name) => {
-    const map = smallMap();
-    map.texinfo = 1;
-    map.textures = [{ name: "wall", flags: 0 }];
+  const load = (name: string): Model => {
+    const map = {
+      ...smallMap(),
+      texinfo: 1,
+      textures: [{ name: "wall", flags: 0 }],
+    };
     for (const face of map.faces) face.texinfo = 0;
     const bytes = writeMap(false, map);
     comAddPack(handPack({
       files: [{ name, filepos: 0, filelen: bytes.length }],
       data: new Uint8Array(bytes).buffer,
     }));
-    return model_mod.modForName(name, true);
+    const model = model_mod.modForName(name, true);
+    assertExists(model, name);
+    return model;
   };
   const world = load("maps/__ext_world.bsp");
   const box = load("maps/__ext_b_box.bsp");
@@ -1517,18 +1615,20 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
 
     // one first drawn during the map: its materials go after the map's
     const late = load("maps/__ext_b_late.bsp");
-    const texture = late.textures.find((t) => t?.name === "wall");
+    const texture = late.textures?.find((t) => t?.name === "wall");
+    assertExists(texture);
     texture.name = "lateButton";
-    texture.glTexture = rTextureAdd({ id: 880103 });
+    texture.glTexture = rTextureAdd(makeQuakeTexture());
     texture.alternateAnims = {
       ...texture,
       name: "+alate",
-      glTexture: rTextureAdd({ id: 880104 }),
+      glTexture: rTextureAdd(makeQuakeTexture()),
       alternateAnims: null,
     };
     const row = brushModelFirstRow(late);
     assertEqual(row, world.numsurfaces + box.numsurfaces, "after the box's");
-    const [group] = brushMeshes.rBrushModelMeshes(row).solid;
+    const [group] = brushMeshes.rBrushModelMeshes(row)?.solid ?? [];
+    assertExists(group);
     assertEqual(group.animated, true, "its other state");
     assertEqual(
       gl_scene_tables.threeTables.materials.texture[group.material],
@@ -1558,20 +1658,22 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   // vised for transparent water
   const water = 1, air = 2; // the leafs' numbers
   const surfaces = [{ flags: SURF_DRAWTURB }];
-  const leafs = [
-    null,
-    { contents: bsp.CONTENTS_WATER, visofs: 0, surfaces },
-    { contents: bsp.CONTENTS_EMPTY, visofs: 1 },
-  ];
+  const waterLeaf: LeafFixture = {
+    contents: bsp.CONTENTS_WATER,
+    visofs: 0,
+    surfaces,
+  };
+  const airLeaf: LeafFixture = { contents: bsp.CONTENTS_EMPTY, visofs: 1 };
   const world = makeBrushModel({
     root: {
       plane: { normal: [0, 0, 1] },
-      children: [leafs[air], leafs[water]],
+      children: [airLeaf, waterLeaf],
     },
-    leafs,
+    leafs: [null, waterLeaf, airLeaf],
     surfaces,
     visdata: new Uint8Array([0x01, 0x02]),
   });
+  assertBrush(world);
   const visible = new Uint8Array(1);
   const mark = () =>
     worldMarkLeaves(world, frontState, rOrigin, false, visible);
@@ -1579,7 +1681,7 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   const oldLeaf = frontState.rViewLeaf;
   const oldOld = frontState.rOldViewLeaf;
   const oldOrigin = Array.from(rOrigin);
-  const marked = (leaf) =>
+  const marked = (leaf: number) =>
     world.leafs.visframe[leaf] === frontState.rVisFrameCount;
   try {
     frontState.rViewLeaf = water;
@@ -1631,17 +1733,30 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   }
 });
 
-/** buildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */
-async function withAnimatedWorld(name, textures, body) {
+interface MapTexture {
+  name: string;
+  flags: number;
+  width?: number;
+  height?: number;
+  pixels?: Uint8Array;
+}
+
+/**
+ * buildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first).
+ * `body` gets the animation's frame 0 and the view's material frames.
+ */
+async function withAnimatedWorld(
+  name: string,
+  textures: MapTexture[],
+  body: (base: Texture, frames: Int32Array) => void,
+): Promise<void> {
   await import("../support/model_bind.ts"); // the model cache's file loader
   const model_mod = await import("../../src/sim/model/load.ts");
   const { comAddPack } = await import("../../src/fs/game_files.ts");
   const { writeMap, smallMap } = await import(
     "../../tools/formats/synthetic_bsp.js"
   );
-  const map = smallMap();
-  map.texinfo = 1;
-  map.textures = textures;
+  const map = { ...smallMap(), texinfo: 1, textures };
   for (const face of map.faces) face.texinfo = 0;
   const bytes = writeMap(false, map);
   comAddPack(handPack({
@@ -1649,6 +1764,7 @@ async function withAnimatedWorld(name, textures, body) {
     data: new Uint8Array(bytes).buffer,
   }));
   const world = model_mod.modForName(name, true);
+  assertExists(world, name);
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   try {
@@ -1656,8 +1772,9 @@ async function withAnimatedWorld(name, textures, body) {
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = world;
     TR_BuildLightmaps();
-    const base = world.textures.find((t) => t !== null && t.name[1] === "0");
-    await body(base, gl_scene_tables.threeTables.materials.texture);
+    const base = world.textures?.find((t) => t?.name[1] === "0");
+    assertExists(base);
+    body(base, gl_scene_tables.threeTables.materials.texture);
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
@@ -1669,21 +1786,25 @@ async function withAnimatedWorld(name, textures, body) {
 
 Deno.test("an animated world batch in a texture array takes the view's material frame", async () => {
   const arrays = await import("../../src/render/world_arrays.ts");
-  const { rTexture } = await import("../../src/render/texture_handles.ts");
   await withAnimatedWorld("maps/__anim_arrays.bsp", [
     { name: "+0slip", flags: 0 },
     { name: "+1slip", flags: 0 },
   ], (base, frames) => {
     const ref = arrays.worldarraysAdd(0, new Int32Array(0), true); // the load's, cached
-    assertEqual(ref !== null && ref.code < 0, true, "an animated slot");
-    const layers = ref.cls.layerMap.array;
+    assertExists(ref);
+    assertEqual(ref.code < 0, true, "an animated slot");
+    const layers = ref.cls.layerMap?.array;
+    assertExists(layers);
+    assertExists(base.animNext);
     const slot = -1 - ref.code;
     for (const frame of [base.animNext, base]) {
+      const shown = rTexture(frame.glTexture);
+      assertExists(shown);
       frames[0] = frame.glTexture; // material 0: the map's one texture
       gl_world_meshes.rUpdateWorldTextureAnimations();
       assertEqual(
         layers[slot],
-        ref.cls.layerOf.get(rTexture(frame.glTexture)),
+        ref.cls.layerOf.get(shown),
         "the slot shows the table's frame, " + frame.name,
       );
     }
@@ -1727,7 +1848,8 @@ Deno.test("a map's materials load at the client's clock, not the last view's", a
       { name: "+2slip", flags: 0 },
     ], (base, frames) => {
       assertEqual(view.time, 0.45, "the load wrote the record's clock");
-      const third = base.animNext.animNext;
+      const third = base.animNext?.animNext;
+      assertExists(third);
       assertEqual(frames[0], third.glTexture, "the load's frame is +2");
     });
   } finally {

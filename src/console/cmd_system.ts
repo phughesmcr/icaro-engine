@@ -9,6 +9,7 @@
  * @module
  */
 
+import { assertNever } from "../platform/assert_never.ts";
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../platform/trust.ts";
 import { szPrint } from "../net/sizebuf.ts";
 import { msgWriteByte } from "../net/msg_write.ts";
@@ -143,10 +144,8 @@ function runBufferedLine(line: string, source: string, mark: CbufMark): void {
       fromServer = true;
       csqcUntrusted = true;
       break;
-    default: {
-      const _exhaustive: never = mark;
-      throw new Error(`Unexpected CbufMark: ${_exhaustive}`);
-    }
+    default:
+      assertNever(mark);
   }
 
   // No save and restore: executeString copies these fields before anything

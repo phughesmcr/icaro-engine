@@ -1,8 +1,15 @@
 // alias_batch.ts: which alias rows share a batch, and what each instance holds.
-// @ts-nocheck: the hand-built headers aren't AliasHdr
 
 import * as THREE from "three";
-import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import type { InstanceTable } from "../../src/platform/ports/scene_port.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertNear,
+} from "../support/assert.ts";
+import { meshOf } from "../support/render_fakes.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -50,7 +57,7 @@ function buildMesh(): number {
 const MESH = buildMesh();
 
 // `rows` opaque rows of MESH at pose 0, each somewhere else, lit
-function table(rows: number) {
+function table(rows: number): InstanceTable {
   const t = newInstanceTable(rows);
   t.count = rows;
   for (let row = 0; row < rows; row++) {
@@ -71,16 +78,20 @@ function table(rows: number) {
 }
 
 // the rows the batches draw, and the batches shown
-function pass(t) {
+function pass(t: InstanceTable) {
   const batched = new Uint8Array(t.count);
   aliasBatchDraw(t, batched, null);
-  const group = aliasBatchGroup();
-  const shown = group === null ? [] : group.children.filter((m) => m.visible);
+  const children = aliasBatchGroup()?.children ?? [];
+  const shown = children.filter((m) => m.visible).map(meshOf);
   return { batched: [...batched], shown };
 }
 
 // a batch's instances
-const instances = (mesh) => mesh.geometry.getAttribute("aliasLabel").data.array;
+function instances(mesh: THREE.Mesh) {
+  const label = mesh.geometry.getAttribute("aliasLabel");
+  assertInstanceOf(label, THREE.InterleavedBufferAttribute);
+  return label.data.array;
+}
 
 Deno.test("alias batch: rows of one model, skin and poses are one draw, each row an instance", () => {
   aliasBatchesClear();
@@ -96,6 +107,7 @@ Deno.test("alias batch: rows of one model, skin and poses are one draw, each row
   for (let row = 0; row < 3; row++) {
     // the transform the entity's own mesh draws with
     const mesh = gl_mesh.rDrawAliasModel(t, row);
+    assertExists(mesh);
     mesh.updateMatrix();
     const m = mesh.matrix.elements;
     const o = row * ALIAS_INSTANCE_STRIDE;
@@ -185,7 +197,12 @@ Deno.test("alias batch: changing poses reuse the material's batches", () => {
   aliasBatchesClear();
   const t = table(4);
   pass(t);
-  const meshes = aliasBatchGroup().children.length;
+  const groupSize = () => {
+    const group = aliasBatchGroup();
+    assertExists(group);
+    return group.children.length;
+  };
+  const meshes = groupSize();
   for (let i = 0; i < 20; i++) {
     for (let row = 0; row < 4; row++) {
       t.pose1[row] = (i + row) & 1;
@@ -193,7 +210,7 @@ Deno.test("alias batch: changing poses reuse the material's batches", () => {
     }
     pass(t);
   }
-  assert(aliasBatchGroup().children.length <= 2, "as many as one pass drew");
+  assert(groupSize() <= 2, "as many as one pass drew");
   assert(meshes >= 1, "drawn");
 });
 
@@ -216,13 +233,14 @@ Deno.test("alias batch: the sphere holds every instance's", () => {
   const batch = pass(t).shown[0];
   // the test model has no cull sphere; give it one and draw again
   const data = rMesh(MESH);
-  const old = [data.cullRadius, data.cullCenter];
+  assertExists(data);
+  const old = data.cullRadius;
   try {
     data.cullRadius = 1;
-    data.cullCenter = new Float64Array(3);
     pass(t);
     assertEqual(batch.frustumCulled, true, "culled");
     const sphere = batch.geometry.boundingSphere;
+    assertExists(sphere);
     for (let row = 0; row < 2; row++) {
       const p = new THREE.Vector3().fromArray(t.origin, row * 3);
       assert(
@@ -231,7 +249,7 @@ Deno.test("alias batch: the sphere holds every instance's", () => {
       );
     }
   } finally {
-    [data.cullRadius, data.cullCenter] = old;
+    data.cullRadius = old;
   }
 });
 

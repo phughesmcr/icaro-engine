@@ -4,7 +4,7 @@ Icaro is an engine for web games you share with a link and play together on most
 
 ## Rules
 
-- **Fidelity**: note a deliberate deviation from the reference in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
+- **Fidelity**: FTEQW is the reference for behaviour and FTEQCC for QuakeC ([what that means](docs/wiki/README.md#the-reference-and-010)). FTEQW parity is Icaro 0.1.0; new protocols and features come after it. What Icaro already has beyond FTEQW stays if removing it would be a regression. Note a deliberate deviation from the reference in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
 - **Null checks**: explicit (`x !== null`), not falsy checks.
 - **Hot paths**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.

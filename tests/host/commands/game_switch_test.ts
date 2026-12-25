@@ -1,6 +1,5 @@
 // host/commands/game_switch.ts: game, against QuakeSpasm and Ironwail
 // host_cmd.c and common.c, over synthetic game directories.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { printed } from "../../support/host_commands.ts";
@@ -16,10 +15,13 @@ const { hostSetGameSwitcher, hostGameSwitchRefusal, hostGameSettled } =
   await import("../../../src/host/commands/game_switch.ts");
 
 /** Runs fn with `-game mymod` on the command line and `registered` set */
-async function withGame(registered, fn) {
+async function withGame(
+  registered: string,
+  fn: (switches: (readonly string[])[]) => void | Promise<void>,
+): Promise<void> {
   const argv = comArgsState.comArgv;
   const oldRegistered = comArgsState.registered;
-  const switches = [];
+  const switches: (readonly string[])[] = [];
   argsModule.comInitArgv(["quake", "-game", "mymod"]);
   comArgsState.registered = new cvar_registry.Cvar("registered", registered);
   comArgsState.registered.value = Number(registered);
@@ -65,7 +67,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
   });
 
   await withGame("1", async (switches) => {
-    const refused = async (command, message) => {
+    const refused = async (command: string, message: string) => {
       printed.length = 0;
       cmd.cmdExecuteString(command, cmd_state.srcCommand);
       await hostGameSettled();

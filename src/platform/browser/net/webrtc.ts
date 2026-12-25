@@ -1362,8 +1362,11 @@ async function _rtcAnswerOffer(
   conn: RTCConnection,
   offer: RTCDescription,
 ) {
+  // A function, as each await can close the connection and TypeScript keeps
+  // the first check's narrowing across them
+  const closed = () => conn.closing;
   const iceServers = await _rtcIceServers();
-  if (conn.closing === true) return;
+  if (closed()) return;
 
   const pc = _rtcCreatePeerConnection(conn, iceServers);
   pc.ondatachannel = (event) => {
@@ -1395,16 +1398,14 @@ async function _rtcAnswerOffer(
     }
   };
 
-  // Each await can close the connection; TypeScript keeps the first check's
-  // narrowing across them, so these read closing as a plain boolean
   await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
   _rtcFlushCandidates(conn);
 
   const answer = await pc.createAnswer();
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
   await pc.setLocalDescription(answer);
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
 
   _rtcSignal(conn.remoteId, "answer", {
     type: answer.type,

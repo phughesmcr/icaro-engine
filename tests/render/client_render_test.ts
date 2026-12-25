@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEqual, assertNear } from "../support/assert.ts";
 
 await import("../support/server_calls.ts");

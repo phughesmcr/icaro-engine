@@ -28,7 +28,10 @@ class FakeElement {
   open = false;
   selected = false;
   isConnected = false;
-  constructor(readonly tag: string) {}
+  readonly tag: string;
+  constructor(tag: string) {
+    this.tag = tag;
+  }
   append(child: FakeElement) {
     this.children.push(child);
   }

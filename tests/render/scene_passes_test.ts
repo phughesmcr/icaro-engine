@@ -1,8 +1,20 @@
 // scene_passes.ts: rInit, the view model's chase cvar, the instance rows'
 // draws, dlight coronas, sprite materials and the world scene's matrices.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertNear,
+} from "../support/assert.ts";
+import {
+  fakeRenderer,
+  makeEntity,
+  makeModel,
+} from "../support/render_fakes.ts";
+import * as THREE from "three";
+import type { D2DTexture } from "../../src/platform/ports/draw2d_port.ts";
+import type { AliasMeshDesc } from "../../src/platform/ports/scene_port.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -24,7 +36,6 @@ const { gameClientState } = await import(
 );
 const { createQuakeClient } = await import("../../src/games/quake/client.ts");
 TR_BindClient();
-const THREE = await import("three");
 const { rState } = await import("../../src/render/render_state.ts");
 const { frontState } = await import("../../src/render/frontend/state.ts");
 const { threeScene } = await import("../../src/render/three_scene.ts");
@@ -39,6 +50,13 @@ const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { AliasHdr } = await import("../../src/sim/model/types_alias.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
+const { glCreateAliasMaterial } = await import(
+  "../../src/render/materials.ts"
+);
+
+/** A mesh as an instance's draw cache holds it */
+const aliasMeshOf = (geometry = new THREE.BufferGeometry()) =>
+  new THREE.Mesh(geometry, glCreateAliasMaterial());
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let registered = cvar.cvarFindVar("chase_active");
@@ -64,7 +82,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     r_drawentities.value = 1;
     cl.items = 0;
     cl.stats[0] = 100;
-    cl.viewent = {};
+    cl.viewent = makeEntity();
     Object.defineProperty(cl.viewent, "model", {
       get() {
         modelReads++;
@@ -141,7 +159,7 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     frames: [{ firstpose: 0, numposes: 1 }],
     glTextureNum: [],
   });
-  const desc = {
+  const desc: AliasMeshDesc = {
     kind: "mdl",
     numVerts: 3,
     numPoses: 1,
@@ -156,7 +174,12 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
   const otherMesh = threeResources.createAliasMesh(desc);
   hdr.mesh = threeResources.createAliasMesh(desc);
   const e = new Entity();
-  e.model = { name: "progs/row.mdl", type: 2, flags: 0, cache: { data: hdr } };
+  e.model = makeModel({
+    name: "progs/row.mdl",
+    type: 2,
+    flags: 0,
+    cache: { data: hdr },
+  });
   e.origin.set([0, 0, 50]);
   try {
     rState.scene = new THREE.Scene();
@@ -176,6 +199,9 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     gl_rmain.rDrawEntitiesOnList();
     const { aliasMesh, aliasShadowPosArray } = drawCache(t.key[row]);
     const faded = drawCache(t.key[row - 1]).aliasMesh;
+    assertExists(faded, "the other's mesh");
+    assertExists(aliasMesh, "the row's mesh");
+    assertExists(aliasShadowPosArray, "the row's shadow");
     assertEqual(faded.material.transparent, true, "the other's alpha byte");
     assertEqual(aliasMesh.material.transparent, false, "opaque");
     assertEqual(
@@ -228,8 +254,8 @@ Deno.test("the entity pass draws each brush row with its own pose and alpha", ()
     t.origin.set([1, 2, 3, 4, 5, 6]);
     gl_rmain.rDrawEntitiesOnList();
     const [a, b] = [drawCache(901), drawCache(902)];
-    assertEqual(a.brushGroup.position.x, 1, "row 0");
-    assertEqual(b.brushGroup.position.x, 4, "row 1");
+    assertEqual(a.brushGroup?.position.x, 1, "row 0");
+    assertEqual(b.brushGroup?.position.x, 4, "row 1");
     assertEqual(a.entalphaApplied, false, "opaque");
     assertEqual(b.entalphaApplied, true, "blended");
   } finally {
@@ -243,11 +269,7 @@ Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
   const port = await import("../../src/platform/ports/scene_port.ts");
   const t = threeScene.tables.instances;
   const oldCount = t.count;
-  const [weapon, gun, gun2] = [
-    new THREE.Mesh(),
-    new THREE.Mesh(),
-    new THREE.Mesh(),
-  ];
+  const [weapon, gun, gun2] = [aliasMeshOf(), aliasMeshOf(), aliasMeshOf()];
   try {
     t.flags.set([0, port.INSTANCE_VIEWMODEL, port.INSTANCE_VIEWMODEL]);
     t.flags[2] |= port.INSTANCE_GUN;
@@ -257,7 +279,7 @@ Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
     drawCache(9012).aliasMesh = weapon;
     drawCache(9013).aliasMesh = gun;
     t.count = 3;
-    const out = [];
+    const out: Parameters<typeof gl_rmain.rGunMeshes>[1] = [];
     assertEqual(
       gl_rmain.rGunMeshes(t, out)[0] === gun,
       true,
@@ -287,7 +309,7 @@ Deno.test("the view pass shows the world by the record, and leaves r_speeds out 
   const t = threeScene.tables.instances;
   const oldCount = t.count;
   const old = [glquake.r_speeds.value, r_pos.value];
-  const printed = [];
+  const printed: string[] = [];
   try {
     TR_BindClient();
     t.count = 0;
@@ -317,7 +339,7 @@ Deno.test("r_speeds counts the skyroom's polygons with the view's, and a refused
   const t = threeScene.tables.instances;
   const oldCount = t.count;
   const oldSpeeds = glquake.r_speeds.value;
-  const printed = [];
+  const printed: string[] = [];
   const passes = rState.viewPasses;
   const drawn = () => rState.viewPasses - passes;
   try {
@@ -370,7 +392,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
   }));
   const scene = new THREE.Scene();
 
-  function render(active) {
+  function render(active: number) {
     for (let i = 0; i < clDlights.length; i++) {
       const light = clDlights[i];
       light.die = i < active ? 11 : 0;
@@ -426,6 +448,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     coronas.color.set([1, 0.5, 0.2]);
     rRenderDlights(coronas, scene);
     const [corona] = scene.children;
+    assertInstanceOf(corona, THREE.Sprite);
     assertEqual(corona.position.toArray().join(), "1,2,3", "place");
     assertEqual(corona.scale.x, 70, "its diameter");
     assertEqual(
@@ -455,7 +478,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
 });
 
 Deno.test("oriented sprites get their own material with a decal polygon offset", () => {
-  const texture = {};
+  const texture = new THREE.Texture();
   const normal = gl_rmain.rSpriteMaterial(texture, false);
   const decal = gl_rmain.rSpriteMaterial(texture, true);
   assertEqual(normal === decal, false, "separate materials");
@@ -475,7 +498,7 @@ Deno.test("oriented sprites get their own material with a decal polygon offset",
 });
 
 Deno.test("an EF_ADDITIVE sprite gets its own additive material", () => {
-  const texture = {};
+  const texture = new THREE.Texture();
   const normal = gl_rmain.rSpriteMaterial(texture, false);
   const additive = gl_rmain.rSpriteMaterial(texture, false, true);
   const additiveDecal = gl_rmain.rSpriteMaterial(texture, true, true);
@@ -496,7 +519,7 @@ Deno.test("an EF_ADDITIVE sprite gets its own additive material", () => {
 // rInit's console prints are whole lines, so neither runs into the next one.
 
 Deno.test("R_Init prints whole lines", () => {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
   try {
     gl_rmain.rInit();
@@ -527,11 +550,13 @@ Deno.test("gl_clear defaults to 1, and WebXR's views clear colour once a frame",
   const { rPostprocessBeginView } = await import(
     "../../src/render/post_process.ts"
   );
-  const calls = [];
-  const fake = {
+  const calls: [color?: boolean, depth?: boolean][] = [];
+  const fake = fakeRenderer({
     setClearColor: () => {},
-    clear: (color, depth) => calls.push([color, depth]),
-  };
+    clear: (color?: boolean, depth?: boolean) => {
+      calls.push([color, depth]);
+    },
+  });
   const view = threeTables.view;
   const oldRenderer = vidState.renderer;
   const oldClear = glquake.gl_clear.value;
@@ -540,15 +565,15 @@ Deno.test("gl_clear defaults to 1, and WebXR's views clear colour once a frame",
     rPostprocessBeginView(fake, false, 0, 0);
     glquake.gl_clear.value = 0;
     gl_rmain.rClear();
-    assertEqual(calls.pop().join(), "false,true", "gl_clear 0: depth only");
+    assertEqual(calls.pop()?.join(), "false,true", "gl_clear 0: depth only");
     glquake.gl_clear.value = 1;
     gl_rmain.rClear();
-    assertEqual(calls.pop().join(), "true,true", "the first view clears");
+    assertEqual(calls.pop()?.join(), "true,true", "the first view clears");
     gl_rmain.rClear(true);
-    assertEqual(calls.pop().join(), "false,true", "one over it: depth only");
+    assertEqual(calls.pop()?.join(), "false,true", "one over it: depth only");
     view.drawworld = false;
     gl_rmain.rClear();
-    assertEqual(calls.pop().join(), "false,true", "no world: depth only");
+    assertEqual(calls.pop()?.join(), "false,true", "no world: depth only");
   } finally {
     view.drawworld = true;
     vidState.renderer = oldRenderer;
@@ -563,28 +588,32 @@ Deno.test("a view's first render clears its target, whatever gl_clear says", asy
   const post = await import("../../src/render/post_process.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
-  let target = null;
+  let target: unknown = null;
   let clears = 0;
   let colour = "";
-  const renders = []; // what each render into a target clears it to
-  const fake = {
+  const renders: string[] = []; // what each render into a target clears it to
+  const fake = fakeRenderer({
     autoClear: false,
-    setClearColor: (c, alpha) => {
+    setClearColor: (c: number | THREE.Color, alpha?: number) => {
       colour = `${
         typeof c === "number" ? c : c.getHex("srgb-linear")
       },${alpha}`;
     },
-    setRenderTarget: (t) => target = t,
+    setRenderTarget: (t: unknown) => {
+      target = t;
+    },
     setViewport: () => {},
     setScissor: () => {},
     setScissorTest: () => {},
-    getDrawingBufferSize: (size) => size.set(8, 8),
+    getDrawingBufferSize: (size: THREE.Vector2) => size.set(8, 8),
     getPixelRatio: () => 1,
-    clear: () => clears++,
-    render() {
-      if (target !== null) renders.push(this.autoClear ? colour : "kept");
+    clear: () => {
+      clears++;
     },
-  };
+    render(): void {
+      if (target !== null) renders.push(fake.autoClear ? colour : "kept");
+    },
+  });
   const oldRenderer = vidState.renderer;
   const old = [glquake.gl_clear.value, glquake.r_clearcolor.value];
   const oldEntry = d8to24table[6];
@@ -592,7 +621,7 @@ Deno.test("a view's first render clears its target, whatever gl_clear says", asy
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
   const oldEntity = frontState.rWorldEntity;
-  const draw = (clear, drawworld, alpha) => {
+  const draw = (clear: number, drawworld: boolean, alpha: number) => {
     glquake.gl_clear.value = clear;
     view.drawworld = drawworld;
     view.vBlend.set([1, 0, 0, alpha]);
@@ -608,8 +637,8 @@ Deno.test("a view's first render clears its target, whatever gl_clear says", asy
     glquake.r_clearcolor.value = 6;
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
-    cl.worldmodel = {};
-    frontState.rWorldEntity = { model: cl.worldmodel };
+    cl.worldmodel = makeModel();
+    frontState.rWorldEntity = makeEntity({ model: cl.worldmodel });
     assertEqual(draw(1, true, 0.5), `${0x112233},1`, "the blend is no pass");
     assertEqual(colour, `${0x112233},1`, "the canvas's clear has it too");
     assertEqual(draw(0, true, 0), "0,1", "gl_clear 0: the canvas's black");
@@ -638,11 +667,13 @@ Deno.test("rClear fills with the palette colour r_clearcolor names", async () =>
   const { vidState, d8to24table } = await import(
     "../../src/platform/vid_state.ts"
   );
-  const colours = [];
-  const fake = {
-    setClearColor: (c) => colours.push(c),
+  const colours: unknown[] = [];
+  const fake = fakeRenderer({
+    setClearColor: (c: unknown) => {
+      colours.push(c);
+    },
     clear: () => {},
-  };
+  });
   const oldRenderer = vidState.renderer;
   const oldClear = glquake.gl_clear.value;
   const oldColour = glquake.r_clearcolor.value;
@@ -665,8 +696,10 @@ Deno.test("rClear fills with the palette colour r_clearcolor names", async () =>
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmain.rInit();
-  const oldString = gl_rmain.gl_farclip.string;
-  const defaultString = gl_rmain.gl_farclip.defaultString;
+  const farclip = cvar.cvarFindVar("gl_farclip");
+  assertExists(farclip, "registered");
+  const { string: oldString, defaultString } = farclip;
+  assertExists(defaultString, "its default");
   // the view record, which rSetupGL reads
   const view = threeTables.view;
   const oldRect = Int32Array.from(view.vrect);
@@ -677,12 +710,12 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   try {
     cvar.cvarSet("gl_farclip", defaultString);
     gl_rmain.rSetupGL();
-    assertEqual(rState.camera.near, 4, "near on creation");
-    assertEqual(rState.camera.far, 65536, "far on creation");
+    assertEqual(rState.camera?.near, 4, "near on creation");
+    assertEqual(rState.camera?.far, 65536, "far on creation");
 
     cvar.cvarSet("gl_farclip", "4096");
     gl_rmain.rSetupGL();
-    assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
+    assertEqual(rState.camera?.far, 4096, "far after gl_farclip 4096");
   } finally {
     cvar.cvarSet("gl_farclip", oldString);
     view.vrect.set(oldRect);
@@ -705,22 +738,24 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
     view.fovScaleX = 1;
     view.fovScaleY = 1;
     gl_rmain.rSetupGL();
-    assertEqual(rState.camera.fov, 70, "fov unscaled");
-    assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
+    const { camera } = rState;
+    assertExists(camera, "made by rSetupGL");
+    assertEqual(camera.fov, 70, "fov unscaled");
+    assertEqual(camera.aspect, 1.6, "aspect unscaled");
 
     view.fovScaleX = 0.97;
     view.fovScaleY = 1.03;
     gl_rmain.rSetupGL();
     const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
     assertNear(
-      Math.tan(rState.camera.fov * Math.PI / 360),
+      Math.tan(camera.fov * Math.PI / 360),
       tanY,
       1e-9,
       "tan( fov_y / 2 ) scaled by 1.03",
     );
     // the width scales by 0.97, whatever the height does
-    const tanX = Math.tan(rState.camera.fov * Math.PI / 360) *
-      rState.camera.aspect;
+    const tanX = Math.tan(camera.fov * Math.PI / 360) *
+      camera.aspect;
     assertNear(
       tanX,
       Math.tan(70 * Math.PI / 360) * 1.6 * 0.97,
@@ -738,8 +773,12 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
 
 Deno.test("rPolyBlend draws no quad off WebXR: the gamma pass blends", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
-  const scenes = [];
-  const fake = { render: (scene) => scenes.push(scene) };
+  const scenes: unknown[] = [];
+  const fake = fakeRenderer({
+    render: (scene: unknown) => {
+      scenes.push(scene);
+    },
+  });
   const oldRenderer = vidState.renderer;
   const oldBlend = glquake.gl_polyblend.value;
   const oldVBlend = Float32Array.from(threeScene.tables.view.vBlend);
@@ -763,15 +802,15 @@ Deno.test("a pass presents the view before it only under a later view or a targe
   const { d2dList } = await import("../../src/ui/draw2d.ts");
   const view = threeTables.view;
   const oldRenderer = vidState.renderer;
-  const fake = {
+  const fake = fakeRenderer({
     autoClear: true,
     setClearColor: () => {},
     setRenderTarget: () => {},
     clear: () => {},
     render: () => {},
-  };
+  });
   // whether the last view is still to be presented after this one's pass
-  const waits = (viewsdrawn, viewtarget) => {
+  const waits = (viewsdrawn: number, viewtarget: number) => {
     view.viewsdrawn = viewsdrawn;
     view.viewtarget = viewtarget;
     post.rPostprocessBeginView(fake, true, 8, 8);
@@ -802,7 +841,7 @@ Deno.test("a pass draws the 2D since the last view under the screen's, not a tar
   const { d2dFlushList, d2dList } = await import("../../src/ui/draw2d.ts");
   const view = threeTables.view;
   const oldRenderer = vidState.renderer;
-  const left = (viewtarget) => {
+  const left = (viewtarget: number) => {
     view.viewtarget = viewtarget;
     d2dList.quads = 1;
     gl_rmain.rDrawPass("view");
@@ -826,13 +865,17 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
   const post = await import("../../src/render/post_process.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
-  const fake = { autoClear: true, setRenderTarget: () => {}, clear: () => {} };
+  const fake = fakeRenderer({
+    autoClear: true,
+    setRenderTarget: () => {},
+    clear: () => {},
+  });
   const oldEntities = r_drawentities.value;
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
   const oldEntity = frontState.rWorldEntity;
   // whether the pass began the view: a later view presents the one before
-  const begins = (skyMask) => {
+  const begins = (skyMask: boolean) => {
     view.skyMask = skyMask;
     view.viewsdrawn = 1;
     post.rPostprocessBeginView(fake, true, 8, 8);
@@ -847,8 +890,8 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
     view.drawworld = false;
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
-    cl.worldmodel = {};
-    frontState.rWorldEntity = { model: cl.worldmodel };
+    cl.worldmodel = makeModel();
+    frontState.rWorldEntity = makeEntity({ model: cl.worldmodel });
     assertEqual(begins(false), true, "a view alone");
     assertEqual(begins(true), false, "over a skyroom");
   } finally {
@@ -869,32 +912,33 @@ Deno.test("the view before is presented with its own blend, and the later view k
   const { gl_polyblend } = await import("../../src/render/definitions.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
-  const oldView = [view.gamma, view.contrast, view.inLiquid];
+  const oldView = [view.gamma, view.contrast, view.inLiquid] as const;
   // the strength of the blend each gamma pass draws
-  const presented = [];
-  const fake = {
+  const presented: number[] = [];
+  const fake = fakeRenderer({
     autoClear: true,
     setClearColor: () => {},
     setRenderTarget: () => {},
     setViewport: () => {},
     setScissor: () => {},
     setScissorTest: () => {},
-    getDrawingBufferSize: (size) => size.set(8, 8),
+    getDrawingBufferSize: (size: THREE.Vector2) => size.set(8, 8),
     getPixelRatio: () => 1,
     clear: () => {},
-    render: (scene) => {
-      const blend = scene.children[0]?.material?.userData?.uniforms
-        ?.uBlendColor;
+    render: (scene: THREE.Scene) => {
+      const [quad] = scene.children;
+      if (!(quad instanceof THREE.Mesh)) return;
+      const blend = quad.material.userData.uniforms?.uBlendColor;
       if (blend !== undefined) presented.push(blend.value.w);
     },
-  };
+  });
   const oldRenderer = vidState.renderer;
   const oldPolyblend = gl_polyblend.value;
   const oldEntities = r_drawentities.value;
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
   const oldEntity = frontState.rWorldEntity;
-  const pass = (viewsdrawn, alpha) => {
+  const pass = (viewsdrawn: number, alpha: number) => {
     view.viewsdrawn = viewsdrawn;
     view.vBlend.set([1, 0, 0, alpha]);
     presented.length = 0;
@@ -913,8 +957,8 @@ Deno.test("the view before is presented with its own blend, and the later view k
     gl_polyblend.value = 1;
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
-    cl.worldmodel = {};
-    frontState.rWorldEntity = { model: cl.worldmodel };
+    cl.worldmodel = makeModel();
+    frontState.rWorldEntity = makeEntity({ model: cl.worldmodel });
     // pass() has a view waiting, with the blend of the pass before
     pass(0, 0.5);
     assertEqual(pass(1, 0), "0.5,0", "a blend, then none");
@@ -950,15 +994,25 @@ Deno.test("a frame checks the window size, times the GPU and lets targets clear 
     resolveTimestamps: () => {},
   };
   let checks = 0;
+  const page: D2DTexture = {
+    id: 0,
+    width: 0,
+    height: 0,
+    pixels: new Uint8Array(0),
+    version: 0,
+    atlas: false,
+    released: false,
+    target: null,
+  };
   try {
     vidDriverInstall({ ...vidDriverDefaults, checkSize: () => checks++ });
-    vidState.renderer = {
+    vidState.renderer = fakeRenderer({
       _initialized: true,
       backend,
       hasFeature: () => true,
-    };
+    });
     r_gputime.value = 1;
-    rTargetBind({});
+    rTargetBind(page);
     assertEqual(rTargetFirstView(), true);
     assertEqual(rTargetFirstView(), false, "its second view this frame");
 
@@ -990,9 +1044,9 @@ Deno.test("each pass gives the GPU the changed lightmaps and light styles", asyn
     view.drawworld = false; // rBlendLightmaps runs for the entities all the same
     r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
-    cl.worldmodel = {};
-    frontState.rWorldEntity = { model: cl.worldmodel };
-    for (const pass of ["view", "skyroom"]) {
+    cl.worldmodel = makeModel();
+    frontState.rWorldEntity = makeEntity({ model: cl.worldmodel });
+    for (const pass of ["view", "skyroom"] as const) {
       threeTables.styles[5] = 64;
       gl_rmain.rDrawPass(pass);
       const before = glGetLightstyle(5);
@@ -1021,16 +1075,18 @@ Deno.test("the world scene's static objects follow XR's scale, and back", async 
     TR_BindClient();
     t.count = 0;
     const world = rSetStatic(new THREE.Group());
-    rState.scene.add(world);
+    const { scene } = rState;
+    assertExists(scene, "made by rInit");
+    scene.add(world);
     const frame = () => {
       gl_rmain.rDrawPass("view");
-      rState.scene.updateMatrixWorld(); // what render() does
+      scene.updateMatrixWorld(); // what render() does
       return world.matrixWorld.elements[0];
     };
     assertEqual(frame(), 1, "unscaled");
-    rState.scene.scale.setScalar(0.5);
+    scene.scale.setScalar(0.5);
     assertEqual(frame(), 0.5, "in a session");
-    rState.scene.scale.setScalar(1);
+    scene.scale.setScalar(1);
     assertEqual(frame(), 1, "after it");
   } finally {
     rState.scene = oldScene;
@@ -1047,8 +1103,8 @@ Deno.test("R_SortEntities draws see-through entities back to front, and leaves t
   const oldEye = [view.origin[0], view.origin[1], view.origin[2]];
   const oldSort = gl_rmain.r_alphasort.value;
   const scene = rState.scene = new THREE.Scene();
-  const meshes = [100, 300, 200, 400].map((x, i) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+  const meshes: THREE.Object3D[] = [100, 300, 200, 400].map((x, i) => {
+    const mesh = aliasMeshOf(new THREE.BoxGeometry(2, 2, 2));
     mesh.position.set(x, 0, 0);
     mesh.updateMatrixWorld();
     scene.add(mesh);

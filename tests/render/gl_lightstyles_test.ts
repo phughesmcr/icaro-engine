@@ -2,9 +2,12 @@
 // the world shader's formula (lightmap_sample.ts), against the lightmaps
 // QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
 // Every surface here is synthetic.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import type { DLight } from "../../src/sim/entity_types.ts";
+import type { SurfaceTable } from "../../src/sim/model/types_brush.ts";
+import type { Model } from "../../src/sim/model/types.ts";
+import type { SurfaceFixture, TexinfoFixture } from "../support/brush_model.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../src/render/lightmap.ts");
@@ -48,7 +51,7 @@ const TMAX = 4;
 const SIZE = SMAX * TMAX;
 
 // deterministic samples over the whole byte range
-function noise(length, seed) {
+function noise(length: number, seed: number) {
   const out = new Uint8Array(length);
   let x = seed * 2654435761 >>> 0;
   for (let i = 0; i < length; i++) {
@@ -58,9 +61,24 @@ function noise(length, seed) {
   return out;
 }
 
+interface StyledSurface extends SurfaceFixture {
+  styles: Uint8Array;
+  samples: Uint8Array;
+  texinfo: TexinfoFixture;
+  /** Of a model with a .lit */
+  rgb: boolean;
+  /** Where withWorld put it */
+  surfaces?: SurfaceTable;
+  num?: number;
+}
+
 // A SMAX x TMAX luxel surface on the z = 0 plane with the given styles; rgb:
 // of a model with a .lit
-function makeSurface(styles, rgb, seed) {
+function makeSurface(
+  styles: number[],
+  rgb: boolean,
+  seed: number,
+): StyledSurface {
   const all = [255, 255, 255, 255];
   styles.forEach((s, i) => all[i] = s);
   return {
@@ -77,9 +95,13 @@ function makeSurface(styles, rgb, seed) {
 // QuakeSpasm r_brush.c R_BuildLightMap, with id's R_AddDynamicLights for a
 // surface on z = 0 whose s and t are x and y: the light of every channel of
 // every luxel (C stores 255 - light).
-function referenceLightmap(surf, lit, dlight) {
+function referenceLightmap(
+  surf: StyledSurface,
+  lit: boolean,
+  dlight: DLight | null,
+): number[] {
   const channels = lit ? 3 : 1;
-  const blocklights = new Array(SIZE * channels).fill(0);
+  const blocklights = new Array<number>(SIZE * channels).fill(0);
   let offset = 0;
   for (let maps = 0; maps < 4 && surf.styles[maps] !== 255; maps++) {
     const scale = dLightStyleValue[surf.styles[maps]];
@@ -121,9 +143,16 @@ function referenceLightmap(surf, lit, dlight) {
 // Throws where the shader's light and the reference's differ by a level. The
 // reference floors each channel's sum once; the shader keeps the fraction (and
 // the dlight plane floors its own part), so they differ by less than one level.
-function compare(surf, lit, dlight, label) {
+function compare(
+  surf: StyledSurface,
+  lit: boolean,
+  dlight: DLight | null,
+  label: string,
+) {
   const want = referenceLightmap(surf, lit, dlight);
-  const { surfaces, num } = surf; // where withWorld put it
+  const { surfaces, num } = surf;
+  assertExists(surfaces);
+  assertExists(num);
   for (let t = 0; t < TMAX; t++) {
     for (let s = 0; s < SMAX; s++) {
       const got = TL_Light(surfaces, num, s, t);
@@ -153,7 +182,11 @@ const STYLE_STRINGS = [
 // Runs fn after buildLightmaps on a world of the surfaces (those that are mono
 // in a .lit map are another model's), with the lights styles animating, then
 // restores the client and the renderer.
-function withWorld(litfile, surfaces, fn) {
+function withWorld(
+  litfile: boolean,
+  surfaces: StyledSurface[],
+  fn: (world: Model) => void,
+) {
   const saved = {
     frame: frontState.rFrameCount,
     model: cl.modelPrecache[1],
@@ -176,7 +209,7 @@ function withWorld(litfile, surfaces, fn) {
     STYLE_STRINGS.forEach((map, i) => setStyle(i, map));
     gl_texsort.value = 1;
     r_fullbright.value = 0;
-    const load = (name, lit) => {
+    const load = (name: string, lit: boolean) => {
       const own = surfaces.filter((s) => s.rgb === lit);
       const model = makeBrushModel({ name, litfile: lit, surfaces: own });
       own.forEach((s, num) =>
@@ -214,13 +247,13 @@ function withWorld(litfile, surfaces, fn) {
   }
 }
 
-function setStyle(i, map) {
+function setStyle(i: number, map: string) {
   clLightstyle[i].map = map;
   clLightstyle[i].length = map.length;
 }
 
 // A frame at time: the styles' values, each surface's turn, the uploads
-function drawFrame(world, time) {
+function drawFrame(world: Model, time: number) {
   frontState.rFrameCount++;
   gl_rlight_fe.rAnimateLight({ time }, clLightstyle);
   for (let k = 0; k < world.numsurfaces; k++) {
@@ -231,8 +264,19 @@ function drawFrame(world, time) {
 
 const TIMES = [0.05, 0.33, 1.27, 2.5, 4.99];
 
+/** Block 0's data for a plane the map must have. */
+function planeData(plane: number): Uint8Array {
+  const data = TL_PlaneData(0, plane);
+  assertExists(data, `plane ${plane}`);
+  return data;
+}
+
 // planes: how many style planes the map must get
-function checkParity(litfile, surfaces, planes) {
+function checkParity(
+  litfile: boolean,
+  surfaces: StyledSurface[],
+  planes: number,
+) {
   withWorld(litfile, surfaces, (world) => {
     for (let p = 0; p < 3; p++) {
       assertEqual(TL_PlaneData(0, p) !== null, p < planes, `plane ${p}`);
@@ -292,7 +336,7 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
     const first = mats.glGetLightstyle(2);
     const block = gl_lightmap.lightmapTextures[0];
     const dlight = gl_lightmap.lightmapDlightTextures[0];
-    const data = [0, 1].map((p) => TL_PlaneData(0, p).slice());
+    const data = [0, 1].map((p) => planeData(p).slice());
     const versions = `${block.version},${dlight.version}`;
 
     drawFrame(world, 0.35);
@@ -306,7 +350,7 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
     assertEqual(`${block.version},${dlight.version}`, versions, "no upload");
     data.forEach((before, p) => {
       assertEqual(
-        TL_PlaneData(0, p).every((v, i) => v === before[i]),
+        planeData(p).every((v, i) => v === before[i]),
         true,
         `plane ${p} unchanged`,
       );
@@ -318,6 +362,8 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
   for (const litfile of [true, false]) {
     const surf = makeSurface([1], litfile, 41);
     withWorld(litfile, [surf], (world) => {
+      const { surfaces } = world;
+      assertExists(surfaces);
       const light = clDlights[0];
       light.radius = 90;
       light.minlight = 8;
@@ -325,8 +371,8 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
       light.color.set([1, 0.5, 0.25]);
       for (const overbright of [1, 0]) {
         gl_overbright.value = overbright;
-        world.surfaces.dlightframe[0] = frontState.rFrameCount + 1;
-        world.surfaces.dlightbits[0] = 1;
+        surfaces.dlightframe[0] = frontState.rFrameCount + 1;
+        surfaces.dlightbits[0] = 1;
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), true, "plane sampled");
         compare(surf, litfile, light, `dlight ob ${overbright}`);
@@ -334,8 +380,8 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
         // the light has gone: its luxels are cleared
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), false, "plane not sampled");
-        assertEqual(world.surfaces.cachedDlight[0], 0, "no longer cached");
-        const plane = TL_PlaneData(0, 3);
+        assertEqual(surfaces.cachedDlight[0], 0, "no longer cached");
+        const plane = planeData(3);
         assertEqual(
           plane.every((v, i) => i % 4 === 3 || v === 0),
           true,
@@ -368,11 +414,13 @@ Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
 
 // Gives the world's surface 0 a stain of `color` on its first luxel, or takes
 // it away again (null), as addStain and lessenStains do.
-function setStain({ surfaces }, color) {
+function setStain({ surfaces }: Model, color: number[] | null) {
+  assertExists(surfaces);
   stainMaps.clear();
   if (color !== null) {
-    stainMaps.set(0, new Uint8Array(SIZE * 3).fill(255));
-    stainMaps.get(0).set(color);
+    const stain = new Uint8Array(SIZE * 3).fill(255);
+    stain.set(color);
+    stainMaps.set(0, stain);
   }
   surfaces.stained[0] = color !== null ? 1 : 0;
   surfaces.stainChanged[0] = 1;
@@ -387,7 +435,7 @@ Deno.test("a stain darkens a surface's planes, and fades back to its light", () 
       // mono samples of a map without a .lit still get colour planes
       const surf = makeSurface([0, 1], litfile, 43);
       withWorld(litfile, [surf], (world) => {
-        const planes = () => [0, 1].map((p) => TL_PlaneData(0, p).slice());
+        const planes = () => [0, 1].map((p) => planeData(p).slice());
         const before = planes();
         setStain(world, [255, 128, 0]);
         drawFrame(world, 0.33);
@@ -412,10 +460,10 @@ Deno.test("a stain darkens a surface's planes, and fades back to its light", () 
 Deno.test("turned on during a mono map, r_stains darkens it in grey", () => {
   const surf = makeSurface([0], false, 44);
   withWorld(false, [surf], (world) => {
-    const before = TL_PlaneData(0, 0)[0];
+    const before = planeData(0)[0];
     setStain(world, [255, 90, 0]);
     drawFrame(world, 0.33);
-    assertEqual(TL_PlaneData(0, 0)[0], (127 + before * 115) >> 8);
+    assertEqual(planeData(0)[0], (127 + before * 115) >> 8);
     stainMaps.clear();
   });
 });
