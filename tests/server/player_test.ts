@@ -61,7 +61,10 @@ import { NetSocket } from "../../src/net/socket.ts";
 import { DFunction } from "../../src/vm/opcodes.ts";
 import type { Builtin } from "../../src/vm/progs.ts";
 import type { FuzzCorpus } from "../support/fuzz.ts";
-import { makeClient } from "../support/sv_client_fixtures.ts";
+import {
+  makeClient,
+  type PlayerClient,
+} from "../support/sv_client_fixtures.ts";
 import { zeroedGlobals } from "../support/vm_words.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
@@ -811,11 +814,6 @@ function runMove(msec: number, forwardmove = 400) {
     teleports: 0,
     predicted: 0,
   };
-}
-
-/** A client whose player is in the world */
-interface PlayerClient extends Client {
-  edict: Edict;
 }
 
 function hasPlayer(client: Client): client is PlayerClient {

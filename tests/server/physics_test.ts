@@ -1,11 +1,6 @@
 // physics.ts: server physics.
 
-import {
-  assert,
-  assertEqual,
-  assertExists,
-  assertNear,
-} from "../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import type { GameModule } from "../../src/game-api/game_module.ts";
 import type { Vec3Read } from "../../src/sim/mathlib.ts";
 import { Edict } from "../../src/vm/edict_mem.ts";
@@ -85,10 +80,7 @@ import {
   MOVETYPE_WALK,
   svMoveType,
 } from "../../src/sim/edict_constants.ts";
-import {
-  SV_TestState,
-  svLinkEdictDirect as worldLinkEdict,
-} from "../support/sv_test_state.ts";
+import { SV_TestState, svLinkEdictDirect } from "../support/sv_test_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
@@ -118,10 +110,6 @@ import { statementCode } from "../support/synthetic_progs.ts";
 import { zeroedGlobals } from "../support/vm_words.ts";
 
 await import("../support/server_calls.ts");
-
-// typed as one of world.ts's hooks, which are optional; it always has this one
-assertExists(worldLinkEdict, "svLinkEdictDirect");
-const svLinkEdictDirect = worldLinkEdict;
 
 /** A progs function, bound to builtin -firstStatement when that is negative */
 function makeFunction(firstStatement: number): DFunction {
@@ -343,7 +331,7 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
             fraction: 0.5,
             endpos: start,
             normal: [0.6, 0, 0.8],
-            ent: ent,
+            ent,
           }),
         svPointContents: () => CONTENTS_EMPTY,
       },

@@ -85,6 +85,7 @@ import {
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
+import type { PlayerClient } from "../support/sv_client_fixtures.ts";
 
 const CRC = 5927;
 const ENTITYFIELDS = 128;
@@ -150,9 +151,6 @@ function sendEntityBuiltin() {
     for (const b of bytes) msgWriteByte(buffer, b);
   }
 }
-
-/** A client with its player in the world */
-type PlayerClient = Client & { edict: Edict };
 
 interface CsqcServer {
   client: PlayerClient;

@@ -18,6 +18,7 @@ import { hostTiming } from "../../src/sim/frame_clock.ts";
 import type { Edict } from "../../src/vm/edict_mem.ts";
 import type { GlobalVars } from "../../src/vm/progdefs.ts";
 import { qcvm } from "../../src/vm/progs.ts";
+import { assertExists } from "./assert.ts";
 import { setFields } from "./set_fields.ts";
 
 // world.ts's own svLinkEdict, for a test that links an entity while a stub of
@@ -25,6 +26,7 @@ import { setFields } from "./set_fields.ts";
 export const svLinkEdictDirect = (() => {
   const direct = svWorldTestHooks({ svLinkEdict: () => {} });
   svWorldTestHooks(direct);
+  assertExists(direct.svLinkEdict, "svLinkEdictDirect");
   return direct.svLinkEdict;
 })();
 

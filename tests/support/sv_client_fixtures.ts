@@ -4,8 +4,14 @@
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { serverState } from "./server_state.ts";
+
+/** A client whose player is in the world */
+export interface PlayerClient extends Client {
+  edict: Edict;
+}
 
 /** A new client with these fields set */
 export function makeClient(fields: Partial<Client> = {}): Client {
