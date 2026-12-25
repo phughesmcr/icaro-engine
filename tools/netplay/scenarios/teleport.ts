@@ -86,7 +86,7 @@ const span = (values: number[]) =>
 
 if (import.meta.main) {
   const only = Deno.args.find((a) => a.startsWith("--only="))?.slice(7);
-  const pak = await patchedPak("lqdm7", spawnAtTeleporter);
+  await using pak = await patchedPak("lqdm7", spawnAtTeleporter);
   console.log("| cell | runs | along | across | error p95 | max |");
   console.log("|" + " --- |".repeat(6));
   for (const ticrate of TICRATES) {
@@ -109,7 +109,7 @@ if (import.meta.main) {
             moves: [{ at: 0, cmd: "+forward" }],
             path: true,
           }],
-        }, { pak });
+        }, { pak: pak.path });
         const client = result.results[0].clients[0];
         errors.push(...client.errors);
         const found = exit(client.path ?? []);
@@ -127,5 +127,4 @@ if (import.meta.main) {
       );
     }
   }
-  await Deno.remove(pak.slice(0, pak.lastIndexOf("/")), { recursive: true });
 }

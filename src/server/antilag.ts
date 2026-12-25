@@ -31,7 +31,7 @@ import type { Edict } from "../vm/edict_mem.ts";
 import { type Client, sv, svs } from "./state.ts";
 import { svMoveInto } from "../sim/world.ts";
 import { svMoveLaggedInto } from "../sim/world_clip.ts";
-import { MOVE_NOMONSTERS, type Trace } from "../sim/trace.ts";
+import type { Trace } from "../sim/trace.ts";
 import { sv_antilag } from "../sim/server_cvars.ts";
 
 /** A move's view time when it has none: nothing is rewound */
@@ -232,7 +232,9 @@ function svAntilagPrepare(): void {
 
 /**
  * svMoveInto, with the other players where the shooter saw them when
- * passedict is the shooter and the trace hits monsters (svAntilagBegin)
+ * passedict is the shooter (svAntilagBegin). MOVE_NOMONSTERS too, which still
+ * hits a SOLID_BSP player.
+ * @see FTEQW engine/server/world.c World_Move
  */
 export function svAntilagMoveInto(
   start: Vec3Read,
@@ -243,9 +245,7 @@ export function svAntilagMoveInto(
   passedict: Edict | null,
   trace: Trace,
 ): Trace {
-  if (
-    _shooter === null || passedict !== _shooter || type === MOVE_NOMONSTERS
-  ) {
+  if (_shooter === null || passedict !== _shooter) {
     return svMoveInto(sv.world, start, mins, maxs, end, type, passedict, trace);
   }
   if (_prepared === false) svAntilagPrepare();

@@ -41,6 +41,7 @@ import { Base_ReadSources } from "../../../content/base/gen/sources.js";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { Portal_Build } from "../../../content/portal/gen/build.js";
 import { Pak_Write } from "../../formats/pak.js";
+import { tempPak } from "./map_patch.ts";
 
 type Path = NonNullable<netplay_client_result_t["path"]>;
 
@@ -146,8 +147,7 @@ const SEED = 1000;
  * pak the room and the clients mount (the portal game's progs.dat is the
  * later pak's)
  */
-async function portalPaks(): Promise<string> {
-  const dir = await Deno.makeTempDir({ prefix: "netplay-portal-" });
+async function portalPaks(dir: string): Promise<string> {
   const source = (path: string) =>
     Base_ReadSources(
       fileURLToPath(new URL(path, import.meta.url)),
@@ -223,7 +223,7 @@ const span = (values: number[]) =>
 
 if (import.meta.main) {
   const only = Deno.args.find((a) => a.startsWith("--only="))?.slice(7);
-  const pak = await portalPaks();
+  await using pak = await tempPak("netplay-portal-", portalPaks);
   console.log(
     "| cell | runs | out | across | again | error p95 | max |",
   );
@@ -246,7 +246,7 @@ if (import.meta.main) {
           settle: 0,
           seed: SEED + 100 * run,
           clients: [{ profile: { lag }, moves: c.moves, path: true }],
-        }, { pak });
+        }, { pak: pak.path });
         const client = result.results[0].clients[0];
         errors.push(...client.errors);
         const found = exit(client.path ?? [], c.face, c.facing);
@@ -265,7 +265,4 @@ if (import.meta.main) {
       );
     }
   }
-  await Deno.remove(pak.slice(0, pak.lastIndexOf("/icaro/")), {
-    recursive: true,
-  });
 }
