@@ -15,7 +15,7 @@ export const COLORMAP_BYTES = COLORMAP_SHADES * 256;
 const FULLBRIGHT_FIRST = 224;
 
 /** palette: 768 bytes of RGB. Returns the 16384-byte colormap. */
-export function Colormap_Build(palette) {
+export function Colormap_Build(palette: Uint8Array): Uint8Array {
   if (palette.byteLength !== 768) {
     throw new Error("Colormap_Build: a palette is 768 bytes");
   }

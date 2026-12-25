@@ -1,8 +1,10 @@
 // The base's sounds (web-only tooling): each content/base/sound/<name>.json is a
-// description for synth.js, built into sound/<name>.wav in the pak. Plain
-// JavaScript with no Deno or Node API.
+// description for synth.ts, built into sound/<name>.wav in the pak. Plain
+// TypeScript with no Deno or Node API.
 
-import { Synth_Render } from "./synth.js";
+import type { PakFile } from "./lump.ts";
+import type { Sources } from "./sources.ts";
+import { Synth_Render } from "./synth.ts";
 import { Wav_Write } from "../../../tools/formats/wav.js";
 
 /**
@@ -35,31 +37,32 @@ export const BASE_SOUND_NAMES = [
 ];
 
 /** The sound sources a name in the pak is built from, by path under content/base/ */
-export function Sound_SourceName(wavName) {
+export function Sound_SourceName(wavName: string): string {
   return wavName.replace(/\.wav$/, ".json");
 }
 
 /** True for a path under content/base/ that is a sound description */
-export function Sound_IsSource(name) {
+export function Sound_IsSource(name: string): boolean {
   return /^sound\/[a-z0-9_]+(\/[a-z0-9_]+)*\.json$/.test(name);
 }
 
 /**
- * sources: the Map Base_Build takes. Returns an array of { name, data }, the
- * WAV files of BASE_SOUND_NAMES, in that order. Throws on a missing or
- * malformed description.
+ * sources: what Base_Build takes. Returns the WAV files of BASE_SOUND_NAMES, in
+ * that order. Throws on a missing or malformed description.
  */
-export function Sound_Build(sources) {
-  const out = [];
+export function Sound_Build(sources: Sources): PakFile[] {
+  const out: PakFile[] = [];
   for (const name of BASE_SOUND_NAMES) {
     const src = Sound_SourceName(name);
     const bytes = sources.get(src);
     if (bytes === undefined) throw new Error("Sound_Build: missing " + src);
-    let clip;
+    let clip: unknown;
     try {
       clip = JSON.parse(new TextDecoder().decode(bytes));
     } catch (e) {
-      throw new Error("Sound_Build: " + src + ": " + e.message);
+      throw new Error(
+        "Sound_Build: " + src + ": " + (e instanceof Error ? e.message : e),
+      );
     }
     const rendered = Synth_Render(src, clip);
     out.push({

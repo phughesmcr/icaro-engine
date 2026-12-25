@@ -5,7 +5,7 @@
 // that maps the tones to the palette, so one drawing gives the plain, selected
 // and flashing weapon icons, or the three armour colours. Outlines are added
 // automatically around what is drawn. Integer and IEEE + - * / only (see
-// raster.js), so the pak's SHA-256 holds on every platform.
+// raster.ts), so the pak's SHA-256 holds on every platform.
 
 import {
   Image,
@@ -13,7 +13,7 @@ import {
   inPolygon,
   Qpic_Make,
   TRANSPARENT,
-} from "./raster.js";
+} from "./raster.ts";
 
 /** Tones: 0 is transparent */
 export const T_NONE = 0;
@@ -25,18 +25,25 @@ export const T_WHITE = 5;
 export const T_ACCENT = 6;
 
 /** A width x height drawing of tones, all transparent */
-const Tones = (width, height) => new Image(width, height, T_NONE);
+const Tones = (width: number, height: number) =>
+  new Image(width, height, T_NONE);
 
-function circle(t, cx, cy, r, tone) {
+function circle(
+  t: Image,
+  cx: number,
+  cy: number,
+  r: number,
+  tone: number,
+): void {
   t.shape((x, y) => inCircle(x, y, cx, cy, r), () => tone);
 }
 
-function polygon(t, pts, tone) {
+function polygon(t: Image, pts: readonly number[], tone: number): void {
   t.shape((x, y) => inPolygon(x, y, pts), () => tone);
 }
 
 /** A horizontal cylinder: light on top, mid, dark under */
-function cyl(t, x, y, w, h) {
+function cyl(t: Image, x: number, y: number, w: number, h: number): void {
   for (let j = 0; j < h; j++) {
     let tone = T_MID;
     if (h === 1) tone = T_MID;
@@ -47,7 +54,7 @@ function cyl(t, x, y, w, h) {
 }
 
 /** A vertical cylinder: light on the left, mid, dark on the right */
-function vcyl(t, x, y, w, h) {
+function vcyl(t: Image, x: number, y: number, w: number, h: number): void {
   for (let i = 0; i < w; i++) {
     let tone = T_MID;
     if (w === 1) tone = T_MID;
@@ -58,8 +65,8 @@ function vcyl(t, x, y, w, h) {
 }
 
 /** Outlines the drawing: every empty pixel next to a drawn one */
-function outline(t) {
-  const drawn = (x, y) =>
+function outline(t: Image): Image {
+  const drawn = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < t.width && y < t.height && t.get(x, y) !== T_NONE;
   const marks = [];
   for (let y = 0; y < t.height; y++) {
@@ -77,10 +84,17 @@ function outline(t) {
   return t;
 }
 
-/**
- * Colour keys: the palette index of each tone (outline, dark, mid, light,
- * white, accent), for Quake's palette.
- */
+/** The palette index of each tone, from T_OUTLINE to T_ACCENT */
+export type ToneKey = readonly [
+  outline: number,
+  dark: number,
+  mid: number,
+  light: number,
+  white: number,
+  accent: number,
+];
+
+/** Colour keys, for Quake's palette */
 export const KEYS = {
   grey: [1, 4, 8, 12, 15, 95],
   gold: [205, 199, 195, 193, 192, 111],
@@ -89,10 +103,10 @@ export const KEYS = {
   green: [189, 183, 179, 177, 176, 109],
   blue: [221, 214, 211, 209, 245, 109],
   steel: [221, 36, 41, 45, 245, 94],
-};
+} as const satisfies Record<string, ToneKey>;
 
 /** A drawing as a qpic through a key (tone 0 stays transparent) */
-export function Icon_Pic(tones, key) {
+export function Icon_Pic(tones: Image, key: ToneKey): Uint8Array {
   const image = new Image(tones.width, tones.height, TRANSPARENT);
   for (let i = 0; i < tones.data.length; i++) {
     const t = tones.data[i];
@@ -114,9 +128,11 @@ export const WEAPON_NAMES = [
   "rlaunch",
   "srlaunch",
   "lightng",
-];
+] as const;
 
-export function Weapon_Draw(name) {
+type WeaponName = typeof WEAPON_NAMES[number];
+
+export function Weapon_Draw(name: WeaponName): Image {
   const wide = name === "lightng";
   const t = Tones(wide ? 48 : 24, 16);
   switch (name) {
@@ -196,14 +212,12 @@ export function Weapon_Draw(name) {
       t.fill(44, 12, 2, 2, T_LIGHT);
       t.fill(45, 7, 2, 2, T_WHITE); // the arc
       break;
-    default:
-      throw new Error("Weapon_Draw: no weapon " + name);
   }
   return outline(t);
 }
 
 /** A silver or gold key, 16x16: a ring, a shaft and two teeth */
-export function Key_Draw() {
+export function Key_Draw(): Image {
   const t = Tones(16, 16);
   circle(t, 8, 4.5, 3.6, T_MID);
   circle(t, 8, 4.5, 1.6, T_NONE);
@@ -216,7 +230,7 @@ export function Key_Draw() {
 }
 
 /** The invisibility pick-up, 16x16: an eye */
-export function Invis_Draw() {
+export function Invis_Draw(): Image {
   const t = Tones(16, 16);
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
@@ -232,7 +246,7 @@ export function Invis_Draw() {
 }
 
 /** The invulnerability pick-up, 16x16: a shield with a star */
-export function Invuln_Draw() {
+export function Invuln_Draw(): Image {
   const t = Tones(16, 16);
   polygon(t, [2, 1, 14, 1, 14, 8, 8, 15, 2, 8], T_MID);
   polygon(t, [3, 2, 8, 2, 8, 13, 3, 8], T_LIGHT);
@@ -262,7 +276,7 @@ export function Invuln_Draw() {
 }
 
 /** The biosuit pick-up, 16x16: a helmet and shoulders */
-export function Suit_Draw() {
+export function Suit_Draw(): Image {
   const t = Tones(16, 16);
   t.fill(2, 11, 12, 4, T_DARK);
   t.fill(2, 11, 12, 1, T_MID);
@@ -274,7 +288,7 @@ export function Suit_Draw() {
 }
 
 /** The quad damage pick-up, 16x16: four squares in a frame */
-export function Quad_Draw() {
+export function Quad_Draw(): Image {
   const t = Tones(16, 16);
   t.fill(1, 1, 14, 14, T_DARK);
   t.fill(2, 2, 5, 5, T_ACCENT);
@@ -289,7 +303,7 @@ export function Quad_Draw() {
 }
 
 /** Two shotgun shells standing up, 24x24 */
-export function Shells_Draw() {
+export function Shells_Draw(): Image {
   const t = Tones(24, 24);
   for (const x of [4, 13]) {
     vcyl(t, x, 5, 7, 11); // the plastic
@@ -301,7 +315,7 @@ export function Shells_Draw() {
 }
 
 /** A bundle of nails, 24x24 */
-export function Nails_Draw() {
+export function Nails_Draw(): Image {
   const t = Tones(24, 24);
   for (let i = 0; i < 4; i++) {
     const x = 3 + i * 5;
@@ -316,7 +330,7 @@ export function Nails_Draw() {
 }
 
 /** A rocket pointing up, 24x24 */
-export function Rocket_Draw() {
+export function Rocket_Draw(): Image {
   const t = Tones(24, 24);
   polygon(t, [12, 1, 16, 8, 8, 8], T_ACCENT); // the head
   vcyl(t, 8, 8, 8, 10);
@@ -329,7 +343,7 @@ export function Rocket_Draw() {
 }
 
 /** A power cell, 24x24: a battery with a terminal and a bolt */
-export function Cells_Draw() {
+export function Cells_Draw(): Image {
   const t = Tones(24, 24);
   t.fill(9, 2, 6, 3, T_LIGHT); // the terminal
   vcyl(t, 5, 5, 14, 17);
@@ -345,7 +359,7 @@ export function Cells_Draw() {
 /**
  * The armour, 24x24: a breastplate (the key makes it green, yellow or red).
  */
-export function Armor_Draw() {
+export function Armor_Draw(): Image {
   const t = Tones(24, 24);
   polygon(
     t,

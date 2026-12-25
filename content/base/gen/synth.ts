@@ -3,7 +3,7 @@
 // clip is a plain object (content/base/sound/*.json), so the sounds are small text
 // descriptions and every number in them is readable.
 //
-// Like raster.js it uses only + - * / and comparisons (and floor, round, abs,
+// Like raster.ts it uses only + - * / and comparisons (and floor, round, abs,
 // min, max, which are exact): no sin, cos, pow, exp or sqrt, whose results may
 // differ between platforms and V8 versions, so the pak's SHA-256 holds
 // everywhere. The sine is a polynomial and the noise is an integer hash.
@@ -31,7 +31,7 @@
 //     vibrato   { rate, depth }: the frequency swings by depth Hz
 //     seed      the noise's seed (default: the layer's number)
 
-import { Hash2 } from "./raster.js";
+import { Hash2 } from "./raster.ts";
 import { WAV_RATE } from "../../../tools/formats/wav.js";
 
 const TWO_PI = 6.283185307179586;
@@ -40,9 +40,9 @@ const TWO_PI = 6.283185307179586;
  * The sine of a phase measured in cycles (1 is a full turn), for any real
  * phase: a parabola, corrected so that it is within 0.1% of the sine.
  */
-export function Synth_Sine(cycles) {
+export function Synth_Sine(cycles: number): number {
   const t = cycles - Math.floor(cycles);
-  let y;
+  let y: number;
   if (t < 0.5) {
     y = 16 * t * (0.5 - t);
   } else {
@@ -53,8 +53,12 @@ export function Synth_Sine(cycles) {
   return 0.775 * y + 0.225 * y * a;
 }
 
+const WAVES = ["sine", "triangle", "square", "saw", "noise"] as const;
+
+type Wave = typeof WAVES[number];
+
 /** One sample of a waveform at phase ph (cycles, 0 to 1 within a turn) */
-function wave(kind, ph, duty) {
+function wave(kind: Exclude<Wave, "noise">, ph: number, duty: number): number {
   switch (kind) {
     case "sine":
       return Synth_Sine(ph);
@@ -67,13 +71,68 @@ function wave(kind, ph, duty) {
   }
 }
 
-const WAVES = ["sine", "triangle", "square", "saw", "noise"];
+function isWave(v: unknown): v is Wave {
+  return WAVES.some((wave) => wave === v);
+}
 
-function fail(name, message) {
+/** A sweep, from the start of a layer to its end */
+interface Range {
+  from: number;
+  to: number;
+}
+
+/** A point of an envelope: when, and how loud, each 0 to 1 */
+type EnvelopePoint = readonly [t: number, level: number];
+
+const FLAT: readonly EnvelopePoint[] = [[0, 1], [1, 1]];
+
+function isEnvelope(v: unknown): v is readonly EnvelopePoint[] {
+  return Array.isArray(v) && v.length >= 2 &&
+    v.every((p: unknown) =>
+      Array.isArray(p) && p.length === 2 &&
+      typeof p[0] === "number" && typeof p[1] === "number"
+    );
+}
+
+/** What Synth_Render tells a layer about its clip */
+interface LayerClip {
+  loop: boolean;
+  duration: number;
+  layerIndex: number;
+}
+
+/** A sound: samples, and the sample it loops back to */
+export interface SynthSound {
+  /** Unsigned 8-bit, at WAV_RATE */
+  samples: Uint8Array;
+  /** 0 for a loop, -1 for a sound that plays once */
+  loopstart: number;
+}
+
+function fail(name: string, message: string): never {
   throw new Error("Synth: " + name + ": " + message);
 }
 
-function number(name, what, v, fallback) {
+/** A part of a clip, whose fields are still to be checked */
+function record(
+  name: string,
+  what: string,
+  v: unknown,
+): Record<string, unknown> {
+  if (isRecord(v)) return v;
+  return fail(name, what + " must be an object");
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function number<T extends number | undefined>(
+  name: string,
+  what: string,
+  v: unknown,
+  fallback: T,
+): number | T {
   if (v === undefined) return fallback;
   if (typeof v !== "number" || Number.isFinite(v) === false) {
     fail(name, what + " must be a number");
@@ -81,8 +140,8 @@ function number(name, what, v, fallback) {
   return v;
 }
 
-/** A number, or a [from, to] pair, as { from, to } (to is from for a number) */
-function range(name, what, v, loop) {
+/** A number, or a [from, to] pair (to is from for a number) */
+function range(name: string, what: string, v: unknown, loop: boolean): Range {
   if (typeof v === "number") return { from: v, to: v };
   if (
     Array.isArray(v) && v.length === 2 && typeof v[0] === "number" &&
@@ -95,13 +154,13 @@ function range(name, what, v, loop) {
 }
 
 /** Whole cycles per clip nearest to rate Hz (at least one), as Hz */
-function snap(rate, duration) {
+function snap(rate: number, duration: number): number {
   const cycles = Math.max(1, Math.round(rate * duration));
   return cycles / duration;
 }
 
 /** The level of an envelope's points at u (0 to 1) */
-function envelope(points, u) {
+function envelope(points: readonly EnvelopePoint[], u: number): number {
   const last = points.length - 1;
   if (u <= points[0][0]) return points[0][1];
   if (u >= points[last][0]) return points[last][1];
@@ -116,14 +175,18 @@ function envelope(points, u) {
   return points[last][1];
 }
 
-/** Renders one layer into mix (Float64Array), adding to it */
-function Layer_Render(name, layer, mix, clip) {
+/** Renders one layer into mix, adding to it */
+function Layer_Render(
+  name: string,
+  layer: Record<string, unknown>,
+  mix: Float64Array,
+  clip: LayerClip,
+): void {
   const rate = WAV_RATE;
-  const loop = clip.loop === true;
-  const duration = clip.duration;
+  const { loop, duration } = clip;
 
   const kind = layer.wave;
-  if (WAVES.includes(kind) === false) fail(name, "unknown wave " + kind);
+  if (isWave(kind) === false) fail(name, "unknown wave " + String(kind));
   const start = number(name, "start", layer.start, 0);
   const length = number(name, "length", layer.length, duration - start);
   if (loop && (start !== 0 || length !== duration)) {
@@ -148,14 +211,8 @@ function Layer_Render(name, layer, mix, clip) {
   }
   const fast = layer.sweep === "fast";
 
-  const points = layer.env === undefined ? [[0, 1], [1, 1]] : layer.env;
-  if (
-    Array.isArray(points) === false || points.length < 2 ||
-    points.some((p) =>
-      Array.isArray(p) === false || p.length !== 2 ||
-      typeof p[0] !== "number" || typeof p[1] !== "number"
-    )
-  ) {
+  const points = layer.env === undefined ? FLAT : layer.env;
+  if (isEnvelope(points) === false) {
     fail(name, "env must be a list of [t, level] pairs");
   }
   for (let i = 1; i < points.length; i++) {
@@ -175,15 +232,17 @@ function Layer_Render(name, layer, mix, clip) {
 
   let tremRate = 0, tremDepth = 0, tremPhase = 0;
   if (layer.tremolo !== undefined) {
-    tremRate = number(name, "tremolo.rate", layer.tremolo.rate, 0);
-    tremDepth = number(name, "tremolo.depth", layer.tremolo.depth, 0);
-    tremPhase = number(name, "tremolo.phase", layer.tremolo.phase, 0);
+    const tremolo = record(name, "tremolo", layer.tremolo);
+    tremRate = number(name, "tremolo.rate", tremolo.rate, 0);
+    tremDepth = number(name, "tremolo.depth", tremolo.depth, 0);
+    tremPhase = number(name, "tremolo.phase", tremolo.phase, 0);
     if (loop) tremRate = snap(tremRate, duration);
   }
   let vibRate = 0, vibDepth = 0;
   if (layer.vibrato !== undefined) {
-    vibRate = number(name, "vibrato.rate", layer.vibrato.rate, 0);
-    vibDepth = number(name, "vibrato.depth", layer.vibrato.depth, 0);
+    const vibrato = record(name, "vibrato", layer.vibrato);
+    vibRate = number(name, "vibrato.rate", vibrato.rate, 0);
+    vibDepth = number(name, "vibrato.depth", vibrato.depth, 0);
     if (loop) vibRate = snap(vibRate, duration);
   }
 
@@ -198,7 +257,7 @@ function Layer_Render(name, layer, mix, clip) {
       const u = count > 1 ? i / (count - 1) : 0;
       const t = i / rate;
 
-      let v;
+      let v: number;
       if (kind === "noise") {
         v = Hash2(i, 0, seed + 977 * (clip.layerIndex + 1)) / 2147483648 - 1;
       } else {
@@ -235,12 +294,9 @@ function Layer_Render(name, layer, mix, clip) {
   }
 }
 
-/**
- * clip: a description as above. Returns { samples, loopstart }: a Uint8Array
- * of unsigned 8-bit samples at WAV_RATE and the sample the sound loops back to
- * (0 for a loop, -1 for a sound that plays once).
- */
-export function Synth_Render(name, clip) {
+/** source: a description as above, as it is in the JSON; name is for errors. */
+export function Synth_Render(name: string, source: unknown): SynthSound {
+  const clip = record(name, "a clip", source);
   const duration = number(name, "duration", clip.duration, undefined);
   if (duration === undefined || duration <= 0 || duration > 10) {
     fail(name, "duration must be 0 to 10 seconds");
@@ -254,7 +310,7 @@ export function Synth_Render(name, clip) {
   for (let i = 0; i < clip.layers.length; i++) {
     Layer_Render(
       name,
-      clip.layers[i],
+      record(name, "a layer", clip.layers[i]),
       mix,
       { loop: loop, duration: duration, layerIndex: i },
     );
@@ -262,12 +318,13 @@ export function Synth_Render(name, clip) {
 
   if (clip.echo !== undefined) {
     if (loop) fail(name, "a loop has no echo");
+    const echo = record(name, "echo", clip.echo);
     const delay = Math.round(
-      number(name, "echo.delay", clip.echo.delay, 0.05) *
+      number(name, "echo.delay", echo.delay, 0.05) *
         WAV_RATE,
     );
-    const gain = number(name, "echo.gain", clip.echo.gain, 0.4);
-    const times = number(name, "echo.count", clip.echo.count, 2);
+    const gain = number(name, "echo.gain", echo.gain, 0.4);
+    const times = number(name, "echo.count", echo.count, 2);
     if (delay < 1) fail(name, "echo.delay is too short");
     // Each repeat is a copy of the dry mix, gain times quieter than the last
     const dry = Float64Array.from(mix);

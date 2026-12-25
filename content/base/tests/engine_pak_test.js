@@ -27,7 +27,7 @@ import {
   Picture_Parse,
 } from "../gen/engine_pak.js";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 
 comSetContent(quakeContent);
 

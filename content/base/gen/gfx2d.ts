@@ -1,6 +1,6 @@
 // The base's generated 2D art for the console and screen (web-only tooling):
 // gfx/conback.lmp, and the gfx.wad lumps backtile, disc, net and turtle. All
-// of it is drawn by code (raster.js) in palette indices of Quake's
+// of it is drawn by code (raster.ts) in palette indices of Quake's
 // palette, the one the base ships: the blue-grey ramp is 32-47, the brown
 // ramp 16-31, the grey ramp 0-15, the orange ramp 80-111.
 //
@@ -9,7 +9,7 @@
 // disc is 24x24 (primitives.ts draws it at the top right corner), net and turtle
 // are 32x32 (screen/screen.ts). Transparent pixels of a qpic are index 255.
 
-import { INK } from "./conchars.js";
+import { INK } from "./conchars.ts";
 import {
   Dither,
   Hash2,
@@ -18,7 +18,7 @@ import {
   inPolygon,
   Qpic_Make,
   TRANSPARENT,
-} from "./raster.js";
+} from "./raster.ts";
 
 export const CONBACK_WIDTH = 320;
 export const CONBACK_HEIGHT = 200;
@@ -27,7 +27,15 @@ export const CONBACK_HEIGHT = 200;
  * Draws text with the conchars lump's plain ink, scaled by an integer, in one
  * colour. Only the ink pixels are drawn (no shadow).
  */
-function drawText(image, conchars, text, x, y, scale, colour) {
+function drawText(
+  image: Image,
+  conchars: Uint8Array,
+  text: string,
+  x: number,
+  y: number,
+  scale: number,
+  colour: number,
+): void {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
     const ox = (code & 15) * 8;
@@ -54,15 +62,19 @@ function drawText(image, conchars, text, x, y, scale, colour) {
  */
 const SIGIL_WING = [14.5, 15, 1.5, 7, 4, 5.5, 5, 9, 9, 7, 10, 11, 13, 13];
 const SIGIL_WING_R = SIGIL_WING.map((v, i) => i % 2 === 0 ? 32 - v : v);
-export const inSigilSun = (x, y) => inCircle(x, y, 16, 6, 5.2);
-export const inSigilWings = (x, y) =>
+export const inSigilSun = (x: number, y: number) => inCircle(x, y, 16, 6, 5.2);
+export const inSigilWings = (x: number, y: number) =>
   inPolygon(x, y, SIGIL_WING) || inPolygon(x, y, SIGIL_WING_R);
 
 /**
  * The Icaro mark's shapes, as apps/web/static/icon.svg draws them (512x512, its group
  * moved down 36): the sun's [ x, y, radius ] and each wing's polygon.
  */
-export const MARK_SUN = [256, 176, 72];
+export const MARK_SUN: readonly [x: number, y: number, radius: number] = [
+  256,
+  176,
+  72,
+];
 export const MARK_WING = [
   ...[236, 304, 60, 212, 84, 286, 112, 280],
   ...[132, 336, 162, 330, 186, 382, 236, 408],
@@ -76,7 +88,7 @@ export const MARK_WING_R = MARK_WING.map((v, i) => i % 2 === 0 ? 512 - v : v);
  * the name under it. Returns the lump (a qpic). conchars is the built conchars
  * lump, for the name.
  */
-export function Conback_Build(conchars) {
+export function Conback_Build(conchars: Uint8Array): Uint8Array {
   const image = new Image(CONBACK_WIDTH, CONBACK_HEIGHT, 32);
   for (let y = 0; y < CONBACK_HEIGHT; y++) {
     const v = Math.floor(y * 64 / CONBACK_HEIGHT);
@@ -92,7 +104,7 @@ export function Conback_Build(conchars) {
   const oy = 92 - 256 * s;
   const [sun, wing, wingR] = [MARK_SUN, MARK_WING, MARK_WING_R];
 
-  const to = (px, py) => [(px - ox) / s, (py - oy) / s];
+  const to = (px: number, py: number) => [(px - ox) / s, (py - oy) / s];
   image.shape(
     (px, py) => {
       const [sx, sy] = to(px, py);
@@ -132,7 +144,7 @@ export function Conback_Build(conchars) {
  * backtile: 64x64 and seamless (the drawing wraps at its own size): a dark
  * lattice of diagonals every 16 pixels over faint noise.
  */
-export function Backtile_Build() {
+export function Backtile_Build(): Uint8Array {
   const image = new Image(64, 64, 33);
   for (let y = 0; y < 64; y++) {
     for (let x = 0; x < 64; x++) {
@@ -145,7 +157,7 @@ export function Backtile_Build() {
 }
 
 /** disc: 24x24, a disc with a hole and a label, drawn at the top right */
-export function Disc_Build() {
+export function Disc_Build(): Uint8Array {
   const image = new Image(24, 24, TRANSPARENT);
   const c = 12;
   image.shape(
@@ -163,11 +175,18 @@ export function Disc_Build() {
 }
 
 /** net: 32x32, two unplugged ends with a lightning bolt between them */
-export function Net_Build() {
+export function Net_Build(): Uint8Array {
   const image = new Image(32, 32, TRANSPARENT);
-  const plug = (mirror) => {
-    const mx = (x0, x1) => mirror ? [31 - x1 + 1, 31 - x0 + 1] : [x0, x1];
-    const box = (x0, y0, x1, y1, col) => {
+  const plug = (mirror: boolean) => {
+    const mx = (x0: number, x1: number) =>
+      mirror ? [31 - x1 + 1, 31 - x0 + 1] : [x0, x1];
+    const box = (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      col: number,
+    ) => {
       const [a, b] = mx(x0, x1);
       image.rect(a, y0, b, y1, col);
     };
@@ -186,7 +205,7 @@ export function Net_Build() {
 }
 
 /** turtle: 32x32, the slow-frame indicator: a turtle in profile */
-export function Turtle_Build() {
+export function Turtle_Build(): Uint8Array {
   const image = new Image(32, 32, TRANSPARENT);
   const body = 63, shell = 58, plate = 60;
   image.rect(5, 23, 26, 26, body); // belly

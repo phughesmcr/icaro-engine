@@ -1,7 +1,37 @@
 // Writes Quake's model files (.mdl) for the base's generated models
-// (player_mdl.js, pickup_mdl.js; web-only tooling). Plain JavaScript with no
-// Deno or Node API; only + - * /, comparisons and rounding (see raster.js), so
+// (player_mdl.ts, pickup_mdl.ts; web-only tooling). Plain TypeScript with no
+// Deno or Node API; only + - * /, comparisons and rounding (see raster.ts), so
 // the pak's SHA-256 holds on every platform.
+
+import type { Image } from "./raster.ts";
+import type { Vec3 } from "./vec.ts";
+
+/** A vertex: where it is on the skin, and which lighting normal it has */
+export interface MdlVert {
+  s: number;
+  t: number;
+  normal: number;
+}
+
+/** A triangle's vertex numbers, clockwise seen from outside */
+export type MdlTri = readonly [a: number, b: number, c: number];
+
+/** What Mdl_Write makes a file of */
+export interface MdlSource {
+  skin: Image;
+  verts: readonly MdlVert[];
+  tris: readonly MdlTri[];
+  /** A name, and a position for each vertex */
+  frames: readonly { name: string; positions: readonly Vec3[] }[];
+  /** Model units to a vertex byte */
+  scale: number;
+  /** The corner of byte (0, 0, 0) */
+  origin: Vec3;
+  radius: number;
+  eye: Vec3;
+  /** The engine's EF_ for every entity with the model */
+  flags?: number;
+}
 
 /** modelgen.h: IDPO, version 6 */
 const MDL_IDENT = 0x4f504449;
@@ -12,7 +42,7 @@ const MDL_VERSION = 6;
  * engine's table of 162 normals (rAvertexNormals, normal_dots.ts) that comes
  * closest to it, found once by comparing the table with each direction.
  */
-const NORMALS = [
+const NORMALS: readonly (readonly [...Vec3, index: number])[] = [
   [-1, -1, -1, 159],
   [-1, -1, 0, 117],
   [-1, -1, 1, 125],
@@ -48,7 +78,7 @@ const INV_LENGTH = [0, 1, 0.7071067811865476, 0.5773502691896258];
  * The index of the table normal closest to the direction (nx, ny, nz), which
  * need not be a unit vector.
  */
-export function Mdl_NormalIndex(nx, ny, nz) {
+export function Mdl_NormalIndex(nx: number, ny: number, nz: number): number {
   let best = 0;
   let bestDot = -1e30;
   for (const [x, y, z, index] of NORMALS) {
@@ -63,7 +93,7 @@ export function Mdl_NormalIndex(nx, ny, nz) {
 }
 
 /** One byte of a vertex position on an axis */
-function Quantise(value, origin, scale) {
+function Quantise(value: number, origin: number, scale: number): number {
   const b = Math.round((value - origin) / scale);
   if (b < 0 || b > 255) throw new Error("Mdl: a vertex is out of range");
   return b;
@@ -71,15 +101,12 @@ function Quantise(value, origin, scale) {
 
 /**
  * An .mdl file's bytes (modelgen.h's aliashdr: version 6, one skin, no frame
- * groups). skin: an Image. verts: { s, t, normal }, where on the skin and which
- * lighting normal. tris: three vertex numbers each, clockwise seen from outside.
- * frames: a name, and a position [x, y, z] for each vertex. scale: model units to
- * a vertex byte; origin: the corner of byte (0, 0, 0). flags: the engine's EF_ for
- * every entity with the model.
+ * groups).
  */
 export function Mdl_Write(
-  { skin, verts, tris, frames, scale, origin, radius, eye, flags = 0 },
-) {
+  { skin, verts, tris, frames, scale, origin, radius, eye, flags = 0 }:
+    MdlSource,
+): Uint8Array {
   const numverts = verts.length;
   const numtris = tris.length;
   const numframes = frames.length;

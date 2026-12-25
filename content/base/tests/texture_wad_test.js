@@ -9,7 +9,7 @@ import {
 } from "../../../tests/support/assert.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Maptex_All, MAPTEX_MIPLEVELS } from "../gen/maptex.js";
+import { Maptex_All, MAPTEX_MIPLEVELS } from "../gen/maptex.ts";
 import {
   TEXTURE_WAD_PATH,
   TextureWad_Build,

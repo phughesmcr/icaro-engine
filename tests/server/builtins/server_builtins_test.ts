@@ -82,7 +82,7 @@ import { svc_icaro_static } from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
-import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
+import { Room_Build, Room_Parse } from "../../../content/base/gen/room.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { MAX_SV_LIGHTSTYLES } from "../../../src/sim/limits.ts";
 import "../../../src/server/physics.ts";
@@ -557,7 +557,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
 // opened pak must have fetched it at load (game_files.ts comPakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
-// from the base's builder (content/base/gen/room.js), big enough to pass 32k: the
+// from the base's builder (content/base/gen/room.ts), big enough to pass 32k: the
 // base's own maps are smaller.
 const PF_PRECACHE_MODEL = 20;
 

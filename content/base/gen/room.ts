@@ -1,8 +1,8 @@
 // The base's room generator (docs/wiki/base-content.md; web-only tooling):
 // a description of a closed, axis-aligned box room in, a BSP29 file out. It is
-// grown from synthetic_bsp.js, which writes the lumps. Plain JavaScript with no
+// grown from synthetic_bsp.js, which writes the lumps. Plain TypeScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a lump byte
-// (no sin, pow or sqrt; raster.js), so the pak's SHA-256 holds
+// (no sin, pow or sqrt; raster.ts), so the pak's SHA-256 holds
 // everywhere.
 //
 // The room spans (0, 0, 0) to size, and its walls are solid on the outside.
@@ -21,9 +21,51 @@
 // without such a box.
 
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
-import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
-import { Image } from "./raster.js";
+import { Maptex_Floor, Maptex_Wall } from "./maptex.ts";
+import { Image } from "./raster.ts";
+import type { Vec3 } from "./vec.ts";
 import { writeMap } from "../../../tools/formats/synthetic_bsp.js";
+
+/** An axis: x, y or z */
+type Axis = 0 | 1 | 2;
+
+/** Bounds of a player or monster about its origin */
+export interface RoomHull {
+  mins: Vec3;
+  maxs: Vec3;
+}
+
+/**
+ * A checked room description (content/base/maps/<name>.json, which Room_Parse
+ * reads)
+ */
+export interface RoomDescription {
+  /** Text for worldspawn's message (no quotes) */
+  title: string;
+  /** In units, multiples of 16, each 128 to 2048 */
+  size: Vec3;
+  /** Lightmap values, 0 to 255 (128 is the texture's own brightness) */
+  light: readonly [lowest: number, highest: number];
+  /**
+   * For info_player_start, where the player's hull fits and its feet are on or
+   * above the floor
+   */
+  start: { origin: Vec3; angle: number };
+  /**
+   * Further places for players, facing start.angle, each ROOM_SPAWN_GAP or more
+   * along x or y from the start and from each other, none touching the exit
+   * box. Each gets an info_player_coop; each, and the start, an
+   * info_player_deathmatch
+   */
+  spawns?: readonly Vec3[];
+  /** A trigger_changelevel to map, a box inside the room */
+  exit?: { map: string; mins: Vec3; maxs: Vec3 };
+}
+
+/** An entity's keys and, if it is a brush model, its box */
+export type RoomEntity =
+  & { keys: Readonly<Record<string, string>> }
+  & ({ mins?: undefined; maxs?: undefined } | { mins: Vec3; maxs: Vec3 });
 
 /** Units per face tile: its lightmap is 9 x 9 samples at most */
 export const ROOM_TILE = 128;
@@ -35,17 +77,29 @@ export const ROOM_TILE = 128;
 export const ROOM_SPAWN_GAP = 96;
 
 /** Bounds of the player (hull 1) and the shambler (hull 2), from Mod_LoadClipnodes */
-export const ROOM_HULLS = [
+export const ROOM_HULLS: readonly [null, RoomHull, RoomHull] = [
   null,
   { mins: [-16, -16, -24], maxs: [16, 16, 32] },
   { mins: [-32, -32, -24], maxs: [32, 32, 64] },
 ];
 
+const AXES: readonly Axis[] = [0, 1, 2];
+
 const LEAF_SOLID = 0;
 const LEAF_EMPTY = 1;
 
-/** A texinfo per wall plane's axis: the texture, then s and t as unit vectors */
-const TEXINFOS = [
+/** A texture coordinate's unit vector: the axis it runs along, and which way */
+type TexAxis = readonly [axis: Axis, sign: 1 | -1];
+
+/** How a wall's texture lies on it */
+interface Texinfo {
+  miptex: number;
+  s: TexAxis;
+  t: TexAxis;
+}
+
+/** A texinfo per wall plane's axis */
+const TEXINFOS: readonly [Texinfo, Texinfo, Texinfo] = [
   // x walls: s = y, t = -z
   { miptex: 1, s: [1, 1], t: [2, -1] },
   // y walls: s = x, t = -z
@@ -58,166 +112,199 @@ const TEXINFOS = [
  * The s (st "s") or t texture coordinate of a point on a wall whose plane is
  * normal to axis, as the room's texinfos map it
  */
-export function Room_TexCoord(axis, st, x, y, z) {
+export function Room_TexCoord(
+  axis: Axis,
+  st: "s" | "t",
+  x: number,
+  y: number,
+  z: number,
+): number {
   const [i, sign] = TEXINFOS[axis][st];
   return sign * (i === 0 ? x : i === 1 ? y : z);
 }
 
-function fail(name, message) {
+function fail(name: string, message: string): never {
   throw new Error("Room_Parse: " + name + ": " + message);
 }
 
-function isInt(n) {
+function isInt(n: unknown): n is number {
   return typeof n === "number" && Number.isInteger(n);
 }
 
-function checkVec(name, what, v, multiple) {
-  if (
-    Array.isArray(v) === false || v.length !== 3 ||
-    v.every((n) => isInt(n) && n % multiple === 0) === false
-  ) {
-    fail(name, what + " must be three integers, multiples of " + multiple);
-  }
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function isVec(v: unknown, multiple: number): v is Vec3 {
+  return Array.isArray(v) && v.length === 3 &&
+    v.every((n: unknown) => isInt(n) && n % multiple === 0);
+}
+
+function readVec(
+  name: string,
+  what: string,
+  v: unknown,
+  multiple: number,
+): Vec3 {
+  if (isVec(v, multiple)) return v;
+  return fail(
+    name,
+    what + " must be three integers, multiples of " + multiple,
+  );
+}
+
+function isLight(v: unknown): v is RoomDescription["light"] {
+  return Array.isArray(v) && v.length === 2 &&
+    v.every((n: unknown) => isInt(n) && n >= 0 && n <= 255) && v[0] <= v[1];
 }
 
 /**
  * Checks a room description (the parsed contents of content/base/maps/<name>.json) and
  * returns it. Throws a message that names the map and the field.
- *
- *   title:  text for worldspawn's message (no quotes)
- *   size:   [ x, y, z ] in units, multiples of 16, each 128 to 2048
- *   light:  [ lowest, highest ] lightmap value, 0 to 255 (128 is the
- *           texture's own brightness)
- *   start:  { origin: [ x, y, z ], angle } for info_player_start, where the
- *           player's hull fits and its feet are on or above the floor
- *   spawns: optional list of further places for players, as start.origin and
- *           facing start.angle, each ROOM_SPAWN_GAP or more along x or y from
- *           the start and from each other, none touching the exit box. Each
- *           gets an info_player_coop; each, and the start, an
- *           info_player_deathmatch
- *   exit:   optional { map, mins, maxs }: a trigger_changelevel to <map>, a
- *           box inside the room
  */
-export function Room_Parse(name, desc) {
-  if (typeof desc !== "object" || desc === null) fail(name, "not an object");
+export function Room_Parse(name: string, desc: unknown): RoomDescription {
+  if (isObject(desc) === false) fail(name, "not an object");
+  const title = desc.title;
   if (
-    typeof desc.title !== "string" ||
-    /^[\x20-\x7e]*$/.test(desc.title) === false || desc.title.includes('"')
+    typeof title !== "string" ||
+    /^[\x20-\x7e]*$/.test(title) === false || title.includes('"')
   ) {
     fail(name, "title must be printable ASCII without a quote");
   }
-  checkVec(name, "size", desc.size, 16);
-  for (const n of desc.size) {
+  const size = readVec(name, "size", desc.size, 16);
+  for (const n of size) {
     if (n < 128 || n > 2048) fail(name, "size must be 128 to 2048 each");
   }
-  if (
-    Array.isArray(desc.light) === false || desc.light.length !== 2 ||
-    desc.light.every((n) => isInt(n) && n >= 0 && n <= 255) === false ||
-    desc.light[0] > desc.light[1]
-  ) {
+  const light = desc.light;
+  if (isLight(light) === false) {
     fail(name, "light must be [ lowest, highest ], integers 0 to 255");
   }
-  const start = desc.start;
-  if (typeof start !== "object" || start === null) fail(name, "no start");
-  checkVec(name, "start.origin", start.origin, 1);
-  if (isInt(start.angle) === false) {
+  if (isObject(desc.start) === false) fail(name, "no start");
+  const origin = readVec(name, "start.origin", desc.start.origin, 1);
+  const angle = desc.start.angle;
+  if (isInt(angle) === false) {
     fail(name, "start.angle must be an integer");
   }
   const hull = ROOM_HULLS[1];
-  const checkFits = (what, origin) => {
+  const checkFits = (what: string, at: Vec3) => {
     for (let a = 0; a < 3; a++) {
       const lo = -hull.mins[a];
-      const hi = desc.size[a] - hull.maxs[a];
-      if (origin[a] < lo || origin[a] > hi) {
+      const hi = size[a] - hull.maxs[a];
+      if (at[a] < lo || at[a] > hi) {
         fail(name, what + "[" + a + "] must be " + lo + " to " + hi);
       }
     }
   };
-  checkFits("start.origin", start.origin);
+  checkFits("start.origin", origin);
+  const room: RoomDescription = {
+    title,
+    size,
+    light,
+    start: { origin, angle },
+  };
   if (desc.exit !== undefined) {
-    const exit = desc.exit;
-    if (
-      typeof exit.map !== "string" || /^[a-z0-9_]+$/.test(exit.map) === false
-    ) {
-      fail(name, "exit.map must be a map name");
-    }
-    checkVec(name, "exit.mins", exit.mins, 16);
-    checkVec(name, "exit.maxs", exit.maxs, 16);
-    for (let a = 0; a < 3; a++) {
-      if (
-        exit.mins[a] < 0 || exit.maxs[a] > desc.size[a] ||
-        exit.mins[a] >= exit.maxs[a]
-      ) {
-        fail(name, "exit must be a box inside the room");
-      }
-    }
+    room.exit = parseExit(name, desc.exit, size);
   }
   if (desc.spawns !== undefined) {
     if (Array.isArray(desc.spawns) === false) {
       fail(name, "spawns must be a list");
     }
-    const taken = [start.origin];
+    const exit = room.exit;
+    const spawns: Vec3[] = [];
     for (let i = 0; i < desc.spawns.length; i++) {
       const what = "spawns[" + i + "]";
-      const origin = desc.spawns[i];
-      checkVec(name, what, origin, 1);
-      checkFits(what, origin);
-      for (const other of taken) {
+      const at = readVec(name, what, desc.spawns[i], 1);
+      checkFits(what, at);
+      for (const other of [origin, ...spawns]) {
         if (
-          Math.abs(origin[0] - other[0]) < ROOM_SPAWN_GAP &&
-          Math.abs(origin[1] - other[1]) < ROOM_SPAWN_GAP
+          Math.abs(at[0] - other[0]) < ROOM_SPAWN_GAP &&
+          Math.abs(at[1] - other[1]) < ROOM_SPAWN_GAP
         ) {
           fail(name, what + " is too near another spawn point");
         }
       }
-      taken.push(origin);
-      const exit = desc.exit;
+      spawns.push(at);
       // a player there would leave the level on arriving; the 2 is the
       // unit the engine grows both boxes by
       if (
         exit !== undefined &&
         [0, 1, 2].every((a) =>
-          origin[a] + hull.maxs[a] + 2 > exit.mins[a] &&
-          origin[a] + hull.mins[a] - 2 < exit.maxs[a]
+          at[a] + hull.maxs[a] + 2 > exit.mins[a] &&
+          at[a] + hull.mins[a] - 2 < exit.maxs[a]
         )
       ) {
         fail(name, what + " touches the exit");
       }
     }
+    room.spawns = spawns;
   }
-  return desc;
+  return room;
 }
+
+function parseExit(
+  name: string,
+  exit: unknown,
+  size: Vec3,
+): RoomDescription["exit"] {
+  if (
+    isObject(exit) === false || typeof exit.map !== "string" ||
+    /^[a-z0-9_]+$/.test(exit.map) === false
+  ) {
+    fail(name, "exit.map must be a map name");
+  }
+  const mins = readVec(name, "exit.mins", exit.mins, 16);
+  const maxs = readVec(name, "exit.maxs", exit.maxs, 16);
+  for (let a = 0; a < 3; a++) {
+    if (mins[a] < 0 || maxs[a] > size[a] || mins[a] >= maxs[a]) {
+      fail(name, "exit must be a box inside the room");
+    }
+  }
+  return { map: exit.map, mins, maxs };
+}
+
+const AXIS_NORMALS: readonly [Vec3, Vec3, Vec3] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
 
 /** Collects unique planes (axial, normal +axis); returns their index */
 class Planes {
-  constructor() {
-    this.list = [];
-    this.index = new Map();
-  }
+  readonly list: { normal: Vec3; dist: number; type: Axis }[] = [];
+  private readonly index = new Map<string, number>();
 
-  get(axis, dist) {
+  get(axis: Axis, dist: number): number {
     const key = axis + ":" + dist;
     let i = this.index.get(key);
     if (i === undefined) {
       i = this.list.length;
       this.index.set(key, i);
-      const normal = [0, 0, 0];
-      normal[axis] = 1;
-      this.list.push({ normal: normal, dist: dist, type: axis });
+      this.list.push({ normal: AXIS_NORMALS[axis], dist: dist, type: axis });
     }
     return i;
   }
 }
 
+/** An axial plane, facing along +axis */
+type AxisPlane = readonly [axis: Axis, dist: number];
+
+/** A test of a tree: its plane, and the children in front and behind */
+type TreeTest = readonly [planenum: number, front: number, back: number];
+
 /**
- * The six planes of a box, in tree order (x low, x high, y low, ...) as
- * [ axis, dist ], for hull (null for hull 0, exact). The box is a room (the
- * region is empty, the outside solid) or a brush (the other way round): the
- * hull moves a room's planes in by the hull's bounds, a brush's out.
+ * The six planes of a box, in tree order (x low, x high, y low, ...), for hull
+ * (null for hull 0, exact). The box is a room (the region is empty, the outside
+ * solid) or a brush (the other way round): the hull moves a room's planes in by
+ * the hull's bounds, a brush's out.
  */
-function boxPlanes(lo, hi, room, hull) {
-  const out = [];
-  for (let a = 0; a < 3; a++) {
+function boxPlanes(
+  lo: Vec3,
+  hi: Vec3,
+  room: boolean,
+  hull: RoomHull | null,
+): AxisPlane[] {
+  const out: AxisPlane[] = [];
+  for (const a of AXES) {
     let dlo = lo[a];
     let dhi = hi[a];
     if (hull !== null) {
@@ -230,13 +317,18 @@ function boxPlanes(lo, hi, room, hull) {
 }
 
 /**
- * The chain of six tests over boxPlanes, as [ planenum, front, back ] each. The
- * box is in front of a low plane and behind a high one, so the other side is
- * outside. outside and inside are the children the caller encodes (a leaf or
+ * The chain of six tests over boxPlanes. The box is in front of a low plane and
+ * behind a high one, so the other side is outside. outside and inside are the children the caller encodes (a leaf or
  * contents); next(n) is the child that continues the chain at test n.
  */
-function chain(planes, box, outside, inside, next) {
-  const out = [];
+function chain(
+  planes: Planes,
+  box: readonly AxisPlane[],
+  outside: number,
+  inside: number,
+  next: (n: number) => number,
+): TreeTest[] {
+  const out: TreeTest[] = [];
   for (let n = 0; n < 6; n++) {
     const p = planes.get(box[n][0], box[n][1]);
     const follow = n === 5 ? inside : next(n + 1);
@@ -247,15 +339,14 @@ function chain(planes, box, outside, inside, next) {
 
 /** Vertices and edges, shared between faces, for a face's surfedges */
 class Geometry {
-  constructor() {
-    this.vertexes = [];
-    this.vertexIndex = new Map();
-    this.edges = [[0, 0]]; // edge 0 is never used (a surfedge's sign needs it)
-    this.edgeIndex = new Map();
-    this.surfedges = [];
-  }
+  readonly vertexes: Vec3[] = [];
+  private readonly vertexIndex = new Map<string, number>();
+  /** Edge 0 is never used (a surfedge's sign needs it) */
+  readonly edges: (readonly [from: number, to: number])[] = [[0, 0]];
+  private readonly edgeIndex = new Map<string, number>();
+  readonly surfedges: number[] = [];
 
-  vertex(p) {
+  vertex(p: Vec3): number {
     const key = p.join(",");
     let i = this.vertexIndex.get(key);
     if (i === undefined) {
@@ -267,7 +358,7 @@ class Geometry {
   }
 
   /** Adds a face's loop of points; returns its firstedge */
-  loop(points) {
+  loop(points: readonly Vec3[]): number {
     const first = this.surfedges.length;
     const ids = points.map((p) => this.vertex(p));
     for (let i = 0; i < ids.length; i++) {
@@ -292,7 +383,12 @@ class Geometry {
  * middle that falls off with the square of the distance:
  * lowest + (highest - lowest) * K / (K + d^2).
  */
-export function Room_Light(desc, x, y, z) {
+export function Room_Light(
+  desc: RoomDescription,
+  x: number,
+  y: number,
+  z: number,
+): number {
   const [lowest, highest] = desc.light;
   const size = desc.size;
   const lx = size[0] / 2;
@@ -304,11 +400,30 @@ export function Room_Light(desc, x, y, z) {
   return Math.max(0, Math.min(255, v));
 }
 
+/** A face of a wall, as the lump has it, and what its lightmap is made from */
+interface Face {
+  planenum: number;
+  side: 0 | 1;
+  firstedge: number;
+  numedges: number;
+  texinfo: Axis;
+  styles: readonly [number, number, number, number];
+  lightofs: number;
+  axis: Axis;
+  dist: number;
+  texturemins: readonly [s: number, t: number];
+  samples: readonly [s: number, t: number];
+}
+
 /**
  * The lightmap of one face: (extent_s / 16 + 1) x (extent_t / 16 + 1) bytes
  * (CalcSurfaceExtents), one per 16 units.
  */
-function lightmap(desc, face, info) {
+function lightmap(
+  desc: RoomDescription,
+  face: Face,
+  info: Texinfo,
+): Uint8Array {
   const out = new Uint8Array(face.samples[0] * face.samples[1]);
   for (let j = 0; j < face.samples[1]; j++) {
     for (let i = 0; i < face.samples[0]; i++) {
@@ -323,8 +438,11 @@ function lightmap(desc, face, info) {
 }
 
 /** The entities lump's text; those with a box are the brush models, in turn */
-function entityText(desc, entities) {
-  const kv = (pairs) =>
+function entityText(
+  desc: RoomDescription,
+  entities: readonly RoomEntity[],
+): string {
+  const kv = (pairs: readonly (readonly [key: string, value: string])[]) =>
     "{\n" + pairs.map(([k, v]) => '"' + k + '" "' + v + '"\n').join("") + "}\n";
   let text = kv([["classname", "worldspawn"], ["message", desc.title]]);
   text += kv([
@@ -333,7 +451,7 @@ function entityText(desc, entities) {
     ["angle", String(desc.start.angle)],
   ]);
   if (desc.spawns !== undefined) {
-    const point = (classname, origin) =>
+    const point = (classname: string, origin: Vec3) =>
       kv([
         ["classname", classname],
         ["origin", origin.join(" ")],
@@ -356,41 +474,42 @@ function entityText(desc, entities) {
 }
 
 /**
- * desc: a checked description (Room_Parse). extra: more entities, for tests,
- * each { keys, mins, maxs }, with mins and maxs for a brush model of that box.
+ * desc: a checked description (Room_Parse). extra: more entities, for tests.
  * Returns the BSP29 file's bytes.
  */
-export function Room_Build(desc, extra = []) {
-  const entities = desc.exit === undefined ? extra : [{
+export function Room_Build(
+  desc: RoomDescription,
+  extra: readonly RoomEntity[] = [],
+): Uint8Array {
+  const entities: readonly RoomEntity[] = desc.exit === undefined ? extra : [{
     keys: { classname: "trigger_changelevel", map: desc.exit.map },
     mins: desc.exit.mins,
     maxs: desc.exit.maxs,
   }, ...extra];
   const size = desc.size;
-  const zero = [0, 0, 0];
+  const zero: Vec3 = [0, 0, 0];
   const planes = new Planes();
   const geometry = new Geometry();
 
   // The faces, six walls in tree order, tile by tile
-  const faces = [];
-  const nodeFaces = []; // [ firstface, numfaces ] per node
+  const faces: Face[] = [];
+  const nodeFaces: (readonly [firstface: number, numfaces: number])[] = [];
   const textures = [Maptex_Floor(), Maptex_Wall()];
-  const texinfoOf = (axis) => axis === 2 ? 2 : axis;
   for (let n = 0; n < 6; n++) {
-    const axis = n >> 1;
+    const axis = AXES[n >> 1];
     const high = (n & 1) === 1;
     const dist = high ? size[axis] : 0;
     const planenum = planes.get(axis, dist);
     const u = (axis + 1) % 3;
     const v = (axis + 2) % 3;
-    const info = TEXINFOS[texinfoOf(axis)];
+    const info = TEXINFOS[axis];
     const firstface = faces.length;
     for (let v0 = 0; v0 < size[v]; v0 += ROOM_TILE) {
       for (let u0 = 0; u0 < size[u]; u0 += ROOM_TILE) {
         const u1 = Math.min(u0 + ROOM_TILE, size[u]);
         const v1 = Math.min(v0 + ROOM_TILE, size[v]);
-        const at = (pu, pv) => {
-          const p = [0, 0, 0];
+        const at = (pu: number, pv: number): Vec3 => {
+          const p: [number, number, number] = [0, 0, 0];
           p[axis] = dist;
           p[u] = pu;
           p[v] = pv;
@@ -403,8 +522,8 @@ export function Room_Build(desc, extra = []) {
         const points = high ? ccw : [ccw[0], ccw[3], ccw[2], ccw[1]];
 
         // The extents CalcSurfaceExtents will compute, from the same points
-        const texturemins = [0, 0];
-        const samples = [0, 0];
+        const texturemins: [number, number] = [0, 0];
+        const samples: [number, number] = [0, 0];
         for (let c = 0; c < 2; c++) {
           const axisOf = c === 0 ? info.s : info.t;
           let lo = Infinity;
@@ -424,7 +543,7 @@ export function Room_Build(desc, extra = []) {
           side: high ? 1 : 0,
           firstedge: geometry.loop(points),
           numedges: 4,
-          texinfo: texinfoOf(axis),
+          texinfo: axis,
           styles: [0, 255, 255, 255],
           lightofs: 0,
           axis: axis,
@@ -437,7 +556,7 @@ export function Room_Build(desc, extra = []) {
     nodeFaces.push([firstface, faces.length - firstface]);
   }
 
-  const maps = [];
+  const maps: Uint8Array[] = [];
   let lightBytes = 0;
   for (const f of faces) {
     const m = lightmap(desc, f, TEXINFOS[f.texinfo]);
@@ -470,8 +589,12 @@ export function Room_Build(desc, extra = []) {
   }));
 
   // Hulls 1 and 2: a chain of six clipnodes each, the world's, then the boxes'
-  const clipnodes = [];
-  const addHull = (box, room, hull) => {
+  const clipnodes: TreeTest[] = [];
+  const addHull = (
+    box: readonly [mins: Vec3, maxs: Vec3],
+    room: boolean,
+    hull: RoomHull,
+  ) => {
     const first = clipnodes.length;
     const contents = room ?
       [bspfile.CONTENTS_SOLID, bspfile.CONTENTS_EMPTY] :
@@ -489,7 +612,7 @@ export function Room_Build(desc, extra = []) {
     }
     return first;
   };
-  const world = [zero, size];
+  const world: readonly [Vec3, Vec3] = [zero, size];
   const models = [{
     mins: zero,
     maxs: size,
@@ -503,7 +626,7 @@ export function Room_Build(desc, extra = []) {
 
   for (const { mins, maxs } of entities) {
     if (mins === undefined) continue;
-    const box = [mins, maxs];
+    const box: readonly [Vec3, Vec3] = [mins, maxs];
     const firstnode = nodes.length;
     for (
       const [planenum, front, back] of chain(
@@ -580,20 +703,28 @@ export function Room_Build(desc, extra = []) {
   });
 }
 
+/** The angles a sketch shows, as x and y steps */
+const COMPASS: ReadonlyMap<number, readonly [x: number, y: number]> = new Map([
+  [0, [1, 0]],
+  [90, [0, 1]],
+  [180, [-1, 0]],
+  [270, [0, -1]],
+]);
+
 /**
  * A top-down sketch of a room, one pixel per 2 units, +y up, in palette
  * indices of the blue-grey ramp: the floor with its tile seams, the walls, the
  * exit box and the player start with its facing (for base-render; not part of
  * the pak). Returns an Image.
  */
-export function Room_Sketch(desc) {
+export function Room_Sketch(desc: RoomDescription): Image {
   const margin = 8;
   const w = desc.size[0] / 2;
   const h = desc.size[1] / 2;
   const image = new Image(w + margin * 2, h + margin * 2, 33);
   // map (x, y) to a pixel: y runs up
-  const px = (x) => margin + Math.floor(x / 2);
-  const py = (y) => margin + h - Math.floor(y / 2);
+  const px = (x: number) => margin + Math.floor(x / 2);
+  const py = (y: number) => margin + h - Math.floor(y / 2);
   image.rect(margin, margin, margin + w, margin + h, 37);
   for (let x = 0; x <= desc.size[0]; x += ROOM_TILE) {
     image.rect(px(x), margin, px(x) + 1, margin + h, 35);
@@ -618,8 +749,7 @@ export function Room_Sketch(desc) {
   // the start: a square, and a line of its angle (0 east, 90 north)
   const [sx, sy] = desc.start.origin;
   image.rect(px(sx) - 3, py(sy) - 3, px(sx) + 4, py(sy) + 4, 15);
-  const dirs = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
-  const dir = dirs[((desc.start.angle % 360) + 360) % 360];
+  const dir = COMPASS.get(((desc.start.angle % 360) + 360) % 360);
   if (dir !== undefined) {
     for (let i = 4; i < 12; i++) {
       image.set(px(sx) + dir[0] * i, py(sy) - dir[1] * i, 15);

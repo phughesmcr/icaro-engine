@@ -1,10 +1,10 @@
 // Builds Icaro's own base pak (docs/wiki/base-content.md; web-only tooling). One
 // pure function: the committed sources of content/base/ in, the pak's bytes out.
-// Plain JavaScript with no Deno or Node API (sources.js and main.js do the
+// Plain JavaScript with no Deno or Node API (sources.ts and main.js do the
 // I/O), so tests, tools and the Vite plugin can all import it.
 
-import { Colormap_Build } from "./colormap.js";
-import { Gfx_Build } from "./gfx.js";
+import { Colormap_Build } from "./colormap.ts";
+import { Gfx_Build } from "./gfx.ts";
 import {
   BASE_COMPILED_MAP,
   BASE_MAP_EDITING,
@@ -12,17 +12,17 @@ import {
   Map_Build,
   Map_IsSource,
   Map_SourceName,
-} from "./map.js";
+} from "./map.ts";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.js";
-import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
+import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.ts";
+import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.ts";
 import {
   BASE_SOUND_NAMES,
   Sound_Build,
   Sound_IsSource,
   Sound_SourceName,
-} from "./sound.js";
+} from "./sound.ts";
 
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
@@ -94,7 +94,7 @@ export const BASE_MODULE = "icaro";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
- * console font's glyphs (content/base/gen/glyphs.js), from which conchars and the
+ * console font's glyphs (content/base/gen/glyphs.ts), from which conchars and the
  * text on conback are built. Like BASE_COPIED_FILES, each must exist and
  * nothing else may.
  */

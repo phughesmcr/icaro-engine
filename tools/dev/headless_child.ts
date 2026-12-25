@@ -110,7 +110,7 @@ async function build_base(dir: string): Promise<string> {
     "../../content/base/gen/build.js"
   );
   const { Base_ReadSources } = await import(
-    "../../content/base/gen/sources.js"
+    "../../content/base/gen/sources.ts"
   );
   const sources = Base_ReadSources(
     fileURLToPath(new URL("content/base", ROOT)),

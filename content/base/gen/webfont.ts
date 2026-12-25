@@ -5,7 +5,7 @@
 // are the same on every platform.
 
 import { Deflate_Zlib } from "../../../tools/formats/deflate.js";
-import { GLYPH_SIZE, Glyphs_Parse } from "./glyphs.js";
+import { GLYPH_SIZE, Glyphs_Get, Glyphs_Parse } from "./glyphs.ts";
 
 /** Font units to a glyph pixel: a text size of 8 px draws each as one pixel */
 const UNIT = 8;
@@ -19,43 +19,56 @@ const FIRST = 0x20;
 const LAST = 0x7e;
 const ELLIPSIS = 0x2026;
 
+/** A rectangle of ink, in pixels from the left of its glyph's ink */
+type Rect = [left: number, top: number, right: number, bottom: number];
+
+/** The columns a glyph's ink takes */
+type Ink = readonly [first: number, columns: number];
+
+/** A table of the font, its bytes padded to a multiple of 4 */
+interface FontTable {
+  tag: string;
+  /** Its bytes without the padding */
+  length: number;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
 /** Big-endian bytes, as the font's tables hold numbers */
 class Table {
-  constructor() {
-    this.bytes = [];
-  }
-  u8(...values) {
+  readonly bytes: number[] = [];
+
+  u8(...values: number[]): this {
     for (const v of values) this.bytes.push(v & 255);
     return this;
   }
-  u16(...values) {
+  u16(...values: number[]): this {
     for (const v of values) this.u8(v >> 8, v);
     return this;
   }
-  u32(...values) {
+  u32(...values: number[]): this {
     for (const v of values) this.u16(v >>> 16, v);
     return this;
   }
-  text(s) {
+  text(s: string): this {
     for (let i = 0; i < s.length; i++) this.u8(s.charCodeAt(i));
     return this;
   }
   /** Zeros up to a multiple of n bytes */
-  pad(n) {
+  pad(n: number): this {
     while (this.bytes.length % n !== 0) this.u8(0);
     return this;
   }
 }
 
 /**
- * A glyph's rectangles, [ left, top, right, bottom ] in pixels from the left of
- * its ink: each run of pixels in a row, as far down as the rows below repeat it.
+ * A glyph's rectangles: each run of pixels in a row, as far down as the rows
+ * below repeat it.
  */
-function rectangles(bits, left) {
-  const open = new Map();
-  const out = [];
+function rectangles(bits: Uint8Array, left: number): Rect[] {
+  const open = new Map<number, Rect>();
+  const out: Rect[] = [];
   for (let y = 0; y < GLYPH_SIZE; y++) {
-    const runs = new Set();
+    const runs = new Set<number>();
     for (let x = 0; x < GLYPH_SIZE; x++) {
       if (bits[y * GLYPH_SIZE + x] !== 1) continue;
       const from = x;
@@ -67,7 +80,7 @@ function rectangles(bits, left) {
         above[3] = y + 1;
         continue;
       }
-      const rect = [from - left, y, x - left, y + 1];
+      const rect: Rect = [from - left, y, x - left, y + 1];
       open.set(key, rect);
       out.push(rect);
     }
@@ -78,8 +91,8 @@ function rectangles(bits, left) {
   return out;
 }
 
-/** The glyph's ink, [ first column, columns ], or null for none */
-function ink(bits) {
+/** The glyph's ink, or null for none */
+function ink(bits: Uint8Array): Ink | null {
   let left = GLYPH_SIZE;
   let right = -1;
   for (let i = 0; i < bits.length; i++) {
@@ -91,10 +104,10 @@ function ink(bits) {
 }
 
 // A glyf table entry of rects, each a contour of four points on the curve
-function outline(rects) {
+function outline(rects: readonly Rect[]): Table {
   const table = new Table();
   if (rects.length === 0) return table;
-  const up = (y) => ASCENT - y * UNIT;
+  const up = (y: number) => ASCENT - y * UNIT;
   table.u16(
     rects.length,
     0,
@@ -134,7 +147,7 @@ function outline(rects) {
   return table.u8(...flags, ...xs, ...ys).pad(4);
 }
 
-function checksum(bytes) {
+function checksum(bytes: ArrayLike<number>): number {
   let sum = 0;
   for (let i = 0; i < bytes.length; i += 4) {
     sum = (sum + (((bytes[i] << 24) | ((bytes[i + 1] ?? 0) << 16) |
@@ -143,7 +156,7 @@ function checksum(bytes) {
   return sum;
 }
 
-function cmapTable(count) {
+function cmapTable(count: number): Table {
   // format 4: ASCII as one run, the ellipsis, and the end every table has
   const segments = [
     [FIRST, LAST, 1 - FIRST],
@@ -160,8 +173,13 @@ function cmapTable(count) {
     .u16(...segments.map(() => 0));
 }
 
-function nameTable() {
-  const names = [[1, "Icaro"], [2, "Regular"], [4, "Icaro"], [6, "Icaro"]];
+function nameTable(): Table {
+  const names: [id: number, text: string][] = [
+    [1, "Icaro"],
+    [2, "Regular"],
+    [4, "Icaro"],
+    [6, "Icaro"],
+  ];
   const table = new Table().u16(0, names.length, 6 + names.length * 12);
   let at = 0;
   for (const [id, text] of names) {
@@ -175,17 +193,21 @@ function nameTable() {
 }
 
 /** The font's tables, in the order of their names */
-function tables(glyphText) {
+function tables(glyphText: string): FontTable[] {
   const source = Glyphs_Parse(glyphText);
-  const dot = source.get(0x2e);
+  const dot = Glyphs_Get(source, 0x2e);
   const dots = new Uint8Array(GLYPH_SIZE * GLYPH_SIZE);
-  const [dotLeft, dotWidth] = ink(dot);
+  const dotInk = ink(dot);
+  if (dotInk === null) throw new Error("WebFont_Build: the full stop is blank");
+  const [dotLeft, dotWidth] = dotInk;
   for (let i = 0; i < dot.length; i++) {
     if (dot[i] !== 1) continue;
     for (let n = 0; n < 3; n++) dots[i - dotLeft + n * (dotWidth + 1)] = 1;
   }
-  const bitmaps = [new Uint8Array(GLYPH_SIZE * GLYPH_SIZE)]; // .notdef
-  for (let code = FIRST; code <= LAST; code++) bitmaps.push(source.get(code));
+  const bitmaps: Uint8Array[] = [new Uint8Array(GLYPH_SIZE * GLYPH_SIZE)]; // .notdef
+  for (let code = FIRST; code <= LAST; code++) {
+    bitmaps.push(Glyphs_Get(source, code));
+  }
   bitmaps.push(dots);
 
   const glyf = new Table();
@@ -207,7 +229,7 @@ function tables(glyphText) {
   }
 
   const count = bitmaps.length;
-  return [
+  const made: [tag: string, table: Table][] = [
     [
       "OS/2",
       new Table()
@@ -246,7 +268,8 @@ function tables(glyphText) {
     ],
     ["name", nameTable()],
     ["post", new Table().u32(0x30000, 0).u16(-UNIT, UNIT).u32(0, 0, 0, 0, 0)],
-  ].map(([tag, table]) => ({
+  ];
+  return made.map(([tag, table]) => ({
     tag,
     length: table.bytes.length,
     bytes: new Uint8Array(table.pad(4).bytes),
@@ -257,8 +280,9 @@ function tables(glyphText) {
  * The font as a WOFF file. glyphText: small.glyphs' text, which needs every
  * printable ASCII character.
  */
-export function WebFont_Build(glyphText) {
-  const list = tables(glyphText);
+export function WebFont_Build(glyphText: string): Uint8Array {
+  const list = tables(glyphText)
+    .map((t) => ({ ...t, sum: checksum(t.bytes) }));
   const n = list.length;
 
   // the checksum that head keeps is of the whole font as an OpenType file
@@ -268,14 +292,14 @@ export function WebFont_Build(glyphText) {
     .u16(n, entry, Math.clz32(16) - Math.clz32(entry), n * 16 - entry);
   let at = 12 + n * 16;
   for (const t of list) {
-    t.sum = checksum(t.bytes);
     directory.text(t.tag).u32(t.sum, at, t.length);
     at += t.bytes.length;
   }
   const openTypeSize = at;
   const whole = list.reduce((sum, t) => sum + t.sum, checksum(directory.bytes));
-  const head = list.find((t) => t.tag === "head").bytes;
-  new DataView(head.buffer).setUint32(8, (0xb1b0afba - whole) >>> 0);
+  const head = list.find((t) => t.tag === "head");
+  if (head === undefined) throw new Error("WebFont_Build: no head table");
+  new DataView(head.bytes.buffer).setUint32(8, (0xb1b0afba - whole) >>> 0);
 
   const packed = list.map((t) => {
     const raw = t.bytes.subarray(0, t.length);

@@ -2,16 +2,24 @@
 // letters as a web font; the Icaro mark as the page and app icons; and the iOS
 // launch images. Plain files beside the page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
-// tools/client-build/build.js writes them into dist/. Plain JavaScript with no
+// tools/client-build/build.js writes them into dist/. Plain TypeScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a pixel, so
 // the bytes are the same on every platform.
 
-import { Bsp_Parse, Bsp_View } from "./bsp_view.js";
-import { Colormap_Build } from "./colormap.js";
-import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
+import { Bsp_Parse, Bsp_View, type BspCamera } from "./bsp_view.ts";
+import { Colormap_Build } from "./colormap.ts";
+import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.ts";
+import { Source_Get } from "./lump.ts";
 import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
-import { inCircle, inPolygon } from "./raster.js";
-import { WebFont_Build } from "./webfont.js";
+import { inCircle, inPolygon } from "./raster.ts";
+import type { Sources } from "./sources.ts";
+import { WebFont_Build } from "./webfont.ts";
+
+/** The size of a backdrop, and its focal length in pixels */
+type BackdropView = Pick<BspCamera, "width" | "height" | "focal">;
+
+/** An sRGB colour, 0 to 255 each */
+type Rgb = readonly [r: number, g: number, b: number];
 
 /** The font of the launcher and the Game data page (apps/web/src/page_ui.ts) */
 export const WEB_FONT = "static/icaro.woff";
@@ -20,7 +28,7 @@ export const WEB_FONT = "static/icaro.woff";
  * Where the backdrop is seen from: where Play starts, looking as the player does
  * (along +x), but level with the middle of the door ahead and a little higher.
  */
-const CAMERA = {
+const CAMERA: Omit<BspCamera, keyof BackdropView> = {
   eye: [352, 321, 60],
   forward: [1, 0, 0],
   right: [0, -1, 0],
@@ -31,7 +39,7 @@ const CAMERA = {
  * The two backdrops, one for each orientation, so that cover crops little:
  * focal is the view's focal length in pixels.
  */
-export const BACKDROPS = {
+export const BACKDROPS: Readonly<Record<string, BackdropView>> = {
   "static/backdrop-wide.png": { width: 320, height: 200, focal: 160 },
   "static/backdrop-tall.png": { width: 195, height: 422, focal: 190 },
 };
@@ -48,19 +56,23 @@ const BACKDROP_BRIGHTEST = 58;
  * The icons: the pixel size, and the mark's scale about the middle (the
  * maskable one fits the safe zone).
  */
-export const ICONS = {
-  "static/icon.png": { size: 512, scale: 1 },
-  "static/icon-192.png": { size: 192, scale: 1 },
-  "static/icon-maskable-512.png": { size: 512, scale: 0.85 },
-  "static/apple-touch-icon.png": { size: 180, scale: 1 },
-};
+export const ICONS: Readonly<Record<string, { size: number; scale: number }>> =
+  {
+    "static/icon.png": { size: 512, scale: 1 },
+    "static/icon-192.png": { size: 192, scale: 1 },
+    "static/icon-maskable-512.png": { size: 512, scale: 0.85 },
+    "static/apple-touch-icon.png": { size: 180, scale: 1 },
+  };
 
 /**
- * The screens that get an iOS launch image, portrait, as [ CSS width, CSS
- * height, device pixel ratio ]. iOS shows one only if it has exactly the
- * screen's size, so index.html links each size and orientation.
+ * The screens that get an iOS launch image, portrait. iOS shows one only if it
+ * has exactly the screen's size, so index.html links each size and orientation.
  */
-export const SPLASH_SCREENS = [
+export const SPLASH_SCREENS: readonly (readonly [
+  cssWidth: number,
+  cssHeight: number,
+  pixelRatio: number,
+])[] = [
   // iPhone
   [375, 667, 2],
   [414, 736, 3],
@@ -90,14 +102,22 @@ export const SPLASH_SCREENS = [
 const SPLASH_FRACTION = 0.4;
 const SPLASH_MARK_MAX = 512;
 
-const SUN_RGB = [0xf2, 0xa5, 0x31];
-const WING_RGB = [0xf3, 0xec, 0xe0];
+const SUN_RGB: Rgb = [0xf2, 0xa5, 0x31];
+const WING_RGB: Rgb = [0xf3, 0xec, 0xe0];
 /** Samples along each side of a pixel, to smooth the mark's edges */
 const SAMPLES = 4;
 
-/** Each launch image's path, size and index.html media query */
-export function LauncherArt_Splashes() {
-  const out = [];
+/** A launch image: its path, size and index.html media query */
+export interface LauncherSplash {
+  path: string;
+  width: number;
+  height: number;
+  media: string;
+}
+
+/** Every launch image */
+export function LauncherArt_Splashes(): LauncherSplash[] {
+  const out: LauncherSplash[] = [];
   for (const [cssWidth, cssHeight, ratio] of SPLASH_SCREENS) {
     const short = cssWidth * ratio;
     const long = cssHeight * ratio;
@@ -105,7 +125,7 @@ export function LauncherArt_Splashes() {
       const [orientation, width, height] of [
         ["portrait", short, long],
         ["landscape", long, short],
-      ]
+      ] as const
     ) {
       out.push({
         path: "static/splash/" + width + "x" + height + ".png",
@@ -121,7 +141,7 @@ export function LauncherArt_Splashes() {
 }
 
 /** Every file LauncherArt_Build makes, by its path from the page */
-export function LauncherArt_Paths() {
+export function LauncherArt_Paths(): string[] {
   return [
     ...Object.keys(BACKDROPS),
     WEB_FONT,
@@ -131,22 +151,27 @@ export function LauncherArt_Paths() {
 }
 
 /** The backdrop's pixels as palette indices: the start map through the colormap */
-function backdropPixels(sources, view) {
+function backdropPixels(sources: Sources, view: BackdropView): Uint8Array {
   return Bsp_View(
-    Bsp_Parse(sources.get("maps/start.bsp")),
-    Colormap_Build(sources.get("gfx/palette.lmp")),
+    Bsp_Parse(Source_Get(sources, "maps/start.bsp")),
+    Colormap_Build(Source_Get(sources, "gfx/palette.lmp")),
     { ...view, ...CAMERA },
   );
 }
 
 /**
  * Pixels as palette indices with their own small palette: colorOf(index) gives
- * [ r, g, b ] for each value that pixels holds.
+ * the colour of each value that pixels holds.
  */
-function encode(width, height, pixels, colorOf) {
-  const index = new Map();
+function encode(
+  width: number,
+  height: number,
+  pixels: Uint8Array | Uint16Array,
+  colorOf: (value: number) => Rgb,
+): Uint8Array {
+  const index = new Map<number, number>();
   const out = new Uint8Array(pixels.length);
-  const rgb = [];
+  const rgb: number[] = [];
   for (let i = 0; i < pixels.length; i++) {
     let n = index.get(pixels[i]);
     if (n === undefined) {
@@ -159,19 +184,21 @@ function encode(width, height, pixels, colorOf) {
   return Png_EncodeIndexed(width, height, out, new Uint8Array(rgb));
 }
 
-function backdrop(sources, view) {
-  const palette = sources.get("gfx/palette.lmp");
+function backdrop(sources: Sources, view: BackdropView): Uint8Array {
+  const palette = Source_Get(sources, "gfx/palette.lmp");
   return encode(view.width, view.height, backdropPixels(sources, view), (c) => {
-    const rgb = [0, 1, 2].map((k) => palette[c * 3 + k] * BACKDROP_DIM);
-    const brightness = (2 * rgb[0] + 5 * rgb[1] + rgb[2]) / 8;
+    const r = palette[c * 3] * BACKDROP_DIM;
+    const g = palette[c * 3 + 1] * BACKDROP_DIM;
+    const b = palette[c * 3 + 2] * BACKDROP_DIM;
+    const brightness = (2 * r + 5 * g + b) / 8;
     const dim = Math.min(1, BACKDROP_BRIGHTEST / Math.max(1, brightness));
-    return rgb.map((v) => Math.floor(v * dim));
+    return [Math.floor(r * dim), Math.floor(g * dim), Math.floor(b * dim)];
   });
 }
 
 // A pixel of the mark: how many of its samples the sun covers, and how many
 // the wings, as sun * 32 + wing (0 is the black behind them)
-function markPixels(size, scale) {
+function markPixels(size: number, scale: number): Uint16Array {
   const out = new Uint16Array(size * size);
   const steps = size * SAMPLES;
   for (let y = 0; y < steps; y++) {
@@ -192,18 +219,23 @@ function markPixels(size, scale) {
   return out;
 }
 
-function markColor(value) {
+function markColor(value: number): Rgb {
   const sun = value >> 5;
   const wing = value & 31;
-  return [0, 1, 2].map((k) =>
+  const mix = (k: 0 | 1 | 2) =>
     Math.floor(
       (sun * SUN_RGB[k] + wing * WING_RGB[k]) / (SAMPLES * SAMPLES) + 0.5,
-    )
-  );
+    );
+  return [mix(0), mix(1), mix(2)];
 }
 
 // mark: markPixels' result, centred on black
-function centred(width, height, mark, size) {
+function centred(
+  width: number,
+  height: number,
+  mark: Uint16Array,
+  size: number,
+): Uint8Array {
   const pixels = new Uint16Array(width * height);
   const left = (width - size) >> 1;
   const top = (height - size) >> 1;
@@ -217,20 +249,20 @@ function centred(width, height, mark, size) {
 }
 
 // the launch images share a few mark sizes
-const splashMarks = new Map();
+const splashMarks = new Map<number, Uint16Array>();
 
 /**
  * The file at path, one of LauncherArt_Paths: a PNG, or the font. sources:
  * content/base/ as Base_ReadSources reads it (the backdrop's palette and map, and
  * the font's letters).
  */
-export function LauncherArt_Build(path, sources) {
+export function LauncherArt_Build(path: string, sources: Sources): Uint8Array {
   if (Object.hasOwn(BACKDROPS, path)) {
     return backdrop(sources, BACKDROPS[path]);
   }
   if (path === WEB_FONT) {
     return WebFont_Build(
-      new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+      new TextDecoder().decode(Source_Get(sources, "fonts/small.glyphs")),
     );
   }
   if (Object.hasOwn(ICONS, path)) {
