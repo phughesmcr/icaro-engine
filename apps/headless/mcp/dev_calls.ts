@@ -8,7 +8,7 @@
 // C counterpart.
 //
 // A leaf: it imports nothing, so the play server can list it without
-// reaching the dev modules. apps/headless/tests/mcp/dev_tools_test.js checks
+// reaching the dev modules. apps/headless/tests/mcp/dev_tools_test.ts checks
 // it against the modules' exports.
 
 /** What a session may read, by dev module: name(arguments) */

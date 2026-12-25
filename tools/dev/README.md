@@ -530,7 +530,7 @@ A new tool is a new file, `apps/headless/dev/<name>.ts` (lowercase letters, digi
 `_`), which scripts reach with no registry to edit. Its exports take and return
 JSON, and its writes call `devCheckWrite` first. Over MCP it is called only once
 its functions are in `apps/headless/mcp/dev_calls.ts`, as reads or writes
-(`apps/headless/tests/mcp/dev_tools_test.js` checks the table against the
+(`apps/headless/tests/mcp/dev_tools_test.ts` checks the table against the
 modules' exports).
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
