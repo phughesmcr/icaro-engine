@@ -1,5 +1,4 @@
 // The adaptive particle cap, fed frame times by hand.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import {
@@ -18,7 +17,7 @@ import { vidState } from "../../src/platform/vid_state.ts";
 let now = 0;
 
 /** Spawns what the limit lets through of `count` particles */
-function spawn(count) {
+function spawn(count: number) {
   pscriptRunEffect(
     null,
     "test.cap",
@@ -30,12 +29,12 @@ function spawn(count) {
 }
 
 /** `seconds` of frames `dt` apart */
-function run(seconds, dt, hold = false) {
+function run(seconds: number, dt: number, hold = false) {
   for (let t = 0; t < seconds; t += dt) partCapFrame(0, hold, now += dt);
 }
 
 /** Slow frames until the cap next steps down, or `seconds` pass */
-function slowFor(seconds) {
+function slowFor(seconds: number) {
   run(seconds, 1 / 30);
 }
 
@@ -52,7 +51,7 @@ function measureLimit() {
   return limit;
 }
 
-function withCap(fn) {
+function withCap(fn: () => void) {
   const touch = vidState.touchPrimary;
   const { value } = r_part_adaptive;
   vidState.touchPrimary = true;

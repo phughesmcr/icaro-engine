@@ -1,5 +1,4 @@
 // WAD2 archive loader (WadFile, W_* facade) and SwapPic subarray handling.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertJson, assertThrows } from "../support/assert.ts";
 import {
@@ -10,8 +9,15 @@ import {
   wCleanupName,
 } from "../../src/fs/wad.ts";
 
-/** Builds a minimal valid WAD2 buffer from `{ name, type?, payload }` entries. */
-function buildWad(entries) {
+interface WadEntry {
+  name: string;
+  /** TYP_QPIC when absent */
+  type?: number;
+  payload: Uint8Array;
+}
+
+/** Builds a minimal valid WAD2 buffer from `entries`. */
+function buildWad(entries: WadEntry[]): ArrayBuffer {
   let payloadSize = 0;
   for (const e of entries) payloadSize += e.payload.length;
   const infotableofs = 12 + payloadSize;
