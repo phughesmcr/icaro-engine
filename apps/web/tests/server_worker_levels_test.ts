@@ -1,10 +1,10 @@
 // Level changes the game's QuakeC starts, with the server in a module Worker
 // (apps/web/src/server_worker.ts): through the intermission and straight on,
 // carrying serverflags and spawn parms. It needs LibreQuake's maps and
-// program, which the base pak of server_worker_test.js has no equal of, and
+// program, which the base pak of server_worker_test.ts has no equal of, and
 // hostInit runs once per process, so it is its own file.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { assertEqual, assertExists } from "../../../tests/support/assert.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -18,46 +18,44 @@ import { cbufAddText } from "../../../src/console/cmd.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import { STAT_SHELLS } from "../../../src/sim/limits.ts";
 import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { required } from "../../../tests/support/required.ts";
+import { framesUntil } from "../../../tests/support/worker_frames.ts";
 
 /** The level before the episode's end, with its rune and an exit */
 const RUNE_MAP = "lq_e1m7";
 
-const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-async function framesUntil(until, max, what) {
-  for (let i = 0; i < max; i++) {
-    if (until()) return;
-    headlessFrame();
-    await nextTask();
-  }
-  if (until() === false) throw new Error(what + " after " + max + " frames");
-}
+/** An entity's keys and values, as the map's entity lump has them */
+type EntityKeys = ReadonlyMap<string, string>;
 
 /** The first entity of the client's map with the class (and map key) */
-function mapEntity(classname, map = null) {
-  for (const block of cl.worldmodel.entities.split("}")) {
-    const keys = {};
+function mapEntity(classname: string, map: string | null = null): EntityKeys {
+  const world = required(cl.worldmodel, "the client's map");
+  for (const block of required(world.entities, "its entities").split("}")) {
+    const keys = new Map<string, string>();
     for (const [, key, value] of block.matchAll(/"([^"]*)"\s+"([^"]*)"/g)) {
-      keys[key] = value;
+      keys.set(key, value);
     }
     if (
-      keys.classname === classname && (map === null || keys.map === map)
+      keys.get("classname") === classname &&
+      (map === null || keys.get("map") === map)
     ) return keys;
   }
-  throw new Error("no " + classname + " on " + cl.worldmodel.name);
+  throw new Error("no " + classname + " on " + world.name);
 }
 
 /** setpos into a brush trigger ("*N"), or at a point entity */
-function setposOn(entity) {
-  let at = entity.origin;
+function setposOn(entity: EntityKeys): void {
+  let at = entity.get("origin");
   if (at === undefined) {
-    const sub = cl.worldmodel.submodels[Number(entity.model.slice(1))];
+    const { submodels } = required(cl.worldmodel, "the client's map");
+    const model = required(entity.get("model"), "a brush entity's model");
+    const sub = required(submodels, "its submodels")[Number(model.slice(1))];
     at = [0, 1, 2].map((i) => (sub.mins[i] + sub.maxs[i]) / 2).join(" ");
   }
   cbufAddText("setpos " + at + "\n");
 }
 
-const onMap = (name) =>
+const onMap = (name: string): boolean =>
   localServer().name === name && cls.signon === SIGNONS &&
   cl.worldmodel !== null && cl.worldmodel.name === "maps/" + name + ".bsp";
 
@@ -68,7 +66,7 @@ const runes = () => cl.items >>> 28;
  * setpos into the exit to map, then on through any intermission; seen() runs
  * each frame.
  */
-async function exitTo(map, seen) {
+async function exitTo(map: string, seen: () => void): Promise<void> {
   cbufAddText("god\n");
   setposOn(mapEntity("trigger_changelevel", map));
   // IntermissionThink leaves on a button, once its delay has passed
@@ -93,7 +91,7 @@ async function exitTo(map, seen) {
 Deno.test("QuakeC changes level with the server in a Worker", async () => {
   await headlessInit(contentGame, { serverWorker: true, menuPorts: null });
   const worker = headlessServerWorker();
-  assert(worker !== null, "no server Worker");
+  assertExists(worker, "no server Worker");
   try {
     await headlessMap(RUNE_MAP, 3000);
     assertEqual(runes(), 0, "a rune already");

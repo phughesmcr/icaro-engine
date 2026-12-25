@@ -3,7 +3,11 @@
 // signs on to a map the Worker runs, plays, changes level, saves and loads,
 // while the page's own sv never runs.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../tests/support/assert.ts";
 import { saveDecode } from "../../../src/platform/save_store.ts";
 import {
   headlessFrame,
@@ -42,40 +46,33 @@ import {
 } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
+import { required } from "../../../tests/support/required.ts";
+import { frames, framesUntil } from "../../../tests/support/worker_frames.ts";
 
 import { qcServices } from "../../../src/games/shared/qc_services.ts";
 import { mNewGame } from "../../../src/ui/menu/main.ts";
 import { mKeydown } from "../../../src/ui/menu/dispatch.ts";
 import { K_ENTER } from "../../../src/platform/key_codes.ts";
 
-const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-async function frames(count) {
-  for (let i = 0; i < count; i++) {
-    headlessFrame();
-    await nextTask();
-  }
-}
-
 /**
  * A QuakeSpasm .vis file for a base map: the map's own leafs and visibility,
  * with a byte added to the visibility so a load that took it shows.
  */
-function externalVis(map) {
+function externalVis(map: string) {
   const pak = TD_BasePakBytes();
   const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength);
-  const text = (ofs, len) =>
+  const text = (ofs: number, len: number) =>
     new TextDecoder().decode(pak.subarray(ofs, ofs + len)).split("\0")[0];
   const dir = view.getInt32(4, true);
-  let bsp = null;
+  let bsp: Uint8Array<ArrayBuffer> | null = null;
   for (let at = dir; at < dir + view.getInt32(8, true); at += 64) {
     if (text(at, 56) !== "maps/" + map + ".bsp") continue;
     const start = view.getInt32(at + 56, true);
     bsp = pak.slice(start, start + view.getInt32(at + 60, true));
   }
-  assert(bsp !== null, "no " + map + " in the base pak");
+  assertExists(bsp, "no " + map + " in the base pak");
   const header = new DataView(bsp.buffer);
-  const lump = (i) => {
+  const lump = (i: number) => {
     const start = header.getInt32(4 + i * 8, true);
     return bsp.subarray(start, start + header.getInt32(8 + i * 8, true));
   };
@@ -94,16 +91,6 @@ function externalVis(map) {
   out.setInt32(40 + length, leafs.length, true);
   file.set(leafs, 44 + length);
   return { file, length };
-}
-
-/** Runs frames, with the event loop between them, until until() or max. */
-async function framesUntil(until, max, what) {
-  for (let i = 0; i < max; i++) {
-    if (until()) return;
-    headlessFrame();
-    await nextTask();
-  }
-  if (until() === false) throw new Error(what + " after " + max + " frames");
 }
 
 // as the renderer does on a page, before the Worker is sent the cvars
@@ -133,7 +120,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     })
   );
   const worker = headlessServerWorker();
-  assert(worker !== null, "no server Worker");
+  assertExists(worker, "no server Worker");
   {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     assertEqual(cls.signon, SIGNONS, "signed on");
@@ -142,7 +129,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assertEqual(localServer().name, GD_BASE_MAPS.hub, "the server's map");
     assertEqual(localServer().activeClients, 1, "the server's players");
     assertEqual(
-      cl.worldmodel.name,
+      cl.worldmodel?.name,
       "maps/" + GD_BASE_MAPS.hub + ".bsp",
       "the client's map",
     );
@@ -153,8 +140,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // a server cvar typed on the page reaches the Worker, and its broadcast
     // of the change (sv_gravity is a server cvar) reaches the client
-    const gravity = cvarFindVar("sv_gravity");
-    const before = gravity.string;
+    const before = required(cvarFindVar("sv_gravity")).string;
     try {
       cvarSet("sv_gravity", "400");
       cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
@@ -169,12 +155,12 @@ Deno.test("a server in a Worker runs single player for the page's client", async
         "the client didn't follow the changelevel",
       );
       assertEqual(
-        cl.worldmodel.visdata.length,
+        cl.worldmodel?.visdata?.length,
         vis.length,
         "the page's copy of the server's world didn't take the .vis",
       );
       assertEqual(
-        cvarFindVar("sv_gravity").string,
+        cvarFindVar("sv_gravity")?.string,
         "400",
         "the page's cvar after the level change",
       );
@@ -184,9 +170,9 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // a max_edicts change prints its notice once: the page prints it, and the
     // Worker, which gets the mirrored value, doesn't send a second
-    const notices = [];
+    const notices: string[] = [];
     conSetPrintFunctions((fmt) => notices.push(fmt), () => {});
-    const edicts = cvarFindVar("max_edicts").string;
+    const edicts = required(cvarFindVar("max_edicts")).string;
     try {
       cvarSet("max_edicts", "9000");
       await framesUntil(
@@ -208,7 +194,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // id1's save of the same slot is another game directory's
     storageSetSetting("quake_save_sw_test", "id1's");
     // (the Worker's and the page's hostInit name it from their mounts)
-    const dir = gameDir.split(/[\\/]/).pop().toLowerCase();
+    const dir = required(gameDir.split(/[\\/]/).pop()).toLowerCase();
     const slot = "quake_save:" + dir + ":sw_test";
     cbufAddText("save sw_test\n");
     await framesUntil(
@@ -221,7 +207,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assertEqual(storageGetSetting("quake_save_sw_test"), "id1's", "id1's slot");
     const saved = storageGetSetting(slot);
     assert(
-      saveDecode(saved).includes("\n" + GD_BASE_MAPS.next + "\n"),
+      saveDecode(required(saved))?.includes("\n" + GD_BASE_MAPS.next + "\n"),
       "the save's map",
     );
 
@@ -238,7 +224,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     await headlessWaitSignon(3000);
     assertEqual(localServer().name, GD_BASE_MAPS.next, "the loaded map");
     assertEqual(
-      cl.worldmodel.name,
+      cl.worldmodel?.name,
       "maps/" + GD_BASE_MAPS.next + ".bsp",
       "the client's loaded map",
     );
@@ -246,7 +232,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // restart with sv_autoload 3: the Worker loads the last save itself, and
     // the client, still connected, follows its reconnect
     const loaded = localServer().spawnCount;
-    const autoload = cvarFindVar("sv_autoload").string;
+    const autoload = required(cvarFindVar("sv_autoload")).string;
     try {
       cvarSet("sv_autoload", "3");
       cbufAddText("restart\n");
@@ -296,18 +282,12 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // maxplayers reaches the Worker, whose running server refuses it, as C's
     cbufAddText("maxplayers 4\n");
-    for (let i = 0; i < 20; i++) {
-      headlessFrame();
-      await nextTask();
-    }
+    await frames(20);
     assertEqual(localServer().maxClients, 1, "not while a server runs");
 
     // a missing map leaves the game running
     cbufAddText("map sw_no_such_map\n");
-    for (let i = 0; i < 100; i++) {
-      headlessFrame();
-      await nextTask();
-    }
+    await frames(100);
     assertEqual(localServer().name, GD_BASE_MAPS.next, "still running");
     assertEqual(cls.signon, SIGNONS, "still signed on");
 
@@ -321,10 +301,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       3000,
       "no recording",
     );
-    for (let i = 0; i < 36; i++) {
-      headlessFrame();
-      await nextTask();
-    }
+    await frames(36);
     cbufAddText("stop\n");
     headlessFrame();
     assert(cls.demorecording === false, "still recording");
@@ -335,7 +312,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assert(cls.demoplayback === true, "the demo was not found");
     await headlessWaitSignon(3000);
     assertEqual(
-      cl.worldmodel.name,
+      cl.worldmodel?.name,
       "maps/" + GD_BASE_MAPS.hub + ".bsp",
       "the demo's map",
     );
@@ -354,7 +331,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 // runs after the test above, on the host and Worker it started
 Deno.test("reconnect joins the local game again, and a level change signs on once", async () => {
   // the signon drops, and comes back on the level the server was running
-  const rejoin = async (map) => {
+  const rejoin = async (map: string) => {
     const spawns = localServer().spawnCount;
     const time = cl.mtime[0];
     const health = cl.stats[STAT_HEALTH];
@@ -364,7 +341,7 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
     assert(cls.signon !== SIGNONS, "still signed on");
     await headlessWaitSignon(1000);
     await framesUntil(() => cl.mtime[0] > time, 100, "the time went back");
-    assertEqual(cl.worldmodel.name, "maps/" + map + ".bsp", "the level");
+    assertEqual(cl.worldmodel?.name, "maps/" + map + ".bsp", "the level");
     assertEqual(localServer().spawnCount, spawns, "the level started again");
     assertEqual(cl.stats[STAT_HEALTH], health, "the player's health");
     // and only once
@@ -420,14 +397,13 @@ Deno.test("a game the player leaves before it has spawned doesn't start", async 
     cbufExecute();
     mKeydown(121); // y
   };
-  const type = (text) => () => cbufAddText(text);
-  for (
-    const [name, leave] of [
-      ["disconnect", type("disconnect\n")],
-      ["connect", type('connect "wts://nowhere.test/x"\n')],
-      ["quit", quit],
-    ]
-  ) {
+  const type = (text: string) => () => cbufAddText(text);
+  const ways: [name: string, leave: () => void][] = [
+    ["disconnect", type("disconnect\n")],
+    ["connect", type('connect "wts://nowhere.test/x"\n')],
+    ["quit", quit],
+  ];
+  for (const [name, leave] of ways) {
     // in the map's own frame, and in a later one
     for (const wait of [0, 1]) {
       const what = name + " after " + wait + " frames";
@@ -454,7 +430,7 @@ Deno.test("a game the player leaves before it has spawned doesn't start", async 
 // runs after the test above, on the host and Worker it started
 Deno.test("a game started from a menu over one still starting has its own player count", async () => {
   const services = { ...qcServices };
-  const client = clientHostState.host;
+  const client = required(clientHostState.host, "the client host");
   const { onServerShutdown } = client;
   let roomCancelled = false;
   let roomSpawns = 0; // rtc_lobby.ts lists the room once this rises by one
@@ -467,18 +443,23 @@ Deno.test("a game started from a menu over one still starting has its own player
     client.onServerShutdown = (spawnDropped) => {
       if (spawnDropped === true) roomCancelled = true;
     };
-    Object.assign(qcServices, {
-      netCanHostInBrowser: () => true,
-      netLobbyServer: () => "wss://lobby.test",
-      netHostRoom: (_config, spawnCount) => {
-        roomCancelled = false;
-        roomSpawns = spawnCount + 1;
-        return new Promise(() => {});
-      },
-    });
-    for (
-      const [first, start, players] of [[4, mNewGame, 1], [1, hostRoom, 4]]
-    ) {
+    Object.assign(
+      qcServices,
+      {
+        netCanHostInBrowser: () => true,
+        netLobbyServer: () => "wss://lobby.test",
+        netHostRoom: (_config, spawnCount) => {
+          roomCancelled = false;
+          roomSpawns = spawnCount + 1;
+          return new Promise(() => {});
+        },
+      } satisfies Partial<typeof qcServices>,
+    );
+    const games: [first: number, start: () => void, players: number][] = [
+      [4, mNewGame, 1],
+      [1, hostRoom, 4],
+    ];
+    for (const [first, start, players] of games) {
       // at once, and after the Worker has run the first map (the page, held
       // here, hasn't been told)
       for (const ms of [0, 200]) {
@@ -514,7 +495,7 @@ Deno.test("a game started from a menu over one still starting has its own player
 
 // runs after the test above, on the host and Worker it started
 Deno.test("reconnect keeps a pause, and works before the first update", async () => {
-  const signOnTo = (signon) =>
+  const signOnTo = (signon: number) =>
     framesUntil(() => cls.signon === signon, 1000, "not at signon " + signon);
   const rejoin = async () => {
     cbufAddText("reconnect\n");
@@ -564,7 +545,11 @@ Deno.test("reconnect keeps a pause, and works before the first update", async ()
   headlessFrame();
   assertEqual(clrPhase(), "idle", "the game was left");
   await signOnTo(SIGNONS);
-  assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp", "level");
+  assertEqual(
+    cl.worldmodel?.name,
+    "maps/" + GD_BASE_MAPS.hub + ".bsp",
+    "level",
+  );
 
   cbufAddText("pause\n");
   await framesUntil(() => cl.paused === 1, 200, "not paused");
@@ -584,6 +569,7 @@ Deno.test("reconnect keeps a pause, and works before the first update", async ()
 
 Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Worker", async () => {
   const worker = headlessServerWorker();
+  assertExists(worker, "no server Worker");
   try {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
 
@@ -605,7 +591,7 @@ Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Wo
     const autosaves = () =>
       storageListSettingKeys().filter((key) => key.includes("autosave/"));
     assertEqual(autosaves().length, 0, "a periodic autosave already");
-    const interval = cvarFindVar("sv_autosave_interval").string;
+    const interval = required(cvarFindVar("sv_autosave_interval")).string;
     try {
       cvarSet("sv_autosave_interval", "1");
       await framesUntil(
@@ -617,8 +603,8 @@ Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Wo
       cvarSet("sv_autosave_interval", interval);
     }
     assert(
-      saveDecode(storageGetSetting(autosaves()[0]))
-        .includes("\n" + GD_BASE_MAPS.hub + "\n"),
+      saveDecode(required(storageGetSetting(autosaves()[0])))
+        ?.includes("\n" + GD_BASE_MAPS.hub + "\n"),
       "the autosave's map",
     );
 
@@ -659,7 +645,8 @@ Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Wo
     await framesUntil(() => view.active() === true, 200, "no boxes");
     assert(view.numEdicts() > 1, "no edicts");
     const player = view.player();
-    assert(player !== null && player === view.edict(1), "no player");
+    assertExists(player, "no player");
+    assert(player === view.edict(1), "no player");
     const origin = clEntities[cl.viewentity].origin;
     for (let i = 0; i < 3; i++) {
       assert(

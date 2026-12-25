@@ -1,6 +1,6 @@
 // src/host/server_worker_link.ts: when its Worker counts as hung (against a
 // fake one).
-// apps/web/tests/server_worker_test.js runs a real one.
+// apps/web/tests/server_worker_test.ts runs a real one.
 
 import type {
   SWInit,

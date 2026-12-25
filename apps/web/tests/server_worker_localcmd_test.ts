@@ -30,7 +30,11 @@ import {
   OP_STOREP_F,
 } from "../../../src/vm/opcodes.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { parm, ProgsWriter } from "../../../tests/support/synthetic_progs.ts";
+import {
+  parm,
+  ProgsWriter,
+  type Statement,
+} from "../../../tests/support/synthetic_progs.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import {
   frames,
@@ -74,7 +78,7 @@ function serverProgs() {
     [OP_DONE],
   ]);
   const clientKill = p.function("ClientKill", {}, () => [
-    ...lines.flatMap((line) => [
+    ...lines.flatMap((line): Statement[] => [
       [OP_STORE_F, line, parm(0)],
       [OP_CALL1, localcmd],
     ]),
