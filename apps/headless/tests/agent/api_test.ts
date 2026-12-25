@@ -27,7 +27,13 @@ import { Model } from "../../../../src/sim/model/types.ts";
 import * as client_host from "../../../../src/host/client_port.ts";
 import * as agent from "../../agent/api.ts";
 import * as agent_clock from "../../agent/clock.ts";
-import { type AgentMenu, agentStore } from "../../agent/types.ts";
+import {
+  type AgentFacts,
+  type AgentMenu,
+  agentPushEvent,
+  agentStore,
+  EVENT_MAX,
+} from "../../agent/types.ts";
 import * as local_server from "../../../../src/host/local_server.ts";
 import * as page_server from "../../../../src/host/page_server.ts";
 import { hostState } from "../../../../src/host/host_state.ts";
@@ -129,6 +135,26 @@ Deno.test("agent: console lines and centerprints become events", () => {
   } finally {
     agent.agentDetach();
   }
+});
+
+Deno.test("agent: observe says how many of the events since a cursor are gone", () => {
+  const seen = (since: number): Partial<AgentFacts> => {
+    const report: Partial<AgentFacts> = {};
+    agent.agentObserve({ ents: 0, since, report });
+    return report;
+  };
+  const next = agentStore.eventSeq;
+  for (let i = 0; i < EVENT_MAX + 3; i++) agentPushEvent("event " + i);
+
+  const all = seen(next);
+  assert(all.missed === 3, "missed: " + all.missed);
+  assert(all.events?.length === EVENT_MAX, "kept: " + all.events?.length);
+  assert(all.events?.[0] === "event 3", "the first kept: " + all.events?.[0]);
+  assert(all.next === next + EVENT_MAX + 3, "next: " + all.next);
+
+  const kept = seen(next + 3);
+  assert(kept.missed === 0, "none missed: " + kept.missed);
+  assert(kept.events?.length === EVENT_MAX, "all kept: " + kept.events?.length);
 });
 
 Deno.test("agent: Quake text is cleaned to ASCII", () => {

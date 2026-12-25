@@ -61,13 +61,7 @@ export interface NavTraceWorld {
 const CLIP_CELL = 256; // side of an index square, units
 const CLIP_REACH = 128; // the widest trace looked up; build traces cross a grid step or two
 
-// Every NavTraceWorld shares these: a trace's result lasts until the next.
-// TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
-// check after an earlier "=== true" one reads it as a plain boolean
-const tr = new Trace();
 const trSub = new Trace();
-const tStart = new Float32Array(3);
-const tEnd = new Float32Array(3);
 const tStartL = new Float32Array(3);
 const tEndL = new Float32Array(3);
 const tPoint = new Float32Array(3);
@@ -192,9 +186,9 @@ export function navTraceWorld(
     hull1: hulls[1],
     clips,
     index: indexClips(clips, mins, maxs),
-    start: tStart,
-    end: tEnd,
-    hit: tr,
+    start: new Float32Array(3),
+    end: new Float32Array(3),
+    hit: new Trace(),
   };
 }
 
@@ -214,12 +208,13 @@ export function traceReset(t: Trace, end: Vec3Read): void {
   t.ent = null;
 }
 
-// Player-box trace from tStart to tEnd against the world and the clips
-// (movers too when movers is true). The result is in tr. Returns the index of
-// the clip it stopped on, or -1 for the world. Like svMoveInto with MOVE_NOMONSTERS, but on
-// submodel hulls straight from the world model, so no server is needed.
+// Player-box trace from world.start to world.end against the world and the
+// clips (movers too when movers is true). The result is in world.hit, until
+// the next trace. Returns the index of the clip it stopped on, or -1 for the
+// world. Like svMoveInto with MOVE_NOMONSTERS, but on submodel hulls straight
+// from the world model, so no server is needed.
 export function navTrace(world: NavTraceWorld, movers: boolean): number {
-  const { hull1, clips } = world;
+  const { hull1, clips, start: tStart, end: tEnd, hit: tr } = world;
   traceReset(tr, tEnd);
   let hitClip = -1;
   svRecursiveHullCheck(
