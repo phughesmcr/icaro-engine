@@ -1,4 +1,4 @@
-// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.js) that does none
+// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.ts) that does none
 // of its hardening: what the process's own flags and environment leave a
 // program. It tries the storage Deno keeps on disk and reports how.
 
