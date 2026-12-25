@@ -9,7 +9,9 @@ on 16 December 2026, because nothing used it.
 ## In the code
 
 - `apps/headless/agent/`: the agent API (`api.ts`), its observations, its macros and
-  walk graph.
+  walk graph (`walk_grid.ts`). The first `goto`, `use` or `map` of a level
+  samples its floors; the links between them are traced as a plan first reaches
+  them, so floor out of the player's reach costs little.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
 - `apps/headless/agent_mcp.ts`: the MCP server. It runs no game: it holds the
   tools and the sessions, with a queue each, and of the engine imports only
@@ -294,6 +296,9 @@ level or connection.
   (`SV_PlayerPhysics`) may give no measure, and stops as above.
 - On a server joined over the network there is no `goto`, `use` or `attack`:
   macros need lockstep.
+- `goto` says there is no path where the only way is a running jump over a gap
+  wider than a grid step (32 units), such as onto a boat from a quay: the walk
+  graph links only neighbouring cells (25 December 2026).
 - The walk graph knows Quake's doors, lifts, buttons and teleporters by class
   name, so a game with its own names gets less help.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals

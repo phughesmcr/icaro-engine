@@ -14,11 +14,9 @@ let navSkill = 0; // the skill and mode that level began with
 let navDeathmatch = false;
 
 // Marks the walk graph stale for the level just loaded (from
-// agentStatEvents' level event). agentNav builds it on first use: the
-// build is hundreds of milliseconds of main-thread time (about 1.3 s under
-// the 4x low-end throttle, tools/browser/perf.js) and a game whose agent
-// never walks or maps (`?agent=` with `?map=` starts one) never needs
-// it. The entity lump is filtered for the game's skill and mode as the
+// agentStatEvents' level event). agentNav builds it on first use: on a large
+// map the build takes seconds, and a game whose agent never walks or maps
+// (`?agent=` with `?map=` starts one) never needs it. The entity lump is filtered for the game's skill and mode as the
 // server did, read now, not at first use.
 export function agentNavBuild(): void {
   agentStore.navGraph = null;
@@ -27,7 +25,15 @@ export function agentNavBuild(): void {
   navDeathmatch = deathmatch.value !== 0;
   gotoAvoid.length = 0;
   gotoAvoidLinks.length = 0;
-  agentStore.gotoBaseCost = null;
+}
+
+/** Goes on without a graph after a damaged map made a trace fail */
+export function agentNavFailed(e: unknown): void {
+  agentStore.navGraph = null;
+  agentPushEvent(
+    "nav: no graph for this level (" +
+      (e instanceof Error ? e.message : String(e)) + ")",
+  );
 }
 
 // Builds the stale walk graph now
@@ -41,10 +47,7 @@ function agentNavEnsure() {
       deathmatch: navDeathmatch,
     });
   } catch (e) {
-    agentPushEvent(
-      "nav: no graph for this level (" +
-        (e instanceof Error ? e.message : String(e)) + ")",
-    );
+    agentNavFailed(e);
   }
 }
 

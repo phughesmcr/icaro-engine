@@ -334,8 +334,6 @@ interface AgentStore {
   eventRead: number;
   /** walk_grid.ts walk graph of the current level, or null */
   navGraph: NavGraph | null;
-  /** navGraph.linkCost as built */
-  gotoBaseCost: Float32Array | null;
   /** agentCancel asked the call running to stop at its next tic */
   cancel: boolean;
   /** the events pushed while agentCommand runs, past the ring's length; or null */
@@ -348,7 +346,6 @@ export const agentStore: AgentStore = {
   eventSeq: 0,
   eventRead: 0,
   navGraph: null,
-  gotoBaseCost: null,
   cancel: false,
   said: null,
 };
