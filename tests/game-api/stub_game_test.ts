@@ -13,7 +13,7 @@ import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
 import { QUAKE_CLIENTDATA_FIELDS } from "../../src/net/protocol/snapshot_state.ts";
 import { assert } from "../support/assert.ts";
 import type { GameModule } from "../../src/game-api/game_module.ts";
-import { analyse } from "../../tools/layer_graph.js";
+import { analyse } from "../../tools/layer_graph.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { comAddPack, comEnsureFile } from "../../src/fs/game_files.ts";
 import { comInitArgv } from "../../src/console/args.ts";
