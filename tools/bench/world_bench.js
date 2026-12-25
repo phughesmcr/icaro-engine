@@ -26,8 +26,8 @@ import {
 import { angleVectors, dotProduct } from "../../src/sim/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
-import { arg, median } from "./args.js";
-import { bench_mount } from "./mount.js";
+import { arg, median } from "./args.ts";
+import { bench_mount } from "./mount.ts";
 
 const args = Deno.args;
 const ITERS = Number(arg("-iters", "300"));

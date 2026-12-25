@@ -3,7 +3,7 @@
 // placed around a map, then the client side parsing the bytes that produced
 // (clParseServerMessage) and pmove/cl_pred replay of a command history.
 //
-//   deno run --allow-read tools/bench/net_bench.js [-clients N] [-frames N] [-runs N]
+//   deno run --allow-read tools/bench/net_bench.ts [-clients N] [-frames N] [-runs N]
 //       [-maps a,b[:dm|:coop]] [-mtu N] [-predcalls N] [-noclient] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>]
 //
@@ -28,9 +28,13 @@ import {
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { prInit } from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { prEdictNum, prEdictToProg } from "../../src/vm/edict_mem.ts";
+import {
+  type Edict,
+  prEdictNum,
+  prEdictToProg,
+} from "../../src/vm/edict_mem.ts";
 import { prGetString } from "../../src/vm/progs_strings.ts";
-import { qcvm } from "../../src/vm/progs.ts";
+import { prGlobalStruct } from "../../src/vm/progs.ts";
 import {
   svClearDatagram,
   svSendClientMessages,
@@ -42,7 +46,11 @@ import { svPhysics } from "../../src/server/physics.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { svLinkEdict, svTestEntityPosition } from "../../src/sim/world.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
+import {
+  MAX_NET_DRIVERS,
+  netDrivers,
+  NetSocket,
+} from "../../src/net/socket.ts";
 import {
   modInit,
   modRegisterUploader,
@@ -51,8 +59,8 @@ import {
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { msgState } from "../../src/net/msg_read.ts";
-import { arg, median, mulberry32 } from "./args.js";
-import { bench_mount } from "./mount.js";
+import { arg, median, mulberry32 } from "./args.ts";
+import { bench_mount } from "./mount.ts";
 
 const args = Deno.args;
 const CLIENT = !args.includes("-noclient");
@@ -64,7 +72,7 @@ const MAPS = arg("-maps", GD_BENCH_MAPS.net.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await bench_mount(args, () => {
@@ -81,7 +89,12 @@ await bench_mount(args, () => {
 });
 
 // FNV-1a over bytes, continuing from h
-function fnv(h, data, start, end) {
+function fnv(
+  h: number,
+  data: Uint8Array,
+  start: number,
+  end: number,
+): number {
   for (let i = start; i < end; i++) {
     h = Math.imul(h ^ data[i], 16777619) >>> 0;
   }
@@ -96,7 +109,14 @@ let arenaPos = 0;
 const sent = new Int32Array(3 * 4096); // per datagram: client index, offset, length
 let sendCount = 0;
 netDrivers[FAKE_DRIVER] = {
+  name: "bench",
   initialized: true,
+  init: () => true,
+  listen() {},
+  connect: () => null,
+  checkNewConnections: () => null,
+  close() {},
+  shutdown() {},
   canSendMessage() {
     return true;
   },
@@ -111,7 +131,10 @@ netDrivers[FAKE_DRIVER] = {
   },
   sendUnreliableMessage(sock, data) {
     arena.set(data.data.subarray(0, data.cursize), arenaPos);
-    sent[sendCount++] = sock.index;
+    if (typeof sock.driverdata !== "number") {
+      throw new Error("not a benchmark client's socket");
+    }
+    sent[sendCount++] = sock.driverdata;
     sent[sendCount++] = arenaPos;
     sent[sendCount++] = data.cursize;
     arenaPos += data.cursize;
@@ -130,7 +153,7 @@ for (let i = 0; i < svs.maxclientslimit; i++) {
 // Put the clients at the spots (item, weapon, monster and spawn origins) from
 // which the most entities are visible, so the send path has plenty to write
 const _org = new Float32Array(3);
-function visibleFrom(x, y, z) {
+function visibleFrom(x: number, y: number, z: number): number {
   _org[0] = x;
   _org[1] = y;
   _org[2] = z;
@@ -153,8 +176,14 @@ function visibleFrom(x, y, z) {
   return n;
 }
 
-function placeClients() {
-  const spots = [];
+/** The player entity connectClients gave a client */
+function clientEdict(client: Client): Edict {
+  if (client.edict === null) throw new Error(client.name + " has no edict");
+  return client.edict;
+}
+
+function placeClients(): void {
+  const spots: { e: number; score: number }[] = [];
   for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
     const ent = prEdictNum(e);
     if (
@@ -179,7 +208,7 @@ function placeClients() {
   // a bot that starts inside a wall would be unsticking every move
   let placed = 0;
   for (let n = 0; n < spots.length && placed < svs.maxclients; n++) {
-    const ent = svs.clients[placed].edict;
+    const ent = clientEdict(svs.clients[placed]);
     const s = prEdictNum(spots[n].e);
     for (let k = 0; k < 3; k++) {
       ent.v.origin[k] = s.v.origin[k] + (k === 2 ? 8 : 0);
@@ -191,25 +220,24 @@ function placeClients() {
   }
 }
 
-function connectClients() {
+function connectClients(): void {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     Object.assign(client, new Client());
     client.active = true;
     client.spawned = true;
     client.name = "bot" + i;
-    client.edict = prEdictNum(i + 1);
+    const ent = prEdictNum(i + 1);
+    client.edict = ent;
     client.message.data = client.msgbuf;
     client.message.maxsize = client.msgbuf.length;
     client.message.allowoverflow = true;
-    client.netconnection = {
-      driver: FAKE_DRIVER,
-      disconnected: false,
-      address: "10.0.0." + i,
-      maxdatagram: MTU,
-      index: i,
-      connecttime: 0,
-    };
+    const socket = new NetSocket();
+    socket.driver = FAKE_DRIVER;
+    socket.driverdata = i; // its index in svs.clients
+    socket.address = "10.0.0." + i;
+    socket.maxdatagram = MTU;
+    client.netconnection = socket;
     client.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
     client.move.last = {
       angles: new Float32Array(3),
@@ -218,21 +246,20 @@ function connectClients() {
       upmove: 0,
       buttons: 0,
       impulse: 0,
-      msec: 0,
     };
-    const ent = client.edict;
     ent.clearFields();
     ent.v.colormap = i + 1;
     ent.v.team = (i & 3) + 1;
-    qcvm.prGlobalStruct.time = sv.time;
-    qcvm.prGlobalStruct.self = prEdictToProg(ent);
-    prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
-    prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
+    const globals = prGlobalStruct();
+    globals.time = sv.time;
+    globals.self = prEdictToProg(ent);
+    prExecuteProgram(globals.ClientConnect);
+    prExecuteProgram(globals.PutClientInServer);
   }
 }
 
 // One server frame of bot input: look around, run forward
-function driveClients(frame) {
+function driveClients(frame: number): void {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     const lc = client.move.last;
@@ -242,14 +269,13 @@ function driveClients(frame) {
     client.cmd.forwardmove = lc.forwardmove;
     client.cmd.sidemove = lc.sidemove;
     client.cmd.upmove = 0;
-    client.edict.v.v_angle[1] = lc.angles[1];
+    clientEdict(client).v.v_angle[1] = lc.angles[1];
   }
 }
 
 // Client half: parse the datagrams client 0 was sent, then replay commands
-let C = null;
-async function initClient() {
-  C = {
+async function loadClient() {
+  const modules = {
     parse: await import("../../src/client/net/parse/message.ts"),
     slots: await import("../../src/client/slots.ts"),
     client: await import("../../src/client/session.ts"),
@@ -259,10 +285,9 @@ async function initClient() {
     protocol: await import("../../src/games/shared/protocol.ts"),
     entity: await import("../../src/sim/entity_types.ts"),
   };
-  const msg = new C.sizebuf.SizeBuf();
+  const msg = new modules.sizebuf.SizeBuf();
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
-  C.msg = msg;
   msgState.netMessage = msg;
   // a particle or a centerprint in the stream calls up through these
   (await import("../../src/wire/client_calls.ts")).wireClientCalls();
@@ -272,14 +297,17 @@ async function initClient() {
     "../../src/client/net/parse/svc.ts"
   );
   gameClientState.svcs = [[
-    C.protocol.svc_clientdata,
+    modules.protocol.svc_clientdata,
     clParseSvcClientdataIcaro,
   ]];
-  C.pred.clInitPrediction(); // cvars and the pmove box hull
+  modules.pred.clInitPrediction(); // cvars and the pmove box hull
+  return { ...modules, msg };
 }
 
-if (CLIENT) {
-  await initClient();
+type ClientHalf = Awaited<ReturnType<typeof loadClient>>;
+
+const clientHalf = CLIENT ? await loadClient() : null;
+if (clientHalf !== null) {
   // Keep server spawns CPU-only so Three.js DataTexture UUID generation
   // doesn't consume Math.random() from the seeded PRNG during svSpawnServer.
   modRegisterUploader(null);
@@ -287,11 +315,19 @@ if (CLIENT) {
 
 const PRED_CALLS = Number(arg("-predcalls", "2000"));
 
-function clientBench(packets) {
-  const { parse, slots, client, host, pred, protocol } = C;
+/** What clientBench measured, as -json prints it */
+interface ClientResult {
+  parse_us_per_packet: number;
+  parse_check: string;
+  predict_us_per_call: number;
+  predict_check: string;
+}
+
+function clientBench(half: ClientHalf, packets: Uint8Array[]): ClientResult {
+  const { parse, slots, client, host, pred, protocol, entity, msg } = half;
   const { cl, cls } = client;
-  const parseTimes = [];
-  const predTimes = [];
+  const parseTimes: number[] = [];
+  const predTimes: number[] = [];
   let parseHash = 0, predAcc = 0;
 
   for (let run = 0; run < RUNS; run++) {
@@ -306,7 +342,7 @@ function clientBench(packets) {
     cls.netcon = null;
     for (
       let i = 0;
-      i < sv.modelPrecache.length && sv.modelPrecache[i] != null;
+      i < sv.modelPrecache.length && sv.modelPrecache[i] !== null;
       i++
     ) {
       cl.modelPrecache[i] = sv.models[i] ?? null;
@@ -315,12 +351,12 @@ function clientBench(packets) {
       slots.clEntityNum(e).baseline.copyFrom(prEdictNum(e).baseline);
     }
 
-    const peState = new C.entity.EntityState();
+    const peState = new entity.EntityState();
     let t = 0;
     let h = 2166136261;
     for (const pkt of packets) {
-      C.msg.data.set(pkt);
-      C.msg.cursize = pkt.length;
+      msg.data.set(pkt);
+      msg.cursize = pkt.length;
       const t0 = performance.now();
       parse.clParseServerMessage();
       t += performance.now() - t0;
@@ -375,7 +411,7 @@ function clientBench(packets) {
       buttons: 0,
       impulse: 0,
     };
-    const org = svs.clients[0].edict.v.origin;
+    const org = clientEdict(svs.clients[0]).v.origin;
     const vel = new Float32Array(3);
     let acc = 0;
     t = performance.now();
@@ -408,7 +444,18 @@ function clientBench(packets) {
   };
 }
 
-const results = {};
+/** One map's row, as -json prints it; no client half with -noclient */
+interface MapResult extends Partial<ClientResult> {
+  mode: "dm" | "coop";
+  edicts: number;
+  send_ms_per_frame: number;
+  send_us_per_client_frame: number;
+  ents: number;
+  bytes_per_packet: number;
+  checksum: string;
+}
+
+const results: Record<string, MapResult> = {};
 
 for (const spec of MAPS) {
   const [map, mode] = spec.split(":");
@@ -418,8 +465,8 @@ for (const spec of MAPS) {
     continue;
   }
 
-  const send = [];
-  const captured = [];
+  const send: number[] = [];
+  const captured: Uint8Array[] = [];
   let checksum = 0, bytes = 0, packets = 0, visible = 0;
   for (let run = 0; run < RUNS; run++) {
     deathmatch.value = dm ? 1 : 0;
@@ -491,7 +538,7 @@ for (const spec of MAPS) {
     checksum = h;
   }
 
-  const cres = CLIENT ? clientBench(captured) : null;
+  const cres = clientHalf !== null ? clientBench(clientHalf, captured) : null;
 
   results[map] = {
     ...cres,
