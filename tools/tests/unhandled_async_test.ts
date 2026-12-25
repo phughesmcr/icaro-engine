@@ -1,10 +1,10 @@
 // The `icaro/unhandled-async` lint rule: which promises it reports.
 
 import { assertEquals } from "@std/assert";
-import plugin from "../lint/unhandled_async.js";
+import plugin from "../lint/unhandled_async.ts";
 
 /** The source line of each report, trimmed to its first line. */
-function reported(source, filename = "sample.ts") {
+function reported(source: string, filename = "sample.ts"): string[] {
   return Deno.lint.runPlugin(plugin, filename, source).map((d) =>
     source.slice(...d.range).split("\n")[0]
   );
@@ -32,7 +32,7 @@ Deno.test("a bare call of a same-file async function is reported", () => {
 });
 
 Deno.test("only an await that lets a rejection out counts", () => {
-  const calls = (body) =>
+  const calls = (body: string) =>
     reported(`async function f() { ${body} } f();`).length;
   assertEquals(calls("await a();"), 1);
   assertEquals(calls("if (x) { for (;;) await a(); }"), 1);

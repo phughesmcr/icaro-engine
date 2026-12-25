@@ -1,15 +1,18 @@
 // The `icaro-src/origin-header` and `icaro-src/see-cite` lint rules.
 
 import { assertEquals } from "@std/assert";
-import plugin from "../lint/source_header.js";
+import plugin from "../lint/source_header.ts";
 
 /** The message of each report on source, linted as a file at filename. */
-function reported(source, filename = repoPath("src/sim/sample.ts")) {
+function reported(
+  source: string,
+  filename = repoPath("src/sim/sample.ts"),
+): string[] {
   return Deno.lint.runPlugin(plugin, filename, source).map((d) => d.message);
 }
 
 /** The path of file, relative to the repository root. */
-function repoPath(file) {
+function repoPath(file: string): string {
   return decodeURIComponent(new URL("../../" + file, import.meta.url).pathname);
 }
 
@@ -49,7 +52,7 @@ Deno.test("only files under src/ need an Origin line", () => {
 });
 
 Deno.test("an @see of a reference engine gives the path and the C name", () => {
-  const see = (cite) => reported(`${ICARO}/** @see ${cite} */\n`);
+  const see = (cite: string) => reported(`${ICARO}/** @see ${cite} */\n`);
   assertEquals(see("WinQuake/sv_phys.c SV_Physics_Toss"), []);
   assertEquals(see("QW/client/pmove.c PM_PlayerMove"), []);
   assertEquals(see("Ironwail Quake/cl_main.c CL_Init"), []);

@@ -55,8 +55,8 @@
   },
   "lint": {
     "plugins": [
-      "./tools/lint/unhandled_async.js",
-      "./tools/lint/source_header.js"
+      "./tools/lint/unhandled_async.ts",
+      "./tools/lint/source_header.ts"
     ],
     "include": [
       "apps/web/sw.js",
@@ -78,7 +78,7 @@
       "tools/layer_graph.ts",
       "apps/headless/",
       "apps/web/",
-      "tools/fetch_data.js",
+      "tools/fetch_data.ts",
       "tools/lint/"
     ],
     "exclude": [
@@ -277,7 +277,7 @@
     },
     "fetch-data": {
       "description": "Fetch the pinned LibreQuake into the data folder.",
-      "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js"
+      "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.ts"
     },
     "layers": {
       "description": "Fail on imports that break the layer rule, Quake names in src/platform/, src/ and src/render/, and module globals duplicated across src/.",
