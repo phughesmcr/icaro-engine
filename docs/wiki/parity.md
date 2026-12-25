@@ -41,9 +41,10 @@ name, so they aren't part of parity: `fov_adapt`, `map_checks`, `sv_netsort`,
 
 Where Icaro keeps another engine's behaviour on purpose:
 
-- **Skyrooms.** The server sends what the skyroom's camera sees from where it is, which
-  moves with the viewer by the room's parallax, as Quakespasm-Spiked's does. FTEQW
-  sends what is seen from the room's fixed point.
+- **Skyrooms.** In both engines the skyroom's camera moves with the viewer by the
+  room's parallax. Icaro's server, like Quakespasm-Spiked's, sends what is seen from
+  where the camera is; FTEQW's sends what is seen from the room's fixed point, so it
+  can leave out things the moved camera sees.
 
 ## Not compared yet
 
