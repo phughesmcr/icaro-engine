@@ -1537,6 +1537,48 @@ Deno.test("an XR button held as the states are cleared is let go, then does noth
   });
 });
 
+Deno.test("the end of an XR session lets go of what the controllers hold, and the next one starts with nothing held", async () => {
+  await withXRControls(({ fake, left, right, sent, hold, frame, turn }) => {
+    const { K_MOUSE1, K_SPACE } = keyCodes;
+    const pressed = [
+      "+" + K_MOUSE1,
+      "+" + K_SPACE,
+      "impulse 10\n",
+      "impulse 12\n",
+      "+use\n",
+    ].join(" ");
+    const end = () => {
+      sent.length = 0;
+      fake.fire("sessionend");
+      return sent.join(" ");
+    };
+    cvarModule.cvarSet("xr_snapturn", "45");
+
+    hold(right, 0, true);
+    hold(left, 0, true);
+    hold(right, 4, true); // A sends the left trigger's key: one key up for both
+    hold(right, 5, true);
+    hold(left, 4, true);
+    hold(left, 1, true);
+    right.gamepad.axes[2] = 1;
+    assertEqual(frame(), pressed, "all pressed");
+    assertEqual(turn(), -45, "snaps");
+    assertEqual(end(), `-${K_MOUSE1} -${K_SPACE} -use\n`, "all let go");
+    assertEqual(frame(), "", "nothing is read outside a session");
+
+    fake.fire("sessionstart");
+    assertEqual(frame(), pressed, "the next session takes them for presses");
+    assertEqual(turn(), -90, "and snaps again");
+
+    // held off by a clear as the session ends
+    inClearAllStates();
+    assertEqual(frame(), "", "held off");
+    assertEqual(end(), "", "nothing to let go of");
+    fake.fire("sessionstart");
+    assertEqual(frame(), pressed, "not held off in the next session");
+  });
+});
+
 Deno.test("webxr: a live session ends, and the replaced renderer's manager is set up", async () => {
   const old = new FakeXR();
   const session = fakeSession();
