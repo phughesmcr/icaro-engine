@@ -54,9 +54,9 @@ export function createMoves(
   triggers: readonly NavTrigger[],
   jumpHeight: number,
 ): NavMoves {
+  const { clips } = world;
   // TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
   // check after an earlier "=== true" one reads it as a plain boolean
-  const { clips } = world;
   const { start: tStart, end: tEnd, hit: tr } = navTraceShared;
   const moves: NavMoves = { touched: null, walk, swim, jump };
   const pa = new Float32Array(3);

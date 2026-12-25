@@ -2,6 +2,7 @@
 // Origin: Icaro
 
 import { agentHashState } from "../../agent/state_hash.ts";
+import { sv } from "../../../../src/server/state.ts";
 import { qcvm } from "../../../../src/vm/progs.ts";
 import type { Edict } from "../../../../src/vm/edict_mem.ts";
 import { assert, assertEqual } from "../../../../tests/support/assert.ts";
@@ -15,11 +16,11 @@ const edict = (free: boolean, ...fields: number[]): Edict => {
 };
 
 Deno.test("agent state hash: covers the time, the globals, each edict's fields and the stats", () => {
-  const edicts = [edict(false, 1, 2, 3), edict(true, 4, 5, 6)];
+  const edicts = [edict(false, 1, 2, 3), edict(true, 4, 5, 6), edict(true)];
   const globals = new Int32Array([7, 8]);
   const stats = new Array<number>(32).fill(0);
   const restoreSv = SV_TestState({
-    sv: { active: true, time: 1.5, edicts, numEdicts: 2 },
+    sv: { active: true, time: 1.5, edicts, numEdicts: 3 },
   });
   const restoreVm = setFields(qcvm, { prGlobalsInt: globals });
   try {
@@ -45,6 +46,13 @@ Deno.test("agent state hash: covers the time, the globals, each edict's fields a
     }
     assertEqual(agentHashState(stats), hash, "put back");
 
+    sv.time = 2.5;
+    assert(agentHashState(stats) !== hash, "the time isn't in the hash");
+    sv.time = 1.5;
+    edicts[2].free = false; // it has no fields
+    assert(agentHashState(stats) !== hash, "free isn't in the hash");
+    edicts[2].free = true;
+
     edicts[1]._intView[0] = 99;
     assertEqual(
       agentHashState(stats),
@@ -52,7 +60,7 @@ Deno.test("agent state hash: covers the time, the globals, each edict's fields a
       "a free edict's fields are left out",
     );
     edicts[1].free = false;
-    assert(agentHashState(stats) !== hash, "whether an edict is free");
+    assert(agentHashState(stats) !== hash, "the fields of one in use are not");
   } finally {
     restoreVm();
     restoreSv();

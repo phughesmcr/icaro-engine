@@ -152,9 +152,9 @@ Deno.test("agent: observe says how many of the events since a cursor are gone", 
   assert(all.events?.[0] === "event 3", "the first kept: " + all.events?.[0]);
   assert(all.next === next + EVENT_MAX + 3, "next: " + all.next);
 
-  const kept = seen(next + 3);
+  const kept = seen(next + 5);
   assert(kept.missed === 0, "none missed: " + kept.missed);
-  assert(kept.events?.length === EVENT_MAX, "all kept: " + kept.events?.length);
+  assert(kept.events?.length === EVENT_MAX - 2, "kept: " + kept.events?.length);
 });
 
 Deno.test("agent: Quake text is cleaned to ASCII", () => {
