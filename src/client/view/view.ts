@@ -904,7 +904,8 @@ export function vCalcRefdef(): void {
   // bob by cl.time and the stairs in CL_PredictMove. (It has no pitch drift
   // under a client program; Icaro keeps it.)
   const first = hostTiming.hostFramecount !== _refdefFrame;
-  _refdefFrame = hostTiming.hostFramecount;
+  // a draw with no time (a frozen dev draw) leaves the step to the frame
+  if (hostTiming.hostFrametime > 0) _refdefFrame = hostTiming.hostFramecount;
   const frametime = first ? hostTiming.hostFrametime : 0;
   if (first && cl.paused === 0) vDriftPitch();
 

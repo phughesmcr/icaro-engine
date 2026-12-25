@@ -5,6 +5,8 @@
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import type { Efrag } from "../../../src/sim/entity_types.ts";
+import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import { TURN_PORTAL } from "../../../src/sim/teleport_turn.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
@@ -72,9 +74,11 @@ const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
 const {
   clGetPredictedPlayer,
+  clResetPrediction,
   clSetPlayerInfo,
   clSimorg,
   clSimvel,
+  clTeleportNote,
 } = await import("../../../src/client/predict/prediction.ts");
 
 const { rAddEfrags, rEfragInit } = await import(
@@ -653,11 +657,8 @@ function predicted(fn: () => void): void {
       pitchvel: 0,
     }),
     TC_Set(cls, { demoplayback: false }),
-    TC_Set(hostTiming, {
-      hostStepped: false,
-      hostFrametime: 0.05,
-      hostFramecount: hostTiming.hostFramecount,
-    }),
+    // hostFramecount isn't put back: the next test's first frame is a new one
+    TC_Set(hostTiming, { hostStepped: false, hostFrametime: 0.05 }),
     TC_Set(clState, { clPredictionActive: true, clSimonground: 0 }),
   ];
   const vectors = [
@@ -681,7 +682,7 @@ function predicted(fn: () => void): void {
 
 Deno.test("a predicted player's bob stands still while paused", () => {
   predicted(() => {
-    clSimvel[0] = 300;
+    clSimvel[0] = 100; // slow enough for no limit on the bob
     const eye = () => {
       hostTiming.hostFramecount++;
       view.vCalcViewRefdef(false);
@@ -729,6 +730,47 @@ Deno.test("a frame's second view drifts the pitch no further", () => {
     assertNear(one.pitch, -5, 1e-3, "one frame's drift");
     assertEqual(two.pitch, one.pitch, "the same pitch");
     assertEqual(playerViews(1)[0].pitch < one.pitch, true, "the next frame's");
+  });
+});
+
+Deno.test("a frame's second view levels a portal's roll no further", () => {
+  predicted(() => {
+    clResetPrediction();
+    const health = cl.stats[STAT_HEALTH];
+    cl.stats[STAT_HEALTH] = 100;
+    const half = Math.PI / 9; // a crossing that rolls the view 40 degrees
+    const turn = [Math.sin(half), 0, 0, Math.cos(half)];
+    clTeleportNote(1, 1, [TURN_PORTAL], [0], turn, null);
+    const ease = Math.exp(-0.05 / 0.12);
+    const roll = (views: number) => {
+      playerViews(views);
+      return rRefdef.viewangles[2];
+    };
+    try {
+      const one = roll(1);
+      assertNear(Math.abs(one), 40 * ease, 0.05, "eased");
+      assertNear(roll(2), one * ease, 0.05, "two views, one step");
+      assertNear(roll(1), one * ease * ease, 0.05, "the next frame's");
+    } finally {
+      clResetPrediction();
+      cl.stats[STAT_HEALTH] = health;
+    }
+  });
+});
+
+Deno.test("a draw with no time leaves the step to the frame", () => {
+  predicted(() => {
+    cl.onground = true;
+    cl.idealpitch = -20;
+    cl.pitchvel = 100;
+    // as a dev session's frozen draw: after the last frame's count went up
+    hostTiming.hostFramecount++;
+    hostTiming.hostFrametime = 0;
+    view.vCalcViewRefdef(false);
+    assertNear(rRefdef.viewangles[0], 0, 1e-3, "the frozen draw");
+    hostTiming.hostFrametime = 0.05;
+    view.vCalcViewRefdef(false);
+    assertNear(rRefdef.viewangles[0], -5, 1e-3, "the frame's drift");
   });
 });
 
