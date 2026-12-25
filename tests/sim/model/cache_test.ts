@@ -1,11 +1,11 @@
 // What ModelCache does with a file that is no model it can load.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../../support/assert.ts";
 import { ModelCache } from "../../../src/sim/model/cache.ts";
 import { mod_ext_invalid } from "../../../src/sim/model/types.ts";
 
-const bytes = (tag) => new TextEncoder().encode(tag + "\0\0\0\0").buffer;
+const bytes = (tag: string) =>
+  new TextEncoder().encode(tag + "\0\0\0\0").buffer;
 
 Deno.test("a model in a format the engine knows but can't load only warns", () => {
   let printed = "";
@@ -23,8 +23,8 @@ Deno.test("a model in a format the engine knows but can't load only warns", () =
   });
 
   const mod = cache.forName("progs/gun.md3", false);
-  assertEqual(mod.type, mod_ext_invalid, "marked");
-  assertEqual(mod.needload, false, "not read again");
+  assertEqual(mod?.type, mod_ext_invalid, "marked");
+  assertEqual(mod?.needload, false, "not read again");
   assertEqual(
     printed,
     "Warning: progs/gun.md3 is an unsupported md3\n",
@@ -39,7 +39,7 @@ Deno.test("a model in a format the engine knows but can't load only warns", () =
 });
 
 Deno.test("an IQM goes to the IQM loader once there is one, and a loader's file is loaded once", () => {
-  const loaded = [];
+  const loaded: string[] = [];
   const cache = new ModelCache({
     loaders: {
       loadFile: () => bytes("INTE"),

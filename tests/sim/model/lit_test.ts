@@ -1,12 +1,17 @@
 // .lit coloured lighting, on surfaces and water.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
-import { makeBrushModel } from "../../support/brush_model.ts";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import {
+  makeBrushModel,
+  type SurfaceFixture,
+} from "../../support/brush_model.ts";
+import { Model } from "../../../src/sim/model/types.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import { assertBrush, type BrushModel } from "../../support/model_parts.ts";
 
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
@@ -75,12 +80,15 @@ function monoLighting() {
 }
 
 // A .lit: "QLIT", version, then r, g, b for each mono sample
-function makeLit(filelen, opts = {}) {
-  const magic = opts.magic !== undefined ? opts.magic : "QLIT";
-  const version = opts.version !== undefined ? opts.version : 1;
-  const bytes = new Uint8Array(
-    8 + filelen * 3 + (opts.extra !== undefined ? opts.extra : 0),
-  );
+function makeLit(
+  filelen: number,
+  { magic = "QLIT", version = 1, extra = 0 }: {
+    magic?: string;
+    version?: number;
+    extra?: number;
+  } = {},
+): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(8 + filelen * 3 + extra);
   bytes.set(new TextEncoder().encode(magic), 0);
   new DataView(bytes.buffer).setInt32(4, version, true);
   for (let i = 0; i < filelen; i++) {
@@ -92,7 +100,7 @@ function makeLit(filelen, opts = {}) {
   return bytes;
 }
 
-function addFile(name, bytes) {
+function addFile(name: string, bytes: Uint8Array): void {
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
@@ -103,22 +111,21 @@ let mapSerial = 0;
 
 // Adds maps/<name>.bsp (with a mono lighting lump), and its .lit if given,
 // before (litFirst: a lower search path) or after the map. Returns the model.
-function loadMap(lit, litFirst = false) {
+function loadMap(lit: Uint8Array | null, litFirst = false): Model {
   const name = "maps/__lit_" + (mapSerial++);
-  const map = smallMap();
-  map.lighting = monoLighting();
+  const map = { ...smallMap(), lighting: monoLighting() };
   if (lit !== null && litFirst) addFile(name + ".lit", lit);
   addFile(name + ".bsp", writeMap(false, map));
   if (lit !== null && !litFirst) addFile(name + ".lit", lit);
   return model_mod.modForName(name + ".bsp", true);
 }
 
-function assertMono(mod, message, lightofs = [64]) {
+function assertMono(mod: Model, message: string, lightofs = [64]): void {
   assertEqual(mod.litfile, false, message + ": litfile");
-  assertEqual(mod.lightdata.length, LIGHT_LEN, message + ": mono lightdata");
-  assertEqual(mod.lightdata[70], 70, message + ": mono sample");
+  assertEqual(mod.lightdata?.length, LIGHT_LEN, message + ": mono lightdata");
+  assertEqual(mod.lightdata?.[70], 70, message + ": mono sample");
   assertEqual(
-    mod.surfaces.sampleOffset.slice(1, 2).join(),
+    mod.surfaces?.sampleOffset.slice(1, 2).join(),
     lightofs.join(),
     message + ": lightofs",
   );
@@ -127,12 +134,12 @@ function assertMono(mod, message, lightofs = [64]) {
 Deno.test("Mod_LoadLighting uses a good .lit as RGB lightdata", () => {
   const mod = loadMap(makeLit(LIGHT_LEN));
   assertEqual(mod.litfile, true, "litfile");
-  assertEqual(mod.lightdata.length, LIGHT_LEN * 3, "RGB lightdata");
-  assertEqual(mod.lightdata[70 * 3], 200, "red");
-  assertEqual(mod.lightdata[70 * 3 + 1], 100, "green");
-  assertEqual(mod.lightdata[70 * 3 + 2], 70, "blue");
-  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, "lightofs * 3");
-  assertEqual(mod.surfaces.sampleOffset[0], -1, "lightofs -1 has no samples");
+  assertEqual(mod.lightdata?.length, LIGHT_LEN * 3, "RGB lightdata");
+  assertEqual(mod.lightdata?.[70 * 3], 200, "red");
+  assertEqual(mod.lightdata?.[70 * 3 + 1], 100, "green");
+  assertEqual(mod.lightdata?.[70 * 3 + 2], 70, "blue");
+  assertEqual(mod.surfaces?.sampleOffset[1], 64 * 3, "lightofs * 3");
+  assertEqual(mod.surfaces?.sampleOffset[0], -1, "lightofs -1 has no samples");
 });
 
 Deno.test("Mod_LoadLighting falls back to the mono data for a missing or bad .lit", () => {
@@ -162,7 +169,9 @@ const MAP_SIZE = 40000;
 // deferred: over the 32k of the b_*.bsp item models
 
 // A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
-function makePak(entries) {
+function makePak(
+  entries: [name: string, body: Uint8Array][],
+): Uint8Array<ArrayBuffer> {
   let dirofs = 12;
   for (const [, body] of entries) dirofs += body.length;
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
@@ -182,21 +191,23 @@ function makePak(entries) {
   return bytes;
 }
 
+type Files = ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
+
 // Stub fetch serving files by URL, honouring Range; logs each request
-function stubFetch(files, log) {
-  return (url, init) => {
+function stubFetch(files: Files, log: string[]): typeof fetch {
+  return (input, init) => {
+    const url = String(input);
     const body = files.get(url);
-    const range = init !== undefined && init.headers !== undefined ?
-      init.headers.Range :
-      undefined;
-    log.push(url + (range === undefined ? "" : " " + range));
+    const range = new Headers(init?.headers).get("range");
+    log.push(url + (range === null ? "" : " " + range));
     if (body === undefined) {
       return Promise.resolve(new Response("missing", { status: 404 }));
     }
-    if (range === undefined) {
+    if (range === null) {
       return Promise.resolve(new Response(body, { status: 200 }));
     }
     const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    assertExists(m, range);
     const start = parseInt(m[1], 10);
     const end = Math.min(parseInt(m[2], 10), body.length - 1);
     return Promise.resolve(
@@ -208,10 +219,13 @@ function stubFetch(files, log) {
   };
 }
 
-async function withStubFetch(files, fn) {
+async function withStubFetch(
+  files: Files,
+  fn: (log: string[]) => Promise<void>,
+): Promise<void> {
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
-  const log = [];
+  const log: string[] = [];
   comSetLazyPakSize(0);
   globalThis.fetch = stubFetch(files, log);
   try {
@@ -248,7 +262,7 @@ Deno.test("COM_EnsureFile on a map in a lazy pak also fetches its .lit", async (
       assertEqual(await comEnsureFile("maps/litpak.bsp"), true, "map fetched");
       const found = comFindFile("maps/litpak.lit");
       assertEqual(found !== null, true, ".lit fetched with the map");
-      assertEqual(found.size, lit.length, ".lit size");
+      assertEqual(found?.size, lit.length, ".lit size");
 
       // a map with no .lit in its pak costs no extra request
       const before = log.length;
@@ -289,12 +303,12 @@ Deno.test("COM_EnsureFile on a loose map also fetches a loose .lit", async () =>
         "loose map",
       );
       assertEqual(
-        comFindFile("maps/__loose_lit.lit").size,
+        comFindFile("maps/__loose_lit.lit")?.size,
         lit.length,
         "loose .lit",
       );
       assertEqual(
-        comFindFile("maps/__loose_lit.lit").pathId,
+        comFindFile("maps/__loose_lit.lit")?.pathId,
         0,
         "loose files rank lowest",
       );
@@ -312,9 +326,16 @@ Deno.test("COM_EnsureFile on a loose map also fetches a loose .lit", async () =>
 
 // Lightmap build and upload
 
+interface LitSurface extends SurfaceFixture {
+  rgb: boolean;
+  /** Where withLightmaps put it */
+  model?: Model;
+  num?: number;
+}
+
 // A 2x2-luxel surface with light style 0. samples: the luxel values, one a
 // luxel (mono) or three (rgb). withLightmaps adds its model and number.
-const makeSurface = (samples, rgb) => ({
+const makeSurface = (samples: Uint8Array, rgb: boolean): LitSurface => ({
   extents: [16, 16],
   styles: [0, 255, 255, 255],
   dlightframe: -1,
@@ -323,21 +344,37 @@ const makeSurface = (samples, rgb) => ({
   texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
 });
 
+/** The surface's table and its number there, once withLightmaps has placed it */
+function placed({ model, num }: LitSurface) {
+  assertExists(model?.surfaces);
+  assertExists(num);
+  return { model, surfaces: model.surfaces, num };
+}
+
 // Luxel (s, t) of the surface as the world shader lights it, "r,g,b"
-const texel = (surf, s, t) => TL_Texel(surf.model.surfaces, surf.num, s, t);
+function texel(surf: LitSurface, s: number, t: number): string {
+  const { surfaces, num } = placed(surf);
+  return TL_Texel(surfaces, num, s, t);
+}
 
 // The dlight plane's four bytes at luxel (s, t) of the surface
-function dlightTexel(surf, s, t) {
-  const { lightmaptexturenum, lightS, lightT } = surf.model.surfaces;
-  const data = TL_PlaneData(lightmaptexturenum[surf.num], 3);
-  const p = ((lightT[surf.num] + t) * BLOCK_WIDTH + lightS[surf.num] + s) * 4;
+function dlightTexel(surf: LitSurface, s: number, t: number): string {
+  const { surfaces, num } = placed(surf);
+  const { lightmaptexturenum, lightS, lightT } = surfaces;
+  const data = TL_PlaneData(lightmaptexturenum[num], 3);
+  assertExists(data);
+  const p = ((lightT[num] + t) * BLOCK_WIDTH + lightS[num] + s) * 4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
 
 // Runs fn after buildLightmaps on a world of the given surfaces, the mono ones
 // of a lit world in a model of their own file, then restores the client's
 // models and the renderer.
-function withLightmaps(litfile, surfaces, fn) {
+function withLightmaps(
+  litfile: boolean,
+  surfaces: LitSurface[],
+  fn: () => void,
+): void {
   const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
@@ -349,7 +386,7 @@ function withLightmaps(litfile, surfaces, fn) {
     dLightStyleValue[0] = 256;
     // GLQuake's >> 7; the gl_overbright tests below set it to 1
     gl_overbright.value = 0;
-    const load = (name, rgb) => {
+    const load = (name: string, rgb: boolean) => {
       const list = surfaces.filter((s) => s.rgb === rgb);
       const model = makeBrushModel({ name, litfile: rgb, surfaces: list });
       list.forEach((s, num) => Object.assign(s, { model, num }));
@@ -398,9 +435,11 @@ Deno.test("a map without a .lit has one mono plane", () => {
 });
 
 Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
-  const saved = clDlights.map((
-    l,
-  ) => [l.radius, l.minlight, Array.from(l.origin)]);
+  const saved = clDlights.map(({ radius, minlight, origin }) => ({
+    radius,
+    minlight,
+    origin: origin.slice(),
+  }));
   const rgb = makeSurface(new Uint8Array(12), true);
   try {
     withLightmaps(true, [rgb], () => {
@@ -410,14 +449,14 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       }
 
       frontState.rFrameCount = 9;
-      const { surfaces } = rgb.model;
+      const { model, surfaces } = placed(rgb);
       surfaces.dlightframe[0] = 9;
       surfaces.dlightbits[0] = 1;
       clDlights[0].radius = 100;
       clDlights[0].origin.set([0, 0, 0]);
 
       gl_lightmap_fe.rBuildDynamicLightmap(
-        rgb.model,
+        model,
         0,
         clFrame,
         frontState.rFrameCount,
@@ -434,7 +473,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       // a coloured dlight (the 2021 quad glow) scales each channel
       clDlights[0].color.set([0.25, 0.25, 1]);
       gl_lightmap_fe.rBuildDynamicLightmap(
-        rgb.model,
+        model,
         0,
         clFrame,
         frontState.rFrameCount,
@@ -444,6 +483,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       // the row upload leaves the plane's data as it is
       // (dlightTexel made the plane array, which the upload then marks)
       const array = gl_lightmap.rLightmapArray(0, 3);
+      assertExists(array);
       const version = array.version;
       gl_lightmap.rUploadLightmapRect(surfaces.lightmaptexturenum[0], {
         l: 0,
@@ -456,9 +496,9 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
     });
   } finally {
     clDlights.forEach((l, i) => {
-      l.radius = saved[i][0];
-      l.minlight = saved[i][1];
-      l.origin.set(saved[i][2]);
+      l.radius = saved[i].radius;
+      l.minlight = saved[i].minlight;
+      l.origin.set(saved[i].origin);
       l.color.fill(1);
     });
   }
@@ -467,7 +507,11 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
 // rLightPoint
 
 // One node at z = 0 holding one 128x128 surface around the origin (9x9 luxels)
-function lightPointWorld(samples, rgb, surface = {}) {
+function lightPointWorld(
+  samples: Uint8Array,
+  rgb: boolean,
+  surface: SurfaceFixture = {},
+): Model {
   const plane = { type: 2, normal: [0, 0, 1] }, leaf = { contents: -1 };
   return makeBrushModel({
     litfile: rgb,
@@ -484,7 +528,7 @@ function lightPointWorld(samples, rgb, surface = {}) {
   });
 }
 
-function lightPoint(world) {
+function lightPoint(world: Model): string {
   const oldWorld = cl.worldmodel;
   const oldStyle = dLightStyleValue[0];
   try {
@@ -513,7 +557,7 @@ Deno.test("R_LightPoint reads RGB samples into lightcolor and returns their mean
     "mono light",
   );
   assertEqual(
-    lightPoint({ lightdata: null }),
+    lightPoint(new Model()),
     "255 255,255,255",
     "no light data",
   );
@@ -522,11 +566,9 @@ Deno.test("R_LightPoint reads RGB samples into lightcolor and returns their mean
 // Search-path priority across pak sequences
 
 Deno.test("paks of one game directory share a search path; a .lit from a lower directory is ignored", async () => {
-  const map = smallMap();
-  map.lighting = monoLighting();
-  const bsp = writeMap(false, map);
+  const bsp = writeMap(false, { ...smallMap(), lighting: monoLighting() });
   const lit = makeLit(LIGHT_LEN);
-  const files = new Map([
+  const files: Files = new Map([
     // base directory: a map in pak0 with its .lit in pak1, and a .lit
     // for the game directory's map
     ["http://lit.test/base/pak0.pak", makePak([["maps/__seq_a.bsp", bsp]])],
@@ -566,8 +608,8 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
       assertEqual(await comEnsureFile(name), true, name);
     }
     assertEqual(
-      comFindFile("maps/__seq_a.lit").pathId,
-      comFindFile("maps/__seq_a.bsp").pathId,
+      comFindFile("maps/__seq_a.lit")?.pathId,
+      comFindFile("maps/__seq_a.bsp")?.pathId,
       "one id per directory",
     );
 
@@ -752,34 +794,39 @@ Deno.test("GL_BuildLightmaps starts at the current gl_overbright", () => {
 });
 
 // smallMap with *water1 on face 0 and TEX_SPECIAL *slime0 on face 1
-function liquidMap(opts = {}) {
-  const map = smallMap();
-  map.texinfo = 2;
-  map.textures = [
-    // a texture offset: the warp polys' s/t leave it out, the lightmap's
-    // coordinates must not
-    { name: "*water1", flags: 0, offset: [24, -40] },
-    { name: "*slime0", flags: bspfile.TEX_SPECIAL },
-  ];
+function liquidMap(
+  { waterLightofs = 0, lit = true }: {
+    waterLightofs?: number;
+    lit?: boolean;
+  } = {},
+) {
+  const map = {
+    ...smallMap(),
+    texinfo: 2,
+    textures: [
+      // a texture offset: the warp polys' s/t leave it out, the lightmap's
+      // coordinates must not
+      { name: "*water1", flags: 0, offset: [24, -40] },
+      { name: "*slime0", flags: bspfile.TEX_SPECIAL },
+    ],
+    lighting: lit ? new Uint8Array(LIGHT_LEN).fill(100) : undefined,
+  };
   map.faces[0].texinfo = 0;
-  map.faces[0].lightofs = opts.waterLightofs !== undefined ?
-    opts.waterLightofs :
-    0;
+  map.faces[0].lightofs = waterLightofs;
   map.faces[1].texinfo = 1;
-  if (opts.lighting !== false) {
-    map.lighting = new Uint8Array(LIGHT_LEN).fill(100);
-  }
   return map;
 }
 
-function loadMapWater(map) {
+function loadMapWater(map: ReturnType<typeof liquidMap>): BrushModel {
   const name = "maps/__litwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   }));
-  return model_mod.modForName(name, true);
+  const mod = model_mod.modForName(name, true);
+  assertBrush(mod);
+  return mod;
 }
 
 Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
@@ -834,7 +881,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
     "not tiled",
   );
 
-  const nolight = loadMapWater(liquidMap({ lighting: false }));
+  const nolight = loadMapWater(liquidMap({ lit: false }));
   assertEqual(nolight.haslitwater, false, "no lighting lump");
 });
 
@@ -879,7 +926,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       "lit material",
     );
     assertEqual(
-      waterBatch.material.lightMap !== null,
+      waterBatch.material instanceof MeshBasicNodeMaterial &&
+        waterBatch.material.lightMap !== null,
       true,
       "lit material has lightMap",
     );
