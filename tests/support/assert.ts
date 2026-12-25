@@ -27,6 +27,7 @@ export {
   assertEquals,
   assertExists,
   assertFalse,
+  assertInstanceOf,
   AssertionError,
   assertStrictEquals,
 } from "@std/assert";
