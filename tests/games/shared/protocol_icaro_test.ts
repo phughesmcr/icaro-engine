@@ -650,7 +650,7 @@ Deno.test("a fast update reads short coords under 15; under PROTOCOL_ICARO only 
     },
   );
 
-  // what Hipnotic's ending writes for the player, then for its camera:
+  // what Hipnotic's ending writes for the player, then for its trigger:
   // SVC_UPDATEENTITY + 15, 64, the entity and its origin
   const camera = (m, num) => {
     msgIo.msgWriteByte(m, 128 + 15);

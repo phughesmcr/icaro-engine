@@ -50,7 +50,7 @@ so that old recordings still play.
 | --------- | ------ | ------------------------------- | ------------------------------- |
 | 0 to 95   | Game   | QuakeC by hand, and the engine  | The game profile                |
 | 96 to 127 | Engine | The engine only                 | The revision                    |
-| 128 to 255 | Game | QuakeC by hand, and old demos   | NetQuake's fast updates, read only |
+| 128 to 255 | Game | QuakeC by hand, and old demos   | NetQuake's and FitzQuake's fast updates, read only |
 
 The game layer's numbers and payloads follow NetQuake, with the rerelease's 52
 and 56 and FitzQuake's 37, 40 and 41, and Icaro's wider coordinates and model

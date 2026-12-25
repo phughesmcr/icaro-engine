@@ -526,9 +526,10 @@ export const clNehahra = { warn: true };
 
 /**
  * The one fast update PROTOCOL_ICARO has (U_QC_CAMERA). Hipnotic's ending moves
- * each player to its camera, and repeats the new origins of the player and of
- * the camera's entity in this message, NetQuake's bytes written by hand. The
- * snapshots carry the player's too, so what matters most is to read past it.
+ * each player to its camera, then sends the origins of the player and of the
+ * ending's trigger in this message, NetQuake's bytes written by hand. The
+ * snapshots carry the player's too, and nothing is drawn from the trigger's, so
+ * what matters most is to read past it.
  *
  * Deviation: FTEQW's server strips this message, emulates the camera, and
  * strips any other fast update with a warning. Here the client reads it and
