@@ -1,15 +1,16 @@
 // The queue behind queueaudio (stream_worklet.ts): resampling, seams
 // between chunks and gaps.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertJson } from "../../../support/assert.ts";
 import {
   sMixStream,
   sNewStreamState,
+  type StreamChunk,
+  type StreamState,
 } from "../../../../src/platform/browser/audio/stream_worklet.ts";
 
 /** A chunk of stereo frames, the left side the given values, the right negated */
-function chunk(values, hz) {
+function chunk(values: number[], hz: number): StreamChunk {
   const data = new Float32Array(values.length * 2);
   values.forEach((v, i) => {
     data[i * 2] = v;
@@ -18,7 +19,7 @@ function chunk(values, hz) {
   return { data, hz };
 }
 
-function mix(state, count, rate = 48000) {
+function mix(state: StreamState, count: number, rate = 48000) {
   const left = new Float32Array(count).fill(9);
   const right = new Float32Array(count).fill(9);
   const more = sMixStream(state, left, right, count, rate);

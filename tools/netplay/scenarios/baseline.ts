@@ -5,14 +5,26 @@
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
-//     --allow-sys=loadavg tools/netplay/scenarios/baseline.js <results.jsonl>
+//     --allow-sys=loadavg tools/netplay/scenarios/baseline.ts <results.jsonl>
 //     [--only=<regexp of cell ids>] [--report] [--list]
 //
 // About three and a half hours for all of it (--only runs part). --report
 // prints the tables of what the file holds instead of running anything.
 
-import { netplay_run } from "../run.ts";
-import { patchedPak, spawnOnLift } from "./map_patch.js";
+import type {
+  netplay_client_result_t,
+  netplay_impair_t,
+  netplay_move_command_t,
+  netplay_profile_t,
+} from "../client_child.ts";
+import type { netplay_drawn_t, netplay_steps_t } from "../metrics.ts";
+import type { netplay_room_stats_t } from "../room_preload.ts";
+import {
+  type netplay_client_t,
+  netplay_run,
+  type netplay_script_t,
+} from "../run.ts";
+import { patchedPak, spawnOnLift } from "./map_patch.ts";
 
 const LAGS = [0, 50, 100, 200];
 const TICRATES = [0.05, 0.0139];
@@ -21,19 +33,23 @@ const PROFILES = {
   bad: { jitter: 20, loss: 5 },
   jitter: { jitter: 20 },
   loss: { loss: 5 },
-};
+} satisfies Record<string, netplay_profile_t>;
 const MAP = "lqdm7"; // 12 deathmatch spawns, no doors, lifts or hurt triggers
 const PROBE_EVERY = 1; // above the longest round trip plus a server frame
 const SEED = 1000; // run r uses SEED + 100 r; client i adds i
 
-const tap = (from, to, cmd) => [
+const tap = (
+  from: number,
+  to: number,
+  cmd: string,
+): netplay_move_command_t[] => [
   { at: from, cmd: "+" + cmd },
   { at: to, cmd: "-" + cmd },
 ];
 
 /** Starts, stops, turns, strafes and jumps in a small patch around the spawn */
-function pacing(seconds) {
-  const moves = [];
+function pacing(seconds: number): netplay_move_command_t[] {
+  const moves: netplay_move_command_t[] = [];
   for (let t = 0; t + 3.2 <= seconds; t += 3.2) {
     moves.push(
       ...tap(t, t + 0.6, "forward"),
@@ -48,7 +64,55 @@ function pacing(seconds) {
   return moves;
 }
 
-function cell(kind, fields) {
+interface CellFields {
+  map?: string;
+  /** How many clients */
+  count: number;
+  lag: number;
+  profile?: keyof typeof PROFILES;
+  ticrate: number;
+  impair?: netplay_impair_t;
+  seconds?: number;
+  /** Lift cells only: the lift's speed */
+  lift_speed?: number;
+  /** The clients' rate cvar */
+  rate?: number;
+  runs?: number;
+  /** The kind reported, if it isn't the kind of cell */
+  tag?: string;
+}
+
+/** One cell of the matrix: what it is reported by, and the run it makes */
+interface Cell extends Omit<CellFields, "seconds" | "tag"> {
+  id: string;
+  kind: string;
+  map: string;
+  runs: number;
+  script: netplay_script_t;
+}
+
+/** One line of the results file */
+type BaselineRecord =
+  & Omit<Cell, "script">
+  & {
+    run: number;
+    seed: number;
+    seconds: number;
+    /** When it started, and the machine's load average then */
+    at: string;
+    load: number;
+  }
+  & Outcome;
+
+type Outcome = Finished | { error: string };
+
+interface Finished {
+  error?: undefined;
+  room: netplay_room_stats_t;
+  clients: netplay_client_result_t[];
+}
+
+function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
   const {
     map = MAP,
     count,
@@ -72,7 +136,7 @@ function cell(kind, fields) {
     // 1/60 as t0.0167; the older cells keep their ids
     "t" + Number(ticrate.toFixed(4)),
   ].join("/");
-  const client = {
+  const client: netplay_client_t = {
     profile: { lag, ...PROFILES[profile] },
     ...(kind === "input" ? { probe: { every: PROBE_EVERY } } : {}),
     ...(kind === "move" ? { moves: pacing(seconds) } : {}),
@@ -103,15 +167,15 @@ function cell(kind, fields) {
 }
 
 /** Every cell, in the order it runs */
-function matrix() {
-  const cells = [];
-  const reference = (tag) =>
+function matrix(): Cell[] {
+  const cells: Cell[] = [];
+  const reference = (tag: string) =>
     cell("move", { count: 4, lag: 0, ticrate: 0.05, tag });
   cells.push(reference("reference-start"));
   for (const ticrate of TICRATES) {
     for (const count of [2, 4, 8]) {
       for (const lag of LAGS) {
-        for (const profile of ["clean", "bad"]) {
+        for (const profile of ["clean", "bad"] as const) {
           cells.push(cell("move", { count, lag, profile, ticrate }));
         }
       }
@@ -121,7 +185,7 @@ function matrix() {
   // Jitter and loss apart, also at the room's own 60 Hz tick
   for (const ticrate of [...TICRATES, 1 / 60]) {
     for (const lag of LAGS) {
-      for (const profile of ["jitter", "loss"]) {
+      for (const profile of ["jitter", "loss"] as const) {
         cells.push(cell("move", { count: 4, lag, profile, ticrate }));
       }
     }
@@ -129,7 +193,7 @@ function matrix() {
   // The input cells, by player count and lag
   for (const count of [2, 4, 8]) {
     for (const lag of LAGS) {
-      for (const profile of ["clean", "bad"]) {
+      for (const profile of ["clean", "bad"] as const) {
         cells.push(cell("input", { count, lag, profile, ticrate: 0.05 }));
       }
     }
@@ -138,14 +202,14 @@ function matrix() {
     cells.push(
       cell("input", { count: 4, lag, profile: "loss", ticrate: 0.05 }),
     );
-    for (const profile of ["clean", "loss"]) {
+    for (const profile of ["clean", "loss"] as const) {
       cells.push(cell("input", { count: 4, lag, profile, ticrate: 0.0139 }));
     }
   }
   // A second map
   for (const ticrate of TICRATES) {
     for (const lag of [0, 100]) {
-      for (const profile of ["clean", "bad"]) {
+      for (const profile of ["clean", "bad"] as const) {
         cells.push(
           cell("move", { map: "lqdm2", count: 4, lag, profile, ticrate }),
         );
@@ -182,7 +246,7 @@ function matrix() {
   // The dedicated server's fixed tick: its old 20 Hz against 60 Hz
   for (const ticrate of [0.05, 1 / 60]) {
     for (const lag of [0, 100]) {
-      for (const profile of ["clean", "bad"]) {
+      for (const profile of ["clean", "bad"] as const) {
         cells.push(
           cell("move", {
             count: 4,
@@ -224,27 +288,29 @@ function matrix() {
   return cells;
 }
 
-async function readResults(path) {
+async function readResults(path: string): Promise<BaselineRecord[]> {
   try {
     const text = await Deno.readTextFile(path);
-    return text.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    // only runMatrix writes it
+    return text.split("\n").filter((line) => line !== "")
+      .map((line): BaselineRecord => JSON.parse(line));
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) return [];
     throw error;
   }
 }
 
-async function runMatrix(path, cells) {
+async function runMatrix(path: string, cells: Cell[]): Promise<void> {
   const done = new Set(
     (await readResults(path)).filter((r) => r.error === undefined)
       .map((r) => r.id + "#" + r.run),
   );
-  const lifts = new Map(); // speed to the pak made for it
+  const lifts = new Map<number, string>(); // speed to the pak made for it
   for (const [n, c] of cells.entries()) {
     for (let run = 0; run < c.runs; run++) {
       if (done.has(c.id + "#" + run)) continue;
       const { script, ...about } = c;
-      const record = {
+      const planned = {
         ...about,
         run,
         seed: SEED + 100 * run,
@@ -252,22 +318,26 @@ async function runMatrix(path, cells) {
         at: new Date().toISOString(),
         load: Deno.loadavg()[0],
       };
+      let outcome: Outcome;
       try {
-        let pak;
-        if (c.kind === "lift") {
-          pak = lifts.get(c.lift_speed) ??
-            await patchedPak("lqdm11", (bsp) => spawnOnLift(bsp, c.lift_speed));
-          lifts.set(c.lift_speed, pak);
+        let pak: string | undefined;
+        const { lift_speed } = c;
+        if (lift_speed !== undefined) {
+          pak = lifts.get(lift_speed) ??
+            await patchedPak("lqdm11", (bsp) => spawnOnLift(bsp, lift_speed));
+          lifts.set(lift_speed, pak);
         }
         const result = await netplay_run(
-          { ...script, seed: record.seed },
+          { ...script, seed: planned.seed },
           { pak },
         );
-        record.room = result.results[0].room;
-        record.clients = result.results[0].clients;
+        const { room, clients } = result.results[0];
+        outcome = { room, clients };
       } catch (error) {
-        record.error = String(error?.message ?? error).slice(0, 2000);
+        const message = error instanceof Error ? error.message : String(error);
+        outcome = { error: message.slice(0, 2000) };
       }
+      const record: BaselineRecord = { ...planned, ...outcome };
       await Deno.writeTextFile(path, JSON.stringify(record) + "\n", {
         append: true,
       });
@@ -282,12 +352,12 @@ async function runMatrix(path, cells) {
   }
 }
 
-const sum = (values) => values.reduce((a, b) => a + b, 0);
-const mean = (values) => sum(values) / (values.length || 1);
-const rank = (sorted, q) =>
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const mean = (values: number[]) => sum(values) / (values.length || 1);
+const rank = (sorted: number[], q: number) =>
   sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
-const fix = (value, digits = 1) => value.toFixed(digits);
-const range = (values, digits = 1) =>
+const fix = (value: number, digits = 1) => value.toFixed(digits);
+const range = (values: number[], digits = 1) =>
   values.length === 0 ? "-" : fix(Math.min(...values), digits) + "–" +
     fix(Math.max(...values), digits);
 
@@ -295,7 +365,10 @@ const range = (values, digits = 1) =>
  * Why a client's prediction numbers don't count, or null if they do. A lift
  * window is short; a ride at 400 gives about a dozen acks at 20 Hz.
  */
-function excluded(kind, client) {
+function excluded(
+  kind: string,
+  client: netplay_client_result_t,
+): string | null {
   if (client.health <= 0) return "died";
   const { predictionError, remoteSteps } = client;
   if (predictionError.dropped > 0 || remoteSteps.dropped > 0) {
@@ -305,58 +378,65 @@ function excluded(kind, client) {
   return predictionError.count < least ? "few acks" : null;
 }
 
+const INPUT_KINDS = ["impulse", "tap", "hold"] as const;
+type InputKind = typeof INPUT_KINDS[number];
+/** What the probe sends, in its order (metrics.ts CYCLE) */
+const INPUT_CYCLE: InputKind[] = ["impulse", "tap", "impulse", "hold"];
+
+/** The inputs of one kind that a cell's living clients sent */
+function summarizeInputs(kind: InputKind, runs: Finished[]) {
+  const sent = runs.map((r) =>
+    r.clients.flatMap((c) =>
+      c.inputs !== null && c.health > 0 ? [c.inputs] : []
+    )
+  );
+  const all = sent.flat();
+  const ofKind = (i: number) => INPUT_CYCLE[i % INPUT_CYCLE.length] === kind;
+  return {
+    sent: sum(all.map((inputs) => inputs[kind].sent)),
+    arrived: sum(all.map((inputs) => inputs[kind].arrived)),
+    effects: all.flatMap((inputs) =>
+      inputs.effects.filter((e, i) => e >= 0 && ofKind(i))
+    ),
+    /** The percentage that arrived in each run */
+    runs: sent.map((inputs) =>
+      100 * sum(inputs.map((i) => i[kind].arrived)) /
+      (sum(inputs.map((i) => i[kind].sent)) || 1)
+    ),
+  };
+}
+
 /** One cell's runs, pooled over the clients that count */
-function summarize(records) {
+function summarize(records: BaselineRecord[]) {
   const first = records[0];
   const runs = records.filter((r) => r.error === undefined);
   const all = runs.flatMap((r) => r.clients);
-  const counts = (c) => excluded(first.kind, c) === null;
+  const counts = (c: netplay_client_result_t) =>
+    excluded(first.kind, c) === null;
   const clients = all.filter(counts);
-  const reasons = {};
+  const reasons: Record<string, number> = {};
   for (const client of all) {
     const why = excluded(first.kind, client);
     if (why !== null) reasons[why] = (reasons[why] ?? 0) + 1;
   }
   const errors = clients.flatMap((c) => c.errors).sort((a, b) => a - b);
-  const over = (limit) =>
+  const over = (limit: number) =>
     100 * errors.filter((e) => e > limit).length / (errors.length || 1);
-  const corrections = clients.flatMap((c) => c.corrections ?? [])
+  const corrections = clients.flatMap((c) => c.corrections)
     .sort((a, b) => a - b);
-  const snapped = (limit) =>
+  const snapped = (limit: number) =>
     100 * corrections.filter((d) => d > limit).length /
     (corrections.length || 1);
   // before the view's smoothing
   const replays = clients.flatMap((c) => c.replays)
     .sort((a, b) => a - b);
-  const replayed = (limit) =>
+  const replayed = (limit: number) =>
     100 * replays.filter((d) => d > limit).length / (replays.length || 1);
-  const perRun = (pick) =>
-    runs.map((r) => {
-      const ok = r.clients.filter(counts);
-      return pick(ok, r);
-    });
+  const perRun = (pick: (counted: netplay_client_result_t[]) => number) =>
+    runs.map((r) => pick(r.clients.filter(counts)));
   const seen = clients.filter((c) => c.drawn.extrapolated.count >= 30);
-  const drawn = (mode, field) => seen.map((c) => c.drawn[mode][field]);
-  const inputs = {};
-  const slot = (i) => ["impulse", "tap", "impulse", "hold"][i % 4];
-  for (const kind of ["impulse", "tap", "hold"]) {
-    const counted = all.filter((c) => c.inputs !== null && c.health > 0);
-    inputs[kind] = {
-      sent: sum(counted.map((c) => c.inputs[kind].sent)),
-      arrived: sum(counted.map((c) => c.inputs[kind].arrived)),
-      effects: counted.flatMap((c) =>
-        c.inputs.effects.filter((e, i) => e >= 0 && slot(i) === kind)
-      ),
-      missed: counted.flatMap((c) =>
-        c.inputs.effects.flatMap((e, i) => e < 0 && slot(i) === kind ? [i] : [])
-      ),
-      runs: runs.map((r) => {
-        const ok = r.clients.filter((c) => c.inputs !== null && c.health > 0);
-        return 100 * sum(ok.map((c) => c.inputs[kind].arrived)) /
-          (sum(ok.map((c) => c.inputs[kind].sent)) || 1);
-      }),
-    };
-  }
+  const drawn = (mode: keyof netplay_drawn_t, field: keyof netplay_steps_t) =>
+    seen.map((c) => c.drawn[mode][field]);
   return {
     ...first,
     runs: runs.length,
@@ -399,24 +479,32 @@ function summarize(records) {
     lerpStall: 100 * mean(drawn("interpolated", "stalled")),
     extRatio95: drawn("extrapolated", "ratioP95"),
     extRatio5: drawn("extrapolated", "ratioP5"),
-    up: perRun((_, r) => mean(r.clients.map((c) => c.bytes.up / c.seconds))),
-    down: perRun((_, r) =>
-      mean(r.clients.map((c) => c.bytes.down / c.seconds))
-    ),
+    up: runs.map((r) => mean(r.clients.map((c) => c.bytes.up / c.seconds))),
+    down: runs.map((r) => mean(r.clients.map((c) => c.bytes.down / c.seconds))),
     acks: mean(clients.map((c) => c.predictionError.count / c.seconds)),
     choked: mean(clients.map((c) => c.choked / c.seconds)),
-    gaps: clients.map((c) => c.snapshots?.maxGapMs ?? 0),
+    gaps: clients.map((c) => c.snapshots.maxGapMs),
     fps: mean(all.map((c) => c.frames / c.seconds)),
     cpu: runs.map((r) => r.room.cpuMs / r.room.seconds / 10),
     cpuTick: runs.map((r) => r.room.cpuMs / (r.room.ticks || 1)),
     tickP95: runs.map((r) => r.room.tickP95Ms),
     hz: mean(runs.map((r) => r.room.ticks / r.room.seconds)),
     loads: records.map((r) => r.load),
-    inputs,
+    inputs: {
+      impulse: summarizeInputs("impulse", runs),
+      tap: summarizeInputs("tap", runs),
+      hold: summarizeInputs("hold", runs),
+    },
   };
 }
 
-function table(title, head, rows) {
+type Summary = ReturnType<typeof summarize>;
+
+function table(
+  title: string,
+  head: string[],
+  rows: (string | number | undefined)[][],
+): void {
   if (rows.length === 0) return;
   console.log("\n### " + title + "\n");
   console.log("| " + head.join(" | ") + " |");
@@ -424,11 +512,11 @@ function table(title, head, rows) {
   for (const row of rows) console.log("| " + row.join(" | ") + " |");
 }
 
-async function report(path) {
-  const byId = new Map();
+async function report(path: string): Promise<void> {
+  const byId = new Map<string, Map<number, BaselineRecord>>();
   const results = await readResults(path);
   for (const record of results) {
-    const runs = byId.get(record.id) ?? new Map();
+    const runs = byId.get(record.id) ?? new Map<number, BaselineRecord>();
     runs.set(record.run, record); // a retry replaces the failure
     byId.set(record.id, runs);
   }
@@ -441,7 +529,7 @@ async function report(path) {
       .length;
     return summary;
   });
-  const key = (c) => [
+  const key = (c: Summary) => [
     c.map,
     c.count,
     c.lag,
@@ -449,7 +537,8 @@ async function report(path) {
     String(Math.round(1 / c.ticrate)),
   ];
   const head = ["map", "clients", "lag", "profile", "Hz"];
-  const of = (...kinds) => cells.filter((c) => kinds.includes(c.kind));
+  const of = (...kinds: string[]) =>
+    cells.filter((c) => kinds.includes(c.kind));
   const moves = of(
     "move",
     "cvars",
@@ -458,7 +547,7 @@ async function report(path) {
     "reference-middle",
     "reference-end",
   );
-  const kindOf = (c) =>
+  const kindOf = (c: Summary) =>
     c.kind === "move" ?
       [] :
       [c.kind + (c.rate === undefined ? "" : " rate " + c.rate)];
@@ -561,12 +650,12 @@ async function report(path) {
     ]),
   );
 
-  const share = (i) =>
+  const share = (i: Summary["inputs"][InputKind]) =>
     i.arrived + "/" + i.sent + " (" +
     fix(100 * i.arrived / (i.sent || 1), 0) + " %; runs " + range(i.runs, 0) +
     ")";
-  const delay = (c) => {
-    const all = ["impulse", "tap", "hold"].flatMap((k) => c.inputs[k].effects)
+  const delay = (c: Summary) => {
+    const all = INPUT_KINDS.flatMap((k) => c.inputs[k].effects)
       .sort((a, b) => a - b);
     return fix(1000 * rank(all, 0.5), 0) + " / " +
       fix(1000 * rank(all, 1), 0);
@@ -667,7 +756,7 @@ async function report(path) {
     ]),
   );
 
-  const failures = results.filter((r) => r.error);
+  const failures = results.filter((r) => r.error !== undefined);
   console.log("\nfailed runs in the file: " + failures.length);
   for (const f of failures.slice(0, 10)) {
     console.log(f.id + " #" + f.run + ": " + f.error.split("\n")[0]);
@@ -684,7 +773,7 @@ if (import.meta.main) {
     for (const c of cells) console.log(c.id + " x" + c.runs);
     console.log(cells.length + " cells");
   } else if (path === undefined) {
-    console.error("usage: baseline.js <results.jsonl> [--only=] [--report]");
+    console.error("usage: baseline.ts <results.jsonl> [--only=] [--report]");
     Deno.exit(1);
   } else if (Deno.args.includes("--report")) await report(path);
   else await runMatrix(path, cells);

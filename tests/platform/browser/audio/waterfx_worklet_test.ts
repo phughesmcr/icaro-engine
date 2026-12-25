@@ -1,9 +1,14 @@
 // Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
 // sUnderwaterFilter (run here in an AudioWorklet, waterfx_worklet.ts).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../../../support/assert.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
+import type { SoundListener } from "../../../../src/audio/sound_listener.ts";
 import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 import { makeBrushModel } from "../../../support/brush_model.ts";
 const cmd = await import("../../../../src/console/cmd.ts");
@@ -31,9 +36,20 @@ cmd.cmdInit();
 const zero = new Float32Array(3);
 const world = makeBrushModel({ root: { contents: bsp.CONTENTS_EMPTY } });
 
+/** Puts the world's one leaf in `contents` */
+function setContents(contents: number): void {
+  assertExists(world.leafs);
+  world.leafs.contents[1] = contents;
+}
+
+/** A listener a test can move */
+type TestListener = {
+  -readonly [K in keyof SoundListener]: SoundListener[K];
+};
+
 // Runs fn with a listener in a one-leaf world, from a dry filter
-function withListener(fn) {
-  const listener = {
+function withListener(fn: (listener: TestListener) => void): void {
+  const listener: TestListener = {
     origin: zero,
     forward: zero,
     right: zero,
@@ -51,15 +67,14 @@ function withListener(fn) {
     listener.frametime = 1;
     snd_dma.sSetUnderwaterIntensity(0);
     snd_dma.sSetListener(null);
-    world.leafs.contents[1] = bsp.CONTENTS_EMPTY;
+    setContents(bsp.CONTENTS_EMPTY);
   }
 }
 
 class FakeNode {
-  constructor() {
-    this.outputs = [];
-  }
-  connect(node) {
+  readonly outputs: unknown[] = [];
+
+  connect(node: unknown) {
     this.outputs.push(node);
   }
   disconnect() {
@@ -67,27 +82,34 @@ class FakeNode {
   }
 }
 
-const contexts = [];
+class FakeGain extends FakeNode {
+  readonly gain = { value: 1 };
+}
+
+const contexts: FakeAudioContext[] = [];
 
 class FakeAudioContext {
+  readonly state = "running";
+  readonly sampleRate = 48000;
+  readonly destination = {};
+  readonly currentTime = 0;
+  readonly gains: FakeGain[] = [];
+  /** the URLs of the worklet modules added */
+  readonly modules: string[] = [];
+  readonly audioWorklet = {
+    addModule: (url: string) => {
+      this.modules.push(url);
+      return Promise.resolve();
+    },
+  };
+  /** the underwater filter's node, once the module has loaded */
+  filter: FakeAudioWorkletNode | null = null;
+
   constructor() {
-    this.state = "running";
-    this.sampleRate = 48000;
-    this.destination = {};
-    this.currentTime = 0;
-    this.gains = [];
-    this.modules = [];
-    this.audioWorklet = {
-      addModule: (url) => {
-        this.modules.push(url);
-        return Promise.resolve();
-      },
-    };
     contexts.push(this);
   }
   createGain() {
-    const node = new FakeNode();
-    node.gain = { value: 1 };
+    const node = new FakeGain();
     this.gains.push(node);
     return node;
   }
@@ -106,47 +128,43 @@ class FakeAudioContext {
 }
 
 class FakeAudioWorkletNode extends FakeNode {
-  constructor(context, name, options) {
+  readonly name: string;
+  readonly alpha = { value: 1 };
+  readonly parameters = new Map([["alpha", this.alpha]]);
+  onprocessorerror: (() => void) | null = null;
+
+  constructor(context: FakeAudioContext, name: string) {
     super();
-    this.context = context;
     this.name = name;
-    this.options = options;
-    const alpha = { value: 1 };
-    this.parameters = new Map([["alpha", alpha]]);
     context.filter = this;
   }
 }
 
 // Runs fn with sound started on a fake context with an AudioWorklet
-async function withSound(fn) {
-  const names = ["window", "AudioWorkletNode"];
-  const old = names.map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]);
-  globalThis.window = { AudioContext: FakeAudioContext };
-  globalThis.AudioWorkletNode = FakeAudioWorkletNode;
+async function withSound(
+  fn: (ctx: FakeAudioContext, filter: FakeAudioWorkletNode) => void,
+): Promise<void> {
+  using _window = stubGlobal("window", { AudioContext: FakeAudioContext });
+  using _node = stubGlobal("AudioWorkletNode", FakeAudioWorkletNode);
 
   try {
     snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     // the module's promise chain
     await new Promise((resolve) => setTimeout(resolve, 0));
-    fn(contexts.at(-1));
+    const ctx = contexts.at(-1);
+    assertExists(ctx, "a context was made");
+    assertExists(ctx.filter, "the filter was made");
+    fn(ctx, ctx.filter);
   } finally {
     snd_dma.sStopAllSounds();
     snd_dma.sShutdown();
-    for (const [name, descriptor] of old) {
-      if (descriptor !== undefined) {
-        Object.defineProperty(globalThis, name, descriptor);
-      } else delete globalThis[name];
-    }
   }
 }
 
 // the cvar's value on the context's rate: the same cutoff as Ironwail's
 // 44100 Hz mix
-function contextAlpha(intensity) {
+function contextAlpha(intensity: number): number {
   return 1 - Math.pow(1 - Math.pow(12, -intensity), 44100 / 48000);
 }
 
@@ -169,17 +187,16 @@ Deno.test("underwater intensity per contents", () => {
 });
 
 Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", async () => {
-  await withSound((ctx) => {
+  await withSound((_ctx, { alpha }) => {
     const old = cvar.cvarVariableString("snd_waterfx");
     assertEqual(old, "1", "snd_waterfx default");
     assertEqual(
-      cvar.cvarFindVar("snd_waterfx").archive,
+      cvar.cvarFindVar("snd_waterfx")?.archive,
       true,
       "snd_waterfx archived",
     );
     try {
       withListener((listener) => {
-        const alpha = ctx.filter.parameters.get("alpha");
         listener.frametime = 0.1;
 
         for (const expected of [0.4, 0.8, 1, 1]) {
@@ -205,7 +222,12 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
 
         listener.frametime = 1;
         // clamped to 0..2
-        for (const [value, expected] of [["0.5", 0.5], ["5", 2], ["-1", 0]]) {
+        for (
+          const [value, expected] of [["0.5", 0.5], ["5", 2], [
+            "-1",
+            0,
+          ]] as const
+        ) {
           cvar.cvarSet("snd_waterfx", value);
           snd_dma.sSetUnderwaterIntensity(1);
           assertNear(
@@ -229,17 +251,17 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
       withListener((listener) => {
         const update = () => snd_dma.sUpdate(zero, zero, zero, zero);
 
-        world.leafs.contents[1] = bsp.CONTENTS_WATER;
+        setContents(bsp.CONTENTS_WATER);
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "under water");
 
-        world.leafs.contents[1] = bsp.CONTENTS_EMPTY;
+        setContents(bsp.CONTENTS_EMPTY);
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "out of it");
 
         // the filter doesn't depend on the ambient sounds
         cvar.cvarSet("ambient_level", "0");
-        world.leafs.contents[1] = bsp.CONTENTS_LAVA;
+        setContents(bsp.CONTENTS_LAVA);
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "ambient_level 0");
 
@@ -278,7 +300,7 @@ Deno.test("S_Update filters in any leaf while the server forces it", async () =>
 Deno.test('"//v_water" sets and clears cl.forceunderwater', () => {
   const old = cl.forceunderwater;
   try {
-    const stuff = (text, expected, message) => {
+    const stuff = (text: string, expected: boolean, message: string) => {
       clParseStuffText(text);
       assertEqual(cl.forceunderwater, expected, message);
       assertEqual(clListener.forceunderwater, expected, message + " (sound)");
@@ -303,7 +325,6 @@ Deno.test('"//v_water" sets and clears cl.forceunderwater', () => {
 Deno.test("the client's listener has no world unless connected", () => {
   const oldState = cls.state;
   const oldWorld = cl.worldmodel;
-  const world = {};
   try {
     cl.worldmodel = world;
     cls.state = ca_connected;
@@ -317,32 +338,32 @@ Deno.test("the client's listener has no world unless connected", () => {
 });
 
 Deno.test("the filter sits between the sound effects and the output", async () => {
-  await withSound((ctx) => {
+  await withSound((ctx, filter) => {
     assertEqual(ctx.modules.length, 1, "module loaded");
     assertEqual(
       ctx.modules[0].endsWith("/src/platform/browser/audio/waterfx_worklet.ts"),
       true,
       "module URL",
     );
-    assertEqual(ctx.filter.name, worklet.WATERFX_PROCESSOR_NAME, "processor");
+    assertEqual(filter.name, worklet.WATERFX_PROCESSOR_NAME, "processor");
     const master = ctx.gains[0];
     assertEqual(master.outputs.length, 1, "one output from masterGain");
-    assertEqual(master.outputs[0], ctx.filter, "into the filter");
-    assertEqual(ctx.filter.outputs[0], ctx.destination, "then out");
+    assertEqual(master.outputs[0], filter, "into the filter");
+    assertEqual(filter.outputs[0], ctx.destination, "then out");
   });
 });
 
 Deno.test("a filter that fails is taken out, so sound effects stay audible", async () => {
-  await withSound((ctx) => {
-    const { filter } = ctx;
+  await withSound((ctx, filter) => {
     const master = ctx.gains[0];
+    assertExists(filter.onprocessorerror);
     filter.onprocessorerror();
     assertEqual(master.outputs.length, 1, "one way out");
     assertEqual(master.outputs[0], ctx.destination, "straight to the output");
     assertEqual(filter.outputs.length, 0, "the filter is disconnected");
 
     withListener(() => snd_dma.sSetUnderwaterIntensity(1));
-    assertEqual(filter.parameters.get("alpha").value, 1, "and left alone");
+    assertEqual(filter.alpha.value, 1, "and left alone");
   });
 });
 

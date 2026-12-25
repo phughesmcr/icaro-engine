@@ -72,7 +72,7 @@ import {
   sUnlockAudio,
 } from "./input_state.ts";
 import { inClearStates, requestPointerLock } from "./mouse.ts";
-import { inXRReleaseAll } from "./xr_controls.ts";
+import { inXRClearStates } from "./xr_controls.ts";
 
 const keyClearStates = () => inWebPort.keyClearStates();
 
@@ -196,7 +196,7 @@ export function inClearAllStates(): void {
   // Touch buttons and XR commands bypass keyEvent, release them too.
   // The loop above already sent the XR keys up.
   touchReleaseButtons();
-  inXRReleaseAll(false);
+  inXRClearStates();
 
   gpClearStates();
 }

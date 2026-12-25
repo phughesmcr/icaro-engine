@@ -65,9 +65,9 @@ import {
   NAV_LINK_MOVER,
   NAV_LINK_PLAT,
   NAV_LINK_SWIM,
-  type NavEnt,
-  navFindPath,
-} from "./walk_grid.ts";
+} from "./walk_graph.ts";
+import type { NavEnt, NavOpenable } from "./walk_entities.ts";
+import { navFindPath } from "./walk_plan.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import {
   AGENT_BUTTONS,
@@ -631,12 +631,12 @@ function agentGotoBlocked(k: number): string {
   const kind = BRUSH_KINDS[rec.classname] ?? TRIGGER_KINDS[rec.classname] ??
     rec.classname;
   const s = "blocked by " + (num > 0 ? "#" + num + " " : "") + kind + at;
-  return s + agentOpensText(rec);
+  return "opens" in rec ? s + agentOpensText(rec) : s;
 }
 
 // " (needs the gold key)" and the like, from the walk graph's record of a door
-// or plat; "" when it has nothing to say
-function agentOpensText(rec: NavEnt): string {
+// or plat
+function agentOpensText(rec: NavOpenable): string {
   switch (rec.opens) {
     case "gold_key":
       return " (needs the gold key)";
@@ -661,10 +661,6 @@ function agentOpensText(rec: NavEnt): string {
         (parts.length > 0 ? parts.join(" or ") : "a trigger elsewhere");
       return s + (rec.opens === "trigger_or_shoot" ? ", or shoot it)" : ")");
     }
-
-    default:
-      if (rec.classname === "func_plat") return " (stand on the lift and wait)";
-      return "";
   }
 }
 
@@ -1081,11 +1077,11 @@ async function agentUseAim(): Promise<boolean> {
 }
 
 // The walk graph's record of the target, or null
-function agentUseRecord(num: number): NavEnt | null {
+function agentUseRecord(num: number): NavOpenable | null {
   const g = agentNav();
   if (g === null) return null;
   for (const rec of g.ents) {
-    if (rec.opens !== null && agentGraphEntEdict(rec) === num) return rec;
+    if ("opens" in rec && agentGraphEntEdict(rec) === num) return rec;
   }
   return null;
 }

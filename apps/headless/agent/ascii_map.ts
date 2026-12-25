@@ -20,7 +20,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
-import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./walk_grid.ts";
+import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./walk_graph.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { agentBrushKind, type AgentMapView, TRIGGER_KINDS } from "./types.ts";
 import { agentNav } from "./level_graph.ts";

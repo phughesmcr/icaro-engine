@@ -394,7 +394,7 @@ day, the certificate expires and the player gets back in.
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
 | Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws; only `traceline` and `aim` are rewound, not `tracebox` (owner, 21 December 2026, as QSS) |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
-| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js`; see Open issues |
+| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.ts`; see Open issues |
 | `rate`, and limits on floods of moves, commands, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |
@@ -416,7 +416,7 @@ day, the certificate expires and the player gets back in.
 
 ## Open issues
 
-- The netplay baseline (`tools/netplay/scenarios/baseline.js`) was run again on 16 December
+- The netplay baseline (`tools/netplay/scenarios/baseline.ts`) was run again on 16 December
   2026 at commit ef1fd14, all 505 runs. 95% of prediction errors are under 0.2 units
   (about 5 before), also on `lqdm2` and with `rate` at 2000, and every impulse and
   tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up from 2,
@@ -492,7 +492,7 @@ Prediction, in units, with lag as each way:
   floats too and drops the unrounding in prediction (`pmUnroundOrigin`, snapping
   a still player up). On 22 December 2026 (`lqdm1`, 50 ms, 6 s, seed 3, six runs)
   the median of the per-run average error was 0.020 before and 0.008 after, and the
-  worst error 4.4 before and 0.18 after; lifts and trains (`movers.js`, 150 and
+  worst error 4.4 before and 0.18 after; lifts and trains (`movers.ts`, 150 and
   400, 100 ms) did not change.
 
 - Revision 25 predicts a player of any size (`PF_SIZE`; before, a resized player was
@@ -534,7 +534,7 @@ Portal crossings (`src/client/predict/portals.ts`, `clReplayCrossing` in
   sprites sharing a nonzero `skin` for a pair: content that gives two such
   sprites one skin would draw and predict as portals. Quake's sprites have no
   skins, so content rarely sets one. A `PS_` bit would close it.
-- `tools/netplay/scenarios/portal.js` keeps prediction errors under 0.7 units,
+- `tools/netplay/scenarios/portal.ts` keeps prediction errors under 0.7 units,
   but for a rare one of about 550 when falling through a floor portal out of a
   wall. It may be the player dropping into the portal the moment it opens,
   before the client has it; not traced.

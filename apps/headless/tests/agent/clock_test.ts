@@ -10,7 +10,8 @@ import {
   session_child_run,
 } from "../../mcp/session_child.ts";
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 Deno.test("agentWaitFor: the time a wait is parked in isn't spent from its timeout", async () => {
   const e = await session_child_open({
@@ -18,7 +19,7 @@ Deno.test("agentWaitFor: the time a wait is parked in isn't spent from its timeo
     profile: "play",
   });
   await session_child_run(e, "start", { seed: 1 });
-  const tics = (n) => {
+  const tics = (n: number) => {
     let calls = 0;
     return { done: () => released && ++calls >= n, calls: () => calls };
   };

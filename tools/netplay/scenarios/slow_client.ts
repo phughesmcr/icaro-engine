@@ -6,16 +6,23 @@
 // 72 frames a second, one at 30. Compare each client's `parsed` with the
 // room's `sounds`, `tempents` and `ticks`.
 //
-//   deno task netplay tools/netplay/scenarios/slow_client.js
+//   deno task netplay tools/netplay/scenarios/slow_client.ts
 
-const tap = (from, to, cmd) => [
+import type { netplay_move_command_t } from "../client_child.ts";
+import type { netplay_script_t } from "../run.ts";
+
+const tap = (
+  from: number,
+  to: number,
+  cmd: string,
+): netplay_move_command_t[] => [
   { at: from, cmd: "+" + cmd },
   { at: to, cmd: "-" + cmd },
 ];
 
 /** Fires all window long, turns and strafes, so shots hit walls all round */
-function shooting(seconds) {
-  const moves = [{ at: 0, cmd: "+attack" }];
+function shooting(seconds: number): netplay_move_command_t[] {
+  const moves: netplay_move_command_t[] = [{ at: 0, cmd: "+attack" }];
   for (let t = 0; t + 2 <= seconds; t += 2) {
     moves.push(
       ...tap(t, t + 0.8, "left"),
@@ -40,4 +47,4 @@ export default {
     { moves: shooting(SECONDS) },
     { moves: shooting(SECONDS), fps: 30 },
   ],
-};
+} satisfies netplay_script_t;
