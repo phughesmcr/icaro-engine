@@ -88,6 +88,8 @@ export function glCreateSpriteMaterial(
     alphaTest: 0.5,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // one flat quad: three's second draw, for the other side, shows nothing
+    forceSinglePass: true,
     fog: true,
   });
   material.lights = false;
