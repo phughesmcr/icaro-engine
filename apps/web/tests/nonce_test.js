@@ -7,7 +7,7 @@ import {
   Client_NewNonce,
   Client_WithNonce,
 } from "../../edge/client/src/nonce.js";
-import { Client_Headers } from "../../../tools/client-build/bundle.js";
+import { Client_Headers } from "../../../tools/client-build/bundle.ts";
 
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; " +
   "object-src 'none'";

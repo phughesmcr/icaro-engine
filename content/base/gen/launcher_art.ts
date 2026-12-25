@@ -2,7 +2,7 @@
 // letters as a web font; the Icaro mark as the page and app icons; and the iOS
 // launch images. Plain files beside the page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
-// tools/client-build/build.js writes them into dist/. Plain TypeScript with no
+// tools/client-build/build.ts writes them into dist/. Plain TypeScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a pixel, so
 // the bytes are the same on every platform.
 
@@ -168,7 +168,7 @@ function encode(
   height: number,
   pixels: Uint8Array | Uint16Array,
   colorOf: (value: number) => Rgb,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const index = new Map<number, number>();
   const out = new Uint8Array(pixels.length);
   const rgb: number[] = [];
@@ -184,7 +184,10 @@ function encode(
   return Png_EncodeIndexed(width, height, out, new Uint8Array(rgb));
 }
 
-function backdrop(sources: Sources, view: BackdropView): Uint8Array {
+function backdrop(
+  sources: Sources,
+  view: BackdropView,
+): Uint8Array<ArrayBuffer> {
   const palette = Source_Get(sources, "gfx/palette.lmp");
   return encode(view.width, view.height, backdropPixels(sources, view), (c) => {
     const r = palette[c * 3] * BACKDROP_DIM;
@@ -235,7 +238,7 @@ function centred(
   height: number,
   mark: Uint16Array,
   size: number,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const pixels = new Uint16Array(width * height);
   const left = (width - size) >> 1;
   const top = (height - size) >> 1;
@@ -256,7 +259,10 @@ const splashMarks = new Map<number, Uint16Array>();
  * content/base/ as Base_ReadSources reads it (the backdrop's palette and map, and
  * the font's letters).
  */
-export function LauncherArt_Build(path: string, sources: Sources): Uint8Array {
+export function LauncherArt_Build(
+  path: string,
+  sources: Sources,
+): Uint8Array<ArrayBuffer> {
   if (Object.hasOwn(BACKDROPS, path)) {
     return backdrop(sources, BACKDROPS[path]);
   }

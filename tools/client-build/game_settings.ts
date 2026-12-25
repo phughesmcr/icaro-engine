@@ -1,12 +1,12 @@
 // A game's settings, icaro.json (docs/design/shipping-a-game.md): checked
 // whole, and the page's half applied to the files of a built client, which
-// join.js writes. The page also carries name and lobby for the engine
+// join.ts writes. The page also carries name and lobby for the engine
 // (src/platform/page_settings.ts), and the file goes into the game's last pak
 // for the rest (src/platform/game_settings.ts). Some settings are checked so that a typing
 // mistake shows, but nothing reads them yet (CLIENT_SETTINGS_UNUSED). Every value is
 // untrusted: only the functions here put one into a page. All are pure.
 
-import { Client_ReplaceOnce } from "./bundle.js";
+import { Client_ReplaceOnce } from "./bundle.ts";
 import {
   GAME_SETTINGS_IMPULSE_MAX,
   GAME_SETTINGS_MAX_PLAYERS,
@@ -54,9 +54,11 @@ export const CLIENT_ICARO_FONT = "static/icaro.woff";
 const ICARO_BACKDROPS = CLIENT_ICARO_BACKDROPS;
 const ICARO_FONT = CLIENT_ICARO_FONT;
 
+type Rgb = [r: number, g: number, b: number];
+
 // the launcher's own dark background (apps/web/src/page_ui.ts), which the
 // accent's contrast is judged against
-const LAUNCHER_BACKGROUND = [0x0b, 0x0b, 0x0f];
+const LAUNCHER_BACKGROUND: Rgb = [0x0b, 0x0b, 0x0f];
 const ACCENT_CONTRAST_MIN = 4.5;
 
 const ICON_SIZE = 512;
@@ -64,12 +66,17 @@ const ICON_SIZE = 512;
 const STYLE_IMAGES = ["png", "jpg"];
 const STYLE_FONTS = ["woff2", "woff", "ttf", "otf"];
 
-const isObject = (v) =>
+const isObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && Array.isArray(v) === false;
+
+/** The message of whatever was thrown. */
+export function Client_ErrorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
 
 // Each check returns the value to keep, or throws what is wrong with it
 
-function text(v) {
+function text(v: unknown): string {
   // deno-lint-ignore no-control-regex
   if (typeof v !== "string" || v.trim() === "" || /[\x00-\x1f\x7f]/.test(v)) {
     throw new Error("must be a line of text");
@@ -77,8 +84,8 @@ function text(v) {
   return v;
 }
 
-function address(v, protocols) {
-  let url = null;
+function address(v: unknown, protocols: string[]): URL {
+  let url: URL | null = null;
   try {
     url = new URL(text(v));
   } catch {
@@ -92,7 +99,7 @@ function address(v, protocols) {
 
 // the folder the page is served from, ending in "/": the share picture's
 // address is made from it
-function pageAddress(v) {
+function pageAddress(v: unknown): string {
   const url = address(v, ["https:"]);
   if (url.username !== "" || url.password !== "" || /[?#]/.test(url.href)) {
     throw new Error("must have no user name, ? or #");
@@ -110,7 +117,7 @@ function pageAddress(v) {
 // The lobby's socket address. The engine names a lobby without the final
 // /lobby, as ?server= does, and adds it to connect (websocket.ts wsLobbyURL),
 // so an address without it couldn't be reached.
-function lobby(v) {
+function lobby(v: unknown): string {
   const href = sysParseLobbyURL(address(v, ["wss:"]).href);
   if (href === null || href.endsWith("/lobby") === false) {
     throw new Error(
@@ -120,7 +127,7 @@ function lobby(v) {
   return href;
 }
 
-function contact(v) {
+function contact(v: unknown): string {
   const url = address(v, ["https:", "mailto:"]);
   if (url.protocol === "mailto:" && url.pathname === "") {
     throw new Error("mailto: needs an address");
@@ -128,11 +135,13 @@ function contact(v) {
   return url.href;
 }
 
-function fileName(v, kinds = ["png"]) {
+function fileName(v: unknown, kinds = ["png"]): string {
   const ends = new RegExp("\\.(" + kinds.join("|") + ")$", "i");
-  // deno-lint-ignore no-control-regex
-  const plain = typeof v === "string" && /^[^/\\\x00]+$/.test(v);
-  if (plain === false || !ends.test(v)) {
+  if (
+    typeof v !== "string" ||
+    // deno-lint-ignore no-control-regex
+    /^[^/\\\x00]+$/.test(v) === false || ends.test(v) === false
+  ) {
     throw new Error(
       "must name a ." + kinds.join(", .") + " file beside " +
         CLIENT_SETTINGS_FILE,
@@ -142,39 +151,53 @@ function fileName(v, kinds = ["png"]) {
 }
 
 // exactly #rrggbb, kept in lower case: it goes into the page's CSS
-function accent(v) {
+function accent(v: unknown): string {
   if (typeof v !== "string" || /^#[0-9a-fA-F]{6}$/.test(v) === false) {
     throw new Error("must be a colour written #rrggbb");
   }
   return v.toLowerCase();
 }
 
-function count(v, max) {
-  if (Number.isInteger(v) === false || v < 1 || v > max) {
-    throw new Error("must be a whole number from 1 to " + max);
+function whole(v: unknown, min: number, max: number): number {
+  if (
+    typeof v !== "number" || Number.isInteger(v) === false || v < min || v > max
+  ) {
+    throw new Error("must be a whole number from " + min + " to " + max);
   }
   return v;
 }
 
-function oneOf(v, choices) {
-  if (choices.includes(v) === false) {
+function oneOf<T extends string>(v: unknown, choices: readonly T[]): T {
+  const found = choices.find((choice) => choice === v);
+  if (found === undefined) {
     throw new Error("must be one of " + choices.join(", "));
   }
-  return v;
+  return found;
 }
 
-function list(v, max, item) {
+function list<T>(v: unknown, max: number, item: (v: unknown) => T): T[] {
   if (Array.isArray(v) === false || v.length > max) {
     throw new Error("must be a list of at most " + max);
   }
-  return v.map(item);
+  return v.map((value: unknown) => item(value));
 }
 
+type Checks = Record<string, (v: unknown) => unknown>;
+
+/** What fields returns: a value for each check, those of R always there. */
+type Fields<C extends Checks, R extends keyof C> =
+  & { [K in R]: ReturnType<C[K]> }
+  & { [K in Exclude<keyof C, R>]?: ReturnType<C[K]> };
+
 // an object with only the keys of checks, each checked; errors name the key
-function fields(v, checks, required = []) {
+function fields<C extends Checks, R extends keyof C & string = never>(
+  v: unknown,
+  checks: C,
+  required: readonly R[] = [],
+): Fields<C, R> {
   if (isObject(v) === false) throw new Error("must be an object");
-  const out = {};
-  const errors = [];
+  const out: Record<string, unknown> = {};
+  const errors: string[] = [];
   for (const key of required) {
     if (Object.hasOwn(v, key) === false) errors.push(key + " is required");
   }
@@ -186,11 +209,12 @@ function fields(v, checks, required = []) {
     try {
       out[key] = checks[key](value);
     } catch (e) {
-      errors.push(key + ": " + e.message);
+      errors.push(key + ": " + Client_ErrorMessage(e));
     }
   }
   if (errors.length > 0) throw new Error(errors.join("; "));
-  return out;
+  // each key has its check's result, and the required ones are there
+  return out as Fields<C, R>;
 }
 
 const CHECKS = {
@@ -199,11 +223,11 @@ const CHECKS = {
   shortName: text,
   description: text,
   url: pageAddress,
-  source: (v) => address(v, ["https:"]).href,
+  source: (v: unknown) => address(v, ["https:"]).href,
   contact,
-  icon: fileName,
-  shareImage: fileName,
-  firstMap: (v) => {
+  icon: (v: unknown) => fileName(v),
+  shareImage: (v: unknown) => fileName(v),
+  firstMap: (v: unknown) => {
     if (gameSettingsIsMapName(v) === false) {
       throw new Error(
         "must be a map's name of letters, digits and _, at most 32, without " +
@@ -212,17 +236,20 @@ const CHECKS = {
     }
     return v;
   },
-  players: (v) => {
+  players: (v: unknown) => {
     const players = fields(v, {
-      default: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
-      max: (n) => count(n, GAME_SETTINGS_MAX_PLAYERS),
+      default: (n) => whole(n, 1, GAME_SETTINGS_MAX_PLAYERS),
+      max: (n) => whole(n, 1, GAME_SETTINGS_MAX_PLAYERS),
     });
-    if (players.default > players.max) {
+    if (
+      players.default !== undefined && players.max !== undefined &&
+      players.default > players.max
+    ) {
       throw new Error("default is over max");
     }
     return players;
   },
-  rooms: (v) =>
+  rooms: (v: unknown) =>
     fields(v, {
       type: (t) => oneOf(t, GAME_SETTINGS_ROOM_TYPES),
       hide: (rows) =>
@@ -233,7 +260,7 @@ const CHECKS = {
         ),
     }),
   lobby,
-  style: (v) =>
+  style: (v: unknown) =>
     fields(v, {
       backdropWide: (n) => fileName(n, STYLE_IMAGES),
       backdropTall: (n) => fileName(n, STYLE_IMAGES),
@@ -241,7 +268,7 @@ const CHECKS = {
       font: (n) => fileName(n, STYLE_FONTS),
       loadingText: text,
     }),
-  touch: (v) =>
+  touch: (v: unknown) =>
     list(v, GAME_SETTINGS_TOUCH_BUTTONS, (button) =>
       fields(button, {
         label: (t) => {
@@ -253,33 +280,38 @@ const CHECKS = {
           }
           return t;
         },
-        impulse: (n) => count(n, GAME_SETTINGS_IMPULSE_MAX),
-        stat: (n) => {
-          if (
-            Number.isInteger(n) === false || n < 0 || n > GAME_SETTINGS_STAT_MAX
-          ) {
-            throw new Error(
-              "must be a whole number from 0 to " + GAME_SETTINGS_STAT_MAX,
-            );
-          }
-          return n;
-        },
+        impulse: (n) => whole(n, 1, GAME_SETTINGS_IMPULSE_MAX),
+        stat: (n) => whole(n, 0, GAME_SETTINGS_STAT_MAX),
       }, ["label", "impulse"])),
-};
+} satisfies Checks;
+
+const REQUIRED = ["id", "name", "description", "url"] as const;
+
+/** A checked icaro.json. */
+export type ClientGameSettings = Fields<
+  typeof CHECKS,
+  typeof REQUIRED[number]
+>;
+
+/** A game's look (icaro.json's style). */
+export type GameStyle = NonNullable<ClientGameSettings["style"]>;
 
 /**
  * The settings in json, an icaro.json for game, with addresses normalized.
  * Throws naming everything wrong with it: not JSON, a required setting
  * missing, one that isn't a setting, a bad value, or an id that isn't game.
  */
-export function Client_GameSettings(json, game) {
-  let parsed;
+export function Client_GameSettings(
+  json: string,
+  game: string,
+): ClientGameSettings {
+  let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch (e) {
-    throw new Error("not JSON: " + e.message, { cause: e });
+    throw new Error("not JSON: " + Client_ErrorMessage(e), { cause: e });
   }
-  const settings = fields(parsed, CHECKS, ["id", "name", "description", "url"]);
+  const settings = fields(parsed, CHECKS, REQUIRED);
   if (settings.id !== game) {
     throw new Error(
       "id is " + JSON.stringify(settings.id) + ", but the game is " + game,
@@ -288,8 +320,14 @@ export function Client_GameSettings(json, game) {
   return settings;
 }
 
-/** A PNG's { width, height }, from its header. Throws if it isn't one. */
-export function Client_PngSize(bytes) {
+/** A picture's size, in pixels. */
+export interface PictureSize {
+  width: number;
+  height: number;
+}
+
+/** A PNG's size, from its header. Throws if it isn't one. */
+export function Client_PngSize(bytes: Uint8Array): PictureSize {
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];
   if (
     bytes.byteLength < 24 || signature.some((b, i) => bytes[i] !== b) ||
@@ -304,7 +342,7 @@ export function Client_PngSize(bytes) {
 }
 
 /** Throws unless bytes is a PNG fit to be a game's icon. */
-export function Client_CheckIcon(bytes) {
+export function Client_CheckIcon(bytes: Uint8Array): void {
   const { width, height } = Client_PngSize(bytes);
   if (width !== ICON_SIZE || height !== ICON_SIZE) {
     throw new Error(
@@ -313,7 +351,7 @@ export function Client_CheckIcon(bytes) {
   }
 }
 
-const ENTITIES = {
+const ENTITIES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -322,21 +360,30 @@ const ENTITIES = {
 };
 
 // for element text and for quoted attributes
-const escape = (s) => s.replace(/[&<>"']/g, (c) => ENTITIES[c]);
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
 // Replaces the one match of pattern (a global RegExp) with make(...groups);
 // throws unless there is exactly one, so a changed page fails the build
 // rather than keeping Icaro's text. A function's result is taken as it is, so
 // a $ in a value stays a $.
-function replaceOne(page, pattern, make) {
+function replaceOne(
+  page: string,
+  pattern: RegExp,
+  make: (...groups: string[]) => string,
+): string {
   if ([...page.matchAll(pattern)].length !== 1) {
     throw new Error("the built page has no single " + pattern.source);
   }
-  return page.replace(pattern, (_, ...groups) => make(...groups));
+  return page.replace(pattern, (_, ...groups: string[]) => make(...groups));
 }
 
 // the value of attribute in the one tag that starts with start
-function setAttribute(page, start, attribute, value) {
+function setAttribute(
+  page: string,
+  start: string,
+  attribute: string,
+  value: string,
+): string {
   return replaceOne(
     page,
     new RegExp("(" + start + "[^>]*? " + attribute + '=")[^"]*(")', "g"),
@@ -347,26 +394,30 @@ function setAttribute(page, start, attribute, value) {
 /**
  * The built index.html with the game's title, description, address, share card
  * and icons, its name and lobby for the engine, and without Icaro's launch
- * images. share is the share picture's {
- * width, height }, or null for none; icon whether the game has one. With
- * neither, the card has no picture; without an icon, Icaro's mark stays.
- * style is the game's Client_StylePlan, or null for Icaro's look.
+ * images. share is the share picture's size, or null for none; icon whether
+ * the game has one. With neither, the card has no picture; without an icon,
+ * Icaro's mark stays. style is the game's Client_StylePlan, or null for
+ * Icaro's look.
  */
 export function Client_SettingsPage(
-  page,
-  settings,
-  { icon, share, style = null },
-) {
+  page: string,
+  settings: ClientGameSettings,
+  { icon, share, style = null }: {
+    icon: boolean;
+    share: PictureSize | null;
+    style?: StylePlan | null;
+  },
+): string {
   const { name, description, url } = settings;
   let out = replaceOne(
     page,
     /<title>[^<]*<\/title>/g,
     () => "<title>" + escape(name) + "</title>",
   );
-  const meta = (key, value) => {
+  const meta = (key: string, value: string) => {
     out = setAttribute(out, "<meta " + key + '"', "content", value);
   };
-  const forEngine = [[PAGE_NAME_META, name]];
+  const forEngine: [string, string][] = [[PAGE_NAME_META, name]];
   if (settings.lobby !== undefined) {
     // as ?server= writes it, so a link to it isn't asked about
     forEngine.push([PAGE_LOBBY_META, settings.lobby.replace(/\/lobby$/, "")]);
@@ -452,8 +503,12 @@ export function Client_SettingsPage(
 }
 
 /** manifest.webmanifest's text for the installed app of a game. */
-export function Client_SettingsManifest(json, settings, { icon }) {
-  const manifest = JSON.parse(json);
+export function Client_SettingsManifest(
+  json: string,
+  settings: ClientGameSettings,
+  { icon }: { icon: boolean },
+): string {
+  const manifest: Record<string, unknown> = JSON.parse(json);
   manifest.name = settings.name;
   manifest.short_name = settings.shortName ?? settings.name;
   manifest.description = settings.description;
@@ -473,7 +528,10 @@ export function Client_SettingsManifest(json, settings, { icon }) {
  * privacy/index.html naming the game, with its contact in place of Icaro's, or
  * with no contact section when it gives none.
  */
-export function Client_SettingsPrivacy(page, settings) {
+export function Client_SettingsPrivacy(
+  page: string,
+  settings: ClientGameSettings,
+): string {
   const name = escape(settings.name);
   let section = "";
   if (settings.contact !== undefined) {
@@ -503,8 +561,11 @@ export function Client_SettingsPrivacy(page, settings) {
  * sw.js precaching a game's own icon, backdrops and font in place of the
  * Icaro files they replace. style is the game's Client_StylePlan, or null.
  */
-export function Client_SettingsServiceWorker(sw, { icon, style = null }) {
-  const swap = (out, path, paths) =>
+export function Client_SettingsServiceWorker(
+  sw: string,
+  { icon, style = null }: { icon: boolean; style?: StylePlan | null },
+): string {
+  const swap = (out: string, path: string, paths: string[]) =>
     Client_ReplaceOnce(
       out,
       '  "' + path + '",\n',
@@ -517,7 +578,9 @@ export function Client_SettingsServiceWorker(sw, { icon, style = null }) {
   }
   if (style !== null && style.wide !== null) {
     // the Game data page shows the same backdrop, so neither of Icaro's is used
-    out = swap(out, ICARO_BACKDROPS[0], [...new Set([style.wide, style.tall])]);
+    out = swap(out, ICARO_BACKDROPS[0], [
+      ...new Set([style.wide, style.tall ?? style.wide]),
+    ]);
     out = swap(out, ICARO_BACKDROPS[1], []);
   }
   if (style !== null && style.font !== null) {
@@ -528,7 +591,7 @@ export function Client_SettingsServiceWorker(sw, { icon, style = null }) {
 
 // What each file of a game's style must start with, by extension: a name that
 // says .png is no proof, and the page serves the file under its own name
-const STYLE_MAGIC = {
+const STYLE_MAGIC: Record<string, number[][] | undefined> = {
   png: [[137, 80, 78, 71, 13, 10, 26, 10]],
   jpg: [[0xff, 0xd8, 0xff]],
   woff2: [[0x77, 0x4f, 0x46, 0x32]],
@@ -538,17 +601,21 @@ const STYLE_MAGIC = {
 };
 
 // how the page names each font: its MIME type, and its @font-face format()
-const FONT_KINDS = {
+const FONT_KINDS: Record<string, { type: string; format: string }> = {
   woff2: { type: "font/woff2", format: "woff2" },
   woff: { type: "font/woff", format: "woff" },
   ttf: { type: "font/ttf", format: "truetype" },
   otf: { type: "font/otf", format: "opentype" },
 };
 
-const styleExt = (name) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+const styleExt = (name: string) =>
+  name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 
 /** Throws unless bytes begin as a file called name (by its extension) does. */
-export function Client_CheckStyleFile(name, bytes) {
+export function Client_CheckStyleFile(
+  name: string,
+  bytes: Uint8Array,
+): void {
   const ext = styleExt(name);
   const heads = STYLE_MAGIC[ext];
   if (
@@ -559,16 +626,34 @@ export function Client_CheckStyleFile(name, bytes) {
   }
 }
 
+/** The bytes of the files a style names, by the setting that names each. */
+export interface StyleFiles {
+  backdropWide?: Uint8Array<ArrayBuffer> | null;
+  backdropTall?: Uint8Array<ArrayBuffer> | null;
+  font?: Uint8Array<ArrayBuffer> | null;
+}
+
+/** Where a style's files go in a built client, and how the page names them. */
+export interface StylePlan {
+  files: [path: string, bytes: Uint8Array<ArrayBuffer>][];
+  /** the backdrops' paths; given one, it is both */
+  wide: string | null;
+  tall: string | null;
+  font: { path: string; type: string; format: string } | null;
+  accent: string | null;
+  loadingText: string | null;
+}
+
 /**
- * Where a game's style files go in a built client, and how the page names
- * them: { files: [[path, bytes]], wide, tall, font: { path, type, format } or
- * null, accent, loadingText }. style is settings.style; files holds the bytes
- * of the files it names, { backdropWide, backdropTall, font }. A game's file
- * names never reach the page: the paths are fixed, with a checked extension.
- * Given one backdrop, it is both.
+ * The plan for a game's style, given the bytes of the files it names. A game's
+ * file names never reach the page: the paths are fixed, with a checked
+ * extension.
  */
-export function Client_StylePlan(style, files) {
-  const plan = {
+export function Client_StylePlan(
+  style: GameStyle,
+  files: StyleFiles,
+): StylePlan {
+  const plan: StylePlan = {
     files: [],
     wide: null,
     tall: null,
@@ -576,7 +661,11 @@ export function Client_StylePlan(style, files) {
     accent: style.accent ?? null,
     loadingText: style.loadingText ?? null,
   };
-  const put = (path, name, bytes) => {
+  const put = (
+    path: string,
+    name: string,
+    bytes: Uint8Array<ArrayBuffer> | null | undefined,
+  ) => {
     if (bytes === undefined || bytes === null) {
       throw new Error("no bytes for " + name);
     }
@@ -587,7 +676,7 @@ export function Client_StylePlan(style, files) {
     const [side, name, bytes] of [
       ["wide", style.backdropWide, files.backdropWide],
       ["tall", style.backdropTall, files.backdropTall],
-    ]
+    ] as const
   ) {
     if (name === undefined) continue;
     plan[side] = put(
@@ -609,8 +698,8 @@ export function Client_StylePlan(style, files) {
 }
 
 // the colour's relative luminance, as WCAG 2 has it
-function luminance([r, g, b]) {
-  const lin = (c) => {
+function luminance([r, g, b]: Rgb): number {
+  const lin = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
@@ -618,8 +707,9 @@ function luminance([r, g, b]) {
 }
 
 /** The contrast ratio of an accent (#rrggbb) against the launcher's background. */
-export function Client_AccentContrast(hex) {
-  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export function Client_AccentContrast(hex: string): number {
+  const part = (i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const rgb: Rgb = [part(1), part(3), part(5)];
   const [hi, lo] = [luminance(rgb), luminance(LAUNCHER_BACKGROUND)].sort((
     a,
     b,
@@ -628,7 +718,9 @@ export function Client_AccentContrast(hex) {
 }
 
 /** What a build should warn about in the settings, which are still valid. */
-export function Client_StyleWarnings(settings) {
+export function Client_StyleWarnings(
+  settings: Pick<ClientGameSettings, "style">,
+): string[] {
   const accent = settings.style?.accent;
   if (accent === undefined) return [];
   const ratio = Client_AccentContrast(accent);
@@ -645,8 +737,8 @@ export function Client_StyleWarnings(settings) {
 // launcher's markup and CSS can change without breaking a game. Only plan's
 // checked paths and colour are written. A url() here is relative to the page,
 // as the CSS that reads it is, in this page and in a folder on itch.io's CDN.
-function styleBlock(plan) {
-  const rules = [];
+function styleBlock(plan: StylePlan): string {
+  const rules: string[] = [];
   if (plan.accent !== null) {
     rules.push(
       "--g-accent: " + plan.accent + ";",
@@ -655,7 +747,7 @@ function styleBlock(plan) {
   }
   // a game's own picture and font are not pixel art
   if (plan.font !== null) rules.push("--g-smooth: auto;");
-  const media = [];
+  const media: string[] = [];
   if (plan.wide !== null) {
     rules.push('--g-still: url("' + plan.wide + '");', "--g-render: auto;");
     if (plan.tall !== plan.wide) {
@@ -673,7 +765,7 @@ function styleBlock(plan) {
 // the game's look in the built page: its properties, and its font in place of
 // Icaro's (a font's src can't be a custom property). Vite minifies the page's
 // CSS, so the rule is matched as it is written there too.
-function applyStyle(page, plan) {
+function applyStyle(page: string, plan: StylePlan): string {
   let out = page;
   const block = styleBlock(plan);
   if (block !== "") {
@@ -684,18 +776,18 @@ function applyStyle(page, plan) {
       "index.html has no single </head>",
     );
   }
-  if (plan.font === null) return out;
+  const { font } = plan;
+  if (font === null) return out;
   out = replaceOne(
     out,
     /<link rel="preload" href="static\/icaro\.woff" as="font" type="font\/woff" crossorigin>/g,
     () =>
-      '<link rel="preload" href="' + plan.font.path + '" as="font" type="' +
-      plan.font.type + '" crossorigin>',
+      '<link rel="preload" href="' + font.path + '" as="font" type="' +
+      font.type + '" crossorigin>',
   );
   return replaceOne(
     out,
     /src:\s*url\("?static\/icaro\.woff"?\)\s*format\("woff"\);?/g,
-    () =>
-      'src: url("' + plan.font.path + '") format("' + plan.font.format + '");',
+    () => 'src: url("' + font.path + '") format("' + font.format + '");',
   );
 }

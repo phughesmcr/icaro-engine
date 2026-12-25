@@ -1,10 +1,10 @@
 // Origin: Icaro
 // What a page built for a game says of itself in its <meta> tags, which
-// tools/client-build/ writes (join.js, and game_settings.js from the game's
+// tools/client-build/ writes (join.ts, and game_settings.ts from the game's
 // icaro.json). These come from the page alone, never a pak: a pak a player or a link adds must
 // not name the site, nor choose a lobby that is used without asking.
 
-/** The <meta name> of the game directory the page starts (join.js). */
+/** The <meta name> of the game directory the page starts (join.ts). */
 export const PAGE_GAME_META = "icaro-game";
 
 /** The <meta name> of the game's name. */
@@ -15,12 +15,12 @@ export const PAGE_LOBBY_META = "icaro-lobby";
 
 /**
  * The <meta name> of a page built for a single-player game, icaro.json's
- * players.max of 1 (tools/client-build/game_settings.js). It offers no rooms.
+ * players.max of 1 (tools/client-build/game_settings.ts). It offers no rooms.
  */
 export const PAGE_SOLO_META = "icaro-solo";
 
 /**
- * The <meta name> of a page packaged for itch.io (tools/client-build/itch.js),
+ * The <meta name> of a page packaged for itch.io (tools/client-build/itch.ts),
  * holding the address of the game's itch page, icaro.json's url. It has no
  * service worker, and itch's games share one origin.
  */

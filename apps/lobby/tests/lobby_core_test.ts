@@ -1,26 +1,40 @@
 // Tests for the lobby Durable Object's logic (apps/lobby/worker/src/
-// lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
+// lobby_core.ts) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, TURN credentials, the
 // stored limits and the usage alert.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertInstanceOf,
+} from "../../../tests/support/assert.ts";
+import {
+  FakeContext,
+  FakeHibernatableSocket,
+  mintedCount,
+} from "../../../tests/support/fake_durable_object.ts";
+import { required } from "../../../tests/support/required.ts";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,
+  type LobbyEnv,
   TURN_REFRESH_FRACTION,
   TURN_TTL_SECONDS,
-} from "../worker/src/lobby_core.js";
+} from "../worker/src/lobby_core.ts";
 import {
+  type LobbyFetch,
   TURN_ALERT_REPEAT_MS,
   TURN_USAGE_TTL_MS,
-} from "../worker/src/turn_budget.js";
+} from "../worker/src/turn_budget.ts";
 import {
+  type IceServer,
   LOBBY_TIMED_OUT,
   RTC_DEFAULT_ICE_SERVERS,
   RTC_LOBBY_LIMITS,
+  type RtcRoomRecord,
+  type RtcSessionRecord,
 } from "../lobby_rtc.ts";
 import {
-  Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
   LOBBY_HEARTBEAT,
@@ -35,85 +49,76 @@ import {
 } from "../../../src/net/protocol/lobby.ts";
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
-// A hibernatable WebSocket's server end
-class FakeHibernatableSocket {
-  constructor() {
-    this.sent = [];
-    this.closed = null;
-    this.attachment = undefined;
-  }
-
-  send(bytes) {
-    if (this.closed !== null) throw new Error("closed");
-    const frame = Lobby_DecodeFrame(new Uint8Array(bytes));
-    const text = decoder.decode(frame.data);
-    this.sent.push({
-      type: frame.type,
-      body: frame.type === LOBBY_ERROR ? text : JSON.parse(text),
-    });
-  }
-
-  close(code, reason) {
-    if (this.closed !== null) throw new Error("already closed");
-    this.closed = { code, reason };
-  }
-
-  serializeAttachment(value) {
-    this.attachment = JSON.stringify(value);
-  }
-
-  deserializeAttachment() {
-    return this.attachment === undefined ? null : JSON.parse(this.attachment);
-  }
+/** The answer to a LOBBY_LIST that asks for `info` */
+interface ListInfo {
+  publicRooms: boolean;
+  rooms: RtcRoomRecord[];
 }
 
-// ctx.storage.kv: values are structured clones, as the real one stores them
-function fakeKv() {
-  const entries = new Map();
-  return {
-    entries,
-    get: (key) =>
-      entries.has(key) ? structuredClone(entries.get(key)) : undefined,
-    put: (key, value) => {
-      entries.set(key, structuredClone(value));
-    },
-    delete: (key) => entries.delete(key),
-    *list({ prefix = "" } = {}) {
-      for (const key of [...entries.keys()].sort()) {
-        if (key.startsWith(prefix)) {
-          yield [key, structuredClone(entries.get(key))];
-        }
-      }
-    },
-  };
+/** The text of the i-th frame sent to ws, which must be of the given type */
+function sentText(ws: FakeHibernatableSocket, i: number, type: number): string {
+  const { type: sent, text } = required(ws.sent[i], "frame " + i);
+  assertEqual(sent, type, "the type of frame " + i + " (" + text + ")");
+  return text;
 }
 
-function fakeCtx() {
-  const ctx = {
-    sockets: [],
-    alarm: null,
-    acceptWebSocket(ws) {
-      ctx.sockets.push(ws);
-    },
-    getWebSockets() {
-      return ctx.sockets.filter((ws) => ws.closed === null);
-    },
-    storage: {
-      // A SQLite-backed object's synchronous key-value API
-      kv: fakeKv(),
-      getAlarm: () => Promise.resolve(ctx.alarm),
-      setAlarm: (ms) => {
-        ctx.alarm = ms;
-        return Promise.resolve();
-      },
-    },
-  };
-  return ctx;
+/** The room a LOBBY_HOST, LOBBY_JOIN or LOBBY_RENEW was answered with */
+function roomOf(ws: FakeHibernatableSocket): RtcRoomRecord {
+  return JSON.parse(sentText(ws, 0, LOBBY_ROOMS));
 }
 
-function frame(type, value) {
+/** The rooms a LOBBY_LIST was answered with */
+function listOf(ws: FakeHibernatableSocket): RtcRoomRecord[] {
+  const rooms = JSON.parse(sentText(ws, 0, LOBBY_ROOMS));
+  assert(Array.isArray(rooms), "a list of rooms");
+  return rooms;
+}
+
+/** The ICE servers in the i-th frame */
+function iceOf(ws: FakeHibernatableSocket, i = 1): IceServer[] {
+  return JSON.parse(sentText(ws, i, LOBBY_ICE));
+}
+
+/** Who a relayed signal in the i-th frame is from */
+function relayedFrom(ws: FakeHibernatableSocket, i: number): string {
+  const signal: { from: string } = JSON.parse(
+    sentText(ws, i, LOBBY_SIGNAL_RELAY),
+  );
+  return signal.from;
+}
+
+/** The record _save() kept on the socket */
+function savedRecord(ws: FakeHibernatableSocket): RtcSessionRecord {
+  const saved: { record: RtcSessionRecord } = JSON.parse(
+    required(ws.attachment, "an attachment"),
+  );
+  return saved.record;
+}
+
+/** A text body, which every request but Siteverify's has */
+function textBody(init: RequestInit): string {
+  if (typeof init.body !== "string") throw new Error("not a text body");
+  return init.body;
+}
+
+/** What a request for TURN credentials asks for */
+function mintBody(init: RequestInit): { ttl: number } {
+  return JSON.parse(textBody(init));
+}
+
+/** What the alert webhook is sent */
+function alertBody(init: RequestInit): { text: string; content: string } {
+  return JSON.parse(textBody(init));
+}
+
+/** Siteverify's form fields */
+function formBody(init: RequestInit): URLSearchParams {
+  assertInstanceOf(init.body, URLSearchParams);
+  return init.body;
+}
+
+function frame(type: number, value?: unknown): ArrayBuffer {
   const data = value === undefined ?
     new Uint8Array(0) :
     typeof value === "string" ?
@@ -122,14 +127,17 @@ function frame(type, value) {
   return Lobby_EncodeFrame(type, data).buffer;
 }
 
-async function connect(core, ip) {
+async function connect(
+  core: LobbyCore,
+  ip: string,
+): Promise<FakeHibernatableSocket> {
   const ws = new FakeHibernatableSocket();
   await core.accept(ws, ip);
   return ws;
 }
 
 Deno.test("Cloudflare lobby: LIST and CREATE are one request per socket", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 1000 };
   const core = new LobbyCore(ctx, {}, { now: () => clock.t });
 
@@ -147,49 +155,49 @@ Deno.test("Cloudflare lobby: LIST and CREATE are one request per socket", async 
   const old = await connect(core, "10.0.0.2");
   await core.message(old, frame(LOBBY_LIST));
   assertEqual(
-    JSON.stringify(old.sent[0].body),
+    sentText(old, 0, LOBBY_ROOMS),
     "[]",
     "an empty LIST gets no browser-hosted rooms",
   );
-  assertEqual(old.closed.code, 1000, "closed after the reply");
+  assertEqual(old.closed?.code, 1000, "closed after the reply");
 
   const lister = await connect(core, "10.0.0.2");
   await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
-  assertEqual(lister.sent[0].body.length, 1, "public room listed");
-  assertEqual(lister.sent[0].body[0].hostName, "Pub", "its record");
+  assertEqual(listOf(lister).length, 1, "public room listed");
+  assertEqual(listOf(lister)[0].hostName, "Pub", "its record");
 
   const asker = await connect(core, "10.0.0.2");
   await core.message(asker, frame(LOBBY_LIST, { rtc: true, info: true }));
-  assertEqual(asker.sent[0].body.publicRooms, true, "the list is on");
-  assertEqual(asker.sent[0].body.rooms.length, 1, "with its rooms");
+  const info: ListInfo = JSON.parse(sentText(asker, 0, LOBBY_ROOMS));
+  assertEqual(info.publicRooms, true, "the list is on");
+  assertEqual(info.rooms.length, 1, "with its rooms");
 
   const joiner = await connect(core, "10.0.0.2");
   await core.message(joiner, frame(LOBBY_JOIN, "ABC123"));
   assertEqual(
-    joiner.sent[0].body,
+    sentText(joiner, 0, LOBBY_ERROR),
     "Room not found. The game may have ended.",
     "a code with no room",
   );
 
   const garbage = await connect(core, "10.0.0.2");
   await core.message(garbage, "text");
-  assertEqual(garbage.closed.code, 1002, "text frames are malformed");
+  assertEqual(garbage.closed?.code, 1002, "text frames are malformed");
 
   assertEqual(hostWs.closed, null, "the host stays");
   assertEqual(core.lobby.sessions.size, 1, "only the host left");
 });
 
 Deno.test("Cloudflare lobby: host, join and relay survive hibernation", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 0 };
   const first = new LobbyCore(ctx, {}, { now: () => clock.t });
 
   const hostWs = await connect(first, "10.0.0.1");
   await first.message(hostWs, frame(LOBBY_HOST, { maxPlayers: 4 }));
-  const room = hostWs.sent[0].body;
-  assertEqual(hostWs.sent[1].type, LOBBY_ICE, "ICE servers");
+  const room = roomOf(hostWs);
   assertEqual(
-    JSON.stringify(hostWs.sent[1].body),
+    sentText(hostWs, 1, LOBBY_ICE),
     JSON.stringify(RTC_DEFAULT_ICE_SERVERS),
     "STUN without TURN secrets",
   );
@@ -209,34 +217,32 @@ Deno.test("Cloudflare lobby: host, join and relay survive hibernation", async ()
       data: { type: "offer", sdp: "v=0" },
     }),
   );
-  const offer = hostWs.sent[2];
-  assertEqual(offer.type, LOBBY_SIGNAL_RELAY, "offer relayed after waking");
+  const joinerId = relayedFrom(hostWs, 2); // the offer, relayed after waking
   await second.message(
     hostWs,
     frame(LOBBY_SIGNAL, {
-      to: offer.body.from,
+      to: joinerId,
       kind: "answer",
       data: { type: "answer", sdp: "v=0" },
     }),
   );
-  assertEqual(joinWs.sent[2].type, LOBBY_SIGNAL_RELAY, "answer relayed");
-  assertEqual(joinWs.sent[2].body.from, room.id, "from the room");
+  assertEqual(relayedFrom(joinWs, 2), room.id, "answer relayed from the room");
 
   // The host's socket closes: its room goes
   second.closed(hostWs, 1006);
-  assertEqual(hostWs.closed.code, 1000, "closed with a sendable code");
+  assertEqual(hostWs.closed?.code, 1000, "closed with a sendable code");
   assertEqual(second.lobby.hasRoom(room.id), false, "room gone");
 });
 
 Deno.test("Cloudflare lobby: after a deploy drops every socket, the host takes its room back from storage", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const env = {};
   const first = new LobbyCore(ctx, env, { now: () => 0 });
   const hostWs = await connect(first, "10.0.0.1");
   await first.message(hostWs, frame(LOBBY_HOST, { resume: true }));
-  const room = hostWs.sent[0].body;
+  const room = roomOf(hostWs);
   assertEqual(
-    hostWs.attachment.includes(room.ticket),
+    required(hostWs.attachment).includes(required(room.ticket)),
     false,
     "the ticket is in storage, not the socket",
   );
@@ -248,12 +254,12 @@ Deno.test("Cloudflare lobby: after a deploy drops every socket, the host takes i
     backWs,
     frame(LOBBY_HOST, { resume: true, room: room.id, ticket: room.ticket }),
   );
-  assertEqual(backWs.sent[0].body.id, room.id, "the same code");
+  assertEqual(roomOf(backWs).id, room.id, "the same code");
   assertEqual(backWs.closed, null, "hosting");
 });
 
 Deno.test("Cloudflare lobby: on waking, a socket that can't be restored is closed", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 0 };
   const first = new LobbyCore(ctx, {}, { now: () => clock.t });
   const kept = await connect(first, "10.0.0.1");
@@ -275,7 +281,7 @@ Deno.test("Cloudflare lobby: on waking, a socket that can't be restored is close
 });
 
 Deno.test("Cloudflare lobby: the alarm drops silent hosts and stops once no socket is open", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 0 };
   const core = new LobbyCore(ctx, {}, { now: () => clock.t });
   const live = await connect(core, "10.0.0.1");
@@ -287,7 +293,7 @@ Deno.test("Cloudflare lobby: the alarm drops silent hosts and stops once no sock
   await core.message(live, frame(LOBBY_HEARTBEAT, { players: 2 }));
   clock.t = RTC_LOBBY_LIMITS.heartbeatTimeoutMs + 1;
   await core.alarm();
-  assertEqual(silent.closed.code, 1000, "silent host closed");
+  assertEqual(silent.closed?.code, 1000, "silent host closed");
   assertEqual(live.closed, null, "live host kept");
   assertEqual(ctx.alarm, clock.t + ALARM_INTERVAL_MS, "next alarm");
 
@@ -303,7 +309,7 @@ const BUDGET_ENV = {
   TURN_ANALYTICS_ACCOUNT_ID: "account",
   TURN_ANALYTICS_API_TOKEN: "analytics",
 };
-function withUsage(mint, bytes = () => 0) {
+function withUsage(mint: LobbyFetch, bytes = () => 0): LobbyFetch {
   return (url, init) =>
     url.endsWith("/graphql") ?
       Promise.resolve(Response.json({
@@ -322,13 +328,13 @@ function withUsage(mint, bytes = () => 0) {
 }
 
 Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN when minting fails", async () => {
-  const requests = [];
+  const requests: { url: string; init: RequestInit }[] = [];
   const env = {
     ...BUDGET_ENV,
     TURN_KEY_ID: "key id",
     TURN_KEY_API_TOKEN: "token",
   };
-  const fetch = (url, init) => {
+  const fetch: LobbyFetch = (url, init) => {
     requests.push({ url, init });
     return Promise.resolve(
       new Response(
@@ -354,7 +360,7 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
       ),
     );
   };
-  const core = new LobbyCore(fakeCtx(), env, {
+  const core = new LobbyCore(new FakeContext(), env, {
     fetch: withUsage(fetch),
     now: () => 0,
   });
@@ -371,9 +377,13 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
     "endpoint",
   );
   assertEqual(requests[0].init.method, "POST", "method");
-  assertEqual(requests[0].init.headers.authorization, "Bearer token", "token");
-  assertEqual(JSON.parse(requests[0].init.body).ttl, TURN_TTL_SECONDS, "ttl");
-  const servers = hostWs.sent[1].body;
+  assertEqual(
+    new Headers(requests[0].init.headers).get("authorization"),
+    "Bearer token",
+    "token",
+  );
+  assertEqual(mintBody(requests[0].init).ttl, TURN_TTL_SECONDS, "ttl");
+  const servers = iceOf(hostWs);
   assertEqual(
     JSON.stringify(servers.map((s) => s.urls)),
     JSON.stringify([["stun:stun.cloudflare.com:3478"], [
@@ -383,7 +393,7 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
   );
   assertEqual(servers[1].credential, "c", "credential passed on");
 
-  const down = new LobbyCore(fakeCtx(), env, {
+  const down = new LobbyCore(new FakeContext(), env, {
     fetch: withUsage(() =>
       Promise.resolve(new Response("no", { status: 500 }))
     ),
@@ -392,17 +402,17 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
   const ws = await connect(down, "10.0.0.1");
   await down.message(ws, frame(LOBBY_HOST, {}));
   assertEqual(
-    JSON.stringify(ws.sent[1].body),
+    sentText(ws, 1, LOBBY_ICE),
     JSON.stringify(RTC_DEFAULT_ICE_SERVERS),
     "STUN on failure",
   );
 });
 
 Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its socket before they expire", async () => {
-  const bodies = [];
+  const bodies: { ttl: number }[] = [];
   let n = 0;
-  const fetch = (_url, init) => {
-    bodies.push(JSON.parse(init.body));
+  const fetch: LobbyFetch = (_url, init) => {
+    bodies.push(mintBody(init));
     n++;
     return Promise.resolve(
       new Response(
@@ -424,7 +434,7 @@ Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its so
     TURN_KEY_API_TOKEN: "token",
     TURN_TTL_SECONDS: "1200",
   };
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const core = new LobbyCore(ctx, env, {
     fetch: withUsage(fetch),
     now: () => clock.t,
@@ -432,7 +442,7 @@ Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its so
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(bodies[0].ttl, 1200, "TURN_TTL_SECONDS overrides");
-  assertEqual(hostWs.sent[1].body[0].username, "u1", "first credentials");
+  assertEqual(iceOf(hostWs)[0].username, "u1", "first credentials");
 
   // Waking from hibernation keeps the time they were minted
   const woken = new LobbyCore(ctx, env, {
@@ -446,12 +456,14 @@ Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its so
   clock.t = refreshAt;
   await woken.message(hostWs, frame(LOBBY_HEARTBEAT, { players: 1 }));
   assertEqual(hostWs.sent.length, 3, "one frame");
-  assertEqual(hostWs.sent[2].type, LOBBY_ICE, "LOBBY_ICE");
-  assertEqual(hostWs.sent[2].body[0].username, "u2", "fresh credentials");
+  assertEqual(iceOf(hostWs, 2)[0].username, "u2", "fresh credentials");
   assertEqual(bodies.length, 2, "minted once more");
 
   // No TURN key: no refresh, and nothing minted
-  const plain = new LobbyCore(fakeCtx(), {}, { fetch, now: () => clock.t });
+  const plain = new LobbyCore(new FakeContext(), {}, {
+    fetch,
+    now: () => clock.t,
+  });
   const ws = await connect(plain, "10.0.0.2");
   await plain.message(ws, frame(LOBBY_HOST, {}));
   clock.t += 100 * 3600 * 1000;
@@ -466,9 +478,10 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_HOST needs a token ch
     TURNSTILE_SECRET: "secret",
     TURNSTILE_HOSTNAMES: "anglezarke.games",
   };
-  const siteverify = [];
-  const fetch = (url, init) => {
-    const body = new URLSearchParams(init.body);
+  const siteverify: Record<"url" | "secret" | "token" | "ip", string | null>[] =
+    [];
+  const fetch: LobbyFetch = (url, init) => {
+    const body = formBody(init);
     siteverify.push({
       url,
       secret: body.get("secret"),
@@ -488,22 +501,26 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_HOST needs a token ch
       )),
     );
   };
-  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const core = new LobbyCore(new FakeContext(), env, { fetch, now: () => 0 });
 
   const asked = await connect(core, "10.0.0.1");
   await core.message(asked, frame(LOBBY_HOST, {}));
   assertEqual(asked.sent[0].type, 0x86, "LOBBY_VERIFY");
   assertEqual(
-    JSON.stringify(asked.sent[0].body),
+    asked.sent[0].text,
     '{"sitekey":"sitekey","action":"create_room"}',
     "challenge",
   );
-  assertEqual(asked.closed.code, 1000, "one request per socket until it hosts");
+  assertEqual(
+    asked.closed?.code,
+    1000,
+    "one request per socket until it hosts",
+  );
 
   const refused = await connect(core, "10.0.0.1");
   await core.message(refused, frame(LOBBY_HOST, { turnstile: "bad" }));
   assertEqual(
-    refused.sent[0].body,
+    sentText(refused, 0, LOBBY_ERROR),
     "Verification failed. Try again.",
     "refused",
   );
@@ -517,43 +534,43 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_HOST needs a token ch
   assertEqual(siteverify[1].ip, "10.0.0.1", "client IP");
 
   // Without the sitekey the check is off
-  const off = new LobbyCore(fakeCtx(), {}, { fetch, now: () => 0 });
+  const off = new LobbyCore(new FakeContext(), {}, { fetch, now: () => 0 });
   const plain = await connect(off, "10.0.0.1");
   await off.message(plain, frame(LOBBY_HOST, {}));
   assertEqual(plain.sent[0].type, LOBBY_ROOMS, "hosted without a token");
 });
 
 Deno.test("Cloudflare lobby: LIST and CREATE on a host's socket are refused", async () => {
-  const core = new LobbyCore(fakeCtx(), {}, { now: () => 0 });
+  const core = new LobbyCore(new FakeContext(), {}, { now: () => 0 });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, { public: true }));
   await core.message(hostWs, frame(LOBBY_LIST, { rtc: true }));
   assertEqual(
-    hostWs.sent[2].body,
+    sentText(hostWs, 2, LOBBY_ERROR),
     "Not available on this connection",
     "LIST refused",
   );
-  // lobby_rtc_test.js checks the rate limit behind handleLongLived
+  // lobby_rtc_test.ts checks the rate limit behind handleLongLived
   assertEqual(hostWs.closed, null, "the host stays");
 });
 
 Deno.test("Cloudflare lobby: the alarm closes a silent host that another client's LIST dropped", async () => {
   const clock = { t: 0 };
-  const core = new LobbyCore(fakeCtx(), {}, { now: () => clock.t });
+  const core = new LobbyCore(new FakeContext(), {}, { now: () => clock.t });
   const silent = await connect(core, "10.0.0.1");
   await core.message(silent, frame(LOBBY_HOST, { public: true }));
 
   clock.t = RTC_LOBBY_LIMITS.heartbeatTimeoutMs + 1;
   const lister = await connect(core, "10.0.0.2");
   await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
-  assertEqual(lister.sent[0].body.length, 0, "not listed");
+  assertEqual(listOf(lister).length, 0, "not listed");
   await core.alarm();
   assertEqual(silent.closed?.code, 1000, "its socket is closed");
   assertEqual(core.sockets.size, 0, "no socket kept");
 });
 
 Deno.test("Cloudflare lobby: a late first frame that nothing else dropped is served in full", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 0 };
   const core = new LobbyCore(ctx, {}, { now: () => clock.t });
   const late = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
@@ -563,15 +580,15 @@ Deno.test("Cloudflare lobby: a late first frame that nothing else dropped is ser
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(hostWs.sent[0]?.type, LOBBY_ROOMS, "hosted");
   assertEqual(hostWs.closed, null, "the host stays");
-  assertEqual(hostWs.deserializeAttachment().record.role, "host", "saved");
-  const room = hostWs.sent[0].body;
+  assertEqual(savedRecord(hostWs).role, "host", "saved");
+  const room = roomOf(hostWs);
 
   const joinWs = await connect(core, "10.0.0.2");
   clock.t += late;
   await core.message(joinWs, frame(LOBBY_JOIN, room.id));
   assertEqual(joinWs.sent[0]?.type, LOBBY_ROOMS, "joined");
   assertEqual(joinWs.closed, null, "the joiner stays");
-  assertEqual(joinWs.deserializeAttachment().record.role, "joiner", "saved");
+  assertEqual(savedRecord(joinWs).role, "joiner", "saved");
   assertEqual(core.lobby.rooms.size, 1, "one room");
   assertEqual(core.lobby.peers.size, 1, "one peer");
   assertEqual(core.lobby.sessions.size, 2, "each with a session");
@@ -585,10 +602,10 @@ Deno.test("Cloudflare lobby: a late first frame that nothing else dropped is ser
 
 Deno.test("Cloudflare lobby: a HOST or JOIN on a dropped session gets an error and a close", async () => {
   const clock = { t: 0 };
-  const core = new LobbyCore(fakeCtx(), {}, { now: () => clock.t });
+  const core = new LobbyCore(new FakeContext(), {}, { now: () => clock.t });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
-  const room = hostWs.sent[0].body;
+  const room = roomOf(hostWs);
 
   const lateHost = await connect(core, "10.0.0.2");
   const lateJoin = await connect(core, "10.0.0.3");
@@ -602,7 +619,7 @@ Deno.test("Cloudflare lobby: a HOST or JOIN on a dropped session gets an error a
   for (const ws of [lateHost, lateJoin]) {
     assertEqual(ws.sent.length, 1, "one reply");
     assertEqual(ws.sent[0].type, LOBBY_ERROR, "an error");
-    assertEqual(ws.sent[0].body, LOBBY_TIMED_OUT, "timed out");
+    assertEqual(ws.sent[0].text, LOBBY_TIMED_OUT, "timed out");
     assertEqual(ws.closed?.code, 1000, "closed");
   }
   await core.message(lateBeat, frame(LOBBY_HEARTBEAT, {}));
@@ -619,13 +636,13 @@ Deno.test("Cloudflare lobby: a HOST dropped while Siteverify answers gets an err
     TURNSTILE_SECRET: "secret",
     TURNSTILE_HOSTNAMES: "anglezarke.games",
   };
-  let answer = null;
-  const fetch = () =>
-    new Promise((resolve) => {
-      answer = resolve;
-    });
+  const verdict = Promise.withResolvers<Response>();
+  const fetch = () => verdict.promise;
   const clock = { t: 0 };
-  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => clock.t });
+  const core = new LobbyCore(new FakeContext(), env, {
+    fetch,
+    now: () => clock.t,
+  });
 
   const hostWs = await connect(core, "10.0.0.1");
   const pending = core.message(
@@ -635,7 +652,7 @@ Deno.test("Cloudflare lobby: a HOST dropped while Siteverify answers gets an err
   clock.t = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
   const lister = await connect(core, "10.0.0.2");
   await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
-  answer(
+  verdict.resolve(
     new Response(JSON.stringify({
       success: true,
       action: "create_room",
@@ -644,34 +661,34 @@ Deno.test("Cloudflare lobby: a HOST dropped while Siteverify answers gets an err
   );
   await pending;
   assertEqual(hostWs.sent.length, 1, "one reply");
-  assertEqual(hostWs.sent[0].body, LOBBY_TIMED_OUT, "timed out");
+  assertEqual(sentText(hostWs, 0, LOBBY_ERROR), LOBBY_TIMED_OUT, "timed out");
   assertEqual(hostWs.closed?.code, 1000, "closed");
   assertEqual(core.lobby.rooms.size, 0, "no room");
 });
 
 Deno.test("Cloudflare lobby: a LIST payload is capped", async () => {
-  const core = new LobbyCore(fakeCtx(), {}, { now: () => 0 });
+  const core = new LobbyCore(new FakeContext(), {}, { now: () => 0 });
   const big = "x".repeat(RTC_LOBBY_LIMITS.maxRequestBytes + 1);
   const ws = await connect(core, "10.0.0.1");
   await core.message(ws, frame(LOBBY_LIST, big));
-  assertEqual(ws.sent[0].body, "Request too large", "refused");
+  assertEqual(sentText(ws, 0, LOBBY_ERROR), "Request too large", "refused");
   assertEqual(ws.closed?.code, 1000, "closed");
 });
 
 Deno.test("Cloudflare lobby: a public room with a refused name gets an error", async () => {
-  const core = new LobbyCore(fakeCtx(), {});
+  const core = new LobbyCore(new FakeContext(), {});
   const ws = await connect(core, "10.0.0.1");
   await core.message(
     ws,
     frame(LOBBY_HOST, { public: true, hostName: "www.spam.example" }),
   );
   assertEqual(ws.sent[0].type, LOBBY_ERROR, "error");
-  assertEqual(ws.closed.code, 1000, "one request, then closed");
+  assertEqual(ws.closed?.code, 1000, "one request, then closed");
   assertEqual(core.lobby.rooms.size, 0, "no room");
 });
 
 Deno.test("Cloudflare lobby: with PUBLIC_ROOMS off, every room is private and the list says so", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   // A room hosted while the list was on, restored by a lobby with it off
   let core = new LobbyCore(ctx, {});
   const before = await connect(core, "10.0.0.1");
@@ -684,32 +701,31 @@ Deno.test("Cloudflare lobby: with PUBLIC_ROOMS off, every room is private and th
     host,
     frame(LOBBY_HOST, { public: true, hostName: "www.example.com" }),
   );
-  assertEqual(host.sent[0].type, LOBBY_ROOMS, "still gets a room");
-  assertEqual(host.sent[0].body.public, false, "which is private");
+  assertEqual(roomOf(host).public, false, "still gets a room, a private one");
 
-  const list = async (request) => {
+  const list = async (request: { rtc: boolean; info?: boolean }) => {
     const ws = await connect(core, "10.0.0.3");
     await core.message(ws, frame(LOBBY_LIST, request));
-    return ws.sent[0].body;
+    return sentText(ws, 0, LOBBY_ROOMS);
   };
   assertEqual(
-    JSON.stringify(await list({ rtc: true })),
+    await list({ rtc: true }),
     "[]",
     "an older client still gets an array",
   );
   assertEqual(
-    JSON.stringify(await list({ rtc: true, info: true })),
+    await list({ rtc: true, info: true }),
     JSON.stringify({ publicRooms: false, rooms: [] }),
     "a client that asks learns the list is off",
   );
 
   const joiner = await connect(core, "10.0.0.3");
-  await core.message(joiner, frame(LOBBY_JOIN, before.sent[0].body.id));
-  assertEqual(joiner.sent[0].body.public, false, "restored room: private");
+  await core.message(joiner, frame(LOBBY_JOIN, roomOf(before).id));
+  assertEqual(roomOf(joiner).public, false, "restored room: private");
 });
 
 Deno.test("Cloudflare lobby: BLOCKED_HOSTS refuses a new room and removes a live one", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const before = new LobbyCore(ctx, {});
   const blocked = await connect(before, "10.0.0.9");
   await before.message(
@@ -725,12 +741,12 @@ Deno.test("Cloudflare lobby: BLOCKED_HOSTS refuses a new room and removes a live
 
   // The object restarts with the var set
   const core = new LobbyCore(ctx, { BLOCKED_HOSTS: "10.0.0.9" });
-  assertEqual(blocked.closed.code, 1008, "blocked host closed");
+  assertEqual(blocked.closed?.code, 1008, "blocked host closed");
   assertEqual(kept.closed, null, "other host stays");
   const list = await connect(core, "10.0.0.2");
   await core.message(list, frame(LOBBY_LIST, { rtc: true }));
   assertEqual(
-    list.sent[0].body.map((room) => room.hostName).join(),
+    listOf(list).map((room) => room.hostName).join(),
     "Good",
     "listed",
   );
@@ -742,7 +758,7 @@ Deno.test("Cloudflare lobby: BLOCKED_HOSTS refuses a new room and removes a live
 });
 
 Deno.test("Cloudflare lobby: an IP with too many idle sockets can't open another", async () => {
-  const core = new LobbyCore(fakeCtx(), {});
+  const core = new LobbyCore(new FakeContext(), {});
   for (let i = 0; i < RTC_LOBBY_LIMITS.maxIdleSessionsPerIp; i++) {
     await connect(core, "10.0.0.1");
   }
@@ -752,9 +768,9 @@ Deno.test("Cloudflare lobby: an IP with too many idle sockets can't open another
 
 Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner can renew them", async () => {
   assert(TURN_TTL_SECONDS <= 3600, "an hour or less");
-  const bodies = [];
-  const fetch = (_url, init) => {
-    bodies.push(JSON.parse(init.body));
+  const bodies: { ttl: number }[] = [];
+  const fetch: LobbyFetch = (_url, init) => {
+    bodies.push(mintBody(init));
     return Promise.resolve(
       new Response(
         JSON.stringify({
@@ -774,7 +790,7 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
     TURN_KEY_API_TOKEN: "token",
     TURN_TTL_SECONDS: "86400",
   };
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const clock = { t: 0 };
   const core = new LobbyCore(ctx, env, {
     fetch: withUsage(fetch),
@@ -783,11 +799,11 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(bodies[0].ttl, TURN_TTL_SECONDS, "the var can't lengthen it");
-  const code = hostWs.sent[0].body.id;
+  const code = roomOf(hostWs).id;
 
   const joinWs = await connect(core, "10.0.0.2");
   await core.message(joinWs, frame(LOBBY_JOIN, code));
-  const ticket = joinWs.sent[0].body.renew;
+  const ticket = roomOf(joinWs).renew;
   assertEqual(typeof ticket, "string", "the joiner's ticket");
   core.closed(joinWs, 1000);
 
@@ -803,14 +819,14 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
     renewWs,
     frame(LOBBY_RENEW, { room: code, renew: ticket }),
   );
-  assertEqual(renewWs.sent[0].body.iceTtl, TURN_TTL_SECONDS, "lifetime");
-  assertEqual(renewWs.sent[1].body[0].username, "u4", "fresh credentials");
-  assertEqual(renewWs.closed.code, 1000, "one request per socket");
+  assertEqual(roomOf(renewWs).iceTtl, TURN_TTL_SECONDS, "lifetime");
+  assertEqual(iceOf(renewWs)[0].username, "u4", "fresh credentials");
+  assertEqual(renewWs.closed?.code, 1000, "one request per socket");
 
   const bare = await connect(woken, "10.0.0.2");
   await woken.message(bare, frame(LOBBY_RENEW, code));
   assertEqual(
-    bare.sent[0].body,
+    sentText(bare, 0, LOBBY_ERROR),
     "Renewal refused. Rejoin the room.",
     "no ticket, no credentials",
   );
@@ -818,12 +834,12 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
 });
 
 Deno.test("Cloudflare lobby: per-IP limits are kept in storage, so hibernation doesn't reset them", async () => {
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const make = () => new LobbyCore(ctx, {}, { now: () => 0 });
   const first = make();
   const hostWs = await connect(first, "10.0.0.1");
   await first.message(hostWs, frame(LOBBY_HOST, {}));
-  const code = hostWs.sent[0].body.id;
+  const code = roomOf(hostWs).id;
   for (let n = 0; n < RTC_LOBBY_LIMITS.joinMissesPerIpPerWindow; n++) {
     const miss = await connect(first, "10.0.0.2");
     await first.message(miss, frame(LOBBY_JOIN, "ZZZZZZZZ"));
@@ -837,9 +853,10 @@ Deno.test("Cloudflare lobby: per-IP limits are kept in storage, so hibernation d
   const woken = make();
   const guess = await connect(woken, "10.0.0.2");
   await woken.message(guess, frame(LOBBY_JOIN, code));
+  const refusal = sentText(guess, 0, LOBBY_ERROR);
   assert(
-    guess.sent[0].body.startsWith("Too many attempts"),
-    "the miss limit holds after waking: " + guess.sent[0].body,
+    refusal.startsWith("Too many attempts"),
+    "the miss limit holds after waking: " + refusal,
   );
   const other = await connect(woken, "10.0.0.3");
   await woken.message(other, frame(LOBBY_JOIN, code));
@@ -852,9 +869,9 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_JOIN needs a token fo
     TURNSTILE_SECRET: "secret",
     TURNSTILE_HOSTNAMES: "anglezarke.games",
   };
-  const actions = [];
-  const fetch = (_url, init) => {
-    const body = new URLSearchParams(init.body);
+  const actions: (string | null)[] = [];
+  const fetch: LobbyFetch = (_url, init) => {
+    const body = formBody(init);
     const token = body.get("response");
     actions.push(token);
     return Promise.resolve(Response.json({
@@ -863,19 +880,19 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_JOIN needs a token fo
       hostname: "anglezarke.games",
     }));
   };
-  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const core = new LobbyCore(new FakeContext(), env, { fetch, now: () => 0 });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, { turnstile: "host" }));
-  const code = hostWs.sent[0].body.id;
+  const code = roomOf(hostWs).id;
 
   const asked = await connect(core, "10.0.0.2");
   await core.message(asked, frame(LOBBY_JOIN, code));
   assertEqual(
-    JSON.stringify(asked.sent[0].body),
+    asked.sent[0].text,
     '{"sitekey":"sitekey","action":"join_room"}',
     "challenge",
   );
-  assertEqual(asked.closed.code, 1000, "no joiner without a token");
+  assertEqual(asked.closed?.code, 1000, "no joiner without a token");
   // Whatever Origin got it past the Worker, no token means no credentials
   assertEqual(asked.sent.length, 1, "no LOBBY_ICE");
 
@@ -890,13 +907,13 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_JOIN needs a token fo
 });
 
 Deno.test("Cloudflare lobby: the usage alert goes to the webhook once a day per cause, across hibernation", async () => {
-  const posts = [];
+  const posts: { text: string; content: string }[] = [];
   let bytes = 0;
   let usageFails = false;
   const clock = { t: 0 };
-  const fetch = (url, init) => {
+  const fetch: LobbyFetch = (url, init) => {
     if (url.includes("example.test")) {
-      posts.push(JSON.parse(init.body));
+      posts.push(alertBody(init));
       return Promise.resolve(new Response(null, { status: 204 }));
     }
     if (url.endsWith("/graphql") && usageFails) {
@@ -910,7 +927,7 @@ Deno.test("Cloudflare lobby: the usage alert goes to the webhook once a day per 
       () => bytes,
     )(url, init);
   };
-  const ctx = fakeCtx();
+  const ctx = new FakeContext();
   const env = {
     ...BUDGET_ENV,
     TURN_KEY_ID: "id",
@@ -919,9 +936,9 @@ Deno.test("Cloudflare lobby: the usage alert goes to the webhook once a day per 
     ALERT_WEBHOOK_URL: "https://hooks.example.test/alert",
   };
   const make = () => new LobbyCore(ctx, env, { fetch, now: () => clock.t });
-  const ask = async (core) => {
+  const ask = (core: LobbyCore) => {
     clock.t += TURN_USAGE_TTL_MS;
-    return (await core.iceServers("10.0.0.1", "host")).length;
+    return mintedCount(core, "10.0.0.1", "host");
   };
 
   let core = make();
@@ -953,7 +970,7 @@ Deno.test("Cloudflare lobby: the usage alert goes to the webhook once a day per 
   assertEqual(posts.length, 4, "again the next day");
 
   // An alert level of its own, and no webhook: the log line only
-  const quiet = new LobbyCore(fakeCtx(), {
+  const quiet = new LobbyCore(new FakeContext(), {
     ...env,
     TURN_ALERT_GB: "8",
     ALERT_WEBHOOK_URL: "http://plain.example.test/",
@@ -976,12 +993,12 @@ Deno.test("Cloudflare lobby: TURN stops at the usage cap, and when usage is unkn
     }));
   };
   const keys = { TURN_KEY_ID: "id", TURN_KEY_API_TOKEN: "token" };
-  const servers = async (env, fetch) => {
-    const core = new LobbyCore({ getWebSockets: () => [] }, env, {
+  const servers = async (env: LobbyEnv, fetch: LobbyFetch) => {
+    const core = new LobbyCore(new FakeContext(), env, {
       fetch,
       now: () => clock.t,
     });
-    return { core, n: (await core.iceServers("10.0.0.1", "host")).length };
+    return { core, n: await mintedCount(core, "10.0.0.1", "host") };
   };
   const env = { ...keys, ...BUDGET_ENV, TURN_CAP_GB: "2" };
   const usage = withUsage(mint, () => bytes);
@@ -990,13 +1007,13 @@ Deno.test("Cloudflare lobby: TURN stops at the usage cap, and when usage is unkn
   assertEqual(n, 1, "under the cap");
   bytes = 2e9;
   assertEqual(
-    (await core.iceServers("10.0.0.1", "host")).length,
+    await mintedCount(core, "10.0.0.1", "host"),
     1,
     "the answer is reused",
   );
   clock.t += TURN_USAGE_TTL_MS;
   assertEqual(
-    (await core.iceServers("10.0.0.1", "host")).length,
+    await mintedCount(core, "10.0.0.1", "host"),
     0,
     "at the cap",
   );

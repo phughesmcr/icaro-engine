@@ -32,7 +32,7 @@ import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
   Client_LicencesText,
-} from "../client-build/licences.js";
+} from "../client-build/licences.ts";
 
 export const rootDir = fileURLToPath(new URL("../../", import.meta.url));
 export const distAssetsDir = resolve(rootDir, "apps/web/dist/assets");
@@ -46,7 +46,7 @@ export const fromRoot = (rel: string) =>
  *   `<script>` tags. Source `apps/web/index.html` keeps it as the list of vendored
  *   libraries and their integrity hashes.
  * - During builds, preserves `static/*` and `manifest.webmanifest` `<link>`
- *   hrefs at their canonical paths; `tools/client-build/build.js` copies those
+ *   hrefs at their canonical paths; `tools/client-build/build.ts` copies those
  *   git-tracked allowlisted files directly into `dist/`.
  */
 export function icaroHtmlPlugin(): Plugin {
@@ -107,7 +107,7 @@ export function icaroHtmlRestorePlugin(): Plugin {
  * built index.html:
  * - the browser fetches them while it fetches the entry chunk, not after
  *   running it;
- * - tools/client-build/bundle.js reads modulepreload links to fill sw.js's SHELL,
+ * - tools/client-build/bundle.ts reads modulepreload links to fill sw.js's SHELL,
  *   so the install step precaches them all and offline play still works, also on
  *   the first visit after a deploy.
  */
@@ -230,7 +230,7 @@ function sendRanged(
 
 /**
  * The licence texts in the dev server, which the launcher links;
- * tools/client-build/build.js writes them into dist/.
+ * tools/client-build/build.ts writes them into dist/.
  */
 export function icaroLicencesPlugin(): Plugin {
   return {

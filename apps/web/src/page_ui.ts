@@ -18,7 +18,7 @@ import {
   udProgress,
 } from "../../../src/platform/browser/userdata.ts";
 
-// A game's own look (tools/client-build/game_settings.js) arrives as the custom
+// A game's own look (tools/client-build/game_settings.ts) arrives as the custom
 // properties --g-still, --g-render, --g-smooth, --g-accent and --g-fill, which
 // have Icaro's values as fallbacks here. index.html has the font. Its letters are 8 pixels tall, so text sizes are
 // multiples of 8 px (in rem, to follow the browser's text size). The backdrop is
@@ -112,7 +112,7 @@ const UI_STYLE = `
 }
 `;
 
-// index.html's mark, or a game's own icon (tools/client-build/game_settings.js):
+// index.html's mark, or a game's own icon (tools/client-build/game_settings.ts):
 // kept from the start, since the loading screen goes once the game runs
 const uiLoadingMark =
   globalThis.document?.querySelector?.(".loading-mark")?.cloneNode(true) ??

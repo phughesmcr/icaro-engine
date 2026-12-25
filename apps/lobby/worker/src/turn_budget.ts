@@ -6,6 +6,30 @@
 // The same check sends the usage alert (_alert): past TURN_ALERT_GB, at the
 // cutoff, and when usage can't be read.
 
+import type { LobbyStore } from "../../lobby_protocol.ts";
+
+/** `fetch` with the parts of it and of its Response that the lobby uses */
+export type LobbyFetch = (
+  url: string,
+  init: RequestInit,
+) => Promise<{
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}>;
+
+/** The Worker's variables and secrets that TurnBudget reads */
+export interface TurnBudgetEnv {
+  TURN_ANALYTICS_ACCOUNT_ID?: string;
+  TURN_ANALYTICS_API_TOKEN?: string;
+  TURN_CAP_GB?: string;
+  TURN_ALERT_GB?: string;
+  ALERT_WEBHOOK_URL?: string;
+}
+
+/** What an alert is about: each kind repeats on its own clock */
+type AlertKind = "check" | "cutoff" | "usage";
+
 /** GB (10^9 bytes) at which minting stops, unless TURN_CAP_GB says. */
 export const TURN_CAP_GB = 500;
 /** The share of the cap at which the usage alert goes, unless TURN_ALERT_GB says. */
@@ -34,9 +58,37 @@ const QUERY = `query($account: string!, $from: Date!, $to: Date!) {
   }
 }`;
 
-const _date = (ms) => new Date(ms).toISOString().slice(0, 10);
+const _date = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** What `path` leads to in parsed JSON, or undefined where a step is missing */
+function _at(json: unknown, ...path: (string | number)[]): unknown {
+  let value = json;
+  for (const key of path) {
+    if (typeof value !== "object" || value === null) return undefined;
+    value = Reflect.get(value, key);
+  }
+  return value;
+}
+
+function _messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 export class TurnBudget {
+  readonly account: string;
+  readonly token: string;
+  readonly capBytes: number;
+  readonly alertBytes: number;
+  /** "" when there is none to post to */
+  readonly webhook: string;
+  readonly store: LobbyStore;
+  readonly fetch: LobbyFetch;
+  readonly now: () => number;
+  /** The last check's answer, which holds until `until` */
+  allowed: boolean;
+  until: number;
+  pending: Promise<boolean> | null;
+
   /**
    * env holds TURN_ANALYTICS_ACCOUNT_ID and TURN_ANALYTICS_API_TOKEN (an
    * Account Analytics: Read token), and optionally TURN_CAP_GB (0 turns
@@ -44,7 +96,14 @@ export class TurnBudget {
    * (lobby_protocol.ts LobbyStore) remembers which alerts have gone, so
    * hibernation doesn't repeat them.
    */
-  constructor(env, { fetch, now, store }) {
+  constructor(
+    env: TurnBudgetEnv,
+    { fetch, now, store }: {
+      fetch: LobbyFetch;
+      now: () => number;
+      store: LobbyStore;
+    },
+  ) {
     this.account = env.TURN_ANALYTICS_ACCOUNT_ID ?? "";
     this.token = env.TURN_ANALYTICS_API_TOKEN ?? "";
     const cap = Number(env.TURN_CAP_GB ?? TURN_CAP_GB);
@@ -67,7 +126,7 @@ export class TurnBudget {
   }
 
   /** True if TURN credentials may be minted now. Never rejects. */
-  allows() {
+  allows(): Promise<boolean> {
     if (this.account === "" || this.token === "") {
       console.log("TURN off: no analytics token, so usage is unknown");
       return Promise.resolve(false);
@@ -78,7 +137,7 @@ export class TurnBudget {
     return this.pending;
   }
 
-  async _check() {
+  async _check(): Promise<boolean> {
     try {
       const bytes = await this._egressBytes();
       this.allowed = bytes < this.capBytes;
@@ -101,10 +160,10 @@ export class TurnBudget {
     } catch (error) {
       this.allowed = false;
       this.until = this.now() + TURN_USAGE_RETRY_MS;
-      console.log("TURN off: usage check failed: " + error.message);
+      console.log("TURN off: usage check failed: " + _messageOf(error));
       await this._alert(
         "check",
-        "TURN usage can't be read (" + error.message +
+        "TURN usage can't be read (" + _messageOf(error) +
           "), so the lobby mints no TURN credentials: players get STUN only.",
       );
     }
@@ -119,12 +178,12 @@ export class TurnBudget {
    * is the only alert before its bill. Each kind goes at most once per
    * TURN_ALERT_REPEAT_MS while its cause lasts. Never rejects.
    */
-  async _alert(kind, message) {
+  async _alert(kind: AlertKind, message: string): Promise<void> {
     const key = "alert:" + kind;
     const now = this.now();
-    const last = this.store?.get(key);
-    if (last !== undefined && last !== null && last.until > now) return;
-    this.store?.put(key, { until: now + TURN_ALERT_REPEAT_MS });
+    const until = _at(this.store.get(key), "until");
+    if (typeof until === "number" && until > now) return;
+    this.store.put(key, { until: now + TURN_ALERT_REPEAT_MS });
     const text = "Icaro lobby: " + message;
     console.error(text);
     if (this.webhook === "") return;
@@ -136,11 +195,13 @@ export class TurnBudget {
         signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
       });
     } catch (error) {
-      console.error("Icaro lobby: the alert webhook failed: " + error.message);
+      console.error(
+        "Icaro lobby: the alert webhook failed: " + _messageOf(error),
+      );
     }
   }
 
-  async _egressBytes() {
+  async _egressBytes(): Promise<number> {
     const now = this.now();
     const response = await this.fetch(GRAPHQL_URL, {
       method: "POST",
@@ -160,15 +221,24 @@ export class TurnBudget {
     });
     if (response.ok === false) throw new Error("HTTP " + response.status);
     const body = await response.json();
-    if (Array.isArray(body?.errors) && body.errors.length > 0) {
-      throw new Error(String(body.errors[0]?.message));
+    const errors = _at(body, "errors");
+    if (Array.isArray(errors) && errors.length > 0) {
+      throw new Error(String(_at(errors, 0, "message")));
     }
-    const groups = body?.data?.viewer?.accounts?.[0]
-      ?.callsTurnUsageAdaptiveGroups;
-    if (Array.isArray(groups) === false) throw new Error("no usage data");
+    const groups = _at(
+      body,
+      "data",
+      "viewer",
+      "accounts",
+      0,
+      "callsTurnUsageAdaptiveGroups",
+    );
+    if (!Array.isArray(groups)) throw new Error("no usage data");
     if (groups.length === 0) return 0; // nothing relayed yet
-    const bytes = groups[0]?.sum?.egressBytes;
-    if (Number.isFinite(bytes) === false) throw new Error("no byte count");
+    const bytes = _at(groups, 0, "sum", "egressBytes");
+    if (typeof bytes !== "number" || Number.isFinite(bytes) === false) {
+      throw new Error("no byte count");
+    }
     return bytes;
   }
 }
