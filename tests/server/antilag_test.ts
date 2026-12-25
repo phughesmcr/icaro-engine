@@ -211,6 +211,45 @@ Deno.test("only the shooter's own traces at monsters are rewound", async () => {
   });
 });
 
+// FTEQW world.c World_Move: MOVE_NOMONSTERS passes the players that aren't
+// SOLID_BSP, after it has put them where they were
+Deno.test("a MOVE_NOMONSTERS trace finds a SOLID_BSP player where it was", async () => {
+  await withPlayers(({ s, shooter, target, start, then, t1, t2 }) => {
+    const { sv } = s;
+    const modelindex = sv.models.findIndex((m) => m?.name.startsWith("*"));
+    const model = sv.models[modelindex];
+    assertExists(model, "a brush model");
+    // its origin with the model's middle at a place
+    const originAt = (place: number[]) =>
+      place.map((v, i) => v - (model.mins[i] + model.maxs[i]) / 2);
+    // clear of the shot, and not far enough to count as a teleport
+    const away = [then[0], then[1] + 90, then[2]];
+    const { movetype } = target.v;
+    try {
+      target.v.solid = s.SOLID_BSP;
+      target.v.movetype = s.MOVETYPE_PUSH;
+      target.v.modelindex = modelindex;
+      target.v.mins.set(model.mins);
+      target.v.maxs.set(model.maxs);
+      target.v.origin.set(originAt(away));
+      s.svLinkEdict(sv.world, target, false);
+      s.svAntilagClear();
+      for (const [time, place] of [[t1, then], [t2, away]] as const) {
+        s.svAntilagRecordTick(time);
+        s.svAntilagRecordPlayer(0, start);
+        s.svAntilagRecordPlayer(1, originAt(place));
+      }
+      const atThen = () => shoot(s, shooter, start, then, s.MOVE_NOMONSTERS);
+      assert(atThen() !== target, "gone from there now");
+      s.svAntilagBegin(shooter, t1);
+      assertEqual(atThen(), target, "there when the shot was aimed");
+    } finally {
+      target.v.modelindex = 0;
+      target.v.movetype = movetype;
+    }
+  });
+});
+
 Deno.test("the rewind lerps between ticks, and stays within the history", async () => {
   await withPlayers(({ s, shooter, target, then, now, t1, t2 }) => {
     const at = (time: number) => {
