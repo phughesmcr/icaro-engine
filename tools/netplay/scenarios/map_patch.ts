@@ -53,15 +53,21 @@ export function requireKey(entity: string, name: string): string {
   return value;
 }
 
-/** The first entity whose key name is value; throws without one */
+/** The first entity (of classname, if given) whose key name is value; throws without one */
 export function requireEntity(
   entities: string[],
   name: string,
   value: string,
+  classname?: string,
 ): string {
-  const entity = entities.find((e) => key(e, name) === value);
+  const entity = entities.find((e) =>
+    key(e, name) === value &&
+    (classname === undefined || key(e, "classname") === classname)
+  );
   if (entity === undefined) {
-    throw new Error("the map has no entity with " + name + " " + value);
+    throw new Error(
+      `the map has no ${classname ?? "entity"} with ${name} ${value}`,
+    );
   }
   return entity;
 }
