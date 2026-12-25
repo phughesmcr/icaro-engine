@@ -3,7 +3,10 @@
 // IN_MouseMove, view.c V_DriftPitch).
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
-import { withInputDom } from "../../support/fake_input_dom.ts";
+import {
+  type FakeElement,
+  withInputDom,
+} from "../../support/fake_input_dom.ts";
 import { stubGlobal } from "../../support/stub_global.ts";
 import { fingers } from "../../support/touch_input.ts";
 
@@ -240,20 +243,8 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
 });
 
 // A desktop with a mouse, pointer locked; fn( body ) with the game focused
-/** What the tests use of the fake page (fake_input_dom.ts) */
-type FakeElement = HTMLElement & {
-  fire(type: string, event: object): void;
-};
-interface FakePage {
-  document: {
-    pointerLockElement: Element | null;
-    fire(type: string, event: object): void;
-  };
-  body: FakeElement;
-}
-
 function withPointerLock(fn: (body: FakeElement) => void) {
-  withInputDom(input, ({ document, body }: FakePage) => {
+  withInputDom(input, ({ document, body }) => {
     try {
       keyState.keyDest = keyCodes.key_game;
       document.pointerLockElement = body;
