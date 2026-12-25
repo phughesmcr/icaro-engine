@@ -35,6 +35,10 @@ export const fakeRenderer = <T extends Partial<RendererLike>>(
   parts: T,
 ): RendererLike & T => parts as RendererLike & T;
 
+/** The renderer's WebXR side, of which only `isPresenting` is read */
+export const fakeXr = (xr = { isPresenting: false }): RendererLike["xr"] =>
+  xr as RendererLike["xr"];
+
 /** A drawn object that is a mesh; `Object3D` has no geometry or material */
 export function meshOf(object: THREE.Object3D | null | undefined): THREE.Mesh {
   assertInstanceOf(object, THREE.Mesh);

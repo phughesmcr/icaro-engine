@@ -146,7 +146,10 @@ export function vidResetPixelRatio(): void {
 let vidBaseScale = 1;
 
 /** Tests only: a stub renderer and ?scale=, without vidInit. */
-export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
+export function vidSetTestRenderer(
+  r: RendererLike | null,
+  basescale: number,
+): void {
   vidState.renderer = r;
   vidBaseScale = basescale;
   vidState.vidDynScale = 1;

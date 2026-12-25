@@ -1,10 +1,18 @@
 // Ironwail's r_scale, r_softemu, r_showtris and r_showbboxes, which
 // LibreQuake's style_ironwail_*.cfg and dev.cfg set (see software_emulation.ts,
 // debug_view.ts and video.ts vidSetScaleDivisor).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import * as THREE from "three";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../support/assert.ts";
+import { fakeRenderer, fakeXr, meshOf } from "../support/render_fakes.ts";
+import { stubWindow } from "../support/stub_window.ts";
+import type { Cvar } from "../../src/console/cvar_registry.ts";
 import { vidState } from "../../src/platform/vid_state.ts";
+import type { GammaUniforms } from "../../src/render/materials.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -52,15 +60,21 @@ vidDriverInstall(videoDriver);
 TR_BindClient();
 const vBlend = clFrame.vBlend;
 
-function near(a, b) {
+function near(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-9;
+}
+
+function cvarNamed(name: string): Cvar {
+  const cvar = cvarFindVar(name);
+  assertExists(cvar, name);
+  return cvar;
 }
 
 Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   renderer.init();
   cmd.cbufInit();
   cmd.cmdInit();
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
@@ -74,7 +88,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     "r_showbboxes",
     "r_showtris",
   ];
-  const old = names.map((n) => cvarFindVar(n).string);
+  const old = names.map((n) => cvarNamed(n).string);
   try {
     cmd.cbufAddText(
       "r_softemu 3\nr_scale 4\ntoggle r_showbboxes\ntoggle r_showtris\n",
@@ -82,10 +96,10 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     cmd.cbufExecute();
     const out = printed.join("");
     if (/Unknown command|commands? contain/.test(out)) throw new Error(out);
-    assertEqual(cvarFindVar("r_softemu").value, 3, "r_softemu set");
-    assertEqual(cvarFindVar("r_scale").value, 4, "r_scale set");
-    assertEqual(cvarFindVar("r_showbboxes").value, 1, "r_showbboxes on");
-    assertEqual(cvarFindVar("r_showtris").value, 1, "r_showtris on");
+    assertEqual(cvarNamed("r_softemu").value, 3, "r_softemu set");
+    assertEqual(cvarNamed("r_scale").value, 4, "r_scale set");
+    assertEqual(cvarNamed("r_showbboxes").value, 1, "r_showbboxes on");
+    assertEqual(cvarNamed("r_showtris").value, 1, "r_showtris on");
   } finally {
     names.forEach((n, i) => cvarSet(n, old[i]));
     common.conSetPrintFunctions(null, null);
@@ -114,15 +128,18 @@ Deno.test("r_scale: Ironwail's CLAMP (1, (int)r_scale, vid.maxscale)", () => {
 });
 
 Deno.test("r_scale divides the 3D view with ?scale= and vid_dynres, not the canvas", () => {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
-  globalThis.window = { location: { search: "" }, devicePixelRatio: 2 };
+  const restoreWindow = stubWindow({
+    location: { search: "" },
+    devicePixelRatio: 2,
+  });
   vid.vidResetPixelRatio();
-  const calls = [];
-  const r = {
-    xr: { isPresenting: false },
-    setPixelRatio: (pr) => calls.push(pr),
-  };
+  const calls: number[] = [];
+  const r = fakeRenderer({
+    xr: fakeXr(),
+    setPixelRatio: (pr: number) => {
+      calls.push(pr);
+    },
+  });
   const oldScale = r_scale.value;
   const oldDynres = vid_dynres.value;
   const oldHeight = vid_state_ns.vid.height;
@@ -162,8 +179,7 @@ Deno.test("r_scale divides the 3D view with ?scale= and vid_dynres, not the canv
     vid_dynres.value = oldDynres;
     vid_state_ns.vid.height = oldHeight;
     vid.vidResetPixelRatio();
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
+    restoreWindow();
   }
 });
 
@@ -184,7 +200,7 @@ Deno.test("r_softemu: mode and metric as Ironwail picks them", () => {
 
 Deno.test("r_softemu: the Bayer matrix is Ironwail's bayer01", () => {
   // Ironwail's bit tricks, with bitfieldReverse done by hand
-  function ironwail(x, y) {
+  function ironwail(x: number, y: number): number {
     x &= 15;
     y = (y & 15) ^ x;
     let v = (y | (x << 8)) >>> 0;
@@ -221,8 +237,8 @@ Deno.test("r_softemu: each metric maps a palette colour to itself", () => {
     [231, 199, 75],
     [127, 127, 127],
   ];
-  const out = new Float64Array(palette.length * 3);
-  const target = new Float64Array(3);
+  const out = new Float32Array(palette.length * 3);
+  const target = new Float32Array(3);
   for (const metric of [0, 1, 2]) {
     palette.forEach((c, i) =>
       softemu.rSoftEmuNormalize(c[0], c[1], c[2], metric, out, i * 3)
@@ -269,7 +285,7 @@ Deno.test("a view drawn below the canvas's size is sampled with Nearest", () => 
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldSoftemu = softemu.r_softemu.value;
-  const r = { setRenderTarget() {} };
+  const r = fakeRenderer({ setRenderTarget() {} });
   try {
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
@@ -277,11 +293,11 @@ Deno.test("a view drawn below the canvas's size is sampled with Nearest", () => 
     vid.vidSetTestRenderer(r, 1);
     pp.rPostprocessBeginView(r, true, 32, 24, true);
     const scaled = pp.rPostprocessSource();
-    assertEqual(scaled.magFilter, 1003, "NearestFilter");
+    assertEqual(scaled?.magFilter, 1003, "NearestFilter");
     pp.rPostprocessEndView(r);
     pp.rPostprocessPresented();
     pp.rPostprocessBeginView(r, true, 64, 48, false);
-    assertEqual(pp.rPostprocessSource().magFilter, 1006, "LinearFilter");
+    assertEqual(pp.rPostprocessSource()?.magFilter, 1006, "LinearFilter");
   } finally {
     vid.vidSetTestRenderer(null, 1);
     pp.rPostprocessContextRestored();
@@ -297,23 +313,25 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   const oldContrast = clFrame.v_contrast;
   const oldBlend = Array.from(vBlend);
   const oldPolyblend = gl_polyblend.value;
-  const renders = [];
-  let target = null;
-  const r = {
+  const renders: {
+    target: THREE.RenderTarget | null;
+    palettize: number;
+    uniforms: GammaUniforms;
+  }[] = [];
+  let target: THREE.RenderTarget | null = null;
+  const r = fakeRenderer({
     autoClear: true,
     getRenderTarget: () => target,
-    setRenderTarget(t) {
+    setRenderTarget(t: THREE.RenderTarget | null) {
       target = t;
     },
-    render(scene) {
-      const material = scene.children[0].material;
-      renders.push({
-        target,
-        palettize: material.userData?.palettize,
-        uniforms: material.userData?.uniforms,
-      });
+    render(scene: THREE.Scene) {
+      const { material } = meshOf(scene.children[0]);
+      assertInstanceOf(material, THREE.Material);
+      const { palettize, uniforms } = material.userData;
+      renders.push({ target, palettize, uniforms });
     },
-  };
+  });
   try {
     vid.vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
@@ -336,7 +354,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     assertEqual(u.uBlendColor.value.w, 0.25, "blend alpha");
     assertEqual(
       u.paletteLutTexNode.value,
-      renders[0].target.texture,
+      renders[0].target?.texture,
       "the table",
     );
 

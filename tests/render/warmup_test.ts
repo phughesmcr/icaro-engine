@@ -1,5 +1,7 @@
 // warmup.ts: shader warm-up, with real and fake renderers.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import * as THREE from "three";
+import { fakeRenderer } from "../support/render_fakes.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -15,7 +17,6 @@ const {
 const { glDeviceLost, glContextLossReset } = await import(
   "../../src/platform/browser/context_loss.ts"
 );
-const THREE = await import("three");
 // The drivers this file loads, as a root's compose installs them
 const { vidContextLossInstall } = await import(
   "../../src/platform/vid_state.ts"
@@ -26,7 +27,7 @@ const { contextLossDriver } = await import(
 vidContextLossInstall(contextLossDriver);
 
 // Tests for src/render/warmup.ts: the logic that needs no GPU.
-function check(cond, msg) {
+function check(cond: unknown, msg: string): void {
   if (cond !== true) throw new Error(msg);
 }
 
@@ -51,45 +52,60 @@ Deno.test("R_WarmupCamera stands in before R_SetupGL has made the real camera", 
 // Tests for src/render/warmup.ts with a fake WebGPURenderer (compileAsync):
 // plaque holding, wait cap, cancelling, superseding, error handling, and
 // context/device loss.
+
+interface CompileCall {
+  scene: unknown;
+  camera: unknown;
+  output: unknown;
+  depth: boolean;
+}
+
+/** What the tests read of the fake renderer, and how they settle its compiles */
+interface CompileStub {
+  readonly calls: CompileCall[];
+  depth: boolean;
+  output: unknown;
+  setOutputRenderTarget(target: unknown): void;
+  resolveAll(): void;
+  rejectNext(err: Error): void;
+  compileAsync(scene: unknown, camera: unknown): Promise<void>;
+}
+
 // A fake WebGPURenderer whose compileAsync() promises settle when the test
 // resolves or rejects them.
-function fakeRenderer() {
-  const r = {
+function compileRenderer() {
+  const pending: PromiseWithResolvers<void>[] = [];
+  const stub: CompileStub = {
     calls: [],
-    pending: [],
     depth: false,
     output: null,
     setOutputRenderTarget(target) {
       this.output = target;
     },
     resolveAll() {
-      while (this.pending.length > 0) {
-        this.pending.shift().resolve();
-      }
+      for (const compile of pending.splice(0)) compile.resolve();
     },
     rejectNext(err) {
-      if (this.pending.length > 0) {
-        this.pending.shift().reject(err);
-      }
+      pending.shift()?.reject(err);
     },
     compileAsync(scene, camera) {
       // three reads both before it returns
       const { output, depth } = this;
       this.calls.push({ scene, camera, output, depth });
-      return new Promise((resolve, reject) => {
-        this.pending.push({ resolve, reject });
-      });
+      const compile = Promise.withResolvers<void>();
+      pending.push(compile);
+      return compile.promise;
     },
   };
-  return r;
+  return fakeRenderer(stub);
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 const level = { waterTexture: -1, hasSky: false };
 
-async function withFake(fn) {
-  const r = fakeRenderer();
+async function withFake(fn: (r: CompileStub) => void | Promise<void>) {
+  const r = compileRenderer();
   glContextLossReset();
   rWarmupSetTest({ renderer: r, scene: new THREE.Scene() });
   try {
@@ -224,7 +240,12 @@ Deno.test("a rejected compileAsync ends the warm-up without throwing uncaught", 
 
 Deno.test("a lost context skips starting compileAsync", async () => {
   await withFake((r) => {
-    glDeviceLost({ api: "WebGPU", reason: "unknown", message: "test" });
+    glDeviceLost({
+      api: "WebGPU",
+      reason: "unknown",
+      message: "test",
+      originalEvent: null,
+    });
     rWarmupStart(level);
     check(rWarmupPending() === false, "not started when context lost");
     check(r.calls.length === 0, "no compileAsync calls when context lost");
