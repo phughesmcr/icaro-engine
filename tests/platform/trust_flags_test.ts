@@ -163,10 +163,11 @@ await (await import("../../apps/web/src/render_browser.ts"))
 // the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headlessFrame();
 
-Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names, and menu_invite", () => {
+Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names, menu_invite and menu_credits", () => {
   const expected = [
     ...OLD_SERVER_ALLOWED,
     "menu_invite", // the base's trigger_invite
+    "menu_credits", // the rerelease's endings
   ].sort();
   assertJson(flagged(SERVER_OK), expected, "flagged");
 });
