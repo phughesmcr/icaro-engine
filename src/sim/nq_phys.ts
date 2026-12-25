@@ -69,6 +69,9 @@ export interface NqMover<M, T extends NqTrace> {
   land(self: M, trace: T): void;
 }
 
+// One set, shared by every move, where C keeps them on the stack: nothing that
+// runs inside a move (a touch function's QuakeC) may start another slide or
+// walk here, unless that one is given vectors of its own.
 const _flyOriginalVelocity = new Float32Array(3);
 const _flyPrimalVelocity = new Float32Array(3);
 const _flyNewVelocity = new Float32Array(3);

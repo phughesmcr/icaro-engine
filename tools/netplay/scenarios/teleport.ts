@@ -20,6 +20,7 @@ import {
   key,
   mapEntities,
   patchedPak,
+  requireEntity,
   spawns,
   withEntities,
 } from "./map_patch.ts";
@@ -37,8 +38,17 @@ const RUNS = 5;
 const SEED = 1000;
 
 /** lqdm7 with its only spawn 85 units before the teleporter, facing it */
-function spawnAtTeleporter(bsp: Bytes): Bytes {
-  const kept = mapEntities(bsp).filter((e) =>
+export function spawnAtTeleporter(bsp: Bytes): Bytes {
+  const entities = mapEntities(bsp);
+  // the teleporter, and where it leads
+  requireEntity(entities, "target", "tp2_outside", "trigger_teleport");
+  requireEntity(
+    entities,
+    "origin",
+    DEST.join(" "),
+    "info_teleport_destination",
+  );
+  const kept = entities.filter((e) =>
     !(key(e, "classname") ?? "").startsWith("info_player")
   );
   kept.push(...spawns("1300 -128 296", 0));

@@ -355,10 +355,12 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
   });
 });
 
-// Tosses ent into a floor at each speed, and checks how fast it comes back up
+// Tosses ent into a floor, or the surface with this normal, at each upward
+// speed, and checks how fast it goes up after that
 function checkBounces(
-  cases: readonly (readonly [fall: number, rise: number])[],
+  cases: readonly (readonly [before: number, after: number])[],
   setup?: (ent: Edict) => void,
+  normal: Vec3Read = [0, 0, 1],
 ) {
   withSavedServer(() => {
     const ent = setupWorld(4)[1];
@@ -367,19 +369,19 @@ function checkBounces(
       frametime: 0,
       phys: {
         svMoveInto: (_world, start) =>
-          makeTrace({ fraction: 0.5, endpos: start, normal: [0, 0, 1], ent }),
+          makeTrace({ fraction: 0.5, endpos: start, normal, ent }),
         svPointContents: () => CONTENTS_EMPTY,
       },
     });
     try {
       ent.v.movetype = MOVETYPE_BOUNCE;
       setup?.(ent);
-      for (const [fall, rise] of cases) {
+      for (const [before, after] of cases) {
         setBox(ent, [0, 0, 0], 8);
         ent.v.flags = 0;
-        ent.v.velocity[2] = fall;
+        ent.v.velocity[2] = before;
         svPhysicsToss(ent);
-        assertEqual(ent.v.velocity[2], rise, `falling at ${fall}`);
+        assertEqual(ent.v.velocity[2], after, `from ${before}`);
       }
     } finally {
       restore();
@@ -414,6 +416,17 @@ Deno.test(".bouncefactor and .bouncestop set what a bounce keeps and when it res
     // an eighth of a second of gravity: 100, or 50 at half gravity
     checkBounces([[-199, 0], [-200, 100]], fields(0, 0.125));
     checkBounces([[-99, 0], [-100, 50]], fields(0, 0.125, 0.5));
+    // only what bounces has a factor: a ceiling, since a toss rests on a floor
+    const ceiling = [0, 0, -1];
+    checkBounces([[100, -50]], fields(0.5, 0), ceiling);
+    checkBounces(
+      [[100, 0]],
+      (ent) => {
+        fields(0.5, 0)(ent);
+        ent.v.movetype = MOVETYPE_TOSS;
+      },
+      ceiling,
+    );
   } finally {
     Object.assign(prExtfields, { gravity, bouncefactor, bouncestop });
     sv_gravity.value = oldGravity;
