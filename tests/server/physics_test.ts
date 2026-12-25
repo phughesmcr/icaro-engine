@@ -1943,29 +1943,32 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
   });
 });
 
-// Runs move for a mover at 200 0 0 with a wall 100 ahead, whose touch function
-// runs it for another at 0 200 0 with a clear way, then check with both
+// Runs move for a mover going +x into a wall 100 ahead, whose touch function
+// runs it for another going +y with a clear way, then check with both
 function moveInsideTouch(
   move: (ent: Edict) => void,
   check: (mover: Edict, other: Edict) => void,
 ) {
   withSavedServer(() => {
-    const [, mover, wall, other] = setupWorld(4);
+    const [, mover, wall, other, floor] = setupWorld(5);
     for (
-      const [ent, x, y] of [
-        [mover, 0, 0],
-        [wall, 100, 0],
-        [other, 0, 500],
+      const [ent, x, y, z, half] of [
+        [mover, 0, 0, 0, 8],
+        [wall, 200, 0, 0, 100],
+        [other, 0, 500, 0, 8],
+        [floor, 0, 0, -809.5, 800],
       ] as const
     ) {
-      setBox(ent, [x, y, 0], 8);
+      setBox(ent, [x, y, z], half);
       ent.v.solid = SOLID_BBOX;
       ent.v.movetype = MOVETYPE_WALK;
-      ent.v.flags = FL_ONGROUND; // so a walk tries the step up
+      // so a walk tries the step up: the wall stops that too, and the floor
+      // below makes it the one kept
+      ent.v.flags = FL_ONGROUND;
       svLinkEdictDirect(sv.world, ent, false);
     }
-    mover.v.velocity[0] = 200;
-    other.v.velocity[1] = 200;
+    mover.v.velocity.set([200, 0, -2]);
+    other.v.velocity.set([0, 200, -2]);
     wall.v.touch = 1;
     const { prFunctions, prBuiltins, prNumbuiltins } = qcvm;
     const restore = SV_TestState({ globals: zeroedGlobals(), frametime: 1 });
@@ -1990,7 +1993,7 @@ Deno.test("a move inside another's touch leaves the outer one its own velocity a
   for (const move of [(ent: Edict) => svFlyMove(ent, 1), svWalkMove]) {
     moveInsideTouch(move, (mover, other) => {
       assertNear(other.v.origin[1], 700, 0.1, "the inner one's way is clear");
-      assertNear(mover.v.origin[0], 84, 0.1, "the outer one's reach");
+      assertNear(mover.v.origin[0], 92, 0.1, "the outer one's reach");
       assertEqual(mover.v.origin[1], 0, "and side");
       assertEqual(mover.v.velocity.join(), "0,0,0", "it stops at the wall");
     });
