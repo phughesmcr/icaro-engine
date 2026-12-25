@@ -1,4 +1,4 @@
-import { modulesMatchLock } from "../dev/checkout.js";
+import { modulesMatchLock } from "../dev/checkout.ts";
 
 Deno.test("checkout reuses node_modules only when it matches the lock file", () => {
   const lock = JSON.stringify({

@@ -1,13 +1,13 @@
 /**
  * A commit of this repository exported into a folder of its own, so that a
- * browser session can serve it beside the working tree (browser_backend.js,
+ * browser session can serve it beside the working tree (browser_backend.ts,
  * open's ref). git archive only: no worktree is added and the checkout it runs
  * from is left as it is. Runs under Node and Deno. Web-only: no C counterpart.
  */
 
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -15,7 +15,11 @@ import { promisify } from "node:util";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const exec = promisify(execFile);
 
-async function run(command, args, cwd) {
+async function run(
+  command: string,
+  args: string[],
+  cwd: string,
+): Promise<string> {
   const { stdout } = await exec(command, args, {
     cwd,
     maxBuffer: 16 * 1024 * 1024,
@@ -23,7 +27,7 @@ async function run(command, args, cwd) {
   return stdout.trim();
 }
 
-async function textOrNull(path) {
+async function textOrNull(path: string): Promise<string | null> {
   try {
     return await readFile(path, "utf8");
   } catch {
@@ -32,8 +36,8 @@ async function textOrNull(path) {
 }
 
 /** The full commit id a ref names in this repository; throws if none */
-export async function Dev_ResolveRef(ref) {
-  if (typeof ref !== "string" || ref === "" || ref.startsWith("-") === true) {
+export async function Dev_ResolveRef(ref: string): Promise<string> {
+  if (ref === "" || ref.startsWith("-") === true) {
     throw new Error("bad ref " + JSON.stringify(ref));
   }
   try {
@@ -53,7 +57,7 @@ export async function Dev_ResolveRef(ref) {
 // export's root. A commit with no package-lock.json installs through Deno.
 // An older commit's installed packages are cloned when they match its
 // package-lock.json, else npm installs that commit's own.
-async function modules(dir) {
+async function modules(dir: string): Promise<void> {
   const lock = await textOrNull(join(dir, "package-lock.json"));
   if (lock === null) {
     await run("deno", ["install"], dir);
@@ -89,13 +93,15 @@ async function modules(dir) {
  * lists must be there at the same version, except optional ones (platform
  * builds npm skips on this machine).
  */
-export function modulesMatchLock(lockText, installedText) {
+export function modulesMatchLock(
+  lockText: string | null,
+  installedText: string | null,
+): boolean {
   if (lockText === null || installedText === null) return false;
-  const want = JSON.parse(lockText).packages ?? {};
-  const have = JSON.parse(installedText).packages ?? {};
-  for (const [path, pkg] of Object.entries(want)) {
+  const have = lockPackages(installedText);
+  for (const [path, pkg] of lockPackages(lockText)) {
     if (path.startsWith("node_modules/") === false) continue;
-    const got = have[path];
+    const got = have.get(path);
     if (got === undefined) {
       if (pkg.optional === true) continue;
       return false;
@@ -105,17 +111,33 @@ export function modulesMatchLock(lockText, installedText) {
   return true;
 }
 
+/** The packages a package-lock.json lists, by path */
+function lockPackages(
+  text: string,
+): Map<string, { version?: unknown; optional?: unknown }> {
+  const lock: unknown = JSON.parse(text);
+  const packages = new Map<string, { version?: unknown; optional?: unknown }>();
+  if (
+    typeof lock !== "object" || lock === null || !("packages" in lock) ||
+    typeof lock.packages !== "object" || lock.packages === null
+  ) return packages;
+  for (const [path, pkg] of Object.entries(lock.packages)) {
+    if (typeof pkg === "object" && pkg !== null) packages.set(path, pkg);
+  }
+  return packages;
+}
+
 /**
  * Exports the commit ref names into dir, which must not exist yet, with a
  * node_modules for it. Resolves with the commit id. The caller removes dir.
  */
-export async function Dev_Checkout(ref, dir) {
+export async function Dev_Checkout(ref: string, dir: string): Promise<string> {
   const sha = await Dev_ResolveRef(ref);
   await mkdir(dir);
   const tar = dir + ".tar";
   await run("git", ["archive", "--format=tar", "--output=" + tar, sha], ROOT);
   // relative names: GNU tar reads "C:" in a path as a remote host
-  await run("tar", ["-xf", join("..", tar.split(/[\\/]/).pop())], dir);
+  await run("tar", ["-xf", join("..", basename(tar))], dir);
   await rm(tar);
   await modules(dir);
   return sha;

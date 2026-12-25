@@ -131,7 +131,7 @@
 //
 // No bot joins a public room: headlessInit registers no remote transports, and
 // a play or benchmark session's child has no network. A dev browser session's
-// page reaches only this machine (tools/dev/browser_backend.js
+// page reaches only this machine (tools/dev/browser_backend.ts
 // Dev_BlockOffLoopback).
 
 import { McpServer, type ServerContext } from "@modelcontextprotocol/server";

@@ -1,17 +1,32 @@
 // The lobby Worker's checks before a request reaches the Durable Object:
 // path, WebSocket upgrade, the page's Origin and a per-IP connection rate.
-// Kept out of worker.js (which imports cloudflare:workers) so Deno tests can
+// Kept out of worker.ts (which imports cloudflare:workers) so Deno tests can
 // run it. A request turned away here never wakes the Durable Object, so it
 // costs one Worker request and no Durable Object request.
 
 import { Lobby_IpKey } from "../../lobby_protocol.ts";
+
+/** A Workers rate-limit binding */
+export interface RateLimit {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/** What the gate reads of the Worker's bindings and variables */
+export interface GateEnv {
+  /** Comma-separated origins (Lobby_ParseOrigins) */
+  LOBBY_ORIGINS?: string;
+  LOBBY_CONNECT_LIMIT?: RateLimit;
+}
 
 /**
  * Whether `origin` (a request's Origin header, or null) may open a socket.
  * An empty list accepts every request. A set list accepts only those
  * origins, and turns away a request with no Origin at all.
  */
-export function Lobby_OriginAllowed(origin, allowed) {
+export function Lobby_OriginAllowed(
+  origin: string | null,
+  allowed: readonly string[],
+): boolean {
   // The list stops other sites' pages from using this lobby (and its TURN
   // relays) through their visitors' browsers, which always send Origin on a
   // WebSocket upgrade. A non-browser client can send any Origin, so this
@@ -32,7 +47,7 @@ export function Lobby_OriginAllowed(origin, allowed) {
  * "https://quake.example.com", lowercased, with no trailing slash. Unset or
  * empty means any origin, or none.
  */
-export function Lobby_ParseOrigins(value) {
+export function Lobby_ParseOrigins(value: string | undefined): string[] {
   if (typeof value !== "string") return [];
   return value.split(",")
     .map((origin) => origin.trim().toLowerCase().replace(/\/+$/, ""))
@@ -44,7 +59,10 @@ export function Lobby_ParseOrigins(value) {
  * ahead: also when the binding isn't configured, or fails (fail open: the
  * Durable Object's own limits still apply).
  */
-export async function Lobby_RateLimitOk(limiter, key) {
+export async function Lobby_RateLimitOk(
+  limiter: RateLimit | null | undefined,
+  key: string,
+): Promise<boolean> {
   if (limiter === undefined || limiter === null) return true;
   try {
     const { success } = await limiter.limit({ key });
@@ -59,7 +77,10 @@ export async function Lobby_RateLimitOk(limiter, key) {
  * Durable Object. env holds LOBBY_ORIGINS and the LOBBY_CONNECT_LIMIT
  * binding (both optional).
  */
-export async function Lobby_Gate(request, env) {
+export async function Lobby_Gate(
+  request: Request,
+  env: GateEnv,
+): Promise<Response | null> {
   const url = new URL(request.url);
   if (/\/lobby\/?$/.test(url.pathname) === false) {
     return new Response(
