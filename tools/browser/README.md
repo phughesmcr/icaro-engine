@@ -6,10 +6,10 @@ Vite dev server with LibreQuake. Both use Chromium; the smoke test can also run
 in Playwright's Firefox and WebKit ([other browsers](#firefox-and-webkit)). Both scripts run under Deno. Playwright and Vite are
 `npm:` packages.
 
-The developer tools' browser sessions (`tools/dev/browser_backend.js`,
-`tools/dev/README.md`) are built on this folder's `lib.js` too.
+The developer tools' browser sessions (`tools/dev/browser_backend.ts`,
+`tools/dev/README.md`) are built on this folder's `lib.ts` too.
 
-A script of your own on `lib.js` that steps the game in lockstep
+A script of your own on `lib.ts` that steps the game in lockstep
 (`icaro.attach("lockstep")`, `icaro.step`, `icaro.goto`) opens the page with
 `?agent=realtime`. A page opened with `?agent=lockstep` starts frozen, so
 `loadMap`'s wait for frames never ends. Without `?agent` the agent has no link to the server's
@@ -106,7 +106,7 @@ It fails on:
   stops logging them to the console after a few. WebGPU warnings in the console
   count too.
 
-Allowed 404s (`ALLOWED_404` in `lib.js`), exact paths, each a probe for data
+Allowed 404s (`ALLOWED_404` in `lib.ts`), exact paths, each a probe for data
 LibreQuake or the base doesn't have:
 
 | Path                              | Who asks                                                                                        |
@@ -155,10 +155,10 @@ What the run does differently for them:
 
 - On macOS, Firefox gets a temporary home folder, since it exits with "Could
   not find profile folder" where macOS won't let it create its own
-  (`lib.js` `launchFirefox`).
+  (`lib.ts` `launchFirefox`).
 - Two Firefox console or request reports are not failures: its note that a
   "compatibility" adapter isn't supported, and `NS_ERROR_PARSED_DATA_CACHED` on
-  a media element's load (`lib.js` `openPage`).
+  a media element's load (`lib.ts` `openPage`).
 
 **In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, run on a pull
 request only when it changes a file the browser build, dev server or smoke test

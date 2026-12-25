@@ -6,7 +6,7 @@
 // is dev, and no other profile lists these tools. Web-only: no C counterpart.
 //
 // A dev session is a sessions.ts dev child (tools/dev/headless_child.ts, or
-// with backend browser tools/dev/browser_backend.js), run from this checkout
+// with backend browser tools/dev/browser_backend.ts), run from this checkout
 // or with checkout from another worktree of this repository (dev_root). It
 // runs play's ops, on the play child's table, and the dev ops these tools
 // name: screenshot, log, dev_read and dev_write. dev_read and dev_write call
@@ -177,7 +177,7 @@ export type DevToolSpec = {
 
 /**
  * The dev tools, listed after play's: each runs the child op of its name
- * (tools/dev/headless_child.ts, tools/dev/browser_backend.js)
+ * (tools/dev/headless_child.ts, tools/dev/browser_backend.ts)
  */
 export const DEV_TOOLS: readonly [string, DevToolSpec][] = [
   ["screenshot", {

@@ -150,7 +150,7 @@ const DEV_BACKENDS: Record<string, Backend> = {
     args: [
       "run",
       "-A",
-      fileURLToPath(new URL("tools/dev/browser_backend.js", root)),
+      fileURLToPath(new URL("tools/dev/browser_backend.ts", root)),
       dir,
     ],
   }),
