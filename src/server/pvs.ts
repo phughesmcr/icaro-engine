@@ -96,7 +96,9 @@ const _skyroomOrg = new Float32Array(3);
 
 /**
  * Adds what the skyroom's camera sees to the PVS svFatPVS(org) returned, so
- * the entities in it are sent.
+ * the entities in it are sent. As in QSS and FTEQW the camera moves with the
+ * viewer, by the skyroom's parallax. FTEQW's server (sv_ents.c) adds only the
+ * room's fixed point, and so can leave out what the moved camera sees.
  *
  * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
  */
