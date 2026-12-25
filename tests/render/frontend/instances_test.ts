@@ -237,12 +237,13 @@ Deno.test("the fill skips viewmodel, exterior and invisible entities, and draws 
     zeroSprite.alpha = ENTALPHA_ZERO;
     const vmSprite = ent(spriteModel(SPR_VP_PARALLEL));
     vmSprite.eflags = EFLAGS_VIEWMODEL;
+    const extSprite = ent(spriteModel(SPR_VP_PARALLEL));
+    extSprite.eflags = EFLAGS_EXTERIORMODEL;
     const plain = ent(aliasModel());
-    const f = frame([vm, ext, zero, zeroSprite, vmSprite, plain]);
+    const f = frame([vm, ext, zero, zeroSprite, vmSprite, extSprite, plain]);
     instancesFillEntities(t, f);
     assertEqual(t.count, 2, "the plain entity and the viewmodel sprite");
     assertEqual(instanceEntity(0), plain, "plain");
-    // as before: the sprite pass doesn't look at eflags
     assertEqual(instanceEntity(1), vmSprite, "viewmodel sprite");
 
     r_drawentities.value = 0;
@@ -626,6 +627,13 @@ Deno.test("the mirror's body is added unless the view already drew it", () =>
     instancesFillEntities(t, chase);
     assertEqual(instancesAddMirrorBody(t, chase, entities), -1, "drawn");
     assertEqual(t.count, 1, "no second row");
+
+    // in the scene but hidden, as VF_VIEWENTITY leaves the view entity
+    player.eflags = EFLAGS_EXTERIORMODEL;
+    instancesFillEntities(t, chase);
+    assertEqual(t.count, 0, "not in the view");
+    assertEqual(instancesAddMirrorBody(t, chase, entities), 0, "in the mirror");
+    player.eflags = 0;
 
     instancesFillEntities(t, f);
     assertEqual(instancesAddMirrorBody(t, f, null), -1, "no entities");
