@@ -16,7 +16,7 @@ import type {
 import { assert } from "../support/assert.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
-import { analyse } from "../../tools/layer_graph.js";
+import { analyse } from "../../tools/layer_graph.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import {
   headlessFrame,
