@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // In-memory WebSocket pair for driver tests
 // (src/platform/browser/net/websocket.ts,
 // apps/room-server/websocket_server.ts).
@@ -6,7 +7,6 @@
 // bytes at call time, as browsers and Deno do. close() on either end closes
 // both after the messages already in flight, like a WebSocket closing
 // handshake. bufferedAmount is a plain field tests may set.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 const DEFAULT_DELAY_MS = 1;
 
@@ -16,19 +16,24 @@ export const CLOSING = 2;
 export const CLOSED = 3;
 
 export class FakeWebSocket {
+  readonly url: string;
+  delayMs: number;
+  readyState = CONNECTING;
+  bufferedAmount = 0;
+  binaryType: BinaryType = "blob";
+  onopen: ((event: { type: "open" }) => void) | null = null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+  onclose: ((event: { code: number; reason: string }) => void) | null = null;
+  onerror: ((event: { type: "error" }) => void) | null = null;
+  peer: FakeWebSocket | null = null;
+  /** every message passed to send(), as copies */
+  readonly sent: (string | Uint8Array<ArrayBuffer>)[] = [];
+  /** codes passed to close() */
+  readonly closeCalls: number[] = [];
+
   constructor(url = "", delayMs = DEFAULT_DELAY_MS) {
     this.url = url;
     this.delayMs = delayMs;
-    this.readyState = CONNECTING;
-    this.bufferedAmount = 0;
-    this.binaryType = "blob";
-    this.onopen = null;
-    this.onmessage = null;
-    this.onclose = null;
-    this.onerror = null;
-    this.peer = null;
-    this.sent = []; // every message passed to send(), as copies
-    this.closeCalls = []; // codes passed to close()
   }
 
   // Server side of a pair: open at once, as an upgraded socket is.
@@ -41,10 +46,10 @@ export class FakeWebSocket {
     }, this.delayMs);
   }
 
-  send(data) {
+  send(data: string | ArrayBuffer | ArrayBufferView): void {
     if (this.readyState !== OPEN) throw new Error("WebSocket is not open");
 
-    let copy;
+    let copy: string | ArrayBuffer;
     if (typeof data === "string") {
       copy = data;
       this.sent.push(data);
@@ -86,7 +91,7 @@ export class FakeWebSocket {
     }, this.delayMs);
   }
 
-  _closed(code, reason) {
+  _closed(code: number, reason: string): void {
     if (this.readyState === CLOSED) return;
     this.readyState = CLOSED;
     if (this.onclose !== null) this.onclose({ code, reason });
@@ -97,7 +102,10 @@ export class FakeWebSocket {
  * Two linked sockets. The server end is open; the client end opens after a
  * delay (call pair.client.open(), or let the test's WebSocket stub do it).
  */
-export function createFakeWebSocketPair(url = "", delayMs = DEFAULT_DELAY_MS) {
+export function createFakeWebSocketPair(
+  url = "",
+  delayMs = DEFAULT_DELAY_MS,
+): { client: FakeWebSocket; server: FakeWebSocket } {
   const client = new FakeWebSocket(url, delayMs);
   const server = new FakeWebSocket(url, delayMs);
   client.peer = server;
@@ -107,7 +115,12 @@ export function createFakeWebSocketPair(url = "", delayMs = DEFAULT_DELAY_MS) {
 }
 
 // [channel][magic][sequence][ack][payload], the game message format
-export function gameMessage(channel, sequence, acknowledged, payload) {
+export function gameMessage(
+  channel: number,
+  sequence: number,
+  acknowledged: number,
+  payload: ArrayLike<number>,
+): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(10 + payload.length);
   const view = new DataView(out.buffer);
   out[0] = channel;
@@ -118,12 +131,12 @@ export function gameMessage(channel, sequence, acknowledged, payload) {
   return out;
 }
 
-export function messageSequence(bytes) {
+export function messageSequence(bytes: Uint8Array): number {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     .getUint32(2, true) | 0;
 }
 
-export function messageAck(bytes) {
+export function messageAck(bytes: Uint8Array): number {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     .getUint32(6, true) | 0;
 }

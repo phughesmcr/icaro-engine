@@ -1,7 +1,10 @@
 // Stub net drivers, a fake clock and the captured console for the net command
 // and driver tests. Importing it runs netInit with no remote transport, which
 // registers the net commands once per process.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import type { NetDriver } from "../../src/net/framing.ts";
+import { fakeNetDriver } from "./fake_net_driver.ts";
+import { stubGlobal } from "./stub_global.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -18,7 +21,7 @@ const { noClientPorts, wireServerPorts } = await import(
 );
 wireServerPorts(noClientPorts);
 
-export const printed = [];
+export const printed: string[] = [];
 
 common.conSetPrintFunctions(
   (fmt, ...args) =>
@@ -32,43 +35,37 @@ export const clock = { now: 1000 };
 
 sys.sysSetClockOverride(() => clock.now);
 
-// netInit sees no remote transport; restored afterwards
-const TRANSPORTS = ["WebSocket", "RTCPeerConnection"];
-
-const savedTransports = {};
-
-for (const name of TRANSPORTS) {
-  savedTransports[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  delete globalThis[name];
+{
+  // netInit sees no remote transport; restored afterwards
+  using _ws = stubGlobal("WebSocket", undefined);
+  using _rtc = stubGlobal("RTCPeerConnection", undefined);
+  netInit();
 }
 
-try {
-  netInit();
-} finally {
-  for (const name of TRANSPORTS) {
-    if (savedTransports[name] !== undefined) {
-      Object.defineProperty(globalThis, name, savedTransports[name]);
-    }
-  }
+interface StubDriver {
+  /** Each listen call, as ["listen", state] */
+  calls: [name: string, state: boolean][];
+  driver: NetDriver;
 }
 
 /** A driver that records the calls the listen loop makes. */
-function stubDriver(name) {
-  const calls = [];
+function stubDriver(name: string): StubDriver {
+  const calls: StubDriver["calls"] = [];
   return {
     calls,
-    driver: {
+    driver: fakeNetDriver({
       name,
-      initialized: true,
       listen(state) {
         calls.push(["listen", state]);
       },
-    },
+    }),
   };
 }
 
 /** Runs fn with stub drivers in slots 0 and 1, then restores the slots. */
-export function withStubDrivers(fn) {
+export function withStubDrivers(
+  fn: (s0: StubDriver, s1: StubDriver) => void,
+): void {
   const saved = {
     d0: net.netDrivers[0],
     d1: net.netDrivers[1],
@@ -97,6 +94,6 @@ export function withStubDrivers(fn) {
   }
 }
 
-export function run(line) {
+export function run(line: string): void {
   cmd.cmdExecuteString(line, cmd_state.srcCommand);
 }
