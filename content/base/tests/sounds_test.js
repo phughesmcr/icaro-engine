@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 import { getWavInfo } from "../../../src/audio/sample_cache.ts";
 import { comLoadPackFile } from "../../../src/fs/game_files.ts";
 import { Base_Build } from "../gen/build.js";
-import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
+import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.ts";
 import { Render_Sounds } from "../gen/render.js";
 import { Base_ReadSources } from "../gen/sources.ts";
-import { Synth_Render, Synth_Sine } from "../gen/synth.js";
+import { Synth_Render, Synth_Sine } from "../gen/synth.ts";
 import { Wav_Write } from "../../../tools/formats/wav.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
@@ -222,8 +222,8 @@ Deno.test("base sounds: the sine is a sine, and uses no Math.sin", async () => {
     /Math\.(sin|cos|tan|pow|exp|sqrt|log|atan2?|hypot|random)\b|\*\*/;
   for (
     const file of [
-      "content/base/gen/synth.js",
-      "content/base/gen/sound.js",
+      "content/base/gen/synth.ts",
+      "content/base/gen/sound.ts",
       "tools/formats/wav.js",
     ]
   ) {

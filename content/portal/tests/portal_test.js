@@ -32,7 +32,7 @@ import { prGetString } from "../../../src/vm/progs_strings.ts";
 import { prGlobalVector, qcvm } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Room_Build, Room_Parse } from "../../base/gen/room.js";
+import { Room_Build, Room_Parse } from "../../base/gen/room.ts";
 import { Base_ReadSources } from "../../base/gen/sources.ts";
 import { Portal_Build } from "../gen/build.js";
 import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "../gen/sprite.js";

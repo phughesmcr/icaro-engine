@@ -1,7 +1,9 @@
 // A still of a compiled map (BSP29), drawn ray by ray as palette indices, for
-// the launcher's backdrops. Plain JavaScript with no Deno or Node API, and only
+// the launcher's backdrops. Plain TypeScript with no Deno or Node API, and only
 // + - * /, floor and comparisons, so the bytes are the same on every platform.
 // Moving brushes are drawn where they were built; models aren't drawn.
+
+import type { Vec3 } from "./vec.ts";
 
 const LUMP_ENTITIES = 0;
 const LUMP_PLANES = 1;
@@ -21,36 +23,113 @@ const FAR = 8192;
  * How bright each light style is drawn, the others being dark: the lamps, and
  * the sun at its height (content/base/qc/sky.qc, STYLE_NOON)
  */
-const STYLES = new Map([[0, 1], [20, 2]]);
+const STYLES: ReadonlyMap<number, number> = new Map([[0, 1], [20, 2]]);
 const NO_STYLE = 255;
 
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** A texture coordinate's axis, and how far it is moved */
+type TexVec = readonly [...Vec3, offset: number];
 
-/** bytes: a .bsp. Returns what Bsp_View reads of it. */
-export function Bsp_Parse(bytes) {
+interface Plane {
+  normal: Vec3;
+  dist: number;
+}
+
+interface Texture {
+  name: string;
+  width: number;
+  height: number;
+  mips: Uint8Array[];
+}
+
+interface Texinfo {
+  s: TexVec;
+  t: TexVec;
+  texture: Texture;
+}
+
+/** The lightmap samples of a face along s or t: the first, and how many */
+interface Extent {
+  min: number;
+  samples: number;
+}
+
+/** A face's light: its samples' brightness, 0 to 255, row by row */
+interface FaceLight {
+  size: readonly [across: Extent, down: Extent];
+  data: Float64Array;
+}
+
+interface Face {
+  normal: Vec3;
+  points: Vec3[];
+  info: Texinfo;
+  /** null for a face with no light */
+  light: FaceLight | null;
+}
+
+interface BspNode {
+  plane: Plane;
+  /** A node each, or a leaf if it is negative */
+  children: readonly [front: number, back: number];
+  faces: Face[];
+}
+
+/** What Bsp_View reads of a map */
+export interface BspMap {
+  nodes: BspNode[];
+  /** The head nodes of the models that are drawn */
+  drawn: number[];
+}
+
+/** A camera and the size of its picture */
+export interface BspCamera {
+  width: number;
+  height: number;
+  /** The focal length in pixels */
+  focal: number;
+  eye: Vec3;
+  /** forward, right and up are unit vectors at right angles */
+  forward: Vec3;
+  right: Vec3;
+  up: Vec3;
+}
+
+/** Where a ray meets a face: how far along, and the point */
+interface Hit {
+  t: number;
+  face: Face;
+  at: Vec3;
+}
+
+const dot = (a: Vec3, b: Vec3 | TexVec) =>
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** bytes: a .bsp */
+export function Bsp_Parse(bytes: Uint8Array): BspMap {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   if (view.getInt32(0, true) !== 29) throw new Error("Bsp_Parse: not a BSP29");
-  const lump = (n) => [
+  const lump = (n: number): readonly [start: number, length: number] => [
     view.getInt32(4 + n * 8, true),
     view.getInt32(8 + n * 8, true),
   ];
-  const rows = (n, size, read) => {
+  const rows = <T>(n: number, size: number, read: (at: number) => T): T[] => {
     const [start, length] = lump(n);
     return Array.from({ length: length / size }, (_, i) => {
       return read(start + i * size);
     });
   };
-  const i16 = (p) => view.getInt16(p, true);
-  const u16 = (p) => view.getUint16(p, true);
-  const i32 = (p) => view.getInt32(p, true);
-  const floats = (p, n) =>
-    Array.from({ length: n }, (_, i) => view.getFloat32(p + i * 4, true));
+  const i16 = (p: number) => view.getInt16(p, true);
+  const u16 = (p: number) => view.getUint16(p, true);
+  const i32 = (p: number) => view.getInt32(p, true);
+  const f32 = (p: number) => view.getFloat32(p, true);
+  const vec = (p: number): Vec3 => [f32(p), f32(p + 4), f32(p + 8)];
+  const texVec = (p: number): TexVec => [...vec(p), f32(p + 12)];
 
-  const planes = rows(LUMP_PLANES, 20, (p) => ({
-    normal: floats(p, 3),
-    dist: view.getFloat32(p + 12, true),
+  const planes = rows(LUMP_PLANES, 20, (p): Plane => ({
+    normal: vec(p),
+    dist: f32(p + 12),
   }));
-  const vertexes = rows(LUMP_VERTEXES, 12, (p) => floats(p, 3));
+  const vertexes = rows(LUMP_VERTEXES, 12, vec);
   const edges = rows(LUMP_EDGES, 4, (p) => [u16(p), u16(p + 2)]);
   const points = rows(LUMP_SURFEDGES, 4, (p) => {
     const e = i32(p);
@@ -58,7 +137,7 @@ export function Bsp_Parse(bytes) {
   });
 
   const [textureLump] = lump(LUMP_TEXTURES);
-  const textures = Array.from({ length: i32(textureLump) }, (_, i) => {
+  const textures = Array.from({ length: i32(textureLump) }, (_, i): Texture => {
     const p = textureLump + i32(textureLump + 4 + i * 4);
     const name = new TextDecoder().decode(bytes.subarray(p, p + 16))
       .split("\0")[0];
@@ -70,9 +149,9 @@ export function Bsp_Parse(bytes) {
     });
     return { name, width, height, mips };
   });
-  const texinfo = rows(LUMP_TEXINFO, 40, (p) => ({
-    s: floats(p, 4),
-    t: floats(p + 16, 4),
+  const texinfo = rows(LUMP_TEXINFO, 40, (p): Texinfo => ({
+    s: texVec(p),
+    t: texVec(p + 16),
     texture: textures[i32(p + 32)],
   }));
 
@@ -81,8 +160,9 @@ export function Bsp_Parse(bytes) {
     const plane = planes[i16(p)];
     const back = i16(p + 2) !== 0;
     const first = i32(p + 4);
-    const face = {
-      normal: back ? plane.normal.map((v) => -v) : plane.normal,
+    const [nx, ny, nz] = plane.normal;
+    const face: Face = {
+      normal: back ? [-nx, -ny, -nz] : plane.normal,
       points: points.slice(first, first + i16(p + 8)),
       info: texinfo[i16(p + 10)],
       light: null,
@@ -90,12 +170,14 @@ export function Bsp_Parse(bytes) {
     const offset = i32(p + 16);
     if (offset >= 0 && offset < lightingLength) {
       // calcSurfaceExtents (src/sim/model/bsp_geometry.ts)
-      const size = [face.info.s, face.info.t].map((vec) => {
-        const at = face.points.map((v) => Math.fround(dot(v, vec) + vec[3]));
+      const extent = (axis: TexVec): Extent => {
+        const at = face.points.map((v) => Math.fround(dot(v, axis) + axis[3]));
         const min = Math.floor(Math.min(...at) / 16);
         return { min, samples: Math.ceil(Math.max(...at) / 16) - min + 1 };
-      });
-      const samples = size[0].samples * size[1].samples;
+      };
+      const across = extent(face.info.s);
+      const down = extent(face.info.t);
+      const samples = across.samples * down.samples;
       const data = new Float64Array(samples);
       for (let i = 0; i < 4 && bytes[p + 12 + i] !== NO_STYLE; i++) {
         const bright = STYLES.get(bytes[p + 12 + i]) ?? 0;
@@ -104,12 +186,12 @@ export function Bsp_Parse(bytes) {
           data[j] = Math.min(255, data[j] + bytes[start + j] * bright);
         }
       }
-      face.light = { size, data };
+      face.light = { size: [across, down], data };
     }
     return face;
   });
 
-  const nodes = rows(LUMP_NODES, 24, (p) => ({
+  const nodes = rows(LUMP_NODES, 24, (p): BspNode => ({
     plane: planes[i32(p)],
     children: [i16(p + 4), i16(p + 6)],
     faces: faces.slice(u16(p + 20), u16(p + 20) + u16(p + 22)),
@@ -131,7 +213,7 @@ export function Bsp_Parse(bytes) {
   return { nodes, drawn };
 }
 
-function faceHolds(face, at) {
+function faceHolds(face: Face, at: Vec3): boolean {
   if (face.points.length < 3) return false;
   const [nx, ny, nz] = face.normal;
   let a = face.points[face.points.length - 1];
@@ -146,8 +228,15 @@ function faceHolds(face, at) {
   return true;
 }
 
-// the first face that the ray meets between t0 and t1, as { t, face, at }
-function trace(nodes, n, eye, dir, t0, t1) {
+// the first face that the ray meets between t0 and t1
+function trace(
+  nodes: readonly BspNode[],
+  n: number,
+  eye: Vec3,
+  dir: Vec3,
+  t0: number,
+  t1: number,
+): Hit | null {
   if (n < 0) return null;
   const { plane, children, faces } = nodes[n];
   const d = dot(eye, plane.normal) - plane.dist;
@@ -159,7 +248,11 @@ function trace(nodes, n, eye, dir, t0, t1) {
   }
   const hit = trace(nodes, children[near], eye, dir, t0, t);
   if (hit !== null) return hit;
-  const at = [0, 1, 2].map((k) => eye[k] + dir[k] * t);
+  const at: Vec3 = [
+    eye[0] + dir[0] * t,
+    eye[1] + dir[1] * t,
+    eye[2] + dir[2] * t,
+  ];
   for (const face of faces) {
     if (dot(face.normal, dir) < 0 && faceHolds(face, at)) {
       return { t, face, at };
@@ -169,24 +262,27 @@ function trace(nodes, n, eye, dir, t0, t1) {
 }
 
 // 0 to 255, between the four nearest samples of the face's light
-function lightAt(light, s, t) {
+function lightAt(light: FaceLight, s: number, t: number): number {
   const [across, down] = light.size;
-  const clamp = (v, size) => Math.max(0, Math.min(size.samples - 1, v));
+  const clamp = (v: number, size: Extent) =>
+    Math.max(0, Math.min(size.samples - 1, v));
   const x = clamp(s / 16 - across.min, across);
   const y = clamp(t / 16 - down.min, down);
   const x0 = Math.floor(x), y0 = Math.floor(y);
   const x1 = clamp(x0 + 1, across), y1 = clamp(y0 + 1, down);
-  const sample = (sx, sy) => light.data[sy * across.samples + sx];
+  const sample = (sx: number, sy: number) =>
+    light.data[sy * across.samples + sx];
   const top = sample(x0, y0) * (x0 + 1 - x) + sample(x1, y0) * (x - x0);
   const low = sample(x0, y1) * (x0 + 1 - x) + sample(x1, y1) * (x - x0);
   return Math.floor(top * (y0 + 1 - y) + low * (y - y0));
 }
 
-const wrap = (v, size) => ((Math.floor(v) % size) + size) % size;
+const wrap = (v: number, size: number) =>
+  ((Math.floor(v) % size) + size) % size;
 
 // the sky's two layers (256x128, the near one on the left, where 0 is clear),
 // flat above the eye
-function skyAt(texture, dir) {
+function skyAt(texture: Texture, dir: Vec3): number {
   const high = Math.max(dir[2], 0.05);
   const s = wrap(dir[0] / high * 48, 128);
   const t = wrap(dir[1] / high * 48, 128);
@@ -194,24 +290,25 @@ function skyAt(texture, dir) {
   return near !== 0 ? near : texture.mips[0][t * 256 + s + 128];
 }
 
-/**
- * The view as palette indices. map: Bsp_Parse's. eye: the origin; forward,
- * right and up: unit vectors at right angles. focal: the focal length in pixels.
- */
+/** The view as palette indices */
 export function Bsp_View(
-  map,
-  colormap,
-  { width, height, focal, eye, forward, right, up },
-) {
+  map: BspMap,
+  colormap: Uint8Array,
+  { width, height, focal, eye, forward, right, up }: BspCamera,
+): Uint8Array {
   const out = new Uint8Array(width * height);
   for (let py = 0; py < height; py++) {
     const b = (height / 2 - py - 0.5) / focal;
     for (let px = 0; px < width; px++) {
       const a = (px + 0.5 - width / 2) / focal;
-      const dir = [0, 1, 2].map((k) => forward[k] + right[k] * a + up[k] * b);
-      let hit = null;
+      const dir: Vec3 = [
+        forward[0] + right[0] * a + up[0] * b,
+        forward[1] + right[1] * a + up[1] * b,
+        forward[2] + right[2] * a + up[2] * b,
+      ];
+      let hit: Hit | null = null;
       for (const head of map.drawn) {
-        const end = hit === null ? FAR : hit.t;
+        const end: number = hit === null ? FAR : hit.t;
         hit = trace(map.nodes, head, eye, dir, 0, end) ?? hit;
       }
       if (hit === null) continue;

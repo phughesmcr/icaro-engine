@@ -26,7 +26,7 @@ import {
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../content/base/gen/launcher_art.js";
+} from "../../content/base/gen/launcher_art.ts";
 import { Base_ReadSources } from "../../content/base/gen/sources.ts";
 import {
   Client_LibraryLicences,
@@ -315,7 +315,7 @@ export function icaroBasePakPlugin(): Plugin {
 }
 
 /**
- * Serves the launcher's art (content/base/gen/launcher_art.js: backdrops, icons and
+ * Serves the launcher's art (content/base/gen/launcher_art.ts: backdrops, icons and
  * launch images) in the dev and preview servers, each file drawn from content/base/
  * when first asked for. client-build writes the same files into dist/.
  */

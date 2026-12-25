@@ -1,20 +1,43 @@
 // Reads a version 6 alias model (modelgen.h) back and draws it with a tiny
 // software renderer, to look at the base's player model (web-only tooling;
-// not part of the pak). Plain JavaScript.
+// not part of the pak). Plain TypeScript.
 
-/**
- * Parses what the base's models use: one single skin, no frame groups.
- * Returns { scale, origin, skinwidth, skinheight, skin, verts: [{ s, t }],
- * tris: [[a, b, c]], frames: [{ name, verts: [[x, y, z, normal]] }] } with
- * the vertex positions in model units.
- */
-export function Mdl_Parse(bytes) {
+import type { MdlTri } from "./mdl.ts";
+import type { Vec3 } from "./vec.ts";
+
+/** A vertex of a frame: its position in model units and its lighting normal */
+export type MdlPoint = readonly [...Vec3, normal: number];
+
+/** A parsed model */
+export interface Mdl {
+  scale: Vec3;
+  origin: Vec3;
+  skinwidth: number;
+  skinheight: number;
+  /** Palette indices */
+  skin: Uint8Array;
+  /** Where each vertex is on the skin */
+  verts: { s: number; t: number }[];
+  tris: MdlTri[];
+  frames: { name: string; verts: MdlPoint[] }[];
+}
+
+/** The side a model is seen from: +x, its right (-y) or -x */
+export type MdlSide = "front" | "side" | "back";
+
+/** Parses what the base's models use: one single skin, no frame groups. */
+export function Mdl_Parse(bytes: Uint8Array): Mdl {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (v.getInt32(0, true) !== 0x4f504449 || v.getInt32(4, true) !== 6) {
     throw new Error("Mdl_Parse: not a version 6 alias model");
   }
-  const scale = [0, 1, 2].map((i) => v.getFloat32(8 + i * 4, true));
-  const origin = [0, 1, 2].map((i) => v.getFloat32(20 + i * 4, true));
+  const vec = (at: number): Vec3 => [
+    v.getFloat32(at, true),
+    v.getFloat32(at + 4, true),
+    v.getFloat32(at + 8, true),
+  ];
+  const scale = vec(8);
+  const origin = vec(20);
   const numskins = v.getInt32(48, true);
   const skinwidth = v.getInt32(52, true);
   const skinheight = v.getInt32(56, true);
@@ -26,12 +49,12 @@ export function Mdl_Parse(bytes) {
   if (v.getInt32(o, true) !== 0) throw new Error("Mdl_Parse: skin group");
   const skin = bytes.subarray(o + 4, o + 4 + skinwidth * skinheight);
   o += 4 + skinwidth * skinheight;
-  const verts = [];
+  const verts: Mdl["verts"] = [];
   for (let i = 0; i < numverts; i++) {
     verts.push({ s: v.getInt32(o + 4, true), t: v.getInt32(o + 8, true) });
     o += 12;
   }
-  const tris = [];
+  const tris: MdlTri[] = [];
   for (let i = 0; i < numtris; i++) {
     tris.push([
       v.getInt32(o + 4, true),
@@ -40,7 +63,7 @@ export function Mdl_Parse(bytes) {
     ]);
     o += 16;
   }
-  const frames = [];
+  const frames: Mdl["frames"] = [];
   for (let f = 0; f < numframes; f++) {
     if (v.getInt32(o, true) !== 0) throw new Error("Mdl_Parse: frame group");
     o += 4 + 8;
@@ -49,7 +72,7 @@ export function Mdl_Parse(bytes) {
       name += String.fromCharCode(bytes[o + i]);
     }
     o += 16;
-    const fv = [];
+    const fv: MdlPoint[] = [];
     for (let i = 0; i < numverts; i++) {
       fv.push([
         bytes[o] * scale[0] + origin[0],
@@ -78,7 +101,7 @@ export function Mdl_Parse(bytes) {
  * The signed volume of a frame's mesh: negative when the triangles are
  * clockwise seen from outside, as Quake's are (positive for the reverse).
  */
-export function Mdl_SignedVolume(mdl, frame) {
+export function Mdl_SignedVolume(mdl: Mdl, frame: number): number {
   const p = mdl.frames[frame].verts;
   let vol = 0;
   for (const [a, b, c] of mdl.tris) {
@@ -91,6 +114,13 @@ export function Mdl_SignedVolume(mdl, frame) {
   return vol / 6;
 }
 
+/** For each side: right and up in model space, and toward the viewer */
+const VIEW_AXES: Record<MdlSide, { right: Vec3; up: Vec3; toward: Vec3 }> = {
+  front: { right: [0, 1, 0], up: [0, 0, 1], toward: [1, 0, 0] },
+  side: { right: [1, 0, 0], up: [0, 0, 1], toward: [0, -1, 0] },
+  back: { right: [0, -1, 0], up: [0, 0, 1], toward: [-1, 0, 0] },
+};
+
 /**
  * Draws a frame seen from a direction with orthographic projection, nearest
  * texels, a depth buffer and back faces culled the way the engine does
@@ -99,19 +129,18 @@ export function Mdl_SignedVolume(mdl, frame) {
  * Returns { width, height, pixels: Uint8Array of palette indices } with 255
  * for the background.
  */
-export function Mdl_Render(mdl, frame, dir, pixelsPerUnit, size) {
-  // view axes: right and up in model space, and toward the viewer
-  const axes = {
-    front: { right: [0, 1, 0], up: [0, 0, 1], toward: [1, 0, 0] },
-    side: { right: [1, 0, 0], up: [0, 0, 1], toward: [0, -1, 0] },
-    back: { right: [0, -1, 0], up: [0, 0, 1], toward: [-1, 0, 0] },
-  }[dir];
-  const width = size[0];
-  const height = size[1];
+export function Mdl_Render(
+  mdl: Mdl,
+  frame: number,
+  dir: MdlSide,
+  pixelsPerUnit: number,
+  [width, height]: readonly [width: number, height: number],
+): { width: number; height: number; pixels: Uint8Array } {
+  const axes = VIEW_AXES[dir];
   const pixels = new Uint8Array(width * height).fill(255);
   const depth = new Float32Array(width * height).fill(-1e9);
-  const dot = (p, a) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
-  const proj = mdl.frames[frame].verts.map((p) => [
+  const dot = (p: MdlPoint, a: Vec3) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
+  const proj = mdl.frames[frame].verts.map((p): Vec3 => [
     width / 2 + dot(p, axes.right) * pixelsPerUnit,
     height / 2 + 4 - dot(p, axes.up) * pixelsPerUnit,
     dot(p, axes.toward),

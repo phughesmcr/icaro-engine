@@ -70,7 +70,11 @@ export const inSigilWings = (x: number, y: number) =>
  * The Icaro mark's shapes, as apps/web/static/icon.svg draws them (512x512, its group
  * moved down 36): the sun's [ x, y, radius ] and each wing's polygon.
  */
-export const MARK_SUN = [256, 176, 72];
+export const MARK_SUN: readonly [x: number, y: number, radius: number] = [
+  256,
+  176,
+  72,
+];
 export const MARK_WING = [
   ...[236, 304, 60, 212, 84, 286, 112, 280],
   ...[132, 336, 162, 330, 186, 382, 236, 408],

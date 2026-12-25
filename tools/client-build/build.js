@@ -31,7 +31,7 @@ import { EnginePak_Build } from "../../content/base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../content/base/gen/launcher_art.js";
+} from "../../content/base/gen/launcher_art.ts";
 import { Base_IsSource } from "../../content/base/gen/sources.ts";
 import {
   Client_BuildId,

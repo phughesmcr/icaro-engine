@@ -12,17 +12,17 @@ import {
   Map_Build,
   Map_IsSource,
   Map_SourceName,
-} from "./map.js";
+} from "./map.ts";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.js";
-import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
+import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.ts";
+import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.ts";
 import {
   BASE_SOUND_NAMES,
   Sound_Build,
   Sound_IsSource,
   Sound_SourceName,
-} from "./sound.js";
+} from "./sound.ts";
 
 /**
  * Where the pak goes, under the data folder. The base is a basedir like

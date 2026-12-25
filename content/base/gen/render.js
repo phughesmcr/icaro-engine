@@ -18,12 +18,12 @@ import { Base_ReadSources } from "./sources.ts";
 import { Gfx_Build } from "./gfx.ts";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
-import { BASE_ROOM_NAMES, Map_Describe } from "./map.js";
-import { Maptex_All } from "./maptex.js";
-import { Mdl_Parse, Mdl_Render } from "./mdlview.js";
-import { PlayerMdl_Build } from "./player_mdl.js";
-import { Room_Sketch } from "./room.js";
-import { Sound_Build } from "./sound.js";
+import { BASE_ROOM_NAMES, Map_Describe } from "./map.ts";
+import { Maptex_All } from "./maptex.ts";
+import { Mdl_Parse, Mdl_Render } from "./mdlview.ts";
+import { PlayerMdl_Build } from "./player_mdl.ts";
+import { Room_Sketch } from "./room.ts";
+import { Sound_Build } from "./sound.ts";
 
 const BG = [24, 24, 40];
 

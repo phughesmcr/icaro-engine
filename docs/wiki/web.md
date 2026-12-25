@@ -155,7 +155,7 @@ URL parameters:
 The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
 (8788, the built site) and `lobby` (4433). The launcher's art, and the font that
 it, Game data and the loading screen use, are made by
-`content/base/gen/launcher_art.js` and never committed; restart the dev server
+`content/base/gen/launcher_art.ts` and never committed; restart the dev server
 after changing their sources. The font (`content/base/gen/webfont.ts`, 2.4 KB) is
 the menu's small lettering, 8 pixels tall: set text in multiples of 8 px. It has
 ASCII and "…"; anything else falls back to the system's monospace. The Vite dev server's page registers no service

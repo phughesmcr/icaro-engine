@@ -23,7 +23,7 @@ import { hostFrameStep } from "../../../src/host/frame.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.ts";
-import { BASE_ROOM_NAMES, Map_Describe, Map_StartOrigins } from "../gen/map.js";
+import { BASE_ROOM_NAMES, Map_Describe, Map_StartOrigins } from "../gen/map.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

@@ -22,7 +22,7 @@ import {
 // properties --g-still, --g-render, --g-smooth, --g-accent and --g-fill, which
 // have Icaro's values as fallbacks here. index.html has the font. Its letters are 8 pixels tall, so text sizes are
 // multiples of 8 px (in rem, to follow the browser's text size). The backdrop is
-// a file for each orientation (content/base/gen/launcher_art.js, dimmed so the
+// a file for each orientation (content/base/gen/launcher_art.ts, dimmed so the
 // text on it stays readable).
 // Buttons have real borders, which forced colours keep. No motion at all.
 const UI_STYLE = `

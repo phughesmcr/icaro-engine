@@ -23,7 +23,7 @@ import { svCustomizeEntity } from "../../../src/server/candidates.ts";
 import { sv, svCustomstats, svs } from "../../../src/server/state.ts";
 import { svc_intermission } from "../../../src/net/protocol/protocol_defs.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Room_Build, Room_Parse } from "../gen/room.js";
+import { Room_Build, Room_Parse } from "../gen/room.ts";
 
 const FLOOR = 24; // a standing player's origin
 const START = [64, 64, FLOOR];

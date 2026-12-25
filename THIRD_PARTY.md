@@ -82,7 +82,7 @@ Software's art.
   `static/apple-touch-icon.png`, `static/splash/*.png`,
   `static/backdrop-{wide,tall}.png` and `static/icaro.woff` are not in the repository: the build and the
   development server draw them
-  ([content/base/gen/launcher_art.js](content/base/gen/launcher_art.js)) and the client
+  ([content/base/gen/launcher_art.ts](content/base/gen/launcher_art.ts)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start map through the base's palette,
