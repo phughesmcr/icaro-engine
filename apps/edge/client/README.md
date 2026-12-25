@@ -17,7 +17,7 @@ per file and 20,000 files per version.
 - `tools/client-build/build.ts`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rest is in six modules
-  that `apps/web/tests/client_build_test.js` drives:
+  that `apps/web/tests/client_build_test.ts` drives:
   - `policy.ts`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.ts`: whether a fork's game directory may ship, and its paks;
@@ -51,7 +51,7 @@ It writes `static/licences.txt`, which the launcher links (`licences.ts`), and f
 if a vendored or npm library has no licence file. A fork that changes the engine names
 its own repository in `src/platform/source_url.ts`, which the launcher, the credits and
 that file link.
-`apps/web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
+`apps/web/tests/client_build_test.ts` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist. `apps/web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.

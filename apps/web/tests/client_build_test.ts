@@ -1,14 +1,21 @@
+/// <reference lib="dom" />
 // The client's build (tools/client-build/: build.ts, policy.ts, game_ship.ts,
 // bundle.ts, join.ts): what the allowlist takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
 // from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
+import type { MinimalPluginContextWithoutEnvironment, Rolldown } from "vite";
 import {
   assert,
+  assertExists,
+  assertInstanceOf,
   assertRejects,
   assertThrows,
 } from "../../../tests/support/assert.ts";
+import { rejection } from "../../../tests/support/rejection.ts";
+import { required } from "../../../tests/support/required.ts";
+import { stubGlobal } from "../../../tests/support/stub_global.ts";
 import { Client_BaseProducts } from "../../../tools/client-build/build.ts";
 import {
   BUNDLED_PACKAGES,
@@ -36,6 +43,7 @@ import {
   Client_PakAdd,
   Client_PakEntries,
   Client_ReadGame,
+  type CommercialPak,
 } from "../../../tools/client-build/game_ship.ts";
 import {
   Client_AccentContrast,
@@ -49,6 +57,9 @@ import {
   Client_SettingsServiceWorker,
   Client_StylePlan,
   Client_StyleWarnings,
+  type ClientGameSettings,
+  type GameStyle,
+  type StyleFiles,
 } from "../../../tools/client-build/game_settings.ts";
 import {
   Client_FileLimit,
@@ -115,7 +126,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
     const path of [
       "apps/lobby/local_lobby.ts",
       "server/cert.pem",
-      "apps/web/tests/client_build_test.js",
+      "apps/web/tests/client_build_test.ts",
       "docs/README.md",
       "content/base/gen/launcher_art.js",
       "apps/lobby/worker/wrangler.jsonc",
@@ -208,7 +219,9 @@ Deno.test("client build: missing root files are reported", () => {
 });
 
 Deno.test("client build: the cached task's files name every client file, so a change to one builds again", async () => {
-  const config = JSON.parse(
+  const config: {
+    tasks: { "client-build-cached": { files: string[] } };
+  } = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", root)),
   );
   const files = config.tasks["client-build-cached"].files;
@@ -229,7 +242,7 @@ Deno.test("client build: the cached task's files name every client file, so a ch
 Deno.test("client build: sw.js precache list and index.html links are deployable", async () => {
   const sw = await Deno.readTextFile(new URL("apps/web/sw.js", root));
   const shell = sw.match(/const SHELL = \[([\s\S]*?)\];/);
-  assert(shell !== null, "no SHELL list in sw.js");
+  assertExists(shell, "no SHELL list in sw.js");
   const precached = [...shell[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
     .filter((path) => path !== "./");
   assert(precached.length > 0, "empty SHELL list");
@@ -383,13 +396,17 @@ Deno.test("client build: --game takes the name after it, and only that", () => {
 });
 
 Deno.test("client build: a game ships pak0.pak, pak1.pak, ... in order, and nothing else", () => {
-  const file = (name) => ({
+  const file = (name: string): Deno.DirEntry => ({
     name,
     isFile: true,
     isDirectory: false,
     isSymlink: false,
   });
-  const dir = (name) => ({ ...file(name), isFile: false, isDirectory: true });
+  const dir = (name: string): Deno.DirEntry => ({
+    ...file(name),
+    isFile: false,
+    isDirectory: true,
+  });
   const ok = Client_GamePaks([
     file("pak1.pak"),
     file("PAK0.PAK"),
@@ -397,13 +414,14 @@ Deno.test("client build: a game ships pak0.pak, pak1.pak, ... in order, and noth
     dir("maps"),
     file("pak01.pak"),
   ]);
-  assert(ok.error === null, ok.error);
+  assert(ok.error === null, `${ok.error}`);
   assert(ok.paks.join() === "PAK0.PAK,pak1.pak", `paks ${ok.paks}`);
   assert(
     ok.skipped.join() === "maps,pak01.pak,progs.dat",
     `skipped ${ok.skipped}`,
   );
-  const error = (entries) => Client_GamePaks(entries).error;
+  const error = (entries: Deno.DirEntry[]) =>
+    Client_GamePaks(entries).error ?? "";
   assert(error([file("pak1.pak")]) === "no pak0.pak", "no pak0");
   assert(error([file("readme.txt")]) === "no pak0.pak", "no pak at all");
   assert(error([dir("pak0.pak")]) === "no pak0.pak", "a folder named pak0.pak");
@@ -463,7 +481,9 @@ Deno.test("client build: dist/ may hold a game's paks, by their exact paths only
 });
 
 // A pak of { name: text or bytes }
-function pakOf(files) {
+function pakOf(
+  files: Record<string, string | Uint8Array>,
+): Uint8Array<ArrayBuffer> {
   return Pak_Write(
     Object.entries(files).map(([name, data]) => ({
       name,
@@ -473,14 +493,17 @@ function pakOf(files) {
 }
 
 // count bytes of seed, so equal seeds give equal files
-function bytesOf(seed, count = 4096) {
+function bytesOf(seed: number, count = 4096): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(count);
   for (let i = 0; i < count; i++) out[i] = (seed * 31 + i * 7) & 255;
   return out;
 }
 
 // a commercial pak as the build reads one from the data folder
-function commercialOf(path, bytes) {
+function commercialOf(
+  path: string,
+  bytes: Uint8Array<ArrayBuffer>,
+): CommercialPak {
   return {
     path,
     entries: Client_PakEntries(bytes),
@@ -547,7 +570,10 @@ Deno.test("client build: a game's pak may not repeat a file of id's or commercia
 
 // A data folder in a temporary directory: files { path: bytes }, links
 // { path: target }. Resolves to the folder, ending in "/".
-async function dataDirOf(files, links = {}) {
+async function dataDirOf(
+  files: Record<string, Uint8Array>,
+  links: Record<string, string> = {},
+): Promise<string> {
   const dir = await Deno.makeTempDir({ prefix: "icaro-client-build-" });
   for (const [path, bytes] of Object.entries(files)) {
     await Deno.mkdir(dir + "/" + path.slice(0, path.lastIndexOf("/") + 1), {
@@ -565,20 +591,19 @@ async function dataDirOf(files, links = {}) {
 }
 
 // Resolves to Client_ReadGame's error message, or null when it accepts
-async function readGameError(dataDir, game = "mygame") {
-  try {
-    await Client_ReadGame(dataDir, game, []);
-    return null;
-  } catch (e) {
-    return e.message;
-  }
+async function readGameError(
+  dataDir: string,
+  game = "mygame",
+): Promise<string | null> {
+  const error = await rejection(Client_ReadGame(dataDir, game, []));
+  return error === null ? null : error.message;
 }
 
 Deno.test("client build: a game is read from the data folder, and id's data in it refused", async () => {
   const id1 = pakOf({ "progs/player.mdl": bytesOf(1) });
   const game = pakOf({ "maps/start.bsp": bytesOf(11, 9000) });
   const copied = pakOf({ "progs/hero.mdl": bytesOf(1) });
-  const dirs = [];
+  const dirs: string[] = [];
   try {
     // a clean game: its paks, in dist/ paths, and what it left out
     const clean = await dataDirOf({
@@ -598,7 +623,10 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
     // folder named in another case
     const store = await dataDirOf({ "id1/pak0.pak": id1 });
     dirs.push(store);
-    const cases = [
+    const cases: [
+      files: Record<string, Uint8Array>,
+      links: Record<string, string>,
+    ][] = [
       [{ "id1/pak0.pak": id1 }, {}],
       [{ "ID1/pak0.pak": id1 }, {}],
       [{}, { id1: store + "id1" }],
@@ -620,7 +648,7 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
     }
 
     // a symlinked game folder, icaro/ folder or pak, which could be id's
-    const linked = [
+    const linked: Record<string, string>[] = [
       { "icaro/mygame": store + "id1" },
       { icaro: store },
       { "icaro/mygame/pak0.pak": store + "id1/pak0.pak" },
@@ -636,13 +664,16 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
     }
 
     // a name of id's data, a missing folder, a file that isn't a pak
-    assert(/won't deploy/.test(await readGameError(clean, "id1")), "id1");
-    assert(/doesn't exist/.test(await readGameError(clean, "other")), "none");
+    assert(/won't deploy/.test(await readGameError(clean, "id1") ?? ""), "id1");
+    assert(
+      /doesn't exist/.test(await readGameError(clean, "other") ?? ""),
+      "none",
+    );
     const zip = await dataDirOf({
       "icaro/mygame/pak0.pak": new TextEncoder().encode("PK\x03\x04"),
     });
     dirs.push(zip);
-    assert(/not a pak/.test(await readGameError(zip)), "a zip");
+    assert(/not a pak/.test(await readGameError(zip) ?? ""), "a zip");
 
     // a commercial pak that can't be read stops the build; a file in a
     // commercial folder that isn't a pak at all is passed over
@@ -678,11 +709,11 @@ const REQUIRED = {
   description: 'Hold "out" <script>',
   url: "https://swarm.example/play",
 };
-const settingsOf = (extra = {}) =>
+const settingsOf = (extra: Record<string, unknown> = {}) =>
   Client_GameSettings(JSON.stringify({ ...REQUIRED, ...extra }), "mygame");
 
 // a PNG as far as its header, which is all the build reads
-function pngOf(width, height) {
+function pngOf(width: number, height: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(24);
   bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
   new DataView(bytes.buffer).setUint32(16, width);
@@ -709,11 +740,12 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
   });
   assert(all.url === "https://swarm.example/play/", "url " + all.url);
 
-  const refused = (json, part) => {
-    let message = null;
+  const refused = (json: string, part: string) => {
+    let message: string | null = null;
     try {
       Client_GameSettings(json, "mygame");
     } catch (e) {
+      assertInstanceOf(e, Error);
       message = e.message;
     }
     assert(
@@ -729,58 +761,58 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       key + " is required",
     );
   }
-  for (
-    const [extra, part] of [
-      [{ nmae: "x" }, "nmae isn't a setting"],
-      [{ constructor: "x" }, "constructor isn't a setting"],
-      [{ rooms: { hidden: [] } }, "hidden isn't a setting"],
-      [{ rooms: { hide: ["skil"] } }, "hide"],
-      [{ rooms: { type: "horde" } }, "type"],
-      [{ players: { max: 25 } }, "max"],
-      [{ players: { default: 8, max: 4 } }, "over max"],
-      [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
-      [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
-      [{ touch: [{ label: "GADGETS", impulse: 40 }] }, "at most 6 characters"],
-      [{ touch: [{ label: "USE", impulse: 256 }] }, "impulse"],
-      [{ touch: [{ label: "USE", impulse: 30, stat: 256 }] }, "stat"],
-      [{ touch: [{ label: "USE", impulse: 30, stat: 1.5 }] }, "stat"],
-      [
-        { touch: [{ label: "USE", impulse: 30, command: "quit" }] },
-        "command isn't a setting",
-      ],
-      [{ firstMap: "../start" }, "firstMap"],
-      [{ firstMap: "horde-1" }, "firstMap"],
-      [{ name: "two\nlines" }, "name"],
-      [{ name: " " }, "name"],
-      [{ description: 1 }, "description"],
-      [{ url: "http://swarm.example/" }, "url"],
-      [{ url: "swarm.example" }, "url"],
-      [{ url: "javascript:alert(1)" }, "url"],
-      [{ url: "https://swarm.example/?a=1" }, "url"],
-      [{ url: "https://swarm.example/index.html" }, "url"],
-      [{ url: "https://me@swarm.example/" }, "url"],
-      [{ source: "http://example.com/" }, "source"],
-      [{ contact: "tel:123" }, "contact"],
-      [{ contact: "mailto:" }, "contact"],
-      [{ lobby: "https://swarm.example/" }, "lobby"],
-      [{ lobby: "wss://swarm.example/mp" }, "lobby"],
-      [{ lobby: "ws://swarm.example/mp" }, "lobby"],
-      [{ lobby: "wss://me@swarm.example/mp" }, "lobby"],
-      [{ lobby: "wss://swarm.example/mp?a=1" }, "lobby"],
-      [{ icon: "../icon.png" }, "icon"],
-      [{ icon: "/etc/icon.png" }, "icon"],
-      [{ icon: "art/icon.png" }, "icon"],
-      [{ shareImage: "..\\share.png" }, "shareImage"],
-      [{ shareImage: "share.jpg" }, "shareImage"],
-      [{ id: "other" }, "but the game is mygame"],
-    ]
-  ) {
+  const refusals: [extra: Record<string, unknown>, part: string][] = [
+    [{ nmae: "x" }, "nmae isn't a setting"],
+    [{ constructor: "x" }, "constructor isn't a setting"],
+    [{ rooms: { hidden: [] } }, "hidden isn't a setting"],
+    [{ rooms: { hide: ["skil"] } }, "hide"],
+    [{ rooms: { type: "horde" } }, "type"],
+    [{ players: { max: 25 } }, "max"],
+    [{ players: { default: 8, max: 4 } }, "over max"],
+    [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
+    [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
+    [{ touch: [{ label: "GADGETS", impulse: 40 }] }, "at most 6 characters"],
+    [{ touch: [{ label: "USE", impulse: 256 }] }, "impulse"],
+    [{ touch: [{ label: "USE", impulse: 30, stat: 256 }] }, "stat"],
+    [{ touch: [{ label: "USE", impulse: 30, stat: 1.5 }] }, "stat"],
+    [
+      { touch: [{ label: "USE", impulse: 30, command: "quit" }] },
+      "command isn't a setting",
+    ],
+    [{ firstMap: "../start" }, "firstMap"],
+    [{ firstMap: "horde-1" }, "firstMap"],
+    [{ name: "two\nlines" }, "name"],
+    [{ name: " " }, "name"],
+    [{ description: 1 }, "description"],
+    [{ url: "http://swarm.example/" }, "url"],
+    [{ url: "swarm.example" }, "url"],
+    [{ url: "javascript:alert(1)" }, "url"],
+    [{ url: "https://swarm.example/?a=1" }, "url"],
+    [{ url: "https://swarm.example/index.html" }, "url"],
+    [{ url: "https://me@swarm.example/" }, "url"],
+    [{ source: "http://example.com/" }, "source"],
+    [{ contact: "tel:123" }, "contact"],
+    [{ contact: "mailto:" }, "contact"],
+    [{ lobby: "https://swarm.example/" }, "lobby"],
+    [{ lobby: "wss://swarm.example/mp" }, "lobby"],
+    [{ lobby: "ws://swarm.example/mp" }, "lobby"],
+    [{ lobby: "wss://me@swarm.example/mp" }, "lobby"],
+    [{ lobby: "wss://swarm.example/mp?a=1" }, "lobby"],
+    [{ icon: "../icon.png" }, "icon"],
+    [{ icon: "/etc/icon.png" }, "icon"],
+    [{ icon: "art/icon.png" }, "icon"],
+    [{ shareImage: "..\\share.png" }, "shareImage"],
+    [{ shareImage: "share.jpg" }, "shareImage"],
+    [{ id: "other" }, "but the game is mygame"],
+  ];
+  for (const [extra, part] of refusals) {
     refused(JSON.stringify({ ...REQUIRED, ...extra }), part);
   }
 });
 
 Deno.test("client build: a game's settings replace Icaro's words, addresses and art in the web files", async () => {
-  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const read = (path: string) =>
+    Deno.readTextFile(new URL("apps/web/" + path, root));
   const index = await read("index.html");
   const privacy = await read("privacy/index.html");
   const manifest = await read("manifest.webmanifest");
@@ -825,7 +857,12 @@ Deno.test("client build: a game's settings replace Icaro's words, addresses and 
       "Icaro's is left in the " + what,
     );
   }
-  const app = JSON.parse(
+  const app: {
+    name: string;
+    short_name: string;
+    description: string;
+    icons: { src: string; purpose: string }[];
+  } = JSON.parse(
     Client_SettingsManifest(manifest, settings, { icon: true }),
   );
   assert(app.name === REQUIRED.name && app.short_name === "Swarm", "names");
@@ -911,7 +948,7 @@ Deno.test("client build: a game joins a finished engine build, which then names 
     '<html><head><script type="module" src="./assets/index-abcdefgh.js">' +
     "</script></head><body></body></html>";
   const assets = ["assets/index-abcdefgh.js"];
-  const engineFiles = new Map([
+  const engineFiles = new Map<string, string>([
     ["index.html", page],
     ["assets/index-abcdefgh.js", "code"],
     ["sw.js", Client_ServiceWorker(sw, assets, "e1")],
@@ -924,7 +961,7 @@ Deno.test("client build: a game joins a finished engine build, which then names 
   }));
   const dir = await Deno.makeTempDir();
   const dist = new URL("file://" + dir + "/");
-  const read = (path) => Deno.readTextFile(new URL(path, dist));
+  const read = (path: string) => Deno.readTextFile(new URL(path, dist));
   try {
     for (const [path, text] of engineFiles) {
       await Deno.mkdir(new URL(".", new URL(path, dist)), { recursive: true });
@@ -932,15 +969,13 @@ Deno.test("client build: a game joins a finished engine build, which then names 
     }
 
     // a bad name, or a pak path with code in it, changes nothing
-    for (
-      const [game, gamePaks] of [
-        ["id1", paks],
-        ['x" onload="y', paks],
-        ["mygame", [{ path: 'x"];evil();["', bytes: paks[0].bytes }]],
-      ]
-    ) {
-      const error = await Client_JoinGame(dist, game, gamePaks)
-        .then(() => null, (e) => e);
+    const refused: [game: string, gamePaks: typeof paks][] = [
+      ["id1", paks],
+      ['x" onload="y', paks],
+      ["mygame", [{ path: 'x"];evil();["', bytes: paks[0].bytes }]],
+    ];
+    for (const [game, gamePaks] of refused) {
+      const error = await rejection(Client_JoinGame(dist, game, gamePaks));
       assert(error !== null, game + " joined");
       for (const [path, text] of engineFiles) {
         assert(await read(path) === text, path + " changed for " + game);
@@ -989,8 +1024,7 @@ Deno.test("client build: a game joins a finished engine build, which then names 
     }
     assert(await read("static/other.txt") === "left alone", "another file");
 
-    const again = await Client_JoinGame(dist, "other", paks)
-      .then(() => null, (e) => e);
+    const again = await rejection(Client_JoinGame(dist, "other", paks));
     assert(again !== null, "a second game joined the same build");
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -998,10 +1032,11 @@ Deno.test("client build: a game joins a finished engine build, which then names 
 });
 
 Deno.test("client build: a game with settings joins with its own page, manifest and art", async () => {
-  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const read = (path: string) =>
+    Deno.readTextFile(new URL("apps/web/" + path, root));
   const page = await read("index.html");
   const assets = ["assets/index-abcdefgh.js"];
-  const engineFiles = new Map([
+  const engineFiles = new Map<string, string>([
     ["index.html", page],
     ["assets/index-abcdefgh.js", "code"],
     ["sw.js", Client_ServiceWorker(await read("sw.js"), assets, "e1")],
@@ -1009,7 +1044,7 @@ Deno.test("client build: a game with settings joins with its own page, manifest 
     ["manifest.webmanifest", await read("manifest.webmanifest")],
     ["privacy/index.html", await read("privacy/index.html")],
     ...[...CLIENT_ICARO_ICONS, "static/icon.png", "static/splash/1x2.png"]
-      .map((path) => [path, "Icaro's"]),
+      .map((path): [string, string] => [path, "Icaro's"]),
   ]);
   const paks = [{
     path: Client_GamePakPath("mygame", 0),
@@ -1020,7 +1055,7 @@ Deno.test("client build: a game with settings joins with its own page, manifest 
   const shareImage = pngOf(1200, 630);
   const dir = await Deno.makeTempDir();
   const dist = new URL("file://" + dir + "/");
-  const exists = (path) =>
+  const exists = (path: string) =>
     Deno.stat(new URL(path, dist)).then(() => true, () => false);
   try {
     for (const [path, text] of engineFiles) {
@@ -1030,23 +1065,25 @@ Deno.test("client build: a game with settings joins with its own page, manifest 
 
     // a page that isn't as expected changes nothing
     await Deno.writeTextFile(new URL("privacy/index.html", dist), "<p></p>");
-    const error = await Client_JoinGame(dist, "mygame", paks, {
+    const error = await rejection(Client_JoinGame(dist, "mygame", paks, {
       settings,
       icon,
       shareImage,
-    }).then(() => null, (e) => e);
+      style: null,
+    }));
     assert(error !== null, "joined a privacy page with no contact");
     assert(await exists(paks[0].path) === false, "a pak was written");
     assert(await exists("static/splash/1x2.png"), "a file was removed");
     await Deno.writeTextFile(
       new URL("privacy/index.html", dist),
-      engineFiles.get("privacy/index.html"),
+      required(engineFiles.get("privacy/index.html")),
     );
 
     const { added, removed } = await Client_JoinGame(dist, "mygame", paks, {
       settings,
       icon,
       shareImage,
+      style: null,
     });
     assert(added.includes("static/share.png"), "added " + added.join());
     assert(
@@ -1074,16 +1111,19 @@ Deno.test("client build: a game with settings joins with its own page, manifest 
   }
 });
 
-const decoded = (bytes) => new TextDecoder().decode(bytes);
+const decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 // the text of name in a pak
-function packed(bytes, name) {
-  const entry = Client_PakEntries(bytes).find((e) => e.name === name);
+function packed(bytes: Uint8Array, name: string): string {
+  const entry = required(
+    Client_PakEntries(bytes).find((e) => e.name === name),
+    name,
+  );
   return decoded(bytes.subarray(entry.offset, entry.offset + entry.size));
 }
 
 Deno.test("client build: no icaro.json is added past a pak's file limit", () => {
-  const files = (n) =>
+  const files = (n: number) =>
     Pak_Write(Array.from({ length: n }, (_, i) => ({
       name: "f" + i,
       data: new Uint8Array(1),
@@ -1101,12 +1141,14 @@ Deno.test("client build: no icaro.json is added past a pak's file limit", () => 
 });
 
 Deno.test("client build: a game's icaro.json and the files it names are read from its folder", async () => {
-  const text = (extra) =>
+  const text = (extra: Record<string, unknown> = {}) =>
     new TextEncoder().encode(
       JSON.stringify({ ...REQUIRED, icon: "icon.png", ...extra }),
     );
   const pak = Pak_Write([{ name: "a.txt", data: new Uint8Array([1]) }]);
-  const game = (files, links) =>
+  type Files = Record<string, Uint8Array>;
+  type Links = Record<string, string>;
+  const game = (files: Files, links?: Links) =>
     dataDirOf(
       Object.fromEntries(
         Object.entries({ "pak0.pak": pak, ...files }).map((
@@ -1115,10 +1157,11 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
       ),
       links,
     );
-  const dirs = [];
-  const open = async (files, links) => {
-    dirs.push(await game(files, links));
-    return dirs.at(-1);
+  const dirs: string[] = [];
+  const open = async (files: Files, links?: Links) => {
+    const dir = await game(files, links);
+    dirs.push(dir);
+    return dir;
   };
   try {
     const good = await open({
@@ -1130,8 +1173,9 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
     // the engine's copy goes into the pak, whose own files stay
     assert(packed(paks[0].bytes, "icaro.json") === decoded(text()), "packed");
     assert(packed(paks[0].bytes, "a.txt") === "\x01", "the pak's files");
+    assertExists(page, "no settings read");
     assert(page.settings.name === REQUIRED.name, "the settings");
-    assert(page.icon.byteLength === 24 && page.shareImage === null, "art");
+    assert(page.icon?.byteLength === 24 && page.shareImage === null, "art");
     assert(skipped.join() === "notes.txt", "skipped " + skipped.join());
 
     const none = await open({});
@@ -1175,35 +1219,34 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
       "the pak's old file",
     );
 
-    for (
-      const [files, links, part] of [
-        [{ "icaro.json": text({ nmae: 1 }) }, {}, "nmae isn't a setting"],
-        [{ "icaro.json": text() }, {}, "which isn't there"],
-        [
-          {
-            "icaro.json": text({ firstMap: "arena" }),
-            "icon.png": pngOf(512, 512),
-          },
-          {},
-          "has no maps/arena.bsp",
-        ],
-        [
-          { "icaro.json": text(), "icon.png": pngOf(511, 512) },
-          {},
-          "512 pixels square",
-        ],
-        [
-          { "icaro.json": text(), "icon.png": new Uint8Array(30) },
-          {},
-          "not a PNG",
-        ],
-        [
-          { "icaro.json": text(), "other.png": pngOf(512, 512) },
-          { "icaro/mygame/icon.png": "other.png" },
-          "is a symlink",
-        ],
-      ]
-    ) {
+    const refused: [files: Files, links: Links, part: string][] = [
+      [{ "icaro.json": text({ nmae: 1 }) }, {}, "nmae isn't a setting"],
+      [{ "icaro.json": text() }, {}, "which isn't there"],
+      [
+        {
+          "icaro.json": text({ firstMap: "arena" }),
+          "icon.png": pngOf(512, 512),
+        },
+        {},
+        "has no maps/arena.bsp",
+      ],
+      [
+        { "icaro.json": text(), "icon.png": pngOf(511, 512) },
+        {},
+        "512 pixels square",
+      ],
+      [
+        { "icaro.json": text(), "icon.png": new Uint8Array(30) },
+        {},
+        "not a PNG",
+      ],
+      [
+        { "icaro.json": text(), "other.png": pngOf(512, 512) },
+        { "icaro/mygame/icon.png": "other.png" },
+        "is a symlink",
+      ],
+    ];
+    for (const [files, links, part] of refused) {
       const error = await readGameError(await open(files, links));
       assert(error !== null && error.includes(part), part + ": " + error);
     }
@@ -1215,8 +1258,8 @@ Deno.test("client build: a game's icaro.json and the files it names are read fro
 Deno.test("client build: the base pak, engine pak and launcher's art are built from tracked sources only", async () => {
   const sources = Base_ReadSources(new URL("content/base", root).pathname);
   const tracked = [...sources.keys()].map((name) => "content/base/" + name);
-  const reads = [];
-  const read = (path) => {
+  const reads: string[] = [];
+  const read = (path: string) => {
     reads.push(path);
     return Deno.readFile(new URL(path, root));
   };
@@ -1268,7 +1311,7 @@ Deno.test("client build: _headers hashes inline scripts and sets immutable cachi
   const lines = headers.split("\n");
   assert(lines[1] === "/*", "global rule first");
   const csp = lines.find((l) => l.startsWith("  Content-Security-Policy: "));
-  assert(csp !== undefined, "no CSP");
+  assertExists(csp, "no CSP");
   for (const script of scripts) {
     const hash = await Client_ScriptHash(script);
     assert(csp.includes(hash), `CSP lacks ${hash}`);
@@ -1286,7 +1329,7 @@ Deno.test("client build: _headers hashes inline scripts and sets immutable cachi
   // WebAssembly compiles (libopenmpt & zip.js); JavaScript eval and inline
   // scripts stay blocked
   const scriptSrc = csp.split("; ").find((d) => d.startsWith("script-src "));
-  assert(scriptSrc !== undefined, "no script-src");
+  assertExists(scriptSrc, "no script-src");
   assert(scriptSrc.includes(" 'wasm-unsafe-eval'"), "WebAssembly blocked");
   assert(
     /'unsafe-(eval|inline|hashes)'/.test(scriptSrc) === false,
@@ -1504,9 +1547,53 @@ Deno.test("client build: every Worker and worklet is precached, and a missing on
   }
 });
 
+// What Vite passes a plugin's hooks as `this`; the plugin under test uses none
+// of it
+const PLUGIN_CONTEXT: MinimalPluginContextWithoutEnvironment = {
+  debug() {},
+  info() {},
+  warn() {},
+  error(e) {
+    throw e instanceof Error ? e : new Error(String(e));
+  },
+  meta: {
+    rollupVersion: "",
+    rolldownVersion: "",
+    viteVersion: "",
+    watchMode: false,
+  },
+};
+
+// The built page as icaroEnginePreloadPlugin leaves it
+function preloaded(html: string, bundle: Rolldown.OutputBundle): string {
+  const hook = icaroEnginePreloadPlugin().transformIndexHtml;
+  assertExists(hook, "the plugin has no transformIndexHtml");
+  const handler = typeof hook === "function" ? hook : hook.handler;
+  const out = handler.call(PLUGIN_CONTEXT, html, {
+    path: "/index.html",
+    filename: "index.html",
+    bundle,
+  });
+  if (typeof out !== "string") throw new Error("the page isn't text");
+  return out;
+}
+
 Deno.test("client build: every chunk a start awaits is linked, so sw.js precaches it", () => {
-  const chunk = (fileName, facade, more = {}) => ({
+  const chunk = (
+    fileName: string,
+    facade: string | null,
+    more: Partial<Rolldown.OutputChunk> = {},
+  ): Rolldown.OutputChunk => ({
     type: "chunk",
+    name: fileName,
+    code: "",
+    map: null,
+    sourcemapFileName: null,
+    preliminaryFileName: fileName,
+    immutable: true,
+    modules: {},
+    moduleIds: [],
+    exports: [],
     fileName,
     facadeModuleId: facade === null ? null : "/repo/" + facade,
     isEntry: false,
@@ -1539,8 +1626,7 @@ Deno.test("client build: every chunk a start awaits is linked, so sw.js precache
   const bundle = Object.fromEntries(chunks.map((c) => [c.fileName, c]));
   const html =
     '<head><script type="module" src="./assets/index-e5.js"></script></head>';
-  const { handler } = icaroEnginePreloadPlugin().transformIndexHtml;
-  const assets = Client_IndexAssets(handler(html, { bundle }));
+  const assets = Client_IndexAssets(preloaded(html, bundle));
   assert(
     assets.join() ===
       "assets/index-e5.js,assets/engine-a1.js,assets/three-c3.js," +
@@ -1550,7 +1636,7 @@ Deno.test("client build: every chunk a start awaits is linked, so sw.js precache
 
   chunks[0].dynamicImports = ["assets/games-b2.js"];
   assertThrows(
-    () => handler(html, { bundle }),
+    () => preloaded(html, bundle),
     /the entry has no engine_start/,
     "an entry without the engine passed",
   );
@@ -1582,7 +1668,10 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
     [...assets, "assets/host_tick_worker-B4ZfpLN3.js"],
     "deadbeef1234",
   );
-  const shell = /const SHELL = \[([\s\S]*?)\];/.exec(rewritten)[1];
+  const [, shell] = required(
+    /const SHELL = \[([\s\S]*?)\];/.exec(rewritten),
+    "a SHELL list",
+  );
   for (const asset of [...assets, "assets/host_tick_worker-B4ZfpLN3.js"]) {
     assert(shell.includes('"' + asset + '"'), asset + " isn't precached");
   }
@@ -1633,8 +1722,8 @@ Deno.test("client build: static/llms.txt ships as it is, and index.html links it
 });
 
 Deno.test("client build: the licence texts hold the GPL and every bundled library's", async () => {
-  const read = (path) => Deno.readTextFile(new URL(path, root));
-  const vendored = [];
+  const read = (path: string) => Deno.readTextFile(new URL(path, root));
+  const vendored: string[] = [];
   for (const dir of Deno.readDirSync(new URL("vendor/", root))) {
     if (dir.isDirectory === false) continue;
     const folder = "vendor/" + dir.name + "/";
@@ -1667,56 +1756,67 @@ Deno.test("client build: the licence texts hold the GPL and every bundled librar
 });
 
 Deno.test("client build: a vendored library without a licence fails the build", async () => {
-  const read = (path) =>
+  const read = (path: string) =>
     Promise.resolve(path.endsWith(".json") ? '{"version":"1"}' : "text");
-  const error = await Client_LibraryLicences(["vendor/lib-1/lib.js"], read)
-    .then(() => null, (e) => e);
+  const error = await rejection(
+    Client_LibraryLicences(["vendor/lib-1/lib.js"], read),
+  );
   assert(
     error !== null && error.message.includes("vendor/lib-1/"),
     "a library with no LICENSE file passes",
   );
 });
 
-// A document with these <meta name> tags
-function metaDoc(metas) {
-  return {
-    querySelector: (selector) => {
-      const content = metas[/name="([^"]+)"/.exec(selector)[1]];
-      return content === undefined ? null : { getAttribute: () => content };
+// Gives the page these <meta name> tags until the result is disposed
+function stubMetas(metas: Record<string, string>): Disposable {
+  return stubGlobal("document", {
+    querySelector: (selector: string) => {
+      const [, name] = required(/name="([^"]+)"/.exec(selector), selector);
+      return Object.hasOwn(metas, name) ?
+        { getAttribute: () => metas[name] } :
+        null;
     },
-  };
+  });
 }
 
 Deno.test("client build: an itch page has rooms only with a lobby of its own", () => {
-  assert(pageOnItch(metaDoc({})) === false, "a site's page");
-  assert(pageHasRooms(metaDoc({})), "a site's page, at /mp");
-  const itch = metaDoc({ "icaro-itch": "https://a.itch.io/b/" });
-  assert(pageOnItch(itch) && pageHasRooms(itch) === false, "no lobby");
-  assert(
-    pageHasRooms(
-      metaDoc({
-        "icaro-itch": "https://a.itch.io/b/",
-        "icaro-lobby": "wss://a.example/mp",
-      }),
-    ),
-    "with a lobby",
-  );
+  {
+    using _site = stubMetas({});
+    assert(pageOnItch() === false, "a site's page");
+    assert(pageHasRooms(), "a site's page, at /mp");
+  }
+  {
+    using _itch = stubMetas({ "icaro-itch": "https://a.itch.io/b/" });
+    assert(pageOnItch() && pageHasRooms() === false, "no lobby");
+  }
+  using _lobby = stubMetas({
+    "icaro-itch": "https://a.itch.io/b/",
+    "icaro-lobby": "wss://a.example/mp",
+  });
+  assert(pageHasRooms(), "with a lobby");
 });
 
 Deno.test("client build: a single-player page offers no rooms", async () => {
-  const solo = metaDoc({ "icaro-solo": "1" });
-  assert(pageHasRooms(solo) === false, "solo");
-  assert(
-    pageHasRooms(
-      metaDoc({ "icaro-solo": "1", "icaro-lobby": "wss://a/mp" }),
-    ) ===
-      false,
-    "solo with a lobby",
-  );
-  const base = { name: "G", description: "d", url: "https://a.example/" };
+  {
+    using _solo = stubMetas({ "icaro-solo": "1" });
+    assert(pageHasRooms() === false, "solo");
+  }
+  {
+    using _lobby = stubMetas({
+      "icaro-solo": "1",
+      "icaro-lobby": "wss://a/mp",
+    });
+    assert(pageHasRooms() === false, "solo with a lobby");
+  }
+  const base = {
+    id: "g",
+    name: "G",
+    description: "d",
+    url: "https://a.example/",
+  };
   const index = await Deno.readTextFile(new URL("apps/web/index.html", root));
   const opts = { icon: false, share: null };
-  const made = (players) =>
+  const made = (players: ClientGameSettings["players"]) =>
     Client_SettingsPage(index, { ...base, players }, opts);
   assert(made({ default: 1, max: 1 }).includes('name="icaro-solo"'), "no tag");
   assert(
@@ -1790,8 +1890,8 @@ Deno.test("client build: a game's pak is checked against the host's file limit",
   const game = pakOf({ "maps/start.bsp": bytesOf(11, 9000) });
   const small = { bytes: 5000, host: "Cloudflare Workers" };
   const wide = { bytes: 20000, host: "itch.io" };
-  const dirs = [];
-  const sparse = async (bytes) => {
+  const dirs: string[] = [];
+  const sparse = async (bytes: number) => {
     const dir = await dataDirOf({ "icaro/mygame/pak0.pak": new Uint8Array(0) });
     dirs.push(dir);
     await Deno.truncate(dir + "icaro/mygame/pak0.pak", bytes);
@@ -1813,18 +1913,18 @@ Deno.test("client build: a game's pak is checked against the host's file limit",
     const over25 = await sparse(25 * 1024 * 1024 + 1);
     const cloudflare = Client_FileLimit(false);
     const itch = Client_FileLimit(true);
-    for (const args of [[], [cloudflare]]) {
+    const limits: [limit?: typeof cloudflare][] = [[], [cloudflare]];
+    for (const args of limits) {
       await assertRejects(
         () => Client_ReadGame(over25, "mygame", [], ...args),
         /over the 25 MiB Cloudflare Workers file limit/,
       );
     }
-    const error = await Client_ReadGame(over25, "mygame", [], itch).then(
-      () => "",
-      (e) => e.message,
+    const error = await rejection(
+      Client_ReadGame(over25, "mygame", [], itch),
     );
     assert(
-      /not a pak/.test(error),
+      /not a pak/.test(error?.message ?? ""),
       "itch refused 25 MiB + 1 for its size: " + error,
     );
     const over200 = await sparse(200e6 + 1);
@@ -1838,7 +1938,11 @@ Deno.test("client build: a game's pak is checked against the host's file limit",
 });
 
 Deno.test("client build: a build over itch's limits is refused", () => {
-  const sized = (path, byteLength) => [path, { byteLength }];
+  type SizedFile = Parameters<typeof Client_ItchCheck>[0][number];
+  const sized = (path: string, byteLength: number): SizedFile => [
+    path,
+    { byteLength },
+  ];
   const index = sized("index.html", 1);
   const limits = CLIENT_ITCH_LIMITS;
   Client_ItchCheck([index, sized("a".repeat(limits.pathLength), 1)]);
@@ -1847,22 +1951,21 @@ Deno.test("client build: a build over itch's limits is refused", () => {
     (_, i) => sized("f" + i, 1),
   );
   const big = [0, 1, 2].map((i) => sized("f" + i, limits.fileBytes));
-  for (
-    const [files, why] of [
-      [[sized("sub/index.html", 1)], /no index.html/],
-      [[index, sized("big", limits.fileBytes + 1)], /big is/],
-      [[index, sized("a".repeat(limits.pathLength + 1), 1)], /path of over/],
-      [[index, ...many], /files, over/],
-      [[index, ...big], /in all, over/],
-    ]
-  ) {
+  const refused: [files: SizedFile[], why: RegExp][] = [
+    [[sized("sub/index.html", 1)], /no index.html/],
+    [[index, sized("big", limits.fileBytes + 1)], /big is/],
+    [[index, sized("a".repeat(limits.pathLength + 1), 1)], /path of over/],
+    [[index, ...many], /files, over/],
+    [[index, ...big], /in all, over/],
+  ];
+  for (const [files, why] of refused) {
     assertThrows(() => Client_ItchCheck(files), why);
   }
 });
 
 // ---- a game's style: colours, backdrops, font and loading text
 
-const bytesStarting = (head, size = 16) => {
+const bytesStarting = (head: number[], size = 16) => {
   const bytes = new Uint8Array(size);
   bytes.set(head);
   return bytes;
@@ -1878,7 +1981,7 @@ const FILES = {
 };
 
 Deno.test("client build: style takes a strict colour, files beside icaro.json and one line of text", () => {
-  const style = settingsOf({
+  const { style } = settingsOf({
     style: {
       backdropWide: "wide.PNG",
       backdropTall: "tall.jpg",
@@ -1886,7 +1989,8 @@ Deno.test("client build: style takes a strict colour, files beside icaro.json an
       font: "title.woff2",
       loadingText: "The house lights go down.",
     },
-  }).style;
+  });
+  assertExists(style, "no style");
   assert(style.accent === "#d0a040", "the colour is lower case");
   assert(Object.keys(style).length === 5, "all five");
   assert(
@@ -1894,22 +1998,21 @@ Deno.test("client build: style takes a strict colour, files beside icaro.json an
     "every key is optional",
   );
 
-  for (
-    const [bad, part] of [
-      [{ accent: "#fff" }, "accent: must be a colour"],
-      [{ accent: "#d0a040;}" }, "accent: must be a colour"],
-      [{ accent: "red" }, "accent: must be a colour"],
-      [{ accent: "#d0a04\n" }, "accent: must be a colour"],
-      [{ backdropWide: "a.gif" }, "backdropWide: must name"],
-      [{ backdropWide: "../a.png" }, "backdropWide: must name"],
-      [{ backdropTall: "dir/a.jpg" }, "backdropTall: must name"],
-      [{ font: "a.png" }, "font: must name"],
-      [{ font: "a.woff2.exe" }, "font: must name"],
-      [{ loadingText: "two\nlines" }, "loadingText: must be a line"],
-      [{ loadingText: " " }, "loadingText: must be a line"],
-      [{ colour: "#d0a040" }, "colour isn't a setting"],
-    ]
-  ) {
+  const refused: [style: Record<string, string>, part: string][] = [
+    [{ accent: "#fff" }, "accent: must be a colour"],
+    [{ accent: "#d0a040;}" }, "accent: must be a colour"],
+    [{ accent: "red" }, "accent: must be a colour"],
+    [{ accent: "#d0a04\n" }, "accent: must be a colour"],
+    [{ backdropWide: "a.gif" }, "backdropWide: must name"],
+    [{ backdropWide: "../a.png" }, "backdropWide: must name"],
+    [{ backdropTall: "dir/a.jpg" }, "backdropTall: must name"],
+    [{ font: "a.png" }, "font: must name"],
+    [{ font: "a.woff2.exe" }, "font: must name"],
+    [{ loadingText: "two\nlines" }, "loadingText: must be a line"],
+    [{ loadingText: " " }, "loadingText: must be a line"],
+    [{ colour: "#d0a040" }, "colour isn't a setting"],
+  ];
+  for (const [bad, part] of refused) {
     assertThrows(
       () => settingsOf({ style: bad }),
       new RegExp("style: .*" + part.replaceAll(".", "\\.")),
@@ -1939,12 +2042,12 @@ Deno.test("client build: a style file must begin as its extension says", () => {
 });
 
 Deno.test("client build: a style plan has fixed paths, and one backdrop does for both", () => {
-  const plan = (style, files) =>
-    Client_StylePlan(settingsOf({ style }).style, files);
+  const plan = (style: GameStyle, files: StyleFiles) =>
+    Client_StylePlan(required(settingsOf({ style }).style), files);
   const wide = plan({ backdropWide: "My Picture.JPG" }, {
     backdropWide: FILES.jpg,
   });
-  assert(wide.wide === "static/game-backdrop-wide.jpg", wide.wide);
+  assert(wide.wide === "static/game-backdrop-wide.jpg", `${wide.wide}`);
   assert(wide.tall === wide.wide, "the tall one is the wide one");
   assert(wide.files.length === 1, "written once");
   const tall = plan({ backdropTall: "t.png" }, { backdropTall: FILES.png });
@@ -1959,7 +2062,7 @@ Deno.test("client build: a style plan has fixed paths, and one backdrop does for
     both.files.map(([p]) => p).join() ===
       "static/game-backdrop-wide.png,static/game-backdrop-tall.jpg,static/game-font.ttf",
   );
-  assert(both.font.type === "font/ttf" && both.font.format === "truetype");
+  assert(both.font?.type === "font/ttf" && both.font.format === "truetype");
   const none = plan({}, {});
   assert(none.files.length === 0 && none.wide === null && none.font === null);
   assertThrows(() => plan({ font: "f.otf" }, {}), /no bytes/);
@@ -1967,16 +2070,18 @@ Deno.test("client build: a style plan has fixed paths, and one backdrop does for
 
 Deno.test("client build: a style's page keeps Icaro's look for what it doesn't set, and nothing of the game's names", async () => {
   const index = await Deno.readTextFile(new URL("apps/web/index.html", root));
-  const page = (style, extra = {}) => {
-    const settings = settingsOf({ style, ...extra });
+  const page = (style: GameStyle | undefined) => {
+    const settings = settingsOf({ style });
     return Client_SettingsPage(index, settings, {
       icon: false,
       share: null,
-      style: style === undefined ? null : Client_StylePlan(settings.style, {
-        backdropWide: FILES.png,
-        backdropTall: FILES.jpg,
-        font: FILES.woff2,
-      }),
+      style: style === undefined ?
+        null :
+        Client_StylePlan(required(settings.style), {
+          backdropWide: FILES.png,
+          backdropTall: FILES.jpg,
+          font: FILES.woff2,
+        }),
     });
   };
   const plain = page(undefined);
@@ -2017,18 +2122,17 @@ Deno.test("client build: a style's page keeps Icaro's look for what it doesn't s
   }
   assert(!all.includes("icaro.woff"), "Icaro's font is still named");
   // Vite writes the rule without spaces or quotes
+  const fontOnly = settingsOf({ style: { font: "f.ttf" } });
   const minified = Client_SettingsPage(
     index.replace(
       'src: url("static/icaro.woff") format("woff");',
       'src:url(static/icaro.woff)format("woff")',
     ),
-    settingsOf({ style: { font: "f.ttf" } }),
+    fontOnly,
     {
       icon: false,
       share: null,
-      style: Client_StylePlan(settingsOf({ style: { font: "f.ttf" } }).style, {
-        font: FILES.ttf,
-      }),
+      style: Client_StylePlan(required(fontOnly.style), { font: FILES.ttf }),
     },
   );
   assert(
@@ -2059,7 +2163,7 @@ Deno.test("client build: a style's page keeps Icaro's look for what it doesn't s
 });
 
 Deno.test("client build: the accent's contrast against the launcher is warned about under 4.5:1", () => {
-  const warn = (accent) =>
+  const warn = (accent: string) =>
     Client_StyleWarnings(settingsOf({ style: { accent } }));
   assert(warn("#d0a040").length === 0, "gold is readable");
   assert(warn("#ffffff").length === 0);
@@ -2077,10 +2181,14 @@ Deno.test("client build: the accent's contrast against the launcher is warned ab
 });
 
 Deno.test("client build: a built page's headers already allow a game's style, unloosened", async () => {
-  const csp = (await Client_Headers("<html></html>")).match(
-    /Content-Security-Policy: (.*)/,
-  )[1];
-  const rule = (name) => csp.split("; ").find((r) => r.startsWith(name + " "));
+  const [, csp] = required(
+    (await Client_Headers("<html></html>")).match(
+      /Content-Security-Policy: (.*)/,
+    ),
+    "a policy",
+  );
+  const rule = (name: string) =>
+    csp.split("; ").find((r) => r.startsWith(name + " "));
   // fonts fall to default-src; images and the inline <style> are allowed
   assert(rule("font-src") === undefined, "font-src: " + rule("font-src"));
   assert(rule("default-src") === "default-src 'self'", rule("default-src"));
@@ -2092,11 +2200,14 @@ Deno.test("client build: a built page's headers already allow a game's style, un
 });
 
 Deno.test("client build: a game's style files are read from its folder and checked", async () => {
-  const text = (style) =>
+  const text = (style: GameStyle | undefined) =>
     new TextEncoder().encode(JSON.stringify({ ...REQUIRED, style }));
   const pak = Pak_Write([{ name: "a.txt", data: new Uint8Array([1]) }]);
-  const dirs = [];
-  const read = async (files, style) => {
+  const dirs: string[] = [];
+  const open = async (
+    files: Record<string, Uint8Array>,
+    style: GameStyle | undefined,
+  ) => {
     const dir = await dataDirOf({
       "icaro/mygame/pak0.pak": pak,
       "icaro/mygame/icaro.json": text(style),
@@ -2105,45 +2216,49 @@ Deno.test("client build: a game's style files are read from its folder and check
       ),
     });
     dirs.push(dir);
-    return await Client_ReadGame(dir, "mygame", []).then(
-      (r) => r,
-      (e) => e.message,
-    );
+    return dir;
   };
   try {
-    const good = await read(
-      { "w.png": FILES.png, "f.otf": FILES.otf, "x.txt": FILES.png },
-      { backdropWide: "w.png", font: "f.otf", accent: "#d0a040" },
+    const good = await Client_ReadGame(
+      await open(
+        { "w.png": FILES.png, "f.otf": FILES.otf, "x.txt": FILES.png },
+        { backdropWide: "w.png", font: "f.otf", accent: "#d0a040" },
+      ),
+      "mygame",
+      [],
     );
-    assert(
-      good.page.style.backdropWide.byteLength === 16,
-      "the picture's bytes",
-    );
-    assert(good.page.style.backdropTall === null, "no tall one");
+    const style = required(good.page?.style, "the style's files");
+    assert(style.backdropWide?.byteLength === 16, "the picture's bytes");
+    assert(style.backdropTall === null, "no tall one");
     assert(good.skipped.join() === "x.txt", "skipped " + good.skipped.join());
-    assert(
-      (await read({}, undefined)).page.style === null,
-      "a style from no settings",
+    const plain = await Client_ReadGame(
+      await open({}, undefined),
+      "mygame",
+      [],
     );
-    for (
-      const [files, style, part] of [
-        [{}, { backdropWide: "w.png" }, "which isn't there"],
-        [
-          { "w.png": FILES.jpg },
-          { backdropWide: "w.png" },
-          "isn't a .png file",
-        ],
-        [{ "f.woff2": FILES.woff }, { font: "f.woff2" }, "isn't a .woff2 file"],
-        [
-          { "w.jpg": new Uint8Array(0) },
-          { backdropTall: "w.jpg" },
-          "isn't a .jpg file",
-        ],
-      ]
-    ) {
-      const error = await read(files, style);
+    assert(required(plain.page).style === null, "a style from no settings");
+    const refused: [
+      files: Record<string, Uint8Array>,
+      style: GameStyle,
+      part: string,
+    ][] = [
+      [{}, { backdropWide: "w.png" }, "which isn't there"],
+      [
+        { "w.png": FILES.jpg },
+        { backdropWide: "w.png" },
+        "isn't a .png file",
+      ],
+      [{ "f.woff2": FILES.woff }, { font: "f.woff2" }, "isn't a .woff2 file"],
+      [
+        { "w.jpg": new Uint8Array(0) },
+        { backdropTall: "w.jpg" },
+        "isn't a .jpg file",
+      ],
+    ];
+    for (const [files, style, part] of refused) {
+      const error = await readGameError(await open(files, style));
       assert(
-        typeof error === "string" && error.includes(part),
+        error !== null && error.includes(part),
         JSON.stringify(style) + ": " + error,
       );
     }
@@ -2153,11 +2268,12 @@ Deno.test("client build: a game's style files are read from its folder and check
 });
 
 Deno.test("client build: a game with a style joins with its own backdrops and font, and a new build id when they change", async () => {
-  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const read = (path: string) =>
+    Deno.readTextFile(new URL("apps/web/" + path, root));
   const page = await read("index.html");
   const assets = ["assets/index-abcdefgh.js"];
   const sw = Client_ServiceWorker(await read("sw.js"), assets, "e1");
-  const engineFiles = new Map([
+  const engineFiles = new Map<string, string>([
     ["index.html", page],
     ["assets/index-abcdefgh.js", "code"],
     ["sw.js", sw],
@@ -2169,14 +2285,17 @@ Deno.test("client build: a game with a style joins with its own backdrops and fo
       "static/backdrop-wide.png",
       "static/backdrop-tall.png",
       "static/icaro.woff",
-    ].map((path) => [path, "Icaro's"]),
+    ].map((path): [string, string] => [path, "Icaro's"]),
   ]);
   const paks = [{
     path: Client_GamePakPath("mygame", 0),
     bytes: new Uint8Array([1]),
   }];
-  const dirs = [];
-  const join = async (style, files) => {
+  const dirs: string[] = [];
+  const join = async (
+    style: GameStyle | undefined,
+    files: StyleFiles | null,
+  ) => {
     const dir = await Deno.makeTempDir();
     dirs.push(dir);
     const dist = new URL("file://" + dir + "/");
@@ -2190,7 +2309,7 @@ Deno.test("client build: a game with a style joins with its own backdrops and fo
       shareImage: null,
       style: files,
     });
-    const has = (path) =>
+    const has = (path: string) =>
       Deno.stat(new URL(path, dist)).then(() => true, () => false);
     return {
       ...result,
@@ -2267,7 +2386,7 @@ Deno.test("client build: a game with a style joins with its own backdrops and fo
     assert(refont.buildId !== first.buildId, "a new font, the same build");
 
     // no style: Icaro's files stay, and nothing is added
-    const plain = await join(undefined, undefined);
+    const plain = await join(undefined, null);
     assert(
       plain.added.every((path) => path.startsWith("static/icaro/")),
       "added " + plain.added.join(),

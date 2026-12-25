@@ -62,7 +62,7 @@ export function Client_GamePakPath(game: string, index: number): string {
  * refuses the reserved ones), and none of CLIENT_DATA_DIRS or the mission packs'
  * ?game= reads as a flag (quakeProducts.missionPacks), in any case.
  */
-export function Client_GameDenyReason(game: string): string | null {
+export function Client_GameDenyReason(game: string | null): string | null {
   if (comGameDirIsValid(game) === false) {
     return "not a game directory name (1 to 32 letters, digits, _, - and ., " +
       "not a reserved one)";
