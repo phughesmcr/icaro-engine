@@ -3,7 +3,9 @@
 Icaro is an engine for web games you share with a link and play together on most
 devices. Quake and its mods prove that it works. It is based on modern Quake
 engines and draws with Three.js (WebGPU, with a WebGL2 fallback). It began as a fork of
-[three-quake](https://github.com/mrdoob/three-quake)
+[three-quake](https://github.com/mrdoob/three-quake). Its reference is
+[FTEQW](https://github.com/fte-team/fteqw), and matching it will be version 0.1.0
+([what is left](docs/wiki/parity.md)).
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game
 data is included: the launcher starts Icaro's own small base content, offers
@@ -69,32 +71,26 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 
 - `src/`: the engine, one folder per job, each in a layer
   (`tools/layer_graph.js`, `deno task layers`).
-- `vendor/`: vendored libraries.
-- `apps/web/`: the browser client. What the site serves as it is (`index.html`,
-  `sw.js`, `manifest.webmanifest`, and `static/`: icons and other static files),
-  the build (`tools/client-build/`, into `apps/web/dist/`), the Cloudflare Worker that serves
-  it ([apps/edge/client/README.md](apps/edge/client/README.md)), the Worker that serves
-  LibreQuake's downloads
-  ([apps/edge/librequake/README.md](apps/edge/librequake/README.md)) and
-  their tests. `src/main.ts` there is the page's entry. It is Vite's root; `vite.config.ts` is at the top of the repository.
+- `apps/web/`: the browser client. `src/main.ts` there is the page's entry.
 - `apps/room-server/`: the game server without a browser
-  ([apps/room-server/README.md](apps/room-server/README.md)).
-- `apps/lobby/`: the lobby that lists players' rooms and connects them, as a
-  Cloudflare Worker and for this machine ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
+  ([README](apps/room-server/README.md)).
+- `apps/lobby/`: lists players' rooms and connects them
+  ([README](apps/lobby/worker/README.md)).
+- `apps/edge/`: the Cloudflare Workers that serve the
+  [site](apps/edge/client/README.md) and
+  [LibreQuake's downloads](apps/edge/librequake/README.md).
 - `apps/headless/`: the headless host, the agent and the developer tools.
-- `content/base/`: Icaro's own base content and QuakeC, the generators that build it
-  (`content/base/gen/`) and their tests (`content/base/tests/`).
-- `src/platform/deno/`: where game data is on this machine, and the LibreQuake download
-  (`deno task fetch-data`). Code only: the data itself is outside the repository.
-- `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
-- `tests/`: Deno tests for the engine's logic, in folders by area
-  (tests of several modules at once at the top), the network tests (`net/`)
-  and the helpers all tests share (`support/`). The other folders' tests are in
-  their own `tests/`.
-- `docs/`: plans, designs and audits ([docs/README.md](docs/README.md)).
+- `content/`: Icaro's own base content with its QuakeC and generators (`base/`), and the
+  portal game (`portal/`).
+- `tools/`: the client build, checks and other developer tools
+  ([dev](tools/dev/README.md), [browser](tools/browser/README.md)).
+- `tests/`: tests for the engine's logic ([README](tests/README.md)). The apps, content
+  and tools keep their own.
+- `vendor/`: vendored libraries.
+- `docs/`: the [engine wiki](docs/wiki/README.md) and [designs](docs/README.md).
 
 `deno task` lists the commands, each with what it does. [AGENTS.md](AGENTS.md)
-has the code style and Git workflow for contributors, human or not.
+has the rules and Git workflow for contributors, human or not.
 
 ## License
 

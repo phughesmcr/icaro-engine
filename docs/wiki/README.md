@@ -16,8 +16,22 @@ mrdoob's **three-quake** (January 2026) ported Quake to JavaScript and Three.js.
 Icaro forked it in November 2026, moved the engine to TypeScript, and took
 features from all of the engines above. Since December 2026 its aim is web games
 that you share with a link and play together on most devices, with Quake and its
-mods as the proof that the engine works. Features that don't serve that aim are
-being cut.
+mods as the proof that the engine works.
+
+## The reference and 0.1.0
+
+**FTEQW is the reference for behaviour, and its compiler, FTEQCC, for QuakeC.**
+KEX would be the ideal, but its source is closed. The bar is that Quake and its
+expansions, the 2021 rerelease and popular mods (Arcane Dimensions, Copper,
+Alkaline, Quoth) play.
+
+- **FTEQW parity is Icaro 0.1.0.** New protocols and engine features come after it.
+- What Icaro already has beyond FTEQW stays if removing it would be a regression.
+  VR stays too: it helps make the engine competitive.
+- A note on these pages that code follows Ironwail, QuakeSpasm or another engine
+  records where it was ported from. It doesn't make that engine the reference.
+
+What is left, and what is still undecided: [parity](parity.md).
 
 ## Other references
 
@@ -67,6 +81,7 @@ Documentation and tutorials:
 | [trenchbroom](trenchbroom.md)   | Making maps for Icaro in the TrenchBroom editor                               |
 | [agent](agent.md)               | How programs and AI agents play, and the developer tools                      |
 | [perf](perf.md)                 | What has been measured, and performance work still open                       |
+| [parity](parity.md)             | What separates Icaro from FTEQW, and so from 0.1.0                            |
 | [codebase](codebase.md)         | How the source is laid out, wired and changed                                 |
 
 ## How status is written
