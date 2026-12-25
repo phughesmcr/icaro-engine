@@ -396,6 +396,7 @@ function firstByte(ent: Edict) {
 Deno.test("damage is sent once", () => {
   withPlayer((ent) => {
     ent.v.dmg_take = 10;
+    ent.v.dmg_save = 5;
     assertEqual(firstByte(ent), svc_damage, "the hit");
     assertEqual(firstByte(ent), svc_clientdata, "then none");
   });
