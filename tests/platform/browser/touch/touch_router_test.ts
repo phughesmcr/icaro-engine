@@ -1,5 +1,4 @@
-// @ts-nocheck: the fake page is untyped
-import { assertEqual } from "../../../support/assert.ts";
+import { assertEqual, assertExists } from "../../../support/assert.ts";
 import { byId, withTouchControls } from "../../../support/touch_input.ts";
 
 const cl_input = await import("../../../../src/client/input.ts");
@@ -30,6 +29,11 @@ Deno.test("pointers: move, look and fire at once, each on its own", () =>
 
 Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
   withTouchControls({}, ({ body, window, document, touch, touched }) => {
+    // FakePage's document type is never: its textContent types conflict
+    const doc: {
+      visibilityState: DocumentVisibilityState;
+      fire(type: string, event: object): void;
+    } = document;
     const hold = () => {
       resetButtons();
       touched.down(1, 150, 300);
@@ -37,7 +41,7 @@ Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
       touched.downOn(2, "touch-fire");
       assertEqual(attacking(), 1, "firing");
     };
-    const released = (what) => {
+    const released = (what: string) => {
       assertEqual(touch.touchGetMoveInput().forward, 0, `${what}: stick`);
       assertEqual(attacking(), 0, `${what}: FIRE`);
     };
@@ -49,7 +53,7 @@ Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
 
     hold();
     // A child losing the pointer to the overlay's capture is not a loss
-    byId(body, "touch-controls").fire("lostpointercapture", {
+    byId(body, "touch-controls")?.fire("lostpointercapture", {
       pointerId: 1,
       target: byId(body, "touch-fire"),
     });
@@ -63,16 +67,16 @@ Deno.test("pointers: cancel, lost capture, blur and a hidden page let go", () =>
     released("blur");
 
     hold();
-    document.visibilityState = "hidden";
-    document.fire("visibilitychange", {});
+    doc.visibilityState = "hidden";
+    doc.fire("visibilitychange", {});
     released("hidden page");
-    document.visibilityState = "visible";
+    doc.visibilityState = "visible";
   }));
 
 Deno.test("hit areas reach past the drawn button, and the nearest centre wins", () =>
   withTouchControls({}, ({ touched }) => {
     resetButtons();
-    const held = (x, y) => {
+    const held = (x: number, y: number) => {
       touched.down(1, x, y);
       const out = [attacking(), cl_input.inDown.state & 1];
       touched.up(1);
@@ -91,6 +95,7 @@ Deno.test("the second FIRE is hidden until shown, then fires on its own", () =>
   withTouchControls({}, ({ body, tl, touch, touched }) => {
     resetButtons();
     const fire2 = byId(body, "touch-fire2");
+    assertExists(fire2);
     assertEqual(fire2.style.display, "none", "hidden at first");
 
     tl.tlHideButton("touch-fire2", false);

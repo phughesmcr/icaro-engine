@@ -1,6 +1,7 @@
-// @ts-nocheck: the fake page is untyped
-import { assertEqual } from "../../../support/assert.ts";
+import { assertEqual, assertExists } from "../../../support/assert.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import { byId, withTouchControls } from "../../../support/touch_input.ts";
+import { Model } from "../../../../src/sim/model/types.ts";
 
 const { touchPort } = await import(
   "../../../../src/platform/ports/touch_port.ts"
@@ -8,36 +9,48 @@ const { touchPort } = await import(
 const { ca_connected } = await import("../../../../src/platform/key_codes.ts");
 
 // Stands in for the timers while `fn` runs; tick(ms) fires the ones that are due
-async function withFakeClock(fn) {
-  const { setTimeout, clearTimeout } = globalThis;
-  const timers = new Map(); // id -> [due, callback]
+async function withFakeClock(
+  fn: (tick: (ms: number) => void) => Promise<void>,
+) {
+  const timers = new Map<number, [due: number, callback: () => void]>();
   let now = 0;
   let id = 0;
-  globalThis.setTimeout = (callback, ms = 0) => {
+  using _set = stubGlobal("setTimeout", (callback: () => void, ms = 0) => {
     timers.set(++id, [now + ms, callback]);
     return id;
-  };
-  globalThis.clearTimeout = (timer) => timers.delete(timer);
-  try {
-    await fn((ms) => {
-      now += ms;
-      for (const [timer, [due, callback]] of timers) {
-        if (due <= now && timers.delete(timer)) callback();
-      }
-    });
-  } finally {
-    Object.assign(globalThis, { setTimeout, clearTimeout });
-  }
+  });
+  using _clear = stubGlobal(
+    "clearTimeout",
+    (timer: number) => timers.delete(timer),
+  );
+  await fn((ms) => {
+    now += ms;
+    for (const [timer, [due, callback]] of timers) {
+      if (due <= now && timers.delete(timer)) callback();
+    }
+  });
+}
+
+type Cvars = Parameters<typeof withTouchControls>[0];
+type TouchPage = Parameters<Parameters<typeof withTouchControls>[1]>[0];
+interface GamePage extends TouchPage {
+  state: { worldmodel: Model; intermission: number; stats: number[] };
+  push(ms?: number): void;
+  lock(): void;
+  running(): boolean;
+  target: TouchPage["body"];
 }
 
 // Fingers on a page in a level, alive; the clock is faked
-async function inGame(cvars, fn) {
+async function inGame(cvars: Cvars, fn: (page: GamePage) => void) {
   const { cl, cls } = touchPort;
   try {
     await withFakeClock((tick) =>
       withTouchControls(cvars, (page) => {
         const state = {
-          worldmodel: {},
+          viewangles: new Float32Array(3),
+          paused: 0,
+          worldmodel: new Model(),
           intermission: 0,
           stats: [100],
           items: 0,
@@ -51,6 +64,7 @@ async function inGame(cvars, fn) {
           tick(ms);
         };
         const target = byId(page.body, "touch-runlock");
+        assertExists(target);
         const running = () => page.touch.touchGetMoveInput().forward === 1;
         // Lifts the thumb on the target, 2 radii above the base
         const lock = () => {
@@ -91,7 +105,7 @@ for (const stick of ["0", "1"]) {
 
 Deno.test("run lock ends with a menu, death, a level change and lost focus", () =>
   inGame({ touch_runlock: "1", touch_stick: "0" }, (p) => {
-    const ends = (what, happen) => {
+    const ends = (what: string, happen: () => void) => {
       p.state.stats[0] = 100;
       p.state.intermission = 0;
       p.touch.touchEnable();
@@ -102,7 +116,7 @@ Deno.test("run lock ends with a menu, death, a level change and lost focus", () 
     };
     ends("menu", () => p.touch.touchDisable()); // as web_input does
     ends("death", () => p.state.stats[0] = 0);
-    ends("level change", () => p.state.worldmodel = {});
+    ends("level change", () => p.state.worldmodel = new Model());
     ends("intermission", () => p.state.intermission = 1);
     ends("lost focus", () => p.window.fire("blur", {}));
   }));
