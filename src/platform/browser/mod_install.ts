@@ -23,6 +23,7 @@
 import type { StorageStore, StorageStoreItem } from "../ports/storage_port.ts";
 // @ts-types="../zipjs.d.ts"
 import type * as ModZipModule from "@zip.js/zip.js";
+import { isJsonObject, parseJson } from "../json.ts";
 import { comGameDirIsValid } from "../sys.ts";
 
 /** The most files a zip may hold, and bytes it may unpack to. */
@@ -294,15 +295,25 @@ async function modLocked(
   }
 }
 
+function modRecordKeys(value: unknown): string[] {
+  return Array.isArray(value) ?
+    value.filter((key) => typeof key === "string") :
+    [];
+}
+
 async function modRecord(store: StorageStore): Promise<ModRecord | null> {
   const blob = await store.get(MOD_RECORD);
   if (blob === null) return null;
-  try {
-    return JSON.parse(await blob.text());
-  } catch {
+  const json = parseJson(await blob.text());
+  if (!isJsonObject(json)) {
     // a tab closed while it wrote the record, before any file
     return { complete: false, added: [], replaced: [] };
   }
+  return {
+    complete: json.complete === true,
+    added: modRecordKeys(json.added),
+    replaced: modRecordKeys(json.replaced),
+  };
 }
 
 function modPutRecord(store: StorageStore, record: ModRecord): Promise<void> {
