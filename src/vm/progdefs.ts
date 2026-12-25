@@ -5,6 +5,11 @@ import type { EdictFieldAccessor } from "./progs.ts";
 
 export const PROGHEADER_CRC = 5927;
 
+/** The C type progdefs.h gives a global or field; an entity is an int */
+export type ProgdefsType = "int" | "float" | "vec3" | "string" | "func";
+
+type GlobalVarRow = readonly [name: string, offset: number, type: ProgdefsType];
+
 // GlobalVars field name-to-offset mapping
 // In C this is a struct overlaid on pr_globals.
 // The first 28 ints are pad (RESERVED_OFS).
@@ -15,7 +20,6 @@ export const PROGHEADER_CRC = 5927;
 //   int self    -> offset 28
 //   ...
 export const globalVarsFields = [
-  // name, offset, type ('int','float','vec3','string','func')
   ["self", 28, "int"],
   ["other", 29, "int"],
   ["world", 30, "int"],
@@ -70,7 +74,7 @@ export const globalVarsFields = [
   ["ClientDisconnect", 89, "func"],
   ["SetNewParms", 90, "func"],
   ["SetChangeParms", 91, "func"],
-];
+] as const satisfies readonly GlobalVarRow[];
 
 /** Globals the reserved slots and GlobalVars span: sizeof(globalvars_t) / 4 */
 export const GLOBALVARS_COUNT = 92;

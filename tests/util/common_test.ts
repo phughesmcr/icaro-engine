@@ -2,6 +2,7 @@
 // msgWriteCoord.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertEquals } from "@std/assert";
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { FZ_BoundReads } from "../support/fuzz.ts";
 import {
@@ -753,10 +754,14 @@ Deno.test("comCatchHostError returns a Host_Error's message without calling the 
     throw new Error("hook: " + msg);
   });
   try {
-    assertEqual(sizebuf.comCatchHostError(() => {}), null, "no error");
-    assertEqual(
+    assertEquals(
+      sizebuf.comCatchHostError(() => 7),
+      { ok: true, value: 7 },
+      "no error",
+    );
+    assertEquals(
       sizebuf.comCatchHostError(() => sizebuf.comHostError("bad file")),
-      "bad file",
+      { ok: false, error: "bad file" },
       "the message",
     );
     assertEqual(hooked, 0, "the host's hook ran");

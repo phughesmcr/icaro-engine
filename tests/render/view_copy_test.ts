@@ -1,8 +1,9 @@
 // view_copy.ts: the copies of the view that refracting water samples.
-// @ts-nocheck: the nodes' types leave out what the subclass changes
 
+import { assertInstanceOf } from "@std/assert";
 import { assert, assertEqual } from "../support/assert.ts";
 import * as THREE from "three";
+import { NodeFrame } from "three/webgpu";
 import {
   viewColourCopy,
   viewCopyCount,
@@ -13,18 +14,23 @@ import {
 } from "../../src/render/view_copy.ts";
 
 /** A render target's worth of what the copies go by */
-const target = (width, height, type = THREE.HalfFloatType) => ({
+const target = (
+  width: number,
+  height: number,
+  type: THREE.TextureDataType = THREE.HalfFloatType,
+) => ({
   width,
   height,
   texture: { type, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace },
 });
 
-const frameOf = (reference) => ({
-  renderer: {
-    getRenderTarget: () => reference,
-    getCanvasTarget: () => null,
-  },
-});
+const frameOf = (reference: ReturnType<typeof target>) =>
+  Object.assign(new NodeFrame(), {
+    renderer: {
+      getRenderTarget: () => reference,
+      getCanvasTarget: () => null,
+    },
+  });
 
 Deno.test("view copies: one for each size and kind of target, and a frame's unused ones are freed", () => {
   viewCopyRelease();
@@ -114,14 +120,15 @@ Deno.test("view copies: the colour copy is filtered, and so is what a node holds
     assertEqual(texture.minFilter, THREE.LinearFilter, "min");
     assertEqual(texture.magFilter, THREE.LinearFilter, "mag");
   }
-  assertEqual(viewDepthCopy().value.isDepthTexture, true, "depth");
+  assertInstanceOf(viewDepthCopy().value, THREE.DepthTexture);
   viewCopyRelease();
 });
 
 Deno.test("view copies: every node of a kind shares one once-a-render key, and a clone keeps its kind", () => {
   const view = target(64, 64);
   const frame = frameOf(view);
-  const keyOf = (node) => node.updateReference(frame);
+  const keyOf = (node: ReturnType<typeof viewColourCopy>) =>
+    node.updateReference(frame);
   assertEqual(keyOf(viewColourCopy()), keyOf(viewColourCopy()), "colour");
   assertEqual(keyOf(viewDepthCopy()), keyOf(viewDepthCopy()), "depth");
   assert(keyOf(viewColourCopy()) !== keyOf(viewDepthCopy()), "kinds differ");

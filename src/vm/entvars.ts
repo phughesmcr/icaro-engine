@@ -8,7 +8,15 @@
  * @module
  */
 
+import type { ProgdefsType } from "./progdefs.ts";
 import type { EdictFieldAccessor } from "./progs.ts";
+
+type EntVarRow = readonly [
+  name: string,
+  offset: number,
+  slots: 1 | 3,
+  type: ProgdefsType,
+];
 
 // EntVars field definitions
 // These define the offsets within each edict's field data.
@@ -17,7 +25,6 @@ import type { EdictFieldAccessor } from "./progs.ts";
 //
 // The offsets here are sequential from 0, matching C struct layout.
 export const entVarsFields = [
-  // [ name, offset, size (1=scalar, 3=vec3), type ]
   ["modelindex", 0, 1, "float"],
   ["absmin", 1, 3, "vec3"],
   ["absmax", 4, 3, "vec3"],
@@ -95,7 +102,7 @@ export const entVarsFields = [
   ["noise1", 102, 1, "string"],
   ["noise2", 103, 1, "string"],
   ["noise3", 104, 1, "string"],
-];
+] as const satisfies readonly EntVarRow[];
 
 // EntVars field count (number of int/float slots the known fields occupy)
 export const ENTVARS_COUNT = 105;
