@@ -1014,7 +1014,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       intermission: 0,
       gametype: 0,
       items: 0,
-      stats: new Array(32).fill(0),
+      stats: new Int32Array(32),
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     drawSetExternals({ vid: hudVid });
