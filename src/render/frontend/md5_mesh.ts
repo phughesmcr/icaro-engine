@@ -13,7 +13,7 @@
 // than what is drawn:
 // - Ironwail blends the two poses' bone matrices in the vertex shader from a
 //   buffer of every pose; here the poses are a float texture (skeleton_draw.ts),
-//   which the shader (materials.ts AliasMaterial, skinned) blends the
+//   which the shader (materials/alias.ts AliasMaterial, skinned) blends the
 //   same way, so r_lerpmodels, .lit tint, entity alpha, fog, the colormap
 //   and shadows work as for an .mdl. The shadow (glDrawAliasShadow) and the
 //   culling sphere still skin on the CPU, once per pose (md5SkinPose).

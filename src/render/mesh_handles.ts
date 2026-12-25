@@ -13,7 +13,7 @@ import type { MdlMeshDesc } from "../platform/ports/scene_port.ts";
 import type { SkelSkinStreams } from "./shared/skel_pose.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
 import type { QuakeTexture } from "./definitions.ts";
-import type { AliasMaterial } from "./materials.ts";
+import type { AliasMaterial } from "./materials/alias.ts";
 
 /**
  * What glDrawAliasFrame decodes an .mdl's pose from. The triangle list and

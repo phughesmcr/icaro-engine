@@ -4,7 +4,7 @@
 // (apps/web/src/launcher.ts) and the Game data panel (game_data_panel.ts). The D-pad and
 // the left stick move the focus, A or Start presses, B goes back. The launcher
 // polls the pad itself, before the engine loads, so this imports nothing. Over
-// the game, web_input.ts polls it and gives it to padNav.take.
+// the game, input/gamepad.ts polls it and gives it to padNav.take.
 
 /** What is read of a Gamepad */
 export interface PadLike {
@@ -14,7 +14,7 @@ export interface PadLike {
 }
 
 /**
- * Who has the pad: while take is set, web_input.ts calls it once a frame with
+ * Who has the pad: while take is set, input/gamepad.ts calls it once a frame with
  * the pad (null when there is none) and sends the game nothing. A button held
  * as take is set or cleared does nothing on the other side until it is let go.
  */
@@ -43,7 +43,7 @@ export interface PadState {
 // launcher or the panel.
 export const PAD_SETTLE = 60;
 
-// Standard mapping, as web_input.ts reads it: 0 A, 1 B, 9 Start, 12-15 D-pad
+// Standard mapping, as input/gamepad.ts reads it: 0 A, 1 B, 9 Start, 12-15 D-pad
 // up, down, left, right; axes 0 and 1 the left stick. A stick counts past 0.6
 // and until it is back under 0.3.
 function padDown(pad: PadLike, was: number): number {
