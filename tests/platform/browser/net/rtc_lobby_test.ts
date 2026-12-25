@@ -5,6 +5,7 @@ import {
   assertExists,
   assertInstanceOf,
 } from "../../../support/assert.ts";
+import { rejection } from "../../../support/rejection.ts";
 import type { FakeWebSocket } from "../../../support/fake_websocket.ts";
 import { rtcConnection } from "../../../support/rtc_connection.ts";
 import { stubGlobal } from "../../../support/stub_global.ts";
@@ -258,7 +259,7 @@ function cvarValue(name: string): number {
 
 /** What `promise` rejects with, or null when it doesn't */
 function failure(promise: Promise<unknown>): Promise<RTCLobbyError | null> {
-  return promise.then(() => null, (error: RTCLobbyError) => error);
+  return rejection(promise);
 }
 
 /** The hosted room's lobby session */
