@@ -507,8 +507,8 @@ function createServerWorker(worker: Worker): ServerWorker {
         return;
       case "command":
         // From a game the page has left since, a "disconnect" would end the
-        // next one. Held to SERVER_OK: QuakeC may build the line from a
-        // joiner's name. What the page doesn't run is reported here, never
+        // next one. Held to SERVER_OK: a mod may build the line from text a
+        // joiner chose, such as a name. What the page doesn't run is reported here, never
         // sent back
         if (message.id === requestId) cbufAddServerText(message.text + "\n");
         return;
