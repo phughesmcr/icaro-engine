@@ -1,12 +1,14 @@
 // Input handling tests for web_input.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import {
+  type FakeElement,
+  type FakePage,
   makeElement,
   makeInputDom,
   withInputDom,
 } from "../../support/fake_input_dom.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
@@ -38,7 +40,9 @@ const { keyStringToKeynum } = await import(
 );
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
-const { fingers, pointerEvent } = await import("../../support/touch_input.ts");
+const { byId: findById, fingers, pointerEvent } = await import(
+  "../../support/touch_input.ts"
+);
 const sound = await import("../../../src/audio/output.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../../src/wire/server.ts"
@@ -65,7 +69,7 @@ const { webxrDriver } = await import("../../../src/platform/browser/webxr.ts");
 vidXRInstall(webxrDriver);
 const { soundState } = sound;
 
-function makeEvent(props) {
+function makeEvent(props: object) {
   const event = {
     code: "",
     key: "",
@@ -83,8 +87,10 @@ function makeEvent(props) {
   return Object.assign(event, props);
 }
 
+type KeyProps = Partial<KeyboardEvent>;
+
 // Records +test/-test button commands executed through the command buffer
-const executed = [];
+const executed: string[] = [];
 let commandsRegistered = false;
 
 function registerTestCommands() {
@@ -109,7 +115,7 @@ const dom = makeInputDom();
 const { window: windowTarget, body } = dom;
 
 // Runs fn( dom ) on that page between inInit and inShutdown
-function withFakeDom(fn) {
+function withFakeDom<T>(fn: (dom: FakePage) => T): T {
   registerTestCommands();
   return withInputDom(input, (page) => {
     run();
@@ -117,7 +123,7 @@ function withFakeDom(fn) {
   }, { dom });
 }
 
-function bind(key, binding) {
+function bind(key: string | number, binding: string) {
   keys.keySetBinding(
     typeof key === "string" ? key.charCodeAt(0) : key,
     binding,
@@ -178,11 +184,11 @@ Deno.test("a key press carries the character the layout typed, apart from its pl
     unbindAll();
     const saved = inWebPort.keyEvent;
     const menuBindGrab = inWebPort.menuBindGrab;
-    const seen = [];
+    const seen: [key: number, text: number | undefined][] = [];
     inWebPort.keyEvent = (key, down, text) => {
       if (down) seen.push([key, text]);
     };
-    const press = (props) => {
+    const press = (props: KeyProps) => {
       dom.document.fire("keydown", makeEvent(props));
       dom.document.fire("keyup", makeEvent({ code: props.code }));
     };
@@ -213,7 +219,7 @@ Deno.test("a key press carries the character the layout typed, apart from its pl
         key: "@",
         ctrlKey: true,
         altKey: true,
-        getModifierState: (m) => m === "AltGraph",
+        getModifierState: (m: string) => m === "AltGraph",
       });
       // Ctrl, Alt and Cmd chords, and named keys, leave it to the key
       press({ code: "KeyV", key: "v", ctrlKey: true });
@@ -344,7 +350,7 @@ Deno.test("Cmd sends COMMAND, and with it bound plays like any other key", () =>
     unbindAll();
     bind("w", "+ta");
     bind("s", "+tb");
-    const meta = (type) =>
+    const meta = (type: string) =>
       dom.document.fire(
         type,
         makeEvent({ code: "MetaLeft", key: "Meta", metaKey: true }),
@@ -384,7 +390,8 @@ Deno.test("browser default actions", () => {
   withFakeDom((dom) => {
     unbindAll();
 
-    const cases = [
+    type KeyCase = [props: KeyProps, prevented: boolean, label: string];
+    const cases: KeyCase[] = [
       [
         { code: "KeyS", key: "s", ctrlKey: true },
         false,
@@ -422,7 +429,7 @@ Deno.test("browser default actions", () => {
     keyState.keyDest = keyCodes.key_game;
     dom.document.pointerLockElement = dom.body;
     dom.document.fire("pointerlockchange", {});
-    const owned = [
+    const owned: KeyCase[] = [
       [{ code: "KeyS", key: "s", ctrlKey: true }, true, "Ctrl+S in game"],
       [{ code: "KeyF", key: "f", ctrlKey: true }, true, "Ctrl+F in game"],
       [{ code: "KeyW", key: "w", ctrlKey: true }, true, "Ctrl+W in game"],
@@ -545,7 +552,7 @@ Deno.test("a phone with a stylus counts as touch-first, a tablet with a trackpad
     // withFakeDom restores the real one
     Object.defineProperty(globalThis, "matchMedia", {
       configurable: true,
-      value: (q) => ({ matches: attached.has(q) }),
+      value: (q: string) => ({ matches: attached.has(q) }),
     });
     assertEqual(touch.touchIsMobile(), true, "stylus phone");
 
@@ -590,16 +597,16 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 // web_input.ts shims once dropped it, so the menu got
 // y / undefined = NaN and the main-menu cursor broke on any hover or click.
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
-  const calls = [];
+  const calls: unknown[][] = [];
   const saved = {
     mMousemove: inWebPort.mMousemove,
     mMouseButton: inWebPort.mMouseButton,
     mTouchInput: inWebPort.mTouchInput,
   };
   Object.assign(inWebPort, {
-    mMousemove: (...args) => calls.push(["move", ...args]),
-    mMouseButton: (...args) => calls.push(["button", ...args]),
-    mTouchInput: (...args) => calls.push(["tap", ...args]),
+    mMousemove: (...args: number[]) => calls.push(["move", ...args]),
+    mMouseButton: (...args: number[]) => calls.push(["button", ...args]),
+    mTouchInput: (...args: number[]) => calls.push(["tap", ...args]),
   });
   const savedDest = keyState.keyDest;
   try {
@@ -636,11 +643,11 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
 
       // A drag sends arrow keys, except while a key is awaited: it ends that
       const { keyEvent, menuBindGrab } = { ...inWebPort };
-      const pressed = [];
+      const pressed: number[] = [];
       const touchKeys = { ...touchPort };
       Object.assign(inWebPort, { menuBindGrab: () => true });
       Object.assign(touchPort, {
-        keyEvent: (key, down) => down && pressed.push(key),
+        keyEvent: (key: number, down: boolean) => down && pressed.push(key),
       });
       try {
         overlay.fire("pointerdown", pointerEvent("pointerdown", 2, 110, 70));
@@ -668,7 +675,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
 // A program that holds the cursor (setcursormode) is told where it is, in the
 // pointer's CSS pixels on the surface, and the game does not look with it
 Deno.test("a client program holding the cursor gets its position on the surface", () => {
-  const calls = [];
+  const calls: unknown[][] = [];
   const saved = {
     csqcMouse: inWebPort.csqcMouse,
     csqcCursor: inWebPort.csqcCursor,
@@ -676,7 +683,7 @@ Deno.test("a client program holding the cursor gets its position on the surface"
   const savedDest = keyState.keyDest;
   let cursor = true;
   Object.assign(inWebPort, {
-    csqcMouse: (...args) => {
+    csqcMouse: (...args: number[]) => {
       calls.push(args);
       return false;
     },
@@ -705,7 +712,7 @@ Deno.test("a client program holding the cursor gets its position on the surface"
 // Like a finger, a click tells the program where it is first: the pointer may
 // not have moved since its last position (a menu that opened under it)
 Deno.test("a click on a client program's cursor sends its place, then the key", () => {
-  const calls = [];
+  const calls: unknown[][] = [];
   const saved = {
     csqcMouse: inWebPort.csqcMouse,
     csqcCursor: inWebPort.csqcCursor,
@@ -713,7 +720,7 @@ Deno.test("a click on a client program's cursor sends its place, then the key", 
   const savedDest = keyState.keyDest;
   let cursor = true;
   Object.assign(inWebPort, {
-    csqcMouse: (...args) => {
+    csqcMouse: (...args: number[]) => {
       // the key is not queued yet
       calls.push([args.join(","), run().join(",")]);
       return false;
@@ -803,14 +810,10 @@ Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
 });
 
 // Finds an element by id in the fake DOM
-function byId(id, root = body) {
-  for (const c of root.children) {
-    if (c.id === id) return c;
-    const found = byId(id, c);
-    if (found) return found;
-  }
-
-  return null;
+function byId(id: string): FakeElement {
+  const el = findById(body, id);
+  if (el === null) throw new Error("no element " + id);
+  return el;
 }
 
 Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
@@ -859,7 +862,7 @@ Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold
 });
 
 Deno.test("touch: look curve scales with screen size and drag speed", () => {
-  const near = (a, b, m) =>
+  const near = (a: number, b: number, m: string) =>
     assertEqual(Math.abs(a - b) < 1e-9, true, `${m}: ${a} vs ${b}`);
 
   // Phones (short side up to LOOK_SCREEN_REF) are unchanged; bigger screens
@@ -884,7 +887,7 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
   near(touch.touchLookGain(3, 4, 0.01, 2), 2, "500 px/s at 2");
   near(touch.touchLookGain(500, 0, 0.01, 1), touch.LOOK_ACCEL_MAX, "capped");
   near(touch.touchLookGain(4, 0, 0, 1), 2, "zero gap");
-  near(touch.touchLookGain(4, 0, undefined, 1), 2, "missing timestamp");
+  near(touch.touchLookGain(4, 0, NaN, 1), 2, "missing timestamp");
 
   // Wired into drag look: a touch-first 1024x768 screen (a tablet), accel 1
   const accel = touch.touch_look_accel.value;
@@ -896,7 +899,7 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
     const desktopMatch = globalThis.matchMedia;
     Object.defineProperty(globalThis, "matchMedia", {
       configurable: true,
-      value: (q) => ({ matches: q === "(pointer: coarse)" }),
+      value: (q: string) => ({ matches: q === "(pointer: coarse)" }),
     });
     try {
       touch.touch_look_accel.value = 1;
@@ -1005,7 +1008,7 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
   withFakeDom(() => {
     touch.touchInit(document.body);
     touch.touchEnable();
-    const impulses = [];
+    const impulses: string[] = [];
     cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
     // WPN▶ cycles on release (a longer hold opens the weapon wheel)
@@ -1047,21 +1050,10 @@ Deno.test("touch: touch_lefthanded mirrors the layout", () => {
 });
 
 Deno.test("touch: gyro turns and pitches the view with the phone, however it is held", () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  const savedDME = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "DeviceMotionEvent",
-  );
-  const savedGyro = [touch.touch_gyro.value, touch.touch_gyro.string];
+  const savedGyro = [touch.touch_gyro.value, touch.touch_gyro.string] as const;
   const orientation = { angle: 0 };
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation },
-  });
-  Object.defineProperty(globalThis, "DeviceMotionEvent", {
-    configurable: true,
-    value: function () {},
-  });
+  using _screen = stubGlobal("screen", { orientation });
+  using _motionEvent = stubGlobal("DeviceMotionEvent", function () {});
 
   try {
     withFakeDom(() => {
@@ -1071,7 +1063,7 @@ Deno.test("touch: gyro turns and pitches the view with the phone, however it is 
       touch.touchEnable();
       touch.touchGetLookDelta();
 
-      const motion = (t, alpha, beta, gamma) =>
+      const motion = (t: number, alpha: number, beta: number, gamma: number) =>
         windowTarget.fire("devicemotion", {
           timeStamp: t,
           rotationRate: { alpha, beta, gamma },
@@ -1086,8 +1078,13 @@ Deno.test("touch: gyro turns and pitches the view with the phone, however it is 
       // Angle 90 holds the device's top edge on the left, 180 at the bottom, 270
       // on the right.
       // Degrees of view per 100 ms: yaw + is left, pitch + is down.
-      const motions = [
-        // angle, motion, [alpha, beta, gamma], yaw, pitch
+      const motions: [
+        angle: number,
+        motion: string,
+        rates: [alpha: number, beta: number, gamma: number],
+        yaw: number,
+        pitch: number,
+      ][] = [
         [0, "turn left", [0, 20, 0], 2, 0], // y points up
         [0, "tilt back", [-10, 0, 0], 0, 1], // x points right
         [0, "roll left", [0, 0, 30], 3, 0],
@@ -1134,34 +1131,14 @@ Deno.test("touch: gyro turns and pitches the view with the phone, however it is 
     });
   } finally {
     [touch.touch_gyro.value, touch.touch_gyro.string] = savedGyro;
-    for (
-      const [name, desc] of [["screen", savedScreen], [
-        "DeviceMotionEvent",
-        savedDME,
-      ]]
-    ) {
-      if (desc) Object.defineProperty(globalThis, name, desc);
-      else delete globalThis[name];
-    }
   }
 });
 
 Deno.test("touch: gyro modes turn the view always, while touching or while firing, and restart the smoothing", () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  const savedDME = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "DeviceMotionEvent",
-  );
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation: { angle: 0 } },
-  });
-  Object.defineProperty(globalThis, "DeviceMotionEvent", {
-    configurable: true,
-    value: function () {},
-  });
+  using _screen = stubGlobal("screen", { orientation: { angle: 0 } });
+  using _motionEvent = stubGlobal("DeviceMotionEvent", function () {});
   const savedGyro = touch.touch_gyro.value;
-  const setGyro = (v) => {
+  const setGyro = (v: number) => {
     touch.touch_gyro.value = v;
     touch.touch_gyro.string = String(v);
   };
@@ -1182,7 +1159,7 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
         });
         return touch.touchGetLookDelta().yaw;
       };
-      const near = (a, b, m) =>
+      const near = (a: number, b: number, m: string) =>
         assertEqual(Math.abs(a - b) < 1e-9, true, `${m}: ${a}`);
       turn(); // sets the clock
 
@@ -1235,21 +1212,12 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
     });
   } finally {
     setGyro(savedGyro);
-    for (
-      const [name, desc] of [["screen", savedScreen], [
-        "DeviceMotionEvent",
-        savedDME,
-      ]]
-    ) {
-      if (desc) Object.defineProperty(globalThis, name, desc);
-      else delete globalThis[name];
-    }
   }
 });
 
 Deno.test("touch: gyro dead zone tightens slow rates and smoothing lags", () => {
   const f = { x: 0, y: 0, outX: 0, outY: 0 };
-  const near = (a, b, m) =>
+  const near = (a: number, b: number, m: string) =>
     assertEqual(Math.abs(a - b) < 1e-9, true, `${m}: ${a} vs ${b}`);
 
   // off: unchanged
@@ -1279,7 +1247,7 @@ Deno.test("touch: gyro dead zone tightens slow rates and smoothing lags", () => 
       [2, false, true, false],
       [3, true, false, false],
       [3, false, true, true],
-    ]
+    ] as const
   ) {
     assertEqual(
       touch.gyroModeActive(mode, aiming, firing),
@@ -1290,113 +1258,90 @@ Deno.test("touch: gyro dead zone tightens slow rates and smoothing lags", () => 
 });
 
 Deno.test("touch: iOS motion permission is asked once, from a menu tap", async () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  const savedDME = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "DeviceMotionEvent",
-  );
   let asked = 0;
   const DME = function () {};
   DME.requestPermission = () => {
     asked++;
     return Promise.resolve("granted");
   };
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation: { angle: 0 } },
+  using _screen = stubGlobal("screen", { orientation: { angle: 0 } });
+  using _motionEvent = stubGlobal("DeviceMotionEvent", DME);
+
+  await withFakeDom(async () => {
+    touch.touchInit(document.body);
+    const menu = byId("touch-menu-controls");
+    // A finger's pointer events, then the touch event that activates
+    const tap = (id: number, cancelled = false) => {
+      const fire = (type: string) =>
+        menu.fire(type, pointerEvent(type, id, 50, 50, { isPrimary: true }));
+      fire("pointerdown");
+      fire(cancelled ? "pointercancel" : "pointerup");
+      fire(cancelled ? "touchcancel" : "touchend");
+    };
+    const motion = (t: number) =>
+      windowTarget.fire("devicemotion", {
+        timeStamp: t,
+        rotationRate: { alpha: 0, beta: 20, gamma: 0 },
+      });
+    const setGyro = (v: number) => {
+      touch.touch_gyro.value = v;
+      touch.touch_gyro.string = String(v);
+    };
+
+    touch.touchSetMenuCallback(() => {}, () => null);
+    touch.touchShowMenu();
+
+    // Off: a tap asks nothing
+    setGyro(0);
+    tap(1);
+    assertEqual(asked, 0, "not asked while gyro is off");
+
+    // On, but outside a gesture: entering the game does not ask
+    setGyro(1);
+    touch.touchHideMenu();
+    touch.touchEnable();
+    touch.touchFrame();
+    assertEqual(asked, 0, "not asked outside a gesture");
+    touch.touchDisable();
+    touch.touchShowMenu();
+
+    // A cancelled touch is not a user activation
+    tap(2, true);
+    assertEqual(asked, 0, "not asked on touchcancel");
+
+    // The tap that turns gyro aiming on asks, once; later taps do not
+    setGyro(0);
+    touch.touchSetMenuCallback(() => setGyro(1), () => null);
+    tap(3);
+    assertEqual(asked, 1, "asked by the tap that turned it on");
+    tap(4);
+    assertEqual(asked, 1, "not asked again while pending");
+    await Promise.resolve();
+    tap(5);
+    assertEqual(asked, 1, "not asked again once granted");
+
+    // Granted: the game controls listen to the gyro
+    touch.touchHideMenu();
+    touch.touchEnable();
+    touch.touchGetLookDelta();
+    motion(1000);
+    motion(1100);
+    assertEqual(
+      Math.abs(touch.touchGetLookDelta().yaw - 2) < 1e-9,
+      true,
+      "gyro on after permission",
+    );
+
+    setGyro(0);
+    touch.touchFrame();
+    touch.touchDisable();
   });
-  Object.defineProperty(globalThis, "DeviceMotionEvent", {
-    configurable: true,
-    value: DME,
-  });
-
-  try {
-    await withFakeDom(async () => {
-      touch.touchInit(document.body);
-      const menu = byId("touch-menu-controls");
-      // A finger's pointer events, then the touch event that activates
-      const tap = (id, cancelled = false) => {
-        const fire = (type) =>
-          menu.fire(type, pointerEvent(type, id, 50, 50, { isPrimary: true }));
-        fire("pointerdown");
-        fire(cancelled ? "pointercancel" : "pointerup");
-        fire(cancelled ? "touchcancel" : "touchend");
-      };
-      const motion = (t) =>
-        windowTarget.fire("devicemotion", {
-          timeStamp: t,
-          rotationRate: { alpha: 0, beta: 20, gamma: 0 },
-        });
-      const setGyro = (v) => {
-        touch.touch_gyro.value = v;
-        touch.touch_gyro.string = String(v);
-      };
-
-      touch.touchSetMenuCallback(() => {}, () => null);
-      touch.touchShowMenu();
-
-      // Off: a tap asks nothing
-      setGyro(0);
-      tap(1);
-      assertEqual(asked, 0, "not asked while gyro is off");
-
-      // On, but outside a gesture: entering the game does not ask
-      setGyro(1);
-      touch.touchHideMenu();
-      touch.touchEnable();
-      touch.touchFrame();
-      assertEqual(asked, 0, "not asked outside a gesture");
-      touch.touchDisable();
-      touch.touchShowMenu();
-
-      // A cancelled touch is not a user activation
-      tap(2, true);
-      assertEqual(asked, 0, "not asked on touchcancel");
-
-      // The tap that turns gyro aiming on asks, once; later taps do not
-      setGyro(0);
-      touch.touchSetMenuCallback(() => setGyro(1), () => null);
-      tap(3);
-      assertEqual(asked, 1, "asked by the tap that turned it on");
-      tap(4);
-      assertEqual(asked, 1, "not asked again while pending");
-      await Promise.resolve();
-      tap(5);
-      assertEqual(asked, 1, "not asked again once granted");
-
-      // Granted: the game controls listen to the gyro
-      touch.touchHideMenu();
-      touch.touchEnable();
-      touch.touchGetLookDelta();
-      motion(1000);
-      motion(1100);
-      assertEqual(
-        Math.abs(touch.touchGetLookDelta().yaw - 2) < 1e-9,
-        true,
-        "gyro on after permission",
-      );
-
-      setGyro(0);
-      touch.touchFrame();
-      touch.touchDisable();
-    });
-  } finally {
-    for (
-      const [name, desc] of [["screen", savedScreen], [
-        "DeviceMotionEvent",
-        savedDME,
-      ]]
-    ) {
-      if (desc) Object.defineProperty(globalThis, name, desc);
-      else delete globalThis[name];
-    }
-  }
 });
 
 Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   withFakeDom(() => {
     touch.touchInit(document.body);
-    const field = byId("touch-keyboard-input");
+    const field = Object.assign(byId("touch-keyboard-input"), { value: "" });
     keys.keyInit(); // console key table
     keyState.keyDest = keyCodes.key_console;
     const line = () =>
@@ -1442,7 +1387,7 @@ Deno.test("outside the game the keypad is the arrows, Enter and editing keys", (
     keys.keyInit(); // console key table
     keyState.keyDest = keyCodes.key_console;
     const line = () => keyLineString(keyState.keyLines[keyState.editLine], 1);
-    const press = (code, key) => {
+    const press = (code: string, key: string) => {
       dom.document.fire("keydown", makeEvent({ code, key }));
       dom.document.fire("keyup", makeEvent({ code, key }));
     };
@@ -1474,10 +1419,12 @@ Deno.test("touch: pressing a button of the page is not a mouse press in the game
       keyState.keyDest = keyCodes.key_game;
       bind(keyCodes.K_MOUSE1, "+ta");
       // the fake elements don't bubble, so hand the event on as a browser would
-      const press = (el) => {
+      const press = (el: FakeElement) => {
         let stopped = false;
-        const down = makeEvent({ button: 0 });
-        down.stopPropagation = () => stopped = true;
+        const down = makeEvent({
+          button: 0,
+          stopPropagation: () => stopped = true,
+        });
         el.fire("mousedown", down);
         if (!stopped) dom.body.fire("mousedown", down);
         dom.window.fire("mouseup", makeEvent({ button: 0 }));
@@ -1498,18 +1445,19 @@ Deno.test("touch: pressing a button of the page is not a mouse press in the game
 
 // wake_lock_test.ts covers pending grants and visibility
 Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", async () => {
-  const requests = [];
+  const requests: { released: boolean }[] = [];
   Object.defineProperty(navigator, "wakeLock", {
     configurable: true,
     value: {
       request() {
-        const lock = makeElement("LOCK");
-        lock.released = false;
-        lock.release = () => {
-          lock.released = true;
-          lock.fire("release", {});
-          return Promise.resolve();
-        };
+        const lock = Object.assign(makeElement("LOCK"), {
+          released: false,
+          release(): Promise<void> {
+            lock.released = true;
+            lock.fire("release", {});
+            return Promise.resolve();
+          },
+        });
         requests.push(lock);
         return Promise.resolve(lock);
       },
@@ -1532,7 +1480,7 @@ Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", asyn
     await flush();
     assertEqual(requests[0].released, true, "released on disable");
   } finally {
-    delete navigator.wakeLock;
+    Reflect.deleteProperty(navigator, "wakeLock");
   }
 });
 
@@ -1614,7 +1562,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     // A finger lands on JUMP before the lock change arrives
     touch.touchEnable();
     cl_input.inJump.state = 0;
-    fingers(document.body).downOn(7, "touch-jump");
+    fingers(dom.body).downOn(7, "touch-jump");
 
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
@@ -1626,7 +1574,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     assertEqual(keyState.keyDest, keyCodes.key_game, "no menu opened");
 
     touch.touchDisable();
-    delete dom.document.exitPointerLock;
+    Reflect.deleteProperty(dom.document, "exitPointerLock");
     dom.document.fire("pointermove", {
       pointerType: "mouse",
       movementX: 3,
@@ -1675,27 +1623,20 @@ Deno.test("autorepeat keeps one key; keyup of a Cmd-held key still releases", ()
 
 Deno.test("keyboard lock is requested in game and released in the menu", async () => {
   await withFakeDom(async (dom) => {
-    const calls = [];
+    const calls: [name: string, codes?: string[]][] = [];
     let rejectNext = false;
-    const oldNavigator = Object.getOwnPropertyDescriptor(
-      globalThis,
-      "navigator",
-    );
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: {
-        keyboard: {
-          lock(codes) {
-            calls.push(["lock", codes]);
-            const r = rejectNext ?
-              Promise.reject(new Error("no")) :
-              Promise.resolve();
-            rejectNext = false;
-            return r;
-          },
-          unlock() {
-            calls.push(["unlock"]);
-          },
+    using _navigator = stubGlobal("navigator", {
+      keyboard: {
+        lock(codes: string[]) {
+          calls.push(["lock", codes]);
+          const r = rejectNext ?
+            Promise.reject(new Error("no")) :
+            Promise.resolve();
+          rejectNext = false;
+          return r;
+        },
+        unlock() {
+          calls.push(["unlock"]);
         },
       },
     });
@@ -1707,13 +1648,13 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
       dom.document.fire("pointerlockchange", {});
       assertEqual(calls.length, 1, "locked once");
       assertEqual(calls[0][0], "lock", "lock");
-      assertEqual(calls[0][1].includes("KeyW"), true, "W is locked (Ctrl+W)");
+      assertEqual(calls[0][1]?.includes("KeyW"), true, "W is locked (Ctrl+W)");
       assertEqual(
-        calls[0][1].includes("Escape"),
+        calls[0][1]?.includes("Escape"),
         false,
         "Escape stays the way out",
       );
-      assertEqual(calls[0][1].includes("F12"), false, "F12 stays free");
+      assertEqual(calls[0][1]?.includes("F12"), false, "F12 stays free");
 
       dom.document.fire("keydown", makeEvent({ code: "KeyA", key: "a" }));
       dom.document.fire("keyup", makeEvent({ code: "KeyA", key: "a" }));
@@ -1746,8 +1687,6 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
       dom.document.fire("fullscreenchange", {});
       assertEqual(calls.length, 6, "retried after the rejection");
     } finally {
-      if (oldNavigator === undefined) delete globalThis.navigator;
-      else Object.defineProperty(globalThis, "navigator", oldNavigator);
       dom.document.fullscreenElement = null;
       dom.document.pointerLockElement = null;
       unbindAll();
@@ -1776,15 +1715,15 @@ Deno.test("every numpad code maps as WinQuake scantokey does", () => {
       NumpadDivide: 47,
       NumpadMultiply: 42,
     };
-    for (const code in expected) {
-      bind(expected[code], "+ta");
+    for (const [code, quakeKey] of Object.entries(expected)) {
+      bind(quakeKey, "+ta");
       // NumLock state must not matter: key is a digit or a navigation name
       for (const key of ["5", "Home"]) {
         dom.document.fire("keydown", makeEvent({ code, key }));
         dom.document.fire("keyup", makeEvent({ code, key }));
         assertEqual(run().join(","), "+ta,-ta", code + " with key " + key);
       }
-      bind(expected[code], "");
+      bind(quakeKey, "");
     }
 
     unbindAll();
@@ -1795,24 +1734,13 @@ Deno.test("every numpad code maps as WinQuake scantokey does", () => {
 
 await import("../../../src/host/startup.ts");
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 Deno.test("menu overlay taps select; drags send arrow keys and never tap", () => {
   withFakeDom(() => {
     touch.touchInit(document.body);
-    const menu = document.body.children.find((c) =>
-      c.id === "touch-menu-controls"
-    );
-    assertEqual(menu != null, true, "menu overlay exists");
+    const menu = body.children.find((c) => c.id === "touch-menu-controls");
+    assertExists(menu, "menu overlay exists");
 
     touch.touchShowMenu();
     assertEqual(menu.style.display, "block", "shown");
@@ -1824,18 +1752,15 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     bind(keyCodes.K_UPARROW, "+ta");
     keyState.keyDest = keyCodes.key_game;
 
-    const taps = [];
-    const surface = {
-      getBoundingClientRect() {
-        return { left: 10, top: 20, width: 300, height: 200 };
-      },
-    };
+    const taps: number[][] = [];
+    const surface = makeElement("CANVAS");
+    surface.getBoundingClientRect = () => new DOMRect(10, 20, 300, 200);
     touch.touchSetMenuCallback((...args) => taps.push(args), () => surface);
 
     let prevented = 0;
     const preventDefault = () => prevented++;
     // Finger 4 lands while another is down
-    const fire = (type, id, x, y) =>
+    const fire = (type: string, id: number, x: number, y: number) =>
       menu.fire(
         type,
         pointerEvent(type, id, x, y, {
@@ -1923,11 +1848,9 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
 });
 
 Deno.test("fullscreen request has a pending guard and does not latch after a mid-request exit", async () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  const orientation = deferred();
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation: { lock: () => orientation.promise } },
+  const orientation = Promise.withResolvers<void>();
+  using _screen = stubGlobal("screen", {
+    orientation: { lock: () => orientation.promise },
   });
 
   await withFakeDom(async (dom) => {
@@ -1936,14 +1859,14 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
     dom.document.fire("fullscreenchange", {}); // reset state left by other tests
 
     let requests = 0;
-    let entered = deferred();
-    const root = {
+    let entered = Promise.withResolvers<void>();
+    const root = Object.assign(makeElement("HTML"), {
       requestFullscreen() {
         requests++;
         return entered.promise;
       },
-    };
-    dom.document.documentElement = root;
+    });
+    Object.assign(dom.document, { documentElement: root });
     dom.document.fullscreenElement = null;
 
     try {
@@ -1962,7 +1885,7 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
       orientation.resolve();
       await first;
 
-      entered = deferred();
+      entered = Promise.withResolvers();
       entered.resolve();
       await touch.touchRequestFullscreen();
       assertEqual(requests, 2, "a later tap can enter fullscreen again");
@@ -1981,133 +1904,132 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
     } finally {
       dom.document.fullscreenElement = null;
       dom.document.fire("fullscreenchange", {});
-      delete dom.document.documentElement;
-      if (savedScreen) Object.defineProperty(globalThis, "screen", savedScreen);
-      else delete globalThis.screen;
+      Reflect.deleteProperty(dom.document, "documentElement");
     }
   });
 });
 
 Deno.test("IN: a browser that refuses pointer lock gets fullscreen from clicks instead", async () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation: { lock: () => Promise.resolve() } },
+  using _screen = stubGlobal("screen", {
+    orientation: { lock: () => Promise.resolve() },
   });
 
   let lockRequests = 0;
   let fsRequests = 0;
-  const click = (dom) => {
+  const click = (dom: FakePage) => {
     dom.body.fire("mousedown", makeEvent({ button: 0 }));
     dom.window.fire("mouseup", makeEvent({ button: 0 }));
   };
-  const setup = (dom) => {
+  const setup = (dom: FakePage) => {
     touch.touchInit(document.body);
     dom.document.fullscreenElement = null;
     dom.document.fire("fullscreenchange", {}); // reset state left by other tests
     lockRequests = 0;
     fsRequests = 0;
-    dom.body.requestPointerLock = () => {
-      lockRequests++;
-    };
-    dom.document.documentElement = {
-      requestFullscreen() {
-        fsRequests++;
-        return Promise.resolve();
+    Object.assign(dom.body, {
+      requestPointerLock() {
+        lockRequests++;
       },
-    };
+    });
+    Object.assign(dom.document, {
+      documentElement: {
+        requestFullscreen() {
+          fsRequests++;
+          return Promise.resolve();
+        },
+      },
+    });
     unbindAll();
     keyState.keyDest = keyCodes.key_game;
   };
-  const teardown = (dom) => {
-    delete dom.body.requestPointerLock;
-    delete dom.document.documentElement;
+  const teardown = (dom: FakePage) => {
+    Reflect.deleteProperty(dom.body, "requestPointerLock");
+    Reflect.deleteProperty(dom.document, "documentElement");
     run();
   };
 
-  try {
-    // Samsung TV browser: every pointer lock request is refused
-    await withFakeDom(async (dom) => {
-      setup(dom);
-      try {
+  // Samsung TV browser: every pointer lock request is refused
+  await withFakeDom(async (dom) => {
+    setup(dom);
+    try {
+      click(dom);
+      assertEqual(lockRequests, 1, "first click asks for pointer lock");
+      dom.document.fire("pointerlockerror", {});
+      await flush();
+      assertEqual(fsRequests, 0, "one refusal may be transient");
+
+      click(dom);
+      assertEqual(
+        lockRequests,
+        2,
+        "second click asks for pointer lock again",
+      );
+      dom.document.fire("pointerlockerror", {});
+      await flush();
+      assertEqual(fsRequests, 1, "a second refusal falls back to fullscreen");
+
+      // fullscreenElement stayed null: as if the user left fullscreen
+      click(dom);
+      await flush();
+      assertEqual(lockRequests, 2, "no more pointer lock requests");
+      assertEqual(fsRequests, 2, "a later click asks for fullscreen");
+    } finally {
+      teardown(dom);
+    }
+  });
+
+  // Desktop: a refusal after a lock has worked (Escape cooldown) is temporary
+  await withFakeDom(async (dom) => {
+    setup(dom);
+    try {
+      dom.document.pointerLockElement = dom.body;
+      dom.document.fire("pointerlockchange", {});
+      keyState.keyDest = keyCodes.key_console; // keep the lock-loss Escape out of the menu code
+      dom.document.pointerLockElement = null;
+      dom.document.fire("pointerlockchange", {});
+      keyState.keyDest = keyCodes.key_game;
+
+      for (let i = 0; i < 3; i++) {
         click(dom);
-        assertEqual(lockRequests, 1, "first click asks for pointer lock");
         dom.document.fire("pointerlockerror", {});
         await flush();
-        assertEqual(fsRequests, 0, "one refusal may be transient");
-
-        click(dom);
-        assertEqual(
-          lockRequests,
-          2,
-          "second click asks for pointer lock again",
-        );
-        dom.document.fire("pointerlockerror", {});
-        await flush();
-        assertEqual(fsRequests, 1, "a second refusal falls back to fullscreen");
-
-        // fullscreenElement stayed null: as if the user left fullscreen
-        click(dom);
-        await flush();
-        assertEqual(lockRequests, 2, "no more pointer lock requests");
-        assertEqual(fsRequests, 2, "a later click asks for fullscreen");
-      } finally {
-        teardown(dom);
       }
-    });
-
-    // Desktop: a refusal after a lock has worked (Escape cooldown) is temporary
-    await withFakeDom(async (dom) => {
-      setup(dom);
-      try {
-        dom.document.pointerLockElement = dom.body;
-        dom.document.fire("pointerlockchange", {});
-        keyState.keyDest = keyCodes.key_console; // keep the lock-loss Escape out of the menu code
-        dom.document.pointerLockElement = null;
-        dom.document.fire("pointerlockchange", {});
-        keyState.keyDest = keyCodes.key_game;
-
-        for (let i = 0; i < 3; i++) {
-          click(dom);
-          dom.document.fire("pointerlockerror", {});
-          await flush();
-        }
-        assertEqual(fsRequests, 0, "no fullscreen fallback");
-        assertEqual(lockRequests, 3, "each click still asks for pointer lock");
-      } finally {
-        teardown(dom);
-      }
-    });
-  } finally {
-    if (savedScreen) Object.defineProperty(globalThis, "screen", savedScreen);
-    else delete globalThis.screen;
-  }
+      assertEqual(fsRequests, 0, "no fullscreen fallback");
+      assertEqual(lockRequests, 3, "each click still asks for pointer lock");
+    } finally {
+      teardown(dom);
+    }
+  });
 });
 
 // Minimal session history. popstate fires synchronously on the fake window;
 // with deferForward, forward() waits for flush() as in a browser.
-function makeFakeHistory(win) {
+function makeFakeHistory(win: FakePage["window"]) {
+  const entries: { state: unknown; url: string }[] = [
+    { state: null, url: "index.html" },
+  ];
+  const queue: number[] = [];
   const h = {
-    entries: [{ state: null, url: "index.html" }],
+    entries,
     index: 0,
     deferForward: false,
-    queue: [],
+    queue,
     get state() {
       return this.entries[this.index].state;
     },
-    replaceState(state, _title, url) {
+    replaceState(state: unknown, _title: string, url?: string) {
       this.entries[this.index] = {
         state: state,
         url: url ?? this.entries[this.index].url,
       };
     },
-    pushState(state, _title, url) {
+    pushState(state: unknown, _title: string, url?: string) {
       const top = this.entries[this.index];
       this.entries.length = this.index + 1;
       this.entries.push({ state: state, url: url ?? top.url });
       this.index++;
     },
-    go(delta) {
+    go(delta: number) {
       const next = this.index + delta;
       if (next < 0 || next >= this.entries.length) return;
       this.index = next;
@@ -2121,27 +2043,14 @@ function makeFakeHistory(win) {
       else this.go(1);
     },
     flush() {
-      while (this.queue.length > 0) this.go(this.queue.shift());
+      let delta: number | undefined;
+      while ((delta = this.queue.shift()) !== undefined) this.go(delta);
     },
   };
   return h;
 }
 
 Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the room URL", async () => {
-  const saved = {};
-  for (const name of ["history", "navigator"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-  const restore = (name) => {
-    if (saved[name] === undefined) delete globalThis[name];
-    else Object.defineProperty(globalThis, name, saved[name]);
-  };
-  const setNavigator = (value) =>
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: value,
-    });
-
   // Fake clock for the duplicate-press window
   let now = 0;
   Object.defineProperty(performance, "now", {
@@ -2151,13 +2060,10 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 
   try {
     const h = makeFakeHistory(windowTarget);
-    Object.defineProperty(globalThis, "history", {
-      configurable: true,
-      value: h,
-    });
+    using _history = stubGlobal("history", h);
 
     await withFakeDom((dom) => {
-      const key = (code, key) => {
+      const key = (code: string, key: string) => {
         dom.document.fire("keydown", makeEvent({ code: code, key: key }));
         dom.document.fire("keyup", makeEvent({ code: code, key: key }));
       };
@@ -2177,10 +2083,14 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
           "Escape is not a user activation: not armed",
         );
 
-        setNavigator({ userAgent: "", userActivation: { isActive: false } });
-        key("ShiftLeft", "Shift");
-        assertEqual(h.entries.length, 1, "no activation reported: not armed");
-        restore("navigator");
+        {
+          using _navigator = stubGlobal("navigator", {
+            userAgent: "",
+            userActivation: { isActive: false },
+          });
+          key("ShiftLeft", "Shift");
+          assertEqual(h.entries.length, 1, "no activation reported: not armed");
+        }
 
         dom.document.fire("touchend", makeEvent({}));
         assertEqual(
@@ -2229,22 +2139,23 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         );
 
         // A gamepad button the browser also treats as Back: the poll sends Escape
-        setNavigator({
-          userAgent: "",
-          getGamepads: () => [{
-            connected: true,
-            index: 0,
-            buttons: [{ pressed: false }, { pressed: true }],
-          }],
-        });
-        back();
-        assertEqual(
-          keyState.keyDest,
-          keyCodes.key_message,
-          "held gamepad Escape: no second Escape",
-        );
-        assertEqual(h.index, 2, "guard restored anyway");
-        restore("navigator");
+        {
+          using _navigator = stubGlobal("navigator", {
+            userAgent: "",
+            getGamepads: () => [{
+              connected: true,
+              index: 0,
+              buttons: [{ pressed: false }, { pressed: true }],
+            }],
+          });
+          back();
+          assertEqual(
+            keyState.keyDest,
+            keyCodes.key_message,
+            "held gamepad Escape: no second Escape",
+          );
+          assertEqual(h.index, 2, "guard restored anyway");
+        }
 
         // A remote that sends an Escape keydown and a Back for one press
         now += 1000;
@@ -2279,9 +2190,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
     );
     keyState.keyDest = keyCodes.key_game;
   } finally {
-    delete performance.now;
-    restore("navigator");
-    restore("history");
+    Reflect.deleteProperty(performance, "now");
   }
 });
 
@@ -2295,7 +2204,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
     touch.touchInit(document.body);
     touch.touchEnable();
     const key = cl_input.cl_movespeedkey.value;
-    const near = (a, b, m) =>
+    const near = (a: number, b: number, m: string) =>
       assertEqual(Math.abs(a - b) < 1e-6, true, m + ": " + a + " vs " + b);
     const move = () => {
       const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
@@ -2373,17 +2282,13 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
-  const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const pad = {
     index: 0,
     connected: true,
     axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
   };
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: { getGamepads: () => [pad] },
-  });
+  using _navigator = stubGlobal("navigator", { getGamepads: () => [pad] });
 
   try {
     withFakeDom((dom) => {
@@ -2469,8 +2374,6 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
     keyState.keyDest = oldDest;
     cls.state = oldState;
     cls.demoplayback = oldDemo;
-    if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
-    else delete globalThis.navigator;
   }
 });
 
@@ -2493,7 +2396,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   TC_BindClient().initMenus();
 
   // Hides the page and returns the resulting key_dest
-  const hide = (dom, setup) => {
+  const hide = (dom: FakePage, setup: () => void) => {
     keyState.keyDest = keyCodes.key_game;
     cls.state = ca_connected;
     cls.demoplayback = false;
@@ -2577,15 +2480,15 @@ Deno.test("IN: a program holding the cursor keeps its own menu: no Escape on loc
     cls.demoplayback,
     sv.active,
     svs.maxclients,
-  ];
+  ] as const;
   let cursor = true;
   let wish = -1;
-  const queued = [];
+  const queued: string[] = [];
   const clStand = { paused: 0 };
   Object.assign(inWebPort, {
     csqcCursor: () => cursor,
     csqcPauseWish: () => wish,
-    cbufAddText: (text) => queued.push(text),
+    cbufAddText: (text: string) => queued.push(text),
     cl: clStand,
   });
   try {
@@ -2783,18 +2686,14 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   const { cvarSet } = await import("../../../src/console/cvar.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
-  const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const pad = {
     index: 0,
     connected: true,
     axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
   };
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: { getGamepads: () => [pad] },
-  });
-  const press = (i, down) => {
+  using _navigator = stubGlobal("navigator", { getGamepads: () => [pad] });
+  const press = (i: number, down: boolean) => {
     pad.buttons[i] = { pressed: down, value: down ? 1 : 0 };
     input.inCommands();
   };
@@ -2844,8 +2743,6 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   } finally {
     keyState.keyDest = oldDest;
     cls.state = oldState;
-    if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
-    else delete globalThis.navigator;
   }
 });
 
@@ -2859,18 +2756,14 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
   const oldState = cls.state;
   const oldSignon = cls.signon;
   const oldYaw = cl.viewangles[1];
-  const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const pad = {
     index: 0,
     connected: true,
     axes: [1, 1, 1, 1],
     buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
   };
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: { getGamepads: () => [pad] },
-  });
-  const hold = (i, down) => {
+  using _navigator = stubGlobal("navigator", { getGamepads: () => [pad] });
+  const hold = (i: number, down: boolean) => {
     pad.buttons[i] = { pressed: down, value: down ? 1 : 0 };
   };
 
@@ -2938,15 +2831,12 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
     keyState.keyDest = oldDest;
     cls.state = oldState;
     cls.signon = oldSignon;
-    if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
   }
 });
 
 Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves it", async () => {
-  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
-  Object.defineProperty(globalThis, "screen", {
-    configurable: true,
-    value: { orientation: { lock: () => Promise.resolve() } },
+  using _screen = stubGlobal("screen", {
+    orientation: { lock: () => Promise.resolve() },
   });
 
   await withFakeDom(async (dom) => {
@@ -2959,14 +2849,14 @@ Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves i
 
     let entered = 0;
     let left = 0;
-    const root = {
-      requestFullscreen() {
+    const root = Object.assign(makeElement("HTML"), {
+      requestFullscreen(): Promise<void> {
         entered++;
         dom.document.fullscreenElement = root;
         return Promise.resolve();
       },
-    };
-    dom.document.documentElement = root;
+    });
+    Object.assign(dom.document, { documentElement: root });
     dom.document.exitFullscreen = () => {
       left++;
       dom.document.fullscreenElement = null;
@@ -3003,10 +2893,8 @@ Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves i
     } finally {
       dom.document.fullscreenElement = null;
       dom.document.fire("fullscreenchange", {});
-      delete dom.document.documentElement;
-      delete dom.document.exitFullscreen;
-      if (savedScreen) Object.defineProperty(globalThis, "screen", savedScreen);
-      else delete globalThis.screen;
+      Reflect.deleteProperty(dom.document, "documentElement");
+      Reflect.deleteProperty(dom.document, "exitFullscreen");
     }
   });
 });
@@ -3023,7 +2911,7 @@ Deno.test("the mouse and touch turn nothing in a paused game or the console, and
     withFakeDom((dom) => {
       dom.document.pointerLockElement = dom.body;
       dom.document.fire("pointerlockchange", {});
-      const mouse = (dx) =>
+      const mouse = (dx: number) =>
         dom.body.fire("mousemove", { movementX: dx, movementY: 0 });
 
       keyState.keyDest = keyCodes.key_game;
@@ -3037,7 +2925,7 @@ Deno.test("the mouse and touch turn nothing in a paused game or the console, and
           [keyCodes.key_game, 1],
           [keyCodes.key_message, 0],
           [keyCodes.key_console, 0],
-        ]
+        ] as const
       ) {
         keyState.keyDest = dest;
         cl.paused = paused;
@@ -3089,12 +2977,12 @@ Deno.test("Option on a Mac types its ASCII character, Alt elsewhere stays a chor
   withFakeDom((dom) => {
     unbindAll();
     const saved = inWebPort.keyEvent;
-    const seen = [];
+    const seen: [key: number, text: number | undefined][] = [];
     inWebPort.keyEvent = (key, down, text) => {
       if (down) seen.push([key, text]);
     };
     const old = Object.getOwnPropertyDescriptor(navigator, "platform");
-    const press = (props) => {
+    const press = (props: KeyProps) => {
       dom.document.fire("keydown", makeEvent(props));
       dom.document.fire("keyup", makeEvent({ code: props.code }));
     };
@@ -3126,7 +3014,7 @@ Deno.test("Option on a Mac types its ASCII character, Alt elsewhere stays a chor
     } finally {
       inWebPort.keyEvent = saved;
       if (old) Object.defineProperty(navigator, "platform", old);
-      else delete navigator.platform;
+      else Reflect.deleteProperty(navigator, "platform");
     }
   });
 });
