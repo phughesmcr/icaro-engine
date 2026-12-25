@@ -38,6 +38,72 @@
 //   deno task layers    print each problem and exit 1, or "layers ok"
 
 import { parse } from "@babel/parser";
+import type { File, Identifier, Node, StringLiteral } from "@babel/types";
+
+/** The layers, and the rank of each: an import may not go to a higher rank. */
+const RANK = {
+  browser: 0,
+  deno: 0,
+  platform: 0,
+  core: 1,
+  render: 2,
+  game: 2,
+  app: 3,
+} as const;
+
+type Layer = keyof typeof RANK;
+
+/** The files whose layer isn't their folder's, by path. */
+type Layers = Readonly<Record<string, Layer>>;
+
+/** One file's imports of another, by any number of statements. */
+interface Edge {
+  from: string;
+  to: string;
+  /** false when every import of it is an import() */
+  static: boolean;
+  names: string[];
+}
+
+/** An import that breaks the layer rule. */
+interface Violation {
+  kind: "upward" | "target" | "across";
+  from: string;
+  to: string;
+  fromLayer: Layer | null;
+  /** "npm" for three.js, which is in no layer */
+  toLayer: Layer | "npm" | null;
+  dynamic: boolean;
+  names: string[];
+}
+
+/** A module global that several files declare. */
+interface DuplicatedGlobal {
+  name: string;
+  files: string[];
+}
+
+/** Module globals that files may each declare, and why. */
+interface AllowedDuplicates {
+  why: string;
+  names: readonly string[];
+  files: readonly string[];
+}
+
+/** What analyse() read from a tree. */
+export interface LayerAnalysis {
+  files: string[];
+  edges: Edge[];
+  /** files no layer is known for */
+  unassigned: string[];
+  /** files the layers name that don't exist */
+  stale: string[];
+  violations: Violation[];
+  quakeNames: { file: string; name: string }[];
+  /** the files that import three.js */
+  three: string[];
+  duplicates: DuplicatedGlobal[];
+}
 
 /**
  * Each folder's layer, as [prefix, layer]; the first prefix that matches wins,
@@ -50,7 +116,7 @@ import { parse } from "@babel/parser";
  *   game      game modules (e.g. src/games/quake/)
  *   app       entry points
  */
-const DIR_LAYERS = [
+const DIR_LAYERS: readonly (readonly [prefix: string, layer: Layer])[] = [
   ["src/platform/browser/", "browser"],
   ["src/platform/deno/", "deno"],
   ["src/platform/", "platform"],
@@ -88,7 +154,7 @@ const DIR_LAYERS = [
  * The files whose layer isn't their folder's, each group with its reason. Add a
  * row only when a rule in DIR_LAYERS can't say it.
  */
-export const LAYERS = {
+export const LAYERS: Layers = {
   // The room server's socket drivers, held to platform/deno/'s rules.
   "apps/room-server/connection_accept.ts": "deno",
   "apps/room-server/websocket_server.ts": "deno",
@@ -116,32 +182,24 @@ export const LAYERS = {
 };
 
 /** Derives a file's layer from its folder (DIR_LAYERS), or null if none. */
-export function deriveSrcLayer(path) {
+export function deriveSrcLayer(path: string): Layer | null {
   for (const [prefix, layer] of DIR_LAYERS) {
     if (path.startsWith(prefix)) return layer;
   }
   return null;
 }
 
-/** Rank of each layer; an import may not go to a higher rank. */
-const RANK = {
-  browser: 0,
-  deno: 0,
-  platform: 0,
-  core: 1,
-  render: 2,
-  game: 2,
-  app: 3,
-};
-
 /** Layers that core, render and game may not import. */
-const TARGET_SPECIFIC = new Set(["browser", "deno"]);
+const TARGET_SPECIFIC: ReadonlySet<Layer> = new Set(["browser", "deno"]);
 
 /** Layers whose importers the target rule applies to. */
-const NEUTRAL = new Set(["core", "render", "game"]);
+const NEUTRAL: ReadonlySet<Layer> = new Set(["core", "render", "game"]);
 
 /** Layers of the same rank that may not import each other: [from, to]. */
-const SIBLINGS = [["render", "game"], ["game", "render"]];
+const SIBLINGS: readonly (readonly [from: Layer, to: Layer])[] = [[
+  "render",
+  "game",
+], ["game", "render"]];
 
 /** Layers whose code may not name Quake's content. */
 const NAME_CHECKED = new Set([
@@ -162,7 +220,7 @@ const ENGINE_SOUND = "every game supplies it: the engine plays it in any game";
  * files that format needs stay. EntVars, GlobalVars, STAT_* and the ammo and
  * weapon fields stay too, but no pattern below matches them.
  */
-export const ENGINE_NAMES = {
+export const ENGINE_NAMES: Readonly<Record<string, string>> = {
   id1: "the base game directory, whatever game is in it",
   "gfx.wad": BOOT_FILE,
   "gfx/colormap.lmp": BOOT_FILE,
@@ -191,7 +249,7 @@ const ITEM_BIT =
   /^(?:R?IT_[A-Z0-9_]+|HIT_(?:PROXIMITY_GUN|MJOLNIR|LASER_CANNON|WETSUIT|EMPATHY_SHIELDS)(?:_BIT)?)$/;
 
 /** A file's folder under src/games/, or null outside it. */
-function gameFolder(path) {
+function gameFolder(path: string): string | null {
   const match = /^src\/games\/([^/]+)\//.exec(path);
   return match !== null ? match[1] : null;
 }
@@ -204,7 +262,7 @@ function gameFolder(path) {
  * and the roots connect server/. A folder with no row here (net/, console/, fs/
  * and the rest) is not ordered.
  */
-const ABOVE = {
+const ABOVE: Readonly<Record<string, readonly string[]>> = {
   sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
   vm: ["server", "client", "ui", "fx", "host"],
   "game-api": ["server", "client", "ui", "fx", "host"],
@@ -220,8 +278,8 @@ const ABOVE = {
 const ABOVE_TYPES = new Set(["host", "render"]);
 
 /**
- * The fx/ modules that src/render/particles/ and materials.ts may import, the
- * backend's one edge into the effects: a scripted particle's or a decal's look
+ * The fx/ modules that src/render/particles/ and src/render/materials/sprites.ts
+ * may import, the backend's one edge into the effects: a scripted particle's or a decal's look
  * is per-effect state, which a table would copy per particle per frame, and
  * the legacy pool sizes the draw's buffers.
  */
@@ -233,7 +291,7 @@ const BACKEND_FX = new Set([
 ]);
 
 /** True for three.js itself or one of its add-ons. */
-function isThree(spec) {
+function isThree(spec: string): boolean {
   return spec === "three" || spec.startsWith("three/");
 }
 
@@ -243,9 +301,10 @@ function isThree(spec) {
  * frame into tables and has no three.js; the backend draws the tables and
  * knows nothing of either.
  */
-function renderBreak(from, to) {
+function renderBreak(from: string, to: string): string | null {
   if (!from.startsWith("src/render/")) return null;
-  const isFront = (path) => /^src\/render\/(frontend|shared)\//.test(path);
+  const isFront = (path: string) =>
+    /^src\/render\/(frontend|shared)\//.test(path);
   if (isFront(from)) {
     if (isThree(to)) return "the render front-end may not import three.js";
     return to.startsWith("src/render/") && !isFront(to) ?
@@ -266,7 +325,7 @@ function renderBreak(from, to) {
   }
   if (!to.startsWith("src/fx/")) return null;
   const draws = from.startsWith("src/render/particles/") ||
-    from === "src/render/materials.ts";
+    from === "src/render/materials/sprites.ts";
   if (!draws || !BACKEND_FX.has(to)) {
     return "the render backend may import src/fx/ only as BACKEND_FX allows";
   }
@@ -274,23 +333,31 @@ function renderBreak(from, to) {
 }
 
 /** A file's folder directly under src/, or null outside it. */
-function srcFolder(path) {
+function srcFolder(path: string): string | null {
   const match = /^src\/([^/]+)\//.exec(path);
   return match !== null ? match[1] : null;
 }
 
 /** The sub-layer rule an import breaks, as text, or null. */
-function subLayerBreak(from, to) {
+function subLayerBreak(from: string, to: string): string | null {
   const a = srcFolder(from);
   const b = srcFolder(to);
-  if (a === null || !Object.hasOwn(ABOVE, a) || !ABOVE[a].includes(b)) {
+  if (
+    a === null || b === null || !Object.hasOwn(ABOVE, a) ||
+    !ABOVE[a].includes(b)
+  ) {
     return renderBreak(from, to);
   }
   return `src/${a}/ may not import src/${b}/`;
 }
 
 /** True when an import breaks the across rule. */
-function isAcross(from, to, fromLayer, toLayer) {
+function isAcross(
+  from: string,
+  to: string,
+  fromLayer: Layer,
+  toLayer: Layer,
+): boolean {
   if (
     !/^(src|apps\/web\/src|apps\/headless\/dev)\//.test(from) &&
     toLayer === "render"
@@ -327,9 +394,9 @@ const UNCHECKED_DIRS = [
  * Lists the analysed files under root, as sorted root-relative paths. Skips
  * UNCHECKED_DIRS, and any of OPTIONAL_DIRS a root (an older checkout) lacks.
  */
-function listFiles(root) {
-  const out = [];
-  const walk = (dir) => {
+function listFiles(root: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
     for (const e of Deno.readDirSync(`${root}/${dir}`)) {
       const p = `${dir}/${e.name}`;
       if (UNCHECKED_DIRS.includes(p)) continue;
@@ -345,7 +412,7 @@ function listFiles(root) {
 }
 
 /** Resolves an import specifier to a root-relative path, or null if external. */
-function resolveSpec(from, spec) {
+function resolveSpec(from: string, spec: string): string | null {
   if (!spec.startsWith("./") && !spec.startsWith("../")) return null;
   const parts = from.split("/").slice(0, -1);
   for (const s of spec.split("/")) {
@@ -356,54 +423,77 @@ function resolveSpec(from, spec) {
   return parts.join("/");
 }
 
-/** Visits every AST node below node, skipping position data. */
-function walkAst(node, fn) {
-  if (node === null || typeof node !== "object") return;
-  if (Array.isArray(node)) {
-    for (const c of node) walkAst(c, fn);
+/** The fields of an AST node that hold positions and comments, not code. */
+const NOT_CODE: ReadonlySet<string> = new Set([
+  "loc",
+  "start",
+  "end",
+  "extra",
+  "leadingComments",
+  "trailingComments",
+  "innerComments",
+]);
+
+function isNode(value: object): value is Node {
+  return "type" in value && typeof value.type === "string";
+}
+
+/** Visits every AST node in a node, or in a list or field of one. */
+function walkAst(value: unknown, visit: (node: Node) => void): void {
+  if (value === null || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) walkAst(item, visit);
     return;
   }
-  if (typeof node.type === "string") fn(node);
-  for (const k in node) {
-    if (
-      k === "loc" || k === "start" || k === "end" || k === "extra" ||
-      k === "leadingComments" || k === "trailingComments" ||
-      k === "innerComments"
-    ) continue;
-    const v = node[k];
-    if (v !== null && typeof v === "object") walkAst(v, fn);
+  if (isNode(value)) visit(value);
+  for (const [key, field] of Object.entries(value)) {
+    if (!NOT_CODE.has(key)) walkAst(field, visit);
   }
 }
 
 /** Parses one file's text. */
-function parseSource(path, text) {
+function parseSource(path: string, text: string): File {
   return parse(text, {
     sourceType: "module",
     plugins: path.endsWith(".ts") ? ["typescript"] : [],
   });
 }
 
-/** The imports of one parsed file: [{ spec, kind, names }]. */
-function readImports(ast) {
-  const out = [];
+/** The name an import or export specifier gives, which may be a string. */
+function moduleName(name: Identifier | StringLiteral): string {
+  return name.type === "Identifier" ? name.name : name.value;
+}
+
+interface Import {
+  spec: string;
+  kind: "static" | "dynamic";
+  names: string[];
+}
+
+/** The imports of one parsed file. */
+function readImports(ast: File): Import[] {
+  const out: Import[] = [];
   for (const n of ast.program.body) {
     if (n.type === "ImportDeclaration") {
       if (n.importKind === "type") continue;
-      const names = n.specifiers.filter((s) => s.importKind !== "type")
-        .map((s) =>
-          s.type === "ImportSpecifier" ?
-            (s.imported.name ?? s.imported.value) :
-            s.type === "ImportNamespaceSpecifier" ?
-            "*" :
-            "default"
-        );
+      const names: string[] = [];
+      for (const s of n.specifiers) {
+        if (s.type === "ImportNamespaceSpecifier") names.push("*");
+        else if (s.type === "ImportDefaultSpecifier") names.push("default");
+        else if (s.importKind !== "type") names.push(moduleName(s.imported));
+      }
       out.push({ spec: n.source.value, kind: "static", names });
     } else if (n.type === "ExportAllDeclaration") {
       if (n.exportKind === "type") continue;
       out.push({ spec: n.source.value, kind: "static", names: ["*"] });
-    } else if (n.type === "ExportNamedDeclaration" && n.source !== null) {
+    } else if (
+      n.type === "ExportNamedDeclaration" && n.source !== null &&
+      n.source !== undefined
+    ) {
       if (n.exportKind === "type") continue;
-      const names = n.specifiers.map((s) => s.local.name ?? s.local.value);
+      const names = n.specifiers.map((s) =>
+        s.type === "ExportSpecifier" ? moduleName(s.local) : "*"
+      );
       out.push({ spec: n.source.value, kind: "static", names });
     }
   }
@@ -419,22 +509,41 @@ function readImports(ast) {
 }
 
 /**
- * The type imports of one parsed file: [{ spec, names }]. `import type`,
- * `export type ... from` and `import("...").T`.
+ * The type imports of one parsed file: `import type`, `export type ... from`
+ * and `import("...").T`.
  */
-function readTypeImports(ast) {
-  const out = [];
+function readTypeImports(ast: File): Omit<Import, "kind">[] {
+  const out: Omit<Import, "kind">[] = [];
   walkAst(ast.program, (n) => {
-    if (n.type === "TSImportType") {
-      out.push({ spec: (n.argument ?? n.source).value, names: ["*"] });
-    } else if (
-      (n.importKind === "type" || n.exportKind === "type") &&
-      n.source !== null && n.source !== undefined
-    ) {
-      const names = (n.specifiers ?? []).map((s) =>
-        (s.imported ?? s.local)?.name ?? "*"
-      );
-      out.push({ spec: n.source.value, names });
+    switch (n.type) {
+      case "TSImportType":
+        out.push({ spec: n.source.value, names: ["*"] });
+        break;
+      case "ImportDeclaration":
+        if (n.importKind !== "type") break;
+        out.push({
+          spec: n.source.value,
+          names: n.specifiers.map((s) =>
+            moduleName(s.type === "ImportSpecifier" ? s.imported : s.local)
+          ),
+        });
+        break;
+      case "ExportNamedDeclaration":
+        if (
+          n.exportKind !== "type" || n.source === null || n.source === undefined
+        ) break;
+        out.push({
+          spec: n.source.value,
+          names: n.specifiers.map((s) =>
+            s.type === "ExportSpecifier" ? moduleName(s.local) : "*"
+          ),
+        });
+        break;
+      case "ExportAllDeclaration":
+        if (n.exportKind === "type") {
+          out.push({ spec: n.source.value, names: [] });
+        }
+        break;
     }
   });
   return out;
@@ -444,16 +553,16 @@ function readTypeImports(ast) {
  * The Quake names in one parsed file's code, sorted, without ENGINE_NAMES.
  * Comments and import paths don't count.
  */
-function readQuakeNames(ast) {
-  const found = new Set();
-  const importPaths = new Set();
-  const addMatches = (text, pattern) => {
+function readQuakeNames(ast: File): string[] {
+  const found = new Set<string>();
+  const importPaths = new Set<Node | null | undefined>();
+  const addMatches = (text: string, pattern: RegExp) => {
     for (const [name] of text.matchAll(pattern)) {
       const key = name.toLowerCase();
       if (!Object.hasOwn(ENGINE_NAMES, key)) found.add(key);
     }
   };
-  const addText = (text) => {
+  const addText = (text: string) => {
     addMatches(text, CONTENT_FILE);
     addMatches(text, GAME_NAME);
   };
@@ -491,11 +600,14 @@ function readQuakeNames(ast) {
 }
 
 /** A violation as one line, which also sorts them. */
-export function violationKey(v) {
+export function violationKey(
+  v: Pick<Violation, "kind" | "from" | "to">,
+): string {
   return `${v.kind} ${v.from} -> ${v.to}`;
 }
 
-const IN_WEB = "web_input.ts is a layer below core: it reaches core's cvars, " +
+const IN_WEB =
+  "browser input is a layer below core: it reaches core's cvars, " +
   "buttons and constants through its port, under core's names";
 const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
@@ -506,12 +618,11 @@ const PER_GAME =
  * Module globals that stay declared in more than one src/ file, grouped by
  * reason. A file not listed for a name fails the check.
  */
-export const DUPLICATE_GLOBALS = [
+export const DUPLICATE_GLOBALS: readonly AllowedDuplicates[] = [
   {
     why: IN_WEB,
     names: [
       "cl_backspeed",
-      "cl_movespeedkey",
       "cl_sidespeed",
       "inMlook",
       "inStrafe",
@@ -520,18 +631,39 @@ export const DUPLICATE_GLOBALS = [
   },
   {
     why: IN_WEB,
-    names: ["cl_forwardspeed", "freelook", "lookstrafe"],
+    names: ["cl_movespeedkey"],
+    files: [
+      "src/client/input.ts",
+      "src/platform/browser/input/input_state.ts",
+    ],
+  },
+  {
+    why: IN_WEB,
+    names: ["freelook", "lookstrafe"],
     files: ["src/client/cvars.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
-    names: ["m_forward", "m_pitch", "m_side", "m_yaw", "sensitivity"],
+    names: ["cl_forwardspeed"],
+    files: [
+      "src/client/cvars.ts",
+      "src/platform/browser/input/input_state.ts",
+    ],
+  },
+  {
+    why: IN_WEB,
+    names: ["m_forward", "m_pitch", "m_side", "m_yaw"],
     files: ["src/client/connection.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
+    names: ["sensitivity"],
+    files: ["src/client/connection.ts", "src/platform/browser/input/mouse.ts"],
+  },
+  {
+    why: IN_WEB,
     names: ["PITCH", "YAW"],
-    files: ["src/sim/limits.ts", "src/platform/browser/web_input.ts"],
+    files: ["src/sim/limits.ts", "src/platform/browser/input/input_state.ts"],
   },
   {
     why:
@@ -619,17 +751,23 @@ export const DUPLICATE_GLOBALS = [
 
 const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;
 
-/**
- * One parsed file's top-level const and let declarations:
- * [{ name, exported, constant }].
- */
-function readGlobals(ast) {
-  const out = [];
-  const listed = new Set();
+interface ModuleGlobal {
+  name: string;
+  exported: boolean;
+  /** a const with a SCREAMING_CASE name */
+  constant: boolean;
+}
+
+/** One parsed file's top-level const and let declarations. */
+function readGlobals(ast: File): ModuleGlobal[] {
+  const out: ModuleGlobal[] = [];
+  const listed = new Set<string>();
   for (const n of ast.program.body) {
     const exported = n.type === "ExportNamedDeclaration";
     if (exported && n.source === null) {
-      for (const sp of n.specifiers) listed.add(sp.local.name);
+      for (const s of n.specifiers) {
+        if (s.type === "ExportSpecifier") listed.add(moduleName(s.local));
+      }
     }
     const decl = exported ? n.declaration : n;
     if (decl?.type !== "VariableDeclaration" || decl.declare === true) continue;
@@ -649,10 +787,12 @@ function readGlobals(ast) {
 
 /**
  * The names declared in more than one file that are exported by one of them or
- * constants in one: [{ name, files }], by name.
+ * constants in one, sorted by name.
  */
-function duplicatedGlobals(globals) {
-  const out = [];
+function duplicatedGlobals(
+  globals: ReadonlyMap<string, (ModuleGlobal & { file: string })[]>,
+): DuplicatedGlobal[] {
+  const out: DuplicatedGlobal[] = [];
   for (const [name, list] of globals) {
     if (list.length < 2) continue;
     if (!list.some((g) => g.exported || g.constant)) continue;
@@ -661,26 +801,26 @@ function duplicatedGlobals(globals) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * Reads the import graph under root and classifies it with layers.
- * Returns { files, edges, unassigned, stale, violations, quakeNames, three,
- * duplicates }.
- */
-export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
+/** Reads the import graph under root and classifies it with layers. */
+export function analyse(
+  root = DEFAULT_ROOT,
+  layers: Layers = LAYERS,
+): LayerAnalysis {
   const files = listFiles(root);
   const known = new Set(files);
-  const pairs = new Map();
+  const pairs = new Map<string, Edge>();
   // the type imports an ABOVE_TYPES folder may not make, and the front-end's
   // imports of three.js, by the same keys
-  const typePairs = new Map();
-  const three = [];
-  const quakeNames = [];
-  const globals = new Map();
-  const layerOf = (f) =>
+  const typePairs = new Map<string, Pick<Edge, "from" | "to" | "names">>();
+  const three: string[] = [];
+  const quakeNames: LayerAnalysis["quakeNames"] = [];
+  const globals = new Map<string, (ModuleGlobal & { file: string })[]>();
+  const layerOf = (f: string) =>
     Object.hasOwn(layers, f) ? layers[f] : deriveSrcLayer(f);
   for (const f of files) {
     const ast = parseSource(f, Deno.readTextFileSync(`${root}/${f}`));
-    if (NAME_CHECKED.has(layerOf(f))) {
+    const layer = layerOf(f);
+    if (layer !== null && NAME_CHECKED.has(layer)) {
       for (const name of readQuakeNames(ast)) {
         quakeNames.push({ file: f, name });
       }
@@ -716,7 +856,8 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       if (imp.kind === "static") e.static = true;
       for (const n of imp.names) if (!e.names.includes(n)) e.names.push(n);
     }
-    if (!ABOVE_TYPES.has(srcFolder(f))) continue;
+    const folder = srcFolder(f);
+    if (folder === null || !ABOVE_TYPES.has(folder)) continue;
     for (const imp of readTypeImports(ast)) {
       const to = isThree(imp.spec) ? imp.spec : resolveSpec(f, imp.spec);
       if (to === null || !(known.has(to) || isThree(to))) continue;
@@ -728,7 +869,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const unassigned = files.filter((f) => layerOf(f) === null);
   const stale = Object.keys(layers).filter((f) => !known.has(f)).sort();
 
-  const violations = [];
+  const violations: Violation[] = [];
   for (const e of edges) {
     const a = layerOf(e.from);
     const b = layerOf(e.to);
@@ -775,7 +916,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   };
 }
 
-function describe(v) {
+function describe(v: Violation): string {
   const names = v.names.length > 8 ?
     `${v.names.slice(0, 8).join(", ")}, ... (${v.names.length})` :
     v.names.join(", ");
@@ -790,18 +931,21 @@ function describe(v) {
  * graph keeps every rule. allowed is the duplicated globals to accept, as
  * DUPLICATE_GLOBALS.
  */
-export function check(result, allowed = DUPLICATE_GLOBALS) {
+export function check(
+  result: LayerAnalysis,
+  allowed: readonly AllowedDuplicates[] = DUPLICATE_GLOBALS,
+): string[] {
   const problems = checkDuplicates(result, allowed);
   for (const f of result.unassigned) {
     problems.push(
       `${f} has no layer. Add its folder to DIR_LAYERS in ` +
-        "tools/layer_graph.js, or, if the file differs from its folder, a row " +
+        "tools/layer_graph.ts, or, if the file differs from its folder, a row " +
         "with its reason to LAYERS.",
     );
   }
   for (const f of result.stale) {
     problems.push(
-      `LAYERS in tools/layer_graph.js names ${f}, which no longer exists. ` +
+      `LAYERS in tools/layer_graph.ts names ${f}, which no longer exists. ` +
         "Remove its row (or rename it if the file moved).",
     );
   }
@@ -818,7 +962,7 @@ export function check(result, allowed = DUPLICATE_GLOBALS) {
         "src/games/quake/ and have the game module supply it " +
         "(src/game-api/game_module.ts). " +
         "If every game needs it, add it to ENGINE_NAMES in " +
-        "tools/layer_graph.js with the reason.",
+        "tools/layer_graph.ts with the reason.",
     );
   }
   return problems;
@@ -828,12 +972,15 @@ export function check(result, allowed = DUPLICATE_GLOBALS) {
  * A problem for each duplicated global with a file the allowlist doesn't name,
  * and for each allowlisted file that no longer holds a duplicate.
  */
-function checkDuplicates(result, allowed) {
-  const problems = [];
-  const okFiles = new Map();
+function checkDuplicates(
+  result: LayerAnalysis,
+  allowed: readonly AllowedDuplicates[],
+): string[] {
+  const problems: string[] = [];
+  const okFiles = new Map<string, Set<string>>();
   for (const { names, files } of allowed) {
     for (const name of names) {
-      const ok = okFiles.getOrInsertComputed(name, () => new Set());
+      const ok = okFiles.getOrInsertComputed(name, () => new Set<string>());
       for (const f of files) ok.add(f);
     }
   }
@@ -844,7 +991,7 @@ function checkDuplicates(result, allowed) {
       `Duplicated module global ${name}: ${files.join(", ")}. Declare it in ` +
         "one file (for a C constant, the one that stands for its header) and " +
         "import it. If the copies must stay apart, add them to " +
-        "DUPLICATE_GLOBALS in tools/layer_graph.js with the reason.",
+        "DUPLICATE_GLOBALS in tools/layer_graph.ts with the reason.",
     );
   }
   const present = new Set(result.files);
@@ -852,7 +999,7 @@ function checkDuplicates(result, allowed) {
     for (const f of files) {
       if (!present.has(f) || found.get(name)?.includes(f)) continue;
       problems.push(
-        `DUPLICATE_GLOBALS in tools/layer_graph.js lists ${name} in ${f}, ` +
+        `DUPLICATE_GLOBALS in tools/layer_graph.ts lists ${name} in ${f}, ` +
           "which no longer duplicates it. Remove it from the list.",
       );
     }

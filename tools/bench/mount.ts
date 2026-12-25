@@ -27,8 +27,11 @@ import {
  * after cbufInit, before any pak is added: cmdInit, modInit and whatever
  * else the benchmark needs. Returns the base's own pak0.pak (id1's, or icaro's).
  */
-export async function bench_mount(args, setup) {
-  const value = (name) => {
+export async function bench_mount(
+  args: readonly string[],
+  setup: () => void,
+): Promise<string> {
+  const value = (name: string) => {
     const i = args.indexOf(name);
     return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
   };
@@ -41,8 +44,8 @@ export async function bench_mount(args, setup) {
   const pak0 = base !== null ? id1dir + "pak0.pak" : GD_PAK_PATH;
   // id1's loose files, which static/ itself was in the browser's layout
   const looseRoot = GD_DATA_DIR + "id1/";
-  const flags = [];
-  const dirs = [];
+  const flags: string[] = [];
+  const dirs: string[] = [];
   for (const flag of ["-rogue", "-hipnotic"]) {
     if (args.includes(flag)) {
       flags.push(flag);

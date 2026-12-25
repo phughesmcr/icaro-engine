@@ -31,7 +31,7 @@ const { gl_overbright, r_fullbright } = await import(
   "../../src/render/shared/cvars.ts"
 );
 const { gl_texsort } = await import("../../src/render/frontend/refdef.ts");
-const mats = await import("../../src/render/materials.ts");
+const mats = await import("../../src/render/materials/lightmap_nodes.ts");
 const { frontState } = await import("../../src/render/frontend/state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"

@@ -26,7 +26,7 @@ import {
 } from "three/tsl";
 import { rObliqueProjection, rPlaneToCameraSpace } from "./mirror.ts";
 import { rPostprocessNewTarget } from "./post_process.ts";
-import { glDlightGrid, glSetDlightGrid } from "./materials.ts";
+import { glDlightGrid, glSetDlightGrid } from "./materials/lightmap_nodes.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 
 /** The targets frontend/portal_views.ts names: a slot's buffers in turn. */

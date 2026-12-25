@@ -20,8 +20,8 @@ import {
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
-import { arg, median } from "./args.js";
-import { bench_mount } from "./mount.js";
+import { arg, median } from "./args.ts";
+import { bench_mount } from "./mount.ts";
 
 const args = Deno.args;
 const RUNS = Number(arg("-runs", "5"));

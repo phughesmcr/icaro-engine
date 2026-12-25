@@ -3,9 +3,8 @@
 // allowlist. ?cfg.<cvar>= sets only allowlisted cvars, parsed into numbers and
 // clamped, and never saved. The engine runs headless for the cvar checks
 // (apps/headless/host.ts), so the cvars are the real registered ones.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertJson } from "../../support/assert.ts";
+import { assert, assertExists, assertJson } from "../../support/assert.ts";
 import { headlessFrame, headlessInit } from "../../../apps/headless/host.ts";
 import { fixedGame } from "../../../src/games/client_registry.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
@@ -212,8 +211,8 @@ Deno.test("a ?map= link's commands: single player unless ?listen=", () => {
 });
 
 Deno.test("URLCfg_PixelRatio and URLCfg_RenderScale", () => {
-  const p = (s) => urlCfgPixelRatio(new URLSearchParams(s));
-  const r = (s) => urlCfgRenderScale(new URLSearchParams(s));
+  const p = (s: string) => urlCfgPixelRatio(new URLSearchParams(s));
+  const r = (s: string) => urlCfgRenderScale(new URLSearchParams(s));
   assertJson([p(""), p("?dpr=2"), p("?dpr=native"), p("?dpr=9")], [
     null,
     2,
@@ -388,7 +387,7 @@ Deno.test("URLCFG_CVARS entries are well formed", () => {
 });
 
 // The engine, for the checks against real cvars
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(fixedGame("quake"), { pak, menuPorts: null })
 );
 // The headless host has no renderer,
@@ -418,6 +417,7 @@ Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
 Deno.test("Cvar_SetTransient: the URL's value is used but never saved", () => {
   // viewsize is archived: both save paths apply
   const viewsize = cvarFindVar("viewsize");
+  assertExists(viewsize);
   const before = viewsize.string;
   const key = "quake_cvar_viewsize";
   const storedBefore = localStorage.getItem(key);
@@ -745,11 +745,11 @@ Deno.test("URLCfg_Game matches URLCfg_Parse's game", () => {
     assert(got === want, q + ": " + got + " vs " + want);
   }
   assert(urlCfgGame(null) === null, "absent");
-  assert(urlCfgGame("Rogue").dir === "rogue", "mission packs in any case");
+  assert(urlCfgGame("Rogue")?.dir === "rogue", "mission packs in any case");
 });
 
 Deno.test("each ?game= is a directory, as QSS's `game a b -quoth`", () => {
-  const argv = (search) => urlCfgArgv(urlCfgParse(search));
+  const argv = (search: string) => urlCfgArgv(urlCfgParse(search));
   assertJson(
     argv("?game=quoth&game=mymod&game=MyMod&game=../x"),
     ["quake", "-quoth", "-game", "mymod"],
