@@ -419,6 +419,7 @@ function fakeDevice(descriptor?: GPUDeviceDescriptor): FakeDevice {
       log.push("destroy");
     },
   };
+  // only the parts that vidRecreateRenderer and the tests read
   return parts as FakeDevice;
 }
 
