@@ -520,6 +520,7 @@ Deno.test("an acknowledgement of a stale, repeated or future sequence changes no
     const before = pendingBits(client, 2);
     svCsqcAck(client, 1); // repeated
     svCsqcAck(client, 0); // stale
+    assertEqual(client.csqc.lastAck, 1, "the last one read");
     svCsqcAck(client, client.outgoingSequence); // the frame being built
     svCsqcAck(client, client.outgoingSequence + 5); // from the future
     assertEqual(pendingBits(client, 2), before, "mask");
@@ -789,6 +790,7 @@ Deno.test("svSendClientMessages writes the CSQC entities and a choked frame keep
       canSend = false;
       send();
       assertEqual(sent.length, 1, "nothing sent while choked");
+      assertEqual(client.rate.chokecount, 1, "counted");
       assertEqual(
         edicts[2]._fieldAccessor.getFloat(SEND_FLAGS),
         0,

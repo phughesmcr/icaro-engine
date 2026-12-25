@@ -53,6 +53,29 @@ function ledgeHull() {
   });
 }
 
+// A floor for x < -4, z = 0, and a step down of 8 for x > 4, with a drop that
+// has no bottom between them
+function splitFloorHull() {
+  return makeHull({
+    clipnodes: [
+      { planenum: 0, children: [1, 2] },
+      { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
+      { planenum: 2, children: [CONTENTS_EMPTY, 3] },
+      { planenum: 3, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
+    ],
+    planes: [
+      axisPlane(0, 4),
+      axisPlane(2, -8),
+      axisPlane(0, -4),
+      axisPlane(2, 0),
+    ],
+    firstclipnode: 0,
+    lastclipnode: 3,
+    clipMins: new Float32Array(3),
+    clipMaxs: new Float32Array(3),
+  });
+}
+
 const MONSTER_MINS = [-16, -16, -24];
 const MONSTER_MAXS = [16, 16, 40];
 
@@ -75,8 +98,11 @@ function placeBox(
 // With `below` it stands on nothing past the edge, its top 10 units under the
 // floor (within STEPSIZE, 18) and under the mover's overhanging side; without
 // it, edict 2 is not linked.
-function withLedgeWorld<T>(below: boolean, fn: (mover: Edict) => T): T {
-  const hull = ledgeHull();
+function withLedgeWorld<T>(
+  below: boolean,
+  fn: (mover: Edict) => T,
+  hull = ledgeHull(),
+): T {
   const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [hull, hull, hull],
@@ -126,14 +152,14 @@ function withLedgeWorld<T>(below: boolean, fn: (mover: Edict) => T): T {
   }
 }
 
-function checkBottomAt(origin: Vec3Read, below: boolean) {
+function checkBottomAt(origin: Vec3Read, below: boolean, hull = ledgeHull()) {
   return withLedgeWorld(below, (monster) => {
     placeBox(monster, origin, MONSTER_MINS, MONSTER_MAXS);
     monster.v.solid = SOLID_SLIDEBOX;
     monster.v.movetype = MOVETYPE_STEP;
     svLinkEdict(sv.world, monster, false);
     return svCheckBottom(monster);
-  });
+  }, hull);
 }
 
 Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
@@ -175,6 +201,13 @@ Deno.test("SV_CheckBottom does not stand a monster at a ledge on the monster bel
   assert(
     checkBottomAt([-8, 0, 24], true) === false,
     "at the ledge with a monster below: the probe stood on the monster",
+  );
+});
+
+Deno.test("SV_CheckBottom wants a floor under the middle, not only the corners", () => {
+  assert(
+    checkBottomAt([0, 0, 24], false, splitFloorHull()) === false,
+    "over a drop between two floors",
   );
 });
 

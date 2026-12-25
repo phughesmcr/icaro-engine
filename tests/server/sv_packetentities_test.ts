@@ -336,6 +336,7 @@ function playerFlags(msg: SizeBuf) {
 Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client", () => {
   checkDeltaInStep(400, 0); // overflows
   checkDeltaInStep(4096, 95); // a sweep's next frame: defers new 90 to 94, sends new 95 to 99
+  checkDeltaInStep(4096, 105); // and defers changed 100 to 104: they stay as they were
 });
 
 type ExtensionField =

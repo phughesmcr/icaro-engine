@@ -7,7 +7,7 @@ import {
   assertJson,
   assertNear,
 } from "../support/assert.ts";
-import { Client, svUser } from "../../src/server/state.ts";
+import { Client, DropHold, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
@@ -497,6 +497,18 @@ Deno.test("a reliable message read after a move keeps the delta the move asked f
   queue.push(Uint8Array.of(clc_nop));
   assert(read(), "client kept");
   assertEqual(client.deltaSequence, 9, "kept");
+});
+
+Deno.test("a clc_delta from before this level's snapshots asks for a full one", async () => {
+  const { queue, client, read } = await reader();
+  client.levelSequence = 8;
+  for (const [i, [sequence, delta]] of [[7, -1], [8, 8]].entries()) {
+    queue.push(
+      Uint8Array.of(...move({ sequence: i + 1 }), clc_delta, sequence),
+    );
+    assert(read(), "client kept");
+    assertEqual(client.deltaSequence, delta, `clc_delta ${sequence}`);
+  }
 });
 
 Deno.test("a client's ping is clamped to 0..4 seconds, and one that isn't a number is dropped", async () => {
@@ -1362,21 +1374,20 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
     netconnection: Object.assign(new NetSocket(), { disconnected: true }),
     edict: new Edict(1, 106),
   });
-  const dropped: boolean[] = [];
+  const dropped: [crash: boolean, hold?: DropHold][] = [];
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
   });
   const oldDrop = playerDeps.svDropClient;
-  playerDeps.svDropClient = (_client, crash) => dropped.push(crash);
+  playerDeps.svDropClient = (_client, crash, _reason, hold) =>
+    dropped.push([crash, hold]);
   try {
     svRunClients();
   } finally {
     playerDeps.svDropClient = oldDrop;
     restore();
   }
-  if (dropped.length !== 1 || dropped[0] !== false) {
-    throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
-  }
+  assertJson(dropped, [[false, DropHold.Hold]], "one drop, its place held");
 });
 
 /**

@@ -18,6 +18,9 @@ import { sv, svs } from "../../src/server/state.ts";
 import { serverState } from "../support/server_state.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 import { zeroedGlobals } from "../support/vm_words.ts";
+import { serverRealm, spawnMap } from "../support/server_realm.ts";
+import { cvarSet } from "../../src/console/cvar.ts";
+import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 
 const dprinted: string[] = [];
 print.conSetPrintFunctions(
@@ -155,4 +158,20 @@ Deno.test("ED_LoadFromFile frees monster_* entities as inhibited when sv.nomonst
     true,
     "monsters counted as inhibited",
   );
+});
+
+// Ironwail sv_main.c SV_SpawnServer
+Deno.test("nomonsters is read when a map spawns", async () => {
+  await serverRealm();
+  try {
+    cvarSet("nomonsters", "1");
+    spawnMap(GD_BASE_MAPS.next);
+    assertEqual(sv.nomonsters, true, "set before the map");
+    cvarSet("nomonsters", "0");
+    assertEqual(sv.nomonsters, true, "cleared during it");
+    spawnMap(GD_BASE_MAPS.next);
+    assertEqual(sv.nomonsters, false, "the next map");
+  } finally {
+    cvarSet("nomonsters", "0");
+  }
 });

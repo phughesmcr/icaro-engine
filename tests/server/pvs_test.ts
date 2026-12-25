@@ -69,6 +69,14 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     svAddSkyRoomToPVS(org);
     assert(pvs[0] === 3, `with the skyroom: ${pvs[0]}`);
     assert(org[0] === 0, "the view origin is left alone");
+
+    // its camera moves with the viewer, at paralax: x 60, then 40
+    for (const [x, seen] of [[-80, 3], [-120, 1]]) {
+      org[0] = x;
+      pvs = svFatPVS(org);
+      svAddSkyRoomToPVS(org);
+      assert(pvs[0] === seen, `from x ${x}: ${pvs[0]}`);
+    }
     sv.skyroomPos = null;
   });
 });

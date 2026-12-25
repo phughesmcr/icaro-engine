@@ -199,6 +199,7 @@ Deno.test("the te_ builtins clamp, skip no particles, and send boxes by their mi
     const flash = (radius: number) =>
       call("te_customflash", [5, 0, 0], radius, 1, [1, 1, 1])[14];
     assertEqual(flash(8), 1, "the least radius");
+    assertEqual(flash(200), 24, "radius / 8 - 1");
     assertEqual(flash(1e10), 255, "a huge radius");
     const spark = call("te_spark", [5, 0, 0], [1e10, -1e10, 0], 1e10);
     assertEqual(spark.slice(-4).join(), "127,128,0,255", "a huge spark");

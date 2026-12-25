@@ -23,6 +23,7 @@ import {
   navNearestEdictNode,
   resolveNavEdicts,
   type ServerNav,
+  svLoadNav,
 } from "../../src/server/nav_graph.ts";
 import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
@@ -388,6 +389,18 @@ Deno.test({
         "*",
         "its brush model",
       );
+
+      // neither a freed edict nor one with a model of its own is matched
+      const ent = prEdictNum(brush);
+      const { modelindex } = ent.v;
+      ent.free = true;
+      svLoadNav();
+      assert(sv.nav.entity[0] !== brush, "a freed edict");
+      ent.free = false;
+      ent.v.modelindex = 1; // the map's, "maps/name.bsp"
+      svLoadNav();
+      assert(sv.nav.entity[0] !== brush, "a model that isn't a brush one");
+      ent.v.modelindex = modelindex;
     } finally {
       console.log = realLog;
       Reflect.set(globalThis, "__ICARO_QUIET_LOGS", quiet);

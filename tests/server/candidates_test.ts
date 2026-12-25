@@ -1,7 +1,7 @@
 // candidates.ts: the customizer.
 
 import { assert } from "../support/assert.ts";
-import { DFunction, OP_DONE } from "../../src/vm/opcodes.ts";
+import { DFunction, OFS_RETURN, OP_DONE } from "../../src/vm/opcodes.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
@@ -30,11 +30,14 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
       prGlobalsFloat: qcvm.prGlobalsFloat,
       prGlobalsInt: qcvm.prGlobalsInt,
       prCode: qcvm.prCode,
+      prBuiltins: qcvm.prBuiltins,
+      prNumbuiltins: qcvm.prNumbuiltins,
     };
     const buffer = new ArrayBuffer(64 * 4);
     const result = 40; // the global the function returns
     try {
-      qcvm.prGlobalsFloat = new Float32Array(buffer);
+      const globalsFloat = new Float32Array(buffer);
+      qcvm.prGlobalsFloat = globalsFloat;
       qcvm.prGlobalsInt = new Int32Array(buffer);
       qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), {
         self: 7,
@@ -49,19 +52,33 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
       edicts[2].leafnums[0] = 0;
       edicts[2]._fieldAccessor.setInt32(105, 1);
 
+      const entitiesSent = () => {
+        const client = new Client();
+        svWriteEntitiesToClient(
+          client,
+          edicts[1],
+          new Uint8Array([1]),
+          makeMsg(1024),
+        );
+        return client.frames[0].entities.numEntities;
+      };
       withStrings(() => {
         for (const shown of [0, 1]) {
-          qcvm.prGlobalsFloat[result] = shown;
-          const client = new Client();
-          svWriteEntitiesToClient(
-            client,
-            edicts[1],
-            new Uint8Array([1]),
-            makeMsg(1024),
-          );
-          const count = client.frames[0].entities.numEntities;
+          globalsFloat[result] = shown;
+          const count = entitiesSent();
           assert(count === shown, `returned ${shown}, sent ${count}`);
         }
+
+        // it is asked before the model is tested: one may give the entity its
+        // model (FTEQW SV_Snapshot_BuildQ1)
+        edicts[2].v.modelindex = 0;
+        qcvm.prFunctions[1].firstStatement = -1;
+        qcvm.prNumbuiltins = 2;
+        qcvm.prBuiltins = [() => {}, () => {
+          edicts[2].v.modelindex = 1;
+          globalsFloat[OFS_RETURN] = 1;
+        }];
+        assert(entitiesSent() === 1, "a model from its customizer");
       });
       assert(qcvm.prGlobalStruct.self === 7, "self put back");
       assert(qcvm.prGlobalStruct.other === 8, "other put back");

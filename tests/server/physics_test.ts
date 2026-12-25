@@ -355,6 +355,35 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
   });
 });
 
+// WinQuake sv_phys.c SV_Physics_Toss
+Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: zeroedGlobals(),
+      frametime: 0,
+      phys: {
+        svMoveInto: (_world, start) =>
+          makeTrace({ fraction: 0.5, endpos: start, normal: [0, 0, 1], ent }),
+        svPointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    try {
+      // half the speed it falls at comes back up
+      for (const [fall, rise] of [[-119, 0], [-120, 60]]) {
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCE;
+        ent.v.flags = 0;
+        ent.v.velocity[2] = fall;
+        svPhysicsToss(ent);
+        assertEqual(ent.v.velocity[2], rise, `falling at ${fall}`);
+      }
+    } finally {
+      restore();
+    }
+  });
+});
+
 // As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
 Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
   withSavedServer(() => {
@@ -1910,6 +1939,39 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
       assertNear(inner.endpos[0], 40 - 16, 0.1);
     } finally {
       restore();
+    }
+  });
+});
+
+Deno.test("a slide inside another's touch leaves the outer slide its own trace", () => {
+  withSavedServer(() => {
+    const [, mover, wall, other] = setupWorld(4);
+    for (
+      const [ent, x, y] of [
+        [mover, 0, 0],
+        [wall, 100, 0],
+        [other, 0, 500],
+      ] as const
+    ) {
+      setBox(ent, [x, y, 0], 8);
+      ent.v.solid = SOLID_BBOX;
+      // both at one velocity: nqFlyMove's scratch isn't kept through a touch
+      if (ent !== wall) ent.v.velocity[0] = 200;
+      svLinkEdictDirect(sv.world, ent, false);
+    }
+    wall.v.touch = 1;
+    const { prFunctions, prBuiltins, prNumbuiltins } = qcvm;
+    const restore = SV_TestState({ globals: zeroedGlobals() });
+    try {
+      qcvm.prFunctions = [new DFunction(), makeFunction(-1)];
+      qcvm.prBuiltins = [() => {}, () => svFlyMove(other, 1)];
+      qcvm.prNumbuiltins = 2;
+      svFlyMove(mover, 1);
+      assertNear(other.v.origin[0], 200, 0.1, "the inner slide's way is clear");
+      assertEqual(mover.v.velocity[0], 0, "the outer one stops at the wall");
+    } finally {
+      restore();
+      Object.assign(qcvm, { prFunctions, prBuiltins, prNumbuiltins });
     }
   });
 });

@@ -727,6 +727,9 @@ Deno.test("svPmoveFill puts the edict's own box in the move, and svPmoveNoPredic
       !svDriver.svPmoveNoPredict(client, ent),
       "a 64 wide box is predicted",
     );
+    // the same player, moved by SV_Physics with the frame
+    client.move.runs = false;
+    assert(svDriver.svPmoveNoPredict(client, ent), "its moves don't run");
   } finally {
     ent.v.mins.set([-16, -16, -24]);
     ent.v.maxs.set([16, 16, 32]);

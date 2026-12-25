@@ -36,8 +36,9 @@ import {
   SU_WEAPON,
   SU_WEAPONFRAME,
   svc_clientdata,
+  svc_damage,
 } from "../../src/games/shared/protocol.ts";
-import { sv, svUser } from "../../src/server/state.ts";
+import { type Client, sv, svUser } from "../../src/server/state.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
@@ -47,7 +48,11 @@ import {
   CD_SHELLS,
   QUAKE_CLIENTDATA_FIELDS,
 } from "../../src/net/protocol/snapshot_state.ts";
-import { serverState } from "../support/server_state.ts";
+import { newServer, serverState } from "../support/server_state.ts";
+import { makeClient, withSavedServer } from "../support/sv_client_fixtures.ts";
+import { SV_TestState } from "../support/sv_test_state.ts";
+import type { SvWorldHooks } from "../../src/sim/world.ts";
+import { FL_ONGROUND } from "../../src/sim/edict_constants.ts";
 import { zeroedGlobals } from "../support/vm_words.ts";
 await import("../support/server_calls.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
@@ -353,4 +358,67 @@ Deno.test("svc_clientdata is a delta from the base's client data, and its record
     comArgsState.missionPack = oldMission;
     svUser.svPlayer = oldPlayer;
   }
+});
+
+/** Runs fn with the one player of a server, and its client */
+function withPlayer(
+  fn: (ent: Edict, client: Client) => void,
+  phys: SvWorldHooks = {},
+) {
+  withSavedServer(() => {
+    const edicts = prAllocEdicts(2, 105);
+    const [, ent] = edicts;
+    serverState.sv = newServer({ maxEdicts: 2, numEdicts: 2, edicts });
+    const client = makeClient({ edict: ent });
+    const restore = SV_TestState({
+      svs: { maxclients: 1, clients: [client] },
+      globals: zeroedGlobals(),
+      player: ent,
+      phys,
+    });
+    try {
+      fn(ent, client);
+    } finally {
+      restore();
+    }
+  });
+}
+
+/** The first byte of ent's client data message */
+function firstByte(ent: Edict) {
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
+  svWriteClientdataToMessage(ent, msg);
+  return msg.data[0];
+}
+
+// WinQuake sv_main.c SV_WriteClientdataToMessage
+Deno.test("damage is sent once", () => {
+  withPlayer((ent) => {
+    ent.v.dmg_take = 10;
+    assertEqual(firstByte(ent), svc_damage, "the hit");
+    assertEqual(firstByte(ent), svc_clientdata, "then none");
+  });
+});
+
+Deno.test("a fixangle is numbered as a turn of its client", () => {
+  withPlayer((ent, client) => {
+    ent.v.fixangle = 1;
+    ent.v.angles[1] = 90;
+    firstByte(ent);
+    assertEqual(client.teleport.count, 1, "turns");
+  });
+});
+
+// WinQuake sv_user.c SV_SetIdealPitch, which SV_WriteClientdataToMessage calls
+Deno.test("client data sets the ideal pitch, 0 on a level floor", () => {
+  withPlayer((ent) => {
+    ent.v.flags = FL_ONGROUND;
+    ent.v.idealpitch = 5;
+    firstByte(ent);
+    assertEqual(ent.v.idealpitch, 0, "ideal pitch");
+  }, {
+    svMoveInto: (_world, _start, _mins, _maxs, _end, _type, _ent, trace) =>
+      Object.assign(trace, { allsolid: false, fraction: 0.5 }),
+  });
 });

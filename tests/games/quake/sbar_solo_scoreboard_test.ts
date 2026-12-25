@@ -23,6 +23,8 @@ const { scr_sbarscale } = await import(
 );
 const { cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
+import { Model } from "../../../src/sim/model/types.ts";
+import type { GLPic } from "../../../src/platform/ports/draw2d_port.ts";
 await import("../../../src/host/startup.ts");
 const { _hostFilterTime } = await import("../../../src/host/frame.ts");
 const server = await import("../../../src/sim/rules_cvars.ts");
@@ -408,4 +410,42 @@ stateTest("Sbar_SortFrags sorts more than 16 players", () => {
   assertEqual(rows, 255, "rows");
   assertEqual(fragsort[0], 254, "most frags first");
   assertEqual(fragsort[254], 0, "fewest last");
+});
+
+// Ironwail sbar.c Sbar_SoloScoreboard; Icaro has the map from the world model
+stateTest(
+  "the solo scoreboard's title follows the map under one level name",
+  () => {
+    cl.levelname = "Arena";
+    for (const map of ["one", "two"]) {
+      cl.worldmodel = Object.assign(new Model(), { name: `maps/${map}.bsp` });
+      drawn.length = 0;
+      sbar.sbarSoloScoreboard();
+      assertEqual(row(4).text, `Arena (${map})`, "title");
+    }
+  },
+);
+
+// WinQuake sbar.c Sbar_Init
+stateTest("Sbar_Init loads each colour's minus sign after its digits", () => {
+  const { sbNums } = common;
+  const saved = sbNums.map((nums) => nums.slice());
+  const loaded = new Map<string, GLPic>();
+  TC_BindClient({
+    drawPicFromWad(name) {
+      const pic = { width: 24, height: 24 };
+      loaded.set(name, pic);
+      return pic;
+    },
+  });
+  try {
+    sbar.sbarInit();
+    for (const [i, name] of ["num_minus", "anum_minus"].entries()) {
+      assert(loaded.has(name), name + " is loaded");
+      assert(sbNums[i][10] === loaded.get(name), name + "'s place");
+    }
+  } finally {
+    saved.forEach((nums, i) => sbNums[i].splice(0, Infinity, ...nums));
+    TC_BindClient();
+  }
 });
