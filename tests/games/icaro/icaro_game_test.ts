@@ -2,9 +2,14 @@
 // and its server in the Worker: its menus, its HUD, and what it leaves to a
 // client program (csprogs.dat). The process holds one host, so the tests
 // share it and run in order.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
+import { makeScore, NamedPic, picName } from "../../support/hud_fakes.ts";
+import { stubWindow } from "../../support/stub_window.ts";
+import type {
+  ClientServices,
+  GameClient,
+} from "../../../src/game-api/game_module.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import {
@@ -42,7 +47,10 @@ import { keyState } from "../../../src/console/keys/key_state.ts";
 import { touchArea } from "../../../src/platform/ports/touch_port.ts";
 import { vid } from "../../../src/platform/vid_state.ts";
 import { conState } from "../../../src/console/console_state.ts";
-import { csqcDraw } from "../../../src/client/csqc/draw_calls.ts";
+import {
+  type CsqcDraw,
+  csqcDraw,
+} from "../../../src/client/csqc/draw_calls.ts";
 import { comLoadCsprogs } from "../../../src/fs/game_files.ts";
 import {
   K_DOWNARROW,
@@ -78,9 +86,9 @@ import {
 } from "../../../src/ui/menu/menu_state.ts";
 import { qcServices } from "../../../src/games/shared/qc_services.ts";
 
-const printed = [];
+const printed: string[] = [];
 conSetAgentHook((txt) => printed.push(txt));
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, {
     pak,
     serverWorker: true,
@@ -93,26 +101,45 @@ await TD_WithBasePak((pak) =>
 );
 conSetAgentHook(null);
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 // the agent's lockstep steps wait for it, as the dev tools' sessions link it
 agentServerLink(serverWorker);
 globalThis.addEventListener("unload", () => serverWorker.stop());
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
-globalThis.window ??= { devicePixelRatio: 1 };
+if (!("window" in globalThis)) stubWindow({ devicePixelRatio: 1 });
 
-const client = gameClientState.client;
+function gameClient(): GameClient {
+  const { client } = gameClientState;
+  assertExists(client, "Icaro's client");
+  return client;
+}
+const client = gameClient();
 
-function press(key) {
+/** The value a cvar has, as a string and a number */
+function cvarOf(name: string) {
+  const v = cvarFindVar(name);
+  assertExists(v, name);
+  return v;
+}
+
+/** The open menu's rows */
+function menuRows() {
+  const rows = mMenuRows();
+  assertExists(rows, "the menu has rows");
+  return rows;
+}
+
+function press(key: number): void {
   keyEvent(key, true);
   keyEvent(key, false);
 }
 
-const labels = () => mMenuRows().map((row) => row.label).join(", ");
+const labels = () => menuRows().map((row) => row.label).join(", ");
 
 /** Opens the main menu and chooses the row with this label. */
-function choose(label) {
+function choose(label: string): void {
   cmdExecuteString("menu_main", srcCommand);
-  const target = mMenuRows().findIndex((row) => row.label === label);
+  const target = menuRows().findIndex((row) => row.label === label);
   assert(target >= 0, "no row " + label + " in " + labels());
   for (let i = 0; i < 10 && mAgentState().cursor !== target; i++) {
     press(K_DOWNARROW);
@@ -122,16 +149,21 @@ function choose(label) {
 }
 
 /** What fn draws: how many pictures, and the characters and strings. */
-function drawn(fn) {
+function drawn(fn: () => void) {
   const saved = { ...qcServices };
-  const out = { pics: 0, subpics: [], text: "", strings: [] };
-  Object.assign(qcServices, {
-    drawPic: () => out.pics++,
-    drawTransPic: () => out.pics++,
-    drawSubPic: (_x, _y, _pic, srcY) => out.subpics.push(srcY),
-    drawCharacter: (_x, _y, c) => out.text += String.fromCharCode(c & 127),
-    drawString: (_x, _y, str) => out.strings.push(str),
-  });
+  const subpics: number[] = [];
+  const strings: string[] = [];
+  const out = { pics: 0, subpics, text: "", strings };
+  Object.assign(
+    qcServices,
+    {
+      drawPic: () => out.pics++,
+      drawTransPic: () => out.pics++,
+      drawSubPic: (_x, _y, _pic, srcY) => out.subpics.push(srcY),
+      drawCharacter: (_x, _y, c) => out.text += String.fromCharCode(c & 127),
+      drawString: (_x, _y, str) => out.strings.push(str),
+    } satisfies Partial<ClientServices>,
+  );
   try {
     fn();
   } finally {
@@ -140,7 +172,7 @@ function drawn(fn) {
   return out;
 }
 
-function withHealth(health, fn) {
+function withHealth<T>(health: number, fn: () => T): T {
   const saved = cl.stats[STAT_HEALTH];
   cl.stats[STAT_HEALTH] = cl.statsf[STAT_HEALTH] = health;
   try {
@@ -188,7 +220,6 @@ Deno.test("icaro: it plays the base's maps", async () => {
 
   // the base's player has no weapons, so the touch controls show no weapon
   // buttons; a game over the base has them once its player does
-  const client = gameClientState.client!;
   assertEqual(client.downOnlyDives(), true, "the base's QuakeC ignores DOWN");
   assertEqual(client.wheelCoversWeapons(), false, "a game over it may add");
   assertEqual(client.hasWeapons(cl.items, cl.stats), false, "the base");
@@ -220,6 +251,7 @@ Deno.test("icaro: the agent reports health and menus", async () => {
     assert(!/\barmor=/.test(text), text);
     assert(!/\bkeys=/.test(text), text);
     const json = agentObserve({ format: "json", events: false });
+    assertExists(json.player, "the player");
     assertEqual(json.player.hp, 42, "hp");
     assertEqual(json.player.weapon, undefined, "no weapon");
     assertEqual(json.player.armor, undefined, "no armor");
@@ -232,7 +264,8 @@ Deno.test("icaro: the agent reports health and menus", async () => {
     assert(!help.includes("axe"), "help names a Quake weapon");
     agentKey("escape");
     const menu = agentMenu();
-    assert(menu !== null && menu.menu === "main", JSON.stringify(menu));
+    assertExists(menu, "a menu");
+    assertEqual(menu.menu, "main", JSON.stringify(menu));
     assert(menu.rows.some((row) => row.label === "Options"), "options row");
     agentKey("escape");
   } finally {
@@ -251,6 +284,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
   // the menu port has the rows the game shows, cursor on one of them
   const main = client.menuState();
   assertEqual(main.name, "main", "main's name");
+  assertExists(main.rows, "main's rows");
   assertEqual(main.rows.map((row) => row.id)[0], "main.continue", "first id");
   assert(
     main.cursor >= 0 && main.cursor < main.rows.length,
@@ -270,7 +304,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
       ["Rooms", m_multiplayer],
       ["Options", m_options],
       ["Quit", m_quit],
-    ]
+    ] as const
   ) {
     choose(label);
     assertEqual(menuState.mState, state, label + "'s screen");
@@ -292,6 +326,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
   // the menu port: each drawn line a row, the last the source code
   const credits = client.menuState();
   assertEqual(credits.name, "credits", "credits' name");
+  assertExists(credits.rows, "credits' rows");
   assertEqual(
     credits.rows.map((row) => row.label).join("|"),
     "Icaro Engine|Based on three-quake by mrdoob|With code from|" +
@@ -330,7 +365,7 @@ Deno.test("icaro: a room can start on any mounted map", () => {
   assertEqual(menuState.mState, m_gameoptions, "screen");
   const { rooms } = menuGame;
   const [episode] = rooms.episodes();
-  const names = [];
+  const names: string[] = [];
   for (let i = 0; i < episode.levels; i++) names.push(rooms.level(i).name);
   assertEqual(names.join(), "start,next", "levels");
   drawn(() => client.drawMenu());
@@ -341,43 +376,76 @@ Deno.test("icaro: a room can start on any mounted map", () => {
 
 // A phone on its side, one upright and a computer, in CSS pixels: the insets,
 // the touch buttons' row and the canvas CSQC draws on.
+type Screen = [
+  width: number,
+  height: number,
+  insets: Partial<typeof touchArea>,
+  bar: [left: number, top: number, right: number, bottom: number],
+];
 const SCREENS = {
   landscape: [844, 390, { insetLeft: 47, insetRight: 47 }, [59, 12, 201, 52]],
   lefthanded: [844, 390, { insetLeft: 47 }, [643, 12, 785, 52]],
   upright: [390, 844, { insetTop: 47 }, [12, 59, 154, 99]],
   "upright, full row": [360, 740, {}, [12, 12, 290, 92]],
   computer: [1280, 720, {}, [0, 0, 0, 0]],
-};
+} satisfies Record<string, Screen>;
+type ScreenName = keyof typeof SCREENS;
+const SCREEN_NAMES = Object.keys(SCREENS) as ScreenName[];
+
+/** What a client program drew, and the area it covers in CSS pixels */
+interface ProgramDrawing {
+  pics: string[];
+  strings: string[];
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const newDrawing = (): ProgramDrawing => ({
+  pics: [],
+  strings: [],
+  left: Infinity,
+  top: Infinity,
+  right: 0,
+  bottom: 0,
+});
+
+/** Calls a GameClient member and returns what the program drew */
+type Draw = (
+  member: "drawHud" | "drawIntermission" | "drawFinale",
+) => ProgramDrawing;
 
 /**
- * Runs fn(draw) with the base pak's client program on one of SCREENS. draw
- * calls a GameClient member and returns what the program drew: pictures,
- * strings, and the area they cover in CSS pixels.
+ * Runs fn(draw) with the base pak's client program on one of SCREENS.
  */
-function withProgram(screen, fn) {
+function withProgram(screen: ScreenName, fn: (draw: Draw) => void): void {
   const [width, height, insets, bar] = SCREENS[screen];
   const saved = { draw: { ...csqcDraw }, area: { ...touchArea } };
   const size = [vid.width, vid.height];
   const unit = width > height ? height / 260 : 1; // CSS pixels
-  let out = null;
-  const cover = (x, y, w, h) => {
+  let out = newDrawing();
+  const cover = (x: number, y: number, w: number, h: number) => {
     out.left = Math.min(out.left, x * unit);
     out.top = Math.min(out.top, y * unit);
     out.right = Math.max(out.right, (x + w) * unit);
     out.bottom = Math.max(out.bottom, (y + h) * unit);
   };
-  Object.assign(csqcDraw, {
-    drawCachePicQC: (name) => ({ name, width: 100, height: 24 }),
-    drawFillEx: (x, y, w, h) => cover(x, y, w, h),
-    drawGetVirtualHeight: () => height / unit,
-    drawGetVirtualWidth: () => width / unit,
-    drawRawStringEx: (_x, _y, _w, _h, text) => out.strings.push(text),
-    drawResetClipping: () => {},
-    drawSubPicScaled: (x, y, w, h, pic) => {
-      cover(x, y, w, h);
-      out.pics.push(pic.name.replace("gfx/", ""));
-    },
-  });
+  Object.assign(
+    csqcDraw,
+    {
+      drawCachePicQC: (name) => new NamedPic(name, 100, 24),
+      drawFillEx: (x, y, w, h) => cover(x, y, w, h),
+      drawGetVirtualHeight: () => height / unit,
+      drawGetVirtualWidth: () => width / unit,
+      drawRawStringEx: (_x, _y, _w, _h, text) => out.strings.push(text),
+      drawResetClipping: () => {},
+      drawSubPicScaled: (x, y, w, h, pic) => {
+        cover(x, y, w, h);
+        out.pics.push(picName(pic).replace("gfx/", ""));
+      },
+    } satisfies Partial<CsqcDraw>,
+  );
   Object.assign(touchArea, insets, {
     barLeft: bar[0],
     barTop: bar[1],
@@ -388,14 +456,7 @@ function withProgram(screen, fn) {
   try {
     assert(clLoadCSProgsFrom(comLoadCsprogs), "the base pak has no program");
     fn((member) => {
-      out = {
-        pics: [],
-        strings: [],
-        left: Infinity,
-        top: Infinity,
-        right: 0,
-        bottom: 0,
-      };
+      out = newDrawing();
       client[member]();
       return out;
     });
@@ -409,7 +470,7 @@ function withProgram(screen, fn) {
 
 Deno.test("icaro: the HUD is a face and the health's digits", () => {
   withProgram("computer", (draw) => {
-    const pics = (health) =>
+    const pics = (health: number) =>
       withHealth(health, () => draw("drawHud").pics.join());
     assertEqual(pics(100), "face1,num_0,num_0,num_1", "100");
     assertEqual(pics(42), "face3,num_2,num_4", "42");
@@ -417,7 +478,7 @@ Deno.test("icaro: the HUD is a face and the health's digits", () => {
     assertEqual(pics(-30), "face5,anum_0", "below 0 shows 0");
     assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
 
-    const viewsize = cvarFindVar("viewsize").string;
+    const viewsize = cvarOf("viewsize").string;
     cvarSet("viewsize", "120");
     try {
       assertEqual(pics(100), "", "viewsize 120 hides it");
@@ -428,7 +489,7 @@ Deno.test("icaro: the HUD is a face and the health's digits", () => {
 });
 
 Deno.test("icaro: the HUD keeps to the top, clear of the notch, the touch buttons and the messages", () => {
-  for (const screen of Object.keys(SCREENS)) {
+  for (const screen of SCREEN_NAMES) {
     withProgram(screen, (draw) => {
       const r = withHealth(100, () => draw("drawHud"));
       const [width, height] = SCREENS[screen];
@@ -450,7 +511,7 @@ Deno.test("icaro: the HUD keeps to the top, clear of the notch, the touch button
 
 Deno.test("icaro: +showscores lists the players, most frags first", () => {
   const saved = { scores: cl.scores, maxclients: cl.maxclients };
-  const player = (name, frags) => ({ name, frags, colors: 0 });
+  const player = (name: string, frags: number) => makeScore({ name, frags });
   cl.maxclients = 4;
   cl.scores = [
     player("ann", 3),
@@ -489,13 +550,13 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
 
 Deno.test("icaro: a run's clock, pickups and countdown are under the health, on every screen", () => {
   const saved = { time: cl.time, stats: cl.statsf.slice() };
-  const stats = (values) => {
+  const stats = (values: ArrayLike<number> | Record<number, number>) => {
     for (const [i, value] of Object.entries(values)) {
-      cl.stats[i] = cl.statsf[i] = value;
+      cl.stats[Number(i)] = cl.statsf[Number(i)] = value;
     }
   };
   try {
-    for (const screen of Object.keys(SCREENS)) {
+    for (const screen of SCREEN_NAMES) {
       withProgram(screen, (draw) => {
         const hud = () => draw("drawHud");
         stats({ 32: 0, 33: 0, 34: 0, 35: 0, 36: 0 });
@@ -532,14 +593,14 @@ Deno.test("icaro: a run's clock, pickups and countdown are under the health, on 
 
 Deno.test("icaro: the results list who finished, fastest first, then the rest by frags", () => {
   const saved = { maxclients: cl.maxclients, scores: cl.scores };
-  const stats = [32, 40, 41, 42, 43].map((i) => [i, cl.statsf[i]]);
-  const set = (i, value) => cl.stats[i] = cl.statsf[i] = value;
+  const stats = [32, 40, 41, 42, 43].map((i) => [i, cl.statsf[i]] as const);
+  const set = (i: number, value: number) => cl.stats[i] = cl.statsf[i] = value;
   cl.maxclients = 4;
-  cl.scores = ["ann", "bob", "cat", "dan"].map((name, i) => (
-    { name, frags: i, colors: 0 }
-  ));
+  cl.scores = ["ann", "bob", "cat", "dan"].map((name, i) =>
+    makeScore({ name, frags: i })
+  );
   try {
-    for (const screen of Object.keys(SCREENS)) {
+    for (const screen of SCREEN_NAMES) {
       withProgram(screen, (draw) => {
         set(32, 3);
         set(40, 61.5);
@@ -562,7 +623,8 @@ Deno.test("icaro: the results list who finished, fastest first, then the rest by
 });
 
 Deno.test("icaro: with no client program the health is a line of text", () => {
-  const line = (member) => drawn(client[member]).strings.join();
+  const line = (member: "drawHud" | "drawIntermission") =>
+    drawn(client[member]).strings.join();
   assertEqual(withHealth(42, () => line("drawHud")), "HEALTH 42", "health");
   cl.intermission = 1;
   try {
@@ -584,21 +646,22 @@ Deno.test("icaro: New Game asks before it ends a game", () => {
 });
 
 Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings outlive this one's", () => {
-  const volume = cvarFindVar("volume").string;
+  const volume = cvarOf("volume").string;
   localStorage.setItem("quake_cvar_hudstyle", "2"); // as Quake's module leaves it
   localStorage.setItem(
     "quake_config",
     'bind "1" "impulse 1"\nhudstyle "2"\nvolume "0.25"\nscr_sbaralpha "1"\n',
   );
-  const lines = [];
+  const lines: string[] = [];
   conSetAgentHook((txt) => lines.push(txt));
   try {
     cmdExecuteString("exec config.cfg", srcCommand);
     cbufExecute();
     assertEqual(/unknown/i.test(lines.join("")), false, lines.join(""));
-    assertEqual(cvarFindVar("volume").value, 0.25, "a setting both have");
+    assertEqual(cvarOf("volume").value, 0.25, "a setting both have");
     assertEqual(hostWriteConfiguration(), true, "saved");
     const config = localStorage.getItem("quake_config");
+    assertExists(config, "the saved config");
     assert(config.includes('bind "1" "impulse 1"'), "Quake's key");
     assertEqual(localStorage.getItem("quake_cvar_hudstyle"), "2", "hudstyle");
   } finally {
