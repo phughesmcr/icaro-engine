@@ -2,7 +2,13 @@
 // the challenge for a request without a token, and Siteverify's answer,
 // with a fake fetch (the test task has no network).
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertInstanceOf,
+  assertJson,
+} from "../../../tests/support/assert.ts";
+import { required } from "../../../tests/support/required.ts";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,
@@ -10,24 +16,39 @@ import {
   TURNSTILE_MAX_TOKEN_LENGTH,
   TURNSTILE_SITEVERIFY_URL,
   Turnstile_Verify,
+  type TurnstileFetch,
 } from "../turnstile.ts";
 
-const CONFIG = Turnstile_ConfigFrom((name) =>
-  ({
-    TURNSTILE_SITEKEY: "sitekey",
-    TURNSTILE_SECRET: "secret",
-    TURNSTILE_HOSTNAMES: "anglezarke.games, Play.Example ",
-  })[name]
-);
+const SETTINGS = new Map([
+  ["TURNSTILE_SITEKEY", "sitekey"],
+  ["TURNSTILE_SECRET", "secret"],
+  ["TURNSTILE_HOSTNAMES", "anglezarke.games, Play.Example "],
+]);
+const CONFIG = required(Turnstile_ConfigFrom((name) => SETTINGS.get(name)));
+
+/** A request the lobby made to Siteverify */
+interface SiteverifyRequest {
+  url: string;
+  init: RequestInit;
+}
 
 // A fetch that records its requests and answers with `result` as JSON
-function fakeSiteverify(result, { status = 200 } = {}) {
-  const requests = [];
-  const fetch = (url, init) => {
-    requests.push({ url, init, body: new URLSearchParams(init.body) });
+function fakeSiteverify(result: unknown, { status = 200 } = {}) {
+  const requests: SiteverifyRequest[] = [];
+  const fetch: TurnstileFetch = (url, init) => {
+    requests.push({ url, init });
     return Promise.resolve(new Response(JSON.stringify(result), { status }));
   };
   return { fetch, requests };
+}
+
+/**
+ * The form a request sent. The fake fetch doesn't check it, as Turnstile_Verify
+ * catches what fetch throws.
+ */
+function formOf({ init }: SiteverifyRequest): URLSearchParams {
+  assertInstanceOf(init.body, URLSearchParams);
+  return init.body;
 }
 
 const PASS = {
@@ -47,8 +68,10 @@ Deno.test("Turnstile_ConfigFrom: off without a sitekey; hostnames trimmed and lo
     "hostnames",
   );
 
-  const partial = Turnstile_ConfigFrom((name) =>
-    name === "TURNSTILE_SITEKEY" ? "k" : undefined
+  const partial = required(
+    Turnstile_ConfigFrom((name) =>
+      name === "TURNSTILE_SITEKEY" ? "k" : undefined
+    ),
   );
   assertEqual(partial.secret, "", "no secret");
   assertEqual(partial.hostnames.size, 0, "no hostnames");
@@ -69,11 +92,9 @@ Deno.test("Turnstile_Check: off passes, no token gets the challenge without call
       "create_room",
       fetch,
     );
-    assertEqual(
-      JSON.stringify(gate),
-      JSON.stringify({
-        challenge: { sitekey: "sitekey", action: "create_room" },
-      }),
+    assertJson(
+      gate,
+      { challenge: { sitekey: "sitekey", action: "create_room" } },
       "challenge for " + token,
     );
   }
@@ -91,14 +112,14 @@ Deno.test("Turnstile_Check: a verified token passes; Siteverify gets the secret,
   assertEqual(requests.length, 1, "one call");
   assertEqual(requests[0].url, TURNSTILE_SITEVERIFY_URL, "URL");
   assertEqual(requests[0].init.method, "POST", "POST");
-  assertEqual(requests[0].body.get("secret"), "secret", "secret");
-  assertEqual(requests[0].body.get("response"), "tok", "token");
-  assertEqual(requests[0].body.get("remoteip"), "1.2.3.4", "client IP");
+  assertEqual(formOf(requests[0]).get("secret"), "secret", "secret");
+  assertEqual(formOf(requests[0]).get("response"), "tok", "token");
+  assertEqual(formOf(requests[0]).get("remoteip"), "1.2.3.4", "client IP");
 
   // The lobby's placeholder for a missing address isn't sent
   await Turnstile_Check(CONFIG, "tok", "unknown", "create_room", fetch);
   assertEqual(
-    requests[1].body.has("remoteip"),
+    formOf(requests[1]).has("remoteip"),
     false,
     "no remoteip for unknown",
   );
@@ -113,7 +134,7 @@ Deno.test("Turnstile_Check: a verified token passes; Siteverify gets the secret,
 });
 
 Deno.test("Turnstile_Verify: refuses every answer but success for the action and a listed hostname", async () => {
-  const cases = [
+  const cases: [label: string, result: unknown][] = [
     ["failure", {
       ...PASS,
       success: false,
@@ -143,7 +164,11 @@ Deno.test("Turnstile_Verify: refuses every answer but success for the action and
     "create_room",
     fakeSiteverify({ success: false }).fetch,
   );
-  assertEqual(gate.error, "Verification failed. Try again.", "refusal text");
+  assertJson(
+    gate,
+    { error: "Verification failed. Try again." },
+    "refusal text",
+  );
 });
 
 Deno.test("Turnstile_Verify: fails closed on HTTP errors, bad JSON, network errors and missing settings", async () => {
