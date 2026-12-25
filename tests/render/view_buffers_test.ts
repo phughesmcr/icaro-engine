@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { NodeFrame, UniformNode } from "three/webgpu";
 import { vidState } from "../../src/platform/vid_state.ts";
 import type { QuakeObject3D } from "../../src/render/definitions.ts";
-import type { AliasMaterial } from "../../src/render/materials.ts";
+import type { AliasMaterial } from "../../src/render/materials/alias.ts";
 await import("../../src/render/world_surfaces.ts");
 const { rReadViewBuffers, rUnpackViewBuffers } = await import(
   "../../src/render/view_buffers.ts"
@@ -113,7 +113,7 @@ Deno.test("view buffers: each mesh has its instance's label, the weapon and shad
 
 Deno.test("view buffers: a model's stand-in draws with its own pose, not the last model's", async () => {
   const { glCreateAliasMaterial } = await import(
-    "../../src/render/materials.ts"
+    "../../src/render/materials/alias.ts"
   );
   const monster = (label: number, lerp: number) => {
     const material = glCreateAliasMaterial({});

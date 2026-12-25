@@ -1,13 +1,12 @@
 // src/platform/sys.ts: sysPrintf and its quiet-log filter.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertJson } from "../support/assert.ts";
 import { sysPrintf } from "../../src/platform/sys.ts";
 
-function captureConsoleLog(fn) {
-  const lines = [];
+function captureConsoleLog(fn: () => void): string[] {
+  const lines: string[] = [];
   const original = console.log;
-  console.log = (...args) => lines.push(args.join(" "));
+  console.log = (...args: unknown[]) => lines.push(args.join(" "));
   try {
     fn();
   } finally {
@@ -24,8 +23,9 @@ Deno.test("Sys_Printf does not expand $& in arguments", () => {
 });
 
 Deno.test("quiet logs keep [Heartbeat] lines", () => {
-  const previous = globalThis.__ICARO_QUIET_LOGS;
-  globalThis.__ICARO_QUIET_LOGS = true;
+  const page = globalThis as { __ICARO_QUIET_LOGS?: unknown };
+  const previous = page.__ICARO_QUIET_LOGS;
+  page.__ICARO_QUIET_LOGS = true;
   try {
     const lines = captureConsoleLog(() => {
       sysPrintf("[Heartbeat] time=30 frames=600 players=2\n");
@@ -33,14 +33,14 @@ Deno.test("quiet logs keep [Heartbeat] lines", () => {
     });
     assertJson(lines, ["[Heartbeat] time=30 frames=600 players=2"], "lines");
   } finally {
-    globalThis.__ICARO_QUIET_LOGS = previous;
+    page.__ICARO_QUIET_LOGS = previous;
   }
 });
 
 Deno.test("the page hooks find no page until one is registered, then reach it", async () => {
   const sys = await import("../../src/platform/sys.ts");
-  const shown = [];
-  const opened = [];
+  const shown: string[] = [];
+  const opened: string[] = [];
   assertJson(sys.sysPageParam("server"), null);
   assertJson(sys.sysPageURL("AB12"), "?room=AB12");
   sys.sysPageReplaceURL("x");

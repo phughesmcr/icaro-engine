@@ -22,13 +22,13 @@ import { WORLD_ARRAY_MAX_LAYERS } from "./world_arrays.ts";
 import {
   glSetDynamicLightmaps,
   glSetDynamicLightMode,
-  glSetFullbrights,
   glSetFullLight,
   glSetLightmapOnly,
   glSetLightmapScale,
   glSetLightstyles,
   type LightmapTextures,
-} from "./materials.ts";
+} from "./materials/lightmap_nodes.ts";
+import { glSetFullbrights } from "./materials/nodes.ts";
 import { r_lightmap } from "./definitions.ts";
 import { gl_fullbrights } from "./shared/cvars.ts";
 import { gl_overbright } from "./shared/cvars.ts";
