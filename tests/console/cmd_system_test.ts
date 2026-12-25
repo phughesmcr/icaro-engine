@@ -2,7 +2,7 @@
 // starts from a console reset to just-started, so this file keeps to its own.
 
 import type { CmdExecutionContext } from "../../src/console/cmd_state.ts";
-import { assertEqual } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 import { resetConsole } from "../support/console.ts";
 import { fakeGameClient } from "../support/host_fakes.ts";
 
@@ -434,5 +434,40 @@ consoleTest(
     assertEqual(by.after.csqc, true, "outer csqcUntrusted restored");
     assertEqual(cmd.cmdFromServer(), false, "top level is the player's");
     assertEqual(cmd.cmdTextSource(), "console", "top level textSource");
+  },
+);
+
+consoleTest(
+  "the localcmd hook takes only localcmd's lines that nothing here answers to",
+  (printed: string[]) => {
+    const taken: string[] = [];
+    const ran: string[] = [];
+    cmd.cmdAddCommand("zz_known", () => ran.push("zz_known"));
+    cmd.cmdExecuteString('alias zz_alias "zz_known; zz_page 1"');
+    cmd.cmdSetLocalcmdHook((line: string) => taken.push(line.trim()));
+    try {
+      const { LOCALCMD_SOURCE, srcClient } = cmd_state;
+      cmd.cbufAddText('zz_page "a;b"; zz_known\nzz_alias\n', LOCALCMD_SOURCE);
+      cmd.cbufExecute();
+      assertEqual(taken.join("|"), 'zz_page "a;b"|zz_page 1', "taken");
+      assertEqual(ran.join(), "zz_known,zz_known", "what is known here runs");
+      assertEqual(printed.join(""), "", "nothing reported");
+
+      // the page's text and a config's: sent back, it could loop
+      cmd.cbufAddText("zz_page 2\n");
+      cmd.cbufAddText("zz_page 3\n", "x.cfg");
+      cmd.cbufExecute();
+      assert(
+        printed.join("").includes('Unknown command "zz_page"'),
+        "reported",
+      );
+      // a client's, though it came while a localcmd line ran
+      cmd.cmdExecuteString("zz_page 4", srcClient, {
+        textSource: LOCALCMD_SOURCE,
+      });
+      assertEqual(taken.length, 2, "none of them taken");
+    } finally {
+      cmd.cmdSetLocalcmdHook(null);
+    }
   },
 );

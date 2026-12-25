@@ -229,9 +229,20 @@ export function pfChangelevel(): void {
 
 // 2021 re-release: float() ex_finaleFinished. The KEX progs bind it by name
 // (Ironwail numbers it #79, Quakespasm-Spiked doesn't; pr_extbuiltins).
-/** @see QuakeSpasm Quake/pr_cmds.c PF_finalefinished */
+// QuakeSpasm and Ironwail return 0, so an ending that asks stays on its text;
+// as FTEQW, it is over once any player holds attack.
+/** @see FTEQW engine/server/pr_cmds.c PF_finaleFinished_qex */
 export function pfFinalefinished(): void {
-  prSetGlobalFloat(OFS_RETURN, 0);
+  let finished = 0;
+  for (let i = 0; i < svs.maxclients; i++) {
+    const client = svs.clients[i];
+    // Not in FTEQW: a player who has left keeps the last move they sent
+    if (client.active === true && (client.move.last.buttons & 1) !== 0) {
+      finished = 1;
+      break;
+    }
+  }
+  prSetGlobalFloat(OFS_RETURN, finished);
 }
 
 // 2021 re-release update 3: float( entity playerEnt ) ex_CheckPlayerEXFlags.

@@ -1,18 +1,26 @@
 // Walks a test file's import graph, for the tests that show a host runs with
 // nothing from src/games/ loaded (stub_game_test.ts, stub_client_game_test.ts).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { parse } from "@babel/parser";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
+/** What the walk reads of tools/layer_graph.js's analyse() */
+interface ImportGraph {
+  files: string[];
+  edges: { from: string; to: string }[];
+}
+
+/** The files reached: path -> the file that first imported it, null: entry */
+type Reached = Map<string, string | null>;
+
 /** A file's relative imports: static, re-exports and string-literal import(). */
-function relativeImports(path, text) {
+function relativeImports(path: string, text: string): string[] {
   const ast = parse(text, {
     sourceType: "module",
     plugins: path.endsWith(".ts") ? ["typescript"] : [],
   });
-  const specs = [];
+  const specs: string[] = [];
   for (const n of ast.program.body) {
     if (n.type === "ImportDeclaration" && n.importKind !== "type") {
       specs.push(n.source.value);
@@ -24,23 +32,27 @@ function relativeImports(path, text) {
       specs.push(n.source.value);
     }
   }
-  const visit = (node) => {
-    if (node === null || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      for (const c of node) visit(c);
+  const visit = (value: unknown) => {
+    if (value === null || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      for (const c of value) visit(c);
       return;
     }
+    const node = value as {
+      type?: string;
+      source?: { type: string; value: string };
+    };
     if (
-      node.type === "ImportExpression" && node.source.type === "StringLiteral"
+      node.type === "ImportExpression" && node.source?.type === "StringLiteral"
     ) {
       specs.push(node.source.value);
     }
-    for (const k in node) {
-      if (k !== "loc" && k !== "start" && k !== "end") visit(node[k]);
+    for (const [k, child] of Object.entries(node)) {
+      if (k !== "loc" && k !== "start" && k !== "end") visit(child);
     }
   };
   visit(ast.program);
-  const out = [];
+  const out: string[] = [];
   for (const spec of specs) {
     if (!spec.startsWith("./") && !spec.startsWith("../")) continue;
     const parts = path.split("/").slice(0, -1);
@@ -59,20 +71,20 @@ function relativeImports(path, text) {
  * tools/layer_graph.js; files it doesn't read (tests/, tools/) are parsed
  * here.
  */
-export function reachableFrom(graph, entry, text) {
+export function reachableFrom(
+  graph: ImportGraph,
+  entry: string,
+  text: string,
+): Reached {
   const known = new Set(graph.files);
-  const adj = new Map();
-  for (const e of graph.edges) {
-    if (!adj.has(e.from)) adj.set(e.from, []);
-    adj.get(e.from).push(e.to);
-  }
-  const seen = new Map([[entry, null]]);
+  const adj = Map.groupBy(graph.edges, (e) => e.from);
+  const seen: Reached = new Map([[entry, null]]);
   const queue = [entry];
-  while (queue.length > 0) {
-    const f = queue.shift();
-    let next;
+  // queue grows as it is walked
+  for (const f of queue) {
+    let next: string[];
     if (known.has(f)) {
-      next = adj.get(f) ?? [];
+      next = (adj.get(f) ?? []).map((e) => e.to);
     } else {
       next = relativeImports(
         f,
@@ -89,11 +101,13 @@ export function reachableFrom(graph, entry, text) {
 }
 
 /** The src/games/ files in `seen`, each with its import chain. */
-export function gameChains(seen) {
+export function gameChains(seen: Reached): string[] {
   return [...seen.keys()].filter((f) => f.startsWith("src/games/")).sort()
     .map((file) => {
-      const chain = [];
-      for (let f = file; f !== null; f = seen.get(f)) chain.unshift(f);
+      const chain: string[] = [];
+      for (let f: string | null = file; f !== null; f = seen.get(f) ?? null) {
+        chain.unshift(f);
+      }
       return chain.join(" -> ");
     });
 }

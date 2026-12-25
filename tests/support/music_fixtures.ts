@@ -1,7 +1,6 @@
 // Tiny generated music files for the music tests: a ProTracker module with
 // one square-wave sample, and Unreal packages (.umx) that wrap a payload as
 // snd_umx.c expects. Nothing here comes from a real game.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 /** A 4-channel "M.K." module: one pattern, a C-2 on each row's channel 1 */
 export function makeMOD(rows = 64) {
@@ -49,7 +48,7 @@ export function makeMOD(rows = 64) {
 export function makeWAV(frames = 64) {
   const out = new Uint8Array(44 + frames * 2);
   const view = new DataView(out.buffer);
-  const tag = (at, s) => {
+  const tag = (at: number, s: string) => {
     for (let i = 0; i < 4; i++) out[at + i] = s.charCodeAt(i);
   };
   tag(0, "RIFF");
@@ -69,7 +68,7 @@ export function makeWAV(frames = 64) {
 }
 
 /** FCompactIndex bytes for v */
-export function fci(v) {
+export function fci(v: number): number[] {
   const negative = v < 0;
   let a = Math.abs(v);
   let b0 = a & 0x3f;
@@ -93,13 +92,13 @@ export function fci(v) {
  * claimedSize is the object size written in the export's header.
  */
 export function makeUMX(
-  payload,
-  typeName,
+  payload: Uint8Array,
+  typeName: string,
   version = 61,
   claimedSize = payload.length,
-) {
+): { bytes: Uint8Array; offset: number } {
   const names = ["None", "Music", typeName, "IcaroTune"];
-  const nameBytes = [];
+  const nameBytes: number[] = [];
   for (const name of names) {
     if (version >= 64) nameBytes.push(name.length + 1);
     for (let i = 0; i < name.length; i++) nameBytes.push(name.charCodeAt(i));
