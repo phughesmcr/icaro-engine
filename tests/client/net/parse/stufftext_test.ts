@@ -7,6 +7,7 @@
 // in order.
 
 import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
+import { evalOnServer } from "../../../support/server_eval.ts";
 import { TD_WithBasePak } from "../../../support/test_data.ts";
 import {
   headlessInit,
@@ -64,23 +65,6 @@ cmdAddCommand("stats_probe", () => probed++);
 let remoteProbed = 0;
 cmdAddCommand("svi_probe", () => remoteProbed++, SERVER_OK);
 
-/** The modules the functions below load in the server's Worker */
-interface ServerModules {
-  "src/net/msg_write.ts": typeof import("../../../../src/net/msg_write.ts");
-  "src/server/serverinfo.ts":
-    typeof import("../../../../src/server/serverinfo.ts");
-  "src/server/state.ts": typeof import("../../../../src/server/state.ts");
-}
-type Load = <P extends keyof ServerModules>(
-  path: P,
-) => Promise<ServerModules[P]>;
-
-/** Runs fn(load, ...args) in the server's Worker (the dev entry's eval) */
-const onServer = <A extends unknown[], R>(
-  fn: (load: Load, ...args: A) => Promise<R>,
-  ...args: A
-) => serverWorker.probe("eval", [fn.toString(), ...args]) as Promise<R>;
-
 type SvcMessage = [svc: number, stat: number | string, ...fields: number[]];
 
 /**
@@ -89,7 +73,7 @@ type SvcMessage = [svc: number, stat: number | string, ...fields: number[]];
  * byte) or a string.
  */
 const send = (parts: SvcMessage[]) =>
-  onServer(async (load, parts) => {
+  evalOnServer(serverWorker, async (load, parts) => {
     const { svs } = await load("src/server/state.ts");
     const write = await load("src/net/msg_write.ts");
     const { message } = svs.clients[0];
@@ -115,7 +99,7 @@ async function sendRead(parts: SvcMessage[]) {
 }
 
 Deno.test("custom stats: stat items mirrors the clientdata, ping keeps its field", async () => {
-  await onServer(async (load) => {
+  await evalOnServer(serverWorker, async (load) => {
     const { sv } = await load("src/server/state.ts");
     if (sv.edicts === null) throw new Error("no server");
     sv.edicts[1].v.items = 4097;
@@ -230,7 +214,7 @@ Deno.test("serverinfo: the server's keys reach the client as data", async () => 
   );
   assertEqual(infoGetKey(cl.serverinfo, "*version"), "", "a * key is refused");
   assertEqual(infoGetKey(cl.serverinfo, "_secret"), "", "a _ key isn't sent");
-  const onServerInfo = await onServer(async (load) => {
+  const onServerInfo = await evalOnServer(serverWorker, async (load) => {
     const { svs } = await load("src/server/state.ts");
     return svs.serverinfo;
   });
@@ -271,7 +255,7 @@ Deno.test("serverinfo: the server's keys reach the client as data", async () => 
 
 Deno.test("serverinfo: the longest serverinfo signs on, and stuffed text still runs", async () => {
   // a new key that fills the server's serverinfo to its cap (server/serverinfo.ts)
-  const info = await onServer(async (load, size) => {
+  const info = await evalOnServer(serverWorker, async (load, size) => {
     const { svs } = await load("src/server/state.ts");
     const info = await load("src/server/serverinfo.ts");
     const pad = size - 2 - svs.serverinfo.length - 2 - "pad".length;
@@ -298,7 +282,7 @@ Deno.test("serverinfo: the longest serverinfo signs on, and stuffed text still r
     await sendRead([[svc_stufftext, "stats_probe\n"]]);
     assertEqual(probed, 1, "a later stuffed command runs");
   } finally {
-    await onServer(async (load) => {
+    await evalOnServer(serverWorker, async (load) => {
       const info = await load("src/server/serverinfo.ts");
       info.svUpdateServerinfo("pad", "");
     });

@@ -25,6 +25,7 @@ import { edict } from "../../support/csqc_vm.ts";
 import { makeSocket } from "../../support/make_socket.ts";
 import { makeModel } from "../../support/render_fakes.ts";
 import { required } from "../../support/required.ts";
+import { evalOnServer } from "../../support/server_eval.ts";
 import { stubWindow } from "../../support/stub_window.ts";
 import {
   parm,
@@ -287,20 +288,6 @@ assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
-/** The modules the functions below load in the server's Worker */
-interface ServerModules {
-  "src/fs/game_files.ts": typeof import("../../../src/fs/game_files.ts");
-  "src/server/state.ts": typeof import("../../../src/server/state.ts");
-}
-type LoadModule = <P extends keyof ServerModules>(
-  path: P,
-) => Promise<ServerModules[P]>;
-
-/** Runs fn(load, ...args) in the server's Worker (the dev entry's eval) */
-const onServer = <A extends unknown[], R>(
-  fn: (load: LoadModule, ...args: A) => R | Promise<R>,
-  ...args: A
-) => serverWorker.probe("eval", [fn.toString(), ...args]) as Promise<R>;
 stubWindow({ devicePixelRatio: 1 });
 
 // builtin numbers the programs use; 999 is pfFixme. A name that isn't here is
@@ -578,19 +565,22 @@ function asRemote<T>(fn: () => T): T {
   }
 }
 
-/** The console text of fn, refusals included */
-function captured(fn: () => void): string {
+/** Runs fn; returns its result and the console text, refusals included */
+function withConsole<T>(fn: () => T): { result: T; out: string } {
   const lines: string[] = [];
   cmdExecuteString("developer 1", srcCommand);
   conSetAgentHook((txt) => lines.push(txt));
   try {
-    fn();
+    const result = fn();
+    return { result, out: lines.join("") };
   } finally {
     conSetAgentHook(null);
     cmdExecuteString("developer 0", srcCommand);
   }
-  return lines.join("");
 }
+
+/** The console text of fn */
+const captured = (fn: () => void): string => withConsole(fn).out;
 
 /**
  * Loads a program whose CSQC_Init makes calls, and runs the command buffer,
@@ -1388,7 +1378,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   const csprogs = new Uint8Array(program({ CSQC_DrawHud: [] }).data);
   comAddVirtualFile("csprogs.dat", csprogs);
   // and the server's, in its Worker, for the maps that spawn after
-  await onServer(async (load, bytes) => {
+  await evalOnServer(serverWorker, async (load, bytes) => {
     const { comAddVirtualFile } = await load("src/fs/game_files.ts");
     comAddVirtualFile("csprogs.dat", new Uint8Array(bytes));
   }, Array.from(csprogs));
@@ -1423,7 +1413,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
 
 /** The size and hash of the csprogs.dat the server spawned with */
 const serverCsprogs = () =>
-  onServer(async (load) => {
+  evalOnServer(serverWorker, async (load) => {
     const { sv } = await load("src/server/state.ts");
     return { size: sv.csprogsSize, hash: sv.csprogsHash };
   });
@@ -2726,10 +2716,10 @@ function withFull<T>(functions: Functions, body: (g: FullProgram) => T): T {
       assert(clCSQCIsFull(), "full");
       try {
         return body({
-          f: (name: string) => clQcvm.prGlobalsFloat[p.ofs[name]],
-          i: (name: string) => clQcvm.prGlobalsInt[p.ofs[name]],
+          f: (name) => clQcvm.prGlobalsFloat[p.ofs[name]],
+          i: (name) => clQcvm.prGlobalsInt[p.ofs[name]],
           isnew: () => clQcvm.prGlobalsFloat[p.ofs.incoming],
-          parm: (k: number) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
+          parm: (k) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
         });
       } finally {
         clShutdownCSProgs();
@@ -3318,18 +3308,16 @@ function loadWith(functions: Functions, downloaded = false) {
 
 Deno.test("csqc info: a program learns of the renderer and the world after CSQC_Init, and of a player or the server changing", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const loaded: { g?: ReturnType<typeof loadWith> } = {};
-  const out = captured(() => {
-    loaded.g = loadWith({
+  const { result: g, out } = withConsole(() =>
+    loadWith({
       CSQC_Init: [["print", "I"]],
       CSQC_DrawHud: [],
       CSQC_RendererRestarted: [["print", { arg: 0 }]],
       CSQC_WorldLoaded: [["print", "W"]],
       CSQC_PlayerInfoChanged: [],
       CSQC_ServerInfoChanged: [],
-    });
-  });
-  const g = required(loaded.g);
+    })
+  );
   try {
     assert(out.includes("IIcaroW"), "init, renderer, world in order: " + out);
     assertEqual(g.g("n_render"), 1);
