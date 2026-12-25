@@ -64,7 +64,7 @@ const BLOCKED_NAME_MAX = 32;
 // (quake-rerelease-qc: quakec, quakec_hipnotic, quakec_rogue, quakec_ctf,
 // quakec_mg1, quakec_mg3) and the main mods' sources (Arcane Dimensions,
 // Copper, Alkaline, progs_dump, LibreQuake), and the text the engine's own
-// server stuffs. No bind, alias, exec, connect or file-writing command has
+// server stuffs; menu_credits comes from the rerelease's localcmd calls. No bind, alias, exec, connect or file-writing command has
 // it, nor any that changes state a disconnect can't undo (Arcane
 // Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
 // saved nor kept after disconnect (cvarRestoreServerChanges).
@@ -76,8 +76,8 @@ export function cmdFromServer(): boolean {
 
 /**
  * Web-only: who the command running now came from, as `Cvar.source` records
- * it: `"stuffcmd"` for a remote server's, else the file `exec` read it from,
- * else `"console"`.
+ * it: `"stuffcmd"` for a remote server's, `"localcmd"` for one the server's
+ * QuakeC queued, else the file `exec` read it from, else `"console"`.
  */
 export function cmdTextSource(): string {
   return cmdState.execCtx.fromServer ? "stuffcmd" : cmdState.execCtx.textSource;

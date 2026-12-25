@@ -52,6 +52,7 @@ export type CvarSource =
   | "stored"
   | "url"
   | "stuffcmd"
+  | "localcmd"
   | "console"
   | (string & Record<never, never>);
 
@@ -135,8 +136,9 @@ export class Cvar {
    * Web-only: who set the value last. `"code"`: registration or a call (the
    * engine, the game, QuakeC, the menu, a dev tool). `"stored"`: the saved
    * setting registration read. `"url"`: a URL parameter. `"stuffcmd"`: a remote
-   * server. `"console"`: a cvar command from no file (typed, a key bind, the
-   * command line, `localcmd`). Otherwise the file `exec` read the command from:
+   * server. `"localcmd"`: a cvar command the server's QuakeC queued.
+   * `"console"`: one from no file (typed, a key bind, the command line, the
+   * client's QuakeC). Otherwise the file `exec` read the command from:
    * `"default.cfg"`, `"config.cfg"`, `"autoexec.cfg"`, etc.
    */
   declare source: CvarSource;

@@ -7,7 +7,7 @@
  * @module
  */
 
-import { cmdState } from "./cmd_state.ts";
+import { cmdState, LOCALCMD_SOURCE } from "./cmd_state.ts";
 import { CMD_MARK_CSQC, CMD_MARK_SERVER } from "./cbuf.ts";
 
 export {
@@ -53,6 +53,11 @@ export function cbufAddServerText(text: string): void {
  */
 export function cbufAddUntrustedQCText(text: string): void {
   cmdState.cbuf.addMarkedText(text, CMD_MARK_CSQC);
+}
+
+/** Web-only: drops the `localcmd` lines that haven't run yet, as their game has ended. */
+export function cbufDropLocalcmd(): void {
+  cmdState.cbuf.dropSource(LOCALCMD_SOURCE);
 }
 
 /** Web-only: true when no command text is waiting (`host.ts`, startup configs). */

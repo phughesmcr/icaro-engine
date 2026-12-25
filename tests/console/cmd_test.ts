@@ -233,6 +233,25 @@ Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow",
   assertEqual(lines[2][1], "b.cfg", "third line tag");
 });
 
+Deno.test("CommandBuffer dropSource drops one source's text and keeps the rest in order", () => {
+  const buf = new cbuf.CommandBuffer(32);
+  const lines = [];
+  const run = (line) => {
+    lines.push(line);
+    if (line === "wait") buf.wait();
+  };
+  buf.addText("wait;held\n", "qc");
+  buf.execute(run);
+  buf.addText("one\n", "a.cfg");
+  buf.addText("late\n", "qc");
+  buf.addText("two\n");
+  buf.dropSource("qc");
+  assertEqual(buf.length, "one\ntwo\n".length, "the dropped text's room");
+  buf.execute(run);
+  assertEqual(lines.join(), "wait,one,two", "what ran");
+  assertEqual(buf.isEmpty(), true, "nothing left");
+});
+
 Deno.test("CommandBuffer insertText uses headroom when available and shifts in place otherwise", () => {
   const buf = new cbuf.CommandBuffer(64);
   const events = [];

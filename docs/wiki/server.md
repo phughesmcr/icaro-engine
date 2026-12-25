@@ -77,8 +77,9 @@ FTEQW has one command buffer; here the Worker and the page each have their own. 
 line QuakeC's `localcmd` queues runs in the Worker, and one that names nothing there
 (`menu_credits`, `disconnect`) goes to the page's console, which runs it as it does a
 remote server's `stuffcmd` ([console](console.md#trust)). Each side runs its lines in
-order, but the page's run up to a frame after the Worker's. The room server has no
-page, and reports such a line as unknown.
+order, but the page's run up to a frame after the Worker's. Lines still queued when the
+player starts another game are dropped. The room server has no page, and reports such
+a line as unknown.
 
 In single player the page says when each frame runs. A room keeps its own clock, so
 it runs on when the page doesn't: equal ticks of `sys_ticrate` seconds, in a browser

@@ -28,7 +28,7 @@ import {
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../../tests/support/synthetic_progs.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
-import { framesUntil } from "../../../tests/support/worker_frames.ts";
+import { frames, framesUntil } from "../../../tests/support/worker_frames.ts";
 
 // progdefs.h globalvars_t and entvars_t offsets
 const SELF = 28;
@@ -47,8 +47,12 @@ function serverProgs() {
   const precacheModel = p.builtin("precache_model", 20);
   // the engine sends each player this model
   const player = p.stringConstant("progs/player.mdl");
-  const lines = ["menu_credits\n", "zz_player\n", "disconnect\n"]
-    .map((line) => p.stringConstant(line));
+  const lines = [
+    "menu_credits\n",
+    "zz_player\n",
+    "disconnect\n",
+    "wait;wait;wait;disconnect\n", // one held back for later frames
+  ].map((line) => p.stringConstant(line));
   const pointer = p.global();
   const healthField = p.int(HEALTH);
   const hundred = p.float(100);
@@ -114,9 +118,23 @@ Deno.test("localcmd's credits and disconnect reach the page", async () => {
     assertEquals(menuState.mState, m_credits, "the credits stay up");
     assertEquals(playerOnly, 0, "a command only the player may run");
 
-    // nothing left over from the old game ends the next
+    // The old game's lines never end the next one, however many of them have
+    // run when the player starts it
     await headlessMap(GD_BASE_MAPS.hub, 3000);
-    await framesUntil(() => localServer().active, 100, "no second game");
+    for (let k = 0; k < 8; k++) {
+      cbufAddText("kill\n");
+      await frames(k);
+      try {
+        await headlessMap(GD_BASE_MAPS.hub, 500);
+      } catch (cause) {
+        throw new Error("map " + k + " frames after kill", { cause });
+      }
+      await frames(10);
+      assert(
+        localServer().active && cls.state === ca_connected,
+        "the game started " + k + " frames after kill ended",
+      );
+    }
   } finally {
     worker.stop();
   }

@@ -45,7 +45,8 @@ it. `developer` also prints each blocked line in full.
 The local server's `localcmd` runs in the server's own console with no filter, but the
 lines it hands to the page ([server](server.md#the-server-in-a-worker)) are held to
 `SERVER_OK` too. A mod may build such a line from text a joiner chose, such as their
-name, so in a hosted room a guest could otherwise run commands on the host's page.
+name. The filter doesn't stop that guest from running commands on the host's page, but
+limits them to the `SERVER_OK` list, which includes `disconnect` and `reconnect`.
 FTEQW runs them all at its insecure level, and each command refuses for itself.
 
 A link's settings last for that page load and are never saved.

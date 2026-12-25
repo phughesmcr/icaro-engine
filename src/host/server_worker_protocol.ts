@@ -184,7 +184,7 @@ export type SWWorkerMessage =
   | { readonly t: "print"; readonly text: string }
   /**
    * A `localcmd` line that names nothing in the Worker, for the page's
-   * console. `id` is the page's request the game came from, as `status` has
+   * console. `id` is the page's spawn request that started the game
    */
   | { readonly t: "command"; readonly id: number; readonly text: string }
   /**
