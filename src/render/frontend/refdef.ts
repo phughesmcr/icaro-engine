@@ -200,7 +200,7 @@ export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
 
 // The light cvars and style values the front-end's lighting reads
-// (dynamic_light.ts, lightmap.ts), moved from definitions.ts, which re-exports them.
+// (dynamic_light.ts, lightmap.ts). definitions.ts re-exports them.
 
 export const r_dynamic: CvarDesc = {
   name: "r_dynamic",

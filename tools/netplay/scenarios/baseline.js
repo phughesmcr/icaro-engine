@@ -1,8 +1,7 @@
-// Web-only developer tool, no Quake equivalent: Phase 9 step 9.5's netplay
-// baseline (#611; its report: docs/README.md, "Deleted documents") on
-// LibreQuake. A matrix of cells, each a harness run description run several
-// times; every finished run is appended to a JSON-lines file at once, and a
-// rerun does what is missing.
+// Web-only developer tool, no Quake equivalent: the netplay baseline, a broad
+// measurement of prediction and smoothness on LibreQuake. A matrix of cells,
+// each a harness run description run several times; every finished run is
+// appended to a JSON-lines file at once, and a rerun does what is missing.
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
@@ -119,7 +118,7 @@ function matrix() {
     }
   }
   cells.push(reference("reference-middle"));
-  // G4: jitter and loss apart, also at the room's own 60 Hz tick
+  // Jitter and loss apart, also at the room's own 60 Hz tick
   for (const ticrate of [...TICRATES, 1 / 60]) {
     for (const lag of LAGS) {
       for (const profile of ["jitter", "loss"]) {
@@ -127,7 +126,7 @@ function matrix() {
       }
     }
   }
-  // G1
+  // The input cells, by player count and lag
   for (const count of [2, 4, 8]) {
     for (const lag of LAGS) {
       for (const profile of ["clean", "bad"]) {
@@ -161,8 +160,8 @@ function matrix() {
       );
     }
   }
-  // G11: one player riding a lift, and nothing else. The map's own speed is
-  // 400; slower rides last long enough for more samples
+  // One player riding a lift, and nothing else. The map's own speed is 400;
+  // slower rides last long enough for more samples
   for (const [lift_speed, seconds] of [[100, 2.5], [150, 1.5], [400, 0.6]]) {
     for (const ticrate of TICRATES) {
       for (const lag of lift_speed === 400 ? [0] : [0, 100]) {
@@ -211,7 +210,7 @@ function matrix() {
       }),
     );
   }
-  // G10: a client's rate below what its snapshots take, so some are choked
+  // A client's rate below what its snapshots take, so some are choked
   for (const rate of [2000, 5000, 10000]) {
     for (const ticrate of TICRATES) {
       for (const lag of [0, 100]) {

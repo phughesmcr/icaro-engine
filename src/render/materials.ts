@@ -1,8 +1,6 @@
 // Origin: Icaro; WinQuake/gl_warp.c; WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h
-// Unified Three.js r188 TSL NodeMaterial system for WebGPURenderer
-// (WebGPU WGSL + automatic WebGL2 GLSL fallback).
-// Replaces all legacy onBeforeCompile / GL_PatchShader / raw GLSL ShaderMaterial
-// code with typed TSL node graphs.
+// The engine's materials: typed Three.js r188 TSL node graphs, which
+// WebGPURenderer compiles to WGSL, or to GLSL for its WebGL2 fallback.
 
 // @ts-types="npm:@types/three@0.187.0"
 import * as THREE from "three";
@@ -126,7 +124,7 @@ function _fromSRGB(rgb: Parameters<typeof sRGBTransferEOTF>[0]): Vec3Node {
   return sRGBTransferEOTF(rgb) as Vec3Node;
 }
 
-// Fallback 1x1 textures (lazy-allocated once, Golden Rule #4)
+// Fallback 1x1 textures (made once, on first use)
 let _whiteTex: THREE.DataTexture | null = null;
 let _blackTex: THREE.DataTexture | null = null;
 
@@ -290,9 +288,9 @@ function _getNoFullbrightTexture(
   return _noFullbrightTex[i] ??= _worldPlaceholder(0, unfilterable);
 }
 
-// Shared engine-wide TSL uniforms (allocated once, Golden Rule #4). Each is set
-// before a render() call, so all are in the render group: one buffer written
-// once a render(), not one rewritten for every object that reads it.
+// Shared engine-wide TSL uniforms (allocated once). Each is set before a
+// render() call, so all are in the render group: one buffer written once a
+// render(), not one rewritten for every object that reads it.
 const _uLightmapOnly: FloatUniform = uniform(0).setGroup(renderGroup);
 const _uLightmapScale: FloatUniform = uniform(1).setGroup(renderGroup);
 const _uWaterWarpTime: FloatUniform = uniform(0).setGroup(renderGroup);

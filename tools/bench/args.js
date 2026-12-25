@@ -8,7 +8,7 @@ export function arg(name, def) {
 
 /** The middle value (the upper one of an even count); a is left as it is */
 export function median(a) {
-  const s = [...a].sort((x, y) => x - y);
+  const s = a.toSorted((x, y) => x - y);
   return s[s.length >> 1];
 }
 

@@ -1,12 +1,11 @@
 // Origin: FTEQW engine/client/pr_csqc.c; FTEQW engine/client/cl_parse.c
 /**
- * The client program's view of the player and the page (PR 26 of the full
- * CSQC): the entry points FTEQW calls when something about the connection
- * changes (`CSQC_WorldLoaded`, `CSQC_PlayerInfoChanged`,
- * `CSQC_ServerInfoChanged`, `CSQC_RendererRestarted`, `CSQC_Parse_SetAngles`
- * and `GameCommand`, which the `cl_cmd` command calls), and the builtins
- * `getlocaluserinfo`, `setlocaluserinfo`, `clipboard_set`, `setwindowcaption`
- * and `CL_RotateMoves`.
+ * The client program's view of the player and the page: the entry points FTEQW
+ * calls when something about the connection changes (`CSQC_WorldLoaded`,
+ * `CSQC_PlayerInfoChanged`, `CSQC_ServerInfoChanged`, `CSQC_RendererRestarted`,
+ * `CSQC_Parse_SetAngles` and `GameCommand`, which the `cl_cmd` command calls),
+ * and the builtins `getlocaluserinfo`, `setlocaluserinfo`, `clipboard_set`,
+ * `setwindowcaption` and `CL_RotateMoves`.
  *
  * Deviations from FTEQW:
  * - NetQuake has no userinfo string. The local player's info is what the

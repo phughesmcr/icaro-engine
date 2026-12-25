@@ -1,10 +1,9 @@
 // Origin: Icaro
 // Web addition: the game rules a multiplayer room applies before its map
-// spawns. apps/room-server/game_server.ts uses them. A room hosted in a
-// browser (docs/wiki/netplay.md) takes its exit rules from
-// roomExitRuleValues (mHostInBrowser in gameoptions.ts) and its game options from
-// the menu's cvars, so both kinds of room behave alike.
-// Moved here from apps/room-server/game_server.ts.
+// spawns. apps/room-server/game_server.ts uses them. A room hosted in a browser
+// (docs/wiki/netplay.md) takes its exit rules from roomExitRuleValues
+// (mHostInBrowser in gameoptions.ts) and its game options from the menu's
+// cvars, so both kinds of room behave alike.
 //
 // Call these before svSpawnServer, while sv.active is false: noexit is a
 // server cvar, and setting it on a running server broadcasts the change.

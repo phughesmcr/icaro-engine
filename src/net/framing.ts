@@ -436,10 +436,9 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
 });
 
 /**
- * Target-neutral runtime bridge for network drivers (P1). src/wire/host.ts
- * fills it (netInstall; wire/server.ts and wire/page.ts call it through
- * wireHostPorts), so browser and Deno drivers never import core or game
- * modules directly.
+ * Target-neutral runtime bridge for network drivers. src/wire/host.ts fills it
+ * (netInstall; wire/server.ts and wire/page.ts call it through wireHostPorts),
+ * so browser and Deno drivers never import core or game modules directly.
  */
 export const netPort: NetPort = { ...netDefaults };
 

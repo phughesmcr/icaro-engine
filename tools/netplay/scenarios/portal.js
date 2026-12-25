@@ -242,7 +242,7 @@ if (import.meta.main) {
       }
       errors.sort((a, b) => a - b);
       const p95 = errors[Math.ceil(0.95 * errors.length) - 1] ?? 0;
-      const max = errors[errors.length - 1] ?? 0;
+      const max = errors.at(-1) ?? 0;
       console.log(
         `| ${id} | ${out.length} | ${span(out)} | ${span(across)} | ${
           span(again)

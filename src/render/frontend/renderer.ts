@@ -62,7 +62,8 @@ export function createRenderer(scene: Scene): Renderer {
       benchStop("map changed");
       newMap(scene, frontState, cl, bound);
       // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
-      // newMap, so the warm-up frame already carries the map's fog (#346).
+      // newMap, so the warm-up frame already carries the map's fog.
+
       // johnfitz -- skybox in worldspawn
       skyNewMap(cl.worldmodel?.entities ?? null);
     },

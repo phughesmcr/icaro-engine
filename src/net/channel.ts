@@ -280,7 +280,7 @@ export class NetChannelSequencer {
   unreliableSequenceValid = false;
   hasReceivedSequence = false;
   highestReceivedSequence = -1;
-  // nextPacket's result, reused for every packet (Golden Rule #4)
+  // nextPacket's result, reused for every packet
   private readonly next: NextSequencedPacket = {
     reliable: false,
     payload: new Uint8Array(0),

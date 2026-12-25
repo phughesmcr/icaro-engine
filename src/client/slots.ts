@@ -88,8 +88,8 @@ export function clEntityNum(num: number): Entity {
 
 /**
  * playerSkinsTranslate through the port (RenderSession.translatePlayerSkin):
- * the client hands over the slot's colours, which the renderer used to read
- * from cl.scores itself.
+ * the client hands over the slot's colours, so the renderer doesn't read
+ * cl.scores.
  */
 export function clTranslatePlayerSkin(slot: number): void {
   if (clState.clRenderer !== null) {

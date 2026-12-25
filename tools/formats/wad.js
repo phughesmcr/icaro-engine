@@ -26,7 +26,7 @@ const ENTRY_BYTES = 32;
  * duplicate name or a bad type.
  */
 export function Wad_Write(lumps) {
-  const sorted = lumps.slice().sort((a, b) =>
+  const sorted = lumps.toSorted((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
   );
 

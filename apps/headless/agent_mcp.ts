@@ -573,7 +573,9 @@ async function open_content(
   try {
     return await agent_mcp_parse_args(argv);
   } catch (err) {
-    throw new Error("open: " + (err instanceof Error ? err.message : err));
+    throw new Error("open: " + (err instanceof Error ? err.message : err), {
+      cause: err,
+    });
   }
 }
 

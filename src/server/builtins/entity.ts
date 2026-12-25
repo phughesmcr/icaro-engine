@@ -179,8 +179,8 @@ export function pfFind(): void {
   prReturnEdict(prEdicts()[e >= 0 ? e : 0]);
 }
 
-// Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
-// QuakeC while its scratch is live.
+// Reused by the builtins, which QuakeC calls many times a frame. None of these
+// builtins runs QuakeC while its scratch is live.
 const findradiusEorg = new Float32Array(3);
 
 // FTE's flag (world.h) for a non-solid entity that findradius_list finds
