@@ -1,6 +1,4 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, getWavInfo checks and the offset for an
@@ -33,7 +31,8 @@ const FILE_STATE = {
 };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const stateTest = (name: string, fn: () => void) =>
+  TC_StateTest(name, FILE_STATE, fn);
 keys.keySetExternals({ cls });
 
 let localSounds = 0;
@@ -44,7 +43,7 @@ TC_BindClient({
 });
 
 // Runs the command buffer and returns what the bound commands did
-let traced = [];
+let traced: string[] = [];
 cmd.cmdAddCommand("+trace", () => {
   traced.push("+trace " + cmd.cmdArgv(1));
 });
@@ -231,20 +230,24 @@ stateTest(
   "S_LoadSound refuses widths other than 8 or 16 bit and empty sounds",
   () => {
     withSound(() => {
+      const bits12 = snd_dma.sPrecacheSound("review/bits12.wav");
+      assertExists(bits12);
       assertEqual(
-        snd_mem.sLoadSound(snd_dma.sPrecacheSound("review/bits12.wav")),
+        snd_mem.sLoadSound(bits12),
         null,
         "12-bit refused",
       );
+      const empty = snd_dma.sPrecacheSound("review/empty.wav");
+      assertExists(empty);
       assertEqual(
-        snd_mem.sLoadSound(snd_dma.sPrecacheSound("review/empty.wav")),
+        snd_mem.sLoadSound(empty),
         null,
         "zero samples refused",
       );
 
-      const sc16 = snd_mem.sLoadSound(
-        snd_dma.sPrecacheSound("review/ok16.wav"),
-      );
+      const ok16 = snd_dma.sPrecacheSound("review/ok16.wav");
+      assertExists(ok16);
+      const sc16 = snd_mem.sLoadSound(ok16);
       assertEqual(sc16 !== null && sc16.length, 500, "16-bit still loads");
     });
   },
@@ -253,7 +256,7 @@ stateTest(
 stateTest("S_LoadSound refuses damaged files", () => {
   const DATA_LENGTH = 40; // makeWav's data chunk length, with no cue
   const RATE = 24;
-  const damage = (offset, value) => {
+  const damage = (offset: number, value: number) => {
     const wav = makeWav(2000);
     new DataView(wav.buffer).setUint32(offset, value, true);
     return wav;
@@ -289,12 +292,13 @@ stateTest("S_LoadSound refuses damaged files", () => {
       ]
     ) {
       const sfx = snd_dma.sPrecacheSound("review/" + name + ".wav");
+      assertExists(sfx);
       assertEqual(sfx.cache, null, name + " refused");
     }
     const exact = snd_dma.sPrecacheSound("review/exact.wav");
-    assertEqual(exact.cache.length, 2000, "data up to the last byte loads");
+    assertEqual(exact?.cache?.length, 2000, "data up to the last byte loads");
     const slow = snd_dma.sPrecacheSound("review/rate1000.wav");
-    assertEqual(slow.cache.length, 22050, "1000 Hz loads, resampled");
+    assertEqual(slow?.cache?.length, 22050, "1000 Hz loads, resampled");
   });
 });
 
@@ -305,7 +309,7 @@ stateTest("GetWavinfo counts whole 16-bit samples", () => {
 });
 
 // A WAV of 400 samples with one more chunk of 4 bytes at its end
-function withShortChunk(name) {
+function withShortChunk(name: string) {
   const wav = makeWav(400);
   const bytes = new Uint8Array(wav.length + 12);
   bytes.set(wav);
@@ -326,11 +330,12 @@ stateTest(
     ]);
     withSound((ctx) => {
       const cue = snd_dma.sPrecacheSound("review/shortcue.wav");
-      assertEqual(cue.cache.length, 400, "a short cue chunk: loaded");
+      assertEqual(cue?.cache?.length, 400, "a short cue chunk: loaded");
       snd_dma.sStartSound(1, 1, cue, new Float32Array(3), 1, 0);
       assertEqual(ctx.playing.length, 1, "plays");
       assertEqual(ctx.playing[0].loop, false, "once");
       const fmt = snd_dma.sPrecacheSound("review/shortfmt.wav");
+      assertExists(fmt);
       assertEqual(fmt.cache, null, "a short fmt chunk: refused");
     });
   },
@@ -390,6 +395,7 @@ stateTest(
         );
 
         const ch = sound.channels.find((c) => c.entnum === 2 && c.sfx === sfx);
+        assertExists(ch);
         assertEqual(ch.pos, skip, "pos holds the skip");
         assertEqual(
           ch.end,

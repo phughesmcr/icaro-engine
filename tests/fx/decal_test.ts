@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import {
   decals,
@@ -10,6 +8,8 @@ import {
   r_part_maxdecals,
 } from "../../src/fx/decal.ts";
 import { ParticleType } from "../../src/fx/particle_type.ts";
+import { Entity } from "../../src/sim/entity_types.ts";
+import type { Model } from "../../src/sim/model/types.ts";
 import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -26,7 +26,6 @@ function floor(flags = 0) {
       numsurfaces: 1,
       children: [{ contents: -1 }, { contents: -2 }],
     },
-    hulls: [{ firstclipnode: 0 }],
     surfaces: [{
       flags,
       plane: UP,
@@ -45,7 +44,12 @@ function decalType() {
 }
 
 /** A mark of side `size` on the floor, from above */
-function mark(model, size, center = [0, 0, 0], type = decalType()) {
+function mark(
+  model: Model,
+  size: number,
+  center = [0, 0, 0],
+  type = decalType(),
+) {
   const saved = r_decal_noperpendicular.value;
   try {
     r_decal_noperpendicular.value = 1; // its default
@@ -167,11 +171,13 @@ Deno.test("r_part_maxdecals sizes the pool at the next mark", () => {
 
 Deno.test("a rotated brush entity takes no mark", () => {
   pscriptClearDecals();
-  const clip = (angles) =>
+  const clip = (angles: number[]) => {
+    const entity = new Entity();
+    entity.angles.set(angles);
     pscriptClipDecal(
       decalType(),
       floor(),
-      { angles: new Float32Array(angles), origin: new Float32Array(3) },
+      entity,
       new Float32Array(3),
       new Float32Array([0, 0, -1]),
       new Float32Array([1, 0, 0]),
@@ -179,6 +185,7 @@ Deno.test("a rotated brush entity takes no mark", () => {
       32,
       0,
     );
+  };
   try {
     clip([0, 45, 0]);
     assertEqual(decals.count, 0, "rotated");

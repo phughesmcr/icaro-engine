@@ -1,6 +1,7 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../../support/assert.ts";
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
+import type { OfficialServer } from "../../../src/net/official_servers.ts";
+import type { LobbyRooms } from "../../../src/net/transports.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts"; // MENU-4: the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
@@ -28,44 +29,13 @@ import {
 } from "../../../src/platform/ports/input_port.ts";
 const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
 import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
-import { pagedRows } from "../../support/menu_pages.ts";
+import { menuRows, pagedRows } from "../../support/menu_pages.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
   await import(
     "../../../src/ui/canvas.ts"
   );
-
-// Replace a global for the length of fn, then put it back.
-async function withGlobals(globals, fn) {
-  const saved = {};
-  for (const name of Object.keys(globals)) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-    Object.defineProperty(globalThis, name, {
-      value: globals[name],
-      configurable: true,
-      writable: true,
-    });
-  }
-
-  try {
-    await fn();
-  } finally {
-    for (const name of Object.keys(globals)) {
-      if (saved[name] !== undefined) {
-        Object.defineProperty(globalThis, name, saved[name]);
-      } else delete globalThis[name];
-    }
-  }
-}
-
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 // Wait for the menu's await to resume.
 function settle() {
@@ -73,28 +43,41 @@ function settle() {
 }
 
 // Commands the menu sends, recorded instead of run.
-const executed = { connect: [], name: [], color: [] };
+const executed: Record<"connect" | "name" | "color", string[][]> = {
+  connect: [],
+  name: [],
+  color: [],
+};
 
 // Text the menu draws this frame: mPrint adds 128 to each character.
 let drawn = "";
 
-const queryCalls = [];
+const queryCalls: {
+  serverUrl: string;
+  d: PromiseWithResolvers<LobbyRooms>;
+}[] = [];
 
-function fakeQueryRooms(serverUrl) {
-  const d = deferred();
+function fakeQueryRooms(serverUrl: string): Promise<LobbyRooms> {
+  const d = Promise.withResolvers<LobbyRooms>();
   queryCalls.push({ serverUrl, d });
   return d.promise;
 }
 
-let officialServers = [];
+let officialServers: OfficialServer[] = [];
+const officialServer = (name: string, address: string): OfficialServer => ({
+  name,
+  address,
+  base: "id1",
+  games: [],
+});
 
 cmd.cbufInit();
 cmd.cmdInit();
-for (const name of Object.keys(executed)) {
+for (const [name, calls] of Object.entries(executed)) {
   cmd.cmdAddCommand(name, () => {
-    const args = [];
+    const args: string[] = [];
     for (let i = 1; i < cmd.cmdArgc(); i++) args.push(cmd.cmdArgv(i));
-    executed[name].push(args);
+    calls.push(args);
   });
 }
 
@@ -102,26 +85,29 @@ common.comInit();
 keys.keyInit();
 menu.mInit();
 // The lobby helpers net/rooms.ts injects, as they behave
-TC_BindClient({
-  netQueryRooms: fakeQueryRooms,
-  netMultiplayerAvailable: () => true,
-  netLobbyServer: () => "wss://lobby.example/mp",
-  netLobbyJoinURL: (_lobby, roomId) => "rtc:" + roomId,
-  netOfficialServers: () => officialServers,
-  netJoinOfficialServer: (server) => server.address,
-  drawCachePic: () => ({ width: 0, height: 0 }),
-  drawCharacter: (_x, _y, num) => {
-    drawn += String.fromCharCode(num & 127);
-  },
-});
+TC_BindClient(
+  {
+    netQueryRooms: fakeQueryRooms,
+    netMultiplayerAvailable: () => true,
+    netLobbyServer: () => "wss://lobby.example/mp",
+    netLobbyJoinURL: (_lobby, roomId) => "rtc:" + roomId,
+    netOfficialServers: () => officialServers,
+    netJoinOfficialServer: (server) => server.address,
+    drawCachePic: () => ({ width: 0, height: 0 }),
+    drawCharacter: (_x, _y, num) => {
+      drawn += String.fromCharCode(num & 127);
+    },
+  } satisfies Partial<ClientServices>,
+);
 const FILE_STATE = { hostTiming: { realtime: 0, hostTime: 0 } };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const stateTest = (name: string, fn: () => void | Promise<void>) =>
+  TC_StateTest(name, FILE_STATE, fn);
 
 function reset() {
   cmd.cbufInit();
-  for (const name of Object.keys(executed)) executed[name].length = 0;
+  for (const calls of Object.values(executed)) calls.length = 0;
   queryCalls.length = 0;
   drawn = "";
 }
@@ -133,10 +119,13 @@ function drawMenu() {
 }
 
 // The reply of a lobby that lists player rooms, or of one that doesn't
-const listed = (entries) => ({ publicRooms: true, rooms: entries });
-const unlisted = () => ({ publicRooms: false, rooms: [] });
+const listed = (entries: unknown[]): LobbyRooms => ({
+  publicRooms: true,
+  rooms: entries,
+});
+const unlisted = (): LobbyRooms => ({ publicRooms: false, rooms: [] });
 
-function rooms(...ids) {
+function rooms(...ids: string[]): LobbyRooms {
   return listed(ids.map((id) => ({
     id: id,
     name: id,
@@ -149,20 +138,23 @@ function rooms(...ids) {
 // Leaves the menus knowing that the lobby lists rooms
 async function knowList() {
   cmd.cmdExecuteString("menu_lanconfig");
-  queryCalls.at(-1).d.resolve(listed([]));
+  queryCalls[queryCalls.length - 1].d.resolve(listed([]));
   await settle();
   reset();
 }
 
-const joinGlobals = () => ({
-  location: {
+/** Runs fn on a page whose address names the lobby */
+async function withJoinPage(fn: () => void | Promise<void>): Promise<void> {
+  using _location = stubGlobal("location", {
     origin: "https://example.test",
     pathname: "/play/",
     search: "?server=wss%3A%2F%2Flobby.example%2Fmp",
-  },
-  history: { replaceState: () => {} },
-  window: { devicePixelRatio: 1 }, // read by drawSetCanvasScale in mDraw
-});
+  });
+  using _history = stubGlobal("history", { replaceState: () => {} });
+  // read by drawSetCanvasScale in mDraw
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
+  await fn();
+}
 
 // Press Enter on the room list and return the room id that reached `connect`.
 function joinSelected() {
@@ -178,7 +170,7 @@ function joinSelected() {
 stateTest(
   "an older room list reply that finishes last is dropped",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
@@ -208,7 +200,7 @@ stateTest(
 stateTest(
   "Searching stays up until the latest reply, and an older error is dropped",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         await knowList();
@@ -247,7 +239,7 @@ stateTest(
 // Room list: cursor and bad entries
 
 // Tap row i of the list, which the touch overlay makes finger-sized
-function tapRow(i) {
+function tapRow(i: number): void {
   menu_dispatch.mDraw();
   let y = 0;
   while (menu_dispatch.mMenuRowAt(160, y) !== i) {
@@ -267,7 +259,7 @@ stateTest(
     inputDriverInstall({ ...driver, touchMenuShown: () => true });
     drawSetExternals({ vid: { width: 375, height: 812 } });
     try {
-      await withGlobals(joinGlobals(), () => {
+      await withJoinPage(() => {
         reset();
         menu_join.mConnectionError("Could not connect to the room", {
           host: "rtc:ABCDEFGH",
@@ -307,7 +299,7 @@ stateTest(
       touchShowKeyboard: () => keyboards++,
     });
     const state = cls.state;
-    const open = async (...ids) => {
+    const open = async (...ids: string[]) => {
       reset();
       cmd.cmdExecuteString("menu_lanconfig");
       queryCalls[0].d.resolve(rooms(...ids));
@@ -315,7 +307,7 @@ stateTest(
       hostTiming.realtime += 1;
     };
     try {
-      await withGlobals(joinGlobals(), async () => {
+      await withJoinPage(async () => {
         // the rooms push the code's row down: a tap meant for it joins nothing
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
@@ -355,7 +347,7 @@ stateTest(
 
         // joining would end a game, so it asks
         cls.state = 2;
-        const asks = (what) => {
+        const asks = (what: string) => {
           assertEqual(keys.keyModalActive(), true, what + " asks first");
           assertEqual(executed.connect.length, 0, "not yet");
           keys.keyEvent("n".charCodeAt(0), true);
@@ -389,7 +381,7 @@ stateTest(
 stateTest(
   "a refresh that returns a shorter list clamps the cursor",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
@@ -413,16 +405,17 @@ stateTest(
 stateTest(
   "official servers come before the rooms, with or without a lobby",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         officialServers = [
-          { name: "Arena", address: "wss://a.example" },
-          { name: "Duel", address: "wss://d.example" },
+          officialServer("Arena", "wss://a.example"),
+          officialServer("Duel", "wss://d.example"),
         ];
         const focused = () => {
-          const { rows, rowCursor } = menu_join.lanConfigScreen;
-          return rows()[rowCursor()].label;
+          const { rowCursor } = menu_join.lanConfigScreen;
+          assertExists(rowCursor);
+          return menuRows()[rowCursor()].label;
         };
         const join = () => {
           menu_dispatch.mKeydown(keyCodes.K_ENTER);
@@ -463,7 +456,7 @@ stateTest(
 );
 
 stateTest("null and malformed room entries are skipped", async () => {
-  await withGlobals(joinGlobals(), async () => {
+  await withJoinPage(async () => {
     try {
       reset();
       cmd.cmdExecuteString("menu_lanconfig");
@@ -490,12 +483,11 @@ stateTest("null and malformed room entries are skipped", async () => {
 stateTest(
   "with no room list Join asks for a code and Start Game has no Listed row",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
-        officialServers = [{ name: "Arena", address: "wss://a.example" }];
-        const ids = () =>
-          menu_dispatch.mAgentState().rows.map((r) => r.id).join(" ");
+        officialServers = [officialServer("Arena", "wss://a.example")];
+        const ids = () => menuRows().map((r) => r.id).join(" ");
 
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(unlisted());
@@ -512,8 +504,8 @@ stateTest(
         cmd.cmdExecuteString("menu_gameoptions");
         assertEqual(ids().includes("gameoptions.listed"), false, "no Listed");
         menu_dispatch.mKeydown(keyCodes.K_UPARROW); // wraps from begin game
-        const state = menu_dispatch.mAgentState();
-        assertEqual(state.rows[state.cursor].id, "gameoptions.level", "last");
+        const { cursor } = menu_dispatch.mAgentState();
+        assertEqual(menuRows()[cursor].id, "gameoptions.level", "last");
 
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[1].d.resolve(rooms("R1"));
@@ -534,7 +526,7 @@ stateTest(
 stateTest(
   "Join sets the error return, and M_ClearReturnOnError clears it as a connect does",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
@@ -568,7 +560,7 @@ stateTest(
   "a join of a room that isn't there offers hosting, and waits for a host",
   async () => {
     reset();
-    await withGlobals(joinGlobals(), () => {
+    await withJoinPage(() => {
       try {
         const host = "rtc:ABCDEFGH";
         menu_join.mConnectionError("Room not found.", { host, kind: "ended" });
@@ -664,12 +656,13 @@ stateTest("Setup Accept sends name only when it changed", () => {
 stateTest(
   "Join Game's rows: the status, then the rooms in cursor order, the code",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
+    await withJoinPage(async () => {
       try {
         reset();
         await knowList();
         cmd.cmdExecuteString("menu_lanconfig");
         let state = menu_dispatch.mAgentState();
+        assertExists(state.rows);
         assertEqual(
           state.rows.map((r) => r.id).join(" "),
           "lanconfig.status lanconfig.code",
@@ -682,6 +675,7 @@ stateTest(
         await settle();
         menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
         state = menu_dispatch.mAgentState();
+        assertExists(state.rows);
         assertEqual(
           state.rows.map((r) => r.id).join(" "),
           "lanconfig.room_abc123 lanconfig.room_def456 lanconfig.code",
@@ -694,7 +688,8 @@ stateTest(
         // The code field always takes typing; the caret follows it
         menu_dispatch.mKeydown("x".charCodeAt(0));
         menu_dispatch.mKeydown("7".charCodeAt(0));
-        const code = menu_dispatch.mAgentState().rows.at(-1);
+        const code = menuRows().at(-1);
+        assertExists(code);
         assertEqual(code.kind, "text", "code kind");
         assertEqual(code.value, "X7", "code text");
         assertEqual(code.caret, 2, "caret at the end");
@@ -711,7 +706,7 @@ stateTest(
         queryCalls[0].d.reject(new Error("Opening handshake failed."));
         await settle();
         assertEqual(
-          menu_dispatch.mAgentState().rows[0].label,
+          menuRows()[0].label,
           "Error: Opening handshake failed. Press SPACE to retry",
           "error status",
         );
@@ -724,7 +719,7 @@ stateTest(
 );
 
 stateTest("Join Game says what is wrong with a typed room code", async () => {
-  await withGlobals(joinGlobals(), async () => {
+  await withJoinPage(async () => {
     try {
       for (
         const [typed, reason] of [

@@ -1,6 +1,5 @@
 // The key numbers a client program sees (qc.ts): DarkPlaces' codes, as
 // Quakespasm-Spiked's Key_NativeToQC and Key_QCToNative.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { keyNativeToQC, keyQCToNative } from "../../../src/console/keys/qc.ts";

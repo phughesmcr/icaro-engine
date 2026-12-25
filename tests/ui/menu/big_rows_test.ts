@@ -1,9 +1,8 @@
 // The menus' finger-sized rows: their size on phones held either way, one tap
 // to act, "More", and what asks first.
-// @ts-nocheck: its fake menus and driver are partial
 
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 import { cls } from "../../../src/client/session.ts";
 import * as cmd from "../../../src/console/cmd.ts";
@@ -19,6 +18,7 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { drawSetExternals } from "../../../src/ui/canvas.ts";
 import * as dispatch from "../../../src/ui/menu/dispatch.ts";
 import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
+import { type MenuGame, menuGame } from "../../../src/ui/menu/game.ts";
 import { keysScreen, mMenuKeysF } from "../../../src/ui/menu/keys.ts";
 import * as state from "../../../src/ui/menu/menu_state.ts";
 import {
@@ -28,8 +28,8 @@ import {
 } from "../../../src/ui/menu/save.ts";
 import { saveKey } from "../../../src/platform/save_names.ts";
 
-const ran = [];
-const acted = [];
+const ran: string[] = [];
+const acted: number[] = [];
 let count = 0;
 let cursor = 0;
 let footer = NaN;
@@ -45,7 +45,7 @@ const list = state.mScreen({
   },
   cursor: () => cursor,
 });
-const bigList = {
+const bigList: state.MenuScreen = {
   ...list,
   big: {
     title: () => "A list",
@@ -58,7 +58,9 @@ const bigList = {
   },
 };
 
-const game = {
+// what it leaves out throws, as before a game sets its menus
+const game: MenuGame = {
+  ...menuGame,
   screens: {
     [state.m_options]: bigList,
     [state.m_help]: list,
@@ -69,24 +71,33 @@ const game = {
   mMenuMainF: () => {},
   mMenuSinglePlayerF: () => {},
   mMenuOptionsF: () => {},
-  pics: { plaque: "plaque", keys: "keys", load: "load", save: "save" },
+  pics: {
+    ...menuGame.pics,
+    plaque: "plaque",
+    keys: "keys",
+    load: "load",
+    save: "save",
+  },
   bindnames: [
     ["+attack", "fire"],
     ["+jump", "jump"],
-    ...Array.from({ length: 28 }, (_, i) => ["impulse " + (i + 1), "i" + i]),
+    ...Array.from(
+      { length: 28 },
+      (_, i) => ["impulse " + (i + 1), "i" + i] as const,
+    ),
   ],
 };
 
 let w = 0;
 let h = 0;
-function setScreen(width, height) {
+function setScreen(width: number, height: number): void {
   w = width;
   h = height;
   drawSetExternals({ vid: { width, height } });
 }
 
 // A tap at a point in menu space
-function tap(vx, vy) {
+function tap(vx: number, vy: number): void {
   const scale = mMenuCanvasScale();
   dispatch.mTouchInput(
     (vx - 160) * scale + w / 2,
@@ -96,10 +107,16 @@ function tap(vx, vy) {
   );
 }
 
-// Each shown row's height in CSS pixels, and the menu y of its middle
-function shownRows() {
+interface ShownRow {
+  /** its height in CSS pixels */
+  css: number;
+  /** the menu y of its middle */
+  y: number;
+}
+
+function shownRows(): Map<number, ShownRow> {
   dispatch.mDraw();
-  const found = new Map();
+  const found = new Map<number, number[]>();
   for (let y = -400; y < 600; y++) {
     const row = dispatch.mMenuRowAt(160, y);
     if (row >= 0) found.set(row, [...(found.get(row) ?? []), y]);
@@ -113,29 +130,44 @@ function shownRows() {
   );
 }
 
-function tapRow(row) {
-  tap(160, shownRows().get(row).y);
+function rowOf(rows: Map<number, ShownRow>, row: number): ShownRow {
+  const shown = rows.get(row);
+  assertExists(shown, "no row " + row);
+  return shown;
+}
+
+function tapRow(row: number): void {
+  tap(160, rowOf(shownRows(), row).y);
   cmd.cbufExecute();
 }
 
 function tapMore() {
-  const rows = [...shownRows().values()];
-  tap(160, 2 * rows.at(-1).y - rows.at(-2).y);
+  const [above, last] = [...shownRows().values()].slice(-2);
+  tap(160, 2 * last.y - above.y);
 }
 
-function open(id) {
+function open(id: state.MState): void {
   state.menuState.mState = id;
   state.setKeyDest(keyCodes.key_menu);
 }
 
-function answer(letter) {
+function answer(letter: string): void {
   assertEqual(keys.keyModalActive(), true, "asks first");
   keys.keyEvent(letter.charCodeAt(0), true);
   keys.keyEvent(letter.charCodeAt(0), false);
   cmd.cbufExecute();
 }
 
-function bigTest(name, fn) {
+function keysCursor(): number {
+  const { cursor } = keysScreen;
+  assertExists(cursor);
+  return cursor();
+}
+
+function bigTest(
+  name: string,
+  fn: (touch: (on: boolean) => void) => void,
+): void {
   Deno.test(name, () => {
     const driver = { ...inputDriverRecord() };
     const saved = { state: cls.state, realtime: hostTiming.realtime };
@@ -172,7 +204,7 @@ bigTest("a phone held sideways: one tap acts, and More shows the rest", () => {
   open(state.m_options);
   let rows = shownRows();
   assertEqual([...rows.keys()].join(), "0,1,2,3,4", "the first page");
-  assertEqual(rows.get(0).css > 40, true, "tall: " + rows.get(0).css);
+  assertEqual(rowOf(rows, 0).css > 40, true, "tall: " + rowOf(rows, 0).css);
 
   tapRow(3);
   assertEqual(acted.join(), "3", "one tap, on a row without the cursor");
@@ -199,7 +231,11 @@ bigTest(
     open(state.m_options);
     const rows = shownRows();
     assertEqual(rows.size, 7, "all there");
-    assertEqual(rows.get(6).css > 36, true, "still tall: " + rows.get(6).css);
+    assertEqual(
+      rowOf(rows, 6).css > 36,
+      true,
+      "still tall: " + rowOf(rows, 6).css,
+    );
   },
 );
 
@@ -209,7 +245,7 @@ bigTest("a screen too short for two rows still shows one, and More", () => {
   setScreen(740, 200);
   open(state.m_options);
   try {
-    const seen = [];
+    const seen: number[] = [];
     for (let i = 0; i < 4; i++) {
       const rows = [...shownRows()];
       assertEqual(rows.length, 1, "one row");
@@ -231,13 +267,13 @@ bigTest(
     open(state.m_options);
     const rows = shownRows();
     assertEqual(rows.size, 14, "no pages");
-    assertEqual(rows.get(0).css > 42, true, "tall: " + rows.get(0).css);
+    assertEqual(rowOf(rows, 0).css > 42, true, "tall: " + rowOf(rows, 0).css);
     assertEqual(
-      rows.get(0).y < 0 && rows.get(13).y > 200,
+      rowOf(rows, 0).y < 0 && rowOf(rows, 13).y > 200,
       true,
       "past the box",
     );
-    assertEqual(footer > rows.get(13).y, true, "the footer is under it");
+    assertEqual(footer > rowOf(rows, 13).y, true, "the footer is under it");
 
     tapRow(0);
     tapRow(13);
@@ -310,7 +346,7 @@ bigTest("a gap in the keys list takes no tap", () => {
     const shown = shownRows();
     assertEqual([...shown.keys()].join(), "0,2", "the gap is no row");
     // the middle of the slot between the rows
-    const gapY = (shown.get(0).y + shown.get(2).y) / 2;
+    const gapY = (rowOf(shown, 0).y + rowOf(shown, 2).y) / 2;
     assertEqual(dispatch.mMenuRowAt(160, gapY), -1, "nothing there");
     tap(160, gapY);
     assertEqual(
@@ -318,10 +354,10 @@ bigTest("a gap in the keys list takes no tap", () => {
       false,
       "a tap on it waits for no key",
     );
-    assertEqual(keysScreen.cursor(), 0, "or moves the cursor");
+    assertEqual(keysCursor(), 0, "or moves the cursor");
     tapRow(2);
     assertEqual(state.menuState.bindGrab, true, "the row after it does");
-    assertEqual(keysScreen.cursor(), 2, "and takes it");
+    assertEqual(keysCursor(), 2, "and takes it");
   } finally {
     state.menuState.bindGrab = false;
     game.bindnames = rows;
@@ -356,20 +392,20 @@ bigTest(
         ["More", tapMore],
         ["the title", () => tap(160, 10)],
         ["beside the menu", () => tap(-20, 100)],
-      ]
+      ] as const
     ) {
       tapRow(0);
       assertEqual(state.menuState.bindGrab, true, "waits again");
       tapIt();
       assertEqual(state.menuState.bindGrab, false, what + " cancels");
       assertEqual(state.menuState.mState, state.m_keys, what + " stays");
-      assertEqual(keysScreen.cursor(), 0, what + " leaves the cursor");
+      assertEqual(keysCursor(), 0, what + " leaves the cursor");
       assertEqual(bound(), "+attack", what + " leaves the key");
     }
 
     // a mouse then finds the cursor on the small list's page
     for (let i = 0; i < 4; i++) tapMore();
-    const at = keysScreen.cursor();
+    const at = keysCursor();
     assertEqual(at > 17, true, "paged to " + at);
     touch(false);
     assertEqual(shownRows().has(at), true, "the small list shows it");

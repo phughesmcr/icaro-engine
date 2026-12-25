@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { cl, clEntities } from "../../src/client/session.ts";
 import {
@@ -16,8 +14,8 @@ import {
 } from "../../src/fx/surface.ts";
 import { Entity } from "../../src/sim/entity_types.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
-import { mod_brush } from "../../src/sim/model/types.ts";
-import { SURF_PLANEBACK } from "../../src/sim/model/types_brush.ts";
+import { mod_brush, type Model } from "../../src/sim/model/types.ts";
+import { SURF_PLANEBACK, Texture } from "../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
 const CONFIG = `
@@ -36,8 +34,9 @@ r_part snow
 `;
 
 /** A ceiling 128 units square at height 128, facing down, in the open */
-function ceiling(texture, entities = "") {
-  const sky = { name: texture };
+function ceiling(texture: string, entities = "") {
+  const sky = new Texture();
+  sky.name = texture;
   return makeBrushModel({
     name: "maps/rain.bsp",
     type: mod_brush,
@@ -56,7 +55,7 @@ function ceiling(texture, entities = "") {
 }
 
 /** Runs `fn` with `world` as the level and the CONFIG effects loaded */
-function withLevel(world, fn) {
+function withLevel(world: Model, fn: () => void) {
   const saved = [
     r_particledesc.string,
     r_part_rain.value,
@@ -64,7 +63,7 @@ function withLevel(world, fn) {
     cl.numEntities,
     clEntities[0],
     cl.modelPrecache,
-  ];
+  ] as const;
   try {
     r_particledesc.string = "classic";
     r_part_rain.value = 1; // their defaults, which registration would set
@@ -98,7 +97,7 @@ const eye = new Float32Array(3);
  * Runs `fn` with every random number 0.5: a drop is then kept within 768 units
  * of the eye and culled beyond
  */
-function withEvenOdds(fn) {
+function withEvenOdds(fn: () => void) {
   const random = Math.random;
   Math.random = () => 0.5;
   try {

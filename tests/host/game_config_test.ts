@@ -2,7 +2,6 @@
 // <com_gamedir>/config.cfg: which one exec reads and which one is written.
 // Directories stay mounted, so the tests run in order, each mounting over the
 // ones before, as -hipnotic -game <dir> would.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the client graph in its established safe import order.
 import { keyState } from "../../src/console/keys/key_state.ts";
@@ -68,10 +67,10 @@ for (
 // clInit registers it in the engine
 cvar.cvarRegisterVariable(keys.cfg_unbindall);
 
-function makePak(entries) {
+function makePak(entries: Record<string, string>): Uint8Array {
   const bodies = Object.entries(entries).map((
     [name, text],
-  ) => [name, new TextEncoder().encode(text)]);
+  ) => [name, new TextEncoder().encode(text)] as const);
   let dirofs = 12;
   for (const [, body] of bodies) dirofs += body.length;
   const bytes = new Uint8Array(dirofs + 64 * bodies.length);
@@ -91,7 +90,10 @@ function makePak(entries) {
   return bytes;
 }
 
-async function mount(name, entries) {
+async function mount(
+  name: string,
+  entries: Record<string, string>,
+): Promise<void> {
   const root = await Deno.makeTempDir();
   try {
     await Deno.mkdir(root + "/" + name);
@@ -106,15 +108,17 @@ async function mount(name, entries) {
 const STOCK_CFG = "unbindall\nbind a +lookup\nbind d +moveup\n" +
   "bind t messagemode\n";
 
-const bind = (key) => keyState.keybindings[keyStringToKeynum(key)] || "";
+const bind = (key: string) =>
+  keyState.keybindings[keyStringToKeynum(key)] || "";
 const moveBinds = () => ["w", "a", "d", "SPACE"].map(bind);
 const WEB = ["+forward", "+moveleft", "+moveright", "+jump"];
 
 function clearStorage() {
-  const stale = [];
+  const stale: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (
+      key !== null &&
       /^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_|[a-z]+_cvar_)/
         .test(key)
     ) stale.push(key);
@@ -122,13 +126,13 @@ function clearStorage() {
   for (const key of stale) localStorage.removeItem(key);
 }
 
-function run(text) {
+function run(text: string): void {
   cmd.cbufAddText(text);
   while (!cmd.cbufIsEmpty()) cmd.cbufExecute();
 }
 
 // A page load: the engine's start state, the stored configs, then quake.rc
-function startup(stored, check) {
+function startup(stored: Record<string, string>, check: () => void): void {
   const speeds = ["cl_forwardspeed", "cl_backspeed"];
   const oldBinds = keyState.keybindings.slice();
   try {
@@ -150,7 +154,7 @@ function startup(stored, check) {
 }
 
 // hostWriteConfiguration needs a host that finished hostInit
-function written(fn) {
+function written<T>(fn: () => T): T {
   const initialized = hostState.hostInitialized;
   hostState.hostInitialized = true;
   try {
@@ -177,7 +181,7 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
     assertJson(bind("a"), "+moveleft", "nothing from hipnotic");
     assertJson(written(hostWriteConfiguration), true, "written");
     assertJson(
-      localStorage.getItem("quake_config").includes('"w" "impulse 1"'),
+      localStorage.getItem("quake_config")?.includes('"w" "impulse 1"'),
       true,
       "saved to the same key",
     );
@@ -222,8 +226,8 @@ Deno.test("a key the player unbinds stays unbound at the next start, unless cfg_
     });
     return saved;
   };
-  const next = (saved) => {
-    let binds = [];
+  const next = (saved: string) => {
+    let binds: string[] = [];
     startup({ [hostConfigKey()]: saved }, () => {
       binds = [bind("t"), bind("w"), bind("a")];
     });
@@ -269,7 +273,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     assertJson(written(hostWriteConfiguration), true, "written");
     assertJson(localStorage.getItem("quake_config"), id1, "id1's untouched");
     assertJson(
-      localStorage.getItem("quake_config_hipnotic").includes(
+      localStorage.getItem("quake_config_hipnotic")?.includes(
         '"a" "+lookup"',
       ),
       true,
@@ -285,7 +289,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
   // over another base: its id1's, never id's data's
   try {
     saveSetContent("static/librequake");
-    const stored = {
+    const stored: Record<string, string> = {
       quake_config: id1,
       quake_config_hipnotic: 'bind "w" "impulse 2"\n',
     };
@@ -362,7 +366,9 @@ Deno.test("hiding or leaving the page, or quitting, saves the config, but not be
       assertJson(saved(), stored, "left alone");
       run("");
 
-      for (const [name, fire] of [["hidden", hide], ["pagehide", leave]]) {
+      for (
+        const [name, fire] of [["hidden", hide], ["pagehide", leave]] as const
+      ) {
         keys.keySetBinding("w".charCodeAt(0), "impulse 9");
         localStorage.removeItem(hostConfigKey());
         fire();
@@ -383,7 +389,7 @@ const MOD_CFG = "unbindall\nbind w impulse10\nbind a +lookup\n";
 
 Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", async () => {
   await mount("quoth", { "default.cfg": MOD_CFG });
-  const check = (message) => {
+  const check = (message: string) => {
     assertJson(moveBinds(), ["impulse10", "+lookup", "", ""], message);
   };
 
@@ -404,7 +410,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
   ];
   const values = () => changes.map(([name]) => cvar.cvarVariableString(name));
 
-  const reset = (answer) => {
+  const reset = (answer: string) => {
     cmd.cmdExecuteString("menu_options");
     menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
@@ -446,7 +452,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
 Deno.test("a saved cvar belongs to its game directory and the ones above", () => {
   // quoth is searched first, hipnotic below it; elsewhere isn't mounted
-  const register = (name) => {
+  const register = (name: string) => {
     const variable = new cvar_registry.Cvar(name, "1", true);
     cvar.cvarRegisterVariable(variable);
     return variable;

@@ -1,8 +1,7 @@
 // Sound with a fake AudioContext set up for the whole file (output.ts,
 // sample_cache.ts): the cache rate (pitch), channel limits and ambient silencing.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import { addFakePack, makeWav, withSound } from "../support/fake_audio.ts";
 const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
@@ -32,7 +31,9 @@ Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is e
   withSound((ctx) => {
     // 11 kHz source: kept sample for sample
     const sfx11 = snd_dma.sPrecacheSound("test/tone11.wav");
+    assertExists(sfx11);
     const sc11 = snd_mem.sLoadSound(sfx11);
+    assertExists(sc11);
     assertEqual(sc11.length, 1000, "11 kHz length");
     for (let i = 0; i < 1000; i++) {
       if (sc11.data[i] !== (i & 0xff)) {
@@ -41,9 +42,10 @@ Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is e
     }
 
     // 22 kHz source: C decimates by exactly 2
-    const sc22 = snd_mem.sLoadSound(
-      snd_dma.sPrecacheSound("test/tone22.wav"),
-    );
+    const sfx22 = snd_dma.sPrecacheSound("test/tone22.wav");
+    assertExists(sfx22);
+    const sc22 = snd_mem.sLoadSound(sfx22);
+    assertExists(sc22);
     assertEqual(sc22.length, 500, "22 kHz decimated length");
     assertEqual(sc22.data[1], 2, "22 kHz takes every other sample");
 
@@ -114,6 +116,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
       root: { contents: -1, ambientSoundLevel: [255, 0, 0, 0] },
     }),
     frametime: 1,
+    forceunderwater: false,
   });
 
   try {

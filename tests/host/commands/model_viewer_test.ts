@@ -1,5 +1,4 @@
 // host/commands/model_viewer.ts: vibrate and the view* commands.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { serverState } from "../../support/server_state.ts";
@@ -12,8 +11,19 @@ const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
 await import("../../../src/client/view/view.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
+const { AliasHdr, MAliasFrameDesc } = await import(
+  "../../../src/sim/model/types_alias.ts"
+);
+const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const shared_mod = await import("../../../src/sim/model/known.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
+
+/** An alias model's header, with frames of these names */
+function aliasHeader(...names: string[]) {
+  return Object.assign(new AliasHdr(), {
+    frames: names.map((name) => Object.assign(new MAliasFrameDesc(), { name })),
+  });
+}
 
 Deno.test("vibrate with or without arguments prints nothing", () => {
   // Control: the capture sees an unregistered command's error (Ironwail's
@@ -53,18 +63,21 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     pr_strings.prSetStringsData(
       new TextEncoder().encode("\0player\0viewthing\0"),
     );
-    const edicts = [{ v: { classname: 1 } }, {
-      v: { classname: 8, modelindex: 3, frame: 0 },
-    }];
-    serverState.sv = { edicts: edicts, maxEdicts: 2 };
+    const player = new Edict(0, 105);
+    player.v.classname = 1;
+    const thing = new Edict(1, 105);
+    thing.v.classname = 8;
+    thing.v.modelindex = 3;
+    serverState.sv = Object.assign(new server.Server(), {
+      edicts: [player, thing],
+      maxEdicts: 2,
+    });
     server.sv.numEdicts = 2;
-    const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
-    client.cl.modelPrecache[3] = {
+    client.cl.modelPrecache[3] = Object.assign(new types_mod.Model(), {
       type: types_mod.mod_alias,
       numframes: 3,
-      cache: { data: { frames: frames } },
-    };
-    const thing = edicts[1];
+      cache: { data: aliasHeader("stand1", "stand2", "run1") },
+    });
 
     assertEqual(
       output(() => cmd.cmdExecuteString("viewnext")),
@@ -102,7 +115,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     mdl.needload = false;
     mdl.type = types_mod.mod_alias;
     mdl.numframes = 2;
-    mdl.cache.data = { frames: [{ name: "pose1" }, { name: "pose2" }] };
+    mdl.cache.data = aliasHeader("pose1", "pose2");
     cmd.cmdExecuteString("viewmodel progs/viewtest.mdl");
     assertEqual(
       client.cl.modelPrecache[3],
@@ -125,11 +138,11 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     cmd.cmdExecuteString("viewframe 0");
 
     // a brush model has no alias frames: the frame moves, no name is printed
-    client.cl.modelPrecache[3] = {
+    client.cl.modelPrecache[3] = Object.assign(new types_mod.Model(), {
       type: 0,
       numframes: 2,
       cache: { data: null },
-    };
+    });
     assertEqual(
       output(() => cmd.cmdExecuteString("viewnext")),
       "",

@@ -1,10 +1,16 @@
 // host/ and server/commands/client.ts: rate, kick, pause and status. A guest (a client that
 // joined over a network driver) can't kick or pause, and its status shows no
 // one else's address.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../../support/assert.ts";
 import { qcvm } from "../../../src/vm/progs.ts";
+import { TC_ClientHost } from "../../support/client_host_bind.ts";
+import { fakeLocalServerLink } from "../../support/host_fakes.ts";
 import { printed } from "../../support/host_commands.ts";
 import {
   guestClient,
@@ -21,6 +27,8 @@ const cmd_state = await import("../../../src/console/cmd_state.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import("../../../src/console/cvar_registry.ts");
 const server = await import("../../../src/server/state.ts");
+const { ClientStatic } = await import("../../../src/client/session.ts");
+const { SizeBuf, szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { ca_connected, clientHostState } = await import(
   "../../../src/host/client_port.ts"
 );
@@ -51,7 +59,10 @@ Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
 
 Deno.test("a guest can't kick the host (or anyone) in co-op", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   const pr = qcvm.prGlobalStruct;
+  assertExists(pr);
   const oldDeathmatch = pr.deathmatch;
   try {
     for (const deathmatch of [0, 1]) {
@@ -83,6 +94,9 @@ Deno.test("a guest can't kick the host (or anyone) in co-op", async () => {
 
 Deno.test("the host can still kick a guest from the console", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
+  assertExists(guestSocket);
   reset();
   try {
     // host_cmd.c's "can't kick yourself" compares with host_client; the
@@ -101,10 +115,13 @@ Deno.test("the host can still kick a guest from the console", async () => {
 
 Deno.test("a kick refuses the player's connection before dropping it", async () => {
   await setup();
+  assertExists(guestClient);
+  assertExists(guestSocket);
   reset();
   const saved = netDrivers[guestSocket.driver];
-  const calls = [];
+  const calls: string[] = [];
   netDrivers[guestSocket.driver] = {
+    ...saved,
     initialized: true,
     canSendMessage: () => false,
     refuse: (sock) => calls.push("refuse " + sock.address),
@@ -128,6 +145,7 @@ Deno.test("a kick refuses the player's connection before dropping it", async () 
 
 Deno.test("the console can't kick the local client", async () => {
   await setup();
+  assertExists(hostClient);
   reset();
   try {
     printed.length = 0;
@@ -143,6 +161,9 @@ Deno.test("the console can't kick the local client", async () => {
 
 Deno.test("the console can kick the client whose messages were read last", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
+  assertExists(guestSocket);
   reset();
   try {
     // a command's source decides who kicks: the console is no client, even
@@ -160,6 +181,8 @@ Deno.test("the console can kick the client whose messages were read last", async
 
 Deno.test("a guest can't pause; the loopback player can", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   // host.ts registers pausable in hostInitLocal, which this test skips
   if (cvar.cvarFindVar("pausable") === null) {
     cvar.cvarRegisterVariable(new cvar_registry.Cvar("pausable", "1"));
@@ -176,7 +199,7 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
       "guest told",
     );
     const rd = server.sv.reliableDatagram;
-    const setpause = (on) => [24, on].join(); // svc_setpause, the byte
+    const setpause = (on: number) => [24, on].join(); // svc_setpause, the byte
     const tail = () =>
       Array.from(rd.data.subarray(Math.max(0, rd.cursize - 2), rd.cursize))
         .join();
@@ -198,6 +221,8 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
 
 Deno.test("setpause sets the pause and does nothing twice; a guest can't, pausable 0 refuses", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   if (cvar.cvarFindVar("pausable") === null) {
     cvar.cvarRegisterVariable(new cvar_registry.Cvar("pausable", "1"));
   }
@@ -234,10 +259,13 @@ Deno.test("setpause sets the pause and does nothing twice; a guest can't, pausab
 
 Deno.test("a guest's status shows only its own address", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   reset();
   try {
     // addresses as status prints them, one line under each player
-    const shows = (text, address) => text.includes("   " + address + "\n");
+    const shows = (text: string, address: string) =>
+      text.includes("   " + address + "\n");
 
     runAs(guestClient, "status");
     let out = queued(guestClient);
@@ -275,13 +303,15 @@ Deno.test("a guest's status shows only its own address", async () => {
 
 Deno.test("a listen server's console kicks under the host player's name (host_cmd.c)", async () => {
   await setup();
+  assertExists(guestClient);
+  assertExists(guestSocket);
   reset();
   const host = clientHostState.host;
   // a client that isn't dedicated: hostDedicated reads its cls.state
-  clientHostState.host = {
-    cls: { state: ca_connected },
+  clientHostState.host = TC_ClientHost({
+    cls: Object.assign(new ClientStatic(), { state: ca_connected }),
     cl_name: { string: "Ranger" },
-  };
+  });
   try {
     cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
     assert(queued(guestClient).includes("Kicked by Ranger"), "by name");
@@ -296,20 +326,26 @@ Deno.test("the console's kick goes to a Worker's server as typed, not as a clien
   await setup();
   reset();
   const host = clientHostState.host;
-  const message = { data: new Uint8Array(64), cursize: 0 };
-  clientHostState.host = {
-    cls: { state: ca_connected, demoplayback: false, message },
+  const message = new SizeBuf();
+  szAlloc(message, 64);
+  clientHostState.host = TC_ClientHost({
+    cls: Object.assign(new ClientStatic(), {
+      state: ca_connected,
+      demoplayback: false,
+      message,
+    }),
     cl_name: { string: "Ranger" },
-  };
+  });
   // the page's server never runs: the Worker's does, or another host's
   server.sv.active = false;
   const sent: string[] = [];
   let running = true;
   local_server.setLocalServerLink({
+    ...local_server.localServer(),
     get active() {
       return running;
     },
-  }, { command: (text) => sent.push(text) });
+  }, fakeLocalServerLink({ command: (text) => sent.push(text) }));
   try {
     cmd.cmdExecuteString("kick # 2 bye  now", cmd_state.srcCommand);
     cmd.cmdExecuteString('kick "Some one" "so long"', cmd_state.srcCommand);
@@ -335,6 +371,9 @@ Deno.test("the console's kick goes to a Worker's server as typed, not as a clien
 
 Deno.test("with no client on its thread, the server's console kicks as its host player, else as Console", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
+  assertExists(guestSocket);
   const host = clientHostState.host;
   const { name } = hostClient;
   clientHostState.host = null;

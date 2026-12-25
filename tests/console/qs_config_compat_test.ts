@@ -1,7 +1,10 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { keyState } from "../../src/console/keys/key_state.ts";
-import { assertEqual } from "../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../support/assert.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 import { conState } from "../../src/console/console_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
@@ -9,7 +12,7 @@ import { conState } from "../../src/console/console_state.ts"; // QuakeSpasm-fam
 
 // Bootstrap the client graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const THREE = await import("three");
 const common = await import("../../src/console/print.ts");
@@ -56,7 +59,7 @@ const { TR_BindClient, TR_DrawParticles } = await import(
 );
 TR_BindClient();
 
-const printed = [];
+const printed: string[] = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -69,14 +72,14 @@ cmd.cbufInit();
 cmd.cmdInit(); // registers set and seta (the cvar commands)
 keys.keyInit();
 
-function exec(text) {
+function exec(text: string): string {
   printed.length = 0;
   cmd.cbufAddText(text);
   cmd.cbufExecute();
   return printed.join("");
 }
 
-const PAD_KEYS = [
+const PAD_KEYS: (readonly [name: string, key: number])[] = [
   ["MOUSE4", keyCodes.K_MOUSE4],
   ["MOUSE5", keyCodes.K_MOUSE5],
   ["LTHUMB", K_LTHUMB],
@@ -91,7 +94,7 @@ const PAD_KEYS = [
   ["RTRIGGER", K_RTRIGGER],
   ["PRINTSCREEN", K_PRINTSCREEN],
   // QuakeSpasm and Ironwail's keypad
-  ...[
+  ...([
     "SLASH",
     "STAR",
     "MINUS",
@@ -108,7 +111,7 @@ const PAD_KEYS = [
     "ENTER",
     "INS",
     "DEL",
-  ].map((name) => ["KP_" + name, keyCodes["K_KP_" + name]]),
+  ] as const).map((name) => [`KP_${name}`, keyCodes[`K_KP_${name}`]] as const),
 ];
 
 Deno.test("QuakeSpasm's mouse, controller and keypad key names, and Ironwail's PRINTSCREEN, bind", () => {
@@ -195,6 +198,7 @@ Deno.test("seta archives, and the saved config brings the cvar back", () => {
     exec("seta qcc_mine 7\n");
     exec("seta qcc_engine 3\n");
     const mine = cvar.cvarFindVar("qcc_mine");
+    assertExists(mine);
     assertEqual(mine.archive, true, "seta archives a new cvar");
     assertEqual(engine.archive, true, "seta archives an engine cvar");
     assertEqual(engine.string, "3", "engine cvar set");
@@ -297,7 +301,7 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", async
   }
 
   // the alpha of the background's quad, or null when it draws none
-  const bg = (lines) => {
+  const bg = (lines: number) => {
     drawBeginFrame();
     drawConsoleBackground(lines);
     return d2dList.quads === 0 ? null : d2dList.color[3] / 255;
@@ -350,17 +354,23 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
 
     TR_DrawParticles();
     assertEqual(scene.children.length, 1, "drawn at 1");
-    const material = scene.children[0].material;
+    const [sprite] = scene.children;
+    assertInstanceOf(sprite, THREE.Sprite);
+    const { material } = sprite;
     const dot = material.map;
+    assertExists(dot);
     assertEqual(dot.magFilter, THREE.LinearFilter, "id's dot is linear");
 
     cvar.cvarSet("r_particles", "2");
     TR_DrawParticles();
     const square = material.map;
     if (square === dot) throw new Error("r_particles 2 kept the dot");
+    assertInstanceOf(square, THREE.DataTexture);
+    const { data } = square.image;
+    assertExists(data);
     assertEqual(square.magFilter, THREE.NearestFilter, "square is nearest");
     // The square fills the dot's 4x4 corner of the 8x8 texture
-    const a = (x, y) => square.image.data[(y * 8 + x) * 4 + 3];
+    const a = (x: number, y: number) => data[(y * 8 + x) * 4 + 3];
     assertEqual(a(0, 0), 255, "corner solid");
     assertEqual(a(3, 3), 255, "square solid");
     assertEqual(a(4, 0), 0, "outside clear");

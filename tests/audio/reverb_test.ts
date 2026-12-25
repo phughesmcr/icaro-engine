@@ -1,9 +1,13 @@
 // The reverbs a client program sets up (reverb.ts): the properties it
 // writes, the impulse responses made from them and the slot that is heard.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
-import { withSound } from "../support/fake_audio.ts";
+import {
+  assert,
+  assertEqual,
+  assertInstanceOf,
+  assertJson,
+} from "../support/assert.ts";
+import { FakeGain, withSound } from "../support/fake_audio.ts";
 import { webAudioNodes } from "../../src/platform/browser/audio/web_audio_device.ts";
 import {
   REVERB_FLOATS,
@@ -34,7 +38,7 @@ function props({ decay = 1.5, gain = 0.3, late = 1, refl = 0.5 } = {}) {
 
 const SIZE = REVERB_FLOATS * 4;
 
-function energy(ir, from, to) {
+function energy(ir: Float32Array, from: number, to: number): number {
   let sum = 0;
   for (let i = from; i < to; i++) sum += ir[i] * ir[i];
   return sum;
@@ -107,11 +111,12 @@ Deno.test("a slot out of range is refused and a setup changes what is heard", ()
 
 Deno.test("the slot a program picks fades in beside the master gain", () => {
   withSound((ctx) => {
-    const master = webAudioNodes().masterGain;
+    const master = webAudioNodes()?.masterGain;
+    assertInstanceOf(master, FakeGain);
     // nothing is set up for slot 7, and 0 is none
     sReverbSelect(0);
     sReverbSelect(7);
-    assertEqual(ctx.convolvers, undefined);
+    assertEqual(ctx.convolvers.length, 0);
     assertEqual(sReverbPicked(), 0);
 
     sReverbSetup(7, props(), SIZE);
@@ -119,7 +124,7 @@ Deno.test("the slot a program picks fades in beside the master gain", () => {
     assertEqual(sReverbPicked(), 7);
     const first = ctx.convolvers[0];
     assertEqual(first.normalize, false);
-    assertEqual(first.buffer.channels.length, 2);
+    assertEqual(first.buffer?.channels.length, 2);
     assert(master.outputs.some(([node]) => node === first), "not tapped");
     const wet = first.outputs[0][0];
     assertEqual(wet.gain.value, 1);

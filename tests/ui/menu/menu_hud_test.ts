@@ -1,9 +1,9 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { assertEqual } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
@@ -26,10 +26,14 @@ const { scr_clock, scrScores } = await import(
 );
 const { cl } = await import("../../../src/client/session.ts");
 
+/** Moves the mouse to a point in the 320x200 menu space */
+type Move = (vx: number, vy: number) => void;
+/** Presses a mouse button at a point, as web_input.ts does */
+type Press = (vx: number, vy: number, key: number) => void;
+
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
-function withMenu(fn) {
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+function withMenu(fn: (move: Move, press: Press) => void): void {
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
   const oldBindings = keyState.keybindings.slice();
   const oldMouse = menu_dispatch.ui_mouse.value;
 
@@ -41,11 +45,9 @@ function withMenu(fn) {
 
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    // Move the mouse to a point in the 320x200 menu space
-    const move = (vx, vy) =>
+    const move: Move = (vx, vy) =>
       menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
-    // Press a mouse button at a point, as web_input.ts does
-    const press = (vx, vy, key) => {
+    const press: Press = (vx, vy, key) => {
       menu_dispatch.mMouseButton(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
       menu_dispatch.mKeydown(key);
     };
@@ -54,7 +56,6 @@ function withMenu(fn) {
     menu_dispatch.ui_mouse.value = oldMouse;
     menu_dispatch.ui_mouse.string = String(oldMouse);
     keyState.keybindings.splice(0, keyState.keybindings.length, ...oldBindings);
-    if (!hadWindow) delete globalThis.window;
   }
 }
 
@@ -64,7 +65,7 @@ function keysScroll() {
 }
 
 // Scrolls the keys menu to the top and puts the cursor on row
-function keysSelect(move, row) {
+function keysSelect(move: Move, row: number): void {
   for (let i = 0; i < 20; i++) menu_dispatch.mKeydown(keyCodes.K_MWHEELUP);
   assertEqual(keysScroll(), 0, "keys menu scrolled to the top");
   move(100, 48 + row * 8 + 4);
@@ -192,16 +193,18 @@ Deno.test("a mouse position without a surface size leaves the cursor alone", () 
     assertEqual(menu_dispatch.mMenuRowAt(100, NaN), -1, "NaN y hits no row");
 
     move(100, 32 + 1 * 20 + 10); // cursor on Multiplayer
-    menu_dispatch.mMousemove(400, 300, undefined, undefined);
+    // typed as numbers, but there are none: the size is undefined
+    const noSize: number[] = [];
+    menu_dispatch.mMousemove(400, 300, noSize[0], noSize[1]);
     menu_dispatch.mMousemove(400, 300, 0, 0);
-    menu_dispatch.mMouseButton(400, 300, 1024, undefined);
+    menu_dispatch.mMouseButton(400, 300, 1024, noSize[1]);
     menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
     assertEqual(
       menuState.mState,
       menu_state_ns.m_main,
       "the bad click opens nothing",
     );
-    menu_dispatch.mTouchInput(400, 300, 1024, undefined);
+    menu_dispatch.mTouchInput(400, 300, 1024, noSize[1]);
     assertEqual(
       menuState.mState,
       menu_state_ns.m_main,
@@ -244,7 +247,7 @@ Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
   withMenu((move) => {
     cmd.cmdExecuteString("menu_main");
     move(100, 32 + 10); // cursor on Single Player
-    let answer = null;
+    let answer: boolean | null = null;
     keys.keyBeginModal((yes) => {
       answer = yes;
     });

@@ -1,7 +1,6 @@
 // draw2d.ts: the 2D command list and its atlas.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import {
   D2D_B_BLEND,
   D2D_B_CH,
@@ -42,7 +41,7 @@ import {
   D2D_BLEND_MODULATE,
 } from "../../src/platform/ports/draw_flags.ts";
 
-function batch(n) {
+function batch(n: number) {
   const o = n * D2D_BATCH_INTS;
   const b = d2dList.batches;
   return {
@@ -54,7 +53,7 @@ function batch(n) {
   };
 }
 
-function quadPos(q) {
+function quadPos(q: number): number[] {
   return Array.from(d2dList.pos.subarray(q * 8, q * 8 + 8));
 }
 
@@ -109,6 +108,7 @@ Deno.test("a fill after a big picture uses the first atlas page's white texel", 
   d2dBeginFrame(640, 480);
   d2dFillRect(0, 0, 4, 4, d2dRGBA(1, 2, 3, 255));
   const page = d2dGetTexture(batch(0).tex);
+  assertExists(page);
   assertEqual(page.atlas, true, "atlas page");
   const u = d2dList.uv[0];
   assertEqual(u, 1 / page.width, "centre of the white block");
@@ -306,7 +306,7 @@ Deno.test("a polygon is a fan of triangles with a colour a vertex, its texture h
   );
   // the third triangle has vertices 0, 3, 4: the texture is clamped to 0..1
   const tex = image.tex;
-  const v = (q, k) => [
+  const v = (q: number, k: number) => [
     d2dList.uv[q * 8 + k * 2] * tex.width - image.x,
     d2dList.uv[q * 8 + k * 2 + 1] * tex.height - image.y,
   ];
@@ -322,6 +322,7 @@ Deno.test("a polygon without a picture is a flat colour on a white texel", () =>
   const colors = new Uint32Array([D2D_WHITE, D2D_WHITE, D2D_WHITE]);
   d2dDrawFan(null, verts, colors, 3);
   const tex = d2dGetTexture(d2dList.batches[D2D_B_TEX]);
+  assertExists(tex);
   assertEqual(tex.atlas, true, "an atlas page's");
   const u = d2dList.uv[0] * tex.width;
   assertEqual(u, 1, "the middle of the white 2x2 block");
@@ -351,7 +352,8 @@ Deno.test("a line is a quad of its width centred on it, and a rotated picture tu
     [54, 36, 54, 44, 46, 44, 46, 36].join(),
     "turned a quarter, clockwise on the screen",
   );
-  const u = (k) => Math.round(d2dList.uv[k] * image.tex.width - image.x);
+  const u = (k: number) =>
+    Math.round(d2dList.uv[k] * image.tex.width - image.x);
   assertEqual([u(0), u(2), u(4), u(6)].join(), [0, 8, 8, 0].join(), "texels");
 });
 
@@ -379,7 +381,7 @@ Deno.test("a render target is a picture on a page of its own with no texels, dra
   assertEqual(image.tex.pixels.length, 0, "no texels");
   assertEqual(image.tex.atlas, false);
   assertEqual(
-    image.tex.target.format + "," + image.tex.target.nearest,
+    image.tex.target?.format + "," + image.tex.target?.nearest,
     "2,true",
   );
 

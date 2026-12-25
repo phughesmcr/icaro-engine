@@ -1,6 +1,5 @@
 // swIsServerKey (src/host/server_worker_protocol.ts): the settings a server
 // in a Worker writes that the page keeps.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { swIsServerKey } from "../../src/host/server_worker_protocol.ts";

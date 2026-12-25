@@ -1,5 +1,4 @@
 // cmd.ts: the command buffer (cbufInsertText, cbufExecute and its size).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 
@@ -31,7 +30,7 @@ const sprintf_ns = await import("../../src/console/sprintf.ts");
 const cbuf = await import("../../src/console/cbuf.ts");
 const cmdArgs = await import("../../src/console/cmd_args.ts");
 
-const printed = [];
+const printed: string[] = [];
 
 print.conSetPrintFunctions(
   (fmt, ...args) =>
@@ -41,7 +40,7 @@ print.conSetPrintFunctions(
   () => {},
 );
 
-function output(fn) {
+function output(fn: () => void): string {
   printed.length = 0;
   fn();
   return printed.join("");
@@ -56,14 +55,11 @@ cmd.cmdInit();
 hostInitCommands(quakeGame);
 
 // a command that records its arguments
-const ran = [];
+const ran: string[] = [];
 
-cmd.cmdAddCommand(
-  "zz_record",
-  () => ran.push(cmd.cmdArgs() === null ? "" : cmd.cmdArgs()),
-);
+cmd.cmdAddCommand("zz_record", () => ran.push(cmd.cmdArgs() ?? ""));
 
-const argv1 = [];
+const argv1: string[] = [];
 cmd.cmdAddCommand(
   "zz_argv",
   () => argv1.push(cmd.cmdArgv(1) + "#" + cmd.cmdArgc()),
@@ -91,7 +87,7 @@ Deno.test("an argescape string is one argument of one command, whatever it holds
           '"': '\\"',
           "\\": "\\\\",
           $: "\\$",
-        })[c]) +
+        })[c] ?? c) +
       '"' :
       '"' + t + '"';
     argv1.length = 0;
@@ -104,7 +100,7 @@ Deno.test("an argescape string is one argument of one command, whatever it holds
 });
 
 Deno.test("argescape strings joined without a space stay inside their command", () => {
-  const e = (t) => '\\"' + t.replace(/[\\"]/g, (c) => "\\" + c) + '"';
+  const e = (t: string) => '\\"' + t.replace(/[\\"]/g, (c) => "\\" + c) + '"';
   const s = 'x"; zz_record evil; "y';
   const joined = [
     "zz_argv " + e(s) + e(s),
@@ -122,7 +118,7 @@ Deno.test("argescape strings joined without a space stay inside their command", 
   }
 });
 
-function execute(text) {
+function execute(text: string): string[] {
   ran.length = 0;
   cmd.cbufAddText(text);
   cmd.cbufExecute();
@@ -169,7 +165,7 @@ Deno.test("the command buffer holds 1<<18 bytes (QuakeSpasm/Ironwail)", () => {
 });
 
 Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_RemoveCommand restores the older twin", () => {
-  const hits = [];
+  const hits: string[] = [];
   cmd.cmdAddCommand("zz_CaseCmd", () => hits.push("older"));
   cmd.cmdAddCommand("zz_casecmd", () => hits.push("newer"));
   try {
@@ -200,7 +196,7 @@ Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_
 
 Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow", () => {
   const buf = new cbuf.CommandBuffer(32);
-  const lines = [];
+  const lines: unknown[][] = [];
 
   // Fill part of the buffer, consume first line with wait() so head > 0
   buf.addText("alpha\nbeta\n", "a.cfg");
@@ -235,7 +231,7 @@ Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow",
 
 Deno.test("CommandBuffer insertText uses headroom when available and shifts in place otherwise", () => {
   const buf = new cbuf.CommandBuffer(64);
-  const events = [];
+  const events: string[] = [];
 
   // 1) Headroom path: consume a long first line, pause, then insert short line
   buf.addText("first_long_command\ntrailing\n", "outer.cfg");
@@ -274,7 +270,7 @@ Deno.test("CommandBuffer insertText uses headroom when available and shifts in p
 
 Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and handles 0x80..0x9F + 100KB lines", () => {
   const buf = new cbuf.CommandBuffer();
-  const ran = [];
+  const ran: [line: string, mark: number][] = [];
 
   buf.addText("local_cmd");
   buf.addMarkedText("srv_a; srv_b; srv_c\nsrv_d\n", cbuf.CMD_MARK_SERVER);
@@ -322,9 +318,9 @@ Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and 
 
 Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctuation, MAX_ARGS, and CheckParm", () => {
   // Reference tokenizer using common.comParse directly
-  function refTokenize(text) {
-    const tokens = [];
-    let args = null;
+  function refTokenize(text: string) {
+    const tokens: string[] = [];
+    let args: string | null = null;
     let pos = 0;
     const state = { comToken: "" };
     while (true) {
@@ -380,7 +376,7 @@ Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctu
 
 Deno.test("CommandBuffer handles partial lines across addText calls and addMarkedText separation", () => {
   const buf = new cbuf.CommandBuffer();
-  const lines = [];
+  const lines: unknown[][] = [];
 
   // Partial line split across consecutive addText calls
   buf.addText("zz_record ", "split.cfg");
@@ -405,7 +401,7 @@ Deno.test("CommandBuffer handles partial lines across addText calls and addMarke
 
 Deno.test("CommandBuffer carries marks across semicolons even across chunk boundaries", () => {
   const buf = new cbuf.CommandBuffer();
-  const lines = [];
+  const lines: unknown[][] = [];
 
   // Marked fragment continued by unmarked text containing ';' and a subsequent local line
   buf.addMarkedText("srv_part", cbuf.CMD_MARK_SERVER);
@@ -424,7 +420,7 @@ Deno.test("CommandBuffer carries marks across semicolons even across chunk bound
 
 Deno.test("CommandBuffer wait pauses mid-chunk and insertText runs ahead of remaining commands", () => {
   const buf = new cbuf.CommandBuffer();
-  const ran = [];
+  const ran: string[] = [];
 
   buf.addText("a; b; c\nd\n", "main.cfg");
   buf.execute((line, source) => {
@@ -454,7 +450,7 @@ Deno.test("CommandBuffer wait pauses mid-chunk and insertText runs ahead of rema
 });
 
 Deno.test("a qcinterceptable command is the QC hook's first, a client's line is not", () => {
-  const ran = [];
+  const ran: string[] = [];
   cmd.cmdAddCommand("cmdtest_icept", () => ran.push("engine"), 0, true);
   cmd.cmdAddCommand("cmdtest_plain", () => ran.push("plain"));
   cmd.cmdAddCommand("cmdtest_qconly", null, 0, true);

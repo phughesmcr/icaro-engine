@@ -1,14 +1,18 @@
 // host/ and server/commands/level.ts: map and the level change, from the
 // page. changelevel to a map that isn't there is the server's alone:
 // tests/server/commands/level_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import "../../support/page_hooks.ts";
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import "../../support/host_commands_client.ts";
 import { output } from "../../support/host_commands.ts";
+import {
+  fakeGameClient,
+  fakeLocalServerLink,
+} from "../../support/host_fakes.ts";
 import { waitFor } from "../../support/net_driver.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
@@ -76,12 +80,14 @@ Deno.test("map and load on a client without its server Worker say there is no lo
   let plaquesDown = 0;
   try {
     client.cls.state = client_host.ca_disconnected;
-    gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
+    gameClientState.client = fakeGameClient({
+      endLoadingPlaque: () => plaquesDown++,
+    });
     if (cvar.cvarFindVar("deathmatch") === null) {
       cvar.cvarRegisterVariable(rules.deathmatch);
     }
     cvar.cvarSet("deathmatch", "1");
-    const said = (line) =>
+    const said = (line: string) =>
       output(() => cmd.cmdExecuteString(line, cmd_state.srcCommand));
     assertEqual(
       said("map start"),
@@ -94,7 +100,7 @@ Deno.test("map and load on a client without its server Worker say there is no lo
       "load",
     );
     assertEqual(plaquesDown, 2, "both take the plaque down");
-    setLocalServerLink(localServer(), {});
+    setLocalServerLink(localServer(), fakeLocalServerLink());
     said("map nosuchmap");
     await waitFor(() => plaquesDown > 2, 10000, "the failed fetch");
     assertEqual(plaquesDown, 3, "so does a map that can't be fetched");
@@ -110,17 +116,19 @@ Deno.test("map and load on a client without its server Worker say there is no lo
 Deno.test("a map or load still fetching its map doesn't start once the player leaves or starts another", async () => {
   const oldState = client.cls.state;
   const oldClient = gameClientState.client;
-  const { onServerShutdown } = client_host.clientHostState.host;
+  const { host } = client_host.clientHostState;
+  assertExists(host);
+  const { onServerShutdown } = host;
   const oldBases = comGetLooseFileBasePaths();
   const dir = await Deno.makeTempDir({ prefix: "icaro-level-test-" });
-  const spawned = [];
+  const spawned: string[] = [];
   let plaquesDown = 0;
   let roomsDropped = 0;
   let maps = 0;
-  const run = (line) =>
+  const run = (line: string) =>
     output(() => cmd.cmdExecuteString(line, cmd_state.srcCommand));
   /** Runs map or load of a map to fetch, then `then`, and waits for the map. */
-  const fetching = async (command, then) => {
+  const fetching = async (command: string, then: string) => {
     const name = "far" + maps++;
     const file = "maps/" + name + ".bsp";
     await Deno.writeFile(dir + "/" + file, new Uint8Array(100));
@@ -143,16 +151,17 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
     await Deno.mkdir(dir + "/maps");
     comSetLooseFileBasePaths([dir + "/"]);
     client.cls.state = client_host.ca_disconnected;
-    gameClientState.client = {
+    gameClientState.client = fakeGameClient({
       beginLoadingPlaque: () => {},
       endLoadingPlaque: () => plaquesDown++,
-    };
-    client_host.clientHostState.host.onServerShutdown = (dropped) => {
+    });
+    host.onServerShutdown = (dropped) => {
       if (dropped === true) roomsDropped++;
     };
-    setLocalServerLink(localServer(), {
-      spawn: (_text, map) => spawned.push(map),
-    });
+    setLocalServerLink(
+      localServer(),
+      fakeLocalServerLink({ spawn: (_text, map) => spawned.push(map) }),
+    );
     for (const command of ["map", "load"]) {
       const file = await fetching(command, "");
       await waitFor(
@@ -178,7 +187,7 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
     setLocalServerLink(null, null);
     comSetLooseFileBasePaths(oldBases);
     localStorage.removeItem(saveKey("far"));
-    client_host.clientHostState.host.onServerShutdown = onServerShutdown;
+    host.onServerShutdown = onServerShutdown;
     gameClientState.client = oldClient;
     client.cls.state = oldState;
     await Deno.remove(dir, { recursive: true });
@@ -186,31 +195,35 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
 });
 
 Deno.test("a new map takes the last room or game server from the address, and leaves its own room there", async () => {
-  const old = { location: globalThis.location, history: globalThis.history };
   const oldState = client.cls.state;
   const location = {
     origin: "https://example.test",
     pathname: "/",
     search: "",
   };
-  let spawned = null;
+  const spawns: ((spawned: boolean) => void)[] = [];
   try {
     await TD_MountBase();
     client.cls.state = client_host.ca_disconnected;
-    globalThis.location = location;
-    globalThis.history = {
-      replaceState: (_state, _title, url) =>
+    using _location = stubGlobal("location", location);
+    using _history = stubGlobal("history", {
+      replaceState: (_state: unknown, _title: string, url: string) =>
         location.search = new URL(url).search,
-    };
-    setLocalServerLink(localServer(), {
-      spawn: (_text, _map, _save, done) => spawned = done,
     });
+    setLocalServerLink(
+      localServer(),
+      fakeLocalServerLink({
+        spawn: (_text, _map, _save, done) => spawns.push(done),
+      }),
+    );
     for (const last of ["?room=AAAA2222", "?base=icaro&connect=wss://a.test"]) {
       location.search = last;
       output(() => cmd.cmdExecuteString("map start", cmd_state.srcCommand));
       assertEqual(location.search, "", "left " + last);
 
       // The lobby answers before the page's next frame runs connect local
+      const spawned = spawns.pop();
+      assertExists(spawned);
       spawned(true);
       location.search = "?room=BBBB3333";
       const said = output(() => cmd.cbufExecute());
@@ -219,8 +232,6 @@ Deno.test("a new map takes the last room or game server from the address, and le
     }
   } finally {
     setLocalServerLink(null, null);
-    globalThis.location = old.location;
-    globalThis.history = old.history;
     client.cls.state = oldState;
   }
 });
@@ -228,7 +239,7 @@ Deno.test("a new map takes the last room or game server from the address, and le
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
   const oldClient = gameClientState.client;
-  const plaques = [];
+  const plaques: number[] = [];
   try {
     await TD_MountBase();
     client.cls.state = client_host.ca_dedicated;
@@ -243,9 +254,9 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     });
     client.cls.state = client_host.ca_connected;
     client.cls.signon = 4;
-    gameClientState.client = {
+    gameClientState.client = fakeGameClient({
       beginLoadingPlaque: () => plaques.push(client.cls.signon),
-    };
+    });
     output(() => spawn.svSpawnServer("start"));
     assertEqual(JSON.stringify(plaques), "[4]", "asked during the spawn");
   } finally {

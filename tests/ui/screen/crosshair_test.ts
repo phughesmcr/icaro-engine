@@ -1,12 +1,12 @@
 // Port-inventory gap G5: GLQuake's crosshair (gl_screen.c SCR_UpdateScreen)
 // is drawn at the centre of scrVrect, and shows
 // during demo playback.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const { drawBeginFrame, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
@@ -35,7 +35,9 @@ import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 TC_BindClient();
 
 await TD_MountBase();
-wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
+const gfxWad = pak.comFindFile("gfx.wad");
+assertExists(gfxWad);
+wad.wLoadWadFile(gfxWad.data.slice().buffer);
 drawInit();
 
 if (cvar.cvarFindVar("crosshair") === null) {
@@ -43,7 +45,10 @@ if (cvar.cvarFindVar("crosshair") === null) {
 }
 
 // Draws the crosshair with these fields of client.ts's cl and cls
-function crosshairAt(cl, cls) {
+function crosshairAt(
+  cl: Partial<typeof client.cl>,
+  cls: Partial<typeof client.cls>,
+): string {
   const restoreCl = TC_Set(client.cl, cl);
   const restoreCls = TC_Set(client.cls, cls);
   try {
@@ -54,7 +59,7 @@ function crosshairAt(cl, cls) {
     restoreCl();
   }
   // each glyph's top left, in physical pixels
-  const round = (v) => Math.round(v * 100) / 100;
+  const round = (v: number) => Math.round(v * 100) / 100;
   const out = [];
   for (let q = 0; q < d2dList.quads; q++) {
     out.push(
@@ -65,7 +70,7 @@ function crosshairAt(cl, cls) {
 }
 
 Deno.test("the crosshair is centred on scr_vrect and shows in demos", () => {
-  const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
+  const cl = { intermission: 0, paused: 0, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
   const restoreCl = TC_Set(client.cl, cl);
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
@@ -128,7 +133,7 @@ Deno.test("the crosshair is centred on scr_vrect and shows in demos", () => {
 });
 
 Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as before", () => {
-  const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
+  const cl = { intermission: 0, paused: 0, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
   const restoreCl = TC_Set(client.cl, cl);
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });

@@ -1,6 +1,6 @@
 // primitives.ts: fills, fades and the CSQC fill, against the 2D command list.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { D2DList } from "../../src/ui/draw2d.ts";
 import { assertJson } from "../support/assert.ts";
 import { drawn, red } from "../support/csqc_draw.ts";
 
@@ -89,7 +89,12 @@ Deno.test("fills, fades and clips go to the command list", async () => {
   }
 });
 
-function assertGpuFill(list, quad, [x, y], rgba) {
+function assertGpuFill(
+  list: D2DList,
+  quad: number,
+  [x, y]: [x: number, y: number],
+  rgba: number[],
+): void {
   if (list.pos[quad * 8] !== x || list.pos[quad * 8 + 1] !== y) {
     throw new Error(
       "fill at " + list.pos[quad * 8] + "," + list.pos[quad * 8 + 1],

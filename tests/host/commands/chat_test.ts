@@ -1,9 +1,9 @@
 // host/ and server/commands/chat.ts. Guests' chat and name changes are flood protected as
 // QuakeWorld's server does (QW/server/sv_user.c SV_Say, sv_main.c
 // SV_ExtractFromUserinfo), and their color changes like their names.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import type { Client } from "../../../src/server/state.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import { printed } from "../../support/host_commands.ts";
 import {
   guestClient,
@@ -22,12 +22,13 @@ const server = await import("../../../src/server/state.ts");
 const { netState } = await import("../../../src/net/globals.ts");
 
 /** The chat lines that reached the host's client since the last reset. */
-function chatLines() {
+function chatLines(): number {
+  assertExists(hostClient);
   return queued(hostClient).split("\x01").length - 1;
 }
 
 /** Runs color as client c; returns the bytes it queued for every client. */
-function colorAs(c, args) {
+function colorAs(c: Client, args: string): number {
   sizebuf.szClear(server.sv.reliableDatagram);
   runAs(c, "color " + args);
   return server.sv.reliableDatagram.cursize;
@@ -67,6 +68,8 @@ Deno.test("Host_ChatLine keeps MAXCMDLINE and strips the quote only when there i
 
 Deno.test("say reaches every player and tell only the one named", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   reset();
   try {
     runAs(guestClient, "say hello all");
@@ -85,6 +88,8 @@ Deno.test("say reaches every player and tell only the one named", async () => {
 
 Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   const oldTime = netState.netTime;
   try {
     reset();
@@ -144,6 +149,8 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
 
 Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check)", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   const oldTime = netState.netTime;
   try {
     reset();
@@ -181,9 +188,15 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
 
 Deno.test("a guest's color changes are rate limited like its name changes", async () => {
   await setup();
+  assertExists(hostClient);
+  assertExists(guestClient);
   const oldTime = netState.netTime;
   const colors = server.svs.clients.map((c) => c.colors);
-  const teams = server.svs.clients.map((c) => c.edict.v.team);
+  const edicts = server.svs.clients.map(({ edict }) => {
+    assertExists(edict);
+    return edict;
+  });
+  const teams = edicts.map((e) => e.v.team);
   try {
     reset();
     hostClient.colors = 0;
@@ -193,7 +206,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     assertEqual(guestClient.colors, 6 * 17, "six changes in 5 seconds pass");
     assertEqual(colorAs(guestClient, "7"), 0, "no broadcast when refused");
     assertEqual(guestClient.colors, 6 * 17, "the seventh is refused");
-    assertEqual(guestClient.edict.v.team, 7, "team unchanged");
+    assertEqual(guestClient.edict?.v.team, 7, "team unchanged");
     assertEqual(guestClient.active, true, "not kicked");
     assertEqual(
       queued(guestClient).includes("You can't change your color that often."),
@@ -231,7 +244,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     netState.netTime = oldTime;
     server.svs.clients.forEach((c, i) => {
       c.colors = colors[i];
-      c.edict.v.team = teams[i];
+      edicts[i].v.team = teams[i];
     });
     guestClient.name = "Guest";
     reset();

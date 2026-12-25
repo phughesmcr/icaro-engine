@@ -1,24 +1,25 @@
 // wordwrap.ts: the 2021 rerelease centerprint word wrap (Ironwail
 // COM_WordWrap). The expected strings were worked out by hand from Ironwail's
 // C, not taken from the port's output.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { comWordWrap } from "../../src/ui/wordwrap.ts";
 
 import { TC_StateTest } from "../support/client_bind.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 
-globalThis.window ??= { devicePixelRatio: 1 }; // canvas.ts sizes the UI from it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the UI from it
 
 const FILE_STATE = {
-  cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
+  cl: { intermission: 0, paused: 0, worldmodel: null, time: 0 },
 };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const stateTest = (name: string, fn: () => void) =>
+  TC_StateTest(name, FILE_STATE, fn);
 
 stateTest("COM_WordWrap wraps at word boundaries as Ironwail does", () => {
-  const wrap = (s, cols) => comWordWrap(s, 1024, cols);
+  const wrap = (s: string, cols: number) => comWordWrap(s, 1024, cols);
 
   // a word pushed to the next line keeps the space before it
   assertEqual(wrap("hello world foo", 10), "hello \nworld foo", "push word");

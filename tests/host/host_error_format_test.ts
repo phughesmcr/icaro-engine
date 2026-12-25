@@ -1,6 +1,5 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../support/assert.ts";
+import type { SizeBuf } from "../../src/net/sizebuf.ts";
+import { assertEqual, assertInstanceOf } from "../support/assert.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 // hostError, hostEndGame and sysError take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
@@ -23,7 +22,7 @@ const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
 const { sysError, sysIsFatalError, SysError } = await import(
   "../../src/platform/sys.ts"
 );
-const { cls } = await import("../../src/client/session.ts");
+const { ClientStatic, cls } = await import("../../src/client/session.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
 const msgIo = await import("../../src/net/msg_write.ts");
@@ -33,8 +32,14 @@ const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
 await import("../support/client_calls.ts");
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 
+/** What a throwing function threw and what it logged */
+interface Captured {
+  error: unknown;
+  printed: string;
+}
+
 /** Runs fn, which must throw: what it threw and what it logged */
-function capture(fn) {
+function capture(fn: () => void): Captured {
   const saved = {
     log: console.log,
     error: console.error,
@@ -57,7 +62,7 @@ function capture(fn) {
 }
 
 /** Parses a server message holding the bytes write() puts there */
-function parseServerMessage(write) {
+function parseServerMessage(write: (message: SizeBuf) => void): Captured {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -84,8 +89,8 @@ function parseServerMessage(write) {
   }
 }
 
-function assertHostError(result, text) {
-  assertEqual(result.error instanceof HostError, true, "HostError");
+function assertHostError(result: Captured, text: string): void {
+  assertInstanceOf(result.error, HostError);
   assertEqual(result.error.message, "Host_Error: " + text, "thrown");
   assertEqual(
     result.printed.includes("Host_Error: " + text),
@@ -130,14 +135,16 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
   try {
     cls.demonum = -1;
     const kicked = capture(() => hostEndGame("kicked by %s\n", "50%d"));
-    assertEqual(kicked.error instanceof HostEndGame, true, "HostEndGame");
+    assertInstanceOf(kicked.error, HostEndGame);
     assertEqual(
       kicked.error.message,
       "Host_EndGame: kicked by 50%d\n",
       "with arguments",
     );
+    const lone = capture(() => hostEndGame("fetching maps/%s.bsp\n"));
+    assertInstanceOf(lone.error, HostEndGame);
     assertEqual(
-      capture(() => hostEndGame("fetching maps/%s.bsp\n")).error.message,
+      lone.error.message,
       "Host_EndGame: fetching maps/%s.bsp\n",
       "lone message",
     );
@@ -147,9 +154,9 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
 });
 
 Deno.test("Host_EndGame takes the loading plaque of a level that never comes down, before the client leaves", () => {
-  const calls = [];
+  const calls: string[] = [];
   const restore = TC_BindClientHost({
-    cls: { demonum: -1 },
+    cls: Object.assign(new ClientStatic(), { demonum: -1 }),
     endLoadingPlaque: () => calls.push("plaque"),
     clDisconnect: () => calls.push("disconnect"),
   });
@@ -165,7 +172,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
   cbufInit();
   const savedMaxfps = host_maxfps.value;
   host_maxfps.value = 72;
-  let thrown = null;
+  let thrown: Error | "sys" | null = null;
   cmdAddCommand("hosterr_probe", () => {
     if (thrown === "sys") sysError("still fatal");
     throw thrown;
@@ -181,7 +188,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
     run();
 
     thrown = new Error("Host_Error: not a host error");
-    let escaped = null;
+    let escaped: unknown = null;
     try {
       run();
     } catch (e) {
@@ -208,6 +215,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
       escaped = e;
     }
     assertEqual(sysIsFatalError(escaped), true, "Sys_Error still fatal");
+    assertInstanceOf(escaped, SysError);
     assertEqual(escaped.message, "still fatal", "Sys_Error message");
   } finally {
     host_maxfps.value = savedMaxfps;
@@ -217,13 +225,13 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
 
 Deno.test("Sys_Error formats its arguments, and only then", () => {
   for (
-    const [args, expected] of [
+    const [[format, ...args], expected] of [
       [["%s has %i frames", "a%d.mdl", 3], "a%d.mdl has 3 frames"],
       [["100%s.pak is not a packfile"], "100%s.pak is not a packfile"],
-    ]
+    ] satisfies [args: [format: string, ...args: unknown[]], expected: string][]
   ) {
-    const { error, printed } = capture(() => sysError(...args));
-    assertEqual(error instanceof SysError, true, "instanceof SysError");
+    const { error, printed } = capture(() => sysError(format, ...args));
+    assertInstanceOf(error, SysError);
     assertEqual(error instanceof Error, true, "instanceof Error");
     assertEqual(error.name, "Error", "name stays Error");
     assertEqual(error.sysError, true, "sysError flag");

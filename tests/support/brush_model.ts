@@ -90,7 +90,7 @@ interface Geometry {
   surfaces?: SurfaceFixture[];
 }
 
-type ModelFixture = Geometry & Partial<Omit<Model, keyof Geometry>>;
+export type ModelFixture = Geometry & Partial<Omit<Model, keyof Geometry>>;
 
 const isLeaf = (child: ChildFixture): child is LeafFixture =>
   "contents" in child;

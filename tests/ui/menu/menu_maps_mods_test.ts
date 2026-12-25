@@ -1,8 +1,9 @@
 // Fidelity finding F8: the Levels and Mods menus (Ironwail menu.c
 // M_Menu_Maps_f, M_Menu_Mods_f and their list box)
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -54,9 +55,9 @@ import {
 await import("../../support/server_calls.ts");
 
 // The characters of the last frame, by row
-const screen = new Map();
-const sounds = [];
-const ran = [];
+const screen = new Map<number, Map<number, number>>();
+const sounds: string[] = [];
+const ran: string[] = [];
 
 const services = {
   drawCachePic: () => ({ width: 240, height: 112 }),
@@ -65,29 +66,29 @@ const services = {
   drawSubPic: () => {},
   drawFadeScreen: () => {},
   drawCharacter: (x, y, code) => {
-    if (!screen.has(y)) screen.set(y, new Map());
-    screen.get(y).set(x, code);
+    const row = screen.get(y) ?? new Map<number, number>();
+    screen.set(y, row.set(x, code));
   },
   sLocalSound: (name) => sounds.push(name),
   inRequestPointerLock: () => {},
-};
+} satisfies Partial<ClientServices>;
 
 // The menu is centred in the 2D screen
 const originX = () => (drawGetVirtualWidth() - 320) >> 1;
 const originY = () => (drawGetVirtualHeight() - 200) >> 1;
 
 /** Draws a frame; returns its rows of text by their y in the 320x200 menu */
-function frame() {
+function frame(): Map<number, string> {
   screen.clear();
   menu_dispatch.mDraw();
-  const rows = new Map();
+  const rows = new Map<number, string>();
   for (const [y, chars] of screen) {
     let text = "";
-    let last = null;
-    for (const x of [...chars.keys()].sort((a, b) => a - b)) {
+    let last: number | null = null;
+    for (const [x, code] of [...chars].sort(([a], [b]) => a - b)) {
       if (last !== null) text += " ".repeat(Math.max(0, (x - last) / 8 - 1));
       last = x;
-      const c = chars.get(x) & 127;
+      const c = code & 127;
       text += c >= 32 && c < 127 ? String.fromCharCode(c) : "";
     }
     rows.set(y - originY(), text.trim());
@@ -106,8 +107,10 @@ function selected() {
     const arrow = xs.find((x) => chars.get(x) === 12 || chars.get(x) === 13);
     if (arrow === undefined) continue;
     let name = "";
-    for (let x = arrow + 8; chars.has(x); x += 8) {
-      const c = chars.get(x) & 127;
+    for (let x = arrow + 8;; x += 8) {
+      const code = chars.get(x);
+      if (code === undefined) break;
+      const c = code & 127;
       if (c === 32 || c === 46) break;
       name += String.fromCharCode(c);
     }
@@ -116,11 +119,11 @@ function selected() {
   return "";
 }
 
-function press(...list) {
+function press(...list: number[]): void {
   for (const key of list) menu_dispatch.mKeydown(key);
 }
 
-const type = (word) => press(...[...word].map((c) => c.charCodeAt(0)));
+const type = (word: string) => press(...[...word].map((c) => c.charCodeAt(0)));
 
 /** Runs what the menu queued; the commands it sent */
 function sent() {
@@ -129,24 +132,28 @@ function sent() {
   return ran.join("; ");
 }
 
-function pointer(fn, vx, vy) {
+function pointer(
+  fn: typeof menu_dispatch.mMousemove,
+  vx: number,
+  vy: number,
+): void {
   const w = drawGetVirtualWidth();
   const h = drawGetVirtualHeight();
   fn(vx + originX(), vy + originY(), w, h);
 }
 
-const move = (vx, vy) => pointer(menu_dispatch.mMousemove, vx, vy);
-const tap = (vx, vy) =>
+const move = (vx: number, vy: number) =>
+  pointer(menu_dispatch.mMousemove, vx, vy);
+const tap = (vx: number, vy: number) =>
   pointer((x, y, w, h) => menu_dispatch.mTouchInput(x, y, w, h), vx, vy);
-function click(vx, vy) {
+function click(vx: number, vy: number): void {
   pointer(menu_dispatch.mMouseButton, vx, vy);
   menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
 }
 
-function menuTest(name, fn) {
+function menuTest(name: string, fn: () => void | Promise<void>): void {
   Deno.test(name, async () => {
-    const hadWindow = "window" in globalThis;
-    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+    using _window = stubGlobal("window", { devicePixelRatio: 1 });
     const oldArgv = comArgsState.comArgv;
     const oldRegistered = comArgsState.registered;
     const oldRealtime = hostTiming.realtime;
@@ -166,7 +173,7 @@ function menuTest(name, fn) {
         ]
       ) {
         cmd.cmdAddCommand(command, () => {
-          const args = [];
+          const args: string[] = [];
           for (let i = 0; i < cmd.cmdArgc(); i++) args.push(cmd.cmdArgv(i));
           ran.push(args.join(" "));
         });
@@ -187,13 +194,14 @@ function menuTest(name, fn) {
       TC_RestoreState();
       menuState.mState = menu_state_ns.m_none;
       keyState.keyDest = keyCodes.key_game;
-      if (!hadWindow) delete globalThis.window;
     }
   });
 }
 
-// A pak of [name, length] entries, all zeros
-function makePak(entries) {
+type PakEntry = [name: string, length: number];
+
+// A pak of these entries, all zeros
+function makePak(entries: PakEntry[]): Uint8Array {
   const dirofs = 12 + entries.reduce((sum, [, len]) => sum + len, 0);
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
   const view = new DataView(bytes.buffer);
@@ -212,17 +220,18 @@ function makePak(entries) {
 }
 
 const MAP = 40000; // over ExtraMaps_Init's 32k
-const maps = (...names) => names.map((name) => [`maps/${name}.bsp`, MAP]);
+const maps = (...names: string[]) =>
+  names.map((name): PakEntry => [`maps/${name}.bsp`, MAP]);
 // twenty add-on levels, so that the list scrolls
 const levels = Array.from(
   { length: 20 },
   (_, i) => "m" + String(i + 1).padStart(2, "0"),
 );
 
-let mounted = null;
+let mounted: Promise<void> | null = null;
 
 /** id1 with its maps, mymod with more, and another game directory */
-function mount() {
+function mount(): Promise<void> {
   mounted ??= (async () => {
     const modified = comArgsState.comModified;
     const gamedata = await Deno.makeTempDir();
@@ -248,7 +257,7 @@ function mount() {
 // The list menus' rows are 8 pixels from this y when they fill the screen
 const LIST_TOP = 32;
 const LIST_ROWS = 19;
-const rowY = (row) => LIST_TOP + row * 8 + 4;
+const rowY = (row: number) => LIST_TOP + row * 8 + 4;
 
 menuTest("with no maps or mods the menus say so", () => {
   cmd.cmdExecuteString("menu_maps");
@@ -393,6 +402,7 @@ menuTest("Levels and Mods take their titles from the game", async () => {
   await mount();
   let rechecks = 0;
   mMapsSetGame({
+    ...quakeMapsMenu,
     recheck: () => rechecks++,
     baseHeading: () => "Our levels",
     levelTitle: (name, base) => base && name === "e1m1" ? "First Steps" : "",
@@ -616,7 +626,7 @@ menuTest(
 );
 
 // A short list is centred, its rows at their first y
-function shortRowY(row) {
+function shortRowY(row: number): number {
   for (let y = 0; y < 200; y++) {
     if (menu_dispatch.mMenuRowAt(100, y) === row) return y + 4;
   }
@@ -635,7 +645,9 @@ menuTest("Mods says why a switch would be refused", async () => {
 });
 
 /** Runs fn as if the touch menu overlay were up; setTouch can change that */
-async function withTouchMenu(fn) {
+async function withTouchMenu(
+  fn: (setTouch: (on: boolean) => void) => void | Promise<void>,
+): Promise<void> {
   let shown = true;
   inputDriverInstall({ ...inputDriverRecord(), touchMenuShown: () => shown });
   try {
@@ -647,7 +659,7 @@ async function withTouchMenu(fn) {
 
 // With the touch menu up: six rows, 24 pixels each
 const TOUCH_ROWS = 6;
-const touchY = (row) => listTop() + row * 24 + 12;
+const touchY = (row: number) => listTop() + row * 24 + 12;
 // the list is centred, and its height depends on the rows
 function listTop() {
   let y = 0;
@@ -686,7 +698,7 @@ menuTest("touch: the list menus' rows are finger-sized", async () => {
     assertEqual(selected(), "mystart", "text drawn in its row");
     assertEqual(rows.get(top + 8)?.startsWith("mystart"), true, "centred");
     assertEqual(
-      /^Levels {2}1-\d+ of \d+$/.test(rows.get(top - 24)),
+      /^Levels {2}1-\d+ of \d+$/.test(rows.get(top - 24) ?? ""),
       true,
       "the counter follows the title: " + rows.get(top - 24),
     );
@@ -694,14 +706,17 @@ menuTest("touch: the list menus' rows are finger-sized", async () => {
     // the Back button covers the menu from about x 247 on small phones
     screen.clear();
     menu_dispatch.mDraw();
-    const right = Math.max(...screen.get(originY() + top - 24).keys()) -
-      originX() + 8;
+    const title = screen.get(originY() + top - 24);
+    assertExists(title);
+    const right = Math.max(...title.keys()) - originX() + 8;
     assertEqual(right <= 240, true, "counter ends at " + right);
 
     // the bands above and below the rows page
     const before = visibleRows().find((row) => row >= 0);
     tap(100, top + 24 * TOUCH_ROWS + 12);
     const after = visibleRows().find((row) => row >= 0);
+    assertExists(before);
+    assertExists(after);
     assertEqual(after > before, true, "paged down");
     tap(100, top - 12);
     assertEqual(visibleRows().find((row) => row >= 0), before, "and up");
@@ -746,23 +761,24 @@ menuTest("touch, a phone held upright: Levels fills the screen", async () => {
       cmd.cmdExecuteString("menu_maps");
       menu_dispatch.mDraw();
       const scale = mMenuCanvasScale();
-      const rows = new Map();
+      const rows = new Map<number, number[]>();
       for (let y = -400; y < 600; y++) {
         const row = menu_dispatch.mMenuRowAt(100, y);
         if (row >= 0) rows.set(row, [...(rows.get(row) ?? []), y]);
       }
       const last = [...rows.values()].at(-1);
+      assertExists(last);
       assertEqual(rows.size > 12, true, rows.size + " rows");
       assertEqual(last.length * scale > 42, true, "tall");
       assertEqual(last[0] > 200, true, "past Quake's menu");
 
       // the whole of the bands that page takes taps
       const firstRow = [...rows.values()][0];
-      const at = (y) =>
+      const at = (y: number) =>
         menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
       const shows = () => menu_dispatch.mMenuRowAt(100, firstRow[0]);
       const before = shows();
-      at(last.at(-1) + last.length - 2);
+      at(last[last.length - 1] + last.length - 2);
       assertEqual(menuState.mState, menu_state_ns.m_maps, "still open");
       assertEqual(shows() > before, true, "paged down");
       at(firstRow[0] - firstRow.length + 2);
@@ -788,9 +804,10 @@ menuTest(
   "Levels and Mods publish their items as rows, blank lines left out",
   async () => {
     await mount();
-    const check = (prefix) => {
+    const check = (prefix: string) => {
       const state = menu_dispatch.mAgentState();
       const rows = state.rows;
+      assertExists(rows);
       assertEqual(rows.length > 0, true, prefix + " rows");
       assertEqual(new Set(rows.map((r) => r.id)).size, rows.length, "ids");
       for (const r of rows) {

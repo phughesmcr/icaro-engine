@@ -1,8 +1,10 @@
 // A two-player server with the player on the loopback connection and a guest on
 // the network, for the command tests of what a guest may do.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "./assert.ts";
+import type { NetSocket } from "../../src/net/socket.ts";
+import type { Client } from "../../src/server/state.ts";
+import { assertEqual, assertExists } from "./assert.ts";
+import { stubGlobal } from "./stub_global.ts";
 import { TD_MountBase } from "./test_data.ts";
 import { MOVETYPE_WALK } from "../../src/sim/edict_constants.ts";
 import { svUser } from "../../src/server/state.ts";
@@ -26,7 +28,7 @@ const net = await import("../../src/net/socket.ts");
 const net_main = await import("../../src/net/driver.ts");
 const net_loop = await import("../../src/net/loopback.ts");
 
-export async function quietly(fn) {
+export async function quietly<T>(fn: () => T | Promise<T>): Promise<T> {
   const log = console.log;
   console.log = () => {};
   try {
@@ -36,34 +38,34 @@ export async function quietly(fn) {
   }
 }
 
-let ready = null;
-export let hostClient = null;
-export let guestClient = null;
-export let guestSocket = null;
+let ready: Promise<void> | null = null;
+// null until setup()
+export let hostClient: Client | null = null;
+export let guestClient: Client | null = null;
+export let guestSocket: NetSocket | null = null;
 
 /**
  * A two-player server on start: client 0 is the player on the loopback
  * connection, client 1 a guest on a network socket (driver 1, never called:
  * the socket is marked disconnected, so dropping it sends nothing).
  */
-export function setup() {
+export function setup(): Promise<void> {
   if (ready === null) ready = setupOnce();
   return ready;
 }
 
-async function setupOnce() {
+async function setupOnce(): Promise<void> {
   await TD_MountBase();
   client.cls.state = client_host.ca_dedicated; // map doesn't connect a local client
   server.svs.maxclients = 2;
   server.svs.maxclientslimit = 2;
   server.svs.clients = [new server.Client(), new server.Client()];
 
-  const hadWindow = "window" in globalThis;
-  if (hadWindow === false) globalThis.window = { addEventListener() {} };
-  try {
+  {
+    using _window = "window" in globalThis ?
+      null :
+      stubGlobal("window", { addEventListener() {} });
     await quietly(() => net_main.netInit());
-  } finally {
-    if (hadWindow === false) delete globalThis.window;
   }
 
   printed.length = 0;
@@ -98,12 +100,13 @@ async function setupOnce() {
 }
 
 /** Activates both clients, as players in the game. */
-export function reset() {
+export function reset(): void {
   for (const c of server.svs.clients) {
     c.active = true;
     c.spawned = true;
     c.name = c === hostClient ? "Host" : "Guest"; // svDropClient clears it
     c.privileged = false;
+    assertExists(c.edict);
     c.edict.v.flags = 0;
     c.edict.v.movetype = MOVETYPE_WALK;
     c.flood.lockedtill = 0;
@@ -119,7 +122,7 @@ export function reset() {
 }
 
 /** Runs text as client c's clc_stringcmd does once it is allowed. */
-export function runAs(c, text) {
+export function runAs(c: Client, text: string): void {
   assertEqual(sv_user.svClientCommandAllowed(text), true, "allowed " + text);
   svUser.svPlayer = c.edict;
   printed.length = 0;
@@ -133,7 +136,7 @@ export function runAs(c, text) {
 }
 
 /** The text svClientPrintf has queued for c since the last reset. */
-export function queued(c) {
+export function queued(c: Client): string {
   const bytes = c.message.data.subarray(0, c.message.cursize);
   return new TextDecoder().decode(bytes);
 }

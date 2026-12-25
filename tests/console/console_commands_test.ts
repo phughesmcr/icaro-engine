@@ -3,10 +3,14 @@
 // Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
 // registration and the trust flags are the real ones. The server runs in its
 // Worker with the dev entry, whose eval reads and writes the server's state.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { keyState } from "../../src/console/keys/key_state.ts";
-import { assert, assertJson } from "../support/assert.ts";
+import {
+  assert,
+  assertExists,
+  assertInstanceOf,
+  assertJson,
+} from "../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -36,6 +40,7 @@ import { K_F11 } from "../../src/platform/key_codes.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
 import { rRefdef, vpn } from "../../src/render/frontend/refdef.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
+import { NetSocket } from "../../src/net/socket.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await headlessInit(contentGame, {
@@ -47,12 +52,26 @@ await headlessInit(contentGame, {
   ),
 });
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_MAPS.level);
 
-/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
-const onServer = (fn, arg = null) =>
+/** The modules the evals below load, by path */
+interface ServerModules {
+  "src/console/cmd.ts": typeof import("../../src/console/cmd.ts");
+  "src/console/cmd_state.ts": typeof import("../../src/console/cmd_state.ts");
+  "src/server/state.ts": typeof import("../../src/server/state.ts");
+  "src/vm/progs.ts": typeof import("../../src/vm/progs.ts");
+}
+type Load = <P extends keyof ServerModules>(
+  path: P,
+) => Promise<ServerModules[P]>;
+
+/**
+ * Runs fn(load, arg) in the server's Worker (the dev entry's eval), which gets
+ * only its source: it can use nothing else from this file
+ */
+const onServer = <A>(fn: (load: Load, arg: A) => Promise<unknown>, arg: A) =>
   serverWorker.probe("eval", [fn.toString(), arg]);
 
 const CONFIG_KEY = "quake_config";
@@ -62,7 +81,10 @@ const FILE_PREFIX = "icaro_file_";
  * Runs fn, then frames until done(what the console printed) holds, as a
  * forwarded command's reply needs; returns what it printed.
  */
-async function output(fn, done = null) {
+async function output(
+  fn: () => void,
+  done: ((out: string) => boolean) | null = null,
+): Promise<string> {
   let out = "";
   conSetAgentHook((txt) => out += txt);
   try {
@@ -76,10 +98,11 @@ async function output(fn, done = null) {
 }
 
 /** A console line, waiting for done as output does */
-const run = (line, done = null) => output(() => cbufAddText(line + "\n"), done);
+const run = (line: string, done?: (out: string) => boolean) =>
+  output(() => cbufAddText(line + "\n"), done);
 
 /** A done for output: what was printed has text */
-const printed = (text) => (out) => out.includes(text);
+const printed = (text: string) => (out: string) => out.includes(text);
 
 /**
  * Waits for a ping's reply: the server has run every command sent before it,
@@ -88,9 +111,11 @@ const printed = (text) => (out) => out.includes(text);
 const served = () => run("ping", printed("Client ping times:\n"));
 
 /** The same line stuffed by a remote server */
-function stuffRemote(line) {
+function stuffRemote(line: string): void {
   const saved = cls.netcon;
-  cls.netcon = { address: "wss://host.example/room" };
+  cls.netcon = Object.assign(new NetSocket(), {
+    address: "wss://host.example/room",
+  });
   try {
     cbufAddServerText(line + "\n");
     cbufExecute();
@@ -103,33 +128,31 @@ function storageSnapshot() {
   const out = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
+    assertExists(key);
     out.push([key, localStorage.getItem(key)]);
   }
   return JSON.stringify(out.sort());
 }
 
-/** The player's movetype, origin and velocity, on the server */
-const player = () =>
-  onServer(async (load) => {
+/** A field of the player's edict, on the server */
+const player = (field: "movetype" | "origin" | "velocity") =>
+  onServer(async (load, field) => {
     const { svs } = await load("src/server/state.ts");
-    const v = svs.clients[0].edict.v;
-    return {
-      movetype: v.movetype,
-      origin: Array.from(v.origin),
-      velocity: Array.from(v.velocity),
-    };
-  });
-const origin = async () => (await player()).origin;
+    const { edict } = svs.clients[0];
+    if (edict === null) throw new Error("the player has no edict");
+    const value = edict.v[field];
+    return typeof value === "number" ? value : Array.from(value);
+  }, field);
+const origin = () => player("origin");
 
 Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", async () => {
-  assertJson((await player()).movetype, MOVETYPE_WALK, "walking at the start");
+  assertJson(await player("movetype"), MOVETYPE_WALK, "walking at the start");
 
   const out = await run("setpos 10 20 300", printed("noclip ON\n"));
   assert(out.includes("noclip ON\n"), "noclip message: " + out);
-  const v = await player();
-  assertJson(v.movetype, MOVETYPE_NOCLIP, "movetype");
-  assertJson(v.origin, [10, 20, 300], "origin");
-  assertJson(v.velocity, [0, 0, 0], "velocity");
+  assertJson(await player("movetype"), MOVETYPE_NOCLIP, "movetype");
+  assertJson(await origin(), [10, 20, 300], "origin");
+  assertJson(await player("velocity"), [0, 0, 0], "velocity");
 
   await run("setpos -16 8.5 280 10 90 0");
   await served();
@@ -150,7 +173,7 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", async () => {
 });
 
 Deno.test("noclip and fly take 0 and 1, as in QuakeSpasm", async () => {
-  const movetype = async () => (await player()).movetype;
+  const movetype = () => player("movetype");
   for (
     const [command, type, name] of [
       ["noclip", MOVETYPE_NOCLIP, "noclip"],
@@ -196,7 +219,7 @@ Deno.test("name keeps Quake's high characters and drops control ones", async () 
     } finally {
       client.name = name;
     }
-  });
+  }, null);
   assertJson(name, "\xd0la\xa0\x8d", "name");
 });
 
@@ -205,7 +228,8 @@ Deno.test("a generated player name fits what name keeps", () => {
   for (let i = 0; i < 1; i += 1 / 64) {
     for (let j = 0; j < 1; j += 1 / 64) {
       const rolls = [i, j];
-      const name = playerNameRandom(() => rolls.shift()!);
+      let roll = 0;
+      const name = playerNameRandom(() => rolls[roll++]);
       assert(/^[A-Za-z]+ [A-Za-z]+$/.test(name) && name.length <= 15, name);
       assert(Lobby_RoomNameAllowed(name), "the room list takes " + name);
     }
@@ -215,38 +239,48 @@ Deno.test("a generated player name fits what name keeps", () => {
 Deno.test("setpos follows the cheat commands' deathmatch rule", async () => {
   const before = await origin();
   // in one eval: a frame's QuakeC would put deathmatch back
-  const [refused, allowed] = await onServer(async (load) => {
+  const origins = await onServer(async (load) => {
     const { svs, svUser } = await load("src/server/state.ts");
     const { svQcvm } = await load("src/vm/progs.ts");
     const { cmdExecuteString } = await load("src/console/cmd.ts");
     const { srcClient } = await load("src/console/cmd_state.ts");
-    const old = svQcvm.prGlobalStruct.deathmatch;
+    const globals = svQcvm.prGlobalStruct;
+    const { edict } = svs.clients[0];
+    if (globals === null || edict === null) throw new Error("no player");
+    const old = globals.deathmatch;
     const oldPlayer = svUser.svPlayer;
-    const origin = () => Array.from(svs.clients[0].edict.v.origin);
+    const origin = () => Array.from(edict.v.origin);
     try {
-      svQcvm.prGlobalStruct.deathmatch = 1;
+      globals.deathmatch = 1;
       // run it as the server does a client's command
-      svUser.svPlayer = svs.clients[0].edict;
+      svUser.svPlayer = edict;
       const command = () =>
         cmdExecuteString("setpos 1 2 300", srcClient, {
           client: svs.clients[0],
         });
       command();
       const refused = origin();
-      svQcvm.prGlobalStruct.deathmatch = 0;
+      globals.deathmatch = 0;
       command();
       return [refused, origin()];
     } finally {
-      svQcvm.prGlobalStruct.deathmatch = old;
+      globals.deathmatch = old;
       svUser.svPlayer = oldPlayer;
     }
-  });
+  }, null);
+  assertInstanceOf(origins, Array);
+  const [refused, allowed] = origins;
   assertJson(refused, before, "refused in deathmatch");
   assertJson(allowed, [1, 2, 300], "allowed outside it");
 });
 
 /** Runs a setpos, and frames until the client's player is at x y z */
-async function setposSeen(x, y, z, angles) {
+async function setposSeen(
+  x: number,
+  y: number,
+  z: number,
+  angles: string,
+): Promise<void> {
   await run(`setpos ${x} ${y} ${z} ${angles}`);
   const o = () => clEntities[cl.viewentity].origin;
   await framesUntil(
@@ -278,7 +312,7 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", async
     const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
       await run("tracepos"),
     );
-    assert(down !== null, "hit");
+    assertExists(down, "hit");
     assertJson([+down[1], +down[2]], [40, -24], "straight down");
     assert(+down[3] < 320, "below the start");
 
@@ -336,15 +370,15 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", async () 
     await run('bind F11 "echo first"');
     assertJson(await run("writeconfig"), "Wrote config.cfg.\n", "default name");
     assert(
-      localStorage.getItem(CONFIG_KEY).includes('bind "F11" "echo first"\n'),
+      localStorage.getItem(CONFIG_KEY)?.includes('bind "F11" "echo first"\n'),
       "saved config",
     );
 
     // Ironwail adds .cfg
     assertJson(await run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
     const text = localStorage.getItem(FILE_PREFIX + "mykeys.cfg");
-    assert(text.includes('bind "F11" "echo first"\n'), "named file");
-    assert(text.includes('sensitivity "'), "archived cvars");
+    assert(text?.includes('bind "F11" "echo first"\n'), "named file");
+    assert(text?.includes('sensitivity "'), "archived cvars");
 
     await run('bind F11 "echo second"');
     await run("exec mykeys.cfg");

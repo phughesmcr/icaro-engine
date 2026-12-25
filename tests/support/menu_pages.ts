@@ -1,11 +1,25 @@
-// The finger-sized menus' "More" button (src/ui/menu/big_rows.ts), for the tests
-// of several menus.
+// The open menu's rows as text, and the finger-sized menus' "More" button
+// (src/ui/menu/big_rows.ts), for the tests of several menus.
 
 import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
 } from "../../src/ui/canvas.ts";
-import { mDraw, mMenuRowAt, mTouchInput } from "../../src/ui/menu/dispatch.ts";
+import {
+  mDraw,
+  mMenuRowAt,
+  mMenuRows,
+  mTouchInput,
+} from "../../src/ui/menu/dispatch.ts";
+import type { MenuRow } from "../../src/ui/menu/menu_state.ts";
+import { assertExists } from "./assert.ts";
+
+/** The open menu's rows as text; it must be a menu that has some */
+export function menuRows(): MenuRow[] {
+  const rows = mMenuRows();
+  assertExists(rows, "the open menu has no rows");
+  return rows;
+}
 
 // The rows on the page now, as a string, and the y of the last of them
 function page(): [string, number] {
