@@ -59,7 +59,7 @@ for (let i = 0; i < 600 && child === null; i++) {
   await sleep(100);
   const all = await processes();
   const c = all.find((p) =>
-    p.ppid === Deno.pid && p.command.includes("browser_backend.js")
+    p.ppid === Deno.pid && p.command.includes("browser_backend.ts")
   );
   if (c === undefined) continue;
   const under = descendants(all, c.pid);

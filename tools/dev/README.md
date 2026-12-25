@@ -98,7 +98,7 @@ deno task bench-ab server --ref origin/dev
 deno task bench-ab build --ref HEAD~1 --rounds 10 -- -maps start,lq_e1m1
 ```
 
-`bench_ab.ts` exports the commit `--ref` names (`checkout.js`) and runs
+`bench_ab.ts` exports the commit `--ref` names (`checkout.ts`) and runs
 `tools/bench/<bench>_bench.js` on it and on the working tree, uncommitted
 changes included: base, tree, base, tree, one fresh process at a time. After a
 warm-up run each it times `--rounds` runs a side (5), then prints each timing's
@@ -140,7 +140,7 @@ advances only inside `map`, `cmd` and `step`.
 
 ## The browser backend
 
-`browser_backend.js` runs under Deno. It starts a Vite dev server of its own on
+`browser_backend.ts` runs under Deno. It starts a Vite dev server of its own on
 a free `127.0.0.1` port, serving the data folder, and opens the game in a
 Playwright Chromium with a fresh profile and the sound muted. It needs what
 `tools/browser/` needs (`deno install`, then Playwright's Chromium). More
@@ -151,7 +151,7 @@ options:
 | `renderer` | `"webgpu"` or `"webgl"`; throws if the page ends up on the other  |
 | `size`     | `[width, height]` of the page (`[1280, 720]`)                     |
 | `headed`   | `true` shows the window, to watch the session (`HEADED=1` too)    |
-| `ref`      | Serve this commit, exported to a temporary folder (`checkout.js`) |
+| `ref`      | Serve this commit, exported to a temporary folder (`checkout.ts`) |
 | `checkout` | Serve this checkout instead (an absolute path, with its modules)  |
 
 The page takes its command line from the URL, so there are no `args`, and `game`
@@ -386,7 +386,7 @@ deno task dev-compare --ref origin/dev "$TMPDIR/capture.js"
 
 `compare.ts` runs one capture script on a commit and on the working tree, in
 browsers, on both renderers (`--renderer webgl` for one), and reports each shot.
-The commit is exported to a temporary folder (`checkout.js`) and served from
+The commit is exported to a temporary folder (`checkout.ts`) and served from
 there; no worktree is added and no baseline image is kept. The script's default export gets
 `{ open, side, renderer }`:
 
@@ -409,7 +409,7 @@ same picture twice.
 The commit is captured twice (`side` is `"ref"`, then `"again"`), then the
 working tree once (`"tree"`): three runs of the script for each renderer. What
 the commit's two runs differ by is that view's floor. The figures, from
-`diff.js`, take a pixel's difference as its largest in any channel:
+`diff.ts`, take a pixel's difference as its largest in any channel:
 
 | Figure | Meaning                                                    |
 | ------ | ---------------------------------------------------------- |
