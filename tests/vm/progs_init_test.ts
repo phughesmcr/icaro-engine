@@ -67,17 +67,21 @@ Deno.test("the extfields a progs defines are found by name, the rest stay -1", (
     SendFlags: 102,
     colormod: 103,
     baselerpfrac: 104,
+    bouncefactor: 105,
+    bouncestop: 106,
   });
   withLoaded(data, (server, client) => {
     assertJson(Object.keys(server), keys, "server keys");
     assertJson(Object.keys(client), keys, "client keys");
-    // the server looks up .alpha, .colormod, .pmove_flags and .SendFlags; the
-    // client .alpha, .pmove_flags, .colormod and .baselerpfrac
+    // the server looks up .alpha, .colormod, .pmove_flags, .SendFlags and the
+    // two bounce fields; the client .alpha, .pmove_flags, .colormod and .baselerpfrac
     const found = (ext: ExtFields) =>
       Object.entries(ext).filter(([, ofs]) => ofs >= 0).sort();
     assertJson(found(server), [
       ["SendFlags", 102],
       ["alpha", 100],
+      ["bouncefactor", 105],
+      ["bouncestop", 106],
       ["colormod", 103],
       ["pmove_flags", 101],
     ], "server");
