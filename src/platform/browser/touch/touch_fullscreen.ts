@@ -37,7 +37,7 @@ export function onFullscreenChange(): void {
 export async function touchRequestFullscreen(): Promise<void> {
   if (fullscreenActivated || fullscreenPending) return;
 
-  // Meta Quest browser has no page fullscreen (as in web_input.ts)
+  // Meta Quest browser has no page fullscreen (as in input/mouse.ts)
   if (
     typeof navigator !== "undefined" &&
     /OculusBrowser|Quest/i.test(navigator.userAgent ?? "")

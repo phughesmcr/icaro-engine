@@ -108,7 +108,7 @@ export const GD_MAPS = Object.freeze({
 });
 
 /**
- * The benchmarks' default map lists (tools/bench/*.js, -maps overrides).
+ * The benchmarks' default map lists (tools/bench/, -maps overrides).
  * Their checksums are recorded per map, so a list changes only with the data.
  */
 export const GD_BENCH_MAPS = Object.freeze({

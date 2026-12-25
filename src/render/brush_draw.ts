@@ -25,7 +25,7 @@ import {
   glCreateWorldMaterial,
   glWorldMaterialDiffuse,
   type WorldNodeMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import type { InstanceTable } from "../platform/ports/scene_port.ts";
 import { rState } from "./render_state.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
@@ -65,7 +65,8 @@ const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to
 
 // Material cache for brush entities, by diffuse texture, then lightmap texture.
 // Materials are reused across frames, and a new one costs a node graph's
-// worth of nothing: they share their shape's graph (materials.ts WorldShape).
+// worth of nothing: they share their shape's graph (materials/surfaces.ts
+// WorldShape).
 const _brushMaterialCache = new Map<
   THREE.Texture | null,
   Map<THREE.Texture | null, WorldNodeMaterial>

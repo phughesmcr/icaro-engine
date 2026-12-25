@@ -416,7 +416,7 @@ day, the certificate expires and the player gets back in.
 
 ## Open issues
 
-- The Phase 9 netplay baseline (#611, `tools/netplay/scenarios/baseline.js`) was run again on 16 December
+- The netplay baseline (`tools/netplay/scenarios/baseline.js`) was run again on 16 December
   2026 at commit ef1fd14, all 505 runs. 95% of prediction errors are under 0.2 units
   (about 5 before), also on `lqdm2` and with `rate` at 2000, and every impulse and
   tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up from 2,

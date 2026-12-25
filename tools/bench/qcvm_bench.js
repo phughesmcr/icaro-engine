@@ -46,7 +46,7 @@ import { sv } from "../../src/server/state.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";
-import { arg, median } from "./args.js";
+import { arg, median } from "./args.ts";
 
 wireServerPorts(noClientPorts);
 

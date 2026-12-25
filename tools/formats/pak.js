@@ -22,7 +22,7 @@ const ENTRY_BYTES = 64;
  * non-ASCII or duplicate name.
  */
 export function Pak_Write(entries) {
-  const sorted = entries.slice().sort((a, b) =>
+  const sorted = entries.toSorted((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
   );
 

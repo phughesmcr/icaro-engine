@@ -14,7 +14,10 @@ await import("../../../src/render/world_surfaces.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const input = await import("../../../src/platform/browser/web_input.ts");
+const input = {
+  ...await import("../../../src/platform/browser/web_input.ts"),
+  ...await import("../../../src/platform/browser/input/mouse.ts"),
+};
 const { sensitivity } = await import("../../../src/client/connection.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
