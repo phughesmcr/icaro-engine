@@ -851,6 +851,35 @@ Deno.test("an attached entity is left out, as 999 has no attachment and its orig
   assertEqual(snaps[1].entities.has(300), false, "attached");
 });
 
+Deno.test("the view's player is recorded without a model, and at an intermission with the camera's angles", () => {
+  const { intermission } = cl;
+  const setangles = new Float32Array(cl.setangles);
+  let demo;
+  try {
+    demo = withRecording(() => {
+      const hidden = [player0({ model: 0 }), player1({ model: 0 })];
+      snapshot(1, hidden, []);
+      snapshot(2, hidden, [], (w) => {
+        w.byte(protocol.svc_setangle);
+        for (const a of [20, 135, 0]) w.short(angle16(a));
+        w.byte(protocol.svc_intermission);
+      });
+    });
+  } finally {
+    cl.intermission = intermission;
+    cl.setangles.set(setangles);
+  }
+  const [play, end] = readDemo(demo.data).filter((m) => m.time !== null);
+  for (const m of [play, end]) {
+    assertEqual([...m.entities.keys()].join(), "1", "only the view's player");
+    assertEqual(m.entities.get(1).model, 0, "model");
+    assertEqual(m.entities.get(1).origin.join(), "100,200,300.125", "origin");
+  }
+  const [pitch, yaw] = end.entities.get(1).angles;
+  assert(sameAngle(pitch, 20), "the camera's pitch, whole: " + pitch);
+  assert(sameAngle(yaw, 135), "the camera's yaw: " + yaw);
+});
+
 Deno.test("svc_clientdata is recorded in FitzQuake's layout of what was parsed", () => {
   const demo = withRecording(() => {
     const w = writer();
@@ -1602,7 +1631,11 @@ function compareCaps(live, played, label) {
 }
 
 function fakeModels() {
-  return Array.from({ length: 400 }, (_, i) => ({ idx: i, synctype: 0 }));
+  // model 0 is no model
+  return Array.from(
+    { length: 400 },
+    (_, i) => i === 0 ? null : { idx: i, synctype: 0 },
+  );
 }
 
 function roundTrip(run, pre = null) {
@@ -1770,6 +1803,33 @@ Deno.test("a recording played back in Icaro matches the live client, across a le
   assertEqual(live[0].stats[40], 7, "a stat past 31");
   compareCaps(live, played, "level change");
   assertEqual(playedTes.join("|"), liveTes.join("|"), "temporary entities");
+});
+
+Deno.test("the view goes to each camera of a recorded cutscene, as its player has no model", () => {
+  const { intermission } = cl;
+  const setangles = new Float32Array(cl.setangles);
+  try {
+    const cameras = [[1000, 0, 64], [-500, 250, 32], [8, -900, 128]];
+    // played to each length, as the cameras are looked at where a demo ends
+    for (let n = 1; n <= cameras.length; n++) {
+      roundTrip(() => {
+        snapshot(1, [player0()], []);
+        for (let k = 0; k < n; k++) {
+          const hidden = player0({ model: 0, origin: cameras[k] });
+          snapshot(2 + 2 * k, [hidden], []);
+          snapshot(3 + 2 * k, [hidden], []);
+        }
+      });
+      assertEqual(
+        clEntities[1].origin.join(),
+        cameras[n - 1].join(),
+        "camera " + n,
+      );
+    }
+  } finally {
+    cl.intermission = intermission;
+    cl.setangles.set(setangles);
+  }
 });
 
 Deno.test("a recording begun in the middle of a game plays back as the live client sees it", () => {
