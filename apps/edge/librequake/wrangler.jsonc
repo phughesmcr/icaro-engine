@@ -4,7 +4,7 @@
 // data included. This Worker serves no assets: never add an "assets" block.
 {
   "name": "icaro-librequake",
-  "main": "src/worker.js",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-11-25",
   // The bucket the README creates and uploads the zips to
   "r2_buckets": [{ "binding": "LQ_BUCKET", "bucket_name": "icaro-librequake" }],

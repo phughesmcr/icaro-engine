@@ -1,5 +1,5 @@
 // The client Worker's per-request CSP nonce, without the Workers-only parts
-// (worker.js holds those), so Deno tests can drive it.
+// (worker.ts holds those), so Deno tests can drive it.
 //
 // Cloudflare injects its JavaScript Detections script into the page as an
 // inline script. It changes with every request, so build.js can't hash it.
@@ -10,7 +10,7 @@
 // inline scripts keep their hashes; a nonce and hashes can sit together.
 
 /** A fresh nonce: 16 random bytes, base64. */
-export function Client_NewNonce() {
+export function Client_NewNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return btoa(String.fromCharCode(...bytes));
 }
@@ -19,7 +19,10 @@ export function Client_NewNonce() {
  * csp with 'nonce-<nonce>' added to its script-src directive. Null when the
  * policy has no script-src, so the caller serves the page unchanged.
  */
-export function Client_AddScriptNonce(csp, nonce) {
+export function Client_AddScriptNonce(
+  csp: string,
+  nonce: string,
+): string | null {
   const directives = csp.split(";");
   let found = false;
   for (let i = 0; i < directives.length; i++) {
@@ -40,7 +43,10 @@ export function Client_AddScriptNonce(csp, nonce) {
  * page while keeping the body, so a new nonce there would no longer match the
  * one Cloudflare put on the cached page's scripts.
  */
-export function Client_WithNonce(response, nonce = Client_NewNonce()) {
+export function Client_WithNonce(
+  response: Response,
+  nonce: string = Client_NewNonce(),
+): Response {
   if (response.status !== 200) return response;
   const type = response.headers.get("Content-Type");
   const csp = response.headers.get("Content-Security-Policy");

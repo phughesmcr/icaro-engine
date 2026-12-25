@@ -129,7 +129,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "apps/web/README.md",
       "tools/client-build/build.js",
       "apps/web/dist/index.html",
-      "apps/edge/client/src/worker.js",
+      "apps/edge/client/src/worker.ts",
       "apps/edge/client/wrangler.jsonc",
     ]
   ) {

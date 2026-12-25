@@ -28,7 +28,7 @@ per file and 20,000 files per version.
   - `licences.js`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
-- `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
+- `src/worker.ts` and `src/nonce.ts`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
 - `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
@@ -292,7 +292,7 @@ response (`Client_Headers`):
   request, so no hash can cover it. When the policy's `script-src` holds a
   nonce, Cloudflare reads it and puts it on the scripts it injects. The Worker's
   script runs only for `/` (`run_worker_first`), takes the asset response with
-  its `_headers`, and adds a fresh `'nonce-…'` to `script-src` (`src/nonce.js`).
+  its `_headers`, and adds a fresh `'nonce-…'` to `script-src` (`src/nonce.ts`).
   Without the nonce, the console
   shows a policy violation for Cloudflare's script and JavaScript Detections
   doesn't run.

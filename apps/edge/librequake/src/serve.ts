@@ -1,5 +1,5 @@
 // The LibreQuake zip Worker's request handling, without the Workers-only
-// parts (worker.js holds those), so Deno tests can drive it with a fake
+// parts (worker.ts holds those), so Deno tests can drive it with a fake
 // bucket. It serves the pinned release zips
 // (src/platform/librequake_release.ts, LQ_RELEASES) from R2 at the path the
 // client downloads them from
@@ -12,13 +12,38 @@
 // If-Range and If-None-Match to what this file says, and lets the fake
 // bucket stay small. The bucket is never listed.
 
+/** The parts of an R2Object that this file reads */
+export interface LqObject {
+  readonly size: number;
+  readonly etag: string;
+  /** `etag` quoted, as the ETag header has it */
+  readonly httpEtag: string;
+  readonly uploaded: Date;
+}
+
+/** The part of an R2Bucket binding that this file uses */
+export interface LqBucket {
+  head(key: string): Promise<LqObject | null>;
+  /** With no body when the object isn't the one `onlyIf` names */
+  get(
+    key: string,
+    options: { range: LqRange; onlyIf: { etagMatches: string } },
+  ): Promise<LqObject & { readonly body?: ReadableStream<Uint8Array> } | null>;
+}
+
+/** The bytes of an object to send */
+export interface LqRange {
+  offset: number;
+  length: number;
+}
+
 /**
  * Request paths to R2 keys. The paths must be what the client fetches,
  * LQ_DOWNLOAD_BASE + file for each of LQ_RELEASES, under the site's root;
- * apps/edge/librequake/tests/serve_test.js checks that. The keys are the
+ * apps/edge/librequake/tests/serve_test.ts checks that. The keys are the
  * version folder and file name, as the README uploads them.
  */
-export const LQ_R2_OBJECTS = Object.freeze({
+export const LQ_R2_OBJECTS: Readonly<Record<string, string>> = Object.freeze({
   "/static/librequake/v0.09-beta/full.zip": "v0.09-beta/full.zip",
   "/static/librequake/v0.09-beta/lite.zip": "v0.09-beta/lite.zip",
 });
@@ -34,7 +59,10 @@ const LQ_R2_ALLOW = "GET, HEAD";
  * it and send the whole object. Several ranges, another unit and a
  * malformed or backwards range are ignored, as RFC 9110 allows.
  */
-export function LQ_R2_ParseRange(header, size) {
+export function LQ_R2_ParseRange(
+  header: string,
+  size: number,
+): LqRange | "unsatisfiable" | null {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (match === null) return null;
   const [, first, last] = match;
@@ -57,12 +85,12 @@ export function LQ_R2_ParseRange(header, size) {
 
 // An ETag with any weak prefix taken off, for the weak comparison
 // If-None-Match uses
-function LQ_R2_Opaque(etag) {
+function LQ_R2_Opaque(etag: string): string {
   return etag.startsWith("W/") ? etag.slice(2) : etag;
 }
 
 /** True when an If-None-Match list matches etag (weak comparison). */
-export function LQ_R2_NoneMatch(header, etag) {
+export function LQ_R2_NoneMatch(header: string, etag: string): boolean {
   const list = header.split(",").map((tag) => tag.trim());
   if (list.includes("*")) return true;
   const opaque = LQ_R2_Opaque(etag);
@@ -73,7 +101,11 @@ export function LQ_R2_NoneMatch(header, etag) {
  * True when an If-Range validator still matches the object, so its Range
  * may be served: the same strong ETag, or exactly its Last-Modified date.
  */
-export function LQ_R2_RangeStillValid(header, etag, last_modified) {
+export function LQ_R2_RangeStillValid(
+  header: string,
+  etag: string,
+  last_modified: string,
+): boolean {
   const value = header.trim();
   if (value.startsWith('"') || value.startsWith("W/")) {
     return value.startsWith("W/") === false && value === etag;
@@ -82,7 +114,7 @@ export function LQ_R2_RangeStillValid(header, etag, last_modified) {
 }
 
 // The headers every answer about an object carries
-function LQ_R2_Validators(object) {
+function LQ_R2_Validators(object: LqObject) {
   return {
     ETag: object.httpEtag,
     "Last-Modified": object.uploaded.toUTCString(),
@@ -92,7 +124,11 @@ function LQ_R2_Validators(object) {
   };
 }
 
-function LQ_R2_Text(status, text, headers = {}) {
+function LQ_R2_Text(
+  status: number,
+  text: string,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(text + "\n", {
     status,
     headers: {
@@ -109,7 +145,10 @@ function LQ_R2_Text(status, text, headers = {}) {
  * a path outside LQ_R2_OBJECTS, or one whose object isn't uploaded, is
  * 404, which the client reports as "not available yet".
  */
-export async function LQ_R2_Serve(request, bucket) {
+export async function LQ_R2_Serve(
+  request: Request,
+  bucket: LqBucket,
+): Promise<Response> {
   const method = request.method;
   if (method !== "GET" && method !== "HEAD") {
     return LQ_R2_Text(405, "Method not allowed", { Allow: LQ_R2_ALLOW });
@@ -144,7 +183,7 @@ export async function LQ_R2_Serve(request, bucket) {
     }
   }
 
-  let range = null;
+  let range: ReturnType<typeof LQ_R2_ParseRange> = null;
   const range_header = headers.get("Range");
   if (range_header !== null) {
     const if_range = headers.get("If-Range");
@@ -172,7 +211,7 @@ export async function LQ_R2_Serve(request, bucket) {
   const status = range === null ? 200 : 206;
   const offset = range === null ? 0 : range.offset;
   const length = range === null ? size : range.length;
-  const out = {
+  const out: Record<string, string> = {
     ...validators,
     "Content-Type": "application/zip",
     "Content-Length": String(length),
