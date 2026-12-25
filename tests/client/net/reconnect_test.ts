@@ -4,6 +4,7 @@ import { assert } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
 import { fakeLocalServerLink } from "../../support/host_fakes.ts";
 import { required } from "../../support/required.ts";
+import { timerId } from "../../support/timer_id.ts";
 import type { QSocket } from "../../../src/net/framing.ts";
 import type { NetSocket } from "../../../src/net/socket.ts";
 import { saveEncode } from "../../../src/platform/save_store.ts";
@@ -75,13 +76,6 @@ clientScreen.scrEndLoadingPlaque = () => {};
 // filtering, retry bounds, and the cases that must not reconnect.
 type ClrDeps = Parameters<typeof r.clrInit>[0];
 type TimerId = ReturnType<ClrDeps["setTimer"]>;
-
-/** A timer handle, which only the fake clocks below read */
-function timerId(): TimerId {
-  const id = setTimeout(() => {}, 0);
-  clearTimeout(id);
-  return id;
-}
 
 /** Fake dependencies with a manual clock and timer list */
 class RetryEnv {
