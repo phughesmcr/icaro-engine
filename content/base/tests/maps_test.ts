@@ -8,7 +8,14 @@
 // (solid trigger, setmodel, touch), whose touch function counts. The pak is
 // built in memory and mounted, so no data folder is needed.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../../../tests/support/assert.ts";
+import { assertBrush } from "../../../tests/support/model_parts.ts";
+import { required } from "../../../tests/support/required.ts";
 import { fileURLToPath } from "node:url";
 import {
   comAddPack,
@@ -47,7 +54,15 @@ import {
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
 import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
-import { globalVarsFields } from "../../../src/vm/progdefs.ts";
+import {
+  GLOBALVARS_COUNT,
+  globalVarsFields,
+} from "../../../src/vm/progdefs.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
+import type { GameModule } from "../../../src/game-api/game_module.ts";
+import type { ModelUploader } from "../../../src/platform/ports/view_port.ts";
+import { svWriteQuakeClientdata } from "../../../src/server/client_data.ts";
+import { QUAKE_CLIENTDATA_FIELDS } from "../../../src/net/protocol/snapshot_state.ts";
 import {
   ev_entity,
   ev_float,
@@ -89,7 +104,15 @@ import {
   BASE_ROOM_NAMES,
   Map_Describe,
 } from "../gen/map.ts";
-import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.ts";
+import {
+  Room_Build,
+  ROOM_HULLS,
+  Room_Parse,
+  ROOM_TILE,
+  type RoomDescription,
+  type RoomHull,
+} from "../gen/room.ts";
+import { Source_Get } from "../gen/lump.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.ts";
 import { handPack } from "../../../tests/support/hand_pack.ts";
@@ -101,13 +124,14 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 /** Not progdefs.ts's PROGHEADER_CRC, as the stub game's */
 const CRC = 0x5eb0;
 
-const stubGame = {
+const stubGame: GameModule = {
   manifest: {
     name: "stub",
     protocolId: "stub",
     defaultCfg: null,
     progs: { headerCrc: CRC, checkextensionCvar: null },
     commands: [],
+    physicsSounds: { landSound: null, splashSound: null },
   },
   progs: {
     headerCrc: CRC,
@@ -115,13 +139,34 @@ const stubGame = {
     initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: null,
   },
-  assets: { playerModel: null, landSound: null, splashSound: null },
+  assets: { playerModel: null },
   roomRules: null,
   commands: {},
+  clientdataFields: QUAKE_CLIENTDATA_FIELDS,
+  writeClientdata: svWriteQuakeClientdata,
+};
+
+/** A renderer that keeps nothing: the loader leaves the pixels on the model */
+const noUploader: ModelUploader = {
+  initCvars() {},
+  loadTexture: () => -1,
+  loadSpriteRGBA: () => -1,
+  disposeTexture() {},
+  createFallbackTexture() {},
+  loadExternalTexture() {},
+  loadExternalSkin() {},
+  makeAliasModelDisplayLists() {},
+  loadSkelModel() {},
+  loadMD5MeshModel: () => null,
+  initSky() {},
+  novis: () => 0,
+  fullbright: () => -1,
+  nolerpList: () => "",
+  noshadowList: () => "",
 };
 
 // The progs' globals, after GlobalVars's last
-const G0 = globalVarsFields.at(-1)[1] + 1;
+const G0 = GLOBALVARS_COUNT;
 const G_TOUCHES = G0; // float: the touch function adds 1
 const G_ONE = G0 + 1; // float 1, also SOLID_TRIGGER
 const G_MDL = G0 + 2; // string "progs/player.mdl"
@@ -134,7 +179,7 @@ const G_TOUCH = G0 + 8; // function: the touch function
 const G_PTR = G0 + 9; // OP_ADDRESS's result
 const NUM_GLOBALS = G0 + 10;
 
-const SELF = globalVarsFields.find((f) => f[0] === "self")[1];
+const SELF = required(globalVarsFields.find((f) => f[0] === "self"), "self")[1];
 
 const ENTRY_POINTS = [
   "main",
@@ -157,9 +202,11 @@ const DEF_TYPES = {
   int: ev_entity,
 };
 
-function fieldOfs(name) {
-  return entVarsFields.find((f) => f[0] === name)[1];
+function fieldOfs(name: (typeof entVarsFields)[number][0]): number {
+  return required(entVarsFields.find((f) => f[0] === name), name)[1];
 }
+
+type Def = [type: number, ofs: number, name: string];
 
 /**
  * The test's progs.dat (pr_comp.h dprograms_t, version 6), as the stub game
@@ -172,13 +219,14 @@ function fieldOfs(name) {
 function buildProgs() {
   const strings = [0];
   const stringOfs = new Map([["", 0]]);
-  const str = (s) => {
-    if (!stringOfs.has(s)) {
-      stringOfs.set(s, strings.length);
-      for (let i = 0; i < s.length; i++) strings.push(s.charCodeAt(i));
-      strings.push(0);
-    }
-    return stringOfs.get(s);
+  const str = (s: string): number => {
+    const known = stringOfs.get(s);
+    if (known !== undefined) return known;
+    const ofs = strings.length;
+    stringOfs.set(s, ofs);
+    for (let i = 0; i < s.length; i++) strings.push(s.charCodeAt(i));
+    strings.push(0);
+    return ofs;
   };
 
   const statements = [
@@ -207,13 +255,10 @@ function buildProgs() {
   const CHANGELEVEL = 5;
   const TOUCH = 13;
 
-  // [ firstStatement, name, numparms ]; negative is a builtin's number
-  const functions = [[0, "", 0], [-20, "precache_model", 1], [
-    -3,
-    "setmodel",
-    2,
-  ]];
-  const entryFn = new Map();
+  // a negative firstStatement is a builtin's number
+  const functions: [firstStatement: number, name: string, numparms: number][] =
+    [[0, "", 0], [-20, "precache_model", 1], [-3, "setmodel", 2]];
+  const entryFn = new Map<string, number>();
   for (const name of ENTRY_POINTS) {
     entryFn.set(name, functions.length);
     functions.push([EMPTY, name, 0]);
@@ -229,10 +274,10 @@ function buildProgs() {
   const globals = new ArrayBuffer(NUM_GLOBALS * 4);
   const gi = new Int32Array(globals);
   const gf = new Float32Array(globals);
-  const globaldefs = [[ev_void, 0, ""]];
+  const globaldefs: Def[] = [[ev_void, 0, ""]];
   for (const [name, ofs, type] of globalVarsFields) {
     globaldefs.push([DEF_TYPES[type], ofs, name]);
-    if (type === "func") gi[ofs] = entryFn.get(name);
+    if (type === "func") gi[ofs] = required(entryFn.get(name), name);
   }
   gf[G_ONE] = 1;
   gi[G_MDL] = str("progs/player.mdl");
@@ -243,7 +288,7 @@ function buildProgs() {
   gi[G_F_TOUCH] = fieldOfs("touch");
   gi[G_TOUCH] = touchFn;
 
-  const fielddefs = [[ev_void, 0, ""]];
+  const fielddefs: Def[] = [[ev_void, 0, ""]];
   for (const [name, ofs, , type] of entVarsFields) {
     fielddefs.push([DEF_TYPES[type], ofs, name]);
   }
@@ -368,8 +413,9 @@ const descs = new Map(
 
 // apps/room-server/game_server.ts Host_Init_Server with the stub game and no network
 const realLog = console.log;
-const quiet = globalThis.__ICARO_QUIET_LOGS;
-globalThis.__ICARO_QUIET_LOGS = true;
+const global = globalThis as { __ICARO_QUIET_LOGS?: boolean };
+const quiet = global.__ICARO_QUIET_LOGS;
+global.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
   comInitArgv(["base_maps_test"]);
@@ -411,11 +457,11 @@ try {
   hostTiming.hostFrametime = 0.05;
 } finally {
   console.log = realLog;
-  globalThis.__ICARO_QUIET_LOGS = quiet;
+  global.__ICARO_QUIET_LOGS = quiet;
 }
 
 /** Spawns a map; returns { desc, player, start, trigger } */
-async function spawn(name) {
+async function spawn(name: string) {
   const realLog = console.log;
   console.log = () => {};
   try {
@@ -433,10 +479,11 @@ async function spawn(name) {
   assertEqual(sv.active, true, "could not spawn " + name);
   qcvm.prGlobalsFloat[G_TOUCHES] = 0;
 
-  let start = null;
-  let trigger = null;
+  const edicts = required(sv.edicts, "edicts");
+  let start: Edict | null = null;
+  let trigger: Edict | null = null;
   for (let e = 2; e < sv.numEdicts; e++) {
-    const ent = sv.edicts[e];
+    const ent = edicts[e];
     if (ent.free === true) continue;
     const cls = prGetString(ent.v.classname);
     if (cls === "info_player_start") start = ent;
@@ -447,20 +494,21 @@ async function spawn(name) {
   }
   // The client slot is the player: active, a walking slide box
   svs.clients[0].active = true;
-  const player = sv.edicts[1];
+  const player = edicts[1];
   svUser.svPlayer = player;
   player.v.solid = SOLID_SLIDEBOX;
   player.v.movetype = MOVETYPE_WALK;
   player.v.flags = 8; // FL_CLIENT
   player.v.takedamage = 0;
-  return { desc: descs.get(name), player, start, trigger };
+  const desc = required(descs.get(name), name);
+  return { desc, player, start, trigger };
 }
 
+const POINT: RoomHull = { mins: [0, 0, 0], maxs: [0, 0, 0] };
+
 /** Puts the player in a hull of this index (0 a point, 1 and 2 as Quake's) */
-function sizePlayer(player, hull) {
-  const h = hull === 0 ?
-    { mins: [0, 0, 0], maxs: [0, 0, 0] } :
-    ROOM_HULLS[hull];
+function sizePlayer(player: Edict, hull: 0 | 1 | 2): RoomHull {
+  const h = hull === 0 ? POINT : ROOM_HULLS[hull];
   for (let i = 0; i < 3; i++) {
     player.v.mins[i] = h.mins[i];
     player.v.maxs[i] = h.maxs[i];
@@ -469,7 +517,7 @@ function sizePlayer(player, hull) {
   return h;
 }
 
-function place(player, x, y, z) {
+function place(player: Edict, x: number, y: number, z: number): void {
   player.v.origin[0] = x;
   player.v.origin[1] = y;
   player.v.origin[2] = z;
@@ -480,7 +528,7 @@ function place(player, x, y, z) {
   svLinkEdict(sv.world, player, false);
 }
 
-function frames(n) {
+function frames(n: number): void {
   const realLog = console.log;
   console.log = () => {};
   try {
@@ -491,15 +539,16 @@ function frames(n) {
 }
 
 Deno.test("base maps: the start map was compiled from the committed .map", async () => {
-  const hex = async (name) =>
-    new Uint8Array(await crypto.subtle.digest("SHA-256", sources.get(name)))
-      .toHex();
-  const want = [];
+  const hex = async (name: string) => {
+    const bytes = new Uint8Array(Source_Get(sources, name));
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
+  };
+  const want: string[] = [];
   for (const name of ["maps/start.map", ...BASE_COMPILED_MAP]) {
     want.push(await hex(name) + "  " + name.slice("maps/".length));
   }
   assertEqual(
-    new TextDecoder().decode(sources.get("maps/start.sha256")).trim(),
+    new TextDecoder().decode(Source_Get(sources, "maps/start.sha256")).trim(),
     want.join("\n"),
     "maps/start.sha256: compile start.map again, see docs/wiki/base-content.md",
   );
@@ -521,28 +570,35 @@ Deno.test("base maps: both are in the pak, and every description builds the same
 });
 
 Deno.test("base maps: Room_Parse refuses a bad description", () => {
-  const good = descs.get("start");
-  const bad = (change) => {
-    let message = null;
-    try {
-      Room_Parse("t", { ...structuredClone(good), ...change });
-    } catch (e) {
-      message = e.message;
-    }
-    assert(message !== null, "did not throw for " + JSON.stringify(change));
-  };
-  bad({ size: [500, 512, 256] }); // not a multiple of 16
-  bad({ size: [64, 512, 256] }); // too small for hull 2
-  bad({ light: [200, 100] });
-  bad({ title: 'a "quote"' });
-  bad({ start: { origin: [4, 256, 24], angle: 0 } }); // inside the wall
-  bad({ start: { origin: [96, 256, 8], angle: 0 } }); // under the floor
-  bad({ exit: { map: "Next", mins: [0, 0, 0], maxs: [16, 16, 16] } });
-  bad({ exit: { map: "next", mins: [0, 0, 0], maxs: [16, 16, 4096] } });
-  bad({ spawns: [[4, 256, 24]] }); // inside the wall
-  bad({ spawns: [[160, 256, 24]] }); // too near the start
-  bad({ spawns: [[256, 64, 24], [320, 64, 24]] }); // too near each other
-  bad({ spawns: [[432, 256, 24]] }); // in the exit
+  const good = required(descs.get("next"), "next");
+  Room_Parse("t", structuredClone(good));
+  const bad = (
+    change: Partial<Record<keyof RoomDescription, unknown>>,
+    pattern: RegExp,
+  ) =>
+    assertThrows(
+      () => Room_Parse("t", { ...structuredClone(good), ...change }),
+      pattern,
+      JSON.stringify(change),
+    );
+  bad({ size: [500, 512, 256] }, /multiples of 16/); // not a multiple of 16
+  bad({ size: [64, 512, 256] }, /size must be 128 to 2048/); // too small for hull 2
+  bad({ light: [200, 100] }, /light must be/);
+  bad({ title: 'a "quote"' }, /title must be/);
+  bad({ start: { origin: [4, 256, 24], angle: 0 } }, /start\.origin\[0\]/); // inside the wall
+  bad({ start: { origin: [96, 256, 8], angle: 0 } }, /start\.origin\[2\]/); // under the floor
+  bad(
+    { exit: { map: "Next", mins: [0, 0, 0], maxs: [16, 16, 16] } },
+    /exit\.map/,
+  );
+  bad(
+    { exit: { map: "next", mins: [0, 0, 0], maxs: [16, 16, 4096] } },
+    /exit must be/,
+  );
+  bad({ spawns: [[4, 256, 24]] }, /spawns\[0\]\[0\]/); // inside the wall
+  bad({ spawns: [[160, 256, 24]] }, /spawns\[0\] is too near/); // too near the start
+  bad({ spawns: [[256, 64, 24], [320, 64, 24]] }, /spawns\[1\] is too near/); // too near each other
+  bad({ spawns: [[432, 256, 24]] }, /spawns\[0\] touches the exit/); // in the exit
 });
 
 for (const name of descs.keys()) {
@@ -550,6 +606,11 @@ for (const name of descs.keys()) {
     const { desc, start, trigger } = await spawn(name);
     const [W, D, H] = desc.size;
     const w = sv.worldmodel;
+    assertExists(w, "a world model");
+    assertBrush(w);
+    const entities = required(w.entities, "entities");
+    const vertexes = required(w.vertexes, "vertexes");
+    const textures = required(w.textures, "textures");
     assertEqual(w.name, "maps/" + name + ".bsp", "world model");
 
     // leaf 0 is the solid leaf, leaf 1 is the room; the world model counts
@@ -563,14 +624,17 @@ for (const name of descs.keys()) {
     assertEqual(w.visdata, null, "no visdata");
 
     // the faces: each wall is cut into ROOM_TILE tiles
-    const tiles = (a, b) => Math.ceil(a / ROOM_TILE) * Math.ceil(b / ROOM_TILE);
+    const tiles = (a: number, b: number) =>
+      Math.ceil(a / ROOM_TILE) * Math.ceil(b / ROOM_TILE);
     assertEqual(
       w.numsurfaces,
       2 * (tiles(D, H) + tiles(W, H) + tiles(W, D)),
       "faces",
     );
     assert(
-      w.lightdata.every((v) => v >= desc.light[0] && v <= desc.light[1]),
+      required(w.lightdata, "lightdata").every((v) =>
+        v >= desc.light[0] && v <= desc.light[1]
+      ),
       "lightmap range",
     );
 
@@ -589,10 +653,10 @@ for (const name of descs.keys()) {
         (side - planes.dist[p]) * sign > 0,
         "face " + i + " does not face the room",
       );
-      const pts = [];
+      const pts: Float32Array[] = [];
       for (let k = 0; k < surfaces.numedges[i]; k++) {
         const v = surfaceVertex(w, i, k);
-        pts.push(w.vertexes.subarray(v, v + 3));
+        pts.push(vertexes.subarray(v, v + 3));
       }
       const area = [0, 0, 0]; // Newell's sum: counter-clockwise is positive
       for (let k = 0; k < pts.length; k++) {
@@ -612,18 +676,20 @@ for (const name of descs.keys()) {
     assertEqual(w.numtextures, 2, "textures");
     modClearAll();
     modSetLoadClientAssets(true);
-    modRegisterUploader(new Proxy({}, { get: () => () => -1 }));
+    modRegisterUploader(noUploader);
     const drawn = modForName(w.name, true);
+    assertBrush(drawn);
     modRegisterUploader(null);
     modSetLoadClientAssets(false);
     for (const [i, texname] of [MAPTEX_FLOOR, MAPTEX_WALL].entries()) {
-      const tx = drawn.textures[i];
+      const tx = required(drawn.textures?.[i], texname);
+      const pixels = required(tx.pixels, texname + " pixels");
       assertEqual(tx.name, texname, "texture " + i);
       assertEqual(tx.width + "x" + tx.height, "64x64", texname);
-      assertEqual(tx.pixels.length, 64 * 64 * 85 / 64, texname + " pixels");
+      assertEqual(pixels.length, 64 * 64 * 85 / 64, texname + " pixels");
       assertEqual(tx.offsets.join(), "40,4136,5160,5416", texname + " mips");
       assert(
-        tx.pixels.every((v) => v < 224),
+        pixels.every((v) => v < 224),
         texname + " has a fullbright index",
       );
     }
@@ -637,13 +703,13 @@ for (const name of descs.keys()) {
       assert(x <= ROOM_TILE && y <= ROOM_TILE, "extents");
       expected += ((x >> 4) + 1) * ((y >> 4) + 1);
     }
-    assertEqual(drawn.lightdata.length, expected, "lighting lump");
+    assertEqual(drawn.lightdata?.length, expected, "lighting lump");
 
     // every face has a real texture, not r_notexture_mip
     for (const t of surfaces.texinfo) {
       const texture = w.texinfo.texture[t];
       assert(
-        texture === w.textures[0] || texture === w.textures[1],
+        texture === textures[0] || texture === textures[1],
         "texinfo",
       );
     }
@@ -682,14 +748,14 @@ for (const name of descs.keys()) {
 
     // the entities: worldspawn ran, info_player_start is where it was put
     assert(sv.modelPrecache.includes("progs/player.mdl"), "worldspawn ran");
-    assert(start !== null, "no info_player_start");
+    assertExists(start, "no info_player_start");
     assertEqual(
       [...start.v.origin].join(),
       desc.start.origin.join(),
       "start origin",
     );
     assertEqual(start.v.angles[1], desc.start.angle, "start angle");
-    const count = (cls) => w.entities.split('"' + cls + '"').length - 1;
+    const count = (cls: string) => entities.split('"' + cls + '"').length - 1;
     assertEqual(count("info_player_coop"), 15, "coop spawns");
     assertEqual(count("info_player_deathmatch"), 16, "deathmatch spawns");
     assertEqual(
@@ -698,11 +764,12 @@ for (const name of descs.keys()) {
       "a trigger iff the description has an exit",
     );
     assert(
-      w.entities.includes('"message" "' + desc.title + '"'),
+      entities.includes('"message" "' + desc.title + '"'),
       "worldspawn message",
     );
     if (desc.exit !== undefined) {
-      assert(w.entities.includes('"map" "' + desc.exit.map + '"'), "exit map");
+      assert(entities.includes('"map" "' + desc.exit.map + '"'), "exit map");
+      assertExists(trigger, "the exit's trigger");
       assertEqual(trigger.v.solid, SOLID_TRIGGER, "trigger solid");
       assert(trigger.v.touch !== 0, "trigger touch");
       // setmodel took the brush's bounds (the loader spreads them by 1, svLinkEdict by 1 more)
@@ -715,6 +782,7 @@ for (const name of descs.keys()) {
 
   Deno.test(`base maps: ${name}'s player spawns inside the room and stands on the floor`, async () => {
     const { desc, player, start } = await spawn(name);
+    assertExists(start, "no info_player_start");
     const [W, D, H] = desc.size;
     const hull = sizePlayer(player, 1);
 
@@ -752,7 +820,7 @@ for (const name of descs.keys()) {
     const { desc, player } = await spawn(name);
     const size = desc.size;
     const mid = [size[0] / 2, size[1] / 2, size[2] / 2];
-    for (const hull of [0, 1, 2]) {
+    for (const hull of [0, 1, 2] as const) {
       const h = sizePlayer(player, hull);
       // The hull is where its origin may go: the room, shrunk by the box
       for (let a = 0; a < 3; a++) {
@@ -785,19 +853,20 @@ for (const name of descs.keys()) {
   });
 }
 
-// play_test.js walks into the exit with the base's own progs
+// play_test.ts walks into the exit with the base's own progs
 Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by the hull", async () => {
-  const { desc } = await spawn("next");
-  const m = sv.models[2]; // the world is 1, *1 is 2 (model 0 is none)
+  const { desc: { exit } } = await spawn("next");
+  assertExists(exit, "an exit");
+  const m = required(sv.models[2], "*1"); // the world is 1, *1 is 2 (model 0 is none)
   assertEqual(m.name, "*1", "the exit's model");
-  const c = desc.exit.mins.map((v, i) => (v + desc.exit.maxs[i]) / 2);
-  for (const h of [0, 1, 2]) {
+  const c = exit.mins.map((v, i) => (v + exit.maxs[i]) / 2);
+  for (const h of [0, 1, 2] as const) {
     const hull = m.hulls[h];
     const inside = svHullPointContents(hull, hull.firstclipnode, c);
     assertEqual(inside, bspfile.CONTENTS_SOLID, "hull " + h + " centre");
     // outside the box by 1 unit: empty in hull 0; in hull h it is inside the
     // grown box when within the hull's reach of the face
-    const pt = [desc.exit.mins[0] - 1, c[1], c[2]];
+    const pt = [exit.mins[0] - 1, c[1], c[2]];
     const reach = h === 0 ? 0 : -ROOM_HULLS[h].maxs[0]; // low side grows by maxs
     const got = svHullPointContents(hull, hull.firstclipnode, pt);
     assertEqual(
@@ -805,7 +874,7 @@ Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by th
       h === 0 ? bspfile.CONTENTS_EMPTY : bspfile.CONTENTS_SOLID,
       "hull " + h + " 1 unit off the box " + reach,
     );
-    const far = [desc.exit.mins[0] - 40, c[1], c[2]];
+    const far = [exit.mins[0] - 40, c[1], c[2]];
     assertEqual(
       svHullPointContents(hull, hull.firstclipnode, far),
       bspfile.CONTENTS_EMPTY,
@@ -814,7 +883,7 @@ Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by th
   }
   // hull 1 and 2 reach differently: 20 units off the low face is inside the
   // shambler's grown box (reach 32), outside the player's (16)
-  const p20 = [desc.exit.mins[0] - 20, c[1], c[2]];
+  const p20 = [exit.mins[0] - 20, c[1], c[2]];
   assertEqual(
     svHullPointContents(m.hulls[1], m.hulls[1].firstclipnode, p20),
     bspfile.CONTENTS_EMPTY,

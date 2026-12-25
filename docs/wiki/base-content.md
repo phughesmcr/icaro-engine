@@ -59,7 +59,7 @@ together in `content/base/maps/`. To change it:
 
 The launcher's backdrop is drawn from `start.bsp`, from beside where Play starts
 (`content/base/gen/launcher_art.ts`, `CAMERA`), so a change to what is seen from there needs
-the new hashes in `content/base/tests/launcher_art_test.js`, which its failure prints.
+the new hashes in `content/base/tests/launcher_art_test.ts`, which its failure prints.
 
 ## Features
 

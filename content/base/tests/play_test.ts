@@ -5,7 +5,11 @@
 // trigger_changelevel. hostInit runs once per process, so this is its own
 // file and its tests run in order.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../tests/support/assert.ts";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +24,10 @@ import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cls } from "../../../src/client/session.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
 import { hostFrameStep } from "../../../src/host/frame.ts";
+import {
+  evalOnServer,
+  type LoadModule,
+} from "../../../tests/support/server_eval.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { Base_Build, Base_Progs } from "../gen/build.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
@@ -44,10 +52,11 @@ const startOrigin = Map_StartOrigins(sources, "info_player_start")[0];
 
 // What the engine says about itself while the tests run: a hostError, a
 // missing file or a QuakeC error shows up here
-const lines = [];
+const lines: string[] = [];
 const realLog = console.log;
-const quiet = globalThis.__ICARO_QUIET_LOGS;
-globalThis.__ICARO_QUIET_LOGS = true;
+const global = globalThis as { __ICARO_QUIET_LOGS?: boolean };
+const quiet = global.__ICARO_QUIET_LOGS;
+global.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 conSetAgentHook((txt) => lines.push(txt));
 try {
@@ -62,12 +71,14 @@ try {
   });
 } finally {
   console.log = realLog;
-  globalThis.__ICARO_QUIET_LOGS = quiet;
+  global.__ICARO_QUIET_LOGS = quiet;
 }
 // hostInit's own lines (no audio device) are not the game's
 lines.length = 0;
 
-const worker = headlessServerWorker();
+const started = headlessServerWorker();
+assertExists(started, "the server's Worker");
+const worker = started;
 globalThis.addEventListener("unload", () => worker.stop());
 
 /** One frame with one server tick inside it, as a lockstep agent's */
@@ -76,7 +87,7 @@ async function frame() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function step(n) {
+async function step(n: number): Promise<void> {
   for (let i = 0; i < n; i++) await frame();
 }
 
@@ -88,14 +99,16 @@ async function signedOn() {
   }
 }
 
-/** The server's state, read in its Worker (the dev entry's eval) */
-async function readServer(load) {
+/**
+ * The server's state, read in its Worker (the dev entry's eval), or null while
+ * it isn't running
+ */
+async function readServer(load: LoadModule) {
   const { sv, svs } = await load("src/server/state.ts");
   const { prGetString } = await load("src/vm/progs_strings.ts");
-  if (sv.active !== true) return { active: false };
+  if (sv.active !== true || sv.edicts === null) return null;
   const { v } = sv.edicts[1];
   return {
-    active: true,
     name: sv.name,
     spawned: svs.clients[0].spawned,
     classname: prGetString(v.classname),
@@ -108,7 +121,11 @@ async function readServer(load) {
   };
 }
 
-const server = () => worker.probe("eval", [readServer.toString()]);
+async function server() {
+  const state = await evalOnServer(worker, readServer);
+  assertExists(state, "the server is running");
+  return state;
+}
 
 function problems() {
   // quake.rc execs config.cfg and autoexec.cfg, which are the player's own
@@ -123,7 +140,6 @@ Deno.test("base play: map start spawns the player at info_player_start, standing
   cbufAddText("map start\n");
   await signedOn();
   let p = await server();
-  assertEqual(p.active, true, "the server is running");
   assertEqual(p.name, "start", "map name");
   assertEqual(p.spawned, true, "the client has spawned");
   assertEqual(p.classname, "player", "classname");
@@ -189,6 +205,7 @@ Deno.test("base play: the player walks forward and jumps", async () => {
 Deno.test("base play: walking into the exit changes the map to start", async () => {
   // face the exit and walk: the trigger is east of the start
   const x = (await server()).origin[0];
+  assertExists(next.exit, "the exit");
   assert(next.exit.mins[0] > x, "the exit is east of the player");
   cbufAddText("+forward\n");
   let frames = 0;
@@ -204,7 +221,6 @@ Deno.test("base play: walking into the exit changes the map to start", async () 
   await step(30);
   const q = await server();
   assertEqual(q.name, "start", "map name after the exit");
-  assertEqual(q.active, true, "the server is running");
   assertEqual(q.classname, "player", "classname in start");
   assertEqual(q.health, 100, "health through SetChangeParms");
   assert((q.flags & FL_ONGROUND) !== 0, "standing in start");

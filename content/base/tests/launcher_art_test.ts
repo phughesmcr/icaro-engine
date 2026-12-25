@@ -16,28 +16,30 @@ const sources = Base_ReadSources(
   new URL("../", import.meta.url).pathname,
 );
 
-async function sha256(bytes) {
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
 
-/** The colours of a PNG's PLTE chunk, as [ r, g, b ] */
-function paletteOf(png) {
+type Rgb = readonly [r: number, g: number, b: number];
+
+/** The colours of a PNG's PLTE chunk */
+function paletteOf(png: Uint8Array): Rgb[] {
   const view = new DataView(png.buffer, png.byteOffset);
   for (let pos = 8; pos < png.length; pos += 12 + view.getUint32(pos)) {
     if (view.getUint32(pos + 4) !== 0x504c5445) continue; // "PLTE"
     const data = png.subarray(pos + 8, pos + 8 + view.getUint32(pos));
     return Array.from(
       { length: data.length / 3 },
-      (_, i) => [...data.subarray(i * 3, i * 3 + 3)],
+      (_, i): Rgb => [data[i * 3], data[i * 3 + 1], data[i * 3 + 2]],
     );
   }
   throw new Error("no PLTE");
 }
 
 // WCAG 2's relative luminance
-function luminance([r, g, b]) {
+function luminance([r, g, b]: Rgb): number {
   const [x, y, z] = [r, g, b].map((v) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -81,9 +83,11 @@ Deno.test("each backdrop is small and leaves the launcher's text readable", () =
 });
 
 /** A WOFF file's tables, by tag, each unpacked and checked for its size */
-async function tablesOf(woff) {
+async function tablesOf(
+  woff: Uint8Array,
+): Promise<Record<string, Uint8Array>> {
   const view = new DataView(woff.buffer, woff.byteOffset);
-  const tables = {};
+  const tables: Record<string, Uint8Array> = {};
   for (let i = 0; i < view.getUint16(12); i++) {
     const at = 44 + i * 20;
     const tag = String.fromCharCode(...woff.subarray(at, at + 4));
@@ -91,7 +95,7 @@ async function tablesOf(woff) {
     const bytes = woff.subarray(from, from + packed);
     const table = packed === size ? bytes : new Uint8Array(
       await new Response(
-        new Blob([bytes]).stream().pipeThrough(
+        new Blob([new Uint8Array(bytes)]).stream().pipeThrough(
           new DecompressionStream("deflate"),
         ),
       ).arrayBuffer(),

@@ -1,9 +1,13 @@
 // Icaro's own base pak (docs/wiki/base-content.md): the builder fits its
 // budget and holds the core files. The pak here is
-// built without progs.dat; content/base/tests/qc_test.js builds it with the committed
+// built without progs.dat; content/base/tests/qc_test.ts builds it with the committed
 // one.
 
-import { assertEqual, assertThrows } from "../../../tests/support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { comLoadPackFile } from "../../../src/fs/game_files.ts";
 import { GAME_MODULE_FILE } from "../../../src/fs/pak_format.ts";
@@ -17,6 +21,7 @@ import {
 } from "../gen/build.ts";
 import { Colormap_Build } from "../gen/colormap.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Source_Get } from "../gen/lump.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
@@ -25,8 +30,12 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const PALETTE_SHA256 =
   "6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe";
 
-async function webCryptoHex(bytes) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+async function webCryptoHex(
+  bytes: Uint8Array,
+): Promise<string> {
+  const hash = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
+  );
   return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -35,11 +44,11 @@ function build() {
 }
 
 // The names and sizes in a pak's directory
-function directory(pak) {
+function directory(pak: Uint8Array): string[] {
   const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength);
   const ofs = view.getInt32(4, true);
   const len = view.getInt32(8, true);
-  const names = [];
+  const names: string[] = [];
   for (let i = 0; i < len / 64; i++) {
     let name = "";
     for (let j = 0; j < 56 && pak[ofs + i * 64 + j] !== 0; j++) {
@@ -64,6 +73,7 @@ Deno.test("base: the module file is the one pak.ts looks for, and progs.dat is p
   assertEqual(directory(pak).includes("progs.dat"), true, "progs.dat packed");
   const pack = comLoadPackFile("base.pak", pak.buffer.slice(0));
   const f = pack.files.find((e) => e.name === "progs.dat");
+  assertExists(f, "progs.dat");
   assertEqual(
     new Uint8Array(pak.buffer, f.filepos, f.filelen).join(),
     "1,2,3,4",
@@ -111,7 +121,8 @@ Deno.test("base: a generator's source is required, and the glyph source is not c
   try {
     Base_Build(without);
   } catch (e) {
-    threw = /missing fonts\/small.glyphs/.test(e.message);
+    threw = e instanceof Error &&
+      /missing fonts\/small.glyphs/.test(e.message);
   }
   assertEqual(threw, true, "missing glyph source");
 
@@ -125,7 +136,7 @@ Deno.test("base: a generator's source is required, and the glyph source is not c
   try {
     Base_Build(bad);
   } catch (e) {
-    threw = /has 1 rows, not 8/.test(e.message);
+    threw = e instanceof Error && /has 1 rows, not 8/.test(e.message);
   }
   assertEqual(threw, true, "bad glyph source");
 });
@@ -145,9 +156,9 @@ Deno.test("base: the pak holds the core files", () => {
     "progs/player.mdl",
     "quake.rc",
   ];
-  // plus the loose menu, screen and help pictures (menus_test.js lists
-  // them all), the sounds (sounds_test.js) and the two maps
-  // (maps_test.js): they are the only other files, under gfx/, sound/
+  // plus the loose menu, screen and help pictures (menus_test.ts lists
+  // them all), the sounds (sounds_test.ts) and the two maps
+  // (maps_test.ts): they are the only other files, under gfx/, sound/
   // and maps/
   const core = names.filter((n) => want.includes(n));
   assertEqual(core.join(","), want.join(","), "core files, sorted");
@@ -176,14 +187,14 @@ Deno.test("base: the pak holds the core files", () => {
   assertEqual(sizes.get("gfx/palette.lmp"), 768, "palette.lmp size");
   assertEqual(sizes.get("gfx/colormap.lmp"), 16384, "colormap.lmp size");
   assertEqual(sizes.get("gfx/conback.lmp"), 8 + 320 * 200, "conback.lmp size");
-  assertEqual(sizes.get("gfx.wad") > 16384, true, "gfx.wad holds conchars");
+  const wadSize = sizes.get("gfx.wad");
+  assertExists(wadSize, "gfx.wad");
+  assertEqual(wadSize > 16384, true, "gfx.wad holds conchars");
 
+  const rcFile = pack.files.find((f) => f.name === "quake.rc");
+  assertExists(rcFile, "quake.rc");
   const rc = new TextDecoder().decode(
-    new Uint8Array(
-      pak.buffer,
-      pack.files.find((f) => f.name === "quake.rc").filepos,
-      sizes.get("quake.rc"),
-    ),
+    new Uint8Array(pak.buffer, rcFile.filepos, rcFile.filelen),
   );
   for (
     const line of [
@@ -201,14 +212,17 @@ Deno.test("base: the pak holds the core files", () => {
 Deno.test("base: the palette is Quake's, as in id1's pak0.pak", async () => {
   const sources = Base_ReadSources(BASE_DIR);
   assertEqual(
-    await webCryptoHex(sources.get("gfx/palette.lmp")),
+    await webCryptoHex(Source_Get(sources, "gfx/palette.lmp")),
     PALETTE_SHA256,
     "palette",
   );
 });
 
 Deno.test("base: the colormap is Quake's shape, with fullbrights unshaded", () => {
-  const palette = Base_ReadSources(BASE_DIR).get("gfx/palette.lmp");
+  const palette = Source_Get(
+    Base_ReadSources(BASE_DIR),
+    "gfx/palette.lmp",
+  );
   const cm = Colormap_Build(palette);
   assertEqual(cm.byteLength, 16384, "64 rows of 256");
   for (let level = 0; level < 64; level++) {
@@ -225,7 +239,7 @@ Deno.test("base: the colormap is Quake's shape, with fullbrights unshaded", () =
 });
 
 Deno.test("base: Pak_Write sorts, packs and refuses bad names", () => {
-  const entry = (name, text) => ({
+  const entry = (name: string, text: string) => ({
     name,
     data: new TextEncoder().encode(text),
   });
