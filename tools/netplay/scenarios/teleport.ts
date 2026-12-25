@@ -9,18 +9,22 @@
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
-//     tools/netplay/scenarios/teleport.js [--only=<regexp>]
+//     tools/netplay/scenarios/teleport.ts [--only=<regexp>]
 //
 // 45 runs of 2.5 s each. It prints a table, mean (min to max) over the runs.
 
+import type { netplay_client_result_t } from "../client_child.ts";
 import { netplay_run } from "../run.ts";
 import {
+  type Bytes,
   key,
   mapEntities,
   patchedPak,
   spawns,
   withEntities,
-} from "./map_patch.js";
+} from "./map_patch.ts";
+
+type Path = NonNullable<netplay_client_result_t["path"]>;
 
 const DEST = [1072, -64, -128];
 /** The destination's facing, yaw 180, as a unit vector */
@@ -33,7 +37,7 @@ const RUNS = 5;
 const SEED = 1000;
 
 /** lqdm7 with its only spawn 85 units before the teleporter, facing it */
-function spawnAtTeleporter(bsp) {
+function spawnAtTeleporter(bsp: Bytes): Bytes {
   const kept = mapEntities(bsp).filter((e) =>
     !(key(e, "classname") ?? "").startsWith("info_player")
   );
@@ -45,7 +49,7 @@ function spawnAtTeleporter(bsp) {
  * Along and across the destination's facing, AFTER seconds after the
  * teleport (the first step of over 200 units), or null without one
  */
-function exit(path) {
+function exit(path: Path): { along: number; across: number } | null {
   const at = path.findIndex((p, i) =>
     i > 0 && Math.hypot(
         p.origin[0] - path[i - 1].origin[0],
@@ -63,9 +67,9 @@ function exit(path) {
   };
 }
 
-const mean = (values) =>
+const mean = (values: number[]) =>
   values.reduce((a, b) => a + b, 0) / (values.length || 1);
-const span = (values) =>
+const span = (values: number[]) =>
   `${mean(values).toFixed(1)} (${Math.min(...values).toFixed(1)} to ${
     Math.max(...values).toFixed(1)
   })`;
@@ -79,9 +83,9 @@ if (import.meta.main) {
     for (const lag of LAGS) {
       const id = `t${Number(ticrate.toFixed(4))}/lag${lag}`;
       if (only !== undefined && !new RegExp(only).test(id)) continue;
-      const along = [];
-      const across = [];
-      const errors = [];
+      const along: number[] = [];
+      const across: number[] = [];
+      const errors: number[] = [];
       for (let run = 0; run < RUNS; run++) {
         const result = await netplay_run({
           map: "lqdm7",
