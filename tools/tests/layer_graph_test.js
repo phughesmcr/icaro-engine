@@ -503,7 +503,7 @@ Deno.test("the renderer's halves keep apart, for type imports too", () => {
     "src/render/client.ts": value("../client/c.ts"),
     "src/render/front.ts": value("./frontend/ok.ts"),
     "src/render/fx.ts": value("../fx/particle_type.ts"),
-    "src/render/materials.ts": value("../fx/particle_type.ts"),
+    "src/render/materials/sprites.ts": value("../../fx/particle_type.ts"),
     "src/render/particles/p.ts": value("../../fx/decal.ts") +
       value("../../fx/surface.ts") + type("../../client/c.ts"),
   });

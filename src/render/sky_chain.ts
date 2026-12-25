@@ -20,7 +20,7 @@ import {
   glSetSkyWind,
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import { threeTables } from "./scene_tables.ts";
 import { asQuakeTexture, type SkySurface } from "./definitions.ts";
 import {
