@@ -1,9 +1,9 @@
-// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.js): it sends the
+// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.ts): it sends the
 // calls that a program could forge on its pipe, which exec.ts must refuse, then
 // reports each reply as its return value.
 
 const encoder = new TextEncoder();
-const send = (m) =>
+const send = (m: unknown) =>
   Deno.stdout.writeSync(encoder.encode(JSON.stringify(m) + "\n"));
 
 const reader = Deno.stdin.readable.pipeThrough(new TextDecoderStream())

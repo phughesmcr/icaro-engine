@@ -23,7 +23,7 @@ export const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
 // -base names: apps/web/src/main.ts's ?base= (baseDirs in
 // src/games/quake/products.ts, URLCFG_BASE_DIRS in
 // src/platform/browser/url_config.ts, and id1;
-// apps/headless/tests/mcp/content_test.js checks that they agree)
+// apps/headless/tests/mcp/content_test.ts checks that they agree)
 export const AGENT_MCP_BASES = [
   "id1",
   "rerelease",

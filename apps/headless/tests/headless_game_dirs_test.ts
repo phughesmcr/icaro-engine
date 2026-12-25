@@ -3,7 +3,11 @@
 // over Icaro's base (docs/wiki/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
 
-import { assert, assertThrows } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertExists,
+  assertThrows,
+} from "../../../tests/support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -29,7 +33,7 @@ import { hostState } from "../../../src/host/host_state.ts";
 import { crcInit, crcProcessByte, crcValue } from "../../../src/util/crc.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 
-function same(actual, expected, what) {
+function same(actual: unknown, expected: unknown, what: string): void {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
     what + ": " + JSON.stringify(actual),
@@ -104,9 +108,11 @@ Deno.test("headless search paths: a -game name must be one component", () => {
 });
 
 /** A pak holding files, a map of name to Uint8Array or string */
-function makePak(files) {
+function makePak(files: Record<string, string | Uint8Array>): Uint8Array {
   const enc = new TextEncoder();
-  const entries = Object.entries(files).map(([name, data]) => [
+  const entries = Object.entries(files).map((
+    [name, data],
+  ): [string, Uint8Array] => [
     name,
     typeof data === "string" ? enc.encode(data) : data,
   ]);
@@ -168,7 +174,7 @@ await Deno.writeFile(
 await Deno.writeTextFile(tmp + "/fixa/fixture/loose_a.txt", "fixa loose");
 // A loose progs.dat, as Copper ships beside its pak: id1's, with bytes after
 // it that change its CRC and nothing else
-function pakEntry(pak, wanted) {
+function pakEntry(pak: Uint8Array, wanted: string): Uint8Array {
   const view = new DataView(pak.buffer, pak.byteOffset);
   const dirofs = view.getInt32(4, true);
   for (let e = dirofs; e < dirofs + view.getInt32(8, true); e += 64) {
@@ -209,14 +215,15 @@ await headlessInit(contentGame, {
   menuPorts: null,
 });
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
-  assert(hostState.hostColormap !== null, "no colormap loaded");
+  const colormap = hostState.hostColormap;
+  assertExists(colormap, "no colormap loaded");
   assert(
-    hostState.hostColormap.length === FIXTURE_COLORMAP.length &&
-      hostState.hostColormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
+    colormap.length === FIXTURE_COLORMAP.length &&
+      colormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
     "Host_Init loaded id1's colormap, not the -game directory's",
   );
 });
@@ -269,7 +276,8 @@ Deno.test("headless game dirs: the server ran the -game directory's loose progs.
     "id1's pak copy won over the loose progs.dat",
   );
   assert(
-    (await serverWorker.probe("serverInfo")).progsCrc ===
+    (await serverWorker.probe("serverInfo") as { progsCrc: number })
+      .progsCrc ===
       crcValue(FIXTURE_PROGS.reduce(crcProcessByte, crcInit())),
     "the server loaded another progs.dat",
   );
