@@ -70,11 +70,11 @@ function placeBox(
   }
 }
 
-// Returns what fn does over the ledge world, with edict 1 as the mover and edict 2 as the
-// other monster, a big one (64 wide, x 0 to 64, y -32 to 32). With `below` it
-// stands on nothing past the edge, its top 10 units under the floor (within
-// STEPSIZE, 18) and under the mover's overhanging side; without it, edict 2 is
-// not linked.
+// Returns what fn does over the ledge world, with edict 1 as the mover and
+// edict 2 as the other monster, a big one (64 wide, x 0 to 64, y -32 to 32).
+// With `below` it stands on nothing past the edge, its top 10 units under the
+// floor (within STEPSIZE, 18) and under the mover's overhanging side; without
+// it, edict 2 is not linked.
 function withLedgeWorld<T>(below: boolean, fn: (mover: Edict) => T): T {
   const hull = ledgeHull();
   const worldmodel = Object.assign(new Model(), {
