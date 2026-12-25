@@ -197,12 +197,18 @@ interface Timed {
   delay: number;
 }
 
+/** The messages that got through, each way */
+interface RunResult {
+  sent: Timed[];
+  received: Timed[];
+}
+
 /**
  * One message each way every 5 ms, every 20th reliable, then time for the
  * last ones to arrive. Times are from each message's own send.
  */
-function run(seed: number): Record<"sent" | "received", Timed[]> {
-  const result: ReturnType<typeof run> = { sent: [], received: [] };
+function run(seed: number): RunResult {
+  const result: RunResult = { sent: [], received: [] };
   withConnection((sock) => {
     setFake(100, 30, 25, seed);
     const start = now;
@@ -231,7 +237,8 @@ const ids = (messages: { id: number }[]) => messages.map((m) => m.id);
 
 Deno.test("a seeded profile delays and drops messages in both directions", () => {
   const result = run(7);
-  for (const [name, messages] of Object.entries(result)) {
+  for (const name of ["sent", "received"] as const) {
+    const messages = result[name];
     const delays = messages.map((m) => m.delay);
     // due between lag and lag + jitter, and seen at the next 5 ms step
     assert(Math.min(...delays) >= 0.1 - 1e-9, name + ": at least the lag");
@@ -252,7 +259,7 @@ Deno.test("a seeded profile delays and drops messages in both directions", () =>
 });
 
 Deno.test("the seed fixes which messages are lost and how late they are", () => {
-  const summary = (result: ReturnType<typeof run>) =>
+  const summary = (result: RunResult) =>
     JSON.stringify(
       [result.sent, result.received].map((list) =>
         list.map((m) => [m.id, Math.round(m.delay * 1000)])

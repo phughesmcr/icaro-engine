@@ -25,11 +25,7 @@ const { serverState } = await import("../support/server_state.ts");
 const calls: [driver: string, host: string | null][] = [];
 
 /** What each fake driver's connect returns; null refuses */
-interface Answers {
-  loop: NetSocket | null;
-  ws: NetSocket | null;
-  rtc: NetSocket | null;
-}
+type Answers = Record<"loop" | "ws" | "rtc", NetSocket | null>;
 const answer: Answers = { loop: null, ws: null, rtc: null };
 
 function fakeDriver(name: string, key: keyof Answers): NetDriver {
