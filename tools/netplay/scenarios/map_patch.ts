@@ -1,6 +1,8 @@
 // Web-only developer tool, no Quake equivalent: patches a map's entity lump and
 // packs it beside LibreQuake's paks, for the netplay scenarios.
 
+import { dev_temp_dir } from "../../dev/temp_dir.ts";
+
 /** A map or pak file's bytes */
 export type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -122,18 +124,43 @@ export function spawnOnLift(bsp: Bytes, speed: number): Bytes {
   return withEntities(bsp, kept);
 }
 
+/** The first pak of a temporary data folder, which `await using` removes */
+export type TempPak = AsyncDisposable & { path: string };
+
 /**
- * A temporary data folder: LibreQuake's paks and one holding map patched by
- * patch(bsp). Returns its pak0.pak.
+ * Makes a temporary folder whose name starts with prefix; build fills it and
+ * returns the path of its first pak. The folder is removed if build fails.
  */
-export async function patchedPak(
+export async function tempPak(
+  prefix: string,
+  build: (dir: string) => Promise<string>,
+): Promise<TempPak> {
+  await using stack = new AsyncDisposableStack();
+  const dir = stack.use(await dev_temp_dir(prefix));
+  const path = await build(dir.path);
+  const kept = stack.move();
+  return { path, [Symbol.asyncDispose]: () => kept.disposeAsync() };
+}
+
+/**
+ * LibreQuake's paks and one holding map patched by patch(bsp), in a temporary
+ * data folder.
+ */
+export function patchedPak(
   map: string,
   patch: (bsp: Bytes) => Bytes,
+): Promise<TempPak> {
+  return tempPak("netplay-map-", (to) => writePatched(map, patch, to));
+}
+
+async function writePatched(
+  map: string,
+  patch: (bsp: Bytes) => Bytes,
+  to: string,
 ): Promise<string> {
   const data = Deno.env.get("ICARO_DATA") ??
     (Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE")) + "/.quake";
   const from = data + "/librequake/id1/";
-  const to = await Deno.makeTempDir({ prefix: "netplay-map-" });
   const name = "maps/" + map + ".bsp";
   let bsp: Bytes | null = null;
   for (let i = 0;; i++) {
