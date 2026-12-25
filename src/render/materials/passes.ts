@@ -550,6 +550,10 @@ export function glCreateDraw2DMaterial(
   material.toneMapped = false;
   material.fog = false;
   material.side = THREE.DoubleSide;
+  // three draws a two-sided transparent mesh twice, its back faces first: a
+  // batch's lines and polygons can wind the other way from its pictures, and
+  // would leave the list's order
+  material.forceSinglePass = true;
 
   const p = attribute("position", "vec2");
   material.vertexNode = vec4(
