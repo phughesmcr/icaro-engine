@@ -284,19 +284,20 @@ export function svFlyMove(ent: Edict, time: number): number {
   return nqFlyMove(SV_MOVER, ent, ent.v.origin, ent.v.velocity, time, null);
 }
 
+/** A float field the progs may define (prExtfields), 0 without it */
+function extFloat(ent: Edict, ofs: number): number {
+  return ofs >= 0 ? ent._fieldAccessor.getFloat(ofs) : 0;
+}
+
+/** sv_gravity as ent feels it: times its .gravity, if that is set */
+function svGravity(ent: Edict): number {
+  const own = extFloat(ent, prExtfields.gravity);
+  return (own !== 0 ? own : 1) * sv_gravity.value;
+}
+
 /** @see WinQuake/sv_phys.c SV_AddGravity */
 export function svAddGravity(ent: Edict): void {
-  let entGravity;
-
-  if (prExtfields.gravity >= 0) {
-    const gravity = ent._fieldAccessor.getFloat(prExtfields.gravity);
-    entGravity = gravity !== 0 ? gravity : 1.0;
-  } else {
-    entGravity = 1.0;
-  }
-
-  ent.v.velocity[2] -= entGravity * sv_gravity.value *
-    hostTiming.hostFrametime;
+  ent.v.velocity[2] -= svGravity(ent) * hostTiming.hostFrametime;
 }
 
 // CLIENT MOVEMENT
@@ -879,8 +880,18 @@ export function svPhysicsToss(ent: Edict): void {
     return;
   }
 
+  // Not in id's: .bouncefactor is how much of its speed a bounce keeps, and
+  // .bouncestop (below) the slowest bounce off a floor, in seconds of gravity.
+  // 0, or no such field, is id's 0.5 and 60.
+  // @see FTEQW engine/server/sv_phys.c WPhys_Physics_Toss
+  const bounceFactor = extFloat(ent, prExtfields.bouncefactor);
   let backoff;
-  if (ent.v.movetype === MOVETYPE_BOUNCE) {
+  if (
+    bounceFactor !== 0 && (ent.v.movetype === MOVETYPE_BOUNCE ||
+      ent.v.movetype === MOVETYPE_BOUNCEMISSILE)
+  ) {
+    backoff = 1 + bounceFactor;
+  } else if (ent.v.movetype === MOVETYPE_BOUNCE) {
     backoff = 1.5;
   } else if (
     ent.v.movetype === MOVETYPE_BOUNCEMISSILE && qcvm.qexProgs === false
@@ -908,7 +919,9 @@ export function svPhysicsToss(ent: Edict): void {
     const rise = sv_gameplayfix_bouncedownslopes.value !== 0 ?
       dotProduct(trace.plane.normal, ent.v.velocity) :
       ent.v.velocity[2];
-    if (rise < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
+    const bounceStop = extFloat(ent, prExtfields.bouncestop);
+    const stop = bounceStop !== 0 ? bounceStop * svGravity(ent) : 60;
+    if (rise < stop || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent!);
       vectorCopy(vec3Origin, ent.v.velocity);
