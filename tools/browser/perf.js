@@ -428,7 +428,7 @@ const round = (x, places = 2) => {
 function stats(stamps) {
   const ms = [];
   for (let i = 1; i < stamps.length; i++) ms.push(stamps[i] - stamps[i - 1]);
-  const sorted = [...ms].sort((a, b) => a - b);
+  const sorted = ms.toSorted((a, b) => a - b);
   const at = (q) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
   const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
@@ -437,7 +437,7 @@ function stats(stamps) {
     medianMs: round(at(0.5)),
     p95Ms: round(at(0.95)),
     p99Ms: round(at(0.99)),
-    worstMs: round(sorted[sorted.length - 1]),
+    worstMs: round(sorted.at(-1)),
     // frames that took over 1.5 medians: with vsync, missed refreshes
     slowFrames: ms.filter((t) => t > 1.5 * at(0.5)).length,
     meanMs: round(mean),
@@ -455,7 +455,7 @@ function gpuStats(run) {
   if (run === null || run.gpuStatus === 2 || run.gpuMs.length === 0) {
     return null;
   }
-  const sorted = [...run.gpuMs].sort((a, b) => a - b);
+  const sorted = run.gpuMs.toSorted((a, b) => a - b);
   const at = (q) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
   return {

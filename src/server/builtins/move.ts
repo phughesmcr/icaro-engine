@@ -20,10 +20,9 @@ import { svCheckBottom, svMovestep } from "../monster_move.ts";
 import { svLinkEdict, svMoveInto } from "../../sim/world.ts";
 import { svServer } from "../state.ts";
 
-// Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
-// QuakeC while its scratch is live,
-// except pfWalkmove, whose svMovestep calls touch functions only after its last
-// use of move.
+// Reused by the builtins, which QuakeC calls many times a frame. None of these
+// builtins runs QuakeC while its scratch is live, except pfWalkmove, whose
+// svMovestep calls touch functions only after its last use of move.
 const walkmoveMove = new Float32Array(3);
 const droptofloorEnd = new Float32Array(3);
 

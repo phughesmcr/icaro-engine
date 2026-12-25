@@ -49,13 +49,12 @@ export const STAT_MINUS = 10; // num frame for '-' stats digit
 
 // HUD CVARS
 //
-// gl_screen.c has these in Ironwail; they moved here with the HUD when
-// gl_screen.ts split (phase 4B). status_hud.ts registers them.
+// gl_screen.c has these in Ironwail. status_hud.ts registers them.
 
-// QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
-// bar is translucent and drawn over a full-height view (scrCalcRefdef). Icaro
-// took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
-// with the view shrunk above it.
+// QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status bar
+// is translucent and drawn over a full-height view (scrCalcRefdef). Icaro takes
+// the same default; 1 keeps the opaque WinQuake bar with the view shrunk above
+// it.
 export const scr_sbaralpha = {
   name: "scr_sbaralpha",
   string: "0.75",

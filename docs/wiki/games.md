@@ -197,6 +197,12 @@ QuakeC: every flag pickup says "the BLUE flag", and the welcome says you are on
 the blue team before you have picked one. What prediction does with the grapple
 is on [netplay](netplay.md).
 
+**The rerelease's final endings** (December 2026, headless, each started by a script
+and not by playing to it): id1's `end`, rogue's `r2m8`, dopa's `e5end`, mg1's `mgend`
+and mg3's `boss` and `boss2` show the credits and then disconnect. `end` did the same in
+Chromium. The original id1's `end` and rogue's `r2m8` stay on their text, as they
+should. How the credits reach the page is on [server](server.md).
+
 ## Open issues
 
 Still Quake's, whichever module runs:
@@ -231,7 +237,8 @@ The portal game:
 Not tested:
 
 - Third-party Copper and Quoth maps; any mod played past its first seconds;
-  a rerelease finale. (unchecked)
+  a rerelease ending reached by playing, in co-op or in a browser-hosted room.
+  (unchecked)
 - ctf flags, captures and the grapple in a browser-hosted room, and a flag carrier
   fragged by an enemy. (unchecked) Hosting, joining and picking a team work in such
   a room, and a dropped flag returns by itself (headless, after the carrier's

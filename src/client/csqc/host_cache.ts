@@ -1,11 +1,11 @@
 // Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_clcmd.c; FTEQW engine/client/net_master.c
 /**
- * The client program's server list (PR 29 of the full CSQC): QSS's
- * `*hostcache*` builtins (#611 to #623) over the lobby's room list, which is
- * what the Join Game menu shows. A refresh asks the lobby the player is
- * already using (`netLobbyServer`, never another address), at most once every
- * three seconds, and the reply replaces the list; the program reads it with
- * `gethostcachevalue`, `gethostcachestring` and `gethostcachenumber`.
+ * The client program's server list: QSS's `*hostcache*` builtins (#611 to #623)
+ * over the lobby's room list, which is what the Join Game menu shows. A refresh
+ * asks the lobby the player is already using (`netLobbyServer`, never another
+ * address), at most once every three seconds, and the reply replaces the list;
+ * the program reads it with `gethostcachevalue`, `gethostcachestring` and
+ * `gethostcachenumber`.
  *
  * Deviations: QSS's masks are stubs, FTEQW's work, so they work here (FTEQW's
  * tests and its `mask & 512` for an OR rule). A room is one entry: `name` is

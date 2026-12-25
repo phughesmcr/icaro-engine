@@ -403,9 +403,9 @@ export function fogGetDensity(): number {
 }
 
 /**
- * The RenderFrame's fog. One object for the
- * client's lifetime: `color` is fogGetColor's own array, so the renderer's
- * fog uniforms change values, never identity (#346).
+ * The RenderFrame's fog. One object for the client's lifetime: `color` is
+ * fogGetColor's own array, so the renderer's fog uniforms change values, never
+ * identity, which would rebuild the scene's pipelines.
  */
 export const clFog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
 

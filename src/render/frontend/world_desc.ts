@@ -48,7 +48,7 @@ import { worldMaterialsAdd, worldMaterialsClear } from "./world_materials.ts";
 /** A writable array of numbers: a typed array, or a three.js attribute's. */
 type Numbers = { [index: number]: number };
 
-// Cached buffers for buildSurfaceDisplayList colinear elimination (Golden Rule #4)
+// Reused by buildSurfaceDisplayList's colinear elimination, for every vertex
 const _colinearV1 = new Float32Array(3);
 const _colinearV2 = new Float32Array(3);
 
@@ -149,7 +149,6 @@ export function buildSurfaceDisplayList(
       const thisIdx = i * VERTEXSIZE;
       const nextIdx = ((i + 1) % numverts) * VERTEXSIZE;
 
-      // Use cached buffers to avoid per-iteration allocations (Golden Rule #4)
       const v1 = _colinearV1;
       const v2 = _colinearV2;
 

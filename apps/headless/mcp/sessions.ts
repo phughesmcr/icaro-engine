@@ -336,19 +336,14 @@ export async function* dev_lines(
   if (last !== "") yield last;
 }
 
-type Waiting = {
-  resolve: (result: unknown) => void;
-  reject: (error: Error) => void;
-};
-
 /** One engine in its child process. Requests run one at a time, in order. */
-export class DevSession {
+export class DevSession implements AsyncDisposable {
   #child: Deno.ChildProcess;
   #stdin: WritableStreamDefaultWriter<Uint8Array>;
   #dir: string | null; // a dev session's folder; a play session has none
   #timeout: number;
   #next_id = 1;
-  #waiting = new Map<number, Waiting>();
+  #waiting = new Map<number, PromiseWithResolvers<unknown>>();
   #queue: Promise<unknown> = Promise.resolve();
   #stderr: string[] = [];
   #ended: string | null = null; // why no more requests can run
@@ -478,10 +473,9 @@ export class DevSession {
       if (this.#ended !== null) throw new Error(this.#ended);
 
       const id = this.#next_id++;
-      const reply = new Promise<unknown>((resolve, reject) => {
-        this.#waiting.set(id, { resolve, reject });
-      });
-      reply.catch(() => {}); // awaited below, after the write
+      const reply = Promise.withResolvers<unknown>();
+      this.#waiting.set(id, reply);
+      reply.promise.catch(() => {}); // awaited below, after the write
       const timer = setTimeout(() => {
         this.#end(op + ": no reply after " + this.#timeout + " ms");
         this.#kill();
@@ -490,7 +484,7 @@ export class DevSession {
         // a write to a child that died fails; reply then says why it died
         this.#inflight = id;
         await this.#send({ id, op, args }).catch(() => {});
-        return await reply;
+        return await reply.promise;
       } finally {
         this.#inflight = null;
         clearTimeout(timer);
@@ -620,6 +614,11 @@ export class DevSession {
     })();
     return this.#closing;
   }
+
+  /** close, for `await using` */
+  [Symbol.asyncDispose](): Promise<void> {
+    return this.close();
+  }
 }
 
 /** Starts a session: its process, then the engine on the chosen content */
@@ -738,6 +737,7 @@ function spawn(
         "open: this server may not start " + command +
           ": it needs --allow-run=" + command + ", and " + command +
           " on PATH",
+        { cause: err },
       );
     }
     throw err;

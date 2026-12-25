@@ -30,9 +30,6 @@ opened on one.
   giving a `big` (`BigRows` in `menu_state.ts`); one without keeps its own rows, where a
   tap acts as a click does.
 
-Comments in the code cite features by "mobile roadmap" item numbers; the roadmap is
-[in git](../README.md#deleted-documents).
-
 ## Features
 
 | Feature | Status | Notes |

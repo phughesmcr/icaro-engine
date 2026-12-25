@@ -1,8 +1,7 @@
 // Origin: WinQuake/gl_rsurf.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/r_world.c
-// The world's batches: rBuildWorldMeshes builds them from the world
-// model's surfaces, rUpdateWorldTextureAnimations and
-// rUpdateWorldBatchVisibility update them each frame and rDisposeWorldBatches
-// disposes them. Split out of world_surfaces.ts.
+// The world's batches: rBuildWorldMeshes builds them from the world model's
+// surfaces, rUpdateWorldTextureAnimations and rUpdateWorldBatchVisibility
+// update them each frame and rDisposeWorldBatches disposes them.
 //
 // No C counterpart as a whole: GLQuake (WinQuake/gl_rsurf.c) draws a surface
 // at a time. The underwater and mirror choices are its rRenderBrushPoly's and

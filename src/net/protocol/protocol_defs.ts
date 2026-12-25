@@ -76,7 +76,7 @@ export const PROTOCOL_ICARO = 1015;
 // string for the server program's SV_ParseConnectionlessPacket.
 // Revision 14 adds PF_NOPREDICT on svc_playerinfo and _movevars argument 16
 // (the water drag to predict): the server moves players by pmove, and the
-// client predicts with it unless told not to (stage 5 PR 6).
+// client predicts with it unless told not to.
 // Revision 15 corrects the numbers of svcdp_trailparticles (60),
 // svcdp_pointparticles (61) and svcdp_pointparticles1 (62), which were 62, 60
 // and 61 until then, and reads svc_skybox, svc_bf, svc_fog and Nehahra's
@@ -541,12 +541,11 @@ export const CM_ANGLE2 = 1 << 7;
 // QW-style delta compression for packet entities
 // Ported from: QW/client/protocol.h
 //
-// Deliberate deviation from QW's layout (and from this port's earlier one,
-// which packed a 10-bit entity number and 6 flags into the first short):
-// each entry starts with a short holding the entity number in its low 15
-// bits (MAX_EDICTS 32000) and PE_REMOVE in bit 15. 0 ends the list. Unless
-// PE_REMOVE is set, a byte of PE_* bits follows, and a second byte when
-// PE_MOREBITS is set in the first.
+// Deliberate deviation from QW's layout, which packs a 9-bit entity number and
+// 7 flags into the first short: each entry starts with a short holding the
+// entity number in its low 15 bits (MAX_EDICTS 32000) and PE_REMOVE in bit 15.
+// 0 ends the list. Unless PE_REMOVE is set, a byte of PE_* bits follows, and a
+// second byte when PE_MOREBITS is set in the first.
 
 // Revision 0 used 47 to 49, the 2021 rerelease's svc_updatesocial,
 // svc_updateplinfo and svc_rawprint.
@@ -606,12 +605,12 @@ export const CSPROGS_REFUSED = 0xffffffff;
 // UDP packet to the server it is connected to; here it rides the game
 // connection, and the server hands it to SV_ParseConnectionlessPacket.
 export const ICARO_EXT_PACKET = 0x0007;
-/** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
+/** The longest packet: a QC temp string, with its NUL, is 1024 */
 export const ICARO_PACKET_MAX = 1023;
-/** The packets a client may send a second, and how many at once (PR 25) */
+/** The packets a client may send a second, and how many at once */
 export const ICARO_PACKET_RATE = 10;
 export const ICARO_PACKET_BURST = 10;
-/** The most bytes of a csprogs.dat sent or accepted (8 MB, PR 21) */
+/** The most bytes of a csprogs.dat sent or accepted (8 MB) */
 export const CSPROGS_MAX_BYTES = 8 * 1024 * 1024;
 /** The bytes of csprogs.dat in one ICARO_EXT_CSPROGS */
 export const CSPROGS_CHUNK_BYTES = 4096;

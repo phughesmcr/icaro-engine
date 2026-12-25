@@ -1,8 +1,8 @@
 // Origin: Icaro; FTEQW engine/common/pr_bgcmd.c
 /**
- * The client program's `uri_get` and `uri_post` (#513, PR 24 of the full
- * CSQC): a request over `fetch` (platform/ports/uri_port.ts), and its reply
- * delivered to `URI_Get_Callback(id, code, body, length)`.
+ * The client program's `uri_get` and `uri_post` (#513): a request over `fetch`
+ * (platform/ports/uri_port.ts), and its reply delivered to
+ * `URI_Get_Callback(id, code, body, length)`.
  *
  * Deviations from FTEQW, which has no origin rules (a program asks any host,
  * with the player's own cookies and redirects followed):

@@ -63,8 +63,8 @@ export function pfMakevectors(): void {
 
 let tracelineTrace: Trace | null = null; // pfTraceline's scratch Trace, made on first use
 
-// Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
-// QuakeC while its scratch is live.
+// Reused by the builtins, which QuakeC calls many times a frame. None of these
+// builtins runs QuakeC while its scratch is live.
 const aimStart = new Float32Array(3);
 const aimDir = new Float32Array(3);
 

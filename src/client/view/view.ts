@@ -179,13 +179,13 @@ let vDmgRoll = 0;
 /** @see WinQuake/view.c v_dmg_pitch */
 let vDmgPitch = 0;
 
-// Cached buffers for vParseDamage (Golden Rule #4)
+// Reused by every vParseDamage
 const _damageFrom = new Float32Array(3);
 const _damageForward = new Float32Array(3);
 const _damageRight = new Float32Array(3);
 const _damageUp = new Float32Array(3);
 
-// Cached buffers for vCalcRefdef (Golden Rule #4)
+// Reused by vCalcRefdef, which runs every frame
 const _calcrefdefForward = new Float32Array(3);
 const _calcrefdefRight = new Float32Array(3);
 const _calcrefdefUp = new Float32Array(3);
@@ -482,7 +482,6 @@ function vCheckGamma() {
 export function vParseDamage(): void {
   const armor = msgReadByte();
   const blood = msgReadByte();
-  // Use cached buffer to avoid per-call allocations (Golden Rule #4)
   const from = _damageFrom;
   for (let i = 0; i < 3; i++) {
     from[i] = msgReadCoord();
@@ -532,7 +531,6 @@ export function vParseDamage(): void {
   vectorSubtract(from, usePrediction ? clSimorg : ent.origin, from);
   vectorNormalize(from);
 
-  // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const forward = _damageForward;
   const right = _damageRight;
   const up = _damageUp;
@@ -1044,10 +1042,10 @@ export function vCalcRefdef(): void {
 }
 
 /**
- * gl_rmain.c R_DrawViewModel's client-side gates (decision 7): no viewmodel
- * in chase view, while the game's items hide it (Quake: invisibility,
- * GameClient.hidesViewModel), or once dead. The renderer reads the
- * answer from RenderFrame.drawviewmodel.
+ * gl_rmain.c R_DrawViewModel's client-side gates: no viewmodel in chase view,
+ * while the game's items hide it (Quake: invisibility,
+ * GameClient.hidesViewModel), or once dead. The renderer reads the answer from
+ * RenderFrame.drawviewmodel.
  */
 export function vDrawViewModel(): boolean {
   const client = gameClientState.client;

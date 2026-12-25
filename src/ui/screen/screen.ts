@@ -443,9 +443,9 @@ export function scrUpdateScreen(): void {
     drawSetCanvasScale(0);
   }
 
-  // With no renderer (the headless host, decision 4) the view is not
-  // computed at all: vCalcRefdef writes client state (cl.viewent, the pitch
-  // drift) that would change what agents send.
+  // With no renderer (the headless host) the view is not computed at all:
+  // vCalcRefdef writes client state (cl.viewent, the pitch drift) that would
+  // change what agents send.
   let csqcDrewView = false;
   if (clState.clRenderer !== null) {
     // A client program with CSQC_UpdateView draws the view and its HUD itself

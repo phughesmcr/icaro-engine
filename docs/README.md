@@ -14,6 +14,7 @@ other documents say why things are as they are.
   [mobile](wiki/mobile.md), [agent](wiki/agent.md), [games](wiki/games.md),
   [base-content](wiki/base-content.md), [trenchbroom](wiki/trenchbroom.md),
   [perf](wiki/perf.md), [codebase](wiki/codebase.md).
+- [parity](wiki/parity.md): what separates Icaro from FTEQW, and so from 0.1.0.
 
 ## Designs
 
@@ -29,8 +30,8 @@ Code cites these.
 ## Deleted documents
 
 Finished plans, audits, browser checks and measurement reports are deleted, not
-archived. The wiki and code comments name some of them, and number their items
-(mobile items, "step 6.6", findings such as F8). Read one, or list them, at the
+archived. The wiki and some tests still name a few of them, or number their items
+("step 6.6", findings such as F8). Read one, or list them, at the
 last commit that had them:
 
 ```sh

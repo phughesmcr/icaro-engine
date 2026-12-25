@@ -5,11 +5,11 @@
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail
 // Quake/r_brush.c R_InitBModelInstance
 //
-// Split out of world_surfaces.ts: brush entities' cached groups, materials, animated
-// surfaces and sky faces. rDrawBrushModel builds and updates them in the
-// entity's render key record (draw_cache.ts), rRemoveBrushEntityGroups takes
-// them out of the scene each frame, and rReleaseBrushCache and
-// rDisposeBrushEntities dispose them. Their liquids are in water.ts.
+// Brush entities' cached groups, materials, animated surfaces and sky faces.
+// rDrawBrushModel builds and updates them in the entity's render key record
+// (draw_cache.ts), rRemoveBrushEntityGroups takes them out of the scene each
+// frame, and rReleaseBrushCache and rDisposeBrushEntities dispose them. Their
+// liquids are in water.ts.
 
 import * as THREE from "three";
 import {

@@ -198,10 +198,10 @@ export function rObliqueProjection(
 
 // Render pass (TSL NodeMaterial from materials.ts)
 
-// Everything the pass needs per frame is allocated once here or on first use
-// (Golden Rule #4): rMirrorPass and rMirrorCleanup allocate nothing after
-// the first frame, except when a map has more visible mirror surfaces than
-// any frame before it, which grows the pools below.
+// Everything the pass needs per frame is allocated once here or on first use:
+// rMirrorPass and rMirrorCleanup allocate nothing after the first frame, except
+// when a map has more visible mirror surfaces than any frame before it, which
+// grows the pools below.
 let _target: RenderTarget | null = null;
 let _material: MirrorNodeMaterial | null = null;
 let _group: THREE.Group | null = null;
