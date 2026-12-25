@@ -35,6 +35,7 @@ import {
   type NavClip,
   navFits,
   navTrace,
+  navTraceShared,
   type NavTraceWorld,
   pointContents0,
 } from "./walk_traces.ts";
@@ -140,7 +141,8 @@ export function sampleFloors(
   grid: number,
 ): NavSamples {
   const { surfaces, planes, mins: wmins, maxs: wmaxs } = worldmodel;
-  const { clips, start: tStart, end: tEnd, hit: tr } = world;
+  const { clips } = world;
+  const { start: tStart, end: tEnd, hit: tr } = navTraceShared;
   const G = grid;
   const gx0 = Math.floor(wmins[0] / G) - 1, gy0 = Math.floor(wmins[1] / G) - 1;
   const gw = Math.floor(wmaxs[0] / G) + 2 - gx0,

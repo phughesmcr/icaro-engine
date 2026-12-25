@@ -3,7 +3,7 @@
 // what the engine takes from the file the build puts in the game's last pak.
 // The values are untrusted: each is checked here, and a bad one is left out,
 // whatever else the file holds. The build checks the whole file
-// (tools/client-build/game_settings.js). The page's half, its name and lobby,
+// (tools/client-build/game_settings.ts). The page's half, its name and lobby,
 // never comes from a pak (page_settings.ts). Pure; read through
 // src/fs/game_settings.ts.
 

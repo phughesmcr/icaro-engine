@@ -63,10 +63,15 @@ import {
 } from "../../../src/client/csqc/program.ts";
 import {
   csqcView,
+  csqcViewAdd,
+  csqcViewAddEntities,
+  csqcViewBeginFrame,
   csqcViewBindTarget,
   csqcViewClearScene,
+  csqcViewEndFrame,
   csqcViewRender,
   csqcViewScale,
+  MASK_ENGINE,
   VF_ANGLES,
   VF_ANGLES_X,
   VF_CL_VIEWANGLES,
@@ -94,6 +99,7 @@ import {
 } from "../../../src/client/csqc/skin.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
 import { rRefdef } from "../../../src/render/frontend/refdef.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
 import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
@@ -2454,6 +2460,7 @@ function weaponViews(calls: Call[], frames = 1, before?: (n: number) => void) {
         for (const v of saved) v.fill(0);
         cl.viewent.origin.fill(0);
         for (let n = 0; n < frames; n++) {
+          hostTiming.hostFramecount++;
           before?.(n);
           clUpdateCSQCView();
         }
@@ -2493,6 +2500,19 @@ Deno.test("csqc view: the weapon has the pitch, yaw and roll of the angles the p
     );
   };
   nearAll(inView(tilted), inView(own), "the weapon in the view");
+});
+
+Deno.test("csqc view: the weapon takes a pitch or a roll set alone", () => {
+  const [pitched, rolled] = weaponViews([
+    ["clearscene"],
+    ["addentities", { f: 2 }],
+    ["setproperty", { f: VF_ANGLES }, { v: [30, 0, 0] }],
+    ["renderscene"],
+    ["setproperty", { f: VF_ANGLES }, { v: [0, 0, 20] }],
+    ["renderscene"],
+  ]);
+  nearAll(pitched.weaponAngles, [-30, 0, 0], "pitch alone");
+  nearAll(rolled.weaponAngles, [0, 0, 20], "roll alone");
 });
 
 Deno.test("csqc view: plain angles in place of a rolled and kicked view don't tilt the weapon", () => {
@@ -2541,6 +2561,54 @@ Deno.test("csqc view: a moved view drawn twice while paused holds the weapon in 
   }
 });
 
+Deno.test("csqc view: while paused clearscene gives the player's view, not the last view drawn", () => {
+  const views = weaponViews(
+    [
+      ["clearscene"],
+      ["setproperty", { f: VF_ORIGIN }, { v: [100, 200, 300] }],
+      ["setproperty", { f: VF_ANGLES }, { v: [0, 90, 0] }],
+      ["renderscene"],
+      ["clearscene"],
+      ["renderscene"],
+    ],
+    2,
+    (n) => cl.paused = n,
+  );
+  assertEqual(views.length, 4);
+  const [, player, camera, paused] = views;
+  nearAll(camera.eye, [100, 200, 300], "the program's camera");
+  nearAll(paused.eye, player.eye, "the player's eye");
+  nearAll(paused.eyeAngles, player.eyeAngles, "the player's angles");
+});
+
+Deno.test("csqc view: while paused clearscene follows the aim, and the pitch doesn't drift", () => {
+  const saved = [cl.onground, cl.nodrift, cl.idealpitch, cl.pitchvel] as const;
+  const { demoplayback } = cls;
+  const { hostFrametime } = hostTiming;
+  hostTiming.hostFrametime = 0.05;
+  try {
+    const [before, after] = weaponViews(
+      [["clearscene"], ["renderscene"]],
+      2,
+      (n) => {
+        cl.paused = 1;
+        cls.demoplayback = false; // a demo's view never drifts
+        cl.onground = true;
+        cl.nodrift = false;
+        cl.idealpitch = -20;
+        cl.pitchvel = 500;
+        cl.viewangles[1] = 45 * n;
+      },
+    );
+    nearAll(after.eyeAngles, [0, 45, 0], "the aim");
+    nearAll(before.eyeAngles, [0, 0, 0], "and the one before");
+  } finally {
+    [cl.onground, cl.nodrift, cl.idealpitch, cl.pitchvel] = saved;
+    cls.demoplayback = demoplayback;
+    hostTiming.hostFrametime = hostFrametime;
+  }
+});
+
 Deno.test("csqc view: the weapon's mask draws none for a dead player or the chase camera", () => {
   const calls: Call[] = [
     ["clearscene"],
@@ -2584,6 +2652,45 @@ Deno.test("csqc view: a view into a render target places RF_VIEWMODEL entities b
         clVisedicts[0] = saved;
         csqcViewBindTarget("", false, 0, 0, 0);
         csqcTargetClear();
+      }
+    }));
+});
+
+Deno.test("csqc view: an RF_VIEWMODEL entity is placed by the view before the engine's entities, or without them", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const count = clState.clNumvisedicts;
+      const saved = clVisedicts.slice(0, 4);
+      const gun = new Entity();
+      gun.eflags = EFLAGS_VIEWMODEL;
+      gun.origin.set([8, 2, -3]);
+      const world = new Entity();
+      world.origin.set([1, 2, 3]);
+      try {
+        clVisedicts[0] = world;
+        clVisedicts[1] = new Entity();
+        clState.clNumvisedicts = 2;
+        csqcViewBeginFrame();
+        for (const mask of [MASK_ENGINE, 0]) {
+          csqcViewClearScene(320, 200);
+          csqcViewAdd(gun);
+          csqcViewAddEntities(mask);
+          csqcView.origin.set([100, 200, 300]);
+          csqcView.angles.fill(0);
+          csqcViewRender(() => {});
+        }
+        csqcViewEndFrame();
+        const views = log.filter((e) => typeof e === "object");
+        assertEqual(
+          views.map((v) => v.entity.join()).join(" "),
+          "108,202,297 108,202,297",
+          "by the view, with the engine's entities and without",
+        );
+        assertEqual(gun.origin.join(), "8,2,-3", "and put back");
+        assertEqual(world.origin.join(), "1,2,3", "the engine's stays");
+      } finally {
+        saved.forEach((e, i) => clVisedicts[i] = e);
+        clState.clNumvisedicts = count;
       }
     }));
 });

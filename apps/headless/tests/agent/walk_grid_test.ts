@@ -6,23 +6,42 @@
 // tools/bench/nav_bench.js's.
 
 // walk_grid.ts first: it must load on its own, as the browser and tools use it
-import { assert } from "../../../../tests/support/assert.ts";
-const nav = {
-  ...await import("../../agent/walk_grid.ts"),
-  ...await import("../../agent/walk_graph.ts"),
-  ...await import("../../agent/walk_plan.ts"),
-};
-const { comEnsureFile } = await import("../../../../src/fs/game_files.ts");
-const { GD_MAPS } = await import("../../../../src/platform/deno/game_data.ts");
-const { TD_Mount } = await import("../../../../tests/support/test_data.ts");
-const { comInitArgv } = await import("../../../../src/console/args.ts");
-const { memoryInit } = await import("../../../../src/console/flush_command.ts");
-const { modInit, modForName } = await import(
-  "../../../../src/sim/model/load.ts"
-);
-const { cls } = await import("../../../../src/client/session.ts");
-const { ca_dedicated } = await import("../../../../src/host/client_port.ts");
-await import("../../../../tests/support/model_bind.ts");
+import { navBuild } from "../../agent/walk_grid.ts";
+import {
+  NAV_LINK_DOOR,
+  NAV_LINK_DROP,
+  NAV_LINK_JUMP,
+  NAV_LINK_PLAT,
+  NAV_LINK_SWIM,
+  NAV_LINK_TELEPORT,
+  NAV_NODE_EXIT,
+  NAV_NODE_TELEPORT,
+  navComponents,
+  type NavGraph,
+  navLinkAll,
+  type NavPath,
+} from "../../agent/walk_graph.ts";
+import {
+  navFindPath,
+  navFindPathNodes,
+  navNearestNode,
+} from "../../agent/walk_plan.ts";
+import { comEnsureFile } from "../../../../src/fs/game_files.ts";
+import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
+import { comInitArgv } from "../../../../src/console/args.ts";
+import { memoryInit } from "../../../../src/console/flush_command.ts";
+import { modForName, modInit } from "../../../../src/sim/model/load.ts";
+import type { Model } from "../../../../src/sim/model/types.ts";
+import { cls } from "../../../../src/client/session.ts";
+import { ca_dedicated } from "../../../../src/host/client_port.ts";
+import type { Vec3Read } from "../../../../src/sim/mathlib.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../../tests/support/assert.ts";
+import { TD_Mount } from "../../../../tests/support/test_data.ts";
+import "../../../../tests/support/model_bind.ts";
 
 const MAP = GD_MAPS.level;
 
@@ -40,7 +59,7 @@ const ITEMS = {
 };
 
 // Quiet the engine's console output ("backup past 0" from hull traces)
-async function quietly(fn) {
+async function quietly<T>(fn: () => T | Promise<T>): Promise<T> {
   const log = console.log, debug = console.debug;
   console.log = () => {};
   console.debug = () => {};
@@ -52,14 +71,13 @@ async function quietly(fn) {
   }
 }
 
-const worlds = new Map();
-async function load_map(map) {
+const worlds = new Map<string, Model>();
+async function load_map(map: string): Promise<Model> {
+  const loaded = worlds.get(map);
+  if (loaded !== undefined) return loaded;
   const file = "maps/" + map + ".bsp";
-  if (worlds.has(map)) {
-    return worlds.get(map);
-  }
   const state = cls.state;
-  await quietly(async () => {
+  return await quietly(async () => {
     comInitArgv(["nav_test"]);
     memoryInit();
     modInit();
@@ -68,19 +86,20 @@ async function load_map(map) {
     assert(await comEnsureFile(file) === true, map + " present");
     cls.state = ca_dedicated; // no textures: as the Deno server loads maps
     try {
-      worlds.set(map, modForName(file, true));
+      const world = modForName(file, true);
+      worlds.set(map, world);
+      return world;
     } finally {
       cls.state = state;
     }
   });
-  return worlds.get(map);
 }
 
 const loadLevel = () => load_map(MAP);
 
-let graph = null;
+let graph: NavGraph | null = null;
 // The whole graph, every node linked
-async function build() {
+async function build(): Promise<NavGraph> {
   if (graph === null) {
     const w = await loadLevel();
     graph = await quietly(() => build_linked(w));
@@ -89,13 +108,25 @@ async function build() {
   return graph;
 }
 
-function build_linked(world) {
-  const g = nav.navBuild(world);
-  nav.navLinkAll(g);
+function build_linked(world: Model): NavGraph {
+  const g = navBuild(world);
+  navLinkAll(g);
   return g;
 }
 
-function pathFlags(path) {
+// The path between two points, which there must be
+function path_to(
+  g: NavGraph,
+  from: Vec3Read,
+  to: Vec3Read,
+  what: string,
+): NavPath {
+  const path = navFindPath(g, from, to);
+  assertExists(path, `no path to ${what}`);
+  return path;
+}
+
+function pathFlags(path: NavPath): number {
   let f = 0;
   for (let i = 0; i < path.count; i++) {
     f |= path.flags[i];
@@ -104,25 +135,25 @@ function pathFlags(path) {
 }
 
 // Every step of a path is a move the link types allow
-function checkWaypoints(g, path, label) {
+function checkWaypoints(g: NavGraph, path: NavPath, label: string): void {
   for (let i = 1; i < path.count; i++) {
     const f = path.flags[i];
     const dx = path.pos[i * 3] - path.pos[i * 3 - 3];
     const dy = path.pos[i * 3 + 1] - path.pos[i * 3 - 2];
     const dz = path.pos[i * 3 + 2] - path.pos[i * 3 - 1];
     const h = Math.sqrt(dx * dx + dy * dy);
-    if ((f & (nav.NAV_LINK_TELEPORT | nav.NAV_LINK_PLAT)) !== 0) {
+    if ((f & (NAV_LINK_TELEPORT | NAV_LINK_PLAT)) !== 0) {
       continue;
     }
     assert(
       h <= g.grid * Math.SQRT2 + 33,
       `${label}: step ${i} is ${h.toFixed(1)} units across`,
     );
-    if ((f & nav.NAV_LINK_SWIM) !== 0) {
+    if ((f & NAV_LINK_SWIM) !== 0) {
       continue;
     }
     // walking climbs at most a step (18) per 16-unit sub-step
-    const maxRise = (f & nav.NAV_LINK_JUMP) !== 0 ? 40 : 18 * Math.ceil(h / 16);
+    const maxRise = (f & NAV_LINK_JUMP) !== 0 ? 40 : 18 * Math.ceil(h / 16);
     assert(
       dz <= maxRise + 0.1,
       `${label}: step ${i} rises ${dz.toFixed(1)} (flags ${f})`,
@@ -140,10 +171,10 @@ Deno.test("Nav_Build: lq_e1m1 builds into a connected graph", async () => {
   assert(g.linkCount > g.nodeCount * 3, `link count ${g.linkCount}`);
 
   // most nodes in one component
-  const comp = nav.navComponents(g);
-  const sizes = new Map();
+  const comp = navComponents(g);
+  const sizes = new Map<number, number>();
   for (let i = 0; i < g.nodeCount; i++) {
-    sizes.set(comp[i], (sizes.get(comp[i]) || 0) + 1);
+    sizes.set(comp[i], (sizes.get(comp[i]) ?? 0) + 1);
   }
   const biggest = Math.max(...sizes.values());
   assert(
@@ -190,11 +221,11 @@ Deno.test("Nav_Build: lq_e1m1 entities mark doors, plats, buttons and the exit",
   const g = await build();
   let doorLinks = 0, platLinks = 0, teleLinks = 0, dropLinks = 0, jumpLinks = 0;
   for (let l = 0; l < g.linkCount; l++) {
-    if ((g.linkFlags[l] & nav.NAV_LINK_DROP) !== 0) dropLinks++;
-    if ((g.linkFlags[l] & nav.NAV_LINK_JUMP) !== 0) jumpLinks++;
-    if ((g.linkFlags[l] & nav.NAV_LINK_DOOR) !== 0) doorLinks++;
-    if ((g.linkFlags[l] & nav.NAV_LINK_PLAT) !== 0) platLinks++;
-    if ((g.linkFlags[l] & nav.NAV_LINK_TELEPORT) !== 0) teleLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_DROP) !== 0) dropLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_JUMP) !== 0) jumpLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_DOOR) !== 0) doorLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_PLAT) !== 0) platLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_TELEPORT) !== 0) teleLinks++;
   }
 
   assert(doorLinks > 0, "door links");
@@ -203,20 +234,27 @@ Deno.test("Nav_Build: lq_e1m1 entities mark doors, plats, buttons and the exit",
   assert(jumpLinks > 0, "jump links");
   assert(teleLinks === 0, "its teleporters are deathmatch-only");
 
+  // a ride costs the way it goes, and a wait
+  for (let a = 0; a < g.nodeCount; a++) {
+    for (let l = g.linkStart[a]; l < g.linkEnd[a]; l++) {
+      if ((g.linkFlags[l] & NAV_LINK_PLAT) === 0) continue;
+      const rise = Math.abs(
+        g.nodePos[g.linkTo[l] * 3 + 2] - g.nodePos[a * 3 + 2],
+      );
+      assert(rise > 24, `ride ${l} goes ${rise} units`);
+      assertEqual(g.linkCost[l], Math.fround(rise + 64), `ride ${l}'s cost`);
+    }
+  }
+
   const exit = g.ents.find((e) => e.classname === "trigger_changelevel");
-  assert(
-    exit !== undefined && exit.map === GD_MAPS.next && exit.nodes > 0,
-    "exit nodes",
-  );
+  assertExists(exit, "no exit");
+  assert(exit.map === GD_MAPS.next && exit.nodes > 0, "exit nodes");
 
   // a door raised by a button
-  const gate = g.ents.find((e) =>
-    e.classname === "func_door" && e.targetname === "brapala"
-  );
-  assert(
-    gate !== undefined && gate.opens === "trigger",
-    "brapala opens by trigger",
-  );
+  const gate = g.ents.filter((e) => "opens" in e)
+    .find((e) => e.classname === "func_door" && e.targetname === "brapala");
+  assertExists(gate, "no door brapala");
+  assert(gate.opens === "trigger", "brapala opens by trigger");
   assert(
     gate.activators.some((a) => a.classname === "func_button"),
     "brapala's button",
@@ -228,27 +266,26 @@ Deno.test("Nav_Build: a teleporter links to its destination", async () => {
   const g = await quietly(() => build_linked(w));
   let teleLinks = 0;
   for (let l = 0; l < g.linkCount; l++) {
-    if ((g.linkFlags[l] & nav.NAV_LINK_TELEPORT) !== 0) teleLinks++;
+    if ((g.linkFlags[l] & NAV_LINK_TELEPORT) !== 0) teleLinks++;
   }
   assert(teleLinks > 0, "teleport links");
-  const tele = g.ents.find((e) =>
-    e.classname === "trigger_teleport" && e.destNode >= 0 && e.nodes > 0
-  );
-  assert(tele !== undefined, "teleporter has a destination node");
+  const tele = g.ents.filter((e) => e.classname === "trigger_teleport")
+    .find((e) => e.destNode >= 0 && e.nodes > 0);
+  assertExists(tele, "teleporter has a destination node");
 
   // a node in the teleporter leads straight to the destination
   const te = g.ents.indexOf(tele);
   let inside = -1;
   for (let i = 0; i < g.nodeCount && inside < 0; i++) {
     if (
-      (g.nodeFlags[i] & nav.NAV_NODE_TELEPORT) !== 0 && g.nodeEnt[i] === te
+      (g.nodeFlags[i] & NAV_NODE_TELEPORT) !== 0 && g.nodeEnt[i] === te
     ) inside = i;
   }
   assert(inside >= 0, "teleporter nodes");
-  const tp = nav.navFindPathNodes(g, inside, tele.destNode);
+  const tp = navFindPathNodes(g, inside, tele.destNode);
   assert(
     tp !== null && tp.count === 2 &&
-      (tp.flags[1] & nav.NAV_LINK_TELEPORT) !== 0 && tp.cost === 16,
+      (tp.flags[1] & NAV_LINK_TELEPORT) !== 0 && tp.cost === 16,
     "teleport hop",
   );
 });
@@ -256,11 +293,11 @@ Deno.test("Nav_Build: a teleporter links to its destination", async () => {
 Deno.test("Nav_FindPath: lq_e1m1 start to the exit", async () => {
   const g = await build();
   const exit = g.ents.find((e) => e.classname === "trigger_changelevel");
+  assertExists(exit, "no exit");
   const centre = [0, 1, 2].map((k) => (exit.mins[k] + exit.maxs[k]) / 2);
   const t = performance.now();
-  const path = nav.navFindPath(g, START, centre);
+  const path = path_to(g, START, centre, "the exit");
   const ms = performance.now() - t;
-  assert(path !== null, "no path to the exit");
   console.log(
     `${MAP} start to exit: ${path.count} waypoints, cost ${
       path.cost.toFixed(0)
@@ -268,11 +305,11 @@ Deno.test("Nav_FindPath: lq_e1m1 start to the exit", async () => {
   );
   const last = path.node[path.count - 1];
   assert(
-    (g.nodeFlags[last] & nav.NAV_NODE_EXIT) !== 0,
+    (g.nodeFlags[last] & NAV_NODE_EXIT) !== 0,
     "path ends in the exit trigger",
   );
   assert(
-    (pathFlags(path) & nav.NAV_LINK_DOOR) !== 0,
+    (pathFlags(path) & NAV_LINK_DOOR) !== 0,
     "path goes through a door",
   );
   checkWaypoints(g, path, "exit");
@@ -290,8 +327,7 @@ Deno.test("Nav_FindPath: lq_e1m1 start to the exit", async () => {
 Deno.test("Nav_FindPath: lq_e1m1 start to items", async () => {
   const g = await build();
   for (const [name, p] of Object.entries(ITEMS)) {
-    const path = nav.navFindPath(g, START, p);
-    assert(path !== null, `no path to ${name}`);
+    const path = path_to(g, START, p, name);
     const k = path.count - 1;
     const d = Math.hypot(path.pos[k * 3] - p[0], path.pos[k * 3 + 1] - p[1]);
     assert(d < 64, `${name}: path ends ${d.toFixed(1)} units away`);
@@ -301,7 +337,7 @@ Deno.test("Nav_FindPath: lq_e1m1 start to items", async () => {
 
 Deno.test("Nav_FindPath: links the nodes it reaches, and plans as on the whole graph", async () => {
   const whole = await build();
-  const g = await quietly(async () => nav.navBuild(await loadLevel()));
+  const g = await quietly(async () => navBuild(await loadLevel()));
   assert(
     whole.nodeFlags.every((f, i) => g.nodeFlags[i] === f) &&
       whole.nodeEnt.every((e, i) => g.nodeEnt[i] === e),
@@ -309,8 +345,8 @@ Deno.test("Nav_FindPath: links the nodes it reaches, and plans as on the whole g
   );
 
   for (const [name, p] of Object.entries(ITEMS)) {
-    const path = await quietly(() => nav.navFindPath(g, START, p));
-    const want = nav.navFindPath(whole, START, p);
+    const path = await quietly(() => path_to(g, START, p, name));
+    const want = path_to(whole, START, p, name);
     assert(
       path.count === want.count && path.cost === want.cost,
       `${name}: cost ${path.cost}, not ${want.cost}`,
@@ -333,7 +369,7 @@ Deno.test("Nav_FindPath: links the nodes it reaches, and plans as on the whole g
 
 Deno.test("Nav_FindPath: goes around what is avoided if it can", async () => {
   const g = await build();
-  const plain = nav.navFindPath(g, START, ITEMS.item_armor2);
+  const plain = path_to(g, START, ITEMS.item_armor2, "the armor");
   const { cost } = plain;
   // the link into a waypoint halfway
   const k = plain.count >> 1;
@@ -344,7 +380,7 @@ Deno.test("Nav_FindPath: goes around what is avoided if it can", async () => {
 
   g.avoid = { ents: [], links: [link], cost: 1000000 };
   try {
-    const path = nav.navFindPath(g, START, ITEMS.item_armor2);
+    const path = path_to(g, START, ITEMS.item_armor2, "the armor");
     const nodes = [...path.node.subarray(0, path.count)];
     assert(
       nodes.every((n, i) => n !== from || nodes[i + 1] !== to),
@@ -355,26 +391,25 @@ Deno.test("Nav_FindPath: goes around what is avoided if it can", async () => {
     g.avoid = null;
   }
   assert(
-    nav.navFindPath(g, START, ITEMS.item_armor2).cost === cost,
+    navFindPath(g, START, ITEMS.item_armor2)?.cost === cost,
     "the first path again",
   );
 });
 
 Deno.test("Nav_FindPath: unreachable and off-map targets give null", async () => {
   const g = await build();
-  assert(nav.navNearestNode(g, [99999, 99999, 0]) === -1, "off-map nearest");
+  assert(navNearestNode(g, [99999, 99999, 0]) === -1, "off-map nearest");
   assert(
-    nav.navFindPath(g, START, [99999, 99999, 0]) === null,
+    navFindPath(g, START, [99999, 99999, 0]) === null,
     "off-map path",
   );
 
   // a node the start can't reach (outside its forward closure)
-  const s = nav.navNearestNode(g, START);
+  const s = navNearestNode(g, START);
   const seen = new Uint8Array(g.nodeCount);
   const stack = [s];
   seen[s] = 1;
-  while (stack.length > 0) {
-    const n = stack.pop();
+  for (let n = stack.pop(); n !== undefined; n = stack.pop()) {
     for (let l = g.linkStart[n]; l < g.linkEnd[n]; l++) {
       const m = g.linkTo[l];
       if (seen[m] === 0) {
@@ -387,28 +422,28 @@ Deno.test("Nav_FindPath: unreachable and off-map targets give null", async () =>
   const unreachable = seen.indexOf(0);
   assert(unreachable >= 0, "some node is unreachable");
   assert(
-    nav.navFindPathNodes(g, s, unreachable) === null,
+    navFindPathNodes(g, s, unreachable) === null,
     "path to an unreachable node",
   );
 });
 
 Deno.test("Nav_FindPath: queries reuse the graph's path buffer", async () => {
   const g = await build();
-  const a = nav.navFindPath(g, START, ITEMS.item_armor2);
+  const a = path_to(g, START, ITEMS.item_armor2, "the armor");
   const count = a.count;
-  const b = nav.navFindPath(g, START, ITEMS.weapon_nailgun);
+  const b = path_to(g, START, ITEMS.weapon_nailgun, "the nailgun");
   assert(a === b && a === g.path, "same path object");
   assert(b.count !== count, "overwritten by the second query");
 
   // a trivial path: start to itself
-  const s = nav.navNearestNode(g, START);
-  const p = nav.navFindPathNodes(g, s, s);
+  const s = navNearestNode(g, START);
+  const p = navFindPathNodes(g, s, s);
   assert(p !== null && p.count === 1 && p.cost === 0, "path to itself");
 
   // bad node indices
   assert(
-    nav.navFindPathNodes(g, -1, s) === null &&
-      nav.navFindPathNodes(g, s, g.nodeCount) === null,
+    navFindPathNodes(g, -1, s) === null &&
+      navFindPathNodes(g, s, g.nodeCount) === null,
     "out-of-range nodes",
   );
 });

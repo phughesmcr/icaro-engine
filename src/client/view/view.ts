@@ -213,8 +213,12 @@ export function vUsePrediction(): boolean {
 let _bobtime = 0;
 let _bob = 0;
 
-/** @see WinQuake/view.c V_CalcBob */
-export function vCalcBob(): number {
+/**
+ * @param frametime seconds the predicted player's bob goes on by: 0 for a
+ * frame's second view, as FTEQW, which goes by cl.time
+ * @see WinQuake/view.c V_CalcBob
+ */
+export function vCalcBob(frametime: number): number {
   // Deliberate deviation, from Ironwail (view.c V_CalcBob): id divides by
   // cl_bobcycle, so "cl_bobcycle 0" made the view NaN.
   if (cl_bobcycle.value === 0) { // Avoid divide-by-zero, don't bob
@@ -250,12 +254,13 @@ export function vCalcBob(): number {
   // QuakeWorld returns 0 here for spectators. NetQuake has no client-side
   // spectator state (cl.spectator was never written), so the check is gone.
 
-  // QuakeWorld: when in air, keep returning old bob value
-  if (clState.clSimonground === -1) {
+  // QuakeWorld: when in air, keep returning old bob value; FTEQW does so
+  // while paused too
+  if (clState.clSimonground === -1 || cl.paused !== 0) {
     return _bob;
   }
 
-  _bobtime += hostTiming.hostFrametime;
+  _bobtime += frametime;
   let cycle = _bobtime -
     ((_bobtime / cl_bobcycle.value) | 0) * cl_bobcycle.value;
   cycle /= cl_bobcycle.value;
@@ -809,7 +814,7 @@ function vAddIdle() {
  * Roll is induced by movement and damage
  * @see WinQuake/view.c V_CalcViewRoll
  */
-function vCalcViewRoll(): void {
+function vCalcViewRoll(frametime: number): void {
   // In WebXR the headset owns the view orientation: rolling or kicking the
   // rig is a comfort problem, so skip strafe roll, damage kick and the dead
   // roll (the kick timer still runs down).
@@ -823,7 +828,7 @@ function vCalcViewRoll(): void {
       vCalcRoll(clEntities[cl.viewentity].angles, cl.velocity);
     rRefdef.viewangles[ROLL] += side;
     // a portal crossing's roll, easing back to level (prediction.ts)
-    rRefdef.viewangles[ROLL] += clPortalRoll(hostTiming.hostFrametime);
+    rRefdef.viewangles[ROLL] += clPortalRoll(frametime);
   }
 
   if (vDmgTime > 0) {
@@ -832,6 +837,7 @@ function vCalcViewRoll(): void {
       rRefdef.viewangles[PITCH] += vDmgTime / v_kicktime.value * vDmgPitch;
     }
 
+    // each view, so twice in a frame with two, as FTEQW's V_CalcViewRoll
     vDmgTime -= hostTiming.hostFrametime;
   }
 
@@ -875,6 +881,7 @@ export function vCalcIntermissionRefdef(): void {
 
 // vCalcRefdef
 let _oldz = 0;
+let _refdefFrame = -1; // the hostFramecount of the last view
 
 /**
  * True when the view player is in noclip: noclipAnglehack where this
@@ -891,7 +898,16 @@ function vInNoclip() {
 
 /** @see WinQuake/view.c V_CalcRefdef */
 export function vCalcRefdef(): void {
-  vDriftPitch();
+  // A client program can ask for the view more than once a frame
+  // (clearscene). The bob, the stairs, the pitch drift and a portal's roll go
+  // on in the first only, or the frame's views would differ; FTEQW moves the
+  // bob by cl.time and the stairs in CL_PredictMove. (It has no pitch drift
+  // under a client program; Icaro keeps it.)
+  const first = hostTiming.hostFramecount !== _refdefFrame;
+  // a draw with no time (a frozen dev draw) leaves the step to the frame
+  if (hostTiming.hostFrametime > 0) _refdefFrame = hostTiming.hostFramecount;
+  const frametime = first ? hostTiming.hostFrametime : 0;
+  if (first && cl.paused === 0) vDriftPitch();
 
   // ent is the player model (visible when out of body)
   const ent = clEntities[cl.viewentity];
@@ -915,7 +931,7 @@ export function vCalcRefdef(): void {
   ent.angles[PITCH] = -cl.viewangles[PITCH]; // the model should face the view dir
 
   // no view bob in WebXR (comfort)
-  const bob = xr ? 0 : vCalcBob();
+  const bob = xr ? 0 : vCalcBob(frametime);
 
   // refresh position
   vectorCopy(playerorg, rRefdef.vieworg);
@@ -929,7 +945,7 @@ export function vCalcRefdef(): void {
   rRefdef.vieworg[2] += 1.0 / 32;
 
   vectorCopy(cl.viewangles, rRefdef.viewangles);
-  vCalcViewRoll();
+  vCalcViewRoll(frametime);
   if (xr === false) {
     vAddIdle();
   }
@@ -1018,7 +1034,7 @@ export function vCalcRefdef(): void {
   // where the server runs, so also check the view player's PF_NOCLIP.
   const onGround = usePrediction ? (clState.clSimonground !== -1) : cl.onground;
   if (vInNoclip() === false && onGround && playerorg[2] - _oldz > 0) {
-    let steptime = cl.time - cl.oldtime;
+    let steptime = first ? cl.time - cl.oldtime : 0;
     if (steptime < 0) {
       steptime = 0;
     }
@@ -1056,15 +1072,18 @@ export function vDrawViewModel(): boolean {
 
 /**
  * The view's origin and angles for this frame: the intermission camera, or
- * the player's eye unless the game is paused. CSQC's clearscene runs it too.
+ * the player's eye.
+ * @param frozen leaves the player's view as it is in rRefdef: id's while the
+ * game is paused. CSQC's clearscene never does, since the last view drawn may
+ * be a program's own
  * @see WinQuake/view.c V_RenderView
  */
-export function vCalcViewRefdef(): void {
+export function vCalcViewRefdef(frozen: boolean): void {
   if (cl.intermission !== 0) {
     // intermission / finale rendering
     vCalcIntermissionRefdef();
   } else {
-    if (cl.paused === 0) {
+    if (frozen === false) {
       vCalcRefdef();
     }
   }
@@ -1087,7 +1106,7 @@ export function vRenderView(): void {
     cvarSet("scr_ofsz", "0");
   }
 
-  vCalcViewRefdef();
+  vCalcViewRefdef(cl.paused !== 0);
 
   clFrame.drawworld = true; // gl_screen.c SCR_UpdateScreen: r_refdef.drawworld
   vRenderScene(vDrawViewModel());

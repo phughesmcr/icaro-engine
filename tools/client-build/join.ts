@@ -1,7 +1,7 @@
 // Joins a game to a finished engine build: the second half of
-// `deno task client-build-game` (build.js runs it after the first half, which
+// `deno task client-build-game` (build.ts runs it after the first half, which
 // is all that `client-build` does). It needs only the built folder and the
-// game's paks and what its icaro.json asks of the page (game_settings.js), so
+// game's paks and what its icaro.json asks of the page (game_settings.ts), so
 // nothing is bundled again, and the repository isn't read.
 
 import {
@@ -10,7 +10,7 @@ import {
   Client_IsViteAsset,
   Client_PakHeaders,
   Client_ReplaceOnce,
-} from "./bundle.js";
+} from "./bundle.ts";
 import {
   CLIENT_GAME_ICON,
   CLIENT_GAME_SHARE,
@@ -23,10 +23,15 @@ import {
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
   Client_StylePlan,
-} from "./game_settings.js";
+} from "./game_settings.ts";
 import { PAGE_GAME_META } from "../../src/platform/page_settings.ts";
-import { Client_GameDenyReason, Client_Sha256 } from "./game_ship.js";
-import { CLIENT_EMPTY_LISTING, Client_ListingPath } from "./policy.js";
+import {
+  Client_GameDenyReason,
+  Client_Sha256,
+  type GamePage,
+  type GamePak,
+} from "./game_ship.ts";
+import { CLIENT_EMPTY_LISTING, Client_ListingPath } from "./policy.ts";
 
 // sw.js's list of a game's paks, empty in an engine build
 const GAME_PAKS_DECL = "const GAME_PAKS = [];";
@@ -41,9 +46,9 @@ export const CLIENT_GAME_META = PAGE_GAME_META;
  * urlCfgDefaultGameSearch). game must have passed Client_GameDenyReason, so
  * it needs no escaping.
  */
-export function Client_GamePage(page, game) {
+export function Client_GamePage(page: string, game: string): string {
   if (Client_GameDenyReason(game) !== null) {
-    throw new Error("not a deployable game: " + String(game));
+    throw new Error("not a deployable game: " + game);
   }
   return Client_ReplaceOnce(
     page,
@@ -58,7 +63,11 @@ export function Client_GamePage(page, game) {
  * (Client_GamePakPath paths) listed in GAME_PAKS, which the worker keeps as it
  * does Icaro's own, and buildId in CACHE_NAME in place of the engine build's.
  */
-export function Client_GameServiceWorker(sw, buildId, gamePaks) {
+export function Client_GameServiceWorker(
+  sw: string,
+  buildId: string,
+  gamePaks: string[],
+): string {
   if (
     gamePaks.some((path) =>
       /^static\/icaro\/[A-Za-z0-9_-]+\/pak[0-9]+\.pak$/.test(path) === false
@@ -80,26 +89,44 @@ export function Client_GameServiceWorker(sw, buildId, gamePaks) {
   ).replace(BUILT_CACHE_NAME_RE, "$1" + buildId + "$2");
 }
 
-// What a game's icaro.json changes in the engine build: { page, sw, files,
-// added, removed, stamp }. stamp is text that changes with the style's files,
-// for the build id: their names are fixed, so the page alone wouldn't. page and
-// sw are index.html's and sw.js's new text, files [[path, text or bytes]] the
-// others to write. Reads dist and writes nothing.
-async function settingsChanges(dist, page, sw, pageSettings) {
+/** A file to write: its path in dist/, and its text or bytes. */
+type DistFile = [path: string, data: string | Uint8Array<ArrayBuffer>];
+
+/** What a game changes in the engine build. */
+interface GameChanges {
+  /** index.html's and sw.js's new text */
+  page: string;
+  sw: string;
+  /** the others to write */
+  files: DistFile[];
+  added: string[];
+  removed: string[];
+  /** text that changes with the style's files, for the build id: their names
+   * are fixed, so the page alone wouldn't */
+  stamp: string;
+}
+
+// What a game's icaro.json changes. Reads dist and writes nothing.
+async function settingsChanges(
+  dist: URL,
+  page: string,
+  sw: string,
+  pageSettings: GamePage,
+): Promise<GameChanges> {
   const { settings, icon, shareImage } = pageSettings;
   const style = settings.style === undefined ?
     null :
     Client_StylePlan(settings.style, pageSettings.style ?? {});
   const has = { icon: icon !== null };
-  const read = (path) => Deno.readTextFile(new URL(path, dist));
+  const read = (path: string) => Deno.readTextFile(new URL(path, dist));
   const manifest = "manifest.webmanifest";
   const privacy = "privacy/index.html";
-  const files = [
+  const files: DistFile[] = [
     [manifest, Client_SettingsManifest(await read(manifest), settings, has)],
     [privacy, Client_SettingsPrivacy(await read(privacy), settings)],
   ];
-  const added = [];
-  const removed = [];
+  const added: string[] = [];
+  const removed: string[] = [];
   for await (const entry of Deno.readDir(new URL("static/splash/", dist))) {
     removed.push("static/splash/" + entry.name);
   }
@@ -139,18 +166,22 @@ async function settingsChanges(dist, page, sw, pageSettings) {
 
 /**
  * Joins game to the engine build in dist (a folder's URL ending in "/"): adds
- * its paks ([{ path, bytes }], as Client_ReadGame checked them) and an empty
+ * its paks (as Client_ReadGame checked them) and an empty
  * listing of its loose files, names it in index.html, sw.js and _headers, and
- * with pageSettings ({ settings, icon, shareImage, style }, as Client_ReadGame
- * gives them) makes the page, manifest, icons and privacy page the game's. Resolves
+ * with pageSettings (as Client_ReadGame gives them) makes the page, manifest, icons and privacy page the game's. Resolves
  * to { added, removed, buildId }: the paths of the new files, of Icaro's that
  * were left out, and the build's new id. Throws, with dist as it was, if dist
  * isn't an engine build or already has a game.
  */
-export async function Client_JoinGame(dist, game, paks, pageSettings = null) {
-  const read = (path) => Deno.readTextFile(new URL(path, dist));
+export async function Client_JoinGame(
+  dist: URL,
+  game: string,
+  paks: Pick<GamePak, "path" | "bytes">[],
+  pageSettings: GamePage | null = null,
+): Promise<{ added: string[]; removed: string[]; buildId: string }> {
+  const read = (path: string) => Deno.readTextFile(new URL(path, dist));
   const paths = paks.map((p) => p.path);
-  const changes = pageSettings === null ?
+  const changes: GameChanges = pageSettings === null ?
     {
       page: await read("index.html"),
       sw: await read("sw.js"),
@@ -180,16 +211,15 @@ export async function Client_JoinGame(dist, game, paks, pageSettings = null) {
 
   // none of its loose files ship, so the engine asks for none
   const listings = [...new Set(paths.map(Client_ListingPath))];
-  for (
-    const [path, data] of [
-      ...paks.map(({ path, bytes }) => [path, bytes]),
-      ...listings.map((listing) => [listing, CLIENT_EMPTY_LISTING]),
-      ...changes.files,
-      ["index.html", page],
-      ["sw.js", sw],
-      [CLIENT_HEADERS_FILE, headers],
-    ]
-  ) {
+  const files: DistFile[] = [
+    ...paks.map(({ path, bytes }): DistFile => [path, bytes]),
+    ...listings.map((listing): DistFile => [listing, CLIENT_EMPTY_LISTING]),
+    ...changes.files,
+    ["index.html", page],
+    ["sw.js", sw],
+    [CLIENT_HEADERS_FILE, headers],
+  ];
+  for (const [path, data] of files) {
     const url = new URL(path, dist);
     await Deno.mkdir(new URL(".", url), { recursive: true });
     if (typeof data === "string") await Deno.writeTextFile(url, data);

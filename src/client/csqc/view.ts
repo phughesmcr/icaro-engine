@@ -17,8 +17,13 @@ import { rRefdef } from "../../render/frontend/refdef.ts";
 import { scenePolyClear } from "../../render/frontend/scene_poly.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
-import { cl, clVisedicts } from "../session.ts";
-import { EFLAGS_VIEWMODEL, MAX_VISEDICTS } from "../../sim/limits.ts";
+import { cl, clEntities, clVisedicts } from "../session.ts";
+import {
+  EFLAGS_EXTERIORMODEL,
+  EFLAGS_VIEWMODEL,
+  MAX_VISEDICTS,
+} from "../../sim/limits.ts";
+import { clAttachedUnder } from "../attach.ts";
 import { type Entity } from "../../sim/entity_types.ts";
 import { clFrame } from "../frame.ts";
 import { clState } from "../client_state.ts";
@@ -72,6 +77,7 @@ export const VF_ACTIVESEAT = 202;
 export const VF_AFOV = 203;
 export const VF_SCREENVSIZE = 204;
 export const VF_SCREENPSIZE = 205;
+export const VF_VIEWENTITY = 206;
 export const VF_SKYROOM_CAMERA = 222;
 export const VF_VRBASEORIENTATION = 225;
 
@@ -315,6 +321,9 @@ export function csqcViewSet(prop: number, a: Float32Array): void {
     case VF_AFOV:
       v.afov = f;
       break;
+    case VF_VIEWENTITY:
+      csqcViewFrom(Math.trunc(f));
+      break;
     case VF_SKYROOM_CAMERA:
       // FTEQW: the skyroom is drawn from this place, whatever the map says,
       // turned by an optional axis and angle
@@ -500,6 +509,8 @@ export const csqcView = {
   angles: new Float32Array(3),
   drawsbar: false,
   drawcrosshair: false,
+  /** `MASK_ENGINE` was added to the scene */
+  engine: false,
   /** `MASK_VIEWMODEL` was added to the scene */
   viewmodel: false,
   /** the views `renderscene` has drawn this frame */
@@ -530,6 +541,8 @@ export function csqcViewScale(): number {
 // the engine's list as the relink made it, which a scene's own entities
 // overwrite in clVisedicts
 const engineList: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
+// and their eflags, which VF_VIEWENTITY changes for a scene
+const engineFlags = new Int32Array(MAX_VISEDICTS);
 
 /**
  * Start of the frame's scene: keeps the engine's entity list, which
@@ -538,7 +551,10 @@ const engineList: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
 export function csqcViewBeginFrame(): void {
   const count = clState.clNumvisedicts;
   csqcView.engineCount = count;
-  for (let i = 0; i < count; i++) engineList[i] = clVisedicts[i];
+  for (let i = 0; i < count; i++) {
+    engineList[i] = clVisedicts[i];
+    engineFlags[i] = clVisedicts[i]?.eflags ?? 0;
+  }
   csqcView.scenes = 0;
   clFrame.viewsdrawn = 0;
   // Deviation: a target is bound for one frame, so a program that forgets to
@@ -562,6 +578,16 @@ export function csqcViewAdd(ent: Entity): boolean {
   return true;
 }
 
+/** The engine's entities as the relink left them, after a VF_VIEWENTITY. */
+function restoreEngineFlags(): void {
+  const body = clEntities[cl.viewentity];
+  if (body !== undefined) body.eflags = 0; // not in the list: no flag of its own
+  for (let i = 0; i < csqcView.engineCount; i++) {
+    const e = engineList[i];
+    if (e !== null) e.eflags = engineFlags[i];
+  }
+}
+
 /**
  * End of the frame's scene: the engine's list is back as the relink left
  * it, for the next frame's, and the world is drawn again unless a program
@@ -570,6 +596,7 @@ export function csqcViewAdd(ent: Entity): boolean {
 export function csqcViewEndFrame(): void {
   const used = clState.clNumvisedicts;
   const count = csqcView.engineCount;
+  restoreEngineFlags();
   for (let i = 0; i < count; i++) {
     clVisedicts[i] = engineList[i];
     engineList[i] = null; // or a level change would leave the last map in it
@@ -605,18 +632,18 @@ export function csqcViewClearScene(width: number, height: number): void {
   csqcView.afov = 0;
   csqcView.drawsbar = false;
   csqcView.drawcrosshair = false;
+  csqcView.engine = false;
   csqcView.viewmodel = false;
+  restoreEngineFlags();
 
   clFrame.drawworld = true;
   clFrame.skycameraon = false;
-  vCalcViewRefdef();
+  // paused too, as FTEQW's PF_R_ClearScene: rRefdef has the last view drawn
+  vCalcViewRefdef(false);
   csqcView.origin.set(rRefdef.vieworg);
   csqcView.angles.set(rRefdef.viewangles);
-  // paused, neither the engine's view nor the weapon has moved
-  if (cl.paused === 0) {
-    weaponViewOrigin.set(rRefdef.vieworg);
-    weaponViewAngles.set(rRefdef.viewangles);
-  }
+  weaponViewOrigin.set(rRefdef.vieworg);
+  weaponViewAngles.set(rRefdef.viewangles);
 }
 
 /**
@@ -628,12 +655,54 @@ export function csqcViewClearScene(width: number, height: number): void {
  */
 export function csqcViewAddEntities(mask: number): void {
   if ((mask & MASK_ENGINE) !== 0) {
+    csqcView.engine = true;
     const count = csqcView.engineCount;
     for (let i = 0; i < count; i++) {
       if (csqcViewAdd(engineList[i]!) === false) break;
     }
   }
   if ((mask & MASK_VIEWMODEL) !== 0) csqcView.viewmodel = true;
+}
+
+/**
+ * `setproperty(VF_VIEWENTITY, num)`: the scene so far is seen from entity num
+ * (0 for none), which is not drawn, nor what is attached to it. Every other
+ * entity is, the player's own body too, and the weapon models are taken out:
+ * a program that wants one adds it again. What is added afterwards isn't
+ * changed. With chase_active no entity is left out, as V_ApplyRefdef.
+ * Deviations: the engine's list has no body of the player's (the relink's), so
+ * it is added here if `addentities` added the others; and an entity left out
+ * has no reflection, as any `RF_EXTERNALMODEL` one.
+ * @see FTEQW engine/client/view.c V_EditExternalModels
+ */
+function csqcViewFrom(num: number): void {
+  if (cvarVariableValue("chase_active") !== 0) num = 0;
+  csqcView.viewmodel = false;
+
+  const body = cl.viewentity > 0 ? clEntities[cl.viewentity] : undefined;
+  let hasBody = false;
+  let kept = 0;
+  const count = clState.clNumvisedicts;
+  for (let i = 0; i < count; i++) {
+    const e = clVisedicts[i];
+    if (e === null || (e.eflags & EFLAGS_VIEWMODEL) !== 0) continue;
+    if (e === body) hasBody = true;
+    const key = e.csqcKey !== 0 ? e.csqcKey : e._entityIndex ?? 0;
+    e.eflags = num !== 0 && (key === num || clAttachedUnder(e, num)) ?
+      EFLAGS_EXTERIORMODEL :
+      0;
+    clVisedicts[kept++] = e;
+  }
+  for (let i = kept; i < count; i++) clVisedicts[i] = null;
+  clState.clNumvisedicts = kept;
+
+  if (
+    csqcView.engine && hasBody === false && num !== cl.viewentity &&
+    body !== undefined && body.model !== null &&
+    clAttachedUnder(body, num) === false
+  ) {
+    csqcViewAdd(body);
+  }
 }
 
 /**
@@ -829,7 +898,8 @@ const vmUp = new Float32Array(3);
  * angles add to the view's, with the pitch the other way as a weapon model's
  * (`view->angles[PITCH] = -r_refdef.viewangles[PITCH]`). An entity a program
  * adds more than once (a power-up's shell) is moved once. Up to VIEWMODEL_MAX
- * of them; `csqcViewmodelsRestore` puts them back.
+ * of them; `csqcViewmodelsRestore` puts them back. They can be anywhere in the
+ * scene: a program adds the engine's entities after its own, or not at all.
  * @returns how many were moved
  * @see Quakespasm-Spiked Quake/r_alias.c R_DrawAliasModel_Real
  * @see WinQuake/view.c V_CalcRefdef
@@ -838,7 +908,7 @@ export function csqcViewmodelsToWorld(): number {
   let n = 0;
   const end = clState.clNumvisedicts;
   angleVectors(rRefdef.viewangles, vmForward, vmRight, vmUp);
-  next: for (let i = csqcView.engineCount; i < end && n < VIEWMODEL_MAX; i++) {
+  next: for (let i = 0; i < end && n < VIEWMODEL_MAX; i++) {
     const e = clVisedicts[i];
     if (e === null || (e.eflags & EFLAGS_VIEWMODEL) === 0) continue;
     for (let j = 0; j < n; j++) if (vmEntities[j] === e) continue next;
