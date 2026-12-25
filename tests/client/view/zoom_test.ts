@@ -405,6 +405,7 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
         cl.time = 5;
         cl.cmd = { ...cl.cmd, forwardmove: 400 };
         hostTiming.hostFrametime = 1; // past v_centermove
+        hostTiming.hostFramecount++;
         view.vCalcRefdef();
         assertEqual(!cl.nodrift, drifting, "lookspring " + lookspring);
       }
