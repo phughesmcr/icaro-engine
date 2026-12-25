@@ -1,15 +1,19 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
 import {
+  type FakeElement,
   makeInputDom,
   withFakeGlobals,
 } from "../../../support/fake_input_dom.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import { fingers } from "../../../support/touch_input.ts";
 import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 import { cmdState } from "../../../../src/console/cmd_state.ts";
 import { cvarState } from "../../../../src/console/cvar_state.ts";
-import { tlState } from "../../../../src/platform/browser/touch/touch_layout.ts";
+import {
+  type TLButtonOut,
+  tlState,
+} from "../../../../src/platform/browser/touch/touch_layout.ts";
+import { Model } from "../../../../src/sim/model/types.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
@@ -59,13 +63,22 @@ const { videoDriver } = await import(
 vidDriverInstall(videoDriver);
 
 // Keep the tests off Deno's own localStorage, which persists on disk
-const memoryStorage = new Map();
+const memoryStorage = new Map<string, string>();
 tl.tlSetStorage({
-  getItem: (k) => memoryStorage.has(k) ? memoryStorage.get(k) : null,
+  getItem: (k) => memoryStorage.get(k) ?? null,
   setItem: (k, v) => memoryStorage.set(k, String(v)),
 });
 
 // MODEL
+
+// For tlButton and tlCustom to fill
+const blank = (): TLButtonOut => ({
+  cx: NaN,
+  cy: NaN,
+  size: NaN,
+  hidden: false,
+  atDefault: false,
+});
 
 Deno.test("layouts: unreadable storage gives one default profile", () => {
   for (const text of [null, "", "not json", "[]", '{"profiles":5}', "null"]) {
@@ -155,8 +168,8 @@ Deno.test("layouts: stored values are checked, clamped and capped", () => {
 
 Deno.test("layouts: buttons, custom buttons and profiles", () => {
   tl.tlSetStore(tl.tlParse(null));
-  const at = (id, upright) => {
-    const b = tl.tlButton(id, upright, {});
+  const at = (id: string, upright: boolean) => {
+    const b = tl.tlButton(id, upright, blank());
     return `${b.cx},${b.cy},${b.size}`;
   };
 
@@ -185,8 +198,8 @@ Deno.test("layouts: buttons, custom buttons and profiles", () => {
   assertEqual(tl.tlHidden("touch-pause"), false, "the menu button stays");
 
   assertEqual(tl.tlAddCustom("GL", "impulse 6"), 0, "first custom button");
-  const customAt = (i, upright) => {
-    const b = tl.tlCustom(i, upright, {});
+  const customAt = (i: number, upright: boolean) => {
+    const b = tl.tlCustom(i, upright, blank());
     return `${b.cx},${b.cy},${b.size}`;
   };
   tl.tlMoveCustom(0, true, 200, 400);
@@ -250,7 +263,7 @@ Deno.test("layouts: saved to and read from storage", () => {
     tl.tlMoveButton("touch-fire", false, 200, 150);
     tl.tlMoveButton("touch-fire", true, 80, 250);
     tl.tlSave();
-    const back = tl.tlParse(memoryStorage.get("icaro_touch_layouts"));
+    const back = tl.tlParse(memoryStorage.get("icaro_touch_layouts") ?? null);
     const { side, up } = back.profiles[0].buttons["touch-fire"];
     assertEqual([side.cx, up.cx].join(), "200,80", "round trip, both ways up");
     // The second FIRE starts hidden, and stays shown once brought back
@@ -258,7 +271,7 @@ Deno.test("layouts: saved to and read from storage", () => {
     tl.tlSetStore(back);
     assertEqual(fire2(), true, "hidden in a saved profile that left it");
     tl.tlHideButton("touch-fire2", false);
-    tl.tlSetStore(tl.tlParse(memoryStorage.get("icaro_touch_layouts")));
+    tl.tlSetStore(tl.tlParse(memoryStorage.get("icaro_touch_layouts") ?? null));
     assertEqual(fire2(), false, "shown after reading back");
   } finally {
     tl.tlSetStore(tl.tlParse(null));
@@ -270,7 +283,7 @@ Deno.test("layouts: saved to and read from storage", () => {
 const dom = makeInputDom();
 const { window: windowTarget, body } = dom;
 
-function byId(id, root = body) {
+function byId(id: string, root = body): FakeElement | null {
   for (const c of root.children) {
     if (c.id === id) return c;
     const found = byId(id, c);
@@ -280,7 +293,10 @@ function byId(id, root = body) {
 }
 
 // The first element under root that is wanted, or null
-function find(wanted, root = body) {
+function find(
+  wanted: (el: FakeElement) => boolean,
+  root = body,
+): FakeElement | null {
   if (wanted(root)) return root;
   for (const c of root.children) {
     const found = find(wanted, c);
@@ -288,10 +304,10 @@ function find(wanted, root = body) {
   }
   return null;
 }
-const labelled = (text, root = body) =>
+const labelled = (text: string, root = body) =>
   find((el) => el.textContent === text, root);
 
-const executed = [];
+const executed: string[] = [];
 function registerTestCommands() {
   if (cmd.cmdExists("+tl")) return;
   cmd.cbufInit();
@@ -307,11 +323,16 @@ function run() {
   return out;
 }
 
-function withFakeDom(fn) {
+function withFakeDom(fn: () => void) {
   return withFakeGlobals(dom, fn, { pointer: "(pointer: coarse)" });
 }
 
-function pointer(type, x, y, target) {
+function pointer(
+  type: string,
+  x: number,
+  y: number,
+  target: FakeElement | null,
+) {
   return {
     type,
     pointerId: 7,
@@ -351,6 +372,7 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
       touch.touchFrame(); // sees the new tlVersion
 
       const jump = byId("touch-jump");
+      assertExists(jump);
       assertEqual(jump.style.width, "80px", "JUMP resized");
       assertEqual(
         jump.style.right,
@@ -362,15 +384,15 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
         "calc(env(safe-area-inset-bottom, 0px) + 30px)",
         "JUMP raised",
       );
-      assertEqual(byId("touch-fire").style.display, "none", "FIRE hidden");
-      assertEqual(byId("touch-chat").style.display, "none", "CHAT hidden");
+      assertEqual(byId("touch-fire")?.style.display, "none", "FIRE hidden");
+      assertEqual(byId("touch-chat")?.style.display, "none", "CHAT hidden");
 
       const touched = fingers(body);
       const atk = byId("touch-custom-1");
-      assertEqual(atk !== null, true, "custom button made");
+      assertExists(atk, "custom button made");
       assertEqual(atk.textContent, "ATK", "its label");
       assertEqual(
-        byId("touch-custom-2").textContent,
+        byId("touch-custom-2")?.textContent,
         "2",
         "no label: its number",
       );
@@ -380,7 +402,7 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
       tl.tlSizeCustom(1, false, 50);
       touch.touchFrame();
       assertEqual(
-        byId("touch-custom-2").style.right,
+        byId("touch-custom-2")?.style.right,
         "calc(env(safe-area-inset-right, 0px) + 590px)",
         "clamped to the left edge",
       );
@@ -433,27 +455,35 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
       editor.teOpen();
       assertEqual(editor.teIsOpen(), true, "open");
       assertEqual(
-        byId("touch-controls").style.display,
+        byId("touch-controls")?.style.display,
         "block",
         "controls shown",
       );
       assertEqual(
-        byId("touch-fire").style.display,
+        byId("touch-fire")?.style.display,
         "flex",
         "hidden FIRE shown",
       );
-      assertEqual(byId("touch-fire").style.borderStyle, "dashed", "and marked");
+      assertEqual(
+        byId("touch-fire")?.style.borderStyle,
+        "dashed",
+        "and marked",
+      );
 
       // The fake rects all cover the screen: the custom button is on top
       const layer = byId("touch-layout-editor");
       const down = pointer("pointerdown", 300, 300, layer);
       windowTarget.fire("pointerdown", down);
       assertEqual(down.stopped, true, "the game doesn't see the pointer");
-      const start = tl.tlCustom(0, false, {}).cx;
+      const start = tl.tlCustom(0, false, blank()).cx;
       windowTarget.fire("pointermove", pointer("pointermove", 280, 290, layer));
       windowTarget.fire("pointerup", pointer("pointerup", 280, 290, layer));
-      assertEqual(tl.tlCustom(0, false, {}).cx, start + 20, "dragged left");
-      assertEqual(tl.tlCustom(0, false, {}).cy, 120, "and up");
+      assertEqual(
+        tl.tlCustom(0, false, blank()).cx,
+        start + 20,
+        "dragged left",
+      );
+      assertEqual(tl.tlCustom(0, false, blank()).cy, 120, "and up");
 
       // Touch input does nothing while editing
       const touched = fingers(body);
@@ -465,6 +495,7 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
       const key = {
         type: "keydown",
         key: "a",
+        stopped: false,
         stopPropagation() {
           this.stopped = true;
         },
@@ -480,12 +511,12 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
       });
       assertEqual(editor.teIsOpen(), false, "Escape closes");
       assertEqual(
-        byId("touch-controls").style.display,
+        byId("touch-controls")?.style.display,
         "none",
         "controls hidden again",
       );
       assertEqual(
-        byId("touch-fire").style.display,
+        byId("touch-fire")?.style.display,
         "none",
         "FIRE hidden again",
       );
@@ -518,9 +549,9 @@ Deno.test("layout editor: brings the second FIRE back, and drags it from the sti
         const toCentre = mirror === 1 ? -20 : 20;
         windowTarget.fire("pointerdown", pointer("pointerdown", x, y, layer));
         windowTarget.fire("pointerup", pointer("pointerup", x, y, layer));
-        labelled("Show").fire("click", {});
+        labelled("Show")?.fire("click", {});
         assertEqual(tl.tlHidden("touch-fire2"), false, "shown");
-        const before = tl.tlButton("touch-fire2", false, {}).cx;
+        const before = tl.tlButton("touch-fire2", false, blank()).cx;
         windowTarget.fire("pointerdown", pointer("pointerdown", x, y, layer));
         windowTarget.fire(
           "pointermove",
@@ -531,7 +562,7 @@ Deno.test("layout editor: brings the second FIRE back, and drags it from the sti
           pointer("pointerup", x + toCentre, y, layer),
         );
         assertEqual(
-          tl.tlButton("touch-fire2", false, {}).cx,
+          tl.tlButton("touch-fire2", false, blank()).cx,
           before + 20,
           `further from its own edge, mirrored ${mirror}`,
         );
@@ -552,13 +583,13 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
     setup();
     const old = touch.touch_lefthanded.string;
     const { innerWidth, innerHeight } = windowTarget;
-    const turn = (w, h) => {
+    const turn = (w: number, h: number) => {
       windowTarget.innerWidth = w;
       windowTarget.innerHeight = h;
       windowTarget.fire("resize", { type: "resize" });
     };
-    const at = (upright) => {
-      const b = tl.tlButton("touch-jump", upright, {});
+    const at = (upright: boolean) => {
+      const b = tl.tlButton("touch-jump", upright, blank());
       return `${b.cx},${b.cy},${b.size}`;
     };
     try {
@@ -571,7 +602,8 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
         touch.touchFrame();
         editor.teOpen();
         const layer = byId("touch-layout-editor");
-        const fire = (type, x, y) =>
+        assertExists(layer);
+        const fire = (type: string, x: number, y: number) =>
           windowTarget.fire(type, pointer(type, x, y, layer));
         assert(labelled("Upright: ", layer) !== null, "says it is upright");
 
@@ -585,7 +617,7 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
         turn(812, 375);
         assert(labelled("On its side: ", layer) !== null, "says it turned");
         assertEqual(
-          byId("touch-jump").style[edge],
+          byId("touch-jump")?.style[edge],
           `calc(env(safe-area-inset-${edge}, 0px) + 16px)`,
           "JUMP where it is on its side",
         );
@@ -595,8 +627,12 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
         assertEqual(at(false), "48,48,64", "nothing moved");
 
         // JUMP is still picked: the slider changes this way up only
-        const slider = find((el) => el.type === "range", layer);
-        slider.value = "90";
+        const slider = find(
+          (el) => "type" in el && el.type === "range",
+          layer,
+        );
+        assertExists(slider);
+        Object.assign(slider, { value: "90" });
         slider.fire("input", {});
         [x, y] = fingers(body, 812, 375).centre("touch-jump");
         fire("pointerdown", x, y);
@@ -607,6 +643,7 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
 
         // A Reset first tapped the other way up does nothing on the first tap
         const reset = labelled("Reset", layer);
+        assertExists(reset);
         reset.fire("click", {});
         turn(375, 812);
         reset.fire("click", {});
@@ -615,7 +652,9 @@ Deno.test("layout editor: each way up has its own buttons, also when turned mid-
         assertEqual(at(true), "48,48,64", "upright reset");
         assertEqual(at(false), "78,53,90", "its side kept");
         editor.teClose();
-        tl.tlSetStore(tl.tlParse(memoryStorage.get("icaro_touch_layouts")));
+        tl.tlSetStore(
+          tl.tlParse(memoryStorage.get("icaro_touch_layouts") ?? null),
+        );
         assertEqual(at(false), "78,53,90", "saved");
       }
     } finally {
@@ -656,8 +695,9 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
   const menu_state_ns = await import(
     "../../../../src/ui/menu/menu_state.ts"
   );
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = "window" in globalThis ?
+    null :
+    stubGlobal("window", { devicePixelRatio: 1 });
   const savedCvars = [];
   try {
     cmd.cbufInit();
@@ -668,7 +708,9 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     // Stands in for teInit's command, so the test sees what the row runs
     let opened = 0;
     cmd.cmdAddCommand("touch_editlayout", () => {});
-    cmdState.cmdFunctions.get("touch_editlayout").fn = () => opened++;
+    const command = cmdState.cmdFunctions.get("touch_editlayout");
+    assertExists(command);
+    command.fn = () => opened++;
 
     // Options row 14 opens Touch Controls
     cmd.cmdExecuteString("menu_options");
@@ -717,7 +759,6 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
       if (cvar.cvarVariableString(name) !== value) cvar.cvarSet(name, value);
     }
     keyState.keyDest = keyCodes.key_game;
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -731,6 +772,7 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
       tl.tlAddCustom("A", "+tl");
       touch.touchFrame();
       const a = byId("touch-custom-1");
+      assertExists(a);
 
       const touched = fingers(body);
       touched.downOn(1, a.id);
@@ -789,12 +831,16 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
       tl.tlAddCustom("X", "tlsay");
       editor.teOpen();
       const layer = byId("touch-layout-editor");
-      const start = tl.tlCustom(0, false, {}).cx;
+      const start = tl.tlCustom(0, false, blank()).cx;
       windowTarget.fire("pointerdown", pointer("pointerdown", 300, 300, layer));
       windowTarget.fire("pointermove", pointer("pointermove", 280, 300, layer));
       windowTarget.fire("pointerup", pointer("pointerup", 280, 300, layer));
       // Measured from the left edge now, so moving left brings it closer
-      assertEqual(tl.tlCustom(0, false, {}).cx, start - 20, "dragged left");
+      assertEqual(
+        tl.tlCustom(0, false, blank()).cx,
+        start - 20,
+        "dragged left",
+      );
     } finally {
       editor.teClose();
       cvar.cvarSet("touch_lefthanded", old);
@@ -809,12 +855,18 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 // The default buttons keep off the HUD: status_bar.ts's sbarGetFootprint, read
 // through tlHudEdges and tlHudLift by touchLayout.
 
-const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
+const edges = (near: number, far: number, bottom: number, top: number) => ({
+  near,
+  far,
+  bottom,
+  top,
+});
+const blankEdges = () => edges(NaN, NaN, NaN, NaN);
 
 Deno.test("HUD: footprint rectangles measured from the action-side edge", () => {
   // off centre, so the two sides give different edges
   const rect = { x: 100, y: 303, w: 480, h: 72 };
-  const e = tl.tlHudEdges(rect, 812, 375, false, {});
+  const e = tl.tlHudEdges(rect, 812, 375, false, blankEdges());
   assertEqual([e.near, e.far, e.bottom, e.top].join(), "232,712,0,72", "right");
   tl.tlHudEdges(rect, 812, 375, true, e);
   assertEqual([e.near, e.far, e.bottom, e.top].join(), "100,580,0,72", "left");
@@ -877,19 +929,28 @@ const hudVid = vid;
 hudVid.width = 640;
 hudVid.height = 480;
 hudVid.numpages = 1;
-function hudScreen(w, h) {
+function hudScreen(w: number, h: number) {
   hudVid.width = w;
   hudVid.height = h;
   windowTarget.innerWidth = w;
   windowTarget.innerHeight = h;
-  windowTarget.devicePixelRatio = 2;
+  Object.assign(windowTarget, { devicePixelRatio: 2 });
 }
 
 // A button's box on the fake screen from its style, as { x, y, size }: its
 // centre in from the action-side edge and up from the bottom, insets added
-function shownButton(id, side, inset) {
+function shownButton(
+  id: string,
+  side: "left" | "right",
+  inset: typeof INSETS[number],
+) {
   const el = byId(id);
-  const px = (v) => Number(/\+ (-?[\d.]+)px\)$/.exec(v)[1]);
+  assertExists(el);
+  const px = (v: string) => {
+    const match = /\+ (-?[\d.]+)px\)$/.exec(v);
+    assertExists(match);
+    return Number(match[1]);
+  };
   const size = parseFloat(el.style.width);
   // A stick-side button is placed from the other edge
   const x = el.style[side] ?
@@ -924,7 +985,7 @@ const INSETS = [
 
 // A game's own buttons (icaro.json "touch"), as many as GAME_SHOWN of them
 const GAME_SHOWN = 4;
-const gameList = (n) =>
+const gameList = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     label: "G" + (i + 1),
     impulse: 30 + i,
@@ -953,7 +1014,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       intermission: 0,
       gametype: 0,
       items: 0,
-      stats: new Array(32).fill(0),
+      stats: new Int32Array(32),
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     drawSetExternals({ vid: hudVid });
@@ -962,16 +1023,17 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     const oldLines = sbarState.sbLines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
-    globalThis.getComputedStyle = () => ({
+    const computedStyle = stubGlobal("getComputedStyle", () => ({
       paddingLeft: inset.side + "px",
       paddingRight: inset.side + "px",
       paddingBottom: inset.bottom + "px",
-    });
+    }));
     const lifts = [];
     const { gameButtons, cl: portCl } = touchPort;
+    assertExists(portCl);
     touchPort.gameButtons = () => gameList(GAME_SHOWN);
     // a map, so the controls read the game's buttons
-    touchPort.cl = Object.create(portCl, { worldmodel: { value: {} } });
+    touchPort.cl = { ...portCl, worldmodel: new Model() };
     const shown = [...tl.TL_MOVABLE, ...tl.TL_GAME.slice(0, GAME_SHOWN)];
     try {
       touch.touchEnable();
@@ -993,7 +1055,9 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                 const hud = [];
                 for (const r of sbar.sbarGetFootprint()) {
                   if (r.w > 0 && r.h > 0) {
-                    hud.push(tl.tlHudEdges(r, vw, vh, mirror === "1", {}));
+                    hud.push(
+                      tl.tlHudEdges(r, vw, vh, mirror === "1", blankEdges()),
+                    );
                   }
                 }
                 let lowest = Infinity;
@@ -1039,14 +1103,14 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     } finally {
       touchPort.gameButtons = gameButtons;
       touchPort.cl = portCl;
-      delete globalThis.getComputedStyle;
+      computedStyle[Symbol.dispose]();
       cvar.cvarSet("hudstyle", oldStyle);
       cvar.cvarSet("touch_lefthanded", oldMirror);
       hud_cvars.scr_sbarscale.value = oldScale;
       sbarState.sbLines = oldLines;
       restoreCl();
       hudScreen(640, 480);
-      windowTarget.devicePixelRatio = undefined;
+      Object.assign(windowTarget, { devicePixelRatio: undefined });
       tl.tlSetStore(tl.tlParse(null));
       touch.touchFrame();
       touch.touchDisable();
@@ -1076,17 +1140,17 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       touch.touchFrame(); // sees the bar change
       const lift = 96 + tl.TL_HUD_MARGIN - (48 - 32); // JUMP's bottom edge
       assertEqual(
-        byId("touch-jump").style.bottom,
+        byId("touch-jump")?.style.bottom,
         `calc(env(safe-area-inset-bottom, 0px) + ${16 + lift}px)`,
         "JUMP lifted over the bar",
       );
       assertEqual(
-        byId("touch-weapon-prev").style.bottom,
+        byId("touch-weapon-prev")?.style.bottom,
         `calc(env(safe-area-inset-bottom, 0px) + ${176 - 25 + lift}px)`,
         "a resized button at its default centre lifts too",
       );
       assertEqual(
-        byId("touch-fire").style.bottom,
+        byId("touch-fire")?.style.bottom,
         "calc(env(safe-area-inset-bottom, 0px) + 0px)",
         "the moved FIRE stays put",
       );
@@ -1106,7 +1170,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
         pointer("pointermove", x, y - 10, layer),
       );
       windowTarget.fire("pointerup", pointer("pointerup", x, y - 10, layer));
-      const b = tl.tlButton("touch-movedown", false, {});
+      const b = tl.tlButton("touch-movedown", false, blank());
       assertEqual(b.cy, 100 + lift + 10, "dragged up from its lifted spot");
 
       // No bar (viewsize 120): back down
@@ -1115,7 +1179,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       sbarState.sbLines = 0;
       touch.touchFrame();
       assertEqual(
-        byId("touch-jump").style.bottom,
+        byId("touch-jump")?.style.bottom,
         "calc(env(safe-area-inset-bottom, 0px) + 16px)",
         "no bar, no lift",
       );

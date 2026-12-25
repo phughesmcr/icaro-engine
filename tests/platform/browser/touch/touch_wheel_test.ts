@@ -1,9 +1,10 @@
-// @ts-nocheck: the fake page is untyped
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import {
   byId,
   fingers,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import {
@@ -17,34 +18,57 @@ import { touchSyncCustom } from "../../../../src/platform/browser/touch/touch_bu
 const STAT_SHELLS = 6, STAT_ACTIVEWEAPON = 10;
 const SHOTGUN = 1, AXE = 4096, NAILGUN = 4;
 
+type FakeElement = TouchPage["body"];
+interface Client {
+  items: number;
+  stats: number[];
+  intermission: number;
+}
+interface WheelPage extends TouchPage {
+  cl: Client;
+  sent: string[];
+  slot(n: number): FakeElement;
+  open(): boolean;
+  tick(ms: number): void;
+  tap(pointer: number, elementId: string): void;
+}
+
+function elementById(body: FakeElement, id: string): FakeElement {
+  const el = byId(body, id);
+  assertExists(el, "no element " + id);
+  return el;
+}
+
 // The controls up with an axe, a shotgun and a nailgun with no nails, and a
 // fake clock. `covered` is TouchPort.wheelCovers
-async function withWheel(covered, fn) {
+async function withWheel(covered: boolean, fn: (page: WheelPage) => void) {
   const saved = { ...touchPort };
-  const { setTimeout, clearTimeout } = globalThis;
-  const timers = new Map();
+  using globals = new DisposableStack();
+  const timers = new Map<number, [due: number, callback: () => void]>();
   let now = 0;
   let id = 0;
   try {
     await withTouchControls({ touch_size: "1" }, (page) => {
-      globalThis.setTimeout = (callback, ms = 0) => {
+      globals.use(stubGlobal("setTimeout", (callback: () => void, ms = 0) => {
         timers.set(++id, [now + ms, callback]);
         return id;
-      };
-      globalThis.clearTimeout = (timer) => timers.delete(timer);
-      const stats = new Array(32).fill(0);
+      }));
+      globals.use(
+        stubGlobal("clearTimeout", (timer: number) => timers.delete(timer)),
+      );
+      const stats: number[] = new Array(32).fill(0);
       stats[0] = 100;
       stats[STAT_SHELLS] = 25;
       stats[STAT_ACTIVEWEAPON] = SHOTGUN;
       const cl = { items: AXE | SHOTGUN | NAILGUN, stats, intermission: 0 };
-      const sent = [];
+      const sent: string[] = [];
       Object.assign(touchPort, {
         cl,
         wheelCovers: () => covered,
-        cbufAddText: (text) => sent.push(text.trim()),
+        cbufAddText: (text: string) => sent.push(text.trim()),
       });
-      const wheel = byId(page.body, "touch-weapon-wheel");
-      const slot = (n) => byId(page.body, "touch-wheel-" + n);
+      const wheel = elementById(page.body, "touch-weapon-wheel");
+      const slot = (n: number) => elementById(page.body, "touch-wheel-" + n);
       const { touched } = page;
       return fn({
         ...page,
@@ -65,7 +89,6 @@ async function withWheel(covered, fn) {
       });
     });
   } finally {
-    Object.assign(globalThis, { setTimeout, clearTimeout });
     Object.assign(touchPort, saved);
     touchArea.leftHanded = false;
   }
@@ -210,17 +233,33 @@ Deno.test("wheel: the ring waits for a slide or a still finger", () =>
     assert(!open(), "picked");
   }));
 
+interface ScreenPage extends Pick<TouchPage, "touched" | "touch" | "tl"> {
+  box(id: string): DOMRect;
+  slots(): DOMRect[];
+  open(): boolean;
+  /** The screen, for messages */
+  at: string;
+  sent: string[];
+  cl: Client;
+}
+
 /**
  * Runs fn with every weapon owned on a width x height screen, under a HUD that
  * reaches 126 px down, as the touch HUD does at 740x360
  */
-async function onScreen(width, height, left, fn) {
+async function onScreen(
+  width: number,
+  height: number,
+  left: boolean,
+  fn: (page: ScreenPage) => void,
+) {
   const hand = left ? "1" : "0";
   await withTouchControls({ touch_lefthanded: hand }, (page) => {
     const { body, window, touch, tl } = page;
     const saved = { ...touchPort };
+    const cl = { items: -1, stats: new Array(32).fill(100), intermission: 0 };
     const touched = fingers(body, width, height);
-    const sent = [];
+    const sent: string[] = [];
     try {
       window.innerWidth = width;
       window.innerHeight = height;
@@ -228,17 +267,17 @@ async function onScreen(width, height, left, fn) {
       Object.assign(touchPort, {
         wheelCovers: () => true,
         hudBottom: () => 126,
-        cbufAddText: (text) => sent.push(text.trim()),
-        cl: { items: -1, stats: new Array(32).fill(100), intermission: 0 },
+        cbufAddText: (text: string) => sent.push(text.trim()),
+        cl,
       });
       touch.touchFrame();
-      const box = (id) => styleBox(byId(body, id), width, height);
+      const box = (id: string) =>
+        styleBox(elementById(body, id), width, height);
       const slots = () =>
         [1, 2, 3, 4, 5, 6, 7, 8].map((n) => box("touch-wheel-" + n));
       const at = `${width}x${height}${left ? " left-handed" : ""}`;
-      const wheel = byId(body, "touch-weapon-wheel");
+      const wheel = elementById(body, "touch-weapon-wheel");
       const open = () => wheel.style.display === "block";
-      const cl = touchPort.cl;
       fn({ touched, box, slots, open, at, sent, touch, tl, cl });
     } finally {
       Object.assign(touchPort, saved);
@@ -249,14 +288,15 @@ async function onScreen(width, height, left, fn) {
   });
 }
 
-const SCREENS = [[740, 360, false], [740, 360, true], [667, 375, false], [
-  667,
-  375,
-  true,
-]];
+const SCREENS: [width: number, height: number, left: boolean][] = [
+  [740, 360, false],
+  [740, 360, true],
+  [667, 375, false],
+  [667, 375, true],
+];
 
 /** Does box b reach into the circle drawn in box c */
-function covers(b, c) {
+function covers(b: DOMRect, c: DOMRect) {
   const x = c.left + c.width / 2, y = c.top + c.height / 2;
   const dx = Math.max(b.left - x, 0, x - b.right);
   const dy = Math.max(b.top - y, 0, y - b.bottom);
@@ -397,7 +437,7 @@ Deno.test("wheel: upright, the row sits on the action buttons by the thumb", asy
 });
 
 Deno.test("wheel: upright without room by the thumb, the row is above the crosshair", async () => {
-  const above = ({ touched, slots, at }) => {
+  const above = ({ touched, slots, at }: ScreenPage) => {
     touched.downOn(1, "touch-weapon-next");
     touched.up(1);
     for (const b of slots()) assert(b.bottom < 1000 && b.top >= 0, at);

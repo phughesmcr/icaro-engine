@@ -1,10 +1,19 @@
 // webxr.ts: entering XR, rendering and the head origin.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import * as THREE from "three";
 import { assertAlmostEquals } from "@std/assert";
-import { assert, assertEqual } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../support/assert.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { withInputDom } from "../../support/fake_input_dom.ts";
+import { fakeRenderer, fakeXr, meshOf } from "../../support/render_fakes.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
+import type { RendererLike } from "../../../src/platform/vid_state.ts";
+import type { MPlane } from "../../../src/sim/model/types_brush.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
@@ -28,7 +37,6 @@ const { viewBegin } = await import(
 const { viewRecordRefdef } = await import(
   "../../../src/render/frontend/view_record.ts"
 );
-const THREE = await import("three");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
 const { TR_BindClient, TR_NewMap } = await import(
@@ -36,6 +44,7 @@ const { TR_BindClient, TR_NewMap } = await import(
 );
 TR_BindClient();
 const { cl } = await import("../../../src/client/session.ts");
+const { clWorld } = await import("../../../src/client/frame.ts");
 await import("../../../src/host/startup.ts");
 const cvarModule = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
@@ -67,50 +76,14 @@ function flush() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-class FakeGroup {
-  constructor() {
-    this.position = { set() {} };
-    this.scale = { setScalar() {} };
-  }
-
-  add() {}
-
-  remove() {}
+interface FakeSession {
+  ended: boolean;
+  requestReferenceSpace(type: string): Promise<object>;
+  end(): Promise<void>;
 }
 
-function fakeRenderer() {
-  const listeners = {};
-  const xr = {
-    enabled: false,
-    sessions: [],
-    setReferenceSpaceType() {},
-    getController() {
-      return { userData: {}, addEventListener() {} };
-    },
-    addEventListener(type, fn) {
-      listeners[type] = fn;
-    },
-    setSession(session) {
-      xr.sessions.push(session);
-      xr.setupOutput = output(renderer);
-      listeners.sessionstart();
-      return Promise.resolve();
-    },
-    endSession() {
-      listeners.sessionend();
-    },
-  };
-  const renderer = { xr };
-  return renderer;
-}
-
-// How the renderer writes to the canvas, or to the headset in a session
-function output(renderer) {
-  return `${renderer.outputColorSpace} depth:${renderer.depth}`;
-}
-
-function fakeSession() {
-  const session = {
+function fakeSession(): FakeSession {
+  const session: FakeSession = {
     ended: false,
     requestReferenceSpace: () => Promise.resolve({}),
     end: () => {
@@ -121,20 +94,107 @@ function fakeSession() {
   return session;
 }
 
-function fakeDocument() {
-  const appended = [];
-  return {
-    appended: appended,
-    createElement() {
-      return {
-        style: {},
-        addEventListener(type, fn) {
-          if (type === "click") this.click = fn;
-        },
-      };
+interface ControllerEvents extends THREE.Object3DEventMap {
+  connected: { data: { handedness: string } | null };
+  disconnected: { data: null };
+}
+
+/** An input slot's controller, whose world pose tells which slot it is */
+class FakeController extends THREE.Group<ControllerEvents> {
+  readonly place: number;
+
+  constructor(place: number) {
+    super();
+    this.place = place;
+  }
+  connect(data: { handedness: string } | null) {
+    this.dispatchEvent({ type: "connected", data });
+  }
+  disconnect() {
+    this.dispatchEvent({ type: "disconnected", data: null });
+  }
+  override getWorldPosition(out: THREE.Vector3) {
+    return out.set(this.place, 0, 0);
+  }
+  override getWorldQuaternion(out: THREE.Quaternion) {
+    return out.set(this.place, 0, 0, 1);
+  }
+}
+
+/** An XR manager and its renderer; `fire` starts and ends its sessions */
+class FakeXR {
+  enabled = false;
+  isPresenting = false;
+  readonly referenceSpaceTypes: string[] = [];
+  readonly controllers = [new FakeController(1), new FakeController(2)];
+  /** the eyes, once there is a pose */
+  readonly cameras: THREE.Camera[];
+  /** every session set, in order */
+  readonly sessions: FakeSession[] = [];
+  /** the renderer's output when the last session was set */
+  setupOutput = "";
+  readonly renders: { scene: unknown; camera: unknown }[] = [];
+  readonly renderer: RendererLike = fakeRenderer({
+    xr: fakeXr(this),
+    backend: {},
+    render: (scene, camera) => {
+      this.renders.push({ scene, camera });
     },
+  });
+  // the latest of each type, as xrInit adds its own each time
+  readonly #listeners = new Map<string, () => void>();
+
+  constructor(cameras: THREE.Camera[] = []) {
+    this.cameras = cameras;
+  }
+  setReferenceSpaceType(type: string) {
+    this.referenceSpaceTypes.push(type);
+  }
+  getController(i: number) {
+    return this.controllers[i];
+  }
+  getCamera() {
+    return { cameras: this.cameras };
+  }
+  addEventListener(type: string, listener: () => void) {
+    this.#listeners.set(type, listener);
+  }
+  getSession() {
+    return this.sessions.at(-1) ?? null;
+  }
+  setSession(session: FakeSession) {
+    this.sessions.push(session);
+    this.setupOutput = output(this.renderer);
+    this.fire("sessionstart");
+    return Promise.resolve();
+  }
+  fire(type: "sessionstart" | "sessionend") {
+    this.#listeners.get(type)?.();
+  }
+}
+
+// How the renderer writes to the canvas, or to the headset in a session
+function output(renderer: RendererLike) {
+  return `${renderer.outputColorSpace} depth:${renderer.depth}`;
+}
+
+class FakeButton {
+  textContent = "";
+  readonly style: { display?: string } = {};
+  click = () => {};
+
+  addEventListener(type: string, fn: () => void) {
+    if (type === "click") this.click = fn;
+  }
+}
+
+function fakeDocument() {
+  const appended: FakeButton[] = [];
+  return {
+    appended,
+    createElement: () => new FakeButton(),
     body: {
-      appendChild(el) {
+      appendChild(el: FakeButton) {
         appended.push(el);
       },
     },
@@ -142,19 +202,23 @@ function fakeDocument() {
 }
 
 Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", async () => {
-  const renderer = fakeRenderer();
+  const manager = new FakeXR();
+  const { renderer } = manager;
   const doc = fakeDocument();
-  const offers = []; // { resolve, reject } per offerSession call
-  const requested = [];
-  const requestArgs = [];
+  // one per offerSession call
+  const offers: PromiseWithResolvers<FakeSession>[] = [];
+  const requested: FakeSession[] = [];
+  const requestArgs: string[] = [];
   let supported = false;
 
   const xr = {
     isSessionSupported: () => Promise.resolve(supported),
     offerSession() {
-      return new Promise((resolve, reject) => offers.push({ resolve, reject }));
+      const offer = Promise.withResolvers<FakeSession>();
+      offers.push(offer);
+      return offer.promise;
     },
-    requestSession: (mode) => {
+    requestSession: (mode: string) => {
       requestArgs.push(mode);
       const s = fakeSession();
       requested.push(s);
@@ -163,20 +227,12 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
   };
 
   const hadXR = Object.getOwnPropertyDescriptor(navigator, "xr");
-  const hadDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   const oldLog = console.log;
 
   Object.defineProperty(navigator, "xr", { value: xr, configurable: true });
-  Object.defineProperty(globalThis, "document", {
-    value: doc,
-    configurable: true,
-    writable: true,
-  });
+  using _document = stubGlobal("document", doc);
   console.log = () => {};
-  webxr.xrSetTestOverrides({
-    renderer: renderer,
-    THREE: { Group: FakeGroup },
-  });
+  webxr.xrSetTestOverrides({ renderer });
 
   try {
     // The button is created once per module, so the unsupported case is first
@@ -185,9 +241,9 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     assert(doc.appended.length === 0, "no button without support");
 
     // On WebGPU there is no VR to offer, only why
-    const warnings = [];
+    const warnings: string[] = [];
     const oldWarn = console.warn;
-    console.warn = (message) => warnings.push(message);
+    console.warn = (message: string) => warnings.push(message);
     supported = true;
     offers.length = 0;
     renderer.backend = { isWebGPUBackend: true };
@@ -196,7 +252,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
       await flush();
     } finally {
       console.warn = oldWarn;
-      delete renderer.backend;
+      renderer.backend = {};
     }
     assert(doc.appended.length === 0, "no button on WebGPU");
     assert(offers.length === 0, "no offerSession on WebGPU");
@@ -224,8 +280,8 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     await flush();
     assert(requested.length === 1, "click calls requestSession");
     assert(
-      renderer.xr.sessions.length === 1 &&
-        renderer.xr.sessions[0] === requested[0],
+      manager.sessions.length === 1 &&
+        manager.sessions[0] === requested[0],
       "requested session is set",
     );
     assert(webxr.isXRActive() === true, "XR active after the click");
@@ -247,16 +303,16 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     await flush();
     assert(late.ended === true, "late offered session is ended");
     assert(
-      renderer.xr.sessions.length === 1,
+      manager.sessions.length === 1,
       "late offered session is not set",
     );
 
     // Leaving VR shows the button again and offers again
-    renderer.xr.endSession();
+    manager.fire("sessionend");
     await flush();
     assert(webxr.isXRActive() === false, "XR inactive after sessionend");
     assertEqual(
-      renderer.xr.setupOutput,
+      manager.setupOutput,
       "srgb depth:true",
       "what three makes the headset's buffers from",
     );
@@ -268,7 +324,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     // A dismissed offer is offered again after the next sessionend
     offers[1].reject(new Error("dismissed"));
     await flush();
-    renderer.xr.endSession();
+    manager.fire("sessionend");
     await flush();
     assert(
       offers.length === 3,
@@ -280,25 +336,27 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     offers[2].resolve(offered);
     await flush();
     assert(
-      renderer.xr.sessions.length === 2 && renderer.xr.sessions[1] === offered,
+      manager.sessions.length === 2 && manager.sessions[1] === offered,
       "offered session is set",
     );
     assert(webxr.isXRActive() === true, "XR active through the offer");
 
     // A session that arrives while another is still starting is ended
-    renderer.xr.endSession();
+    manager.fire("sessionend");
     await flush();
     assert(offers.length === 4, "offered after the offered session ended");
-    const realSetSession = renderer.xr.setSession;
-    let finishSetSession = null;
-    renderer.xr.setSession = (session) =>
-      new Promise((resolve) => {
-        finishSetSession = () => realSetSession(session).then(resolve);
-      });
+    const realSetSession = manager.setSession.bind(manager);
+    const setting = Promise.withResolvers<void>();
+    let starting = false;
+    manager.setSession = async (session) => {
+      starting = true;
+      await setting.promise;
+      await realSetSession(session);
+    };
     button.click();
     await flush();
     assert(
-      requested.length === 2 && finishSetSession !== null,
+      requested.length === 2 && starting,
       "second click is starting a session",
     );
     const racing = fakeSession();
@@ -314,11 +372,11 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
       requested.length === 2,
       "no requestSession while a session is starting",
     );
-    finishSetSession();
+    setting.resolve();
     await flush();
     assert(
-      renderer.xr.sessions.length === 3 &&
-        renderer.xr.sessions[2] === requested[1],
+      manager.sessions.length === 3 &&
+        manager.sessions[2] === requested[1],
       "only the first session is set",
     );
     assert(
@@ -327,11 +385,10 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     );
 
     // setSession failing ends the session, offers again and allows another try
-    renderer.xr.endSession();
+    manager.fire("sessionend");
     await flush();
     assert(offers.length === 5, "offered after the session ended");
-    renderer.xr.setSession = () =>
-      Promise.reject(new Error("setSession failed"));
+    manager.setSession = () => Promise.reject(new Error("setSession failed"));
     button.click();
     await flush();
     assert(
@@ -347,21 +404,18 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
       requested.length === 4,
       "a click after the failure requests a session again",
     );
-    renderer.xr.setSession = realSetSession;
+    manager.setSession = realSetSession;
 
     // Only one button however many times XR is initialised
     webxr.xrInit(null);
     await flush();
     assert(doc.appended.length === 1, "one button after XR_Init again");
   } finally {
-    if (webxr.isXRActive()) renderer.xr.endSession();
+    if (webxr.isXRActive()) manager.fire("sessionend");
     webxr.xrSetTestOverrides();
     console.log = oldLog;
     if (hadXR !== undefined) Object.defineProperty(navigator, "xr", hadXR);
-    else delete navigator.xr;
-    if (hadDocument !== undefined) {
-      Object.defineProperty(globalThis, "document", hadDocument);
-    } else delete globalThis.document;
+    else Reflect.deleteProperty(navigator, "xr");
   }
 });
 
@@ -376,10 +430,10 @@ function newPlanes() {
 
 // Column-major off-axis projection, as THREE.Matrix4.makePerspective. The
 // extents are tangents of the half-angles (left and bottom negative).
-function projection(left, right, bottom, top) {
+function projection(left: number, right: number, bottom: number, top: number) {
   const n = 0.1, f = 100;
   const l = left * n, r = right * n, b = bottom * n, t = top * n;
-  const e = new Array(16).fill(0);
+  const e: number[] = new Array(16).fill(0);
   e[0] = 2 * n / (r - l);
   e[8] = (r + l) / (r - l);
   e[5] = 2 * n / (t - b);
@@ -393,7 +447,7 @@ function projection(left, right, bottom, top) {
 // Column-major eye-to-world matrix in meters for a view with Quake angles at
 // a Quake origin, built as R_SetupGL builds the rig: columns right, up,
 // -forward. side moves the eye along its right vector, in Quake units.
-function eyeWorld(angles, origin, side = 0) {
+function eyeWorld(angles: number[], origin: number[], side = 0) {
   const f = new Float32Array(3),
     r = new Float32Array(3),
     u = new Float32Array(3);
@@ -418,7 +472,7 @@ function eyeWorld(angles, origin, side = 0) {
   ];
 }
 
-function finalize(planes) {
+function finalize(planes: MPlane[]) {
   for (const p of planes) {
     p.type = bspfile.PLANE_ANYZ;
     let bits = 0;
@@ -430,7 +484,11 @@ function finalize(planes) {
 }
 
 // A 16-unit box centred at origin + dir * dist
-function box(origin, dir, dist) {
+function box(
+  origin: number[],
+  dir: number[],
+  dist: number,
+): [mins: Float32Array, maxs: Float32Array] {
   const len = Math.hypot(dir[0], dir[1], dir[2]);
   const mins = new Float32Array(3), maxs = new Float32Array(3);
   for (let j = 0; j < 3; j++) {
@@ -443,7 +501,13 @@ function box(origin, dir, dist) {
 }
 
 // Runs fn with rSetFrustum's inputs set to the body's view, then restores them
-function withBodyView(angles, origin, fovX, fovY, fn) {
+function withBodyView(
+  angles: number[],
+  origin: number[],
+  fovX: number,
+  fovY: number,
+  fn: () => void,
+) {
   const saved = {
     fovX: threeTables.view.fovX,
     fovY: threeTables.view.fovY,
@@ -503,8 +567,8 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
           p.normal[0] * q.normal[0] + p.normal[1] * q.normal[1] +
               p.normal[2] * q.normal[2] > len * 0.99999
         );
-        assert(
-          match !== undefined,
+        assertExists(
+          match,
           `fov ${fovX}: no eye plane matches body plane ${q.normal}`,
         );
         assert(
@@ -618,41 +682,12 @@ Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   );
 });
 
-// Fake WebXR renderer: xrInit with no scene needs only these
-function makeFakeRenderer(cameras) {
-  const listeners = {};
-  return {
-    xr: {
-      enabled: false,
-      setReferenceSpaceType() {},
-      getController() {
-        return { userData: {}, addEventListener() {} };
-      },
-      addEventListener(type, l) {
-        (listeners[type] ||= []).push(l);
-      },
-      getCamera() {
-        return { cameras };
-      },
-    },
-    fire(type) {
-      for (const l of listeners[type] || []) l({ type });
-    },
-  };
-}
-
-class FakeGroupRender {
-  constructor() {
-    this.parent = null;
-    this.position = { set() {} };
-    // Identity until the test poses the rig
-    this.matrixWorld = {
-      elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    };
-  }
-  add(o) {
-    o.parent = this;
-  }
+/** An eye with these column-major matrices */
+function eyeCamera(matrix: number[], projectionMatrix: number[]) {
+  const camera = new THREE.PerspectiveCamera();
+  camera.matrix.fromArray(matrix);
+  camera.projectionMatrix.fromArray(projectionMatrix);
+  return camera;
 }
 
 Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] outside it", () => {
@@ -662,15 +697,10 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   // Head pose in the reference space (Three's axes: -z forward, y up):
   // 90° about +y, so -z (forward) turns to -x (left)
   const headLocal = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1];
-  const cameras = [
-    {
-      matrix: { elements: headLocal },
-      projectionMatrix: { elements: projection(-1, 1, -1, 1) },
-    },
-  ];
-  const fake = makeFakeRenderer(cameras);
+  const cameras = [eyeCamera(headLocal, projection(-1, 1, -1, 1))];
+  const fake = new FakeXR(cameras);
 
-  webxr.xrSetTestOverrides({ renderer: fake, THREE });
+  webxr.xrSetTestOverrides({ renderer: fake.renderer, THREE });
 
   const [seenMins, seenMaxs] = box(origin, [0, 1, 0], 300); // +y: where the head looks
   const [aheadMins, aheadMaxs] = box(origin, [1, 0, 0], 300); // +x: where the body faces
@@ -725,11 +755,12 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
 
 Deno.test("readHeadPose poses the rig by the body's yaw and roll, or by a program's base", () => {
   const view = threeTables.view;
-  const fake = makeFakeRenderer([]);
-  webxr.xrSetTestOverrides({ renderer: fake, THREE });
-  const pose = (angles, origin, message) => {
+  const fake = new FakeXR();
+  webxr.xrSetTestOverrides({ renderer: fake.renderer, THREE });
+  const pose = (angles: number[], origin: number[], message: string) => {
     threeScene.readHeadPose(new Float32Array(32));
     const rig = webxr.getXRRig();
+    assertExists(rig);
     const forward = new Float32Array(3), up = new Float32Array(3);
     angleVectors(angles, forward, new Float32Array(3), up);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.quaternion);
@@ -760,85 +791,66 @@ Deno.test("readHeadPose poses the rig by the body's yaw and roll, or by a progra
   }
 });
 
-// Fake THREE for the HUD scene (records what was created; no GPU or WebGL
-// context under Deno)
-function makeHUDThree() {
-  const meshes = [];
-  class Group extends FakeGroupRender {
-    constructor() {
-      super();
-      this.children = [];
-      this.scale = { setScalar() {} };
-    }
-    add(o) {
-      if (o.parent != null) o.parent.remove(o);
-      this.children.push(o);
-      o.parent = this;
-    }
-    remove(o) {
-      this.children.splice(this.children.indexOf(o), 1);
-      o.parent = null;
-    }
-  }
-  class Scene extends Group {}
-  class Matrix4 {
-    makeScale(x, y, z) {
-      this.scaled = [x, y, z];
-      return this;
-    }
-    setPosition(x, y, z) {
-      this.moved = [x, y, z];
-      return this;
-    }
-  }
-  class Mesh {
-    constructor(_geometry, material) {
-      this.material = material;
-      this.visible = true;
-      this.parent = null;
+/**
+ * THREE, listing the quads' parts that webxr.ts makes. With it their materials
+ * are plain ones, not node materials.
+ */
+function recordingThree() {
+  const meshes: THREE.Object3D[] = [];
+  const scenes: THREE.Scene[] = [];
+  const textures: THREE.Texture[] = [];
+  class Mesh<
+    G extends THREE.BufferGeometry,
+    M extends THREE.Material | THREE.Material[],
+    E extends THREE.Object3DEventMap,
+  > extends THREE.Mesh<G, M, E> {
+    constructor(geometry?: G, material?: M) {
+      super(geometry, material);
       meshes.push(this);
     }
   }
-  class MeshBasicMaterial {
-    constructor(params) {
-      Object.assign(this, params);
-      this.map = null;
-      this.color = {
-        setRGB(r, g, b, space) {
-          this.rgb = [r, g, b, space];
-        },
-      };
+  class Scene extends THREE.Scene {
+    constructor() {
+      super();
+      scenes.push(this);
     }
   }
-  class PlaneGeometry {}
+  class CanvasTexture<T> extends THREE.CanvasTexture<T> {
+    constructor(canvas?: T) {
+      super(canvas);
+      textures.push(this);
+    }
+  }
   return {
-    THREE: {
-      Group,
-      Scene,
-      Matrix4,
-      Mesh,
-      MeshBasicMaterial,
-      PlaneGeometry,
-      SRGBColorSpace: "srgb",
-    },
+    THREE: { ...THREE, Mesh, Scene, CanvasTexture },
     meshes,
+    scenes,
+    textures,
   };
 }
 
+function quadMaterial(quad: THREE.Object3D) {
+  const { material } = meshOf(quad);
+  assertInstanceOf(material, THREE.MeshBasicMaterial);
+  return material;
+}
+
 Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", () => {
-  const three = makeHUDThree();
-  const fake = makeFakeRenderer([]);
-  const renders = [];
-  fake.render = (scene, camera) =>
+  const three = recordingThree();
+  const fake = new FakeXR();
+  const renders: { scene: unknown; camera: unknown; blendVisible: boolean }[] =
+    [];
+  fake.renderer.render = (scene, camera) => {
     renders.push({ scene, camera, blendVisible: three.meshes[1].visible });
-  webxr.xrSetTestOverrides({ renderer: fake, THREE: three.THREE });
+  };
+  webxr.xrSetTestOverrides({ renderer: fake.renderer, THREE: three.THREE });
 
   const savedBlend = Float32Array.from(threeTables.view.vBlend);
   const savedPolyblend = glquake.gl_polyblend.value;
-  const camera = {};
+  const camera = new THREE.Camera();
 
   try {
-    webxr.xrInit(new three.THREE.Group());
+    webxr.xrInit(new THREE.Group());
 
     // Outside a session nothing is drawn
     threeTables.view.vBlend.set([1, 0, 0, 0.5]);
@@ -849,14 +861,16 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     fake.fire("sessionstart");
     const [hud, blend] = three.meshes;
     const hudScene = hud.parent;
+    assertExists(hudScene);
+    const material = quadMaterial(blend);
     assert(
       hudScene.children[0] === blend && hudScene.children[1] === hud,
       "blend quad drawn before the HUD quad",
     );
     assert(
-      blend.material.depthTest === false &&
-        blend.material.transparent === true &&
-        blend.material.toneMapped === false,
+      material.depthTest === false &&
+        material.transparent === true &&
+        material.toneMapped === false,
       "blend material as R_PolyBlend",
     );
     assert(blend.frustumCulled === false, "blend quad never culled");
@@ -878,11 +892,14 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     glquake.gl_polyblend.value = 1;
     gl_rmain.rPolyBlend();
     assert(blend.visible === true, "blend shown");
-    assert(
-      blend.material.color.rgb.join() === "1,0.5,0.25,srgb",
-      "blend colour, sRGB",
+    const { r, g, b } = material.color.getRGB(
+      { r: 0, g: 0, b: 0 },
+      THREE.SRGBColorSpace,
     );
-    assert(blend.material.opacity === 0.5, "blend alpha");
+    assertAlmostEquals(r, 1, 1e-4, "blend red, sRGB");
+    assertAlmostEquals(g, 0.5, 1e-4, "blend green, sRGB");
+    assertAlmostEquals(b, 0.25, 1e-4, "blend blue, sRGB");
+    assert(material.opacity === 0.5, "blend alpha");
     webxr.xrRenderHUD(camera);
     assert(
       renders.length === 1 && renders[0].scene === hudScene &&
@@ -917,26 +934,8 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
 });
 
 Deno.test("R_BeginView uses the head for r_origin and the view leaf only while presenting", () => {
-  const listeners = {};
-  const cameras = [];
-  const fake = {
-    xr: {
-      enabled: false,
-      setReferenceSpaceType() {},
-      getController() {
-        return { userData: {}, addEventListener() {} };
-      },
-      addEventListener(type, l) {
-        (listeners[type] ||= []).push(l);
-      },
-      getCamera() {
-        return { cameras };
-      },
-    },
-  };
-  const fire = (type) => {
-    for (const l of listeners[type] || []) l({ type });
-  };
+  const cameras: THREE.Camera[] = [];
+  const fake = new FakeXR(cameras);
 
   // One plane at x = 64 + S / 2: the body (x = 64) is behind it in an
   // empty leaf, the head (x = 64 + S) is in front of it in water.
@@ -954,12 +953,12 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
   const savedOrg = Float32Array.from(render.rRefdef.vieworg);
   const savedAngles = Float32Array.from(render.rRefdef.viewangles);
 
-  webxr.xrSetTestOverrides({ renderer: fake, THREE });
+  webxr.xrSetTestOverrides({ renderer: fake.renderer, THREE });
 
   // renderer.beginView, then what renderView puts in the view record: the rig
   // is posed at the body, which faces +x
   const begin = () => {
-    viewBegin(frontState, render.rRefdef.vieworg, cl);
+    viewBegin(frontState, render.rRefdef.vieworg, clWorld);
     viewRecordRefdef(threeTables.view, render.rRefdef);
   };
 
@@ -983,14 +982,12 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
     webxr.xrInit(null);
     // Head one meter ahead of the reference-space origin (-z is forward)
-    cameras.push({
-      matrix: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -1, 1] },
-      projectionMatrix: {
-        elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0],
-      },
-    });
+    cameras.push(eyeCamera(
+      [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -1, 1],
+      [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0],
+    ));
 
-    fire("sessionstart");
+    fake.fire("sessionstart");
 
     // Presenting but no pose yet: still the body
     begin();
@@ -1034,21 +1031,21 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     render.rRefdef.vieworg.set([64, 32, 0]);
 
     // Session over: the body again, and no stale head next session
-    fire("sessionend");
+    fake.fire("sessionend");
     begin();
     assert(render.rOrigin[0] === 64, "after the session r_origin is vieworg");
     assert(
       frontState.rViewLeaf === EMPTY,
       "after the session the body leaf",
     );
-    fire("sessionstart");
+    fake.fire("sessionstart");
     begin();
     assert(
       render.rOrigin[0] === 64,
       "a new session starts without the old head",
     );
   } finally {
-    if (webxr.isXRActive()) fire("sessionend");
+    if (webxr.isXRActive()) fake.fire("sessionend");
     cl.worldmodel = savedModel;
     frontState.rWorldEntity = savedWorldEntity;
     render.rRefdef.vieworg.set(savedOrg);
@@ -1058,192 +1055,32 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 });
 
 // Sessions: controllers, reference space, the HUD quad and turning.
-// Fake THREE objects (under Deno there is no GPU or WebGL context for the
-// real renderer, and the tests only need to record what was created)
-function makeSessionThree() {
-  const created = { textures: [], meshes: [], scenes: [] };
-  class Group {
-    constructor() {
-      this.children = [];
-      this.parent = null;
-      this.userData = {};
-      this.position = {
-        x: 0,
-        y: 0,
-        z: 0,
-        set(x, y, z) {
-          this.x = x;
-          this.y = y;
-          this.z = z;
-        },
-      };
-      this.scale = {
-        value: 1,
-        setScalar(v) {
-          this.value = v;
-        },
-      };
-    }
-    add(o) {
-      this.children.push(o);
-      o.parent = this;
-    }
-    remove(o) {
-      this.children.splice(this.children.indexOf(o), 1);
-      o.parent = null;
-    }
-  }
-  class Matrix4 {
-    makeScale(x, y, z) {
-      this.scaled = [x, y, z];
-      return this;
-    }
-    setPosition(x, y, z) {
-      this.moved = [x, y, z];
-      return this;
-    }
-    multiplyMatrices() {
-      return this;
-    }
-  }
-  class Mesh {
-    constructor(geometry, material) {
-      this.geometry = geometry;
-      this.material = material;
-      this.visible = true;
-      this.parent = null;
-      created.meshes.push(this);
-    }
-  }
-  class MeshBasicMaterial {
-    constructor(params) {
-      Object.assign(this, params);
-      this.map = null;
-    }
-  }
-  class Scene extends Group {
-    constructor() {
-      super();
-      created.scenes.push(this);
-    }
-  }
-  class PlaneGeometry {}
-  class CanvasTexture {
-    constructor(image) {
-      this.image = image;
-      this.disposed = false;
-      created.textures.push(this);
-    }
-    dispose() {
-      this.disposed = true;
-    }
-  }
-  return {
-    THREE: {
-      Group,
-      Scene,
-      Matrix4,
-      Mesh,
-      MeshBasicMaterial,
-      PlaneGeometry,
-      CanvasTexture,
-      SRGBColorSpace: "srgb",
-      LinearFilter: 1006,
-    },
-    created,
-  };
+
+interface XRParts {
+  fake: FakeXR;
+  scene: THREE.Group;
+  three: ReturnType<typeof recordingThree>;
 }
 
-function makeFakeController(name) {
-  const listeners = {};
-  return {
-    name,
-    userData: {},
-    addEventListener(type, l) {
-      (listeners[type] ||= []).push(l);
-    },
-    dispatch(type, data) {
-      for (const l of listeners[type] || []) l({ type, data });
-    },
-    getWorldPosition(out) {
-      out.from = name;
-    },
-    getWorldQuaternion(out) {
-      out.from = name;
-    },
-  };
-}
-
-function makeSessionRenderer() {
-  const listeners = {};
-  const controllers = [
-    makeFakeController("slot0"),
-    makeFakeController("slot1"),
-  ];
-  const fire = (type) => {
-    for (const l of listeners[type] || []) l({ type });
-  };
-  const xr = {
-    enabled: false,
-    referenceSpaceTypes: [],
-    session: null,
-    setReferenceSpaceType(t) {
-      this.referenceSpaceTypes.push(t);
-    },
-    getController(i) {
-      return controllers[i];
-    },
-    addEventListener(type, l) {
-      (listeners[type] ||= []).push(l);
-    },
-    getSession() {
-      return this.session;
-    },
-    getCamera() {
-      return { matrixWorld: {} };
-    },
-    setSession(session) {
-      this.session = session;
-      fire("sessionstart");
-      return Promise.resolve();
-    },
-  };
-  const renderer = {
-    xr,
-    initialized: 0,
-    renders: [],
-    initTexture() {
-      this.initialized++;
-    },
-    render(scene, camera) {
-      this.renders.push({ scene, camera });
-    },
-  };
-  return { renderer, controllers, fire };
-}
-
-// Runs fn with fake renderer/THREE (and navigator.xr), then ends any session and restores everything
-async function withFakeXR(fn, navigatorXR) {
-  const fakeThree = makeSessionThree();
-  const fake = makeSessionRenderer();
-  const scene = new fakeThree.THREE.Group();
-  const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: navigatorXR ? { xr: navigatorXR } : {},
-  });
-  webxr.xrSetTestOverrides({
-    renderer: fake.renderer,
-    THREE: fakeThree.THREE,
-  });
+// Runs fn with a fake renderer (and navigator.xr), then ends any session and restores everything
+async function withFakeXR(
+  fn: (parts: XRParts) => void | Promise<void>,
+  navigatorXR?: object,
+) {
+  const three = recordingThree();
+  const fake = new FakeXR();
+  const scene = new THREE.Group();
+  using _navigator = stubGlobal(
+    "navigator",
+    navigatorXR !== undefined ? { xr: navigatorXR } : {},
+  );
+  webxr.xrSetTestOverrides({ renderer: fake.renderer, THREE: three.THREE });
 
   try {
-    await fn({ fake, scene, three: fakeThree });
+    await fn({ fake, scene, three });
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
     webxr.xrSetTestOverrides();
-    if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
-    else delete globalThis.navigator;
   }
 }
 
@@ -1252,8 +1089,9 @@ Deno.test("XR handedness decides the aim controller, not the slot order", async 
     webxr.xrInit(scene);
     fake.fire("sessionstart");
 
-    const pos = {};
-    const quat = {};
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const [slot0, slot1] = fake.controllers;
     assertEqual(
       webxr.xrGetControllerWorldPose(pos, quat),
       false,
@@ -1261,62 +1099,56 @@ Deno.test("XR handedness decides the aim controller, not the slot order", async 
     );
 
     // Left hand sits in slot 1, right hand in slot 0
-    fake.controllers[1].dispatch("connected", { handedness: "left" });
+    slot1.connect({ handedness: "left" });
     assertEqual(
       webxr.xrGetControllerWorldPose(pos, quat),
       true,
       "a lone left controller aims",
     );
-    assertEqual(pos.from, "slot1", "lone left controller");
+    assertEqual(pos.x, slot1.place, "lone left controller");
 
-    fake.controllers[0].dispatch("connected", { handedness: "right" });
+    slot0.connect({ handedness: "right" });
     webxr.xrGetControllerWorldPose(pos, quat);
-    assertEqual(pos.from, "slot0", "the right hand wins whatever its slot");
-    assertEqual(quat.from, "slot0", "quaternion from the same controller");
+    assertEqual(pos.x, slot0.place, "the right hand wins whatever its slot");
+    assertEqual(quat.x, slot0.place, "quaternion from the same controller");
 
-    fake.controllers[0].dispatch("disconnected");
+    slot0.disconnect();
     webxr.xrGetControllerWorldPose(pos, quat);
-    assertEqual(pos.from, "slot1", "falls back to the remaining controller");
+    assertEqual(pos.x, slot1.place, "falls back to the remaining controller");
 
-    fake.controllers[1].dispatch("connected", null);
+    slot1.connect(null);
     assertEqual(
       webxr.xrGetControllerWorldPose(pos, quat),
       true,
       "connected without data still aims",
     );
-    fake.controllers[1].dispatch("disconnected");
+    slot1.disconnect();
     assertEqual(webxr.xrGetControllerWorldPose(pos, quat), false, "both gone");
   });
 });
 
 Deno.test("XR session uses local-floor, falling back to local", async () => {
   for (const floorGranted of [true, false]) {
-    let offers = 0;
-    const session = {
-      requestReferenceSpace(type) {
-        if (type === "local-floor" && !floorGranted) {
-          return Promise.reject(new Error("unsupported"));
-        }
-        return Promise.resolve({});
-      },
-      end() {
-        return Promise.resolve();
-      },
-    };
-    let init = null;
+    const offers: XRSessionInit[] = [];
+    const session = fakeSession();
+    session.requestReferenceSpace = (type) =>
+      type === "local-floor" && !floorGranted ?
+        Promise.reject(new Error("unsupported")) :
+        Promise.resolve({});
 
     await withFakeXR(async ({ fake, scene }) => {
       webxr.xrInit(scene);
       await flush();
-      assertEqual(offers, 1, "session offered");
-      assertEqual(init.requiredFeatures.join(), "local", "local is required");
+      assertEqual(offers.length, 1, "session offered");
+      const [init] = offers;
+      assertEqual(init.requiredFeatures?.join(), "local", "local is required");
       assertEqual(
-        init.optionalFeatures.join(),
+        init.optionalFeatures?.join(),
         "local-floor",
         "local-floor is optional",
       );
 
-      const types = fake.renderer.xr.referenceSpaceTypes;
+      const types = fake.referenceSpaceTypes;
       assertEqual(
         types[types.length - 1],
         floorGranted ? "local-floor" : "local",
@@ -1324,7 +1156,8 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
       );
       assertEqual(webxr.isXRActive(), true, "session started");
 
-      const offset = webxr.getXRRig().children[0];
+      const offset = webxr.getXRRig()?.children[0];
+      assertExists(offset);
       const expectedY = floorGranted ? -46 / vidState.XR_SCALE : 0;
       assertEqual(
         Math.abs(offset.position.y - expectedY) < 1e-9,
@@ -1332,17 +1165,18 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
         "rig lowered to the floor only with local-floor",
       );
       assertEqual(
-        scene.scale.value,
+        scene.scale.x,
         1 / vidState.XR_SCALE,
         "scene scaled to meters",
       );
     }, {
       // Only the first offer is accepted: the re-offer after the closing
       // sessionend must not start a session in the next iteration
-      offerSession(_mode, i) {
-        offers++;
-        init = i;
-        return offers === 1 ? Promise.resolve(session) : new Promise(() => {});
+      offerSession(_mode: string, init: XRSessionInit) {
+        offers.push(init);
+        return offers.length === 1 ?
+          Promise.resolve(session) :
+          new Promise(() => {});
       },
     });
   }
@@ -1354,7 +1188,7 @@ Deno.test("HUD quad shows the render side's target, swapped when it changes, and
 
   await withFakeXR(({ fake, scene, three }) => {
     // What the 2D pass offers while a session presents: its target's texture
-    const first = { name: "target 1" };
+    const first = new THREE.Texture();
     const source = { texture: first, width: 640, height: 480 };
     webxr.xrSetTestOverrides({
       renderer: fake.renderer,
@@ -1365,22 +1199,28 @@ Deno.test("HUD quad shows the render side's target, swapped when it changes, and
       ended++;
     });
     webxr.xrInit(scene);
-    const hud = () =>
-      three.created.meshes.find((c) => c.parent != null && c.material != null);
-    const camera = {};
+    const shown = () => three.meshes.find((mesh) => mesh.parent !== null);
+    const hud = () => {
+      const quad = shown();
+      assertExists(quad, "quad in a scene");
+      return quad;
+    };
+    // needsUpdate can't be read: each time it is set, the version goes up
+    const version = () => quadMaterial(hud()).version;
+    const camera = new THREE.Camera();
 
     // Not in a session: nothing happens
     webxr.xrUpdateHUD();
     webxr.xrRenderHUD(camera);
     assertEqual(
-      fake.renderer.renders.length,
+      fake.renders.length,
       0,
       "no HUD render outside a session",
     );
 
     fake.fire("sessionstart");
-    assertEqual(hud() != null, true, "quad added");
-    assertEqual(hud().parent, three.created.scenes[0], "quad in its own scene");
+    assertEqual(shown() !== undefined, true, "quad added");
+    assertEqual(hud().parent, three.scenes[0], "quad in its own scene");
     assertEqual(
       scene.children.includes(hud()),
       false,
@@ -1389,7 +1229,7 @@ Deno.test("HUD quad shows the render side's target, swapped when it changes, and
     assertEqual(hud().visible, false, "hidden until the layer is there");
     webxr.xrRenderHUD(camera);
     assertEqual(
-      fake.renderer.renders.length,
+      fake.renders.length,
       0,
       "nothing to draw before the layer",
     );
@@ -1400,67 +1240,68 @@ Deno.test("HUD quad shows the render side's target, swapped when it changes, and
     assertEqual(hud().visible, false, "no layer, no quad");
     source.width = 640;
 
+    const unset = version();
     webxr.xrUpdateHUD();
     assertEqual(hud().visible, true, "visible with the layer");
-    assertEqual(hud().material.map, first, "target on the material");
+    assertEqual(quadMaterial(hud()).map, first, "target on the material");
     assertEqual(
-      hud().material.needsUpdate,
+      version() > unset,
       true,
       "the first map recompiles the material",
     );
     assertEqual(
-      three.created.textures.length,
+      three.textures.length,
       0,
       "the quad makes no texture of its own",
     );
 
     webxr.xrRenderHUD(camera);
-    assertEqual(fake.renderer.renders.length, 1, "HUD rendered");
+    assertEqual(fake.renders.length, 1, "HUD rendered");
     assertEqual(
-      fake.renderer.renders[0].scene,
-      three.created.scenes[0],
+      fake.renders[0].scene,
+      three.scenes[0],
       "HUD scene rendered",
     );
     assertEqual(
-      fake.renderer.renders[0].camera,
+      fake.renders[0].camera,
       camera,
       "with the view camera",
     );
 
     // The same target every frame changes nothing
-    hud().material.needsUpdate = false;
+    const set = version();
     webxr.xrUpdateHUD();
-    assertEqual(
-      hud().material.needsUpdate,
-      false,
-      "the same target needs no recompile",
-    );
+    assertEqual(version(), set, "the same target needs no recompile");
 
     // A new size brings a new target: the quad follows it
-    const second = { name: "target 2" };
+    const second = new THREE.Texture();
     source.texture = second;
     source.width = 1280;
     source.height = 720;
     webxr.xrUpdateHUD();
-    assertEqual(hud().material.map, second, "new target shown");
+    assertEqual(quadMaterial(hud()).map, second, "new target shown");
 
     const quad = hud();
     fake.fire("sessionend");
-    assertEqual(hud(), undefined, "quad removed");
+    assertEqual(shown(), undefined, "quad removed");
     assertEqual(ended, 1, "session end callback called");
-    assertEqual(scene.scale.value, 1, "scene scale restored");
+    assertEqual(scene.scale.x, 1, "scene scale restored");
     assertEqual(webxr.isXRActive(), false, "inactive");
 
-    quad.material.needsUpdate = false;
+    const ending = quadMaterial(quad).version;
     webxr.xrUpdateHUD();
-    assertEqual(quad.material.needsUpdate, false, "nothing after the session");
+    assertEqual(
+      quadMaterial(quad).version,
+      ending,
+      "nothing after the session",
+    );
 
     // A new session finds the target again
     fake.fire("sessionstart");
     assertEqual(hud(), quad, "same quad shown again");
     webxr.xrUpdateHUD();
     assertEqual(
-      quad.material.needsUpdate,
+      version() > ending,
       true,
       "a new session sets the map again",
     );
@@ -1553,47 +1394,42 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
 });
 
 Deno.test("webxr: a live session ends, and the replaced renderer's manager is set up", async () => {
-  const old = fakeRenderer();
+  const old = new FakeXR();
   const session = fakeSession();
   session.end = () => {
     session.ended = true;
-    old.xr.endSession();
+    old.fire("sessionend");
     return Promise.resolve();
   };
-  old.xr.getSession = () => session;
+  // so that only xrEndSession can know that none has started
+  old.getSession = () => session;
 
-  const next = fakeRenderer();
-  const slots = [];
-  next.xr.getController = (i) => {
+  const next = new FakeXR();
+  const slots: number[] = [];
+  next.getController = (i) => {
     slots.push(i);
-    return { userData: {}, addEventListener() {} };
+    return next.controllers[i];
   };
 
   const oldLog = console.log;
   console.log = () => {};
   try {
-    webxr.xrSetTestOverrides({
-      renderer: old,
-      THREE: { Group: FakeGroup },
-    });
+    webxr.xrSetTestOverrides({ renderer: old.renderer });
     webxr.xrInit(null);
     assertEqual(webxr.xrEndSession(), null, "no session to end");
 
-    await old.xr.setSession(session);
+    await old.setSession(session);
     await webxr.xrEndSession();
     assert(session.ended, "the session is ended");
     assert(webxr.isXRActive() === false, "XR state is reset");
 
-    webxr.xrSetTestOverrides({
-      renderer: next,
-      THREE: { Group: FakeGroup },
-    });
+    webxr.xrSetTestOverrides({ renderer: next.renderer });
     webxr.xrRendererReplaced();
-    assert(next.xr.enabled === true, "XR enabled on the new renderer");
+    assert(next.enabled === true, "XR enabled on the new renderer");
     assertEqual(slots.join(), "0,1", "its controllers");
-    await next.xr.setSession(fakeSession());
+    await next.setSession(fakeSession());
     assert(webxr.isXRActive() === true, "its sessions are heard");
-    next.xr.endSession();
+    next.fire("sessionend");
   } finally {
     console.log = oldLog;
     webxr.xrSetTestOverrides();
