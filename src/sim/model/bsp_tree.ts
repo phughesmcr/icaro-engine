@@ -19,6 +19,7 @@ import {
   NUM_AMBIENTS,
   SIZEOF_DLEAF,
 } from "./bspfile.ts";
+import { assertNever } from "../../platform/assert_never.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
 import { DModel } from "./types.ts";
@@ -33,7 +34,6 @@ import {
 import { modAllocVisBuffers, modHasUploader } from "./known.ts";
 import { MAX_SUBMODELS, readString } from "./cache.ts";
 import {
-  assertNeverFormat,
   BSP_FORMAT_29,
   BSP_FORMAT_2PSB,
   BSP_FORMAT_BSP2,
@@ -152,7 +152,7 @@ export function loadLeafs(
       errPrefix = "Mod_ProcessLeafs";
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   validateLumpBounds(source, lump, errPrefix, loadmodel.name);
@@ -228,7 +228,7 @@ export function loadLeafs(
         ambientofs = 24;
         break;
       default:
-        return assertNeverFormat(ctx.format);
+        return assertNever(ctx.format);
     }
 
     const contents = view.getInt32(base, true);
@@ -424,7 +424,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
       errPrefix = "Mod_LoadNodes";
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   validateLumpBounds(ctx.bytes, lump, errPrefix, loadmodel.name);
@@ -540,7 +540,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
         break;
       }
       default:
-        return assertNeverFormat(ctx.format);
+        return assertNever(ctx.format);
     }
 
     // Deliberate deviation: as loadLeafs' marksurfaces, QuakeSpasm and
@@ -581,7 +581,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
       errPrefix = "Mod_LoadClipnodes";
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   validateLumpBounds(ctx.bytes, lump, errPrefix, loadmodel.name);
@@ -660,7 +660,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
         child1 = view.getInt32(base + 8, true);
         break;
       default:
-        return assertNeverFormat(ctx.format);
+        return assertNever(ctx.format);
     }
 
     tree.setNode(i, planes!, planenum, child0, child1);

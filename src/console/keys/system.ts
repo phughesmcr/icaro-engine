@@ -401,10 +401,9 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
       case key_console:
         menuToggle();
         break;
-      default: {
-        const _exhaustive: never = dest;
+      default:
+        dest satisfies never;
         sysError("Bad key_dest");
-      }
     }
 
     return;
@@ -500,10 +499,9 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
         keyState.keyDown[K_SHIFT] === 1,
       );
       break;
-    default: {
-      const _exhaustive: never = dest;
+    default:
+      dest satisfies never;
       sysError("Bad key_dest");
-    }
   }
 }
 

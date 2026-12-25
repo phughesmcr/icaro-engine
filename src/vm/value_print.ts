@@ -10,6 +10,7 @@
  * @module
  */
 
+import { assertNever } from "../platform/assert_never.ts";
 import { conPrintf } from "../console/print.ts";
 import {
   type DDef,
@@ -243,10 +244,8 @@ export function prValueString(
       return "" + accessor.getInt32(ofs);
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
-    default: {
-      const _exhaustive: never = t;
-      return _exhaustive;
-    }
+    default:
+      return assertNever(t);
   }
 }
 
@@ -298,10 +297,8 @@ export function prUglyValueString(
     case ev_pointer:
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
-    default: {
-      const _exhaustive: never = t;
-      return _exhaustive;
-    }
+    default:
+      return assertNever(t);
   }
 }
 

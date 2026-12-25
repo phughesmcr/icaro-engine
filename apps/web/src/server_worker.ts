@@ -28,6 +28,7 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../../../src/fs/game_files.ts";
+import { assertNever } from "../../../src/platform/assert_never.ts";
 import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
@@ -200,10 +201,8 @@ async function mount(step: SWMount): Promise<void> {
     case "gamedir":
       await comAddGameDirectory(step.path);
       return;
-    default: {
-      const _exhaustive: never = step;
-      return _exhaustive;
-    }
+    default:
+      return assertNever(step);
   }
 }
 
@@ -652,10 +651,8 @@ function onControl(data: unknown): void {
         post({ t: "viewthing", id: message.id, thing });
         return;
       }
-      default: {
-        const _exhaustive: never = message;
-        return _exhaustive;
-      }
+      default:
+        return assertNever(message);
     }
   } catch (e) {
     // hostWorkerFrame catches the host's own errors; this is anything else

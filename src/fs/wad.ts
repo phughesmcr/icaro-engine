@@ -17,9 +17,9 @@ interface WadLumpInfo {
   disksize: number;
   /** Uncompressed byte length of the lump. */
   size: number;
-  /** WAD lump type tag (see `WadLumpType`). */
+  /** WAD lump type tag (`TYP_*`). */
   type: number;
-  /** Compression method tag (see `WadCompression`). */
+  /** Compression method tag (`CMP_*`). */
   compression: number;
   /** Cleaned lowercase lump name (at most 16 characters). */
   name: string;
@@ -53,9 +53,6 @@ export const CMP_NONE = 0 as const;
 /** LZSS-compressed lump payload. */
 export const CMP_LZSS = 1 as const;
 
-/** WAD2 lump compression method codes. */
-type WadCompression = typeof CMP_NONE | typeof CMP_LZSS;
-
 // Lump types
 
 /** Empty / unspecified lump type. */
@@ -81,17 +78,6 @@ export const TYP_SOUND = 67 as const;
 
 /** Miptex texture lump type. */
 export const TYP_MIPTEX = 68 as const;
-
-/** WAD2 lump type codes. */
-type WadLumpType =
-  | typeof TYP_NONE
-  | typeof TYP_LABEL
-  | typeof TYP_LUMPY
-  | typeof TYP_PALETTE
-  | typeof TYP_QTEX
-  | typeof TYP_QPIC
-  | typeof TYP_SOUND
-  | typeof TYP_MIPTEX;
 
 /** Size of the WAD2 file header in bytes (`identification`, `numlumps`, `infotableofs`). */
 const WAD_HEADER_BYTES = 12;

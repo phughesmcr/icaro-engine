@@ -145,10 +145,12 @@ export class ServerAccept<C extends ServerConnection> {
     () => Infinity,
   );
 
-  /** closeConnection closes a connection the accept path gives up on */
-  constructor(
-    private readonly closeConnection: (conn: C) => void,
-  ) {}
+  /** Closes a connection the accept path gives up on. */
+  private readonly closeConnection: (conn: C) => void;
+
+  constructor(closeConnection: (conn: C) => void) {
+    this.closeConnection = closeConnection;
+  }
 
   /** The driver's connection behind sock, or null. */
   conn(sock: QSocket): C | null {

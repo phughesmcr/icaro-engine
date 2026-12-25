@@ -65,8 +65,6 @@ interface XRTestOverrides {
   THREE?: typeof THREE | null;
   /** The 2D layer, in place of vidGetXRHud's */
   hud?: XRHudSource | null;
-  /** clock in seconds */
-  now?: (() => number) | null;
 }
 
 /**
@@ -99,16 +97,13 @@ type XRQuad = THREE.Mesh<THREE.PlaneGeometry, XRQuadMaterial>;
 
 let _rendererOverride: XRRenderer | null = null;
 let _hudOverride: XRHudSource | null = null;
-let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
 // The renderer, or a test stub. video.ts puts a WebGPURenderer in
 // vidState.renderer, typed there as the port's RendererLike, whose xr slot
-// the augmentation above gives three's XRManager. It is null only before
-// vidInit (and headless), when xrInit returns at its R() == null check and
-// nothing else here runs: the rest needs a session, or runs from xrInit's
-// listeners.
-function R(): XRRenderer {
-  return _rendererOverride != null ? _rendererOverride : vidState.renderer!;
+// the augmentation above gives three's XRManager. Null before vidInit, and
+// headless.
+function _renderer(): XRRenderer | null {
+  return _rendererOverride ?? vidState.renderer;
 }
 
 let xrSessionActive = false;
@@ -161,9 +156,9 @@ export function getXRRig(): THREE.Group | null {
   return xrRig;
 }
 
-// Test seam: lets tests supply a fake renderer, THREE, 2D layer and
-// clock (under Deno `three` is the real npm package, but there is no GPU or
-// WebGL context for its renderer). Call with no argument to restore.
+// Test seam: lets tests supply a fake renderer, THREE and 2D layer (under
+// Deno `three` is the real npm package, but there is no GPU or WebGL context
+// for its renderer). Call with no argument to restore.
 export function xrSetTestOverrides(
   overrides?: XRTestOverrides | null,
 ): void {
@@ -174,9 +169,6 @@ export function xrSetTestOverrides(
   _hudOverride = overrides != null && overrides.hud != null ?
     overrides.hud :
     null;
-  _nowOverride = overrides != null && overrides.now != null ?
-    overrides.now :
-    null;
 
   // The HUD objects belong to the THREE they were made with
   hudScene = null;
@@ -186,10 +178,6 @@ export function xrSetTestOverrides(
   hudCanvasHeight = 0;
   blendMesh = null;
   blendOffset = null;
-}
-
-function _now(): number {
-  return _nowOverride != null ? _nowOverride() : performance.now() / 1000;
 }
 
 // Called with no arguments when the XR session ends
@@ -210,7 +198,8 @@ export function xrSetSessionEndCallback(
 // This way the XR camera and scene content are in the same units.
 
 export function xrInit(scene: THREE.Object3D | null): void {
-  if (R() == null) return;
+  const renderer = _renderer();
+  if (renderer === null) return;
 
   _scene = scene;
 
@@ -221,7 +210,7 @@ export function xrInit(scene: THREE.Object3D | null): void {
   xrOffset = new T.Group();
   xrRig.add(xrOffset);
 
-  _bindRenderer();
+  _bindRenderer(renderer);
   _offerSession();
 }
 
@@ -232,7 +221,7 @@ export function xrInit(scene: THREE.Object3D | null): void {
  */
 export function xrEndSession(): Promise<void> | null {
   if (!xrSessionActive) return null;
-  const session = R().xr.getSession();
+  const session = _renderer()?.xr.getSession() ?? null;
   if (session === null) return null;
   return session.end().catch((err: unknown) => console.warn(err));
 }
@@ -242,23 +231,24 @@ export function xrEndSession(): Promise<void> | null {
  * needs what xrInit gave the old one.
  */
 export function xrRendererReplaced(): void {
-  if (xrRig === null) return;
+  const renderer = _renderer();
+  if (xrRig === null || renderer === null) return;
   for (const controller of controllers) {
     if (controller !== null) xrOffset!.remove(controller);
   }
-  _bindRenderer();
+  _bindRenderer(renderer);
 }
 
-function _bindRenderer(): void {
+function _bindRenderer(renderer: XRRenderer): void {
   // Enable XR on the renderer. The reference space type is chosen per
   // session in _onSessionStarted ('local-floor', falling back to 'local').
-  R().xr.enabled = true;
-  R().xr.setReferenceSpaceType("local");
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType("local");
 
   // Controller targetRay (pointer) spaces. Slot order is not handedness
   // order, so record each slot's hand when it connects.
   for (let i = 0; i < 2; i++) {
-    const controller = R().xr.getController(i);
+    const controller = renderer.xr.getController(i);
     controller.userData.handedness = "";
 
     controller.addEventListener("connected", function (event) {
@@ -278,7 +268,7 @@ function _bindRenderer(): void {
   }
 
   // Session lifecycle
-  R().xr.addEventListener("sessionstart", function () {
+  renderer.xr.addEventListener("sessionstart", function () {
     xrSessionActive = true;
     xrHeadValid = false;
 
@@ -289,9 +279,9 @@ function _bindRenderer(): void {
     if (_enterButton != null) _enterButton.style.display = "none";
   });
 
-  R().xr.addEventListener("sessionend", function () {
+  renderer.xr.addEventListener("sessionend", function () {
     xrSessionActive = false;
-    vidSetCanvasOutput(R(), false);
+    vidSetCanvasOutput(renderer, false);
     xrHeadValid = false;
 
     // Restore scene scale for non-XR rendering
@@ -398,7 +388,7 @@ export function xrFrustumFromView(
 export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
   if (xrSessionActive === false || xrOffset == null) return 0;
 
-  const cameras = R().xr.getCamera().cameras;
+  const cameras = _renderer()?.xr.getCamera().cameras;
   if (cameras == null) return 0;
 
   const n = Math.min(cameras.length, views.length);
@@ -484,7 +474,7 @@ export function xrPollInput(): void {
 
   if (xrSessionActive === false) return;
 
-  const session = R().xr.getSession();
+  const session = _renderer()?.xr.getSession();
   if (session == null) return;
 
   for (const source of session.inputSources) {
@@ -604,12 +594,15 @@ function _setHUDMap(material: XRQuadMaterial, map: THREE.Texture): void {
 // draws first (sortObjects is false). xrPolyBlend shows it for one frame.
 
 export function xrRenderHUD(camera: THREE.Camera): void {
-  if (xrSessionActive === false || hudMesh == null) return;
+  const renderer = _renderer();
+  if (xrSessionActive === false || hudMesh == null || renderer === null) {
+    return;
+  }
 
   // set: _showHUD makes blendMesh and hudScene with hudMesh
   if (hudMesh.visible === false && blendMesh!.visible === false) return;
 
-  R().render(hudScene!, camera);
+  renderer.render(hudScene!, camera);
 
   // rPolyBlend calls xrPolyBlend again each frame there is a blend
   blendMesh!.visible = false;
@@ -647,12 +640,14 @@ export function xrPolyBlend(blend: Float32Array | number[]): void {
 // HUD scene is not scaled by 1/XR_SCALE as the world scene is).
 // set: these are the meshes' onBeforeRender, made with them in _showHUD
 function _poseHUD() {
-  const xrCamera = R().xr.getCamera();
+  const xrCamera = _renderer()?.xr.getCamera();
+  if (xrCamera === undefined) return;
   hudMesh!.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, hudOffset!);
 }
 
 function _poseBlend() {
-  const xrCamera = R().xr.getCamera();
+  const xrCamera = _renderer()?.xr.getCamera();
+  if (xrCamera === undefined) return;
   blendMesh!.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, blendOffset!);
 }
 
@@ -831,14 +826,15 @@ const _sessionInit = {
 let _sessionStarting = false; // _onSessionStarted is setting up a session
 
 function _offerSession() {
+  const renderer = _renderer();
   if (
-    typeof navigator === "undefined" || !("xr" in navigator) ||
-    navigator.xr == null
+    renderer === null || typeof navigator === "undefined" ||
+    !("xr" in navigator) || navigator.xr == null
   ) return;
 
   // three can't present its WebGPU backend to a session without the "webgpu"
   // feature, so there is no VR to offer on it (video.ts vidChooseWebGL)
-  if (R().backend?.isWebGPUBackend === true) {
+  if (renderer.backend?.isWebGPUBackend === true) {
     _explainNoVR(navigator.xr);
     return;
   }
@@ -936,21 +932,23 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
     // 'local-floor' not granted: use 'local' (origin at the starting head position)
   }
 
+  const renderer = _renderer(); // after the wait, which may outlive a renderer
   try {
-    R().xr.setReferenceSpaceType(floor ? "local-floor" : "local");
+    if (renderer === null) throw new Error("no renderer");
+    renderer.xr.setReferenceSpaceType(floor ? "local-floor" : "local");
     // set: sessions are only offered once xrInit has made the rig
     xrOffset!.position.set(0, floor ? -XR_FLOOR_TO_EYE / XR_SCALE : 0, 0);
     // before setSession: three makes the headset's buffers from it
-    vidSetCanvasOutput(R(), true);
-    await R().xr.setSession(session);
+    vidSetCanvasOutput(renderer, true);
+    await renderer.xr.setSession(session);
   } catch (err) {
     console.log(
       "WebXR session setup failed:",
       err instanceof Error ? err.message : String(err),
     );
     session.end().catch(function () {});
-    if (!xrSessionActive) {
-      vidSetCanvasOutput(R(), false);
+    if (!xrSessionActive && renderer !== null) {
+      vidSetCanvasOutput(renderer, false);
       _offerSession();
     }
   } finally {

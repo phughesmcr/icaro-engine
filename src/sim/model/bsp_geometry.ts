@@ -19,6 +19,7 @@ import {
   MIPLEVELS,
   TEX_SPECIAL,
 } from "./bspfile.ts";
+import { assertNever } from "../../platform/assert_never.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
 import { FLT_MAX } from "../mathlib.ts";
@@ -52,7 +53,6 @@ import {
 import { readString } from "./cache.ts";
 import { modelState } from "./model_state.ts";
 import {
-  assertNeverFormat,
   BSP_FORMAT_29,
   BSP_FORMAT_2PSB,
   BSP_FORMAT_BSP2,
@@ -408,7 +408,7 @@ export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
       size = SIZEOF_DLEDGE;
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   const fileofs = lump.fileofs;
@@ -437,7 +437,7 @@ export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
       }
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 }
 
@@ -644,7 +644,7 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
       size = SIZEOF_DLFACE;
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   const fileofs = lump.fileofs;
@@ -716,7 +716,7 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
         lightofs = view.getInt32(base + 24, true);
         break;
       default:
-        return assertNeverFormat(ctx.format);
+        return assertNever(ctx.format);
     }
 
     let flags = side !== 0 ? SURF_PLANEBACK : 0;
@@ -839,7 +839,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: Lump): void {
       size = 4;
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 
   const fileofs = lump.fileofs;
@@ -880,6 +880,6 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: Lump): void {
       }
       break;
     default:
-      return assertNeverFormat(ctx.format);
+      return assertNever(ctx.format);
   }
 }
