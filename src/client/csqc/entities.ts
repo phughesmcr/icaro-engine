@@ -933,6 +933,11 @@ function csqcAddEdict(ed: Edict): Entity | null {
 
   e.eflags = (rf & RF_VIEWMODEL) !== 0 ? EFLAGS_VIEWMODEL : 0;
   if ((rf & RF_EXTERNALMODEL) !== 0) e.eflags |= EFLAGS_EXTERIORMODEL;
+  const entnum = ext.entnum >= 0 ? ed._floatView[ext.entnum] | 0 : 0;
+  // FTEQW: a portal's entnum is not its own number
+  const portal = ext.camera_transform >= 0 &&
+    ed._intView[ext.camera_transform] !== 0;
+  e.csqcKey = entnum !== 0 && portal === false ? entnum : -ed.index;
   csqcViewAdd(e);
   return e;
 }

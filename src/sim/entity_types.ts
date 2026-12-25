@@ -298,6 +298,12 @@ export class Entity {
   readonly lightGiven = new Float32Array(9);
   /** `EFLAGS_VIEWMODEL` and `EFLAGS_EXTERIORMODEL`, of a CSQC entity */
   eflags = 0;
+  /**
+   * The entity a CSQC program's edict stands for: its `.entnum`, else minus
+   * the edict's number. 0 for the engine's own, which have `_entityIndex`.
+   * @see FTEQW engine/client/pr_csqc.c CopyCSQCEdictToEntity (`keynum`)
+   */
+  csqcKey = 0;
   /** Previous alias pose index for frame interpolation. */
   previouspose = 0;
   /** Current alias pose index for frame interpolation. */
