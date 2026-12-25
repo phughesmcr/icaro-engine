@@ -717,9 +717,9 @@ Deno.test({
         "the next frame is drawn " + frame,
       );
 
-      // sprites: a texture met mid-game builds nothing. A sprite is double
-      // sided and transparent, which three draws as two passes, each a build
-      // (a decal's polygon offset makes its own two)
+      // sprites: a texture met mid-game builds nothing. A sprite is drawn in
+      // one pass (forceSinglePass), so it is one build, and a decal's polygon
+      // offset makes one more
       const quad = square({ position: [3, null], uv: [2, null] });
       const spriteMesh = (map: THREE.Texture, decal = false) =>
         new THREE.Mesh(quad, glCreateSpriteMaterial(map, decal));
@@ -729,7 +729,7 @@ Deno.test({
         [spriteMesh(red), spriteMesh(green)],
         builds,
       );
-      assertEqual(builds.count, 2, "builds for two sprite materials");
+      assertEqual(builds.count, 1, "builds for two sprite materials");
       assert(
         sprites[0] > 0 && sprites[1] === 0 && sprites[2] === 0,
         "red sprite " + sprites,
@@ -751,11 +751,57 @@ Deno.test({
         [spriteMesh(blue, true), spriteMesh(red, true)],
         builds,
       );
-      assertEqual(builds.count, 2, "builds for two decal materials");
+      assertEqual(builds.count, 1, "builds for two decal materials");
       assert(
         decals[2] > 0 && decals[0] === 0 && decals[4] > 0 && decals[6] === 0,
         "decals " + decals,
       );
+      assertEqual(errors.join("\n"), "", "console");
+    }),
+});
+
+Deno.test({
+  name:
+    "the 2D pass draws a batch in the list's order, whichever way each part winds",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
+      // two rectangles over the whole target, red then green
+      const clockwise = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1];
+      const other = [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1];
+      for (const [below, above] of [[clockwise, other], [other, clockwise]]) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.boundingSphere = new THREE.Sphere(); // 2D positions give none
+        const positions = new Float32Array([...below, ...above]);
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 2),
+        );
+        geometry.setAttribute(
+          "uv",
+          new THREE.BufferAttribute(new Float32Array(positions.length), 2),
+        );
+        const colours = new Uint8Array(12 * 4);
+        for (let v = 0; v < 12; v++) {
+          colours.set(v < 6 ? [255, 0, 0, 255] : [0, 255, 0, 255], v * 4);
+        }
+        geometry.setAttribute(
+          "color",
+          new THREE.BufferAttribute(colours, 4, true),
+        );
+        const material = glCreateDraw2DMaterial(
+          colour(255, 255, 255),
+          uniform(new THREE.Vector2(1, 1)),
+        );
+        const builds = { count: 0 };
+        const pixel = await drawRow(
+          renderer,
+          [new THREE.Mesh(geometry, material)],
+          builds,
+        );
+        assertEqual(pixel.slice(0, 3).join(), "0,255,0", "the later one shows");
+        assertEqual(builds.count, 1, "one pass, so one build");
+      }
       assertEqual(errors.join("\n"), "", "console");
     }),
 });

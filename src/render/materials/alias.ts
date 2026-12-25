@@ -686,6 +686,9 @@ export function glCreateShadowMaterial(): MeshBasicNodeMaterial {
     opacity: 0.5,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // flat and all one colour: the order of its faces doesn't show, so three
+    // needn't draw the back ones first in a draw of their own
+    forceSinglePass: true,
     fog: true,
   });
   material.lights = false;

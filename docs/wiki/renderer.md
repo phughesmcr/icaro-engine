@@ -51,7 +51,8 @@ layers` enforces the split, so another backend could replace Three.js.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
-  one list of quads that `src/render/draw2d_pass.ts` draws over the 3D view.
+  one list of quads that `src/render/draw2d_pass.ts` draws over the 3D view, in
+  the list's order.
 - `src/platform/browser/context_loss.ts`: see below.
 
 ### From the 3D view to the canvas
