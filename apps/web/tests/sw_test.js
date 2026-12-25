@@ -8,8 +8,8 @@ import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
 } from "../../../src/platform/pak_prefetch.ts";
-import { Client_ServiceWorker } from "../../../tools/client-build/bundle.js";
-import { Client_GameServiceWorker } from "../../../tools/client-build/join.js";
+import { Client_ServiceWorker } from "../../../tools/client-build/bundle.ts";
+import { Client_GameServiceWorker } from "../../../tools/client-build/join.ts";
 
 const SW_SOURCE = await Deno.readTextFile(
   new URL("../sw.js", import.meta.url),
@@ -577,7 +577,7 @@ Deno.test("sw: the engine pak is kept beside the base pak, each by its own path"
 });
 
 // sw.js as a build for the game directory "mygame" writes it
-// (tools/client-build/build.js client-build-game)
+// (tools/client-build/build.ts client-build-game)
 const GAME_PAKS = [
   "static/icaro/mygame/pak0.pak",
   "static/icaro/mygame/pak1.pak",

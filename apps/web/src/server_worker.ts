@@ -11,7 +11,7 @@
  * (server_worker_protocol.ts).
  *
  * Loads no client, renderer, sound or `three`:
- * apps/room-server/tests/dedicated_server_graph_test.js walks its imports.
+ * apps/room-server/tests/dedicated_server_graph_test.ts walks its imports.
  *
  * @module
  */

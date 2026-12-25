@@ -44,11 +44,11 @@ every host has a directory index. It states what the code does, so a change
 to what the browser stores, what the lobby receives or keeps, or which other
 companies are involved changes that page too. A game's build puts the game's
 name wherever the page says "Icaro", and its contact in the Contact section
-(`tools/client-build/game_settings.js`).
+(`tools/client-build/game_settings.ts`).
 
 Beside it the launcher links the source code and `static/licences.txt`: the GPL
 and the licence of every library the build bundles, with the address of the
-commit it was built from. `tools/client-build/licences.js` makes it from
+commit it was built from. `tools/client-build/licences.ts` makes it from
 `LICENSE`, `vendor/` and `node_modules/`.
 
 All three open in a new tab: in another site's frame GitHub refuses to load,
@@ -164,7 +164,7 @@ registered before.
 
 ## A game's look
 
-A game's `icaro.json` can set a `style` (`tools/client-build/game_settings.js`),
+A game's `icaro.json` can set a `style` (`tools/client-build/game_settings.ts`),
 every key optional, for the launcher and the loading screen:
 
 | Key | Does |
@@ -191,7 +191,7 @@ built-in one runs only when no pak has one (`src/console/cmd_cmds.ts`).
 
 `deno task client-build-itch <game>` makes `apps/web/dist-itch/<game>.zip`, an
 itch.io HTML5 game: the `client-build-game` build, zipped by
-`tools/client-build/itch.js`. The game needs an `icaro.json`, with the game's
+`tools/client-build/itch.ts`. The game needs an `icaro.json`, with the game's
 itch page as its `url`.
 
 itch serves the files from its own CDN, in a frame on the game's page, with no

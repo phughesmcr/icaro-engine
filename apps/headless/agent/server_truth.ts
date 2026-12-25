@@ -26,6 +26,8 @@ export interface AgentServerEdict {
     movetype: number;
     solid: number;
     takedamage: number;
+    /** its next think (a mover's by its own clock, ltime), 0 or less for none */
+    nextthink: number;
   };
   /** a renamed secret door keeps its use function (doors.qc) */
   secretDoor: boolean;
@@ -58,6 +60,7 @@ export function agentServerEdict(num: number): AgentServerEdict | null {
       movetype: v.movetype,
       solid: v.solid,
       takedamage: v.takedamage,
+      nextthink: v.nextthink,
     },
     secretDoor,
   };

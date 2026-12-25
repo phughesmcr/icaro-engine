@@ -76,7 +76,7 @@ export interface NavDoor extends NavMarkingEnt {
   activators: NavActivator[];
 }
 
-interface NavPlat extends NavBrushEnt {
+export interface NavPlat extends NavBrushEnt {
   classname: "func_plat";
   opens: NavOpens;
   activators: NavActivator[];

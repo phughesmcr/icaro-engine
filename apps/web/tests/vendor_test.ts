@@ -5,7 +5,7 @@ import { pageImportMap } from "../../../tests/support/page_import_map.ts";
 import {
   Client_Allowed,
   Client_DenyReason,
-} from "../../../tools/client-build/policy.js";
+} from "../../../tools/client-build/policy.ts";
 
 const root = new URL("../../../", import.meta.url);
 const vendor = new URL("vendor/", root);
