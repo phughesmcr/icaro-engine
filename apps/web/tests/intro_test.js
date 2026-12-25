@@ -1663,6 +1663,30 @@ Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host or
   );
 });
 
+Deno.test("Intro_LocalLibreQuake: waits for a slow server, but not for good", async () => {
+  // a dev server that is compiling the page's modules answers after seconds
+  const served = async (seconds) => {
+    let limit = Infinity;
+    const timeout = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => {
+      limit = ms / 1000;
+      return new AbortController().signal;
+    };
+    const f = headFetch({ "static/librequake/id1/pak0.pak": { status: 200 } });
+    const fetch = (path, init) =>
+      seconds < limit ?
+        f.fetch(path, init) :
+        Promise.reject(new DOMException("timed out", "TimeoutError"));
+    try {
+      return await introLocalLibreQuake("localhost", fetch);
+    } finally {
+      AbortSignal.timeout = timeout;
+    }
+  };
+  assert(await served(10), "served after 10 s");
+  assert(await served(3600) === false, "never answers");
+});
+
 Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page", () => {
   const decide = (q, devMap, installed = true) =>
     introDecide({
