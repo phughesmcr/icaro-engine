@@ -1,6 +1,5 @@
 // The server's side of the one pmove (pmove_driver.ts): the physents a pmove
 // step moves against, on the start map
-// @ts-nocheck: the edict fields are set by hand
 
 import {
   assert,
@@ -8,11 +7,13 @@ import {
   assertJson,
   assertNear,
 } from "../support/assert.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
 
 const { serverRealm } = await import("../support/server_realm.ts");
 await serverRealm({ map: "start" });
 
-const { sv, svs } = await import("../../src/server/state.ts");
+const { Client, sv, svs } = await import("../../src/server/state.ts");
+const { Model } = await import("../../src/sim/model/types.ts");
 const { svLinkEdict } = await import("../../src/sim/world.ts");
 const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
 const { prEdictNum, prEdictToProg } = await import("../../src/vm/edict_mem.ts");
@@ -30,7 +31,7 @@ const { svTeleportReset, svTeleportTurn } = await import(
 const { TURN_PORTAL } = await import("../../src/sim/teleport_turn.ts");
 
 /** An edict with a box of half-size 16 at origin, linked */
-function box(origin, solid = SOLID_BBOX) {
+function box(origin: Vec3Read, solid: number = SOLID_BBOX) {
   const ent = edAlloc();
   ent.v.solid = solid;
   ent.v.mins.set([-16, -16, -16]);
@@ -94,7 +95,7 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
         [trigger, "a trigger"],
         [point, "a point"],
         [player, "the player"],
-      ]
+      ] as const
     ) {
       assert(!got.includes(ent.index), `took ${why}`);
     }
@@ -111,7 +112,8 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
 
     // a brush model with no player hull is left out, as the client does
     const hulless = sv.models.length;
-    sv.models[hulless] = { name: "*fake", hulls: [null, { firstclipnode: 0 }] };
+    // a new Model's hulls start at clipnode 0, which is none
+    sv.models[hulless] = Object.assign(new Model(), { name: "*fake" });
     try {
       brush.v.modelindex = hulless;
       svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
@@ -218,7 +220,7 @@ Deno.test("svPmoveEligible takes a WALK player of any box", () => {
   assert(svPmoveEligible(ent), "a narrower box");
   ent.v.mins[0] = -16;
 
-  for (const name of ["SV_PlayerPhysics", "SV_RunClientCommand"]) {
+  for (const name of ["SV_PlayerPhysics", "SV_RunClientCommand"] as const) {
     const was = prExtfuncs[name];
     try {
       prExtfuncs[name] = 1;
@@ -257,7 +259,11 @@ Deno.test("svPmoveUndoJumps takes back id1's jumps and keeps a mod's", () => {
   const f32 = Math.fround;
   const level = svPmoveLevel.waterdrag;
   /** A standing player whose PreThink then sets velocity_z to z */
-  const jump = (z, released = false, flags = FL_ONGROUND | FL_JUMPRELEASED) => {
+  const jump = (
+    z: number,
+    released = false,
+    flags = FL_ONGROUND | FL_JUMPRELEASED,
+  ) => {
     ent.v.flags = flags;
     ent.v.velocity.set([0, 0, -10]);
     ent.v.waterlevel = 0;
@@ -401,7 +407,7 @@ Deno.test("svPmoveDetectDrag notes id1's water drag once it is exact", () => {
   const f32 = Math.fround;
   const scale = f32(f32(f32(0.8) * 2) * f32(0.05));
   /** PreThink in water at level 2 that leaves velocity x and y */
-  const drag = (vx, vy, x, y, flags = 0) => {
+  const drag = (vx: number, vy: number, x: number, y: number, flags = 0) => {
     svPmoveNewLevel();
     ent.v.flags = flags;
     ent.v.waterlevel = 2;
@@ -486,7 +492,7 @@ const { OFS_PARM0, OFS_PARM1, OFS_RETURN } = await import(
 );
 
 /** A SOLID_PORTAL edict, its hole size square, its box thin along x */
-function portalEdict(origin, angles, size = 128) {
+function portalEdict(origin: Vec3Read, angles: Vec3Read, size = 128) {
   const ent = edAlloc();
   const half = size / 2;
   ent.v.solid = SOLID_PORTAL;
@@ -562,7 +568,14 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
   // facing the player, 24 ahead of their origin
   const portal = portalEdict([spot[0] + 24, spot[1], spot[2]], [0, 180, 0]);
   const g = prGlobalStruct();
-  const calls = [];
+  const calls: {
+    self: number;
+    org: number[];
+    angles: number[];
+    forward: number[];
+    right: number[];
+    up: number[];
+  }[] = [];
   try {
     prExtfields.camera_transform = edFindFieldOffset("think");
     portal.v.think = fnum;
@@ -583,7 +596,7 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
       // out 64 back, turned a quarter to the left
       const o = prGlobalVector(OFS_PARM0);
       prGlobalVector(OFS_RETURN).set([o[0] - 64, o[1], o[2]]);
-      const turn = (v) => [-v[1], v[0], v[2]];
+      const turn = (v: Vec3Read) => [-v[1], v[0], v[2]];
       g.v_forward = turn(g.v_forward);
       g.v_right = turn(g.v_right);
       g.v_up = turn(g.v_up);
@@ -692,20 +705,12 @@ Deno.test("svPmoveWriteBack keeps .oldorigin out of a portal's hole", () => {
 
 Deno.test("svPmoveFill puts the edict's own box in the move, and svPmoveNoPredict lets the client predict it", () => {
   const ent = walker();
-  const client = { move: { runs: true } };
+  const client = new Client();
+  client.move.runs = true;
   try {
     ent.v.mins.set([-16, -16, -24]);
     ent.v.maxs.set([16, 16, 12]);
-    svPmoveFill(
-      {
-        pmove: { waterJumpTime: 0 },
-        cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-      },
-      ent,
-      20,
-      0,
-      0,
-    );
+    svPmoveFill(new Client(), ent, 20, 0, 0);
     assert(
       Array.from(svDriver.svPmove.maxs).join() === "16,16,12",
       "maxs: " + svDriver.svPmove.maxs,
@@ -716,16 +721,7 @@ Deno.test("svPmoveFill puts the edict's own box in the move, and svPmoveNoPredic
     );
     ent.v.mins.set([-32, -32, -24]);
     ent.v.maxs.set([32, 32, 32]);
-    svPmoveFill(
-      {
-        pmove: { waterJumpTime: 0 },
-        cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-      },
-      ent,
-      20,
-      0,
-      0,
-    );
+    svPmoveFill(new Client(), ent, 20, 0, 0);
     assert(svDriver.svPmove.mins[0] === -32, "mins");
     assert(
       !svDriver.svPmoveNoPredict(client, ent),

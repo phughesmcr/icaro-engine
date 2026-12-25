@@ -2,28 +2,36 @@
 // map, tying its edicts to entities, and the nearest-node grid. The graphs
 // are written here from invented values (tests/support/kex_nav_writer.ts);
 // the map is Icaro's base's. No id data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../support/assert.ts";
 import { writeNav } from "../support/kex_nav_writer.ts";
 import { TD_Mount, TD_MountBase } from "../support/test_data.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
-import { parseKexNav } from "../../src/fs/nav/kex_nav.ts";
+import { type KexNav, parseKexNav } from "../../src/fs/nav/kex_nav.ts";
 import {
   buildNavGrid,
   NAV_MATCH_EXACT,
   NAV_MATCH_FOOTPRINT,
   NAV_MATCH_NEAREST,
   NAV_MATCH_NONE,
+  type NavCandidates,
   navNearestEdictNode,
   resolveNavEdicts,
+  type ServerNav,
 } from "../../src/server/nav_graph.ts";
 import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
+type Box = [mins: number[], maxs: number[]];
+
 // A graph of one node per edict, each with one link that waits on it
-function edictGraph(boxes) {
+function edictGraph(boxes: Box[]) {
   return parseKexNav(writeNav(
     15,
     boxes.map(([mins, maxs], i) => ({
@@ -33,8 +41,9 @@ function edictGraph(boxes) {
   ));
 }
 
-// Candidates from [entity, model, mins, maxs]
-function candidates(list) {
+function candidates(
+  list: [entity: number, model: number, ...Box][],
+): NavCandidates {
   return {
     count: list.length,
     entity: new Int32Array(list.map((c) => c[0])),
@@ -44,7 +53,10 @@ function candidates(list) {
 }
 
 // A graph's box is the entity's widened by 2 on every side
-const widen = (mins, maxs) => [mins.map((v) => v - 2), maxs.map((v) => v + 2)];
+const widen = (mins: number[], maxs: number[]): Box => [
+  mins.map((v) => v - 2),
+  maxs.map((v) => v + 2),
+];
 
 Deno.test("nav edicts match by size, then place, footprint or nearness", () => {
   const graph = edictGraph([
@@ -96,13 +108,30 @@ Deno.test("nav edicts tie to the first of equal candidates", () => {
 });
 
 // A graph of nodes at the given origins, no links
-function nodeGraph(origins) {
+function nodeGraph(origins: number[][]) {
   return parseKexNav(
     writeNav(15, origins.map((origin) => ({ origin, links: [] }))),
   );
 }
 
-function bruteNearest(graph, x, y, z, maxDist, accept) {
+// The graph as the server holds it, its edicts matched to no entity
+function serverNav(graph: KexNav): ServerNav {
+  return {
+    name: "",
+    graph,
+    grid: buildNavGrid(graph),
+    ...resolveNavEdicts(graph, candidates([])),
+  };
+}
+
+function bruteNearest(
+  graph: KexNav,
+  x: number,
+  y: number,
+  z: number,
+  maxDist: number,
+  accept: ((node: number) => boolean) | null,
+) {
   let best = -1;
   let bestDist = maxDist * maxDist;
   for (let i = 0; i < graph.nodeCount; i++) {
@@ -120,7 +149,7 @@ function bruteNearest(graph, x, y, z, maxDist, accept) {
 
 Deno.test("the nav grid finds the nearest node as a scan of every node does", () => {
   let seed = 12345;
-  const rand = (range) => {
+  const rand = (range: number) => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     return (seed / 0x7fffffff) * range - range / 2;
   };
@@ -129,9 +158,9 @@ Deno.test("the nav grid finds the nearest node as a scan of every node does", ()
     origins.push([rand(6000), rand(3000), rand(800)]);
   }
   const graph = nodeGraph(origins);
-  const nav = { graph, grid: buildNavGrid(graph) };
+  const nav = serverNav(graph);
   assert(nav.grid.cellsX > 10 && nav.grid.cellsY > 5, "spans many cells");
-  const even = (node) => node % 2 === 0;
+  const even = (node: number) => node % 2 === 0;
   for (let t = 0; t < 300; t++) {
     // points inside and well outside the nodes' extent
     const x = rand(9000);
@@ -149,13 +178,13 @@ Deno.test("the nav grid finds the nearest node as a scan of every node does", ()
 
 Deno.test("the nav grid of an empty graph finds nothing", () => {
   const graph = nodeGraph([]);
-  const nav = { graph, grid: buildNavGrid(graph) };
+  const nav = serverNav(graph);
   assertEqual(navNearestEdictNode(nav, 0, 0, 0, 1000, null), -1, "no node");
 });
 
 Deno.test("the nav grid stays small for a broken file's far and NaN nodes", () => {
   const graph = nodeGraph([[NaN, NaN, 0], [1e30, -1e30, 0], [10, 20, 0]]);
-  const nav = { graph, grid: buildNavGrid(graph) };
+  const nav = serverNav(graph);
   assert(nav.grid.cellsX <= 1024 && nav.grid.cellsY <= 1024, "cells");
   assertEqual(
     navNearestEdictNode(nav, 0, 0, 0, 1000, null),
@@ -206,17 +235,20 @@ Deno.test({
     );
     const { quakeGame } = await import("../../src/games/quake/game.ts");
 
-    const printed = [];
+    const printed: string[] = [];
     conSetPrintFunctions(
       (fmt, ...args) => printed.push(sprintf(fmt, ...args)),
       () => {},
     );
     const realLog = console.log;
-    const quiet = globalThis.__ICARO_QUIET_LOGS;
-    globalThis.__ICARO_QUIET_LOGS = true;
+    const quiet: unknown = Reflect.get(globalThis, "__ICARO_QUIET_LOGS");
+    Reflect.set(globalThis, "__ICARO_QUIET_LOGS", true);
     console.log = () => {};
-    // a pack of [name, bytes] at a search-path id
-    const mount = (files, pathId) => {
+    // a pack of files at a search-path id
+    const mount = (
+      files: [name: string, bytes: Uint8Array][],
+      pathId?: number,
+    ) => {
       let filepos = 0;
       const data = new Uint8Array(
         files.reduce((n, [, bytes]) => n + bytes.length, 0),
@@ -229,7 +261,7 @@ Deno.test({
       comAddPack(handPack({ files: entries, data: data.buffer }), pathId);
     };
     // a two-node graph whose link waits on edict `i`, where it is now
-    const navWaitingOn = (i) => {
+    const navWaitingOn = (i: number) => {
       const { origin, mins, maxs } = prEdictNum(i).v;
       return writeNav(16, [
         { origin: [0, 0, 0], links: [{ to: 1 }] },
@@ -287,7 +319,9 @@ Deno.test({
       const nav = navWaitingOn(door);
 
       // below the map's game directory: ignored, as a .lit would be
-      const mapPathId = comFindFile("maps/" + hub + ".bsp").pathId;
+      const mapFile = comFindFile("maps/" + hub + ".bsp");
+      assertExists(mapFile, "the map's file");
+      const mapPathId = mapFile.pathId;
       assert(mapPathId > 0, "the map's path id");
       mount([[navName, nav]], mapPathId - 1);
       svSpawnServer(hub);
@@ -296,7 +330,7 @@ Deno.test({
       // at or above it: loaded, and the edict found its entity
       mount([[navName, nav]], mapPathId);
       svSpawnServer(hub);
-      assert(sv.nav !== null, "no graph loaded");
+      assertExists(sv.nav, "no graph loaded");
       assertEqual(sv.nav.name, navName, "its file");
       assertEqual(sv.nav.graph.nodeCount, 2, "nodes");
       assertEqual(sv.nav.entity[0], door, "the edict's entity");
@@ -336,7 +370,7 @@ Deno.test({
         const ent = prEdictNum(i);
         const index = ent.v.modelindex | 0;
         if (ent.free === false && index > 0) {
-          if (sv.models[index].name.charAt(0) === "*") {
+          if (sv.models[index]?.name.charAt(0) === "*") {
             brush = i;
             break;
           }
@@ -346,17 +380,17 @@ Deno.test({
       const levelNav = "bots/navigation/" + level + ".nav";
       mount([[levelNav, navWaitingOn(brush)]]);
       svSpawnServer(level);
-      assert(sv.nav !== null, "no graph for " + level);
+      assertExists(sv.nav, "no graph for " + level);
       assertEqual(sv.nav.entity[0], brush, "the brush entity");
       assertEqual(sv.nav.match[0], NAV_MATCH_EXACT, "matched in place");
       assertEqual(
-        sv.models[sv.nav.model[0]].name.charAt(0),
+        sv.models[sv.nav.model[0]]?.name.charAt(0),
         "*",
         "its brush model",
       );
     } finally {
       console.log = realLog;
-      globalThis.__ICARO_QUIET_LOGS = quiet;
+      Reflect.set(globalThis, "__ICARO_QUIET_LOGS", quiet);
       conSetPrintFunctions(null, null);
       sv.active = false;
     }

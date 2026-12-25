@@ -1,9 +1,9 @@
 // player.ts: client commands and movement on the server.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assert,
   assertEqual,
+  assertExists,
   assertJson,
   assertNear,
 } from "../support/assert.ts";
@@ -54,9 +54,15 @@ import {
   PM_MOVETYPE_NOCLIP,
 } from "../../src/sim/pmove/pmove_state.ts";
 import { playerMove } from "../../src/sim/pmove/pmove.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { sv_altnoclip, sv_maxspeed } from "../../src/sim/server_cvars.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
+import { NetSocket } from "../../src/net/socket.ts";
+import { DFunction } from "../../src/vm/opcodes.ts";
+import type { Builtin } from "../../src/vm/progs.ts";
+import type { FuzzCorpus } from "../support/fuzz.ts";
+import { makeClient } from "../support/sv_client_fixtures.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // svConnectClient's memset, so svClientThink can always read it. A client
@@ -74,16 +80,15 @@ function makeAirbornePlayer() {
   return ent;
 }
 
-function think(client, setup = () => {}) {
+function think(client: Client, setup: (ent: Edict) => void = () => {}) {
   const ent = makeAirbornePlayer();
   setup(ent);
   client.edict = ent;
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], numEdicts: 1 },
-    globals: { self: 0, other: 0, time: 0 },
+    globals: zeroedGlobals(),
     phys: { svLinkEdict: () => {} },
     user: { vCalcRoll: () => 0 },
-    client,
     player: ent,
     frametime: 1 / 72,
   });
@@ -129,24 +134,19 @@ Deno.test("on a ladder jump climbs, and nothing sinks the player", () => {
 // The server sends the cvar to the client as _movevars argument 13 so that
 // NetQuake-physics prediction (pmove.ts) does the same.
 // Server side: svClientThink then svPhysicsClient's MOVETYPE_NOCLIP case
-const hostClient = {
-  cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-  pmove: {},
-  move: {},
-};
+const hostClient = makeClient();
 
 /** Returns the function that restores the server state */
 function setupServer() {
   return SV_TestState({
     sv: { time: 10, edicts: [], numEdicts: 1 },
-    globals: { self: 0, other: 0, time: 0 },
+    globals: zeroedGlobals(),
     phys: { svLinkEdict: () => {} },
     user: { vCalcRoll: () => 0 },
-    client: hostClient,
   });
 }
 
-function makeNoclipPlayer(origin) {
+function makeNoclipPlayer(origin: Vec3Read) {
   const ent = new Edict(1, 106);
   ent.v.origin.set(origin);
   ent.v.mins.set([-16, -16, -24]);
@@ -158,7 +158,12 @@ function makeNoclipPlayer(origin) {
 
 // The view angles used below are multiples of 360 / 65536 degrees, so the
 // msgWriteAngle16 round trip and clQuantizeAngle leave them unchanged.
-function serverFrame(ent, viewangles, move, dt) {
+function serverFrame(
+  ent: Edict,
+  viewangles: Vec3Read,
+  move: Vec3Read,
+  dt: number,
+) {
   hostTiming.hostFrametime = dt;
   svUser.svPlayer = ent;
   hostClient.edict = ent;
@@ -176,7 +181,13 @@ function serverFrame(ent, viewangles, move, dt) {
 const pmove = createPlayerMove();
 const movevars = createMovevars();
 
-function clientFrame(origin, velocity, viewangles, move, dt) {
+function clientFrame(
+  origin: Float32Array,
+  velocity: Float32Array,
+  viewangles: Vec3Read,
+  move: Vec3Read,
+  dt: number,
+) {
   pmove.origin.set(origin);
   pmove.velocity.set(velocity);
   pmove.angles.set(viewangles);
@@ -200,7 +211,7 @@ function clientFrame(origin, velocity, viewangles, move, dt) {
   velocity.set(pmove.velocity);
 }
 
-function withAltnoclip(value, fn) {
+function withAltnoclip(value: number, fn: () => void) {
   const oldCvar = sv_altnoclip.value;
   const oldMovevar = movevars.altnoclip;
   const restore = setupServer();
@@ -217,7 +228,7 @@ function withAltnoclip(value, fn) {
 
 // Run the server and the client side by side and require the same origin
 // and velocity every frame
-function runDifferential(name, viewangles, move) {
+function runDifferential(name: string, viewangles: Vec3Read, move: Vec3Read) {
   const dt = 1 / 72;
   const ent = makeNoclipPlayer([0, 0, 0]);
   const origin = new Float32Array(3);
@@ -282,9 +293,14 @@ Deno.test("sv_altnoclip 0: noclip keeps id's SV_AirMove (pitch ignored, upmove n
 /** The commands a client sends, with arguments that stress their handlers */
 const FUZZ_ARGS = ["", " 1", " -1", " 99999999999", ' "', " a b c", " %s%n"];
 
-function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
+function clientCorpus(
+  { FZ_Bytes }: typeof import("../support/fuzz.ts"),
+  msgIo: typeof import("../../src/net/msg_write.ts"),
+  protocol: typeof import("../../src/games/shared/protocol.ts"),
+  names: readonly string[],
+): FuzzCorpus {
   const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = msgIo;
-  const stringcmd = (text) =>
+  const stringcmd = (text: string) =>
     FZ_Bytes((m) => {
       msgWriteByte(m, protocol.clc_stringcmd);
       msgWriteString(m, text);
@@ -307,7 +323,7 @@ function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
         msgWriteByte(m, 0); // portal crossings predicted since
       }
     });
-  const ext = (length, payload) =>
+  const ext = (length: number, payload: number) =>
     FZ_Bytes((m) => {
       msgWriteByte(m, protocol.clc_icaro_ext);
       msgWriteShort(m, 7);
@@ -337,7 +353,7 @@ function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
     protocol.clc_icaro_ext,
     0xff, // reads as -1, C's end of message
   ];
-  const opcodes = [];
+  const opcodes: number[] = [];
   for (let i = 0; i < 256; i++) if (!known.includes(i)) opcodes.push(i);
   return {
     commands,
@@ -364,38 +380,21 @@ async function reader() {
   const { svReadClientMessage } = await import(
     "../../src/server/client_messages.ts"
   );
-  const queue = [];
+  const { fakeNetDriver } = await import("../support/fake_net_driver.ts");
+  const queue: Uint8Array[] = [];
   const driver = net.MAX_NET_DRIVERS - 1;
   const sock = new net.NetSocket();
   sock.disconnected = false;
   sock.driver = driver;
   sock.lastMessageTime = Infinity; // never times out
-  const edict = { v: { v_angle: new Float32Array(3) } };
+  const edict = new Edict(1, 106);
   // not spawned: its moves are read, but not run
-  const client = {
+  const client = makeClient({
     active: true,
-    spawned: false,
-    move: {
-      sequence: -1,
-      last: {
-        angles: new Float32Array(3),
-        forwardmove: 0,
-        sidemove: 0,
-        upmove: 0,
-        buttons: 0,
-        impulse: 0,
-      },
-      tokens: SV_MOVE_FLOOD_BURST,
-      tokenTime: 0,
-    },
     netconnection: sock,
     edict,
-    cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-    pingTimes: new Float32Array(16),
-    numPings: 0,
-    teleport: {},
-    csqc: {},
-  };
+    outgoingSequence: 10, // so a clc_delta may ask for one of the last ten
+  });
   return {
     queue,
     edict,
@@ -404,24 +403,21 @@ async function reader() {
       const savedDriver = net.netDrivers[driver];
       const savedData = net_framing.netMessage.data;
       const savedMaxsize = net_framing.netMessage.maxsize;
-      const savedClient = hostState.hostClient;
       const savedPlayer = svUser.svPlayer;
-      net.netDrivers[driver] = {
-        initialized: true,
+      net.netDrivers[driver] = fakeNetDriver({
         qGetMessage() {
-          if (queue.length === 0) return 0;
           const bytes = queue.shift();
+          if (bytes === undefined) return 0;
           szClear(net_framing.netMessage);
           szWrite(net_framing.netMessage, bytes, bytes.length);
           return bytes[0] === clc_move ? 2 : 1;
         },
-      };
+      });
       net_framing.netMessage.data = new Uint8Array(128);
       net_framing.netMessage.maxsize = 128;
       try {
         return svReadClientMessage(client);
       } finally {
-        hostState.hostClient = savedClient;
         svUser.svPlayer = savedPlayer;
         net_framing.netMessage.data = savedData;
         net_framing.netMessage.maxsize = savedMaxsize;
@@ -431,13 +427,25 @@ async function reader() {
   };
 }
 
+/** What a test says of a move; the rest is 0, and no view time */
+interface MoveFields {
+  sequence?: number;
+  msec?: number;
+  forwardmove?: number;
+  viewtime?: number;
+  buttons?: number;
+  impulse?: number;
+  teleports?: number;
+  predicted?: number;
+}
+
 /**
  * One clc_move as clSendMove writes it (revision 19): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
  * forward, its view time (none by default), the turns of the view seen and
  * the portal crossings predicted since
  */
-function move(...moves) {
+function move(...moves: MoveFields[]) {
   const bytes = [clc_move, 0, 0, 0, 0, moves.length];
   for (const m of moves) {
     const { sequence = 0, msec = 0, forwardmove = 0, viewtime = -1 } = m;
@@ -467,7 +475,7 @@ Deno.test("a read keeps the sequence of the newest move, past the wrap", async (
 
 Deno.test("a reliable message read after a move keeps the delta the move asked for", async () => {
   const { queue, client, read } = await reader();
-  const withDelta = (bytes, sequence) =>
+  const withDelta = (bytes: Uint8Array, sequence: number) =>
     Uint8Array.of(...bytes, clc_delta, sequence);
 
   // a move with its clc_delta, then a name, as clSendCmd sends them, in
@@ -494,13 +502,13 @@ Deno.test("a client's ping is clamped to 0..4 seconds, and one that isn't a numb
   sv.time = 10;
   try {
     const { queue, client, read } = await reader();
-    const withPing = (ping, sequence) => {
+    const withPing = (ping: number, sequence: number) => {
       const bytes = move({ sequence });
       bytes.set(new Uint8Array(new Float32Array([ping]).buffer), 1);
       return bytes;
     };
-    // [the ping the client sent, the latency kept or null for no sample]
-    const cases = [
+    // the ping the client sent, the latency kept or null for no sample
+    const cases: [ping: number, kept: number | null][] = [
       [9.9, Math.fround(10 - 9.9)],
       [0, 4],
       [-100, 4],
@@ -582,13 +590,13 @@ Deno.test("one read takes at most 10 reliable messages", async () => {
   assert(queue.length === 2, "left " + queue.length);
 });
 
-let _startMap = null;
+let _startMap: Promise<void> | null = null;
 
 /**
  * The base's start map in a server-only realm, with client 0 a peer
  * (support/net_driver.ts serverPeer) whose messages are queued
  */
-async function startMapClient(address) {
+async function startMapClient(address: string) {
   if (_startMap === null) {
     _startMap = (async () => {
       const { serverRealm } = await import("../support/server_realm.ts");
@@ -654,9 +662,9 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
 });
 
 Deno.test("a client's command gets its client in the context, and clientcommand nests", () => {
-  const guest = { name: "guest", privileged: false };
-  const host = { name: "host", privileged: false };
-  const seen = [];
+  const guest = makeClient({ name: "guest", privileged: false });
+  const host = makeClient({ name: "host", privileged: false });
+  const seen: (Client | null)[] = [];
   cmdAddCommand("ctx_outer", (ctx) => {
     seen.push(ctx.client);
     // clientcommand from QuakeC, run for another client inside this one's
@@ -706,8 +714,14 @@ Deno.test("a client's command must be a listed word, not only start with one", (
   }
 });
 
-/** Moves `client` is allowed from arrivals, a list of { at, count } */
-function allowed(client, arrivals) {
+/** `count` moves read at the time `at` */
+interface Arrival {
+  at: number;
+  count: number;
+}
+
+/** Moves `client` is allowed from arrivals */
+function allowed(client: Client, arrivals: Arrival[]) {
   let taken = 0;
   let sent = 0;
   for (const { at, count } of arrivals) {
@@ -722,7 +736,7 @@ function allowed(client, arrivals) {
 Deno.test("the flood limit passes 72 moves a second, bunched by jitter", () => {
   // a minute of a 72 Hz client read by a 20 Hz server, which gets nothing for
   // a second and a half in every five and then all of it at once
-  const arrivals = [];
+  const arrivals: Arrival[] = [];
   let due = 0;
   for (let tick = 1; tick <= 1200; tick++) {
     due += 72 / 20;
@@ -737,7 +751,7 @@ Deno.test("the flood limit passes 72 moves a second, bunched by jitter", () => {
 
 Deno.test("the flood limit holds a flooding client to its rate", () => {
   // ten seconds of 640 a second, all that a 20 Hz server reads
-  const arrivals = [];
+  const arrivals: Arrival[] = [];
   for (let tick = 1; tick <= 200; tick++) {
     arrivals.push({ at: 100 + tick / 20, count: 32 });
   }
@@ -758,11 +772,11 @@ Deno.test("a move over the flood limit changes nothing", async () => {
     move({ sequence: 2, buttons: 2, impulse: 7 }),
   );
   // a dedicated server prints only the lines its quiet filter lets through
-  const printed = [];
+  const printed: string[] = [];
   const log = console.log; // sysPrintf
-  const quiet = globalThis.__ICARO_QUIET_LOGS;
+  const quiet = Reflect.get(globalThis, "__ICARO_QUIET_LOGS");
   console.log = (line) => printed.push(line);
-  globalThis.__ICARO_QUIET_LOGS = true;
+  Reflect.set(globalThis, "__ICARO_QUIET_LOGS", true);
   // netGetMessage reads the clock before each message
   sysSetClockOverride(() => 100);
   try {
@@ -770,7 +784,7 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   } finally {
     sysSetClockOverride(null);
     console.log = log;
-    globalThis.__ICARO_QUIET_LOGS = quiet;
+    Reflect.set(globalThis, "__ICARO_QUIET_LOGS", quiet);
   }
   assert(
     printed.some((line) => line.startsWith("flood is flooding moves")),
@@ -783,7 +797,7 @@ Deno.test("a move over the flood limit changes nothing", async () => {
 });
 
 /** A move for svRunCmd: forward at 400, looking along +x */
-function runMove(msec, forwardmove = 400) {
+function runMove(msec: number, forwardmove = 400) {
   return {
     sequence: 0,
     msec,
@@ -793,19 +807,50 @@ function runMove(msec, forwardmove = 400) {
     upmove: 0,
     buttons: 0,
     impulse: 0,
+    viewtime: -1, // none
+    teleports: 0,
+    predicted: 0,
   };
 }
 
+/** A client whose player is in the world */
+interface PlayerClient extends Client {
+  edict: Edict;
+}
+
+function hasPlayer(client: Client): client is PlayerClient {
+  return client.edict !== null;
+}
+
+/** The server's modules, for a test on the start map */
+async function serverModules() {
+  return {
+    ...await import("../../src/server/state.ts"),
+    ...await import("../../src/sim/rules_cvars.ts"),
+    ...await import("../../src/sim/edict_constants.ts"),
+    ...await import("../../src/server/player.ts"),
+    ...await import("../../src/server/client_move.ts"),
+    ...await import("../../src/server/physics.ts"),
+    ...await import("../../src/server/phys_world.ts"),
+    svLinkEdict: (await import("../../src/sim/world.ts")).svLinkEdict,
+  };
+}
+type ServerModules = Awaited<ReturnType<typeof serverModules>>;
+
 /**
- * Runs fn(client, modules) with client 0 spawned on the start map and
+ * Runs fn(client, queue, modules) with client 0 spawned on the start map and
  * standing still on its floor, hostFrametime 0.05
  */
-async function onStartMap(address, fn) {
+async function onStartMap(
+  address: string,
+  fn: (
+    client: PlayerClient,
+    queue: Uint8Array[],
+    m: ServerModules,
+  ) => void | Promise<void>,
+) {
   const map = await startMapClient(address);
-  const server = await import("../../src/server/state.ts");
-  const user = await import("../../src/server/player.ts");
-  const move = await import("../../src/server/client_move.ts");
-  const phys = await import("../../src/server/physics.ts");
+  const m = await serverModules();
   const frametime = hostTiming.hostFrametime;
   try {
     map.connect();
@@ -819,21 +864,13 @@ async function onStartMap(address, fn) {
     }
     hostTiming.hostFrametime = 0.05;
     for (let i = 0; i < 20; i++) {
-      user.svRunClients();
-      phys.svPhysics();
+      m.svRunClients();
+      m.svPhysics();
     }
-    const ent = map.client.edict;
-    assert((ent.v.flags & FL_ONGROUND) !== 0, "not on the floor");
-    await fn(map.client, map.queue, {
-      ...server,
-      ...await import("../../src/sim/rules_cvars.ts"),
-      ...await import("../../src/sim/edict_constants.ts"),
-      ...user,
-      ...move,
-      ...phys,
-      ...await import("../../src/server/phys_world.ts"),
-      svLinkEdict: (await import("../../src/sim/world.ts")).svLinkEdict,
-    });
+    const { client } = map;
+    if (!hasPlayer(client)) throw new Error("the client has no player");
+    assert((client.edict.v.flags & FL_ONGROUND) !== 0, "not on the floor");
+    await fn(client, map.queue, m);
   } finally {
     hostTiming.hostFrametime = frametime;
     map.restore();
@@ -845,7 +882,10 @@ async function onStartMap(address, fn) {
  * engine's call runs a builtin-bound function: vm/exec.ts), passes their
  * function numbers to body, then takes them away
  */
-async function withProgsFunctions(fns, body) {
+async function withProgsFunctions<T>(
+  fns: Builtin[],
+  body: (nums: number[]) => T | Promise<T>,
+): Promise<T> {
   const { qcvm } = await import("../../src/vm/progs.ts");
   const saved = {
     prFunctions: qcvm.prFunctions,
@@ -857,7 +897,9 @@ async function withProgsFunctions(fns, body) {
     qcvm.prBuiltins = [...saved.prBuiltins];
     const nums = fns.map((fn) => {
       qcvm.prBuiltins.push(fn);
-      qcvm.prFunctions.push({ firstStatement: -(qcvm.prBuiltins.length - 1) });
+      qcvm.prFunctions.push(Object.assign(new DFunction(), {
+        firstStatement: -(qcvm.prBuiltins.length - 1),
+      }));
       return qcvm.prFunctions.length - 1;
     });
     qcvm.prNumbuiltins = qcvm.prBuiltins.length;
@@ -943,7 +985,7 @@ Deno.test("a 40 ms move runs as one step and a 100 ms move as two of 50 ms, as p
     const velocity = Float32Array.from(ent.v.velocity);
     const flags = ent.v.flags;
     const groundentity = ent.v.groundentity;
-    const run = (...lengths) => {
+    const run = (...lengths: number[]) => {
       ent.v.origin.set(origin);
       ent.v.velocity.set(velocity);
       ent.v.flags = flags;
@@ -975,12 +1017,22 @@ Deno.test("a move is cut to the time the move clock allows", async () => {
   });
 });
 
+/** What spyPostThink records of a PlayerPostThink */
+interface PostThinkCall {
+  frametime: number;
+  qcframetime: number;
+  rewound: boolean;
+}
+
 /**
  * Runs fn(calls) with the progs' PlayerPostThink swapped for SUB_Remove, whose
  * remove(self) builtin is swapped for one that records, per call, the
  * frametime and whether antilag rewinds the player's traces
  */
-async function spyPostThink(ent, fn) {
+async function spyPostThink(
+  ent: Edict,
+  fn: (calls: PostThinkCall[]) => void | Promise<void>,
+) {
   const { prGlobalStruct, qcvm } = await import("../../src/vm/progs.ts");
   const { edFindFunctionIndex } = await import("../../src/vm/edict.ts");
   const antilag = await import("../../src/server/antilag.ts");
@@ -989,7 +1041,7 @@ async function spyPostThink(ent, fn) {
   const vm = qcvm;
   const postThink = globals.PlayerPostThink;
   const remove = vm.prBuiltins[15];
-  const calls = [];
+  const calls: PostThinkCall[] = [];
   vm.prBuiltins[15] = () =>
     calls.push({
       frametime: hostTiming.hostFrametime,
@@ -1157,9 +1209,9 @@ Deno.test("other clients are sent a 72 Hz client's player a tick's movement each
     hostTiming.hostFrametime = tick;
     let sequence = 0;
     let sent = 0;
-    const raw = [];
-    const ticked = [];
-    let last = null;
+    const raw: number[] = [];
+    const ticked: number[] = [];
+    let last: number[] | null = null;
     for (let n = 1; n <= 110; n++) {
       while (sent + msec / 1000 <= n * tick + 1e-9) {
         queue.push(move({ sequence: ++sequence, msec, forwardmove: 200 }));
@@ -1176,7 +1228,7 @@ Deno.test("other clients are sent a 72 Hz client's player a tick's movement each
       }
       last = now;
     }
-    const spread = (steps) => Math.max(...steps) / Math.min(...steps);
+    const spread = (steps: number[]) => Math.max(...steps) / Math.min(...steps);
     assert(spread(raw) > 1.5, "the moves were even: " + spread(raw));
     assert(spread(ticked) < 1.1, "steps sent: " + ticked.join(" "));
     assert(Math.abs(client.move.age) <= m.SV_MOVE_AGE_MAX, "age");
@@ -1201,7 +1253,14 @@ Deno.test("a move sets button3 to button8 and .movement where the progs has them
   const edict = client.edict = new Edict(1, 114);
   const { prExtfields } = await import("../../src/vm/edict.ts");
   const saved = { ...prExtfields };
-  const names = [3, 4, 5, 6, 7, 8].map((n) => "button" + n);
+  const names = [
+    "button3",
+    "button4",
+    "button5",
+    "button6",
+    "button7",
+    "button8",
+  ] as const;
   names.forEach((name, i) => prExtfields[name] = 105 + i);
   prExtfields.movement = 111;
 
@@ -1209,7 +1268,7 @@ Deno.test("a move sets button3 to button8 and .movement where the progs has them
     // button3, button5 and button8, with attack held too
     queue.push(move({ sequence: 1, forwardmove: 200, buttons: 0x95 }));
     assert(read(), "client kept");
-    const field = (ofs) => edict._fieldAccessor.getFloat(ofs);
+    const field = (ofs: number) => edict._fieldAccessor.getFloat(ofs);
     const pressed = names.map((name) => field(prExtfields[name])).join("");
     assert(pressed === "101001", "buttons " + pressed);
     assert(edict.v.button0 === 1, "attack");
@@ -1247,12 +1306,16 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
   const { Client, CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv } = await import(
     "../../src/server/state.ts"
   );
-  const saved = [sv.csprogsData, sv.csprogsHash, sv.csprogsSize];
+  const saved = [
+    sv.csprogsData,
+    sv.csprogsHash,
+    sv.csprogsSize,
+  ] as const;
   try {
     sv.csprogsData = new Uint8Array(10);
     sv.csprogsHash = 0xdeadbeef | 0; // as the hello holds it
     sv.csprogsSize = 10;
-    const ask = (hash, size) => {
+    const ask = (hash: number, size: number) => {
       const client = new Client();
       svRequestCsprogs(client, hash, size);
       return client.csqc.downloadPos;
@@ -1277,7 +1340,7 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
 
     // each refusal is logged, as the client only says so on its own console
     const original = console.log;
-    const lines = [];
+    const lines: string[] = [];
     console.log = (line) => lines.push(line);
     try {
       ask(0xdeadbeef, 10);
@@ -1296,12 +1359,12 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
 
 Deno.test("SV_RunClients drops a client whose connection fails through playerDeps", () => {
   // netGetMessage returns -1 on a disconnected socket
-  const client = {
+  const client = makeClient({
     active: true,
-    netconnection: { disconnected: true },
-    edict: {},
-  };
-  const dropped = [];
+    netconnection: Object.assign(new NetSocket(), { disconnected: true }),
+    edict: new Edict(1, 106),
+  });
+  const dropped: boolean[] = [];
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
   });
@@ -1323,7 +1386,7 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
  * client's prediction of them (playerMove, which the driver shares)
  * leave the same float origin after every move, from the same start
  */
-async function exactMatch(address, msec) {
+async function exactMatch(address: string, msec: number) {
   const client = await import("../../src/client/predict/prediction.ts");
   const { cl } = await import("../../src/client/session.ts");
   await onStartMap(address, (sc, queue, m) => {
@@ -1404,7 +1467,7 @@ Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it
 });
 
 /** The engine's state a test of the override path changes, put back by restore */
-async function overrideState(client) {
+async function overrideState(client: PlayerClient) {
   const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
   const { prGlobalStruct } = await import("../../src/vm/progs.ts");
   const g = prGlobalStruct();
@@ -1452,7 +1515,7 @@ Deno.test("SV_RunClientCommand runs after PlayerPreThink and the think, each ste
     const ent = client.edict;
     const state = await overrideState(client);
     const { g } = state;
-    const order = [];
+    const order: string[] = [];
     const pre = g.PlayerPreThink;
     const post = g.PlayerPostThink;
     try {
@@ -1499,7 +1562,7 @@ Deno.test("an SV_RunClientCommand step that crosses a portal turns the move's ne
   await onStartMap("rcc-portal", async (client, queue, m) => {
     const ent = client.edict;
     const state = await overrideState(client);
-    const seen = [];
+    const seen: number[][] = [];
     try {
       await withProgsFunctions([
         () => {
@@ -1535,7 +1598,7 @@ Deno.test("an SV_RunClientCommand step fires a trigger once, with and without #3
     const ent = client.edict;
     const state = await overrideState(client);
     const trigger = edAlloc();
-    const cleanup = [];
+    const cleanup: (() => void)[] = [];
     let fired = 0;
     try {
       const bot = makeBot(edAlloc, ent.v.origin);
@@ -1560,7 +1623,7 @@ Deno.test("an SV_RunClientCommand step fires a trigger once, with and without #3
             ["no #347", fNothing],
             ["#347", fPmove],
             ["#347 on a bot only", fBot],
-          ]
+          ] as const
         ) {
           state.prExtfuncs.SV_RunClientCommand = fn;
           fired = 0;
@@ -1593,7 +1656,7 @@ Deno.test("an SV_RunClientCommand of only #347 moves as the pmove step", async (
     ];
     let sequence = 1;
     const run = () => {
-      const after = [];
+      const after: number[][] = [];
       for (const mv of moves) {
         queue.push(move({ ...mv, sequence: sequence++ }));
         m.svRunClients();
@@ -1794,7 +1857,7 @@ Deno.test("a trigger whose touch runs #347 on another edict leaves the step's ow
     const trigger = edAlloc();
     const bot = edAlloc();
     const box = edAlloc();
-    const others = [];
+    const others: number[] = [];
     let botTouches = 0;
     try {
       await withProgsFunctions([
@@ -1850,7 +1913,7 @@ Deno.test("SV_PlayerPhysics replaces SV_ClientThink's acceleration, and the play
     const ent = client.edict;
     const { svInput } = await import("../../src/server/qc_overrides.ts");
     const state = await overrideState(client);
-    const lengths = [];
+    const lengths: number[] = [];
     let runs = 0;
     try {
       await withProgsFunctions([() => {
@@ -1910,7 +1973,7 @@ Deno.test("a step offered to pmove takes NetQuake's path when the player is no l
 });
 
 /** A solid WALK edict with no client, in the player's box, at origin */
-function makeBot(edAlloc, origin) {
+function makeBot(edAlloc: () => Edict, origin: Vec3Read) {
   const bot = edAlloc();
   bot.v.solid = SOLID_SLIDEBOX;
   bot.v.movetype = 3; // MOVETYPE_WALK
@@ -1933,18 +1996,23 @@ Deno.test("#347 runs the input_* globals as the mod left them, for a time it bou
     const savedGlobals = { ...g };
     const f = qcvm.prGlobalsFloat;
     const saved = Float32Array.from(f);
+    const offset = (name: string) => {
+      const def = edFindGlobal(name);
+      assertExists(def, name);
+      return def.ofs;
+    };
     try {
       // globals the start map's progs has, standing in for input_*
-      g.timelength = edFindGlobal("parm9").ofs;
-      g.buttons = edFindGlobal("parm10").ofs;
-      g.movevalues = edFindGlobal("v_right").ofs;
+      g.timelength = offset("parm9");
+      g.buttons = offset("parm10");
+      g.movevalues = offset("v_right");
       qc.svInputStep(50, 2, 0, 0);
       qc.svWriteInputs(client);
       assertEqual(f[g.timelength], Math.fround(0.05), "input_timelength");
       assertEqual(f[g.buttons], 2, "input_buttons");
 
       const start = Float32Array.from(ent.v.origin);
-      const after = (timelength, forward) => {
+      const after = (timelength: number, forward: number) => {
         ent.v.origin.set(start);
         ent.v.velocity.fill(0);
         f[g.timelength] = timelength;
@@ -1999,7 +2067,7 @@ Deno.test("#347 writes back the ground entity and the water type", async () => {
       // with .pmove_flags, the player's held jump is the field's
       prExtfields.pmove_flags = edFindFieldOffset("ltime"); // a stand-in
       const start = Float32Array.from(ent.v.origin);
-      for (const [held, jumps] of [[1, false], [0, true]]) {
+      for (const [held, jumps] of [[1, false], [0, true]] as const) {
         ent.v.origin.set(start);
         ent.v.velocity.fill(0);
         ent.v.ltime = held;
@@ -2209,7 +2277,7 @@ Deno.test("a player whose box grows into a wall is put back, and one whose box s
     const ent = client.edict;
     const spawn = Float32Array.from(ent.v.origin);
     const standard = [-16, -16, -24, 16, 16, 32];
-    const setBox = (b) => {
+    const setBox = (b: number[]) => {
       ent.v.mins.set(b.slice(0, 3));
       ent.v.maxs.set(b.slice(3, 6));
     };

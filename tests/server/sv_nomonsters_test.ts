@@ -1,11 +1,15 @@
 // The nomonsters cvar (Ironwail): latched into sv.nomonsters when a map
 // spawns, and edLoadFromFile then frees every monster_* entity as inhibited.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
-import { ev_string, OFS_RETURN, OP_DONE } from "../../src/vm/opcodes.ts";
+import {
+  DFunction,
+  ev_string,
+  OFS_RETURN,
+  OP_DONE,
+} from "../../src/vm/opcodes.ts";
 import { edLoadFromFile } from "../../src/vm/edict_text.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
@@ -13,8 +17,9 @@ import { qcvm } from "../../src/vm/progs.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { serverState } from "../support/server_state.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 
-const dprinted = [];
+const dprinted: string[] = [];
 print.conSetPrintFunctions(
   () => {},
   (fmt, ...args) => dprinted.push(fmt.replace("%i", String(args[0]))),
@@ -29,7 +34,7 @@ const ENTITIES = `
 
 // Loads ENTITIES into a stub progs whose spawn functions do nothing, and
 // returns the classnames of the edicts that survived
-function loadEntities(nomonstersSet) {
+function loadEntities(nomonstersSet: boolean) {
   const saved = {
     prFielddefs: qcvm.prFielddefs,
     prFunctions: qcvm.prFunctions,
@@ -52,7 +57,7 @@ function loadEntities(nomonstersSet) {
     "info_player_start",
     "monster_dog",
   ];
-  const ofs = {};
+  const ofs: Record<string, number> = {};
   let text = "";
   for (const name of names) {
     ofs[name] = text.length;
@@ -64,7 +69,7 @@ function loadEntities(nomonstersSet) {
     const buffer = new ArrayBuffer(64 * 4);
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
-    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     qcvm.prFielddefs = [{ type: ev_string, ofs: 28, sName: ofs.classname }];
     const spawnFunctions = [
       "worldspawn",
@@ -72,17 +77,12 @@ function loadEntities(nomonstersSet) {
       "info_player_start",
       "monster_dog",
     ];
-    qcvm.prFunctions = [{ firstStatement: 0, sName: 0 }].concat(
-      spawnFunctions.map((name) => ({
-        firstStatement: 0,
-        parmStart: 0,
-        locals: 0,
-        profile: 0,
-        sName: ofs[name],
-        numparms: 0,
-        parmSize: [],
-      })),
-    );
+    qcvm.prFunctions = [
+      new DFunction(),
+      ...spawnFunctions.map((name) =>
+        Object.assign(new DFunction(), { sName: ofs[name] })
+      ),
+    ];
     qcvm.prCode = statementCode([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
 
     svs.maxclients = 1;

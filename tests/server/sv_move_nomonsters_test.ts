@@ -4,10 +4,12 @@
 // so a monster below a ledge is not floor. The port once passed JS `true`,
 // which never equals MOVE_NOMONSTERS, so these probes clipped against
 // monsters too.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
+import { assert, assertExists } from "../support/assert.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
+import { Model } from "../../src/sim/model/types.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../src/sim/limits.ts";
 import { sv } from "../../src/server/state.ts";
@@ -25,8 +27,10 @@ import { serverState } from "../support/server_state.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { monsterMoveDeps } from "../../src/server/monster_move.ts";
 import { makeHull } from "../support/hull.ts";
+import { makeClient } from "../support/sv_client_fixtures.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 
-function axisPlane(type, dist) {
+function axisPlane(type: number, dist: number) {
   const normal = new Float32Array(3);
   normal[type] = 1;
   return { type: type, dist: dist, normal: normal, signbits: 0 };
@@ -52,7 +56,12 @@ function ledgeHull() {
 const MONSTER_MINS = [-16, -16, -24];
 const MONSTER_MAXS = [16, 16, 40];
 
-function placeBox(ent, origin, mins, maxs) {
+function placeBox(
+  ent: Edict,
+  origin: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+) {
   for (let i = 0; i < 3; i++) {
     ent.v.origin[i] = origin[i];
     ent.v.mins[i] = mins[i];
@@ -61,21 +70,21 @@ function placeBox(ent, origin, mins, maxs) {
   }
 }
 
-// Runs fn over the ledge world with edict 1 as the mover and edict 2 as the
+// Returns what fn does over the ledge world, with edict 1 as the mover and edict 2 as the
 // other monster, a big one (64 wide, x 0 to 64, y -32 to 32). With `below` it
 // stands on nothing past the edge, its top 10 units under the floor (within
 // STEPSIZE, 18) and under the mover's overhanging side; without it, edict 2 is
 // not linked.
-function withLedgeWorld(below, fn) {
+function withLedgeWorld<T>(below: boolean, fn: (mover: Edict) => T): T {
   const hull = ledgeHull();
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [hull, hull, hull],
     mins: new Float32Array([-1024, -1024, -1024]),
     maxs: new Float32Array([1024, 1024, 1024]),
-  };
+  });
   const edicts = prAllocEdicts(3, 105);
-  const models = new Array(256).fill(null);
+  const models = new Array<Model | null>(256).fill(null);
   models[1] = worldmodel;
 
   const world = edicts[0];
@@ -93,7 +102,7 @@ function withLedgeWorld(below, fn) {
       worldmodel: worldmodel,
       time: 1,
     },
-    globals: { self: 0, other: 0, time: 1 },
+    globals: Object.assign(zeroedGlobals(), { time: 1 }),
     frametime: 0.1,
     user: { vCalcRoll: () => 0 },
   });
@@ -109,7 +118,7 @@ function withLedgeWorld(below, fn) {
       svLinkEdict(sv.world, other, false);
     }
 
-    fn(edicts[1]);
+    return fn(edicts[1]);
   } finally {
     restore();
     serverState.sv = oldProgsSV;
@@ -117,23 +126,20 @@ function withLedgeWorld(below, fn) {
   }
 }
 
-function checkBottomAt(origin, below) {
-  let result = null;
-  withLedgeWorld(below, (monster) => {
+function checkBottomAt(origin: Vec3Read, below: boolean) {
+  return withLedgeWorld(below, (monster) => {
     placeBox(monster, origin, MONSTER_MINS, MONSTER_MAXS);
     monster.v.solid = SOLID_SLIDEBOX;
     monster.v.movetype = MOVETYPE_STEP;
     svLinkEdict(sv.world, monster, false);
-    result = svCheckBottom(monster);
+    return svCheckBottom(monster);
   });
-  return result;
 }
 
 Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
   const oldRandom = Math.random;
   const oldChangeYaw = monsterMoveDeps.pfChangeyaw;
-  let yaw = null;
-  withLedgeWorld(false, (monster) => {
+  const yaw = withLedgeWorld(false, (monster) => {
     Math.random = () => 0;
     monsterMoveDeps.pfChangeyaw = () => {};
     try {
@@ -144,10 +150,11 @@ Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", 
       monster.v.ideal_yaw = 225; // so the direct route, 45, is the turnaround
       svLinkEdict(sv.world, monster, false);
 
+      assertExists(sv.edicts);
       const enemy = sv.edicts[2];
       placeBox(enemy, [300.2, 100.8, 200], MONSTER_MINS, MONSTER_MAXS);
       svNewChaseDir(monster, enemy, 8);
-      yaw = monster.v.ideal_yaw;
+      return monster.v.ideal_yaw;
     } finally {
       Math.random = oldRandom;
       monsterMoveDeps.pfChangeyaw = oldChangeYaw;
@@ -174,7 +181,7 @@ Deno.test("SV_CheckBottom does not stand a monster at a ledge on the monster bel
 // Ground speed after one frame of svClientThink with no input, for a player
 // on the floor at x = -8 moving +x at 200: the probe 16 units ahead (x = 8)
 // is past the edge.
-function frictionSpeedAt(originX, below) {
+function frictionSpeedAt(originX: number, below: boolean) {
   let speed = -1;
   withLedgeWorld(below, (player) => {
     placeBox(player, [originX, 0, 24], [-16, -16, -24], [16, 16, 32]);
@@ -185,8 +192,7 @@ function frictionSpeedAt(originX, below) {
     player.v.velocity[0] = 200;
     svLinkEdict(sv.world, player, false);
 
-    const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-    const client = { edict: player, cmd, pmove: {}, move: {} };
+    const client = makeClient({ edict: player });
     const restore = SV_TestState({ player: player });
     try {
       svClientThink(client);
