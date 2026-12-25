@@ -207,9 +207,8 @@ export interface CmdState {
   /** Queued command buffer (`Cbuf_*`). */
   readonly cbuf: CommandBuffer;
   /**
-   * Scratch context for the buffered line being run (Golden Rule #4:
-   * pre-allocated; nested calls save and restore primitive fields on the JS
-   * call stack).
+   * Scratch context for the buffered line being run (reused for every line;
+   * nested calls save and restore primitive fields on the JS call stack).
    */
   readonly bufCtx: MutableCmdExecutionContext;
   /** The context of the command running now, handed to its handler. */

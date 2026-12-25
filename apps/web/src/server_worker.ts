@@ -424,7 +424,7 @@ function setClient(client: SWClientState): void {
 
 /**
  * Sends the server's state when it has changed, or always with force. Every
- * frame compares; only a change allocates (Golden Rule #4).
+ * frame compares; only a change allocates.
  */
 function sendStatus(force: boolean): void {
   let activeClients = 0;

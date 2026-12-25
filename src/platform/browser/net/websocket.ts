@@ -1,8 +1,8 @@
 // Origin: Icaro; Ironwail Quake/net_dgrm.c; Ironwail Quake/net_main.c
-// WebSocket network driver for multiplayer support
-// New module: the client's connection to a game server (apps/room-server/) and
-// its requests to the lobby. Rooms hosted in browsers are played over webrtc.ts,
-// which shares the handshake and sequencing header (src/net/framing.ts).
+// WebSocket network driver for multiplayer: the client's connection to a game
+// server (apps/room-server/) and its requests to the lobby. Rooms hosted in
+// browsers are played over webrtc.ts, which shares the handshake and sequencing
+// header (src/net/framing.ts).
 //
 // Trade-off: WebSocket runs over one TCP stream, so there are no unreliable
 // datagrams. "Unreliable" messages are sent on the same ordered stream with a

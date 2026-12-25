@@ -1,9 +1,8 @@
-// The lobby's policy: the per-IP key and rate limiter, and the
-// public room-name filter. The frames and their type bytes are in
-// src/net/protocol/lobby.ts. Used by the
-// browser-room state machine (lobby_rtc.ts) and the Cloudflare lobby Worker
-// (apps/lobby/worker/). New module, with no C counterpart. Nothing here uses
-// Deno, Worker or socket APIs. lobby_rtc.ts lists the JSON payloads.
+// The lobby's policy: the per-IP key and rate limiter, and the public room-name
+// filter. The frames and their type bytes are in src/net/protocol/lobby.ts.
+// Used by the browser-room state machine (lobby_rtc.ts) and the Cloudflare
+// lobby Worker (apps/lobby/worker/). No C counterpart. Nothing here uses Deno,
+// Worker or socket APIs. lobby_rtc.ts lists the JSON payloads.
 
 import {
   TURNSTILE_ACTION_CREATE_ROOM,

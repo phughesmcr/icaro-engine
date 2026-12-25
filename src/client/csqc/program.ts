@@ -277,7 +277,7 @@ const csqc = {
    * the program is the page's own game's: `csprogs.dat` of the game directory
    * the page was built for (its `icaro-game` meta), from the site's own content
    * and not one the player stored. Nothing the program, the server or a link
-   * can set, so key.ts may offer such a program every Escape.
+   * can set, so console/keys/ may offer such a program every Escape.
    */
   own: false,
   parse_stuffcmd: 0,

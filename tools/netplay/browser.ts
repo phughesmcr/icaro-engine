@@ -1,9 +1,9 @@
 // Web-only developer tool, no Quake equivalent: the netplay harness's browser
-// check (Phase 9 step 9.6, tools/netplay/README.md). A host page and a guest
-// page, each in a Chromium of its own, play a browser-hosted room over WebRTC
-// through a local lobby. The guest has injected latency and loss; the report is
-// run.ts's, and a second window repeats it with the host page hidden (audit
-// finding S2). It runs itself again as the lobby.
+// check (tools/netplay/README.md). A host page and a guest page, each in a
+// Chromium of its own, play a browser-hosted room over WebRTC through a local
+// lobby. The guest has injected latency and loss; the report is run.ts's, and a
+// second window repeats it with the host page hidden. It runs itself again as
+// the lobby.
 //
 //   deno task netplay-browser [--seconds=<s>] [--hidden=<s>]
 

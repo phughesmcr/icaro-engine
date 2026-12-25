@@ -1,6 +1,6 @@
 // Web-only developer tool, no Quake equivalent: the netplay harness's room
-// (Phase 9 step 9.4, tools/netplay/README.md): apps/room-server/game_server.ts in a
-// child process, WebSocket only, bound to 127.0.0.1.
+// (tools/netplay/README.md): apps/room-server/game_server.ts in a child
+// process, WebSocket only, bound to 127.0.0.1.
 
 import { fileURLToPath } from "node:url";
 import { type netplay_room_stats_t, ROOM_PREFIX } from "./room_preload.ts";

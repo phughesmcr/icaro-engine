@@ -57,7 +57,7 @@ import {
 } from "../predict/prediction.ts";
 import { cl, clEntities } from "../session.ts";
 
-// scratch (Golden Rule #4): one trace runs no QuakeC, so nothing re-enters
+// reused by every trace: one runs no QuakeC, so nothing re-enters
 const _origin = new Float32Array(3); // a snapshot entity's, out of its arrays
 const _entMins = new Float32Array(3);
 const _entMaxs = new Float32Array(3);

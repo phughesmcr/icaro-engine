@@ -1,8 +1,8 @@
 // Web-only developer tool, no Quake equivalent: one headless client of the
-// netplay harness (Phase 9 step 9.4, tools/netplay/README.md), in a process of
-// its own. Its one argument is a netplay_client_config_t as JSON. It reports
-// on stdout as "@netplay {json}" lines, is told "go" and "quit" on stdin, and
-// exits if stdin closes first, so it can't outlive a killed harness.
+// netplay harness (tools/netplay/README.md), in a process of its own. Its one
+// argument is a netplay_client_config_t as JSON. It reports on stdout as
+// "@netplay {json}" lines, is told "go" and "quit" on stdin, and exits if stdin
+// closes first, so it can't outlive a killed harness.
 
 import process from "node:process";
 import {
