@@ -51,23 +51,28 @@ export interface NavTraceWorld {
   readonly hull1: Hull;
   readonly clips: readonly NavClip[];
   readonly index: NavClipIndex;
-  /** where navTrace goes from and to: the caller sets them */
-  readonly start: Float32Array;
-  readonly end: Float32Array;
-  /** navTrace's result */
-  readonly hit: Trace;
 }
 
 const CLIP_CELL = 256; // side of an index square, units
 const CLIP_REACH = 128; // the widest trace looked up; build traces cross a grid step or two
 
-// Every NavTraceWorld shares these: a trace's result lasts until the next.
-// TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
-// check after an earlier "=== true" one reads it as a plain boolean
-const tr = new Trace();
-const trSub = new Trace();
 const tStart = new Float32Array(3);
 const tEnd = new Float32Array(3);
+const tr = new Trace();
+
+/**
+ * What every navTrace call shares. Take it apart before a loop: V8 reads an
+ * exported variable more slowly than a local or a module's own.
+ */
+export const navTraceShared = {
+  /** where it goes from and to: the caller sets them */
+  start: tStart,
+  end: tEnd,
+  /** its result, until the next trace */
+  hit: tr,
+} as const;
+
+const trSub = new Trace();
 const tStartL = new Float32Array(3);
 const tEndL = new Float32Array(3);
 const tPoint = new Float32Array(3);
@@ -192,9 +197,6 @@ export function navTraceWorld(
     hull1: hulls[1],
     clips,
     index: indexClips(clips, mins, maxs),
-    start: tStart,
-    end: tEnd,
-    hit: tr,
   };
 }
 
@@ -216,8 +218,9 @@ export function traceReset(t: Trace, end: Vec3Read): void {
 
 // Player-box trace from tStart to tEnd against the world and the clips
 // (movers too when movers is true). The result is in tr. Returns the index of
-// the clip it stopped on, or -1 for the world. Like svMoveInto with MOVE_NOMONSTERS, but on
-// submodel hulls straight from the world model, so no server is needed.
+// the clip it stopped on, or -1 for the world. Like svMoveInto with
+// MOVE_NOMONSTERS, but on submodel hulls straight from the world model, so no
+// server is needed.
 export function navTrace(world: NavTraceWorld, movers: boolean): number {
   const { hull1, clips } = world;
   traceReset(tr, tEnd);
