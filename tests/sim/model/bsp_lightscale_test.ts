@@ -1,9 +1,9 @@
 // BSPX lightmap scale lumps (Quakespasm-Spiked Mod_LoadFaces). Every map here
 // is synthetic: commercial data must never be committed.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import { assertBrush, type BrushModel } from "../../support/model_parts.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -21,36 +21,47 @@ const { TR_BindClient } = await import("../../support/render_bind.ts");
 await import("../../support/model_bind.ts");
 TR_BindClient();
 
+type BspxLump = [name: string, data: Uint8Array];
+
 let mapSerial = 0;
 
-function load(bspx, opts = {}) {
-  const map = smallMap();
-  map.lighting = new Uint8Array(opts.light ?? 512);
-  map.bspx = bspx;
-  if (opts.entities !== undefined) map.entities = opts.entities;
+function load(
+  bspx: BspxLump[],
+  opts: { light?: number; entities?: string } = {},
+): BrushModel {
+  const map = {
+    ...smallMap(),
+    lighting: new Uint8Array(opts.light ?? 512),
+    bspx,
+    entities: opts.entities,
+  };
   const bytes = writeMap(false, map);
   const name = "maps/__lmscale_" + (mapSerial++) + ".bsp";
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   }));
-  return model_mod.modForName(name, true);
+  const mod = model_mod.modForName(name, true);
+  assertBrush(mod);
+  return mod;
 }
 
-function ints(values) {
+function ints(values: number[]): Uint8Array {
   return new Uint8Array(new Int32Array(values).buffer);
 }
 
-function shorts(values) {
+function shorts(values: number[]): Uint8Array {
   return new Uint8Array(new Uint16Array(values).buffer);
 }
 
-function worldspawn(key, value) {
+function worldspawn(key: string, value: string): string {
   return '{\n"classname" "worldspawn"\n"' + key + '" "' + value + '"\n}\n';
 }
 
 // struct decoupled_lm_info_s for each of smallMap's two faces
-function decoupled(faces) {
+function decoupled(
+  faces: { size: number[]; offset: number; vecs: number[] }[],
+): Uint8Array {
   const out = new Uint8Array(faces.length * 40);
   const view = new DataView(out.buffer);
   faces.forEach((f, i) => {
@@ -62,7 +73,7 @@ function decoupled(faces) {
   return out;
 }
 
-const lit = (mod, i) =>
+const lit = (mod: BrushModel, i: number) =>
   mod.surfaces.sampleOffset[i] === -1 ? null : mod.surfaces.sampleOffset[i];
 
 Deno.test("LMSHIFT and LMOFFSET give a face smaller samples at its own offset", () => {
@@ -110,8 +121,8 @@ Deno.test("DECOUPLED_LM gives a face its own vectors and size, over LMSHIFT", ()
   assertEqual(s.lmshift[0], 4, "texels are 16 a sample");
   assertEqual(s.texturemins.slice(0, 2).join(), "0,0", "no texture minimum");
   assertEqual(s.extents.slice(0, 2).join(), "32,64", "3 by 5 samples");
-  assertEqual(s.lmvecs.slice(0, 4).join(), "0.5,0,0,16", "s vector");
-  assertEqual(s.lmvecs.slice(4, 8).join(), "0,1,0,32", "t vector");
+  assertEqual(s.lmvecs?.slice(0, 4).join(), "0.5,0,0,16", "s vector");
+  assertEqual(s.lmvecs?.slice(4, 8).join(), "0,1,0,32", "t vector");
   assertEqual(lit(mod, 0), 8, "its offset");
   assertEqual(lit(mod, 1), null, "no samples");
 });

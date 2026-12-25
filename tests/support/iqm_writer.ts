@@ -1,24 +1,88 @@
 // Writes IQM (Inter-Quake Model) files from invented values, for tests of the
 // parser (src/sim/model/iqm.ts). No model data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 const HEADER = 124;
+
+export interface IqmJoint {
+  name: string;
+  parent: number;
+  /** Translation */
+  t: number[];
+  /** Rotation (x, y, z, w; a v1 file keeps x, y, z) */
+  q: number[];
+  /** Scale */
+  s: number[];
+}
+
+export interface IqmVertex {
+  p: number[];
+  st: number[];
+  n: number[];
+  /** Four bones, and their weights as bytes */
+  b: number[];
+  w: number[];
+}
+
+export interface IqmMesh {
+  name: string;
+  material: string;
+  firstVert: number;
+  numVerts: number;
+  firstTri: number;
+  numTris: number;
+}
+
+/** An event of the `FTE_EVENT` extension */
+export interface IqmEvent {
+  anim: number;
+  t: number;
+  code: number;
+  data: string;
+}
+
+export interface IqmModel {
+  version: number;
+  /** Of the one mesh, when there are no `meshes` */
+  material: string;
+  joints: IqmJoint[];
+  verts: IqmVertex[];
+  tris: number[][];
+  /**
+   * Per frame, per bone: the translation (whole numbers, as the file keeps
+   * them in unsigned shorts with a scale of 1)
+   */
+  frames: number[][][];
+  anims: {
+    name: string;
+    first: number;
+    count: number;
+    fps: number;
+    flags: number;
+  }[];
+  bounds: boolean;
+  /** By default one mesh of everything */
+  meshes?: IqmMesh[];
+  noNormals?: boolean;
+  events?: IqmEvent[];
+  /** The name the events' extension has, for `FTE_EVENT` */
+  extensionName?: string;
+  /** Puts another extension before the events' in the list */
+  leadExtension?: boolean;
+}
 
 /**
  * The default model: a root bone at the origin and a child 10 units above it,
  * a triangle whose vertices 0 and 1 follow the root and 2 follows the child,
  * and two frames: the bind pose, then the root moved 5 units along x.
  */
-export function iqmDefaultModel() {
+export function iqmDefaultModel(): IqmModel {
   return {
     version: 2,
     material: "skin",
-    // bones: translate, rotate (x, y, z, w; a v1 file keeps x, y, z), scale
     joints: [
       { name: "root", parent: -1, t: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1] },
       { name: "head", parent: 0, t: [0, 0, 10], q: [0, 0, 0, 1], s: [1, 1, 1] },
     ],
-    // per vertex: position, st, normal, bones, weights (bytes)
     verts: [
       {
         p: [0, 0, 0],
@@ -43,8 +107,6 @@ export function iqmDefaultModel() {
       },
     ],
     tris: [[0, 1, 2]],
-    // per frame, per bone: the translation (whole numbers, as the file keeps
-    // them in unsigned shorts with a scale of 1)
     frames: [
       [[0, 0, 0], [0, 0, 10]],
       [[5, 0, 0], [0, 0, 10]],
@@ -55,7 +117,7 @@ export function iqmDefaultModel() {
 }
 
 /** Three meshes of two materials: "a" twice, "b" between them; vertices at x 0, 100 and 200 */
-export function iqmThreeMeshModel() {
+export function iqmThreeMeshModel(): IqmModel & { meshes: IqmMesh[] } {
   const m = iqmDefaultModel();
   const base = m.verts;
   m.verts = [];
@@ -65,7 +127,7 @@ export function iqmThreeMeshModel() {
     }
   }
   m.tris = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
-  m.meshes = [
+  const meshes = [
     {
       name: "body",
       material: "a",
@@ -91,56 +153,57 @@ export function iqmThreeMeshModel() {
       numTris: 1,
     },
   ];
-  return m;
+  return { ...m, meshes };
 }
 
 /** The bytes of the IQM file `m` (see `iqmDefaultModel`) describes */
-export function writeIqm(m = iqmDefaultModel(), opts = {}) {
-  const version = m.version ?? 2;
+export function writeIqm(
+  m = iqmDefaultModel(),
+  opts: { filesize?: number } = {},
+): Uint8Array<ArrayBuffer> {
+  const version = m.version;
   const nchan = version === 1 ? 9 : 10;
   const jointSize = version === 1 ? 44 : 48;
   const poseSize = version === 1 ? 80 : 88;
-  const joints = m.joints ?? [];
-  const frames = m.frames ?? [];
-  const anims = m.anims ?? [];
+  const joints = m.joints;
+  const frames = m.frames;
+  const anims = m.anims;
 
   // text: a leading NUL, so offset 0 is the empty string
-  const strings = new Map();
+  const strings = new Map<string, number>();
   const textBytes = [0];
-  const text = (s) => {
+  const text = (s: string): number => {
     if (s === "") return 0;
-    if (!strings.has(s)) {
-      strings.set(s, textBytes.length);
-      for (const c of new TextEncoder().encode(s)) textBytes.push(c);
-      textBytes.push(0);
-    }
-    return strings.get(s);
+    const known = strings.get(s);
+    if (known !== undefined) return known;
+    const at = textBytes.length;
+    strings.set(s, at);
+    textBytes.push(...new TextEncoder().encode(s), 0);
+    return at;
   };
-  // `meshes`: {name, material, firstVert, numVerts, firstTri, numTris} each;
-  // by default one mesh of everything, with `material`
   const meshes = m.meshes ?? [{
     name: "",
-    material: m.material ?? "",
+    material: m.material,
     firstVert: 0,
     numVerts: m.verts.length,
     firstTri: 0,
     numTris: m.tris.length,
   }];
-  const meshText = meshes.map((x) => [text(x.name ?? ""), text(x.material)]);
+  const meshText = meshes.map((x) => [text(x.name), text(x.material)]);
   const jointNames = joints.map((j) => text(j.name));
   const animNames = anims.map((a) => text(a.name));
-  // extensions: `events` ({anim, t, code, data}) are the FTE_EVENT one, and
-  // `leadExtension` puts another one before it in the list
   const events = m.events ?? [];
   const eventText = events.map((e) => text(e.data));
-  const exts = [];
+  // the layout below gives each extension and array its offset
+  const exts: { name: number; count: number; offset: number }[] = [];
   if (m.leadExtension === true) {
-    exts.push({ name: text("FTE_MESH"), count: 0 });
+    exts.push({ name: text("FTE_MESH"), count: 0, offset: 0 });
   }
   if (events.length > 0) {
     exts.push({
       name: text(m.extensionName ?? "FTE_EVENT"),
       count: events.length,
+      offset: 0,
     });
   }
   while (textBytes.length % 4 !== 0) textBytes.push(0);
@@ -152,13 +215,25 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   // The arrays: position, texcoord and normal as floats; blends only when
   // there are bones
   const arrays = [
-    { type: 0, format: 7, size: 3, bytes: numVerts * 12 },
-    { type: 1, format: 7, size: 2, bytes: numVerts * 8 },
-    { type: 2, format: 7, size: 3, bytes: numVerts * 12 },
+    { type: 0, format: 7, size: 3, bytes: numVerts * 12, offset: 0 },
+    { type: 1, format: 7, size: 2, bytes: numVerts * 8, offset: 0 },
+    { type: 2, format: 7, size: 3, bytes: numVerts * 12, offset: 0 },
   ];
   if (joints.length > 0) {
-    arrays.push({ type: 4, format: 1, size: 4, bytes: numVerts * 4 });
-    arrays.push({ type: 5, format: 1, size: 4, bytes: numVerts * 4 });
+    arrays.push({
+      type: 4,
+      format: 1,
+      size: 4,
+      bytes: numVerts * 4,
+      offset: 0,
+    });
+    arrays.push({
+      type: 5,
+      format: 1,
+      size: 4,
+      bytes: numVerts * 4,
+      offset: 0,
+    });
   }
   if (m.noNormals === true) arrays.splice(2, 1);
 
@@ -198,9 +273,9 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
 
   const out = new Uint8Array(filesize);
   const view = new DataView(out.buffer);
-  const u32 = (o, v) => view.setUint32(o, v >>> 0, true);
-  const i32 = (o, v) => view.setInt32(o, v, true);
-  const f32 = (o, v) => view.setFloat32(o, v, true);
+  const u32 = (o: number, v: number) => view.setUint32(o, v >>> 0, true);
+  const i32 = (o: number, v: number) => view.setInt32(o, v, true);
+  const f32 = (o: number, v: number) => view.setFloat32(o, v, true);
 
   for (let i = 0; i < 15; i++) out[i] = "INTERQUAKEMODEL".charCodeAt(i);
   u32(16, version);
@@ -274,7 +349,7 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
     u32(o + 4, a.first);
     u32(o + 8, a.count);
     f32(o + 12, a.fps);
-    u32(o + 16, a.flags ?? 0);
+    u32(o + 16, a.flags);
   });
 
   let fo = ofsFrames;
@@ -337,7 +412,7 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
 
 // The channels of a bone in file order: translate[3], rotate (3 in a v1 file,
 // which keeps w negative implicitly, else 4), scale[3]
-function jointChannels(j, version) {
+function jointChannels(j: IqmJoint, version: number): number[] {
   if (version === 1) {
     const [x, y, z, w] = j.q;
     const s = w > 0 ? -1 : 1;

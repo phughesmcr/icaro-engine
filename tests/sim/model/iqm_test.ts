@@ -1,21 +1,23 @@
 // The IQM loader: a well-formed file, what it refuses, and seeded fuzzing of
 // truncated and corrupted files (nothing but an IQMError, never an
 // out-of-range read).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
 import { FZ_Rng } from "../../support/fuzz.ts";
 import {
   iqmDefaultModel,
+  type IqmModel,
   iqmThreeMeshModel,
   writeIqm,
 } from "../../support/iqm_writer.ts";
+import { aliasOf, skelOf } from "../../support/model_parts.ts";
 import {
   IQMError,
   iqmParseModel,
   modIsIQMData,
   modLoadIQMModel,
 } from "../../../src/sim/model/iqm.ts";
+import type { SkelModel } from "../../../src/sim/model/skeleton.ts";
 import {
   MD5_DONE,
   mod_alias,
@@ -23,17 +25,29 @@ import {
   Model,
 } from "../../../src/sim/model/types.ts";
 
-const parse = (bytes) => iqmParseModel("progs/test.iqm", bytes);
+const parse = (bytes: Uint8Array): SkelModel =>
+  iqmParseModel("progs/test.iqm", bytes);
 
-function assertThrowsIQM(bytes, pattern, label) {
+/**
+ * What the parser threw, which has no cause: an IQMError with one is a bug in
+ * the parser caught on the way out
+ */
+function refusal(e: unknown, label: string): IQMError {
+  if (e instanceof IQMError && e.cause === undefined) return e;
+  throw new Error(label + ": " + e, { cause: e });
+}
+
+function assertThrowsIQM(
+  bytes: Uint8Array,
+  pattern: RegExp | undefined,
+  label: string,
+): void {
   try {
     parse(bytes);
   } catch (e) {
-    if (e instanceof IQMError === false || e.cause !== undefined) {
-      throw new Error(label + ": " + e.name + ": " + e.message + " " + e.cause);
-    }
-    if (pattern !== undefined && pattern.test(e.message) === false) {
-      throw new Error(label + ": wrong message: " + e.message);
+    const { message } = refusal(e, label);
+    if (pattern !== undefined && pattern.test(message) === false) {
+      throw new Error(label + ": wrong message: " + message);
     }
     return;
   }
@@ -41,7 +55,7 @@ function assertThrowsIQM(bytes, pattern, label) {
 }
 
 /** Every index of a parsed model is inside it, so skinning can't read wide */
-function assertConsistent(skel, label) {
+function assertConsistent(skel: SkelModel, label: string): void {
   assertEqual(skel.idx.length, skel.numverts * 4, label + ": idx");
   assertEqual(skel.weight.length, skel.numverts * 4, label + ": weight");
   assertEqual(skel.xyz.length, skel.numverts * 3, label + ": xyz");
@@ -75,15 +89,12 @@ function assertConsistent(skel, label) {
   }
 }
 
-function parsesOrIQMError(bytes, label) {
-  let skel;
+function parsesOrIQMError(bytes: Uint8Array, label: string): SkelModel | null {
+  let skel: SkelModel;
   try {
     skel = parse(bytes);
   } catch (e) {
-    // an IQMError with a cause is a bug in the parser caught on the way out
-    if (e instanceof IQMError === false || e.cause !== undefined) {
-      throw new Error(label + ": " + e.name + ": " + e.message + " " + e.cause);
-    }
+    refusal(e, label);
     return null;
   }
   assertConsistent(skel, label);
@@ -120,10 +131,10 @@ Deno.test("an IQM file loads its bones, mesh, poses and animations", () => {
   assertEqual(skel.idx[8], 1, "vertex 2 bone");
   assertNear(skel.weight[8], 1, 1e-6, "vertex 2 weight");
   assertEqual(skel.maxinfluences, 1, "influences");
-  assertEqual(skel.anims.length, 1, "animations");
-  assertEqual(skel.anims[0].name, "walk", "animation name");
-  assertEqual(skel.anims[0].framerate, 5, "rate");
-  assertEqual(skel.anims[0].loop, true, "loop");
+  assertEqual(skel.anims?.length, 1, "animations");
+  assertEqual(skel.anims?.[0].name, "walk", "animation name");
+  assertEqual(skel.anims?.[0].framerate, 5, "rate");
+  assertEqual(skel.anims?.[0].loop, true, "loop");
   assertConsistent(skel, "default");
 });
 
@@ -204,7 +215,11 @@ Deno.test("a file that is no IQM, or lies about itself, is refused", () => {
   assertThrowsIQM(good.subarray(0, good.length - 1), /bytes/, "short file");
   assertThrowsIQM(writeIqm(undefined, { filesize: 100 }), /bytes/, "size");
 
-  const refuse = (what, change, pattern) => {
+  const refuse = (
+    what: string,
+    change: (m: IqmModel) => void,
+    pattern: RegExp,
+  ) => {
     const m = iqmDefaultModel();
     change(m);
     assertThrowsIQM(writeIqm(m), pattern, what);
@@ -219,7 +234,7 @@ Deno.test("a file that is no IQM, or lies about itself, is refused", () => {
 
 Deno.test("counts and offsets outside the file are refused, not read", () => {
   const good = writeIqm();
-  const set = (o, v) => {
+  const set = (o: number, v: number) => {
     const b = good.slice();
     new DataView(b.buffer).setUint32(o, v, true);
     return b;
@@ -330,8 +345,8 @@ Deno.test("modLoadIQMModel makes an alias model of the frames, or marks the file
   assertEqual(mod.type, mod_alias, "type");
   assertEqual(mod.numframes, 1, "a frame an animation");
   assertEqual(mod.md5state, MD5_DONE, "nothing to replace it with");
-  const hdr = mod.cache.data;
-  assertEqual(hdr.md5.numjoints, 2, "skeleton");
+  const hdr = aliasOf(mod.cache.data);
+  assertEqual(skelOf(hdr).numjoints, 2, "skeleton");
   assertEqual(hdr.frames[0].name, "walk", "the animation's name");
   assertEqual(hdr.frames[0].numposes, 2, "its poses");
   assertEqual(hdr.frames[0].loop, true, "it loops");
@@ -358,7 +373,7 @@ Deno.test("a vertex or pose that is not a number is refused", () => {
 });
 
 Deno.test("a file with no animations has a frame a pose, and a non-looping animation holds", () => {
-  const load = (m) => {
+  const load = (m: IqmModel) => {
     const mod = new Model();
     mod.name = "progs/frames.iqm";
     mod.needload = true;
@@ -367,7 +382,7 @@ Deno.test("a file with no animations has a frame a pose, and a non-looping anima
       mod,
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
     );
-    return mod.cache.data;
+    return aliasOf(mod.cache.data);
   };
   const bare = iqmDefaultModel();
   bare.anims = [];
@@ -385,6 +400,7 @@ Deno.test("a file with no animations has a frame a pose, and a non-looping anima
 Deno.test("a model's relative poses are each bone's matrix under its parent", () => {
   const skel = parse(writeIqm());
   // 2 poses of 2 bones: pose 0 is the bind pose, pose 1 moves the root 5 on x
+  assertExists(skel.relposes);
   assertEqual(skel.relposes.length, 2 * 2 * 12, "length");
   assertNear(skel.relposes[(0 * 2 + 0) * 12 + 3], 0, 1e-6, "root x, pose 0");
   assertNear(skel.relposes[(1 * 2 + 0) * 12 + 3], 5, 1e-6, "root x, pose 1");
@@ -398,8 +414,8 @@ Deno.test("a model's relative poses are each bone's matrix under its parent", ()
   bare.anims = [];
   for (const v of bare.verts) v.b = [0, 0, 0, 0];
   const none = parse(writeIqm(bare));
-  assertEqual(none.relposes.length, 12, "one identity bone");
-  assertEqual(none.relposes[0], 1, "identity");
+  assertEqual(none.relposes?.length, 12, "one identity bone");
+  assertEqual(none.relposes?.[0], 1, "identity");
 });
 
 Deno.test("an FTE_EVENT extension gives each animation its events by time", () => {
@@ -417,31 +433,33 @@ Deno.test("an FTE_EVENT extension gives each animation its events by time", () =
     m.leadExtension = lead;
     const anims = parse(writeIqm(m)).anims;
     assertEqual(
-      anims[0].events.map((e) => e.code).join(),
+      anims?.[0].events?.map((e) => e.code).join(),
       "5,7,8",
       "by time, a tie after the one before it",
     );
-    assertEqual(anims[0].events[0].data, "first", "its text");
-    assertEqual(anims[1].events.length, 1, "the other animation's");
-    assertEqual(anims[1].events[0].code, 9, "its code");
+    assertEqual(anims?.[0].events?.[0].data, "first", "its text");
+    assertEqual(anims?.[1].events?.length, 1, "the other animation's");
+    assertEqual(anims?.[1].events?.[0].code, 9, "its code");
   }
-  assertEqual(parse(writeIqm()).anims[0].events, undefined, "none without");
+  assertEqual(parse(writeIqm()).anims?.[0].events, undefined, "none without");
 });
 
 Deno.test("an extension list that does not hold up leaves the events out, not the model", () => {
   const m = iqmDefaultModel();
   m.events = [{ anim: 0, t: 0.1, code: 5, data: "x" }];
   const good = writeIqm(m);
-  assertEqual(parse(good).anims[0].events.length, 1, "read");
+  assertEqual(parse(good).anims?.[0].events?.length, 1, "read");
 
-  const patched = (patch) => {
+  type Patch = (v: DataView, length: number) => void;
+  const patched = (patch: Patch) => {
     const b = good.slice();
     patch(new DataView(b.buffer), b.length);
     return parse(b);
   };
-  const ext = (b) => new DataView(b.buffer).getUint32(120, true);
+  const ext = (b: Uint8Array<ArrayBuffer>) =>
+    new DataView(b.buffer).getUint32(120, true);
   const at = ext(good);
-  const cases = {
+  const cases: Record<string, Patch> = {
     "a count that is not whole events": (v) => v.setUint32(at + 4, 17, true),
     "data past the end": (v, len) => v.setUint32(at + 8, len - 8, true),
     "a name outside the text": (v) => v.setUint32(at, 0xffff, true),
@@ -455,7 +473,7 @@ Deno.test("an extension list that does not hold up leaves the events out, not th
     // a count too big, or a list that loops back, still reaches the first
     const reached = label === "a count of a million" ||
       label === "a link to itself";
-    if (skel.anims[0].events !== undefined && reached === false) {
+    if (skel.anims?.[0].events !== undefined && reached === false) {
       throw new Error(label + ": events were read");
     }
   }
@@ -464,7 +482,7 @@ Deno.test("an extension list that does not hold up leaves the events out, not th
 Deno.test("an IQM's meshes of one material are one surface; the others are extra", () => {
   const skel = parse(writeIqm(iqmThreeMeshModel()));
   assertEqual(skel.shader, "a", "the first material");
-  assertEqual(skel.meshNames.join(), "body,arm", "the meshes it draws");
+  assertEqual(skel.meshNames?.join(), "body,arm", "the meshes it draws");
   assertEqual(skel.numverts, 6, "body and arm's vertices");
   assertEqual(skel.numtris, 2, "body and arm's triangles");
   // vertices are numbered as the triangles reach them, wound as a .mdl:
@@ -473,10 +491,11 @@ Deno.test("an IQM's meshes of one material are one surface; the others are extra
   assertEqual(skel.xyz[skel.indexes[1] * 3 + 2], 10, "the second is the top");
   assertEqual(skel.xyz[3 * 3], 200, "arm's first vertex follows body's");
   assertConsistent(skel, "first surface");
+  assertExists(skel.extra);
   assertEqual(skel.extra.length, 1, "one more surface");
   const b = skel.extra[0];
   assertEqual(b.shader, "b", "its material");
-  assertEqual(b.meshNames.join(), "head", "its mesh");
+  assertEqual(b.meshNames?.join(), "head", "its mesh");
   assertEqual(b.numverts, 3, "its own vertices");
   assertEqual(b.xyz[0], 100, "head's vertex 0 is at x 100");
   assertEqual(b.indexes.join(), "0,1,2", "its triangle, numbered by use");
@@ -492,7 +511,7 @@ Deno.test("an IQM of one material stays one surface, whatever its meshes", () =>
   assertEqual(skel.extra, undefined, "no extra");
   assertEqual(skel.numverts, 9, "every vertex");
   assertEqual(skel.numtris, 3, "every triangle");
-  assertEqual(skel.meshNames.join(), "body,head,arm", "every mesh");
+  assertEqual(skel.meshNames?.join(), "body,head,arm", "every mesh");
 });
 
 Deno.test("a material whose meshes have no triangles is not a surface", () => {
@@ -516,9 +535,9 @@ Deno.test("a material whose meshes have no triangles is not a surface", () => {
     },
   );
   const skel = parse(writeIqm(m));
-  assertEqual(skel.extra.length, 1, "a and b only");
-  assertEqual(skel.extra[0].shader, "b", "the one extra is b");
-  assertEqual(skel.meshNames.join(), "body,arm", "the first surface");
+  assertEqual(skel.extra?.length, 1, "a and b only");
+  assertEqual(skel.extra?.[0].shader, "b", "the one extra is b");
+  assertEqual(skel.meshNames?.join(), "body,arm", "the first surface");
 
   // when every mesh is empty, the model has no mesh
   for (const x of m.meshes) x.numTris = 0;
@@ -532,7 +551,7 @@ Deno.test("an IQM's bounds hold the meshes of every surface", () => {
   assertEqual(mod.type, mod_alias, "loaded");
   // head, the second surface, is at x 100 to 110 and arm at 200 to 210
   assertEqual(mod.maxs[0] >= 210, true, "arm's end");
-  const hdr = mod.cache.data;
+  const hdr = aliasOf(mod.cache.data);
   assertEqual(hdr.numverts, 9, "the header counts every surface");
   assertEqual(hdr.numtris, 3, "triangles too");
 });

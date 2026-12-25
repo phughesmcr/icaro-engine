@@ -3,7 +3,6 @@
 // offsets, and seeded random edits of a map. A load either succeeds or raises a
 // HostError, and a failed one stays unloaded (needload) so the next use tries
 // again.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEquals } from "../../support/assert.ts";
 import { FZ_Rng } from "../../support/fuzz.ts";
@@ -83,7 +82,7 @@ let serial = 0;
 const unnamed = new Set<string>();
 
 /** Loads the bytes as a model; "ok", or the Host_Error's message */
-function tryLoad(bytes, ext) {
+function tryLoad(bytes: Uint8Array<ArrayBuffer>, ext: string): string {
   const mod = new types_mod.Model();
   mod.name = "fuzz/__" + serial++ + ext;
   mod.needload = true;
@@ -95,7 +94,8 @@ function tryLoad(bytes, ext) {
   } catch (e) {
     if (!(e instanceof HostError)) {
       throw new Error(
-        mod.name + ": a damaged file raised " + String(e?.stack ?? e),
+        mod.name + ": a damaged file raised " +
+          (e instanceof Error ? e.stack : String(e)),
       );
     }
     assertEquals(
@@ -114,7 +114,12 @@ function tryLoad(bytes, ext) {
 const EDGE = [0, 1, 0x7f, 0x80, 0xff];
 
 /** Every byte, one at a time, set to each edge value and to its own bits flipped */
-export function everyByte(valid, ext, from = 0, to = valid.length) {
+export function everyByte(
+  valid: Uint8Array<ArrayBuffer>,
+  ext: string,
+  from = 0,
+  to = valid.length,
+): number {
   assertEquals(tryLoad(valid, ext), "ok", "the unmodified file loads");
   const bad = valid.slice();
   let failed = 0;
@@ -130,7 +135,12 @@ export function everyByte(valid, ext, from = 0, to = valid.length) {
 }
 
 /** Seeded random edits: a few bytes, a 32 bit word or a truncation */
-export function randomEdits(valid, ext, seed, count) {
+export function randomEdits(
+  valid: Uint8Array<ArrayBuffer>,
+  ext: string,
+  seed: number,
+  count: number,
+): void {
   const rng = FZ_Rng(seed);
   for (let n = 0; n < count; n++) {
     let bad = valid.slice();
@@ -180,7 +190,7 @@ Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk 
     const valid = writeMap(format, smallMap());
     assertEquals(tryLoad(valid, ".bsp"), "ok", "the map as written");
     for (
-      const [lump, what] of [[5, "nodes"], [10, "leafs"]]
+      const [lump, what] of [[5, "nodes"], [10, "leafs"]] as const
     ) {
       const bad = valid.slice();
       // the lump table follows the version; each entry is offset and length
