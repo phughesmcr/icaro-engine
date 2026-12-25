@@ -34,7 +34,7 @@ await import("../../src/render/world_surfaces.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { aliasMaterial } = await import("../support/alias_row.ts");
 const { glWorldMaterialDiffuse } = await import(
-  "../../src/render/materials.ts"
+  "../../src/render/materials/surfaces.ts"
 );
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
 const { rSetAnimatedMaterialDiffuse } = await import(

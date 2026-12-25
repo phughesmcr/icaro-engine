@@ -4,9 +4,8 @@
 // (src/platform/pak_prefetch.ts). The browser's fetch is stood in for: it has
 // already decoded a compressed body, and keeps the response's headers. When the
 // launcher prefetches is in apps/web/tests/intro_test.js.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertJson } from "../support/assert.ts";
+import { assertExists, assertJson } from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import {
   COM_ENGINE_PAK_URL,
@@ -47,7 +46,7 @@ const PAK = Pak_Write([
 
 // A 200 whose body arrives in chunks of 1000 bytes. wire is what the headers
 // say about the transfer.
-function chunked(bytes, wire) {
+function chunked(bytes: Uint8Array<ArrayBuffer>, wire: HeadersInit) {
   let at = 0;
   const body = new ReadableStream({
     pull(controller) {
@@ -58,7 +57,7 @@ function chunked(bytes, wire) {
   return new Response(body, { status: 200, headers: wire });
 }
 
-const TRANSFERS = {
+const TRANSFERS: Record<string, Record<string, string>> = {
   uncompressed: { "content-length": String(PAK.length) },
   "gzip, compressed size as Content-Length": {
     "content-encoding": "gzip",
@@ -68,13 +67,22 @@ const TRANSFERS = {
   "no headers at all": {},
 };
 
+interface FetchRequest {
+  url: string;
+  range: string | null;
+}
+
 // Runs fn with fetch answering answer(url) and recording each request
-async function withFetch(answer, fn) {
+async function withFetch(
+  answer: (url: string, asked: number) => Response,
+  fn: (log: FetchRequest[]) => Promise<void>,
+) {
   const saved = globalThis.fetch;
   const modified = comArgsState.comModified;
-  const log = [];
-  globalThis.fetch = (url, init) => {
-    log.push({ url, range: init?.headers?.Range ?? null });
+  const log: FetchRequest[] = [];
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    log.push({ url, range: new Headers(init?.headers).get("Range") });
     return Promise.resolve().then(() => answer(url, log.length));
   };
   pakForgetPrefetched();
@@ -87,7 +95,7 @@ async function withFetch(answer, fn) {
   }
 }
 
-function assertProgress(seen, message) {
+function assertProgress(seen: number[], message: string) {
   assertJson(seen.at(-1), 1, message + ": ends at 1");
   assertJson(
     seen.indexOf(1),
@@ -129,14 +137,14 @@ for (const [name, wire] of Object.entries(TRANSFERS)) {
     "COM_FetchPak: the base pak is one request without Range: " + name,
     async () => {
       await withFetch(() => chunked(PAK, wire), async (log) => {
-        const seen = [];
+        const seen: number[] = [];
         const pack = await comFetchPak(
           BASE_URL,
           "pak0.pak",
           (v) => seen.push(v),
           true,
         );
-        assertJson(pack.files.length, 1, "loaded");
+        assertJson(pack?.files.length, 1, "loaded");
         assertJson(log, [{ url: BASE_URL, range: null }], "requests");
         assertProgress(seen, name);
       });
@@ -152,8 +160,7 @@ Deno.test("COM_FetchPak: any other pak is still asked its size first", async () 
 });
 
 Deno.test("COM_FetchPak takes the launcher's download, even half done", async () => {
-  let release;
-  const gate = new Promise((resolve) => release = resolve);
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const answer = () => {
     let step = 0;
     const body = new ReadableStream({
@@ -173,7 +180,7 @@ Deno.test("COM_FetchPak takes the launcher's download, even half done", async ()
     pakPrefetch(BASE_URL);
     pakPrefetch(BASE_URL); // once
     await new Promise((resolve) => setTimeout(resolve, 10));
-    const seen = [];
+    const seen: number[] = [];
     const loading = comFetchPak(
       BASE_URL,
       "pak0.pak",
@@ -182,7 +189,7 @@ Deno.test("COM_FetchPak takes the launcher's download, even half done", async ()
     );
     assertJson(seen, [2000 / PAK.length], "joins where the download is");
     release();
-    assertJson((await loading).files.length, 1, "loaded");
+    assertJson((await loading)?.files.length, 1, "loaded");
     assertJson(seen.at(-1), 1, "followed to the end");
     assertJson(log, [{ url: BASE_URL, range: null }], "one request");
   });
@@ -208,7 +215,7 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
           undefined,
           true,
         );
-        assertJson(pack.files.length, 1, name + ": loaded");
+        assertJson(pack?.files.length, 1, name + ": loaded");
         assertJson(log.length, 2, name + ": asked twice");
       },
     );
@@ -218,7 +225,7 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
 Deno.test("the base's mount asks for no pak1, and a server Worker's, given its bytes, for no pak", async () => {
   // at an address of its own: the mounts above are this file system's too
   const url = "https://icaro.test/own/" + PAK_BASE_URL;
-  const answer = (asked) =>
+  const answer = (asked: string) =>
     asked === url ? chunked(PAK, {}) : new Response("", { status: 404 });
   const listing = {
     url: url.replace("pak0.pak", LOOSE_LISTING_FILE),
@@ -229,12 +236,14 @@ Deno.test("the base's mount asks for no pak1, and a server Worker's, given its b
     assertJson(log, [listing, { url, range: null }], "the page's requests");
   });
   const paks = comFetchedPaks();
-  assertJson(paks.get(url).byteLength, PAK.length, "held by the page");
+  const held = paks.get(url);
+  assertExists(held, "held by the page");
+  assertJson(held.byteLength, PAK.length, "held by the page");
   comSetUserPaks(new Map([[url.toLowerCase(), new Blob([PAK])]]));
   assertJson(comFetchedPaks().has(url), false, "the player's own go as Blobs");
   comSetUserPaks(new Map());
   await withFetch(answer, async (log) => {
-    pakHold(url, paks.get(url));
+    pakHold(url, held);
     assertJson(await comAddPakSequence(url), 1, "the Worker's");
     assertJson(
       log.filter((asked) => asked.url.endsWith(".pak")),
@@ -264,7 +273,7 @@ Deno.test("Pak_OnPrefetched names each pak that arrived, taken or not", async ()
     async () => {
       pakPrefetch(BASE_URL);
       await pakTakePrefetched(BASE_URL);
-      const named = [];
+      const named: string[] = [];
       pakOnPrefetched((url) => named.push(url));
       assertJson(named, [BASE_URL], "already arrived");
       pakPrefetch("https://icaro.test/missing");

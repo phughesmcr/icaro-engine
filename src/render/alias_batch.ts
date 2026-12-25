@@ -37,7 +37,7 @@ import {
   ALIAS_INSTANCE_XF1,
   ALIAS_INSTANCE_XF2,
   type AliasMaterial,
-} from "./materials.ts";
+} from "./materials/alias.ts";
 import {
   glDrawAliasFrame,
   rAliasRowTransform,

@@ -1,8 +1,11 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../../support/assert.ts";
-import { keyState } from "../../../src/console/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
+// Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
+
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { makeScore, NamedPic, picName } from "../../support/hud_fakes.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 
 const common = await import("../../../src/console/args.ts");
 const sys = await import("../../../src/platform/sys.ts");
@@ -37,7 +40,7 @@ const server = await import("../../../src/sim/rules_cvars.ts");
 const q = await import("../../../src/games/quake/constants.ts");
 
 Deno.test("the mission packs' arguments and directories are the content's", () => {
-  const seen = [];
+  const seen: string[] = [];
   const argv = ["quake", "-rogue", "-expansion", "-game", "mymod"];
   try {
     common.comSetContent({
@@ -72,7 +75,7 @@ Deno.test("mission_pack is C's !standard_quake for each way to start a pack", ()
         [["-quoth"], true],
         [["-game", "Rogue"], true],
         [["-game", "mymod"], false],
-      ]
+      ] as const
     ) {
       common.comInitArgv(["quake", ...args]);
       assertEqual(comArgsState.missionPack, expected, args.join(" "));
@@ -130,7 +133,7 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
 });
 
 Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () => {
-  const flags = (...args) => {
+  const flags = (...args: string[]) => {
     common.comInitArgv(["quake", ...args]);
     return [
       quakeArgsState.rogue,
@@ -189,7 +192,8 @@ Deno.test("the keys menu lists the laser cannon for hipnotic and mg3, Mjolnir fo
 });
 
 Deno.test("COM_GameDirArgs: the directories to mount, in common.c order", () => {
-  const dirs = (...args) => common.comGameDirArgs(["quake", ...args]).join();
+  const dirs = (...args: string[]) =>
+    common.comGameDirArgs(["quake", ...args]).join();
   assertEqual(dirs(), "", "standard Quake");
   assertEqual(dirs("-quoth"), "quoth", "-quoth mounts quoth only");
   assertEqual(
@@ -260,7 +264,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
 });
 
 // A pack with one file (see game_files_test.ts)
-function makePak(name, text) {
+function makePak(name: string, text: string): Uint8Array {
   const body = new TextEncoder().encode(text);
   const dirofs = 12 + body.length;
   const bytes = new Uint8Array(dirofs + 64);
@@ -298,7 +302,11 @@ Deno.test("COM_AddGameDirectory: the game directory's paks are searched before i
       "missing game dir adds nothing",
     );
 
-    const text = (name) => new TextDecoder().decode(pak.comFindFile(name).data);
+    const text = (name: string) => {
+      const found = pak.comFindFile(name);
+      assertExists(found, name);
+      return new TextDecoder().decode(found.data);
+    };
     assertEqual(text("mptest/progs.dat"), "rogue", "game dir overrides id1");
     assertEqual(
       text("mptest/only_id1.txt"),
@@ -314,10 +322,13 @@ Deno.test("COM_AddGameDirectory: the game directory's paks are searched before i
 // Draws the status bar with recording Draw_* stand-ins. Returns the pics
 // drawn as "name@x,y" (y relative to the status bar), the characters and the
 // fills.
-function drawSbar(game, clState) {
-  const pics = [];
-  const chars = [];
-  const fills = [];
+function drawSbar(
+  game: "hipnotic" | "rogue" | null,
+  clState: Partial<typeof client_cl> & { statValues?: Record<number, number> },
+) {
+  const pics: string[] = [];
+  const chars: [x: number, y: number, code: number][] = [];
+  const fills: [x: number, y: number, w: number, h: number, c: number][] = [];
   const { statValues, ...fields } = clState;
   const cl = {
     stats: new Int32Array(32),
@@ -337,8 +348,7 @@ function drawSbar(game, clState) {
     cl.stats[Number(k)] = v;
   }
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  const restoreWindow = stubWindow({ devicePixelRatio: 1 });
   // an opaque bar: the translucent default draws through the overlay canvas
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1;
@@ -353,15 +363,17 @@ function drawSbar(game, clState) {
   try {
     let base = 0;
     let measuring = false;
-    TC_BindClient({
-      drawPicFromWad: (name) => ({ name }),
-      drawPic: (x, y, pic) => {
-        if (measuring) base = y;
-        else pics.push(pic.name + "@" + x + "," + (y - base));
-      },
-      drawCharacter: (x, y, c) => chars.push([x, y - base, c]),
-      drawFill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
-    });
+    TC_BindClient(
+      {
+        drawPicFromWad: (name) => new NamedPic(name),
+        drawPic: (x, y, pic) => {
+          if (measuring) base = y;
+          else pics.push(picName(pic) + "@" + x + "," + (y - base));
+        },
+        drawCharacter: (x, y, c) => chars.push([x, y - base, c]),
+        drawFill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
+      } satisfies Partial<ClientServices>,
+    );
     sbar.sbarInit();
     sbarState.sbLines = 48; // status bar and inventory
 
@@ -372,7 +384,7 @@ function drawSbar(game, clState) {
 
     sbar.sbarDraw();
   } finally {
-    if (!hadWindow) delete globalThis.window;
+    restoreWindow();
     sbar_common.scr_sbaralpha.value = oldAlpha;
     sbar_common.scr_hudstyle.value = oldStyle;
     restoreArgs();
@@ -384,7 +396,11 @@ function drawSbar(game, clState) {
   return { pics, chars, fills };
 }
 
-function assertDrawn(pics, expected, message) {
+function assertDrawn(
+  pics: string[],
+  expected: string[],
+  message: string,
+): void {
   for (const p of expected) {
     if (pics.includes(p) === false) {
       throw new Error(`${message}: ${p} not drawn in ${pics.join(" ")}`);
@@ -392,7 +408,7 @@ function assertDrawn(pics, expected, message) {
   }
 }
 
-function assertNotDrawn(pics, prefix, message) {
+function assertNotDrawn(pics: string[], prefix: string, message: string): void {
   const found = pics.find((p) => p.startsWith(prefix));
   if (found !== undefined) throw new Error(`${message}: ${found} drawn`);
 }
@@ -456,7 +472,7 @@ Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face",
     server.teamplay.value = 4; // Capture the Flag
     const { pics, chars, fills } = drawSbar("rogue", {
       maxclients: 4,
-      scores: [{ name: "p", colors: 0x00, frags: 12 }],
+      scores: [makeScore({ name: "p", frags: 12 })],
     });
     assertDrawn(pics, ["r_teambord@112,0"], "team border");
     assertNotDrawn(pics, "face", "no face");
@@ -474,7 +490,7 @@ Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face",
     assertDrawn(
       drawSbar("rogue", {
         maxclients: 4,
-        scores: [{ name: "p", colors: 0, frags: 0 }],
+        scores: [makeScore({ name: "p" })],
       }).pics,
       ["face1@112,0"],
       "face outside CTF modes",
@@ -514,7 +530,7 @@ if (cvar.cvarFindVar("teamplay") === null) {
   cvar.cvarRegisterVariable(server.teamplay);
 }
 
-function gameOptionsKeys(...presses) {
+function gameOptionsKeys(...presses: number[]): void {
   cmd.cmdExecuteString("menu_gameoptions");
   for (const k of presses) menu_dispatch.mKeydown(k);
 }

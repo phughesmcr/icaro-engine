@@ -1,10 +1,12 @@
 // status_hud.ts: the status bar lines and sbarDraw's tiles beside a scaled
 // status bar (Ironwail scr_sbarscale).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
 import { assertEqual } from "../../support/assert.ts";
+import { makeScore } from "../../support/hud_fakes.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubWindow({ devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const sbar_common = await import(
   "../../../src/games/quake/status_bar_common.ts"
@@ -75,11 +77,11 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
 Deno.test("two-column scoreboard fits 15-character names in 320 pixels", () => {
   const scores = [];
   for (let i = 0; i < 24; i++) {
-    scores.push({
+    scores.push(makeScore({
       name: String.fromCharCode(65 + (i % 26)).repeat(15),
       colors: 0x12,
       frags: 100 - i,
-    });
+    }));
   }
   const restoreCl = TC_Set(cl, {
     scores,
@@ -88,14 +90,17 @@ Deno.test("two-column scoreboard fits 15-character names in 320 pixels", () => {
     gametype: 1,
   });
   const saved = { ...qcServices };
-  const chars = [];
-  const fills = [];
-  Object.assign(qcServices, {
-    drawCachePic: () => null,
-    drawPic: () => {},
-    drawFill: (x, y, w) => fills.push([x, y, w]),
-    drawCharacter: (x, y, c) => chars.push([x, y, c]),
-  });
+  const chars: [x: number, y: number, code: number][] = [];
+  const fills: [x: number, y: number, width: number][] = [];
+  Object.assign(
+    qcServices,
+    {
+      drawCachePic: () => null,
+      drawPic: () => {},
+      drawFill: (x, y, w) => fills.push([x, y, w]),
+      drawCharacter: (x, y, c) => chars.push([x, y, c]),
+    } satisfies Partial<ClientServices>,
+  );
   try {
     sbar.sbarDeathmatchOverlay();
     let maxX = 0;
