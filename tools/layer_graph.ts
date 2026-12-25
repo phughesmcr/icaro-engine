@@ -53,6 +53,8 @@ const RANK = {
 
 type Layer = keyof typeof RANK;
 
+type LayerPair = readonly [from: Layer, to: Layer];
+
 /** The files whose layer isn't their folder's, by path. */
 type Layers = Readonly<Record<string, Layer>>;
 
@@ -196,13 +198,10 @@ const TARGET_SPECIFIC: ReadonlySet<Layer> = new Set(["browser", "deno"]);
 const NEUTRAL: ReadonlySet<Layer> = new Set(["core", "render", "game"]);
 
 /** Layers of the same rank that may not import each other: [from, to]. */
-const SIBLINGS: readonly (readonly [from: Layer, to: Layer])[] = [[
-  "render",
-  "game",
-], ["game", "render"]];
+const SIBLINGS: readonly LayerPair[] = [["render", "game"], ["game", "render"]];
 
 /** Layers whose code may not name Quake's content. */
-const NAME_CHECKED = new Set([
+const NAME_CHECKED: ReadonlySet<Layer> = new Set([
   "platform",
   "browser",
   "deno",
@@ -555,7 +554,7 @@ function readTypeImports(ast: File): Omit<Import, "kind">[] {
  */
 function readQuakeNames(ast: File): string[] {
   const found = new Set<string>();
-  const importPaths = new Set<Node | null | undefined>();
+  const importPaths = new Set<Node>();
   const addMatches = (text: string, pattern: RegExp) => {
     for (const [name] of text.matchAll(pattern)) {
       const key = name.toLowerCase();
@@ -572,7 +571,9 @@ function readQuakeNames(ast: File): string[] {
       case "ImportExpression":
       case "ExportAllDeclaration":
       case "ExportNamedDeclaration":
-        importPaths.add(n.source);
+        if (n.source !== null && n.source !== undefined) {
+          importPaths.add(n.source);
+        }
         break;
       case "StringLiteral":
         if (!importPaths.has(n)) addText(n.value);
