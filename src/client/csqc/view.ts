@@ -698,7 +698,8 @@ function csqcViewFrom(num: number): void {
 
   if (
     csqcView.engine && hasBody === false && num !== cl.viewentity &&
-    body !== undefined && body.model !== null
+    body !== undefined && body.model !== null &&
+    clAttachedUnder(body, num) === false
   ) {
     csqcViewAdd(body);
   }

@@ -753,6 +753,64 @@ Deno.test("csqc scene: VF_VIEWENTITY goes by an edict's entnum, but not a portal
     assertEqual([plain, stand, portal].map(hidden).join(), "false,true,false");
   }));
 
+Deno.test("csqc scene: VF_VIEWENTITY takes an edict with no entnum by minus its number, and a whole number", () =>
+  withViewScene((engine) => {
+    csqcViewAddEntities(1);
+    const plain = addEdict({});
+    const number = plain.csqcKey;
+    assert(number < 0, "minus the edict's: " + number);
+    viewFrom(number);
+    assertEqual(
+      [...engine, plain].map(hidden).join(),
+      "false,false,false,true",
+    );
+    viewFrom(42.9);
+    assertEqual(
+      [...engine, plain].map(hidden).join(),
+      "false,false,true,false",
+    );
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY 0 hides nothing, an entity without a number neither", () =>
+  withViewScene((engine) => {
+    engine[2]._entityIndex = undefined;
+    csqcViewAddEntities(1);
+    viewFrom(0);
+    assertEqual(engine.map(hidden).join(), "false,false,false");
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY adds no body to a second scene without the engine's entities", () =>
+  withViewScene((_engine, body) => {
+    csqcViewAddEntities(1);
+    viewFrom(40);
+    assertEqual(scene().includes(body), true);
+    csqcViewClearScene(320, 200);
+    viewFrom(40);
+    assertEqual(scene().length, 0);
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY leaves out a player attached to its entity, set once or twice", () =>
+  withViewScene((_engine, body) => {
+    const { tagEntity } = body;
+    body.tagEntity = 40;
+    try {
+      csqcViewAddEntities(1);
+      for (const time of ["once", "twice"]) {
+        viewFrom(40);
+        const drawn = scene().includes(body) && hidden(body) === false;
+        assertEqual(drawn, false, time);
+      }
+      viewFrom(42);
+      assertEqual(
+        scene().includes(body) && !hidden(body),
+        true,
+        "from another",
+      );
+    } finally {
+      body.tagEntity = tagEntity;
+    }
+  }));
+
 Deno.test("csqc scene: with chase_active VF_VIEWENTITY leaves no entity out", () => {
   const chase = cvarVariableString("chase_active");
   cvarSet("chase_active", "1");
