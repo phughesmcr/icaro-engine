@@ -40,8 +40,14 @@ await import("../../../src/host/startup.ts");
 const cvarModule = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const input = await import("../../../src/platform/browser/web_input.ts");
+const { inClearAllStates } = await import(
+  "../../../src/platform/browser/input/keyboard.ts"
+);
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
+const { inWebPort } = await import(
+  "../../../src/platform/ports/in_web_port.ts"
+);
 // The drivers this file loads, as a root's compose installs them
 const { inputDriverDefaults, inputDriverInstall } = await import(
   "../../../src/platform/ports/input_port.ts"
@@ -1547,6 +1553,107 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
         hostTiming.hostFrametime = savedFrametime;
         cl.viewangles[1] = savedYaw;
         xr.lookX = 0;
+      }
+    });
+  });
+});
+
+Deno.test("an XR button held as the states are cleared is let go, then does nothing until it is pressed again", async () => {
+  await withFakeXR(({ fake, scene }) => {
+    webxr.xrInit(scene);
+    fake.fire("sessionstart");
+    const controller = (handedness) => ({
+      handedness,
+      gamepad: {
+        axes: [0, 0, 0, 0],
+        buttons: Array.from(
+          { length: 6 },
+          () => ({ pressed: false, value: 0 }),
+        ),
+      },
+    });
+    const left = controller("left");
+    const right = controller("right");
+    fake.renderer.xr.session = { inputSources: [left, right] };
+    const hold = ({ gamepad }, index, isDown) =>
+      gamepad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+
+    withInputDom(input, () => {
+      const { keyEvent, cbufAddText } = inWebPort;
+      const savedYaw = cl.viewangles[1];
+      const sent = [];
+      const frame = () => {
+        sent.length = 0;
+        input.inCommands();
+        return sent.join(" ");
+      };
+      const { K_ENTER, K_ESCAPE, K_MOUSE1, K_SPACE, K_UPARROW } = keyCodes;
+      const { key_game, key_menu } = keyCodes;
+      // what each sends as it goes down, and what lets go of it ("" for a
+      // command that has no release)
+      const cases = [
+        ["right trigger", key_game, right, 0, "+" + K_MOUSE1, "-" + K_MOUSE1],
+        ["left trigger", key_game, left, 0, "+" + K_SPACE, "-" + K_SPACE],
+        ["A", key_game, right, 4, "+" + K_SPACE, "-" + K_SPACE],
+        ["B", key_game, right, 5, "impulse 10\n", ""],
+        ["X", key_game, left, 4, "impulse 12\n", ""],
+        ["Y", key_game, left, 5, "+" + K_ESCAPE, "-" + K_ESCAPE],
+        ["left grip", key_game, left, 1, "+use\n", "-use\n"],
+        ["right grip", key_game, right, 1, "+use\n", "-use\n"],
+        ["A in a menu", key_menu, right, 4, "+" + K_ENTER, "-" + K_ENTER],
+      ];
+      try {
+        inWebPort.keyEvent = (key, down) => sent.push((down ? "+" : "-") + key);
+        inWebPort.cbufAddText = (text) => sent.push(text);
+        for (const [name, dest, source, index, down, up] of cases) {
+          keyState.keyDest = dest;
+          hold(source, index, true);
+          assertEqual(frame(), down, name + ": pressed");
+
+          sent.length = 0;
+          inClearAllStates();
+          if (up !== "") {
+            assertEqual(sent.includes(up), true, name + ": let go");
+          }
+          assertEqual(frame(), "", name + ": still held");
+          inClearAllStates();
+          assertEqual(frame(), "", name + ": after a second clear");
+          hold(source, index, false);
+          assertEqual(frame(), "", name + ": released");
+
+          hold(source, index, true);
+          assertEqual(frame(), down, name + ": the next press");
+          hold(source, index, false);
+          assertEqual(frame(), up, name + ": its release");
+        }
+
+        // a stick pushed in a menu, then a snap turn in game
+        keyState.keyDest = key_menu;
+        left.gamepad.axes[3] = -1;
+        assertEqual(frame(), "+" + K_UPARROW, "stick up");
+        inClearAllStates();
+        assertEqual(frame(), "", "stick still up");
+        left.gamepad.axes[3] = 0;
+        assertEqual(frame(), "", "stick let go");
+
+        keyState.keyDest = key_game;
+        cvarModule.cvarSet("xr_snapturn", "45");
+        cl.viewangles[1] = 0;
+        right.gamepad.axes[2] = 1;
+        const turn = () => {
+          input.inCommands();
+          input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+          return cl.viewangles[1];
+        };
+        assertEqual(turn(), -45, "snaps");
+        inClearAllStates();
+        assertEqual(turn(), -45, "a held stick doesn't snap again");
+      } finally {
+        inWebPort.keyEvent = keyEvent;
+        inWebPort.cbufAddText = cbufAddText;
+        cvarModule.cvarSet("xr_snapturn", "0");
+        cl.viewangles[1] = savedYaw;
+        keyState.keyDest = key_game;
       }
     });
   });
