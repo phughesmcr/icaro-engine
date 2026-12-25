@@ -667,9 +667,8 @@ function svClientStep(
     case -1:
       break;
 
-    default: {
-      const _exhaustive: never = movetype;
-    }
+    default:
+      movetype satisfies never;
   }
 
   svLinkEdict(sv.world, ent, true);

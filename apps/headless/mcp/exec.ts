@@ -155,8 +155,11 @@ export type ExecArgs = {
 
 // A run ending early
 class Stop extends Error {
-  constructor(readonly ended: ExecEnded, message: string) {
+  readonly ended: ExecEnded;
+
+  constructor(ended: ExecEnded, message: string) {
     super(message);
+    this.ended = ended;
   }
 }
 

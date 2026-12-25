@@ -5,7 +5,6 @@ import { assertEqual, assertNear } from "../support/assert.ts";
 import { _hostFilterTime, _hostNetFrame } from "../../src/host/frame.ts";
 import { host_maxfps } from "../../src/sim/rules_cvars.ts";
 import { HOST_NETINTERVAL, hostTiming } from "../../src/sim/frame_clock.ts";
-import { host_timescale } from "../../src/host/frame_cvars.ts";
 import { scrState } from "../../src/ui/screen_state.ts";
 import { TC_RestoreState, TC_SetState } from "../support/client_bind.ts";
 

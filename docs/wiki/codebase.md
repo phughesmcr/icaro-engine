@@ -156,8 +156,8 @@ What is left from the upgrade to r188 is in [renderer](renderer.md#threejs-r188)
 - No test fails when a frame allocates, so that rule rests on review, and none
   checks a drawn frame's pixels.
 - CI measures no coverage, runs no benchmarks and scans no licences or
-  dependencies. `deno task check` covers only some of the JavaScript in `tools/`
-  and `content/base/`.
+  dependencies. `deno task check` type-checks no JavaScript: it only resolves
+  the imports of the `.js` files it reaches.
 - `src/fx/particle_script.ts` is about 2,800 lines.
 - Splitting `sv_main.c`'s port made sending 3.7% slower on `lq_e1m3`. That is within
   the map's noise of about 6%, and no cause was found.

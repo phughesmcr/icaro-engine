@@ -282,13 +282,12 @@ export function modLoadSpriteModel(mod: Model, buffer: ArrayBuffer): void {
           pos = result.nextOffset;
           break;
         }
-        default: {
-          const exhaustive: never = frametype;
+        default:
+          frametype satisfies never;
           comHostError(
-            "Mod_LoadSpriteModel: invalid frame type " + exhaustive + " in " +
+            "Mod_LoadSpriteModel: invalid frame type " + frametype + " in " +
               mod.name,
           );
-        }
       }
 
       psprite.frames[i] = fdesc;
