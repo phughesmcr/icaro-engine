@@ -1,9 +1,9 @@
-// @ts-nocheck: the fake page is untyped
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
 import {
   byId,
   fingers,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import { ca_connected } from "../../../../src/platform/key_codes.ts";
@@ -16,14 +16,23 @@ import {
   touch_lefthanded,
 } from "../../../../src/platform/browser/touch/touch_cvars.ts";
 
-const setHints = (value) => {
+const setHints = (value: number) => {
   touch_hints.value = value;
   touch_hints.string = String(value);
 };
 
+interface HintsPage extends TouchPage {
+  cl: { intermission: number };
+  cls: { state: number; demoplayback: boolean };
+  run(ms?: number): void;
+  label: TouchPage["body"];
+  text(): string | null;
+  setWeapons(v: boolean): void;
+}
+
 // The controls up in a level, the hints starting over. `run(ms)` passes
 // frames; `text()` is the hint on screen, or null
-async function withHints(fn) {
+async function withHints(fn: (page: HintsPage) => void) {
   const saved = { ...touchPort };
   const now = performance.now;
   let time = 0;
@@ -43,7 +52,7 @@ async function withHints(fn) {
         cls,
         hasWeapons: () => weapons,
         cbufAddText: () => {},
-        cvarSetValue: (name, value) =>
+        cvarSetValue: (name: string, value: number) =>
           name === "touch_hints" && setHints(value),
       });
       performance.now = () => time;
@@ -58,6 +67,7 @@ async function withHints(fn) {
       setHints(1);
       run();
       const label = byId(page.body, "touch-hint");
+      assertExists(label);
       return fn({
         ...page,
         cl,
@@ -65,7 +75,9 @@ async function withHints(fn) {
         run,
         label,
         text: () => label.style.display === "none" ? null : label.textContent,
-        setWeapons: (v) => weapons = v,
+        setWeapons: (v) => {
+          weapons = v;
+        },
       });
     });
   } finally {
@@ -76,7 +88,7 @@ async function withHints(fn) {
 }
 
 // Does what the hint on screen asks
-function obey({ touched, run }, which) {
+function obey({ touched, run }: HintsPage, which: number) {
   if (which === 0) {
     touched.down(1, 150, 300);
     touched.move(1, 150, 220);
@@ -93,9 +105,9 @@ function obey({ touched, run }, which) {
 Deno.test("hints: one at a time, each gone once done, then never again", () =>
   withHints((page) => {
     const { text, run, label } = page;
-    const seen = [];
+    const seen: string[] = [];
     for (let i = 0; i < 4; i++) {
-      seen.push(text());
+      seen.push(text() ?? "");
       assertEqual(touch_hints.value, 1, "not yet seen");
       obey(page, i);
     }
@@ -114,9 +126,9 @@ Deno.test("hints: each goes after a few seconds, and one done early is skipped",
     const { text, run } = page;
     obey(page, 1); // looks around while the move hint is up
     run(4000);
-    assert(/move/.test(text()), text());
+    assert(/move/.test(text() ?? ""), "" + text());
     run(3000);
-    assert(/FIRE/.test(text()), "look skipped: " + text());
+    assert(/FIRE/.test(text() ?? ""), "look skipped: " + text());
     run(13000);
     assertEqual(touch_hints.value, 0);
   }));
@@ -138,14 +150,14 @@ Deno.test("hints: none in a demo, the layout editor, with a gamepad or out of a 
         ],
         [() => cls.state = 0, () => cls.state = ca_connected, "no game"],
         [() => cl.intermission = 1, () => cl.intermission = 0, "intermission"],
-      ]
+      ] satisfies [on: () => void, off: () => void, name: string][]
     ) {
       on();
       run(20000);
       assertEqual(text(), null, name);
       off();
       run();
-      assert(/move/.test(text()), "back after " + name);
+      assert(/move/.test(text() ?? ""), "back after " + name);
     }
     assertEqual(touch_hints.value, 1, "none counted as seen");
   }));
@@ -160,12 +172,12 @@ Deno.test("hints: without weapons the weapons hint waits for the first one", () 
     assertEqual(touch_hints.value, 2, "still owed");
     setHints(1); // Show Hints, while only the weapons one is owed
     run();
-    assert(/move/.test(text()), "all of them again: " + text());
+    assert(/move/.test(text() ?? ""), "all of them again: " + text());
     for (let i = 0; i < 3; i++) obey(page, i);
     assertEqual(touch_hints.value, 2, "owed again");
     setWeapons(true);
     run();
-    assert(/weapon/.test(text()), text());
+    assert(/weapon/.test(text() ?? ""), "" + text());
     run(7000);
     assertEqual(touch_hints.value, 0);
   }));
@@ -176,7 +188,7 @@ Deno.test("hints: upright, each sits on its controls, or above the crosshair wit
       try {
         window.innerWidth = width;
         window.innerHeight = height;
-        label.offsetHeight = 50;
+        Object.assign(label, { offsetHeight: 50 });
         touch.touchFrame(); // lays the controls out
         fingers(body, width, height).centre("touch-fire"); // boxes this size
         for (let step = 0; step < 4; step++) {
@@ -189,12 +201,14 @@ Deno.test("hints: upright, each sits on its controls, or above the crosshair wit
             bottom > height / 2 || top < height / 2,
             `${at}: ${bottom} is off the crosshair`,
           );
-          const fire = styleBox(byId(body, "touch-weapon-next"), width, height);
+          const next = byId(body, "touch-weapon-next");
+          assertExists(next);
+          const fire = styleBox(next, width, height);
           if (step >= 2) assert(bottom >= height - fire.top, at + " over WPN");
           run(6200);
         }
       } finally {
-        delete label.offsetHeight;
+        Reflect.deleteProperty(label, "offsetHeight");
         window.innerWidth = 640;
         window.innerHeight = 480;
       }
@@ -210,7 +224,7 @@ Deno.test("hints: none for a button the layout hides", () =>
     touched.move(1, 150, 220);
     touched.up(1);
     run(7000); // past look
-    assert(/weapon/.test(text()), "no FIRE hint: " + text());
+    assert(/weapon/.test(text() ?? ""), "no FIRE hint: " + text());
   }));
 
 Deno.test("hints: each is wholly above or below the crosshair, on either hand", async () => {

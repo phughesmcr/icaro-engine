@@ -3,7 +3,8 @@
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
 // because netInit registers the drivers once per process, and
 // tests/platform/browser/net/webrtc_test.ts relies on it not having run.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { stubGlobal } from "../support/stub_global.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -19,63 +20,44 @@ const { noClientPorts, wireServerPorts } = await import(
 );
 wireServerPorts(noClientPorts);
 
-// netMultiplayerAvailable (src/net/rooms.ts) after a real netInit:
-// the menus
-// ask it before the room list and Start Game, so a browser whose only remote
-// transport is WebRTC (rooms hosted in browsers) must count. Its own file
-// because netInit registers the drivers once per process, and
-// tests/platform/browser/net/webrtc_test.ts relies on it not having run.
 // netInit and the drivers print through conPrintf; keep the output quiet.
-async function quietly(fn) {
+async function quietly(fn: () => void): Promise<void> {
   const original = console.log;
   console.log = () => {};
   try {
-    return await fn();
+    await fn();
   } finally {
     console.log = original;
   }
 }
 
-// Deno has WebSocket; take it away so netInit sees only the transports a test gives it. Restored afterwards.
-const TRANSPORTS = ["WebSocket", "RTCPeerConnection"];
-
-async function withTransports(given, fn) {
-  const saved = {};
-  for (const name of TRANSPORTS) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-    delete globalThis[name];
-  }
+/**
+ * Runs `fn` with `rtc` as the only transport the page has: Deno's own
+ * WebSocket is hidden.
+ */
+async function withTransport(
+  rtc: unknown,
+  fn: () => Promise<void>,
+): Promise<void> {
+  using _ws = stubGlobal("WebSocket", undefined);
+  using _rtc = stubGlobal("RTCPeerConnection", rtc);
   // The WebRTC driver registers its page-hide handler on window.
-  const hadWindow = "window" in globalThis;
-  if (hadWindow === false) {
-    globalThis.window = { addEventListener() {} };
-  }
-  Object.assign(globalThis, given);
-  try {
-    return await fn();
-  } finally {
-    for (const name of TRANSPORTS) {
-      delete globalThis[name];
-      if (saved[name] !== undefined) {
-        Object.defineProperty(globalThis, name, saved[name]);
-      }
-    }
-    if (hadWindow === false) delete globalThis.window;
-  }
+  using _window = stubGlobal("window", { addEventListener() {} });
+  await fn();
 }
 
 // One test, in order: netInit keeps a driver level once it has set it, so
 // the case with no transports has to run first.
 Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
-  await withTransports({}, async () => {
+  await withTransport(undefined, async () => {
     await quietly(() => netInit());
     if (netMultiplayerAvailable() !== false) {
       throw new Error("no remote transport: expected false");
     }
   });
 
-  await withTransports(
-    { RTCPeerConnection: FakeRTCPeerConnection },
+  await withTransport(
+    FakeRTCPeerConnection,
     async () => {
       await quietly(() => netInit());
       if (netMultiplayerAvailable() !== true) {

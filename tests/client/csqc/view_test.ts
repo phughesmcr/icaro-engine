@@ -1,7 +1,6 @@
 // The view a client program draws with (view.ts): the refdef its
 // properties make, and project and unproject, after Quakespasm-Spiked's
 // PF_cl_computerefdef, PF_cl_project and PF_cl_unproject.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
 import {
@@ -32,8 +31,19 @@ import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
 await import("../../support/client_calls.ts");
 
+/** csqcView's fields, with plain arrays for its vectors */
+type ViewProps = Partial<
+  Omit<typeof csqcView, "origin" | "angles"> & {
+    origin: number[];
+    angles: number[];
+  }
+>;
+
 /** fn with the program's view set; the rest as clearscene leaves it */
-function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {
+function withView<T>(
+  { origin = [0, 0, 0], angles = [0, 0, 0], ...props }: ViewProps,
+  fn: () => T,
+): T {
   const saved = { ...csqcView };
   const savedOrigin = new Float32Array(csqcView.origin);
   const savedAngles = new Float32Array(csqcView.angles);
@@ -57,7 +67,7 @@ function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {
   }
 }
 
-function near(a, b, eps, what) {
+function near(a: number, b: number, eps: number, what: string) {
   assert(Math.abs(a - b) <= eps, `${what}: ${a} is not ${b}`);
 }
 
@@ -139,7 +149,7 @@ Deno.test("csqc view: VF_* properties set are read back", () => {
   try {
     withView({}, () => {
       const ret = new Float32Array(3);
-      const get = (prop) => {
+      const get = (prop: number) => {
         ret.fill(0);
         csqcViewGet(prop, ret);
         return [ret[0], ret[1], ret[2]].join();

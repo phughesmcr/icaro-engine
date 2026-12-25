@@ -3,10 +3,11 @@
 // cvars it changes are not saved. Text from the player's own local server (a
 // loopback client of an active server) runs as in id's C. The engine runs
 // headless (apps/headless/host.ts), so the commands are the real ones.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { assert } from "../../support/assert.ts";
+import { assert, assertExists } from "../../support/assert.ts";
+import { makeSocket } from "../../support/make_socket.ts";
+import { required } from "../../support/required.ts";
 import {
   headlessInit,
   headlessMap,
@@ -44,15 +45,15 @@ import { TD_WithBasePak } from "../../support/test_data.ts";
 import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
-function aliasExists(name) {
+function aliasExists(name: string): boolean {
   for (const a of cmdState.cmdAlias.values()) {
     if (a.name.toLowerCase() === name) return true;
   }
@@ -60,9 +61,9 @@ function aliasExists(name) {
 }
 
 function storageSnapshot() {
-  const out = {};
+  const out: Record<string, string | null> = {};
   for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
+    const key = required(localStorage.key(i));
     out[key] = localStorage.getItem(key);
   }
   return JSON.stringify(out, Object.keys(out).sort());
@@ -70,9 +71,9 @@ function storageSnapshot() {
 
 // Runs fn with the client on a remote connection: any socket but the
 // loopback one. Nothing here runs a frame, so the fake socket is never used.
-function asRemote(fn) {
+function asRemote(fn: () => void) {
   const saved = cls.netcon;
-  cls.netcon = { address: "wss://host.example/room" };
+  cls.netcon = makeSocket({ address: "wss://host.example/room" });
   try {
     fn();
   } finally {
@@ -82,8 +83,8 @@ function asRemote(fn) {
 
 // Stuffs each message in turn and runs the command buffer, collecting the
 // console lines (developer 1 shows the refusals)
-function stuff(...messages) {
-  const lines = [];
+function stuff(...messages: string[]): string {
+  const lines: string[] = [];
   cmdExecuteString("developer 1", srcCommand);
   conSetAgentHook((txt) => lines.push(txt));
   try {
@@ -110,7 +111,7 @@ Deno.test("stufftext: the player's own server is local and fully trusted", () =>
 });
 
 // Records the arguments of each "stufftest" command cbufExecute runs
-const stuffed = [];
+const stuffed: string[] = [];
 cmdAddCommand("stufftest", () => stuffed.push(cmdArgv(1)));
 
 Deno.test("stufftext runs a command split across messages only once whole", () => {
@@ -248,7 +249,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
     });
     assert(keyState.keybindings[K_F11] === binding, "the alias ran");
     assert(
-      cvarFindVar("r_skyfog").string === "0.25",
+      cvarFindVar("r_skyfog")?.string === "0.25",
       "the cvar was set instead",
     );
   } finally {
@@ -322,10 +323,10 @@ Deno.test("stufftext: allowed commands from a remote host still run", () => {
 });
 
 Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect", () => {
-  const top = cvarFindVar("topcolor");
-  const bottom = cvarFindVar("bottomcolor");
-  const viewsize = cvarFindVar("viewsize");
-  const skyfog = cvarFindVar("r_skyfog");
+  const top = required(cvarFindVar("topcolor"), "topcolor");
+  const bottom = required(cvarFindVar("bottomcolor"), "bottomcolor");
+  const viewsize = required(cvarFindVar("viewsize"), "viewsize");
+  const skyfog = required(cvarFindVar("r_skyfog"), "r_skyfog");
   cmdExecuteString("color 1 2", srcCommand); // the player's own
   cmdExecuteString("viewsize 100", srcCommand);
   cmdExecuteString("r_skyfog 0.5", srcCommand);
@@ -368,7 +369,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
     "Cvar_WriteVariables wrote the host's viewsize",
   );
   hostWriteConfiguration();
-  const config = localStorage.getItem("quake_config");
+  const config = required(localStorage.getItem("quake_config"), "the config");
   assert(
     config.includes('topcolor "1"') && config.includes('bottomcolor "2"') &&
       config.includes('viewsize "100"'),

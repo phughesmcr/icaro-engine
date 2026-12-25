@@ -1,8 +1,8 @@
 // A program's skeleton objects (skeleton_object.ts): the pool, building bones
 // from an animation, and the pose an entity is given.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import { required } from "../../support/required.ts";
 import { writeIqm } from "../../support/iqm_writer.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
 import { Model } from "../../../src/sim/model/types.ts";
@@ -33,10 +33,10 @@ function load() {
   return mod;
 }
 
-function withPool(fn) {
+function withPool(fn: () => void) {
   csqcSkelClear();
   try {
-    return fn();
+    fn();
   } finally {
     csqcSkelClear();
   }
@@ -44,8 +44,8 @@ function withPool(fn) {
 
 Deno.test("skeleton objects: a handle is a slot and one, a freed one is gone", () =>
   withPool(() => {
-    const a = skelObjCreate(2);
-    const b = skelObjCreate(2);
+    const a = required(skelObjCreate(2));
+    const b = required(skelObjCreate(2));
     assertEqual(a.handle, 1, "slot 0 is 1: 0 is none");
     assertEqual(b.handle, 2);
     assert(skelObjGet(1) === a && skelObjGet(2) === b, "found by handle");
@@ -60,13 +60,13 @@ Deno.test("skeleton objects: a handle is a slot and one, a freed one is gone", (
     a.bones.fill(3);
     skelObjFree(a);
     assertEqual(skelObjGet(1), null, "freed");
-    const c = skelObjCreate(2);
+    const c = required(skelObjCreate(2));
     assert(c === a, "the freed one, with as many bones, is used again");
     assertEqual(c.bones[0], 0, "its bones are zeroed");
 
     // a bigger skeleton grows the slot's storage; the count is bounded
     skelObjFree(c);
-    const big = skelObjCreate(5);
+    const big = required(skelObjCreate(5));
     assertEqual(big.bones.length >= 60, true, "grown");
     assertEqual(skelObjCreate(0), null, "no bones");
     assertEqual(skelObjCreate(100000), null, "too many");
@@ -79,8 +79,8 @@ Deno.test("skeleton objects: the pool fills and says so", () =>
       assert(skelObjCreate(1) !== null, "slot " + i);
     }
     assertEqual(skelObjCreate(1), null, "full");
-    skelObjFree(skelObjGet(7));
-    assertEqual(skelObjCreate(1).handle, 7, "the one freed");
+    skelObjFree(required(skelObjGet(7)));
+    assertEqual(skelObjCreate(1)?.handle, 7, "the one freed");
     csqcSkelClear();
     assertEqual(skelObjGet(1), null, "cleared at a program's end");
   }));
@@ -90,7 +90,7 @@ Deno.test("an object is built from the animation by what it keeps, what it takes
     const model = load();
     const fs = new SkelFrameState();
     fs.reg.time1 = 0.2; // pose 1: the root 5 along
-    const obj = skelObjCreate(2);
+    const obj = required(skelObjCreate(2));
     const x = () => obj.bones[3];
 
     assert(skelObjBuild(obj, model, fs, 0, 1, 0, 2), "replaced");
@@ -128,7 +128,7 @@ Deno.test("an absolute skeleton is rebuilt whole or not at all", () =>
   withPool(() => {
     const model = load();
     const fs = new SkelFrameState();
-    const obj = skelObjCreate(2);
+    const obj = required(skelObjCreate(2));
     obj.type = SKEL_ABSOLUTE;
     obj.bones.fill(9);
     assertEqual(skelObjBuild(obj, model, fs, 0, 1, 0, 1), false, "a part");
@@ -144,7 +144,7 @@ Deno.test("an object keeps its extra bones when its model has fewer, and its own
   withPool(() => {
     const model = load();
     const fs = new SkelFrameState();
-    const obj = skelObjCreate(3); // a skeleton from a bigger model
+    const obj = required(skelObjCreate(3)); // a skeleton from a bigger model
     obj.bones.fill(4);
     assert(skelObjBuild(obj, model, fs, 0.5, 0.5, 0, 3), "built");
     assertNear(obj.bones[24 + 3], 2, 1e-6, "the third is half of what it was");
@@ -165,21 +165,22 @@ Deno.test("an entity is given its skeleton's pose as skin matrices, or the base 
     assertEqual(e.skelBones, null, "none");
 
     // a skeleton: the root moved 5, which the head's skin is too
-    const obj = skelObjCreate(2);
+    const obj = required(skelObjCreate(2));
     fs.reg.time1 = 0.2;
     skelObjBuild(obj, model, fs, 0, 1, 0, 2);
     csqcSkelEntityPose(e, model, obj.handle, fs);
-    assertEqual(e.skelBones.length, 24, "a matrix a joint");
-    assertNear(e.skelBones[3], 5, 1e-6, "root skin x");
-    assertNear(e.skelBones[12 + 3], 5, 1e-6, "head skin x");
-    assertNear(e.skelBones[12 + 11], 0, 1e-6, "head skin z");
-    const first = e.skelBones;
+    const skin = () => required(e.skelBones);
+    const first = skin();
+    assertEqual(first.length, 24, "a matrix a joint");
+    assertNear(skin()[3], 5, 1e-6, "root skin x");
+    assertNear(skin()[12 + 3], 5, 1e-6, "head skin x");
+    assertNear(skin()[12 + 11], 0, 1e-6, "head skin z");
     csqcSkelEntityPose(e, model, obj.handle, fs);
     assert(e.skelBones === first, "the same array again");
 
     // the skeleton is copied: the program changing it later changes nothing
     obj.bones[3] = 50;
-    assertNear(e.skelBones[3], 5, 1e-6, "as it was added");
+    assertNear(skin()[3], 5, 1e-6, "as it was added");
 
     // a handle that is gone is no skeleton
     skelObjFree(obj);
@@ -191,8 +192,8 @@ Deno.test("an entity is given its skeleton's pose as skin matrices, or the base 
     fs.base.time1 = 0.2;
     fs.reg.time1 = 0;
     csqcSkelEntityPose(e, model, 0, fs);
-    assertNear(e.skelBones[3], 5, 1e-6, "root from the base frame");
-    assertNear(e.skelBones[12 + 3], 5, 1e-6, "the head follows it");
+    assertNear(skin()[3], 5, 1e-6, "root from the base frame");
+    assertNear(skin()[12 + 3], 5, 1e-6, "the head follows it");
 
     // a model with no bones takes none
     csqcSkelEntityPose(e, new Model(), 1, fs);

@@ -9,18 +9,23 @@
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
-//     tools/netplay/scenarios/teleport.js [--only=<regexp>]
+//     tools/netplay/scenarios/teleport.ts [--only=<regexp>]
 //
 // 45 runs of 2.5 s each. It prints a table, mean (min to max) over the runs.
 
+import type { netplay_client_result_t } from "../client_child.ts";
 import { netplay_run } from "../run.ts";
 import {
+  type Bytes,
   key,
   mapEntities,
   patchedPak,
+  requireEntity,
   spawns,
   withEntities,
-} from "./map_patch.js";
+} from "./map_patch.ts";
+
+type Path = NonNullable<netplay_client_result_t["path"]>;
 
 const DEST = [1072, -64, -128];
 /** The destination's facing, yaw 180, as a unit vector */
@@ -33,8 +38,17 @@ const RUNS = 5;
 const SEED = 1000;
 
 /** lqdm7 with its only spawn 85 units before the teleporter, facing it */
-function spawnAtTeleporter(bsp) {
-  const kept = mapEntities(bsp).filter((e) =>
+export function spawnAtTeleporter(bsp: Bytes): Bytes {
+  const entities = mapEntities(bsp);
+  // the teleporter, and where it leads
+  requireEntity(entities, "target", "tp2_outside", "trigger_teleport");
+  requireEntity(
+    entities,
+    "origin",
+    DEST.join(" "),
+    "info_teleport_destination",
+  );
+  const kept = entities.filter((e) =>
     !(key(e, "classname") ?? "").startsWith("info_player")
   );
   kept.push(...spawns("1300 -128 296", 0));
@@ -45,7 +59,7 @@ function spawnAtTeleporter(bsp) {
  * Along and across the destination's facing, AFTER seconds after the
  * teleport (the first step of over 200 units), or null without one
  */
-function exit(path) {
+function exit(path: Path): { along: number; across: number } | null {
   const at = path.findIndex((p, i) =>
     i > 0 && Math.hypot(
         p.origin[0] - path[i - 1].origin[0],
@@ -63,25 +77,25 @@ function exit(path) {
   };
 }
 
-const mean = (values) =>
+const mean = (values: number[]) =>
   values.reduce((a, b) => a + b, 0) / (values.length || 1);
-const span = (values) =>
+const span = (values: number[]) =>
   `${mean(values).toFixed(1)} (${Math.min(...values).toFixed(1)} to ${
     Math.max(...values).toFixed(1)
   })`;
 
 if (import.meta.main) {
   const only = Deno.args.find((a) => a.startsWith("--only="))?.slice(7);
-  const pak = await patchedPak("lqdm7", spawnAtTeleporter);
+  await using pak = await patchedPak("lqdm7", spawnAtTeleporter);
   console.log("| cell | runs | along | across | error p95 | max |");
   console.log("|" + " --- |".repeat(6));
   for (const ticrate of TICRATES) {
     for (const lag of LAGS) {
       const id = `t${Number(ticrate.toFixed(4))}/lag${lag}`;
       if (only !== undefined && !new RegExp(only).test(id)) continue;
-      const along = [];
-      const across = [];
-      const errors = [];
+      const along: number[] = [];
+      const across: number[] = [];
+      const errors: number[] = [];
       for (let run = 0; run < RUNS; run++) {
         const result = await netplay_run({
           map: "lqdm7",
@@ -95,7 +109,7 @@ if (import.meta.main) {
             moves: [{ at: 0, cmd: "+forward" }],
             path: true,
           }],
-        }, { pak });
+        }, { pak: pak.path });
         const client = result.results[0].clients[0];
         errors.push(...client.errors);
         const found = exit(client.path ?? []);
@@ -113,5 +127,4 @@ if (import.meta.main) {
       );
     }
   }
-  await Deno.remove(pak.slice(0, pak.lastIndexOf("/")), { recursive: true });
 }

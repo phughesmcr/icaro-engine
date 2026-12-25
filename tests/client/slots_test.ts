@@ -1,5 +1,4 @@
 // slots.ts: entity numbers.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { expectHostError } from "../support/server_messages.ts";
 

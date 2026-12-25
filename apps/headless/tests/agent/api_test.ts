@@ -1,63 +1,94 @@
+// Tests for apps/headless/agent/api.ts, the web-only agent API (docs/wiki/agent.md):
+// console and centerprint events, held buttons, lockstep cvars, call
+// ordering, menu text and the egocentric entity list.
+
 import {
   assert,
   assertEqual,
+  assertExists,
   assertRejects,
   assertThrows,
 } from "../../../../tests/support/assert.ts";
 import { menuState } from "../../../../src/ui/menu/menu_state.ts";
-import { keyState } from "../../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/wiki/agent.md):
-// console and centerprint events, held buttons, lockstep cvars, call
-// ordering, menu text and the egocentric entity list.
-
-await import("../../../../src/render/world_surfaces.ts");
-const cmd = await import("../../../../src/console/cmd.ts");
-const cvar = await import("../../../../src/console/cvar.ts");
-const cvar_registry = await import(
-  "../../../../src/console/cvar_registry.ts"
-);
-const con = await import("../../../../src/console/console.ts");
-const { scrCenterPrint } = await import(
-  "../../../../src/ui/screen/center_print.ts"
-);
-const keyCodes = await import("../../../../src/platform/key_codes.ts");
-const menu = await import("../../../../src/games/quake/menu.ts");
-const menu_dispatch = await import(
-  "../../../../src/ui/menu/dispatch.ts"
-);
-const input = await import("../../../../src/client/input.ts");
-const client = await import("../../../../src/client/session.ts");
-const engine_defs = await import("../../../../src/sim/entity_types.ts");
-const client_host = await import("../../../../src/host/client_port.ts");
-const agent = await import("../../agent/api.ts");
-const agent_clock = await import("../../agent/clock.ts");
-const { agentStore } = await import("../../agent/types.ts");
-const local_server = await import("../../../../src/host/local_server.ts");
-const page_server = await import("../../../../src/host/page_server.ts");
-const { hostState } = await import("../../../../src/host/host_state.ts");
-const prediction = await import(
-  "../../../../src/client/predict/prediction.ts"
-);
-const { PF_NOCLIP } = await import(
-  "../../../../src/net/protocol/protocol_defs.ts"
-);
-const agent_text = await import("../../agent/text.ts");
+import { keyState } from "../../../../src/console/keys/key_state.ts";
+import "../../../../src/render/world_surfaces.ts";
+import * as cmd from "../../../../src/console/cmd.ts";
+import * as cvar from "../../../../src/console/cvar.ts";
+import { Cvar } from "../../../../src/console/cvar_registry.ts";
+import * as con from "../../../../src/console/console.ts";
+import { scrCenterPrint } from "../../../../src/ui/screen/center_print.ts";
+import * as keyCodes from "../../../../src/platform/key_codes.ts";
+import * as menu from "../../../../src/games/quake/menu.ts";
+import * as menu_dispatch from "../../../../src/ui/menu/dispatch.ts";
+import * as input from "../../../../src/client/input.ts";
+import * as client from "../../../../src/client/session.ts";
+import { Entity } from "../../../../src/sim/entity_types.ts";
+import { Model } from "../../../../src/sim/model/types.ts";
+import * as client_host from "../../../../src/host/client_port.ts";
+import * as agent from "../../agent/api.ts";
+import * as agent_clock from "../../agent/clock.ts";
+import { type AgentMenu, agentStore } from "../../agent/types.ts";
+import * as local_server from "../../../../src/host/local_server.ts";
+import * as page_server from "../../../../src/host/page_server.ts";
+import { hostState } from "../../../../src/host/host_state.ts";
+import * as prediction from "../../../../src/client/predict/prediction.ts";
+import { PF_NOCLIP } from "../../../../src/net/protocol/protocol_defs.ts";
+import { NetSocket } from "../../../../src/net/socket.ts";
+import * as agent_text from "../../agent/text.ts";
 import { gameClientState } from "../../../../src/host/game_client.ts";
 import { quakeAgent } from "../../../../src/games/quake/agent_game.ts";
-// The entity kinds are the game's. This file binds no host, so install
-// Quake's description the way CL_Host_Register would.
-gameClientState.agent = quakeAgent;
 import {
   TC_BindClient,
   TC_RestoreState,
   TC_SetState,
 } from "../../../../tests/support/client_bind.ts";
+import { stubGlobal } from "../../../../tests/support/stub_global.ts";
 
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the console from it
+// The entity kinds are the game's. This file binds no host, so install
+// Quake's description the way CL_Host_Register would.
+gameClientState.agent = quakeAgent;
+
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
 input.clInitInput();
 menu.mInit();
+
+/** The open menu, which there must be */
+function open_menu(): AgentMenu {
+  const open = agent.agentMenu();
+  assertExists(open, "no menu is open");
+  return open;
+}
+
+// The view of a server in a Worker, and a link to it that runs nothing
+const worker_view = (active: boolean) => ({
+  active,
+  name: "",
+  maxClients: 1,
+  spawnCount: 0,
+  activeClients: 0,
+});
+const worker_link: local_server.LocalServerLink = {
+  command() {},
+  ran: () => Promise.resolve(),
+  spawn() {},
+  spawning: false,
+  shutdown() {},
+  autosave() {},
+  invalidateSave() {},
+  lastSave: null,
+  viewthing() {},
+};
+
+/** A map with no hulls to trace: everything on it counts as visible */
+function bare_world(): Model {
+  const world = new Model();
+  world.name = "maps/test.bsp";
+  Reflect.deleteProperty(world, "hulls");
+  return world;
+}
 
 Deno.test("agent: console lines and centerprints become events", () => {
   agent.agentAttach("realtime");
@@ -146,14 +177,13 @@ Deno.test("agent: held buttons press and release the client buttons", async () =
 });
 
 Deno.test("agent: lockstep pins the frame cvars without saving them, detach restores them", () => {
-  const saved_storage = globalThis.localStorage;
   let writes = 0;
-  globalThis.localStorage = {
+  using _storage = stubGlobal("localStorage", {
     getItem: () => null,
     setItem: () => {
       writes++;
     },
-  };
+  });
   const values = [["host_framerate", "0"], ["host_timescale", "0.5"], [
     "host_maxfps",
     "250",
@@ -161,7 +191,7 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
   const vars = values.map(([name, value]) => {
     let v = cvar.cvarFindVar(name);
     if (v === null) {
-      v = new cvar_registry.Cvar(name, value, name === "host_maxfps");
+      v = new Cvar(name, value, name === "host_maxfps");
       cvar.cvarRegisterVariable(v);
     }
 
@@ -199,19 +229,19 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
       v.string = old;
       v.value = Number.parseFloat(old) || 0;
     }
-
-    globalThis.localStorage = saved_storage;
   }
 });
 
 Deno.test("agent: a lockstep tic with the server's Worker unlinked says to open the page with ?agent", async () => {
   // a page without ?agent: the Worker link is the page's, not the agent's
-  const view = { active: true };
-  local_server.setLocalServerLink(view, { command() {} });
+  const view = worker_view(true);
+  local_server.setLocalServerLink(view, worker_link);
   const tics = agentStore.tics;
   try {
     let message = "";
-    await agent_clock.agentTic().catch((e) => message = e.message);
+    await agent_clock.agentTic().catch((e: unknown) => {
+      message = e instanceof Error ? e.message : String(e);
+    });
     assertEqual(message, agent_clock.AGENT_UNLINKED_WORKER, "the error");
     assert(message.includes("?agent=lockstep"), "names the fix");
     assertEqual(agentStore.tics, tics, "no tic ran");
@@ -229,7 +259,9 @@ Deno.test("agent: a lockstep tic with the server's Worker unlinked says to open 
 
 Deno.test("agent: lockstep refuses a server joined over the network", async () => {
   // any socket but loopback's: the connection is to another machine
-  TC_SetState({ cls: { state: client_host.ca_connected, netcon: {} } });
+  TC_SetState({
+    cls: { state: client_host.ca_connected, netcon: new NetSocket() },
+  });
   const mode = agentStore.mode;
   const tics = agentStore.tics;
   try {
@@ -252,7 +284,7 @@ Deno.test("agent: lockstep refuses a server joined over the network", async () =
     assertEqual(agentStore.tics, tics, "no tic ran");
     assert(agent_clock.heldButtons.size === 0, "no button left down");
     // not attached: attach("lockstep") would refuse, so they don't say to
-    for (const before of ["off", "realtime"]) {
+    for (const before of ["off", "realtime"] as const) {
       agentStore.mode = before;
       for (const call of refused.slice(1, 4)) {
         await assertRejects(call, /^lockstep needs a local game/, before);
@@ -291,8 +323,7 @@ Deno.test("agent: cmd says which commands need a local server", async () => {
     "probe_page",
     local_server.localServerCommand(page_server.forwardF),
   );
-  const view = { active: false };
-  const link = { command() {}, ran: () => Promise.resolve() };
+  const view = worker_view(false);
   try {
     agent.agentAttach("realtime");
     // the server in this thread, and none active
@@ -304,14 +335,16 @@ Deno.test("agent: cmd says which commands need a local server", async () => {
     out = await agent.agentCommand("probe_page");
     assert(!out.includes("needs a local server"), "said once: " + out);
     // forwarded to a Worker with no server
-    local_server.setLocalServerLink(view, link);
+    local_server.setLocalServerLink(view, worker_link);
     out = await agent.agentCommand("probe_page");
     assert(out.includes("probe_page: needs a local server"), out);
     view.active = true;
     out = await agent.agentCommand("probe_page");
     assert(!out.includes("needs a local server"), out);
     // run while a server was up, then dropped by the same line
-    cmd.cmdAddCommand("probe_quit", () => view.active = false);
+    cmd.cmdAddCommand("probe_quit", () => {
+      view.active = false;
+    });
     out = await agent.agentCommand("probe_page; probe_quit");
     assert(!out.includes("needs a local server"), out);
   } finally {
@@ -332,15 +365,15 @@ Deno.test("agent: noclip claims no ground", () => {
       demoplayback: false,
     },
     cl: {
-      worldmodel: { name: "maps/test.bsp" },
+      worldmodel: bare_world(),
       playerentity: 1,
       onground: true,
     },
   });
   const ent = client.clEntities[1];
-  client.clEntities[1] = new engine_defs.Entity();
+  client.clEntities[1] = new Entity();
   const hack = hostState.noclipAnglehack;
-  const flags = (value) =>
+  const flags = (value: number) =>
     prediction.clSetPlayerInfo(
       0,
       new Float32Array(3),
@@ -355,13 +388,13 @@ Deno.test("agent: noclip claims no ground", () => {
       null,
       0,
     );
-  const check = (noclip, message) => {
+  const check = (noclip: boolean, message: string) => {
     const status = agent_text.agentStatusText();
     assert(
       status.endsWith(noclip ? " air noclip" : " ground"),
       message + ": " + status,
     );
-    assertEqual(agent_text.agentPlayer().ground, !noclip, message);
+    assertEqual(agent_text.agentPlayer()?.ground, !noclip, message);
   };
   try {
     hostState.noclipAnglehack = false;
@@ -411,7 +444,7 @@ Deno.test("agent: commands that load a map are recognised", () => {
 });
 
 Deno.test("agent: async calls run one at a time in call order", async () => {
-  const order = [];
+  const order: string[] = [];
   const a = agent.agentSerial(async () => {
     await new Promise((r) => setTimeout(r, 20));
     order.push("a");
@@ -461,7 +494,7 @@ Deno.test("agent: menus are described as text", () => {
     );
     const ui = agent.agentUI();
     assert(
-      ui.focus === "menu" && ui.menu.menu === "singleplayer" &&
+      ui.focus === "menu" && ui.menu?.menu === "singleplayer" &&
         ui.menu.rows[0].label === "New Game",
       "json ui: " + JSON.stringify(ui),
     );
@@ -479,7 +512,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
   try {
     menu.mMenuMainF();
     agent.agentMenuSelect("main.options");
-    const open = agent.agentMenu();
+    const open = open_menu();
     assert(
       open.menu === "options" && open.cursor === 0 &&
         open.rows[0].id === "options.controls",
@@ -490,7 +523,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       agent.agentUIText(),
     );
     agent.agentMenuSelect("Customize controls");
-    assert(agent.agentMenu().menu === "keys", agent.agentUIText());
+    assert(open_menu().menu === "keys", agent.agentUIText());
     // enter on a binding row waits for a key: menu() must not feed it arrows
     agent.agentMenuSelect("keys.attack");
     assertThrows(
@@ -504,12 +537,13 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     cmd.cmdExecuteString("menu_gameoptions");
     menuState.mReturnReason = "Room not created";
     const players = () =>
-      agent.agentMenu().rows.find((r) => r.id === "gameoptions.maxplayers")
-        .value;
+      open_menu().rows.find((r) => r.id === "gameoptions.maxplayers")
+        ?.value;
     const before = players();
+    assertExists(before, "no max players row");
     menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
-    const cursor = agent.agentMenu().cursor;
+    const cursor = open_menu().cursor;
     assertThrows(
       () => agent.agentMenuSelect("gameoptions.status"),
       /can't reach "Room not created"/,
@@ -517,8 +551,8 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     );
     assert(players() === before, "no other row was pressed");
     assert(
-      agent.agentMenu().cursor === cursor,
-      "the cursor is put back: " + agent.agentMenu().cursor + " vs " + cursor,
+      open_menu().cursor === cursor,
+      "the cursor is put back: " + open_menu().cursor + " vs " + cursor,
     );
     menuState.mReturnReason = "";
     cmd.cmdExecuteString("menu_credits");
@@ -527,7 +561,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       /can't reach/,
       "a menu with no cursor row",
     );
-    assert(agent.agentMenu().menu === "credits", "the credits stay open");
+    assert(open_menu().menu === "credits", "the credits stay open");
   } finally {
     keyState.keyDest = keyCodes.key_game;
     menuState.mReturnReason = "";
@@ -552,14 +586,16 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     pitch: cl.viewangles[0],
   };
   const ents = clEntities.slice(0, 4);
-  const model = (name) => ({
-    name,
-    mins: new Float32Array([-16, -16, -24]),
-    maxs: new Float32Array([16, 16, 40]),
-  });
-  const ent = (mdl, x, y, z) => {
-    const e = new engine_defs.Entity();
-    e.model = mdl === null ? null : model(mdl);
+  const model = (name: string) => {
+    const m = new Model();
+    m.name = name;
+    m.mins.set([-16, -16, -24]);
+    m.maxs.set([16, 16, 40]);
+    return m;
+  };
+  const ent = (mdl: string, x: number, y: number, z: number) => {
+    const e = new Entity();
+    e.model = model(mdl);
     e.origin.set([x, y, z]);
     e.msgtime = 5;
     return e;
@@ -569,7 +605,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     cls.state = client_host.ca_connected;
     cls.signon = client_host.SIGNONS;
     cls.demoplayback = false;
-    cl.worldmodel = { name: "maps/test.bsp" }; // no hulls: everything counts as visible
+    cl.worldmodel = bare_world();
     cl.viewentity = 1;
     cl.playerentity = 1;
     cl.numEntities = 4;
@@ -605,7 +641,8 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     clEntities[2].angles[1] = -90;
     const obs = agent.agentObserve({ events: false, format: "json" });
     assert(obs.state === "game" && obs.ui.focus === "game", "in game");
-    assert(obs.level.map === "test", "level: " + JSON.stringify(obs.level));
+    assert(obs.level?.map === "test", "level: " + JSON.stringify(obs.level));
+    assertExists(obs.player, "no player");
     assert(
       obs.player.x === 0.25 && obs.player.y === -0.5 &&
         obs.player.z === 24.125 && obs.player.yaw === 90,

@@ -24,12 +24,16 @@
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
-//     tools/netplay/scenarios/portal.js [--only=<regexp>]
+//     tools/netplay/scenarios/portal.ts [--only=<regexp>]
 //
 // 60 runs of up to 8 s each, at a 60 Hz tick. It prints a table, mean (min
 // to max) over the runs.
 
 import { fileURLToPath } from "node:url";
+import type {
+  netplay_client_result_t,
+  netplay_move_command_t,
+} from "../client_child.ts";
 import { netplay_run } from "../run.ts";
 import { Base_Build, Base_Progs } from "../../../content/base/gen/build.js";
 import { EnginePak_Build } from "../../../content/base/gen/engine_pak.js";
@@ -37,6 +41,9 @@ import { Base_ReadSources } from "../../../content/base/gen/sources.js";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { Portal_Build } from "../../../content/portal/gen/build.js";
 import { Pak_Write } from "../../formats/pak.js";
+import { tempPak } from "./map_patch.ts";
+
+type Path = NonNullable<netplay_client_result_t["path"]>;
 
 const MAP = "portalroom";
 const START = [512, 512, 24];
@@ -46,13 +53,18 @@ const AFTER = 1.0;
  * Seconds of +left or +right that turn the view by degrees: cl_yawspeed 140
  * times cl_anglespeedkey 1.5, as cl_alwaysrun 1 runs
  */
-const turn = (degrees) => degrees / 210;
+const turn = (degrees: number) => degrees / 210;
 
-/**
- * Each case: its moves, the second portal's face (a point on it and its
- * facing, level), and the seconds it runs
- */
-const CASES = [
+interface Case {
+  id: string;
+  /** A point on the second portal, and its facing, level */
+  face: number[];
+  facing: number[];
+  moves: netplay_move_command_t[];
+  seconds: number;
+}
+
+const CASES: Case[] = [
   {
     id: "opposite",
     face: [0, 512, 24],
@@ -135,9 +147,8 @@ const SEED = 1000;
  * pak the room and the clients mount (the portal game's progs.dat is the
  * later pak's)
  */
-async function portalPaks() {
-  const dir = await Deno.makeTempDir({ prefix: "netplay-portal-" });
-  const source = (path) =>
+async function portalPaks(dir: string): Promise<string> {
+  const source = (path: string) =>
     Base_ReadSources(
       fileURLToPath(new URL(path, import.meta.url)),
     );
@@ -169,8 +180,8 @@ async function portalPaks() {
 }
 
 /** Steps of over 200 units in path: its crossings */
-function crossings(path) {
-  const at = [];
+function crossings(path: Path): number[] {
+  const at: number[] = [];
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1].origin, b = path[i].origin;
     if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > 200) at.push(i);
@@ -183,7 +194,11 @@ function crossings(path) {
  * after the first crossing, and the crossings after it by then; or null
  * without one
  */
-function exit(path, face, facing) {
+function exit(
+  path: Path,
+  face: number[],
+  facing: number[],
+): { out: number; across: number; again: number } | null {
   const at = crossings(path);
   if (at.length === 0) return null;
   const start = path[at[0]];
@@ -199,16 +214,16 @@ function exit(path, face, facing) {
   };
 }
 
-const mean = (values) =>
+const mean = (values: number[]) =>
   values.reduce((a, b) => a + b, 0) / (values.length || 1);
-const span = (values) =>
+const span = (values: number[]) =>
   `${mean(values).toFixed(1)} (${Math.min(...values).toFixed(1)} to ${
     Math.max(...values).toFixed(1)
   })`;
 
 if (import.meta.main) {
   const only = Deno.args.find((a) => a.startsWith("--only="))?.slice(7);
-  const pak = await portalPaks();
+  await using pak = await tempPak("netplay-portal-", portalPaks);
   console.log(
     "| cell | runs | out | across | again | error p95 | max |",
   );
@@ -217,10 +232,10 @@ if (import.meta.main) {
     for (const lag of LAGS) {
       const id = `${c.id}/lag${lag}`;
       if (only !== undefined && !new RegExp(only).test(id)) continue;
-      const out = [];
-      const across = [];
-      const again = [];
-      const errors = [];
+      const out: number[] = [];
+      const across: number[] = [];
+      const again: number[] = [];
+      const errors: number[] = [];
       for (let run = 0; run < RUNS; run++) {
         const result = await netplay_run({
           map: MAP,
@@ -231,7 +246,7 @@ if (import.meta.main) {
           settle: 0,
           seed: SEED + 100 * run,
           clients: [{ profile: { lag }, moves: c.moves, path: true }],
-        }, { pak });
+        }, { pak: pak.path });
         const client = result.results[0].clients[0];
         errors.push(...client.errors);
         const found = exit(client.path ?? [], c.face, c.facing);
@@ -250,7 +265,4 @@ if (import.meta.main) {
       );
     }
   }
-  await Deno.remove(pak.slice(0, pak.lastIndexOf("/icaro/")), {
-    recursive: true,
-  });
 }

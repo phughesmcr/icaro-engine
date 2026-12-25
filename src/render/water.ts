@@ -19,7 +19,7 @@
 import * as THREE from "three";
 import { type BrushLiquid, glRegisterCullMaterial } from "./definitions.ts";
 import { WorldBatch } from "./world_batch.ts";
-import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
+import { glCreateTurbMaterial, glSetTurbTime } from "./materials/surfaces.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import { rState } from "./render_state.ts";
 import { viewCopyRelease } from "./view_copy.ts";

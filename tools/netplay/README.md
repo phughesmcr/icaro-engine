@@ -7,7 +7,7 @@ and loss, run a script and report what each measured. They talk over a real
 WebSocket on `127.0.0.1`; nothing listens on another address. The room and the clients exit when the run ends, however it ends.
 
 ```bash
-deno task netplay path/to/script.js
+deno task netplay path/to/script.ts
 ```
 
 `--pak=<path>` mounts another data set at both ends; without it they use
@@ -186,7 +186,7 @@ older fields are unchanged: `predictionError` and `errors` per client per run
 are what they were.
 
 ```bash
-deno task netplay path/to/script.js  # "runs": 8 in the script
+deno task netplay path/to/script.ts  # "runs": 8 in the script
 ```
 
 Spawns are the largest source of run-to-run noise, and the room's seeded
@@ -196,7 +196,7 @@ Silicon Mac with other sessions running (load average 2.3 to 5.6), three
 batches of 8 runs of each of two scripts, before and after seeding:
 
 - `cell`: 4 clients on `lqdm7` (LibreQuake), `lag: 100, jitter: 20, loss: 5` at
-  the socket, 9.6 s, the paced moves of `scenarios/baseline.js`.
+  the socket, 9.6 s, the paced moves of `scenarios/baseline.ts`.
 - `cmd`: 2 clients on `lqdm1`; one walks, the other runs `god`, `pause` twice,
   `kill` and `noclip`, 8 s.
 
@@ -304,11 +304,11 @@ and per client:
 | `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts`. Each also has `ratioP5` and `ratioP95`: each frame's step over that frame's ideal one (the player's speed times the frame's time), 1 for both when motion is even. The speed is the player's along the snapshots the client saw, at the server time it is drawn at (`drawnTime`, `clLerpTime` or `cl.time`); it is sampled once a frame, so below the tick rate it averages over the snapshots in between and a player changing speed fast spreads the ratios |
 | `inputs` | with a `probe`: `impulse`, `tap`, `hold` as `sent` and `arrived` (seen in the server's state), and `effects`, seconds to each, -1 if never             |
 
-`scenarios/baseline.js` is the netplay baseline's matrix; its header says how to
-run it and print its tables. `scenarios/movers.js` measures prediction on a lift
+`scenarios/baseline.ts` is the netplay baseline's matrix; its header says how to
+run it and print its tables. `scenarios/movers.ts` measures prediction on a lift
 and at a pair of sliding doors; its header says how to run it.
-`scenarios/slow_client.js` runs a 72 and a 30 frames a second client, both
+`scenarios/slow_client.ts` runs a 72 and a 30 frames a second client, both
 shooting, against a 60 Hz room: compare each client's `parsed` with the room's
-`ticks`, `sounds` and `tempents`. `scenarios/antilag.js` runs a shooter at
+`ticks`, `sounds` and `tempents`. `scenarios/antilag.ts` runs a shooter at
 100 ms that tracks a strafing target, with the room's `sv_antilag` at 1 and
 then 0: compare the room's `particles` (hits) and `tempents` (misses).

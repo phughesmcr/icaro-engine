@@ -1,9 +1,14 @@
 // Gamepads: deadzones and rumble.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../../support/assert.ts";
 import { webAudioOutput } from "../../../src/platform/browser/audio/web_audio_device.ts";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 
@@ -16,7 +21,10 @@ const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/host/startup.ts");
-const input = await import("../../../src/platform/browser/web_input.ts");
+const input = {
+  ...await import("../../../src/platform/browser/web_input.ts"),
+  ...await import("../../../src/platform/browser/input/keyboard.ts"),
+};
 const { padNav } = await import("../../../src/platform/browser/pad_nav.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { YAW } = await import("../../../src/games/quake/constants.ts");
@@ -49,7 +57,16 @@ const JOY_CVARS = {
   joy_exponent_move: "1",
 };
 
-const pad = {
+interface FakePad {
+  id?: string;
+  mapping?: string;
+  index: number;
+  connected: boolean;
+  axes: number[];
+  buttons: { pressed: boolean; value: number }[];
+}
+
+const pad: FakePad = {
   index: 0,
   connected: true,
   axes: [0, 0, 0, 0],
@@ -58,7 +75,7 @@ const pad = {
 
 // Runs one inMove with the sticks at the given axes; returns the move and
 // the yaw change (cl_yawspeed 140, hostFrametime 1, gp_look_yaw 1)
-function poll(axes) {
+function poll(axes: number[]) {
   pad.axes = axes;
   const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
   cl.viewangles[YAW] = 0;
@@ -72,7 +89,14 @@ function poll(axes) {
 
 const { cl_alwaysrun } = await import("../../../src/client/input.ts");
 
-function withPad(settings, fn) {
+/** The cvar `name`, which must be registered */
+function findCvar(name: string) {
+  const v = cvar.cvarFindVar(name);
+  if (v === null) throw new Error(`${name} not registered`);
+  return v;
+}
+
+function withPad(settings: Partial<typeof JOY_CVARS>, fn: () => void) {
   const hadGetGamepads = Object.getOwnPropertyDescriptor(
     navigator,
     "getGamepads",
@@ -84,15 +108,15 @@ function withPad(settings, fn) {
   const oldFrametime = hostTiming.hostFrametime;
   const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
-  const saved = {};
-  let alwaysrun = null;
+  const saved: [name: string, value: string][] = [];
+  let alwaysrun: number | null = null;
 
   try {
     keyState.keyDest = keyCodes.key_game;
     hostTiming.hostFrametime = 1;
-    for (const name of Object.keys(JOY_CVARS)) {
-      saved[name] = cvar.cvarFindVar(name).string;
-      cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
+    for (const [name, value] of Object.entries({ ...JOY_CVARS, ...settings })) {
+      saved.push([name, findCvar(name).string]);
+      cvar.cvarSet(name, value);
     }
     // the stick walks at cl_forwardspeed: these test its shape, not running
     alwaysrun = cl_alwaysrun.value;
@@ -100,14 +124,14 @@ function withPad(settings, fn) {
 
     fn();
   } finally {
-    for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
+    for (const [name, value] of saved) cvar.cvarSet(name, value);
     if (alwaysrun !== null) cl_alwaysrun.value = alwaysrun;
     hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);
-    } else delete navigator.getGamepads;
+    } else Reflect.deleteProperty(navigator, "getGamepads");
   }
 }
 
@@ -242,14 +266,15 @@ Deno.test("joy_outer_threshold and joy_exponent shape the response", () => {
 
 // A fake context whose analyser always reads a signal of `amplitude`
 class FakeContext {
-  static last = null;
+  static last: FakeContext | null = null;
+
+  state = "running";
+  sampleRate = 44100;
+  currentTime = 1;
+  amplitude = 0;
+  destination = {};
 
   constructor() {
-    this.state = "running";
-    this.sampleRate = 44100;
-    this.currentTime = 1;
-    this.amplitude = 0;
-    this.destination = {};
     FakeContext.last = this;
   }
 
@@ -260,7 +285,7 @@ class FakeContext {
   createAnalyser() {
     return {
       fftSize: 2048,
-      getFloatTimeDomainData: (out) => {
+      getFloatTimeDomainData: (out: Float32Array) => {
         for (let i = 0; i < out.length; i++) {
           out[i] = i % 2 === 0 ? this.amplitude : -this.amplitude;
         }
@@ -280,7 +305,14 @@ class FakeContext {
   }
 }
 
-const effects = [];
+interface Effect {
+  type: string;
+  duration: number;
+  strongMagnitude: number;
+  weakMagnitude: number;
+}
+
+const effects: Effect[] = [];
 
 let resets = 0;
 
@@ -290,7 +322,7 @@ const pad_rumble = {
   axes: [0, 0, 0, 0],
   buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
   vibrationActuator: {
-    playEffect(type, params) {
+    playEffect(type: string, params: Omit<Effect, "type">) {
       effects.push({ type, ...params });
       return Promise.resolve("complete");
     },
@@ -305,7 +337,7 @@ const pad_rumble = {
 const page = makeInputDom();
 
 /** The input handlers inInit registered on the page for `type`. */
-function handlersFor(type) {
+function handlersFor(type: string) {
   return [page.document, page.window, page.body].flatMap((target) =>
     target.listeners.get(type) ?? []
   );
@@ -325,22 +357,24 @@ let connected = true;
 let clock = 1000;
 
 // Runs fn with sound started on the fake context and the fake pad connected
-function withPadAndSound(fn) {
-  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+function withPadAndSound(
+  fn: (
+    ctx: FakeContext,
+    frame: () => void,
+    step: (ms: number) => void,
+  ) => void,
+) {
   const oldPads = Object.getOwnPropertyDescriptor(navigator, "getGamepads");
   const oldDest = keyState.keyDest;
   const oldNow = performance.now;
 
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: {
-      AudioContext: FakeContext,
-      devicePixelRatio: 1,
-      innerWidth: 640,
-      innerHeight: 480,
-      addEventListener() {},
-      removeEventListener() {},
-    },
+  using _window = stubGlobal("window", {
+    AudioContext: FakeContext,
+    devicePixelRatio: 1,
+    innerWidth: 640,
+    innerHeight: 480,
+    addEventListener() {},
+    removeEventListener() {},
   });
   Object.defineProperty(navigator, "getGamepads", {
     configurable: true,
@@ -348,16 +382,16 @@ function withPadAndSound(fn) {
   });
   performance.now = () => clock;
 
-  let savedVolume = null;
+  let savedVolume: string | null = null;
   try {
     snd.sSetOutput(webAudioOutput);
     snd.sInit();
     // a saved volume (localStorage outlives a test run) must not decide this
-    const volume = cvar.cvarFindVar("volume");
-    savedVolume = volume.string;
+    savedVolume = findCvar("volume").string;
     cvar.cvarSet("volume", "0.7");
     keyState.keyDest = keyCodes.key_game;
     const ctx = FakeContext.last;
+    assertExists(ctx, "sound started on the fake context");
     // one frame: 60 ms of audio and wall clock
     const frame = () => {
       clock += 60;
@@ -383,9 +417,7 @@ function withPadAndSound(fn) {
     performance.now = oldNow;
     keyState.keyDest = oldDest;
     if (oldPads) Object.defineProperty(navigator, "getGamepads", oldPads);
-    else delete navigator.getGamepads;
-    if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow);
-    else delete globalThis.window;
+    else Reflect.deleteProperty(navigator, "getGamepads");
   }
 }
 
@@ -398,7 +430,7 @@ function useStick() {
 
 Deno.test("the level meter follows the output and divides the volume out", () => {
   withPadAndSound((ctx) => {
-    const volume = cvar.cvarFindVar("volume");
+    const volume = findCvar("volume");
     const saved = volume.string;
     try {
       cvar.cvarSet("volume", "0.5");
@@ -446,6 +478,7 @@ Deno.test("part-loud sound follows Ironwail's curve on each motor", () => {
     useStick();
     for (let i = 0; i < 10; i++) frame();
     const e = effects.at(-1);
+    assertExists(e, "no rumble");
     const strong = 0.3 * (0.25 - 0.067) / (0.45 - 0.067);
     const weak = 0.3 * Math.pow((0.25 - 0.061) / (0.45 - 0.061), 2);
     assert(Math.abs(e.strongMagnitude - strong) < 1e-4, "strong motor");
@@ -474,45 +507,35 @@ Deno.test("keys, mouse buttons, the wheel and touches take over from the pad", (
     target: null,
     preventDefault() {},
   };
-  const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: page.document,
-  });
-  try {
-    const others = ["keydown", "keyup", "mouseup", "wheel", "pointerdown"];
-    for (const type of others) {
-      withPadAndSound((ctx, frame) => {
-        ctx.amplitude = 0.7;
-        useStick();
-        for (let i = 0; i < 10; i++) frame();
-        assert(effects.length > 0, "no rumble");
-        const handlers = handlersFor(type);
-        assert(handlers.length > 0, `no ${type} handler`);
-        for (const handler of handlers) handler(event);
-        const count = effects.length;
-        for (let i = 0; i < 5; i++) frame();
-        assert(effects.length === count, `still rumbling after ${type}`);
-      });
-    }
-
-    // as in Ironwail, moving the mouse doesn't
+  using _document = stubGlobal("document", page.document);
+  const others = ["keydown", "keyup", "mouseup", "wheel", "pointerdown"];
+  for (const type of others) {
     withPadAndSound((ctx, frame) => {
       ctx.amplitude = 0.7;
       useStick();
       for (let i = 0; i < 10; i++) frame();
-      for (const handler of handlersFor("mousemove")) {
-        handler({ movementX: 5, movementY: 0, pointerType: "mouse" });
-      }
+      assert(effects.length > 0, "no rumble");
+      const handlers = handlersFor(type);
+      assert(handlers.length > 0, `no ${type} handler`);
+      for (const handler of handlers) handler(event);
       const count = effects.length;
-      frame();
-      assert(effects.length === count + 1, "mouse movement stopped the rumble");
+      for (let i = 0; i < 5; i++) frame();
+      assert(effects.length === count, `still rumbling after ${type}`);
     });
-  } finally {
-    if (oldDocument) {
-      Object.defineProperty(globalThis, "document", oldDocument);
-    } else delete globalThis.document;
   }
+
+  // as in Ironwail, moving the mouse doesn't
+  withPadAndSound((ctx, frame) => {
+    ctx.amplitude = 0.7;
+    useStick();
+    for (let i = 0; i < 10; i++) frame();
+    for (const handler of handlersFor("mousemove")) {
+      handler({ movementX: 5, movementY: 0, pointerType: "mouse" });
+    }
+    const count = effects.length;
+    frame();
+    assert(effects.length === count + 1, "mouse movement stopped the rumble");
+  });
 });
 
 Deno.test("loud sound rumbles the pad once it is the last device used", () => {
@@ -525,6 +548,7 @@ Deno.test("loud sound rumbles the pad once it is the last device used", () => {
     for (let i = 0; i < 10; i++) frame();
     assert(effects.length > 0, "no rumble");
     const e = effects.at(-1);
+    assertExists(e, "no rumble");
     assert(e.type === "dual-rumble", e.type);
     assert(e.duration === 100, `duration ${e.duration}`);
     // full level, scaled by joy_rumble 0.3
@@ -544,7 +568,7 @@ Deno.test("loud sound rumbles the pad once it is the last device used", () => {
 
 Deno.test("joy_rumble 0 and clearing the input states stop the rumble", () => {
   withPadAndSound((ctx, frame) => {
-    const rumble = cvar.cvarFindVar("joy_rumble");
+    const rumble = findCvar("joy_rumble");
     const saved = rumble.string;
     try {
       ctx.amplitude = 0.7;
@@ -567,7 +591,7 @@ Deno.test("joy_rumble 0 and clearing the input states stop the rumble", () => {
 
 Deno.test("a pad without a vibration actuator is left alone", () => {
   const actuator = pad_rumble.vibrationActuator;
-  delete pad_rumble.vibrationActuator;
+  Reflect.deleteProperty(pad_rumble, "vibrationActuator");
   try {
     withPadAndSound((ctx, frame) => {
       ctx.amplitude = 0.5;
@@ -585,12 +609,12 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
   );
   const [modifier, a, aAlt, b] = used;
   const saved = used.map((key) => keyState.keybindings[key]);
-  const log = [];
+  const log: string[] = [];
   for (const name of ["plain", "alt", "b"]) {
     cmd.cmdAddCommand("+t_" + name, () => log.push("+" + name));
     cmd.cmdAddCommand("-t_" + name, () => log.push("-" + name));
   }
-  const press = (index, down) => {
+  const press = (index: number, down: boolean) => {
     pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
     log.length = 0;
     input.inCommands();
@@ -629,19 +653,19 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
   const [misc, touch, touchAlt, modifier] = used;
   const saved = used.map((key) => keyState.keybindings[key]);
   const { id, mapping } = pad;
-  const log = [];
+  const log: string[] = [];
   for (const name of ["misc", "touch", "touchalt"]) {
     cmd.cmdAddCommand("+t_" + name, () => log.push(name));
     cmd.cmdAddCommand("-t_" + name, () => {});
   }
-  const press = (index, down) => {
+  const press = (index: number, down: boolean) => {
     pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
     log.length = 0;
     input.inCommands();
     cmd.cbufExecute();
     return log.join(" ");
   };
-  const tap = (index) => {
+  const tap = (index: number) => {
     const sent = press(index, true);
     press(index, false);
     return sent;
@@ -681,19 +705,19 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
   ].map((name) => keyStringToKeynum(name));
   const [dpadUp, dpadUpAlt, up, down, modifier] = used;
   const saved = used.map((key) => keyState.keybindings[key]);
-  const log = [];
+  const log: string[] = [];
   for (const name of ["dpad", "dpadalt", "up", "down"]) {
     cmd.cmdAddCommand("+d_" + name, () => log.push(name));
     cmd.cmdAddCommand("-d_" + name, () => {});
   }
-  const press = (index, isDown) => {
+  const press = (index: number, isDown: boolean) => {
     pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
     log.length = 0;
     input.inCommands();
     cmd.cbufExecute();
     return log.join(" ");
   };
-  const tap = (index) => {
+  const tap = (index: number) => {
     const sent = press(index, true);
     press(index, false);
     return sent;
@@ -722,8 +746,8 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
 
 Deno.test("while the keys menu waits for a key, a pad button sends its own", () => {
   const { menuBindGrab, keyEvent } = inWebPort;
-  const sent = [];
-  const tap = (index) => {
+  const sent: number[] = [];
+  const tap = (index: number) => {
     sent.length = 0;
     for (const isDown of [true, false]) {
       pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
@@ -731,7 +755,7 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
     }
     return sent.join();
   };
-  const name = (key) => String(keyStringToKeynum(key));
+  const name = (key: string) => String(keyStringToKeynum(key));
   try {
     withPad({}, () => {
       inWebPort.keyEvent = (key, down) => down && sent.push(key);
@@ -751,8 +775,8 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
 
 Deno.test("while the page has the pad the game gets nothing, nor what is held as it ends", () => {
   const { keyEvent } = inWebPort;
-  const sent = [];
-  const press = (index, isDown) =>
+  const sent: string[] = [];
+  const press = (index: number, isDown: boolean) =>
     pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
   const frame = () => {
     sent.length = 0;
@@ -798,6 +822,59 @@ Deno.test("while the page has the pad the game gets nothing, nor what is held as
     for (const index of [0, 1, 13]) press(index, false);
     pad.axes = [0, 0, 0, 0];
     input.inClearAllStates();
+  }
+});
+
+Deno.test("a button held as the states are cleared sends its key up, then nothing until it is pressed again", () => {
+  const { keyEvent } = inWebPort;
+  const { mapping } = pad;
+  const sent: string[] = [];
+  const press = (index: number, isDown: boolean) =>
+    pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+  const frame = () => {
+    sent.length = 0;
+    input.inCommands();
+    return sent.join(" ");
+  };
+  // A to the right stick's click, the D-pad and the button after the standard 17
+  const indices = [...Array(16).keys(), 17];
+  try {
+    withPad({}, () => {
+      inWebPort.keyEvent = (key, down) => sent.push((down ? "+" : "-") + key);
+      pad.mapping = "standard";
+      for (const index of indices) {
+        keyState.keyDest = keyCodes.key_game;
+        press(index, true);
+        const down = frame();
+        assert(/^\+\d+$/.test(down), `button ${index} sends a key: ${down}`);
+
+        sent.length = 0;
+        input.inClearAllStates();
+        assert(sent.includes(down.replace("+", "-")), `${index}: key up`);
+
+        assertEqual(frame(), "", `${index}: still held`);
+        // Start opened the menu, which cleared the states
+        keyState.keyDest = keyCodes.key_menu;
+        assertEqual(frame(), "", `${index}: held in the menu`);
+        // cleared again while held off (blur, then the page is hidden)
+        input.inClearAllStates();
+        assertEqual(frame(), "", `${index}: after a second clear`);
+        keyState.keyDest = keyCodes.key_game;
+        press(index, false);
+        assertEqual(frame(), "", `${index}: let go`);
+
+        press(index, true);
+        assertEqual(frame(), down, `${index}: the next press`);
+        press(index, false);
+        assertEqual(frame(), down.replace("+", "-"), `${index}: its release`);
+      }
+    });
+  } finally {
+    inWebPort.keyEvent = keyEvent;
+    pad.mapping = mapping;
+    for (const index of indices) press(index, false);
+    delete pad.buttons[17];
+    input.inCommands();
   }
 });
 

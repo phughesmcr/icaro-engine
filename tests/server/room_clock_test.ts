@@ -1,6 +1,5 @@
 // The room's fixed-tick clock (src/server/room_clock.ts), which the
 // dedicated server's loop runs on.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import {

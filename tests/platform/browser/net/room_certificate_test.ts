@@ -1,20 +1,28 @@
-// @ts-nocheck: a fake indexedDB and RTCPeerConnection
-
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 
 const { rtcForgetRoomCertificatesForTest, rtcRoomCertificate } = await import(
   "../../../../src/platform/browser/net/room_certificate.ts"
 );
 
+/** The certificates of fakeIndexedDB's store, by room */
+type Records = Map<string, { id: number; expires: number }>;
+
+/** What the driver sets of a request, and reads of its result */
+interface FakeRequest {
+  result?: unknown;
+  onsuccess?: () => void;
+}
+
 // The one store, with requests answered in order, then the transaction's end
-function fakeIndexedDB(records) {
-  const later = (fn) => setTimeout(fn, 0);
+function fakeIndexedDB(records: Records) {
+  const later = (fn: () => void) => setTimeout(fn, 0);
   const transaction = () => {
-    const tx = {};
-    tx.objectStore = () => ({
-      put: (value, key) => records.set(key, value),
+    const store = {
+      put: (value: { id: number; expires: number }, key: string) =>
+        records.set(key, value),
       openCursor: () => {
-        const request = {};
+        const request: FakeRequest = {};
         const keys = [...records.keys()];
         const step = () => {
           const key = keys.shift();
@@ -24,63 +32,62 @@ function fakeIndexedDB(records) {
             delete: () => records.delete(key),
             continue: () => later(step),
           };
-          request.onsuccess();
-          if (key === undefined) later(() => tx.oncomplete());
+          request.onsuccess?.();
+          if (key === undefined) later(() => tx.oncomplete?.());
         };
         later(step);
         return request;
       },
-    });
+    };
+    const tx: { objectStore: () => typeof store; oncomplete?: () => void } = {
+      objectStore: () => store,
+    };
     return tx;
   };
   return {
     open: () => {
-      const request = { result: { transaction, close() {} } };
-      later(() => request.onsuccess());
+      const request: FakeRequest = { result: { transaction, close() {} } };
+      later(() => request.onsuccess?.());
       return request;
     },
   };
 }
 
-function setup(records, lifetime) {
+function setup(records: Records | null) {
   let made = 0;
-  const saved = ["indexedDB", "RTCPeerConnection"].map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]);
-  const stub = (name, value) =>
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value,
-    });
-  stub("indexedDB", records === null ? undefined : fakeIndexedDB(records));
-  stub("RTCPeerConnection", {
-    generateCertificate: ({ expires }) =>
-      Promise.resolve({
-        id: ++made,
-        expires: Date.now() + (lifetime ?? expires),
-      }),
+  const database = stubGlobal(
+    "indexedDB",
+    records === null ? undefined : fakeIndexedDB(records),
+  );
+  const connection = stubGlobal("RTCPeerConnection", {
+    generateCertificate: ({ expires }: { expires: number }) =>
+      Promise.resolve({ id: ++made, expires: Date.now() + expires }),
   });
   rtcForgetRoomCertificatesForTest();
   return () => {
     rtcForgetRoomCertificatesForTest();
-    for (const [name, descriptor] of saved) {
-      if (descriptor === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
+    connection[Symbol.dispose]();
+    database[Symbol.dispose]();
   };
 }
 
+/** The room's certificate, with the id that setup's fake gave it */
+async function roomCertificate(code: string) {
+  const certificate = await rtcRoomCertificate(code);
+  assertExists(certificate, "a certificate");
+  if (!("id" in certificate)) throw new Error("not setup's certificate");
+  return certificate;
+}
+
 Deno.test("a room keeps its certificate across a reload, and no other room gets it", async () => {
-  const records = new Map();
+  const records: Records = new Map();
   const restore = setup(records);
   try {
-    const first = await rtcRoomCertificate("ABCD");
-    assertEqual((await rtcRoomCertificate("abcd")).id, first.id, "either case");
+    const first = await roomCertificate("ABCD");
+    assertEqual((await roomCertificate("abcd")).id, first.id, "either case");
     rtcForgetRoomCertificatesForTest(); // a reload
-    assertEqual((await rtcRoomCertificate("ABCD")).id, first.id, "stored");
-    assert((await rtcRoomCertificate("WXYZ")).id !== first.id, "its own");
+    assertEqual((await roomCertificate("ABCD")).id, first.id, "stored");
+    assert((await roomCertificate("WXYZ")).id !== first.id, "its own");
     assertEqual(records.size, 2, "one for each room");
   } finally {
     restore();
@@ -88,13 +95,13 @@ Deno.test("a room keeps its certificate across a reload, and no other room gets 
 });
 
 Deno.test("an expired certificate is replaced and deleted", async () => {
-  const records = new Map([
+  const records: Records = new Map([
     ["OLD1", { id: 90, expires: Date.now() - 1 }],
     ["ABCD", { id: 91, expires: Date.now() + 1000 }], // about to expire
   ]);
   const restore = setup(records);
   try {
-    const certificate = await rtcRoomCertificate("ABCD");
+    const certificate = await roomCertificate("ABCD");
     assertEqual(certificate.id, 1, "a new one");
     assertEqual([...records.keys()].join(), "ABCD", "the others are gone");
     assertEqual(records.get("ABCD"), certificate, "stored");
@@ -106,8 +113,8 @@ Deno.test("an expired certificate is replaced and deleted", async () => {
 Deno.test("without storage the page keeps the certificate", async () => {
   const restore = setup(null);
   try {
-    const first = await rtcRoomCertificate("ABCD");
-    assertEqual((await rtcRoomCertificate("ABCD")).id, first.id, "kept");
+    const first = await roomCertificate("ABCD");
+    assertEqual((await roomCertificate("ABCD")).id, first.id, "kept");
   } finally {
     restore();
   }

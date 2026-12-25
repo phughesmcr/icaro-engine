@@ -145,7 +145,7 @@ const saved4 = new Cvar("saved4", "0", true);
 // .pmove_flags, Quakespasm-Spiked PF_both_pmove) and .camera_transform, a
 // SOLID_PORTAL's transform, which pmove calls to move a player through.
 const SERVER_EXTFIELDS =
-  `alpha scale colormod traileffectnum emiteffectnum gravity
+  `alpha scale colormod traileffectnum emiteffectnum gravity bouncefactor bouncestop
   tag_entity tag_index items2 button3 button4 button5 button6 button7 button8 movement
   customphysics pmove_flags camera_transform nodrawtoclient drawonlytoclient
   viewmodelforclient exteriormodeltoclient customizeentityforclient

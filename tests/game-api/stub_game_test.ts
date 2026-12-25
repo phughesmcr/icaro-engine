@@ -8,11 +8,11 @@
 // GlobalVars from progdefs.ts), empty functions for every entry point the
 // server calls, a worldspawn and a StartFrame that counts frames. A second test
 // walks this file's import graph and fails if it reaches src/games/.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
 import { QUAKE_CLIENTDATA_FIELDS } from "../../src/net/protocol/snapshot_state.ts";
 import { assert } from "../support/assert.ts";
+import type { GameModule } from "../../src/game-api/game_module.ts";
 import { analyse } from "../../tools/layer_graph.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { comAddPack, comEnsureFile } from "../../src/fs/game_files.ts";
@@ -40,7 +40,7 @@ import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { ENTVARS_COUNT, entVarsFields } from "../../src/vm/entvars.ts";
-import { globalVarsFields } from "../../src/vm/progdefs.ts";
+import { GLOBALVARS_COUNT, globalVarsFields } from "../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -61,6 +61,7 @@ import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { qcvm } from "../../src/vm/progs.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
+import { required } from "../support/required.ts";
 import { TD_MountBase } from "../support/test_data.ts";
 import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
@@ -74,7 +75,7 @@ const SELF = "tests/game-api/stub_game_test.ts";
 const STUB_CRC = 0x5eb0;
 
 /** The stub game: no commands but one, no rooms, Quake's builtin numbers. */
-const stubGame = {
+const stubGame: GameModule = {
   manifest: {
     name: "stub",
     protocolId: "stub",
@@ -99,7 +100,7 @@ const stubGame = {
 };
 
 // The stub progs.dat's globals, after GlobalVars's last (SetChangeParms, 91)
-const G_FRAMES = globalVarsFields.at(-1)[1] + 1; // float: StartFrame adds 1
+const G_FRAMES = GLOBALVARS_COUNT; // float: StartFrame adds 1
 const G_ONE = G_FRAMES + 1; // float 1
 const G_MDL = G_FRAMES + 2; // string "progs/player.mdl"
 const G_PRECACHE = G_FRAMES + 3; // function precache_model
@@ -127,6 +128,9 @@ const DEF_TYPES = {
   int: ev_entity,
 };
 
+/** A globaldef or fielddef */
+type Def = [type: number, ofs: number, name: string];
+
 /**
  * Builds the stub's progs.dat (pr_comp.h dprograms_t, version 6): the engine
  * field layout, a worldspawn that precaches a model, to show that it ran (the
@@ -137,13 +141,15 @@ function buildStubProgs() {
   // Strings: offset 0 is ""
   const strings = [0];
   const stringOfs = new Map([["", 0]]);
-  const str = (s) => {
-    if (!stringOfs.has(s)) {
-      stringOfs.set(s, strings.length);
+  const str = (s: string): number => {
+    let ofs = stringOfs.get(s);
+    if (ofs === undefined) {
+      ofs = strings.length;
+      stringOfs.set(s, ofs);
       for (let i = 0; i < s.length; i++) strings.push(s.charCodeAt(i));
       strings.push(0);
     }
-    return stringOfs.get(s);
+    return ofs;
   };
 
   // Statements: [op, a, b, c]. Statement 0 is never run.
@@ -164,9 +170,12 @@ function buildStubProgs() {
   const START_FRAME = 5;
 
   // Functions: [firstStatement, name, numparms]. 0 is the null function.
-  const functions = [[0, "", 0], [-20, "precache_model", 1]];
+  const functions: [first: number, name: string, numparms: number][] = [
+    [0, "", 0],
+    [-20, "precache_model", 1],
+  ];
   const PRECACHE_FN = 1;
-  const entryFn = new Map();
+  const entryFn = new Map<string, number>();
   for (const name of ENTRY_POINTS) {
     entryFn.set(name, functions.length);
     functions.push([name === "StartFrame" ? START_FRAME : EMPTY, name, 0]);
@@ -177,10 +186,10 @@ function buildStubProgs() {
   const globals = new ArrayBuffer(NUM_GLOBALS * 4);
   const gi = new Int32Array(globals);
   const gf = new Float32Array(globals);
-  const globaldefs = [[ev_void, 0, ""]];
+  const globaldefs: Def[] = [[ev_void, 0, ""]];
   for (const [name, ofs, type] of globalVarsFields) {
     globaldefs.push([DEF_TYPES[type], ofs, name]);
-    if (type === "func") gi[ofs] = entryFn.get(name);
+    if (type === "func") gi[ofs] = required(entryFn.get(name), name);
   }
   globaldefs.push([ev_float, G_FRAMES, "stub_frames"]);
   globaldefs.push([ev_float, G_ONE, "stub_one"]);
@@ -190,7 +199,7 @@ function buildStubProgs() {
   gi[G_MDL] = str("progs/player.mdl");
   gi[G_PRECACHE] = PRECACHE_FN;
 
-  const fielddefs = [[ev_void, 0, ""]];
+  const fielddefs: Def[] = [[ev_void, 0, ""]];
   for (const [name, ofs, , type] of entVarsFields) {
     fielddefs.push([DEF_TYPES[type], ofs, name]);
   }
@@ -268,8 +277,9 @@ Deno.test({
   name: "a stub game boots a dedicated server and runs a map",
   async fn() {
     const realLog = console.log;
-    const quiet = globalThis.__ICARO_QUIET_LOGS;
-    globalThis.__ICARO_QUIET_LOGS = true;
+    const global = globalThis as { __ICARO_QUIET_LOGS?: boolean };
+    const quiet = global.__ICARO_QUIET_LOGS;
+    global.__ICARO_QUIET_LOGS = true;
     console.log = () => {};
     try {
       // apps/room-server/game_server.ts Host_Init_Server, with the stub game and no
@@ -314,16 +324,18 @@ Deno.test({
       );
       svSpawnServer(map);
       assert(sv.active === true, "could not spawn " + map);
+      const worldmodel = required(sv.worldmodel, "a world model");
       assert(
-        sv.worldmodel.name === "maps/" + map + ".bsp",
-        "world model " + sv.worldmodel.name,
+        worldmodel.name === "maps/" + map + ".bsp",
+        "world model " + worldmodel.name,
       );
 
       // The stub's progs.dat is the one loaded, not the pak's
-      assert(qcvm.progs.crc === STUB_CRC, "progs.dat crc " + qcvm.progs.crc);
+      const loaded = required(qcvm.progs, "a progs.dat");
+      assert(loaded.crc === STUB_CRC, "progs.dat crc " + loaded.crc);
       assert(
-        qcvm.progs.numfunctions === progs.numfunctions,
-        "progs.dat has " + qcvm.progs.numfunctions + " functions",
+        loaded.numfunctions === progs.numfunctions,
+        "progs.dat has " + loaded.numfunctions + " functions",
       );
       // worldspawn ran (its precache), and no other entity had a spawn
       // function, so only the world and the client slot are left
@@ -331,9 +343,10 @@ Deno.test({
         sv.modelPrecache.includes("progs/player.mdl"),
         "worldspawn didn't precache progs/player.mdl",
       );
+      const edicts = required(sv.edicts, "edicts");
       let live = 0;
       for (let e = 0; e < sv.numEdicts; e++) {
-        if (sv.edicts[e].free !== true) live++;
+        if (edicts[e].free !== true) live++;
       }
       assert(live === 2, live + " live edicts, expected the world and 1 slot");
       // svSpawnServer's two settling frames ran StartFrame
@@ -362,7 +375,7 @@ Deno.test({
       assert(clientHostState.host === null, "a ClientHost was installed");
     } finally {
       console.log = realLog;
-      globalThis.__ICARO_QUIET_LOGS = quiet;
+      global.__ICARO_QUIET_LOGS = quiet;
     }
   },
 });

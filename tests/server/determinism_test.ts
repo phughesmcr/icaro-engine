@@ -2,9 +2,8 @@
 // gameplay randomness reproducible, and sysSetClockOverride replaces the wall
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
+import { assert, assertExists } from "../support/assert.ts";
 import { comSetLooseFileBasePaths } from "../../src/fs/game_files.ts";
 import { comInitArgv } from "../../src/console/args.ts";
 import { locInit } from "../../src/console/loc.ts";
@@ -30,7 +29,7 @@ import {
   OFS_PARM2,
   OFS_PARM3,
 } from "../../src/vm/opcodes.ts";
-import { prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { type Edict, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { qcvm } from "../../src/vm/progs.ts";
 import { svClearDatagram } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
@@ -58,7 +57,7 @@ await import("../support/server_calls.ts");
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 
-let engineReady = null;
+let engineReady: Promise<void> | null = null;
 
 // Brings up the server side once, as tools/bench/server_bench.js does
 function initEngine() {
@@ -68,7 +67,7 @@ function initEngine() {
 
   engineReady = (async () => {
     const realLog = console.log;
-    globalThis.__ICARO_QUIET_LOGS = true;
+    Reflect.set(globalThis, "__ICARO_QUIET_LOGS", true);
     console.log = () => {};
     try {
       comInitArgv(["determinism_test"]);
@@ -100,24 +99,25 @@ function initEngine() {
 }
 
 // Calls a QuakeC function with up to four arguments (edicts or floats)
-function callQC(name, ...args) {
+function callQC(name: string, ...args: (Edict | number)[]) {
   const f = edFindFunction(name);
   if (f === null) {
     throw new Error("QuakeC function " + name + " not found");
   }
   const parms = [OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3];
   for (let i = 0; i < args.length; i++) {
-    if (typeof args[i] === "number") {
-      qcvm.prGlobalsFloat[parms[i]] = args[i];
+    const arg = args[i];
+    if (typeof arg === "number") {
+      qcvm.prGlobalsFloat[parms[i]] = arg;
     } else {
-      qcvm.prGlobalsInt[parms[i]] = prEdictToProg(args[i]);
+      qcvm.prGlobalsInt[parms[i]] = prEdictToProg(arg);
     }
   }
 
   prExecuteProgram(qcvm.prFunctions.indexOf(f));
 }
 
-const fnv = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
+const fnv = (h: number, x: number) => Math.imul(h ^ x, 16777619) >>> 0;
 const timeFloat = new Float64Array(1);
 const timeBits = new Int32Array(timeFloat.buffer);
 
@@ -130,6 +130,7 @@ function stateHash() {
     h = fnv(h, qcvm.prGlobalsInt[i]);
   }
   const monsters = [];
+  assertExists(sv.edicts);
   for (let e = 0; e < sv.numEdicts; e++) {
     const ent = sv.edicts[e];
     h = fnv(h, ent.free ? 1 : 0);
@@ -155,11 +156,13 @@ function stateHash() {
 // moves (SV_MoveToGoal, SV_NewChaseDir) and fights (QuakeC random()), and
 // runs FRAMES server frames. Math.random throws meanwhile, so any gameplay
 // randomness that bypasses sysRandom fails the test.
-async function runSeeded(seed) {
+async function runSeeded(seed: number) {
   await initEngine();
   const realLog = console.log;
   const realRandom = Math.random;
-  const saved = [deathmatch, coop, skill].map((v) => [v, v.value, v.string]);
+  const saved = [deathmatch, coop, skill].map((v) =>
+    [v, v.value, v.string] as const
+  );
   console.log = () => {};
   Math.random = () => {
     throw new Error("Math.random called during a seeded server run");
@@ -188,6 +191,7 @@ async function runSeeded(seed) {
     }
 
     const monsters = [];
+    assertExists(sv.edicts);
     for (let e = 1; e < sv.numEdicts; e++) {
       const ent = sv.edicts[e];
       if (
@@ -232,7 +236,7 @@ async function runSeeded(seed) {
 
 Deno.test("Sys_Random repeats its sequence for a seed and differs between seeds", () => {
   try {
-    const draw = (seed) => {
+    const draw = (seed: number) => {
       sysSetRandomSeed(seed);
       const out = [];
       for (let i = 0; i < 64; i++) {
