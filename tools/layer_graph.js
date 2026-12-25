@@ -611,9 +611,9 @@ export const DUPLICATE_GLOBALS = [
     ],
   },
   {
-    why: "nav.ts's own scratch, not the agent's last line of sight",
+    why: "the planner's own scratch, not the agent's last line of sight",
     names: ["losStart"],
-    files: ["apps/headless/agent/text.ts", "apps/headless/agent/walk_grid.ts"],
+    files: ["apps/headless/agent/text.ts", "apps/headless/agent/walk_plan.ts"],
   },
 ];
 

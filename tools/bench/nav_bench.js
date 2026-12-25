@@ -28,9 +28,9 @@ console.log = () => {};
 console.debug = () => {}; // "backup past 0" from hull traces
 
 // walk_grid.ts first: it must load on its own
-const { navBuild, navFindPath, navLinkAll } = await import(
-  "../../apps/headless/agent/walk_grid.ts"
-);
+const { navBuild } = await import("../../apps/headless/agent/walk_grid.ts");
+const { navLinkAll } = await import("../../apps/headless/agent/walk_graph.ts");
+const { navFindPath } = await import("../../apps/headless/agent/walk_plan.ts");
 const { cls } = await import("../../src/client/session.ts");
 const { ca_dedicated } = await import("../../src/host/client_port.ts");
 

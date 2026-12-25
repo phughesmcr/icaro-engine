@@ -172,7 +172,7 @@ What is left from the upgrade to r188 is in [renderer](renderer.md#threejs-r188)
 - The browser, the headless host and the game server each build their own list of
   paks.
 - Finding the nearest node of a navigation graph is written twice, in
-  `src/server/nav_graph.ts` and `apps/headless/agent/walk_grid.ts`. They answer
+  `src/server/nav_graph.ts` and `apps/headless/agent/walk_plan.ts`. They answer
   differently, so sharing one would change behaviour.
 - No test fails when a frame allocates, so that rule rests on review, and none
   checks a drawn frame's pixels.
