@@ -132,7 +132,7 @@ type TouchCvars =
 type TouchCvarName = Extract<keyof TouchCvars, `touch_${string}`>;
 
 /** The page with the game controls up, and what drives them */
-interface TouchPage extends FakePage {
+export interface TouchPage extends FakePage {
   touch: typeof import("../../src/platform/browser/touch/touch.ts");
   tl: typeof import("../../src/platform/browser/touch/touch_layout.ts");
   touched: ReturnType<typeof fingers>;

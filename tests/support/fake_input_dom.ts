@@ -14,7 +14,7 @@ class FakeNode {
   readonly children: FakeElement[] = [];
   parent: FakeNode | null = null;
   readonly listeners = new Map<string, Listener[]>();
-  textContent = "";
+  textContent: string | null = "";
   readonly attributes: Record<string, string> = {};
   readonly classList = {
     add() {},
@@ -90,6 +90,7 @@ export type FakeElement = HTMLElement & FakeNode;
 
 export interface FakePage {
   document: Document & FakeNode & {
+    body: FakeElement;
     activeElement: Element | null;
     pointerLockElement: Element | null;
     visibilityState: DocumentVisibilityState;
