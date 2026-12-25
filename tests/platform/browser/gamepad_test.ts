@@ -828,8 +828,8 @@ Deno.test("while the page has the pad the game gets nothing, nor what is held as
 Deno.test("a button held as the states are cleared sends its key up, then nothing until it is pressed again", () => {
   const { keyEvent } = inWebPort;
   const { mapping } = pad;
-  const sent = [];
-  const press = (index, isDown) =>
+  const sent: string[] = [];
+  const press = (index: number, isDown: boolean) =>
     pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
   const frame = () => {
     sent.length = 0;
