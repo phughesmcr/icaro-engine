@@ -1631,7 +1631,11 @@ function compareCaps(live, played, label) {
 }
 
 function fakeModels() {
-  return Array.from({ length: 400 }, (_, i) => ({ idx: i, synctype: 0 }));
+  // model 0 is no model
+  return Array.from(
+    { length: 400 },
+    (_, i) => i === 0 ? null : { idx: i, synctype: 0 },
+  );
 }
 
 function roundTrip(run, pre = null) {

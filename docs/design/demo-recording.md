@@ -45,6 +45,7 @@ packet. The entity messages of 1015 can then change without changing recordings.
 | Entities | the parsed snapshot, against each entity's baseline, as `U_*` fast updates |
 | Players | their `svc_playerinfo`, as entities 1 to `maxclients` |
 | The local player | the origin the server sent, never the predicted one |
+| The view's player without a model, as at an intermission | the same, with the camera's angles, twice in a message, as id's client places the first alone only once |
 | `svc_clientdata` | the parsed values, in FitzQuake's layout (`SU_WEAPON2` for a model above 255, `SU_ARMOR2` to `SU_CELLS2` for a count above 255, stopping at 65535) |
 | Scale, alpha and lerp finish | `U_SCALE`, `U_ALPHA` and `U_LERPFINISH` |
 | Other messages that both protocols have | their own bytes, with the coordinates converted to 1/16 units |
@@ -81,6 +82,7 @@ don't know, so one that isn't on the list is left out.
 - Named particle effects, weather and the other DarkPlaces and FTE effects.
 - Entities and events that a client program (`csprogs.dat`) draws itself.
 - The moves in `svc_playerinfo`: playback already doesn't predict.
+- Smooth movement of a view whose player has no model: it steps once a snapshot.
 - Nehahra's pictures, which Icaro doesn't draw either.
 - Effect bits above the eighth, and `EF_ADDITIVE`: effects are one byte in 999,
   so the higher bits are cut (`effects & 255`), and bit 32 means the rerelease's
