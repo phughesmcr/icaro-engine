@@ -24,7 +24,7 @@ import {
   netplay_run,
   type netplay_script_t,
 } from "../run.ts";
-import { patchedPak, spawnOnLift } from "./map_patch.ts";
+import { patchedPak, spawnOnLift, type TempPak } from "./map_patch.ts";
 
 const LAGS = [0, 50, 100, 200];
 const TICRATES = [0.05, 0.0139];
@@ -305,7 +305,8 @@ async function runMatrix(path: string, cells: Cell[]): Promise<void> {
     (await readResults(path)).filter((r) => r.error === undefined)
       .map((r) => r.id + "#" + r.run),
   );
-  const lifts = new Map<number, string>(); // speed to the pak made for it
+  await using paks = new AsyncDisposableStack();
+  const lifts = new Map<number, TempPak>(); // speed to the pak made for it
   for (const [n, c] of cells.entries()) {
     for (let run = 0; run < c.runs; run++) {
       if (done.has(c.id + "#" + run)) continue;
@@ -320,16 +321,18 @@ async function runMatrix(path: string, cells: Cell[]): Promise<void> {
       };
       let outcome: Outcome;
       try {
-        let pak: string | undefined;
+        let pak: TempPak | undefined;
         const { lift_speed } = c;
         if (lift_speed !== undefined) {
           pak = lifts.get(lift_speed) ??
-            await patchedPak("lqdm11", (bsp) => spawnOnLift(bsp, lift_speed));
+            paks.use(
+              await patchedPak("lqdm11", (bsp) => spawnOnLift(bsp, lift_speed)),
+            );
           lifts.set(lift_speed, pak);
         }
         const result = await netplay_run(
           { ...script, seed: planned.seed },
-          { pak },
+          { pak: pak?.path },
         );
         const { room, clients } = result.results[0];
         outcome = { room, clients };
@@ -346,9 +349,6 @@ async function runMatrix(path: string, cells: Cell[]): Promise<void> {
           (record.error === undefined ? "" : " FAILED"),
       );
     }
-  }
-  for (const pak of lifts.values()) {
-    await Deno.remove(pak.slice(0, pak.lastIndexOf("/")), { recursive: true });
   }
 }
 

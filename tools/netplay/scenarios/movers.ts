@@ -26,6 +26,7 @@ import {
   requireKey,
   spawnOnLift,
   spawns,
+  type TempPak,
   withEntities,
 } from "./map_patch.ts";
 
@@ -176,16 +177,19 @@ if (import.meta.main) {
   console.log("|" + " --- |".repeat(11));
   for (const [kind, mover] of Object.entries(MOVERS)) {
     for (const speed of SPEEDS) {
-      let pak: string | null = null;
+      await using paks = new AsyncDisposableStack();
+      let pak: TempPak | null = null;
       for (const ticrate of TICRATES) {
         for (const lag of LAGS) {
           const id = `${kind}-${speed}/t${
             Number(ticrate.toFixed(4))
           }/lag${lag}`;
           if (only !== undefined && !new RegExp(only).test(id)) continue;
-          pak ??= await patchedPak(
-            mover.map,
-            (bsp) => mover.patch(bsp, speed),
+          pak ??= paks.use(
+            await patchedPak(
+              mover.map,
+              (bsp) => mover.patch(bsp, speed),
+            ),
           );
           const errors: number[] = [];
           const later: number[] = [];
@@ -202,7 +206,7 @@ if (import.meta.main) {
               settle: 0,
               seed,
               clients: [{ profile: { lag }, moves: mover.moves }],
-            }, { pak });
+            }, { pak: pak.path });
             const client = result.results[0].clients[0];
             errors.push(...client.errors);
             later.push(...client.errors.slice(2));
@@ -231,11 +235,6 @@ if (import.meta.main) {
           ].map((value) => value.toFixed(2));
           console.log(`| ${id} | ${errors.length} | ${cells.join(" | ")} |`);
         }
-      }
-      if (pak !== null) {
-        await Deno.remove(pak.slice(0, pak.lastIndexOf("/")), {
-          recursive: true,
-        });
       }
     }
   }
