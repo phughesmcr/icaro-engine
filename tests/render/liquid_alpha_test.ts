@@ -1,9 +1,11 @@
 // QuakeSpasm's per-liquid alpha: r_lavaalpha, r_slimealpha, r_telealpha
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { handPack } from "../support/hand_pack.ts";
+import { makeModel } from "../support/render_fakes.ts";
+import type { CvarDesc } from "../../src/platform/cvar_desc.ts";
+import type { Model } from "../../src/sim/model/types.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -40,19 +42,22 @@ const tele = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWTELE };
 const ALL_LIQUIDS = types_mod.SURF_DRAWWATER | types_mod.SURF_DRAWLAVA |
   types_mod.SURF_DRAWSLIME | types_mod.SURF_DRAWTELE;
 
-function setCvar(cvar, value) {
+function setCvar(cvar: CvarDesc, value: number): void {
   cvar.value = value;
   cvar.string = String(value);
 }
 
 /** The alpha a view gives a surface's liquid. */
-function alphaOf(surf) {
+function alphaOf(surf: { flags: number }): number {
   liquidAlphaUpdate();
   return liquidAlpha(surf.flags);
 }
 
 // Runs fn with a fresh world (entities string) and the cvars restored after.
-function withWorld(entities, fn) {
+function withWorld(
+  entities: string | null,
+  fn: (world: Model) => void,
+): void {
   const cvars = [
     r_wateralpha,
     r_lavaalpha,
@@ -62,9 +67,10 @@ function withWorld(entities, fn) {
   const saved = cvars.map((c) => c.value);
   const oldWorld = cl.worldmodel;
   try {
-    cl.worldmodel = { entities, contentstransparent: ALL_LIQUIDS };
-    liquidAlphaLoad(cl.worldmodel);
-    fn(cl.worldmodel);
+    const world = makeModel({ entities, contentstransparent: ALL_LIQUIDS });
+    cl.worldmodel = world;
+    liquidAlphaLoad(world);
+    fn(world);
   } finally {
     cl.worldmodel = oldWorld;
     cvars.forEach((c, i) => setCvar(c, saved[i]));
@@ -259,7 +265,7 @@ Deno.test("a map without entities drops the last map's worldspawn alpha", () => 
 // extraLeafs appends leafs past visleafs (as submodels' leafs are), and vis
 // replaces the vis lump.
 
-function buildBsp(lumps) {
+function buildBsp(lumps: Uint8Array[]): Uint8Array {
   const header = 4 + bspfile.HEADER_LUMPS * 8;
   let size = header;
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
@@ -285,14 +291,14 @@ function buildBsp(lumps) {
   return bytes;
 }
 
-function lump(size, fill) {
+function lump(size: number, fill: (view: DataView) => void): Uint8Array {
   const out = new Uint8Array(size);
   fill(new DataView(out.buffer));
   return out;
 }
 
-function waterVisBsp(extraLeafs = 0, vis = [0x02, 0x04]) {
-  const lumps = [];
+function waterVisBsp(extraLeafs = 0, vis = [0x02, 0x04]): Uint8Array {
+  const lumps: Uint8Array[] = [];
   lumps[bspfile.LUMP_PLANES] = lump(20, (v) => v.setFloat32(0, 1, true));
   // [ contents, visofs ]
   // leaf 4 is lava too and sees only leaf 3 (lava)
@@ -336,7 +342,7 @@ function waterVisBsp(extraLeafs = 0, vis = [0x02, 0x04]) {
   return buildBsp(lumps);
 }
 
-function loadWaterVisBsp(name, extraLeafs = 0, vis = undefined) {
+function loadWaterVisBsp(name: string, extraLeafs = 0, vis?: number[]): Model {
   const bytes = waterVisBsp(extraLeafs, vis);
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
@@ -370,7 +376,7 @@ Deno.test("Mod_CheckWaterVis finds the liquids the vis sees through", () => {
 // 17 leafs make a 3-byte row and 4 visleafs a 1-byte one; decoding leaf 1 on
 // past its byte reaches leaf 3's data and then a zero run of 9 bytes.
 Deno.test("Mod_CheckWaterVis sizes PVS rows from visleafs, not all the leafs", () => {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     const mod = loadWaterVisBsp("maps/__watervis_rows.bsp", 12, [
