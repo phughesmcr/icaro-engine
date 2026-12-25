@@ -1,8 +1,14 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEquals } from "@std/assert";
 import { assert, assertEqual } from "../../support/assert.ts";
+import { fakeRenderer } from "../../support/render_fakes.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
+import type { RendererLike } from "../../../src/platform/vid_state.ts";
+import type {
+  LossPage,
+  LossResume,
+  RendererRebuild,
+} from "../../../src/platform/browser/context_loss.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
@@ -67,13 +73,15 @@ for (
 vidContextLossInstall(contextLossDriver);
 TR_BindClient();
 
+type CanvasListener = (event: { preventDefault: () => void }) => void;
+
 function makeCanvas() {
-  const listeners = {};
+  const listeners: Record<string, CanvasListener> = {};
   return {
-    addEventListener(type, fn) {
+    addEventListener(type: string, fn: CanvasListener) {
       listeners[type] = fn;
     },
-    fire(type) {
+    fire(type: string) {
       const event = {
         prevented: false,
         preventDefault() {
@@ -120,17 +128,17 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     loss.glContextLossReset();
     const canvas = makeCanvas();
-    const depthCalls = [];
-    loss.glContextLossInit({
+    const depthCalls: string[] = [];
+    loss.glContextLossInit(fakeRenderer({
       domElement: canvas,
       getContext() {
         return {
-          depthRange(n, f) {
+          depthRange(n: number, f: number) {
             depthCalls.push(n + "," + f);
           },
         };
       },
-    });
+    }));
 
     assertEqual(loss.glContextLost(), false, "not lost at start");
     const lostEvent = canvas.fire("webglcontextlost");
@@ -169,8 +177,8 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without listeners", () => {
   loss.glContextLossReset();
   loss.glContextLossInit(null);
-  loss.glContextLossInit({ domElement: null });
-  loss.glContextLossInit({ domElement: {} });
+  loss.glContextLossInit(fakeRenderer({}));
+  loss.glContextLossInit(fakeRenderer({ domElement: {} }));
   assertEqual(loss.glContextLost(), false, "still not lost");
 });
 
@@ -181,15 +189,12 @@ Deno.test("R_PostprocessContextRestored is safe before a target exists", () => {
 });
 
 Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) {
-    globalThis.window = {
-      location: { search: "" },
-      innerWidth: 640,
-      innerHeight: 480,
-      devicePixelRatio: 1,
-    };
-  }
+  using _window = stubGlobal("window", {
+    location: { search: "" },
+    innerWidth: 640,
+    innerHeight: 480,
+    devicePixelRatio: 1,
+  });
 
   cmd.cbufInit();
   cmd.cmdInit();
@@ -199,11 +204,11 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   // scrUpdateScreen's GL_BeginRendering clears the renderer's colour buffer
   let begun = 0;
   const restoreRenderer = TC_Set(vidState, {
-    renderer: {
+    renderer: fakeRenderer({
       clear() {
         begun++;
       },
-    },
+    }),
   });
 
   const warn = console.warn;
@@ -212,12 +217,12 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   try {
     const canvas = makeCanvas();
     loss.glContextLossReset();
-    loss.glContextLossInit({
+    loss.glContextLossInit(fakeRenderer({
       domElement: canvas,
       getContext() {
         return null;
       },
-    });
+    }));
 
     canvas.fire("webglcontextlost");
     scrUpdateScreen();
@@ -235,7 +240,6 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     console.warn = warn;
     restoreRenderer();
     loss.glContextLossReset();
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -244,20 +248,26 @@ Deno.test("a WebGL2 renderer is released on loss and replaced on restore, every 
   console.warn = () => {};
   try {
     const canvas = makeCanvas();
-    const calls = [];
-    const make = (name) => ({
-      name,
-      domElement: canvas,
-      backend: { isWebGLBackend: true },
-      onDeviceLost: null,
-      getContext: () => null,
-    });
+    const calls: string[] = [];
+    const names = new Map<RendererLike, string>();
+    const make = (name: string) => {
+      const r = fakeRenderer({
+        domElement: canvas,
+        backend: { isWebGLBackend: true },
+        onDeviceLost() {},
+        getContext: () => null,
+      });
+      names.set(r, name);
+      return r;
+    };
     let made = 0;
-    const rebuild = {
-      release: (r) => calls.push(`release ${r.name}`),
+    const rebuild: RendererRebuild = {
+      release: (r) => {
+        calls.push(`release ${names.get(r)}`);
+      },
       recreate: () => {
         const r = make(`r${++made}`);
-        calls.push(`recreate ${r.name}`);
+        calls.push(`recreate ${names.get(r)}`);
         return Promise.resolve(r);
       },
     };
@@ -297,38 +307,69 @@ Deno.test("a WebGL2 renderer is released on loss and replaced on restore, every 
   }
 });
 
+/** A WebGPU renderer whose device the test loses */
+function makeGpuRenderer(
+  name: string,
+  domElement: ReturnType<typeof makeCanvas>,
+) {
+  const { promise: lost, resolve } = Promise.withResolvers<
+    { reason: string; message: string }
+  >();
+  const lose = () => resolve({ reason: "destroyed", message: "test" });
+  return fakeRenderer({
+    name,
+    domElement,
+    backend: { isWebGPUBackend: true, device: { lost, lose } },
+    onDeviceLost() {},
+    getContext: () => null,
+  });
+}
+type GpuRenderer = ReturnType<typeof makeGpuRenderer>;
+
+interface WebGPURig {
+  /** the rebuild's, in order */
+  calls: string[];
+  /** every renderer made */
+  all: GpuRenderer[];
+  /** whether no new renderer can be made */
+  fail: boolean;
+  errors: string[];
+  reloads: number;
+  /** whether the browser keeps the WebGL2 choice */
+  keeps: boolean;
+  address: string;
+  fallbacks: number;
+  /** sessionStorage, which outlives the page */
+  marks: Map<string, string>;
+  page: LossPage;
+  /** the next page of the tab, with a device that will be lost for good */
+  nextPage(): GpuRenderer;
+  rebuild: RendererRebuild;
+  lose(r: GpuRenderer): Promise<void>;
+}
+
 // A WebGPU renderer whose device the test loses, and a rebuild that makes the
 // next one, as video.ts does: it becomes vidState.renderer
 function webgpuRig() {
   const canvas = makeCanvas();
-  const calls = [];
-  const all = [];
+  const calls: string[] = [];
+  const all: GpuRenderer[] = [];
   const make = () => {
-    const name = `r${all.length}`;
-    const device = {};
-    device.lost = new Promise((resolve) => {
-      device.lose = () => resolve({ reason: "destroyed", message: "test" });
-    });
-    const r = {
-      name,
-      domElement: canvas,
-      backend: { isWebGPUBackend: true, device },
-      onDeviceLost: null,
-      getContext: () => null,
-    };
+    const r = makeGpuRenderer(`r${all.length}`, canvas);
     all.push(r);
     return r;
   };
-  const rig = {
+  const nameOf = (r: RendererLike) => all.find((made) => made === r)?.name;
+  const rig: WebGPURig = {
     calls,
     all,
     fail: false,
     errors: [],
     reloads: 0,
-    keeps: false, // whether the browser keeps the WebGL2 choice
+    keeps: false,
     address: "/?room=ABC",
     fallbacks: 0,
-    marks: new Map(), // sessionStorage, which outlives the page
+    marks: new Map(),
     page: {
       storage: {
         getItem: (k) => rig.marks.get(k) ?? null,
@@ -342,16 +383,16 @@ function webgpuRig() {
       },
       address: () => rig.address,
     },
-    // the next page of the tab, with a device that will be lost for good
     nextPage() {
       loss.glContextLossReset();
-      vidState.renderer = make();
-      loss.glContextLossInit(vidState.renderer, rig.rebuild, rig.page);
-      return vidState.renderer;
+      const r = make();
+      vidState.renderer = r;
+      loss.glContextLossInit(r, rig.rebuild, rig.page);
+      return r;
     },
     rebuild: {
       release: (r) => {
-        calls.push(`release ${r.name}`);
+        calls.push(`release ${nameOf(r)}`);
         return Promise.resolve();
       },
       recreate: (webgl) => {
@@ -372,7 +413,7 @@ function webgpuRig() {
   return rig;
 }
 
-async function withWebGPU(run) {
+async function withWebGPU(run: (rig: WebGPURig) => Promise<void>) {
   const { warn, error } = console;
   const display = sysErrorDisplayHook();
   const renderer = vidState.renderer;
@@ -414,7 +455,12 @@ Deno.test("WebGPU devices lost long after their restore are all replaced", async
 Deno.test("a real device loss, told to three first, is replaced once", async () => {
   await withWebGPU(async (rig) => {
     const r0 = rig.all[0];
-    r0.onDeviceLost({ api: "WebGPU", message: "gone", reason: "unknown" });
+    r0.onDeviceLost({
+      api: "WebGPU",
+      message: "gone",
+      reason: "unknown",
+      originalEvent: null,
+    });
     assertEqual(loss.glContextLost(), true, "paused at once");
     await rig.lose(r0);
     assertEqual(rig.calls.join(", "), "release r0, recreate r1");
@@ -424,34 +470,32 @@ Deno.test("a real device loss, told to three first, is replaced once", async () 
 
 Deno.test("vidShutdown during a replacement stops it quietly", async () => {
   await withWebGPU(async (rig) => {
-    let fail;
-    rig.rebuild.recreate = () =>
-      new Promise((_, reject) => {
-        fail = reject;
-        rig.calls.push("recreate");
-      });
+    const next = Promise.withResolvers<RendererLike>();
+    rig.rebuild.recreate = () => {
+      rig.calls.push("recreate");
+      return next.promise;
+    };
     await rig.lose(rig.all[0]);
     vidState.renderer = null;
     vidShutdown();
-    fail(new Error("video was shut down"));
+    next.reject(new Error("video was shut down"));
     await new Promise((done) => setTimeout(done, 0));
     assertEqual(rig.errors.length, 0, "no reload error");
 
     // and before it, while the old renderer is being disposed
     loss.glContextLossReset();
-    vidState.renderer = rig.all[0] = { ...rig.all[0] };
-    let released;
-    rig.rebuild.release = () => new Promise((done) => released = done);
-    const device = {};
-    device.lost = Promise.resolve({ reason: "unknown", message: "gone" });
-    const r = vidState.renderer;
-    r.backend = { isWebGPUBackend: true, device };
+    const disposal = Promise.withResolvers<void>();
+    rig.rebuild.release = () => disposal.promise;
+    const lost = Promise.resolve({ reason: "unknown", message: "gone" });
+    const r: RendererLike = { ...rig.all[0] };
+    r.backend = { isWebGPUBackend: true, device: { lost } };
+    vidState.renderer = r;
     rig.calls.length = 0;
     loss.glContextLossInit(r, rig.rebuild);
     await new Promise((done) => setTimeout(done, 0));
     vidState.renderer = null;
     vidShutdown();
-    released();
+    disposal.resolve();
     await new Promise((done) => setTimeout(done, 0));
     assertEqual(rig.calls.length, 0, "nothing is made");
     assertEqual(rig.errors.length, 0);
@@ -535,7 +579,12 @@ const left = () => new Promise((done) => setTimeout(done, 0));
 
 Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game to carry on", async () => {
   await withWebGPU(async (rig) => {
-    const game = { kind: "single", map: "e1m1", skill: 2, slot: "autosave" };
+    const game: LossResume = {
+      kind: "single",
+      map: "e1m1",
+      skill: 2,
+      slot: "autosave",
+    };
     loss.glContextLossOnLeave(() => Promise.resolve(game));
     rig.fail = true;
     rig.keeps = true;
@@ -584,20 +633,22 @@ Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game t
 });
 
 Deno.test("a mark that can't be read is removed, and nothing carries on", () => {
-  const marks = new Map();
-  const page = {
+  const marks = new Map<string, string>();
+  const page: LossPage = {
     storage: {
       getItem: (key) => marks.get(key) ?? null,
       setItem: (key, value) => marks.set(key, value),
       removeItem: (key) => marks.delete(key),
     },
+    reload() {},
+    fallBack: () => false,
     address: () => "/",
   };
-  const read = (mark) => {
+  const read = (mark: unknown) => {
     marks.set("icaro_gpu_resume", JSON.stringify(mark));
     return loss.glReadLossResume(page);
   };
-  const whole = (resume) => ({ at: Date.now(), address: "/", resume });
+  const whole = (resume: unknown) => ({ at: Date.now(), address: "/", resume });
   const single = { kind: "single", map: "e1m1", skill: 1, slot: null };
   const host = {
     kind: "host",
@@ -653,12 +704,12 @@ Deno.test("a WebGL2 renderer that can't be made again asks for a reload, and nev
   console.warn = console.error = () => {};
   try {
     const canvas = makeCanvas();
-    const errors = [];
+    const errors: string[] = [];
     let reloads = 0;
     sysSetErrorDisplay((message) => errors.push(message));
     loss.glContextLossReset();
     loss.glContextLossInit(
-      { domElement: canvas, backend: { isWebGLBackend: true } },
+      fakeRenderer({ domElement: canvas, backend: { isWebGLBackend: true } }),
       {
         release: () => {},
         recreate: () => Promise.reject(new Error("no context")),
@@ -667,6 +718,7 @@ Deno.test("a WebGL2 renderer that can't be made again asks for a reload, and nev
         storage: { getItem: () => null, setItem() {}, removeItem() {} },
         reload: () => reloads++,
         fallBack: () => true,
+        address: () => "/",
       },
     );
     canvas.fire("webglcontextlost");
@@ -683,7 +735,7 @@ Deno.test("a WebGL2 renderer that can't be made again asks for a reload, and nev
 });
 
 Deno.test("the reloaded page's commands bring back a save, a level or a room", () => {
-  const single = { kind: "single", map: "e1m1", skill: 2 };
+  const single = { kind: "single" as const, map: "e1m1", skill: 2 };
   assertEqual(
     loss.glResumeCommands({ ...single, slot: "autosave/e1m1" }),
     'load "autosave/e1m1"\n',
@@ -696,8 +748,13 @@ Deno.test("the reloaded page's commands bring back a save, a level or a room", (
   assertEqual(
     loss.glResumeCommands({
       kind: "host",
+      code: "ABCD",
+      ticket: "t",
       map: "e1m2",
       maxPlayers: 4,
+      hostName: "Host",
+      public: true,
+      options: {},
       cvars: { coop: "1" },
     }),
     'maxplayers 4\nlisten 1\ncoop "1"\nmap "e1m2"\n',
@@ -715,7 +772,7 @@ Deno.test("the reloaded page's commands bring back a save, a level or a room", (
 Deno.test("the reloaded page waits for a browser that refuses WebGL2 for a while", async () => {
   let notices = 0;
   let asked = 0;
-  const after = (n) => () => ++asked > n;
+  const after = (n: number) => () => ++asked > n;
   const pause = () => Promise.resolve();
   const notice = () => notices++;
 
