@@ -7,9 +7,11 @@ import {
   assertInstanceOf,
 } from "../../../support/assert.ts";
 import type { FakeWebSocket } from "../../../support/fake_websocket.ts";
+import { drain, type Received } from "../../../support/net_received.ts";
+import { rejection } from "../../../support/rejection.ts";
 import { stubGlobal } from "../../../support/stub_global.ts";
 import { stubWindow } from "../../../support/stub_window.ts";
-import type { NetReceived, QSocket } from "../../../../src/net/framing.ts";
+import type { QSocket } from "../../../../src/net/framing.ts";
 import { Edict } from "../../../../src/vm/edict_mem.ts";
 import { freeSocketCount } from "../../../support/net_sockets.ts";
 import { SV_MOVE_FLOOD_BURST, svs } from "../../../../src/server/state.ts";
@@ -69,7 +71,6 @@ const {
   captureOutput,
   delay,
   message,
-  netMessage,
   netState,
   setupNetServer,
   svCheckForNewClients,
@@ -245,44 +246,8 @@ function connection(sock: QSocket): Connection {
   return sock.driverdata as Connection;
 }
 
-/** A result of a driver's QGetMessage, and the message when there is one */
-interface Received {
-  ret: NetReceived;
-  payload: Uint8Array;
-}
-
-/** The messages waiting on `sock`, then the result that ended them */
-function drainServer(sock: QSocket): Received[] {
-  const results: Received[] = [];
-  while (true) {
-    const ret = server.WS_QGetMessage(sock);
-    if (ret <= 0) {
-      results.push({ ret, payload: new Uint8Array(0) });
-      return results;
-    }
-
-    results.push({
-      ret,
-      payload: netMessage.data.slice(0, netMessage.cursize),
-    });
-  }
-}
-
-function drainClient(sock: QSocket): Received[] {
-  const results: Received[] = [];
-  while (true) {
-    const ret = client.wsQGetMessage(sock);
-    if (ret <= 0) {
-      results.push({ ret, payload: new Uint8Array(0) });
-      return results;
-    }
-
-    results.push({
-      ret,
-      payload: netMessage.data.slice(0, netMessage.cursize),
-    });
-  }
-}
+const drainServer = (sock: QSocket) => drain(sock, server.WS_QGetMessage);
+const drainClient = (sock: QSocket) => drain(sock, client.wsQGetMessage);
 
 // Messages the server wrote after the handshake reply
 function serverGameMessages(pair: FakePair) {
@@ -1189,8 +1154,7 @@ Deno.test("WS: a lobby's error text is printed as printable text on one line", a
     return pair.client;
   };
   const { result: error, output } = await captureOutput(() =>
-    client.wsQueryRooms("wss://quake.example/mp")
-      .then(() => null, (e: Error) => e)
+    rejection(client.wsQueryRooms("wss://quake.example/mp"))
   );
   assertEqual(error !== null, true, "the query still fails");
   assertEqual(
@@ -1209,8 +1173,7 @@ Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () =
       return pair.client;
     };
     const { result: error } = await captureOutput(() =>
-      client.wsQueryRooms("wss://quake.example/mp")
-        .then(() => null, (e: Error) => e)
+      rejection(client.wsQueryRooms("wss://quake.example/mp"))
     );
     assertEqual(error?.message, "Lobby request timed out", "the list's error");
   } finally {

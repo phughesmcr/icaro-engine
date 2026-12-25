@@ -520,11 +520,13 @@ export async function webgpuMissing(context) {
 // validation errors to the console, but stops after a few; this sees all of
 // them. Three.js sets device.onuncapturederror itself, so this listens
 // alongside it rather than replacing it.
-// It also counts the render pipelines the page creates, which is how a test
-// sees three.js rebuild the scene's pipelines.
+// It also lists the render pipelines the page creates, which is how a test
+// sees three.js rebuild the scene's pipelines, and counts the ones still being
+// compiled in the background.
 export function gpuErrorProbe() {
   globalThis.__smokeGpuErrors = [];
   globalThis.__smokePipelines = [];
+  globalThis.__smokePipelinesPending = 0;
   if (typeof GPUAdapter === "undefined") return;
   for (const name of ["createRenderPipeline", "createRenderPipelineAsync"]) {
     const create = GPUDevice.prototype[name];
@@ -536,7 +538,13 @@ export function gpuErrorProbe() {
           `[${d?.fragment?.targets?.map((t) => t?.format).join(",")}] ` +
           `${d?.depthStencil?.format}`,
       );
-      return create.apply(this, args);
+      const made = create.apply(this, args);
+      if (made instanceof Promise) {
+        globalThis.__smokePipelinesPending++;
+        const done = () => globalThis.__smokePipelinesPending--;
+        made.then(done, done);
+      }
+      return made;
     };
   }
   const requestDevice = GPUAdapter.prototype.requestDevice;
@@ -691,6 +699,19 @@ export function isGpuWarning(text) {
  */
 export function pipelineLabels(page) {
   return page.evaluate(() => globalThis.__smokePipelines);
+}
+
+/**
+ * Waits until no WebGPU render pipeline is being compiled in the background,
+ * as warmup.ts's are: it compiles in stages, and on a slow machine goes on
+ * after the loading plaque has gone. WebGL has none to wait for.
+ */
+export async function waitForPipelines(page) {
+  await page.waitForFunction(
+    () => globalThis.__smokePipelinesPending === 0,
+    undefined,
+    { timeout: 60_000, polling: 50 },
+  );
 }
 
 /** Moves the in-page probe's WebGPU errors into problems. */
