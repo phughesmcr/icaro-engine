@@ -4,7 +4,8 @@
 // page's. The page's own commands (map, changelevel, save, load, restart)
 // aren't registered: a test calls their server half (svMapSpawn and the rest).
 // Players join as peers (net_driver.ts serverPeer). Each test file boots one.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import type { GameModule } from "../../src/game-api/game_module.ts";
 
 const { TD_MountBase } = await import("./test_data.ts");
 const { comInitArgv, comSetContent } = await import(
@@ -44,6 +45,7 @@ const { hostWorkerFrame } = await import("../../src/server/server_frame.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { svSaveSpawnparms } = await import("../../src/server/client_drop.ts");
 const { svSpawnServer } = await import("../../src/server/spawn.ts");
+const { stubGlobal } = await import("./stub_global.ts");
 
 /**
  * hostInitLocal's cvars, without its commands (hostInitCommands is the
@@ -75,7 +77,13 @@ const HOST_CVARS = [
   rules.sv_cheats,
 ];
 
-let booted = null;
+interface ServerRealm {
+  game: GameModule;
+  frame: typeof frame;
+  step: typeof step;
+}
+
+let booted: ServerRealm | null = null;
 
 /**
  * Boots the server once for this file, on the base pak with argv (comArgv
@@ -90,13 +98,14 @@ export async function serverRealm(
     map?: string | null;
     levelCommands?: boolean;
   } = {},
-) {
+): Promise<ServerRealm> {
   if (booted !== null) throw new Error("serverRealm: already booted");
   const args = ["quake", ...argv];
   comSetContent(gameContent);
   comInitArgv(args);
   await TD_MountBase();
   const game = serverGame(null).server;
+  if (game === null) throw new Error("serverRealm: the game has no server");
 
   // as the server Worker (apps/web/src/server_worker.ts start)
   wireServerPorts(noClientPorts);
@@ -117,12 +126,11 @@ export async function serverRealm(
   hostTiming.hostTime = 1.0;
   prInit(game.progs);
   modInit();
-  const hadWindow = "window" in globalThis;
-  if (hadWindow === false) globalThis.window = { addEventListener() {} };
-  try {
+  {
+    using _window = "window" in globalThis ?
+      null :
+      stubGlobal("window", { addEventListener() {} });
     netInit();
-  } finally {
-    if (hadWindow === false) delete globalThis.window;
   }
   svInit(game);
   rInitTextures();
@@ -137,19 +145,19 @@ export async function serverRealm(
  * One server frame of dt seconds, as the server Worker runs it: false when
  * hostError or hostEndGame ended it
  */
-export function frame(dt = 0.1) {
+export function frame(dt = 0.1): boolean {
   return hostWorkerFrame(dt);
 }
 
 /** n frames of dt seconds; throws if one of them ended the game */
-export function step(n, dt = 0.1) {
+export function step(n: number, dt = 0.1): void {
   for (let i = 0; i < n; i++) {
     if (frame(dt) !== true) throw new Error("serverRealm: the game ended");
   }
 }
 
 /** Spawns map, as `map` does on a dedicated server. */
-export function spawnMap(map) {
+export function spawnMap(map: string): void {
   if (svMapSpawn(map) !== true || sv.active !== true) {
     throw new Error("serverRealm: " + map + " didn't spawn");
   }
@@ -160,7 +168,7 @@ export function spawnMap(map) {
  * players' parms kept). Each player signs on again (serverPeer signon).
  * @see WinQuake/host_cmd.c Host_Changelevel_f
  */
-export function changeLevel(map) {
+export function changeLevel(map: string): void {
   svSaveSpawnparms();
   svSpawnServer(map);
   if (sv.active !== true || sv.name !== map) {
@@ -174,7 +182,7 @@ export function changeLevel(map) {
  * client): for the tests of what they queue and run, such as autosave and
  * autoload. None of them reaches the client.
  */
-async function addLevelCommands() {
+async function addLevelCommands(): Promise<void> {
   const { cmdAddCommand } = await import("../../src/console/cmd.ts");
   const level = await import("../../src/host/commands/level.ts");
   const save = await import("../../src/host/commands/save.ts");

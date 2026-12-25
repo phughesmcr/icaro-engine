@@ -5,7 +5,8 @@
 import type { GameClient } from "../../src/game-api/game_module.ts";
 import type { LocalServerLink } from "../../src/host/local_server.ts";
 
-function unexpected(): never {
+/** Stands in for a call the test must not reach */
+export function unexpected(): never {
   throw new Error("a call the test doesn't expect");
 }
 

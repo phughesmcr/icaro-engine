@@ -3,14 +3,22 @@
 // progs.ts prGlobalStruct) and the call targets tests stub
 // (svWorldTestHooks, svUserTestHooks), and returns a function that puts
 // everything back, for the test's finally.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import "../../src/vm/progs.ts";
-import { sv, svs, svUser } from "../../src/server/state.ts";
-import { svWorldTestHooks } from "../../src/sim/world.ts";
+import {
+  type Server,
+  type ServerStatic,
+  sv,
+  svs,
+  svUser,
+} from "../../src/server/state.ts";
+import { type SvWorldHooks, svWorldTestHooks } from "../../src/sim/world.ts";
 import { svUserTestHooks } from "../../src/server/client_think.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
+import type { GlobalVars } from "../../src/vm/progdefs.ts";
 import { qcvm } from "../../src/vm/progs.ts";
+import { setFields } from "./set_fields.ts";
 
 // world.ts's own svLinkEdict, for a test that links an entity while a stub of
 // it is installed (the exported one goes through the hook)
@@ -20,27 +28,26 @@ export const svLinkEdictDirect = (() => {
   return direct.svLinkEdict;
 })();
 
-function assignSaved(target, fields) {
-  const saved = {};
-  for (const key of Object.keys(fields)) {
-    saved[key] = target[key];
-    target[key] = fields[key];
-  }
-  return saved;
+/** What SV_TestState sets; what is left out keeps its value */
+interface ServerTestState {
+  sv?: Partial<Server>;
+  svs?: Partial<ServerStatic>;
+  /** the VM's globals struct (vm_words.ts zeroedGlobals) */
+  globals?: GlobalVars;
+  /** svPlayer */
+  player?: Edict;
+  /** hostFrametime */
+  frametime?: number;
+  /** svWorldTestHooks' call targets */
+  phys?: SvWorldHooks;
+  /** svUserTestHooks' call targets */
+  user?: Parameters<typeof svUserTestHooks>[0];
 }
 
-/**
- * @param {{
- *   sv?: object, svs?: object, globals?: object,
- *   player?: object, frametime?: number, phys?: object, user?: object,
- * }} state fields of sv and svs to set, the globals struct,
- *   svPlayer, hostFrametime, and svWorldTestHooks / svUserTestHooks
- *   call targets
- * @returns {() => void} restores everything it set
- */
-export function SV_TestState(state) {
-  const savedSv = assignSaved(sv, state.sv ?? {});
-  const savedSvs = assignSaved(svs, state.svs ?? {});
+/** Sets `state`, and returns what restores everything it set */
+export function SV_TestState(state: ServerTestState): () => void {
+  const restoreSv = setFields(sv, state.sv ?? {});
+  const restoreSvs = setFields(svs, state.svs ?? {});
   const savedGlobals = qcvm.prGlobalStruct;
   const savedPlayer = svUser.svPlayer;
   const savedFrametime = hostTiming.hostFrametime;
@@ -58,7 +65,7 @@ export function SV_TestState(state) {
     hostTiming.hostFrametime = savedFrametime;
     svUser.svPlayer = savedPlayer;
     qcvm.prGlobalStruct = savedGlobals;
-    Object.assign(svs, savedSvs);
-    Object.assign(sv, savedSv);
+    restoreSvs();
+    restoreSv();
   };
 }
