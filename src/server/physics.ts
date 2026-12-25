@@ -118,10 +118,10 @@ import {
 //
 // solid_edge items only clip against bsp models.
 
-// Cached buffers for svCheckStuck (Golden Rule #4)
+// Reused by every svCheckStuck
 const _checkstuckOrg = new Float32Array(3);
 
-// Cached buffers for svCheckWater (Golden Rule #4)
+// Reused by svCheckWater, which runs for every player's move
 const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _ladderTrace = new Trace();
@@ -137,7 +137,7 @@ export function svClearPhysicsScratch(): void {
   svClearPushScratch();
 }
 
-// Cached buffer for svPhysicsToss (Golden Rule #4)
+// Reused by svPhysicsToss, which runs for every tossed entity each frame
 const _tossMove = new Float32Array(3);
 const _followAngles = new Float32Array(3);
 const _followForward = new Float32Array(3);

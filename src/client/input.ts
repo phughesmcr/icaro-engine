@@ -46,7 +46,7 @@ import { clLerpFromSequence, clLerpTime } from "./lerp.ts";
 import { clrCanReconnect } from "./net/reconnect.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 
-// Cached buffers for clSendMove (Golden Rule #4)
+// Reused by every clSendMove
 const _sendmoveData = new Uint8Array(128);
 const _sendmoveBuf = {
   maxsize: 128,
@@ -681,13 +681,12 @@ export function clSendMove(cmd: Usercmd): void {
   inImpulseNum = 0;
 
   // The move's length is the tick's (with renderer/network isolation;
-  // hostNetframetime equals hostFrametime without it), fraction and all:
-  // it is sent as a float, which prediction uses as the server reads it;
-  // flooring it to whole milliseconds as QW does would fall short of it
-  // (PRED-3). No 255 cap either:
+  // hostNetframetime equals hostFrametime without it), fraction and all: it is
+  // sent as a float, which prediction uses as the server reads it; flooring it
+  // to whole milliseconds as QW does would fall short of it. No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
-  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
-  // svRunCmd split long moves and run at most a second of one.
+  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and svRunCmd split
+  // long moves and run at most a second of one.
   const msec = hostTiming.hostNetframetime * 1000;
 
   let forwardmove = cmd.forwardmove;

@@ -876,8 +876,8 @@ export function instancesAddViewModels(
     }
   }
 
-  // Decision 7: the client decides (vRenderView: !chase_active, no
-  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
+  // The client decides (vRenderView: !chase_active, no IT_INVISIBILITY,
+  // STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
   if (frame.drawviewmodel === false) return first;
 
   const e = frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent

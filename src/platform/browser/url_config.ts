@@ -30,13 +30,13 @@
 // ?connect= names a game server to join, from the fixed list in
 // urlCfgGameServer below; engine_start.ts joins it.
 //
-// Not read here: ?room= and ?server= (connection plumbing in
-// sys.js, net/ and its drivers). urlCfgLobbyServer below is the
-// check net/rooms.ts runs on ?server=, and urlCfgLobbyPrompt the question
-// engine_start.ts asks before one that isn't the page's default is used
-// (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check parse/message.ts runs
-// on the map a server names before fetching it, and urlCfgAssetPathIsSafe
-// (sys.ts) the one on skybox and model names that are fetched.
+// Not read here: ?room= and ?server= (connection plumbing in sys.ts, net/ and
+// its drivers). urlCfgLobbyServer below is the check net/rooms.ts runs on
+// ?server=, and urlCfgLobbyPrompt the question engine_start.ts asks before one
+// that isn't the page's default is used (netUnconfirmedLobby).
+// urlCfgMapPathIsSafe is the check parse/message.ts runs on the map a server
+// names before fetching it, and urlCfgAssetPathIsSafe (sys.ts) the one on
+// skybox and model names that are fetched.
 //
 // No ?bind.<key>= (AGENTS.md: URL parameters never bind keys), no ?cfg=
 // shorthand (one form to check) and no raw command text: a URL is untrusted

@@ -83,6 +83,7 @@ export async function connectAndroid(origin) {
     throw new Error(
       "can't reach Chrome on the phone: open Chrome, keep it in front and " +
         "check USB debugging is allowed\n" + e.message,
+      { cause: e },
     );
   }
   return {

@@ -1,11 +1,11 @@
 // Origin: Icaro
 //
 // The play session child: one headless game (apps/headless/host.ts) in
-// lockstep, serving the play operations (start, step, goto, use, turn_to, attack,
-// observe, cmd, key, menu) one JSON object per line on its pipes. Each process
-// runs one game, because sv, cl and qcvm are module globals and headlessInit
-// runs once. Web-only addition: no C counterpart. docs/wiki/agent.md has the
-// plan this is part of.
+// lockstep, serving the play operations (start, step, goto, use, turn_to,
+// attack, observe, cmd, key, menu) one JSON object per line on its pipes. Each
+// process runs one game, because sv, cl and qcvm are module globals and
+// headlessInit runs once. Web-only addition: no C counterpart.
+// docs/wiki/agent.md describes the agent.
 //
 //   deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/mcp/session_child.ts [--benchmark]
 //
@@ -907,10 +907,9 @@ async function run_long(
     return { text: await resumed.ended };
   }
   const tic0 = tic_now(e);
-  let arrived!: (value: typeof PARKED) => void;
-  const parked = new Promise<typeof PARKED>((resolve) => arrived = resolve);
+  const parked = Promise.withResolvers<typeof PARKED>();
   const budget = budget_ms === undefined ? undefined : setTimeout(() => {
-    e.agent.agentPark().then(() => arrived(PARKED));
+    e.agent.agentPark().then(() => parked.resolve(PARKED));
   }, budget_ms);
   const ticker = progress === undefined ?
     undefined :
@@ -922,9 +921,9 @@ async function run_long(
       ended = resumed.ended;
       e.agent.agentUnpark();
     } else {
-      ended = (async () => await run())();
+      ended = Promise.try(run);
     }
-    const first = await Promise.race([ended, parked]);
+    const first = await Promise.race([ended, parked.promise]);
     if (first !== PARKED) return { text: first };
     const handle = crypto.randomUUID();
     const view = resumed?.args ?? a;
