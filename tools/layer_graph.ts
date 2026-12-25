@@ -606,7 +606,8 @@ export function violationKey(
   return `${v.kind} ${v.from} -> ${v.to}`;
 }
 
-const IN_WEB = "web_input.ts is a layer below core: it reaches core's cvars, " +
+const IN_WEB =
+  "browser input is a layer below core: it reaches core's cvars, " +
   "buttons and constants through its port, under core's names";
 const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
@@ -622,7 +623,6 @@ export const DUPLICATE_GLOBALS: readonly AllowedDuplicates[] = [
     why: IN_WEB,
     names: [
       "cl_backspeed",
-      "cl_movespeedkey",
       "cl_sidespeed",
       "inMlook",
       "inStrafe",
@@ -631,18 +631,39 @@ export const DUPLICATE_GLOBALS: readonly AllowedDuplicates[] = [
   },
   {
     why: IN_WEB,
-    names: ["cl_forwardspeed", "freelook", "lookstrafe"],
+    names: ["cl_movespeedkey"],
+    files: [
+      "src/client/input.ts",
+      "src/platform/browser/input/input_state.ts",
+    ],
+  },
+  {
+    why: IN_WEB,
+    names: ["freelook", "lookstrafe"],
     files: ["src/client/cvars.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
-    names: ["m_forward", "m_pitch", "m_side", "m_yaw", "sensitivity"],
+    names: ["cl_forwardspeed"],
+    files: [
+      "src/client/cvars.ts",
+      "src/platform/browser/input/input_state.ts",
+    ],
+  },
+  {
+    why: IN_WEB,
+    names: ["m_forward", "m_pitch", "m_side", "m_yaw"],
     files: ["src/client/connection.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
+    names: ["sensitivity"],
+    files: ["src/client/connection.ts", "src/platform/browser/input/mouse.ts"],
+  },
+  {
+    why: IN_WEB,
     names: ["PITCH", "YAW"],
-    files: ["src/sim/limits.ts", "src/platform/browser/web_input.ts"],
+    files: ["src/sim/limits.ts", "src/platform/browser/input/input_state.ts"],
   },
   {
     why:
