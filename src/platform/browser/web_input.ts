@@ -2093,7 +2093,7 @@ function inSetTouchMode(on: boolean): void {
   }
 }
 
-// Decide touch vs mouse per input event (IN-2)
+// Decide touch vs mouse per input event
 function handlePointerDown(event: PointerEvent): void {
   if (!inInitialized) return;
   inResumeFromHide();

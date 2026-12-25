@@ -681,13 +681,12 @@ export function clSendMove(cmd: Usercmd): void {
   inImpulseNum = 0;
 
   // The move's length is the tick's (with renderer/network isolation;
-  // hostNetframetime equals hostFrametime without it), fraction and all:
-  // it is sent as a float, which prediction uses as the server reads it;
-  // flooring it to whole milliseconds as QW does would fall short of it
-  // (PRED-3). No 255 cap either:
+  // hostNetframetime equals hostFrametime without it), fraction and all: it is
+  // sent as a float, which prediction uses as the server reads it; flooring it
+  // to whole milliseconds as QW does would fall short of it. No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
-  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
-  // svRunCmd split long moves and run at most a second of one.
+  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and svRunCmd split
+  // long moves and run at most a second of one.
   const msec = hostTiming.hostNetframetime * 1000;
 
   let forwardmove = cmd.forwardmove;

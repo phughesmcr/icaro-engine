@@ -106,9 +106,9 @@ export function clQuantizeAngle(f: number): number {
 }
 
 /**
- * The angles clSendMove sends: the view angles, or in XR the controller's
- * aim, so weapons fire where it points. The server also moves the player
- * along them, so prediction must use the same ones (IN-3).
+ * The angles clSendMove sends: the view angles, or in XR the controller's aim,
+ * so weapons fire where it points. The server also moves the player along them,
+ * so prediction must use the same ones.
  */
 export function clMoveAngles(): Float32Array {
   if (isXRActive() && xrGetAimAngles(_xrAimAngles)) {
@@ -458,9 +458,9 @@ let clsLatency = 0;
 let clDisplayping = -1;
 let clLastPingRequest = 0;
 
-// Prediction target time, in the realtime / senttime clock. QW stores this
-// in cl.time, but here cl.time stays in server time for clLerpPoint,
-// dlights and the rest of the NQ client (PRED-1).
+// Prediction target time, in the realtime / senttime clock. QW stores this in
+// cl.time, but here cl.time stays in server time for clLerpPoint, dlights and
+// the rest of the NQ client.
 let clPredtime = 0;
 
 // clGetOutgoingSequence / clGetIncomingSequence
@@ -2000,8 +2000,8 @@ export function clPredictMove(): void {
     return;
   }
 
-  // Calculate the time we want to be at. QW writes this to cl.time; the
-  // port keeps it separate so cl.time stays in server time (PRED-1).
+  // Calculate the time we want to be at. QW writes this to cl.time; the port
+  // keeps it separate so cl.time stays in server time.
   clPredtime = hostTiming.realtime - clsLatency -
     cl_pushlatency.value * 0.001;
   if (clPredtime > hostTiming.realtime) {
