@@ -1,8 +1,13 @@
 // parse/message.ts: the message loop, serverinfo and lazily loaded maps.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
+import { fakeNetDriver } from "../../../support/fake_net_driver.ts";
+import { fakeViewRenderer } from "../../../support/fake_view_renderer.ts";
+import { fakeGameClient } from "../../../support/host_fakes.ts";
+import { required } from "../../../support/required.ts";
 import { openSocket } from "../../../support/net_sockets.ts";
+import type { JoinFailure, SizeBufLike } from "../../../../src/net/framing.ts";
+import type { NetSocket } from "../../../../src/net/socket.ts";
 import { msgState } from "../../../../src/net/msg_read.ts";
 import {
   expectHostError,
@@ -71,11 +76,11 @@ const { addStoredPak } = await import("../../../support/stored_pak.ts");
 const { comRunFetched } = await import("../../../../src/fs/late_files.ts");
 
 /** Runs fn as during demo playback, the only stream 15, 666 and 999 come in */
-function inDemo(fn) {
+function inDemo(fn: () => void): void {
   const saved = cls.demoplayback;
   cls.demoplayback = true;
   try {
-    return fn();
+    fn();
   } finally {
     cls.demoplayback = saved;
   }
@@ -102,7 +107,7 @@ Deno.test("a missing map is fetched without leaving the server", async () => {
 });
 
 /** A server's signon naming map: serverinfo, then svc_signonnum 1 */
-const signonNaming = (map) => (m) => {
+const signonNaming = (map: string) => (m: SizeBufLike) => {
   writeHello(m, ICARO_REVISION, "quake", 4);
   msgWriteByte(m, GAME_DEATHMATCH);
   msgWriteString(m, "Lazy test");
@@ -129,7 +134,7 @@ Deno.test("the signon goes on once the map has arrived", async () => {
     // slow load gets, with the server last heard 6 s ago (under
     // net_messagetimeout): precaching sends a nop, and the signon goes on
     clock.now = 1e7;
-    cls.netcon.lastMessageTime = clock.now - 6;
+    required(cls.netcon).lastMessageTime = clock.now - 6;
     await untilMapWaitEnds();
 
     assertEqual(cls.state, ca_connected, "client state");
@@ -147,18 +152,17 @@ Deno.test("the level waits for the replacement images' sizes, with the rest of t
   const map = "maps/__sized.bsp";
   const { clState } = await import("../../../../src/client/client_state.ts");
   const sleep = () => new Promise((resolve) => setTimeout(resolve, 5));
-  let release;
-  const sizes = new Promise((resolve) => release = resolve);
-  const calls = [];
+  const sizes = Promise.withResolvers<void>();
+  const calls: string[] = [];
   const saved = clState.clRenderer;
-  clState.clRenderer = {
+  clState.clRenderer = fakeViewRenderer({
     session: {
-      externalSizesReady: () => (calls.push("sizes"), sizes),
+      externalSizesReady: () => (calls.push("sizes"), sizes.promise),
       cancelExternalSizes: () => calls.push("cancel"),
       newMap: () => calls.push("newMap"),
       warmup: () => calls.push("warmup"),
     },
-  };
+  });
   try {
     await lazyMapCase(signonNaming(map), async () => {
       for (let i = 0; i < 200 && calls.length === 0; i++) {
@@ -172,7 +176,7 @@ Deno.test("the level waits for the replacement images' sizes, with the rest of t
       assertEqual(calls.join(), "sizes", "newMap waits");
       assertEqual(cls.signon, 0, "so does the rest of the signon");
 
-      release();
+      sizes.resolve();
       await untilMapWaitEnds();
       assertEqual(calls.join(), "sizes,newMap,warmup", "then the level");
       assertEqual(cls.signon, 1, "and the held svc_signonnum was read");
@@ -189,18 +193,17 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
   const map = "maps/__sizedcancel.bsp";
   const { clState } = await import("../../../../src/client/client_state.ts");
   const sleep = () => new Promise((resolve) => setTimeout(resolve, 5));
-  let release;
-  const sizes = new Promise((resolve) => release = resolve);
-  const calls = [];
+  const sizes = Promise.withResolvers<void>();
+  const calls: string[] = [];
   const saved = clState.clRenderer;
-  clState.clRenderer = {
+  clState.clRenderer = fakeViewRenderer({
     session: {
-      externalSizesReady: () => (calls.push("sizes"), sizes),
+      externalSizesReady: () => (calls.push("sizes"), sizes.promise),
       cancelExternalSizes: () => calls.push("cancel"),
       newMap: () => calls.push("newMap"),
       warmup: () => calls.push("warmup"),
     },
-  };
+  });
   try {
     await lazyMapCase(signonNaming(map), async () => {
       for (let i = 0; i < 200 && calls.length === 0; i++) {
@@ -210,7 +213,7 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
       assertEqual(clMapPending(), true, "held");
       clCancelMapWait();
       assertEqual(clMapPending(), false, "let go");
-      release();
+      sizes.resolve();
       await sleep();
       assertEqual(clMapWait(), false, "nothing to wait for");
       assertEqual(
@@ -228,12 +231,10 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
 });
 
 // A game client that only records the join failures it is told of
-function failureClient(failures: unknown[]): typeof gameClientState.client {
-  return {
-    connectionError: (_reason: string, failure: unknown) =>
-      failures.push(failure),
-  } as unknown as typeof gameClientState.client;
-}
+const failureClient = (failures: (JoinFailure | undefined)[]) =>
+  fakeGameClient({
+    connectionError: (_reason, failure) => failures.push(failure),
+  });
 
 Deno.test("a map of the server's name with more submodels than the server's is refused", async () => {
   const map = "maps/__other.bsp";
@@ -247,7 +248,7 @@ Deno.test("a map of the server's name with more submodels than the server's is r
     numfaces: 2,
   };
   await lazyMapCase(signonNaming(map), async () => {
-    const failures = [];
+    const failures: (JoinFailure | undefined)[] = [];
     const saved = gameClientState.client;
     gameClientState.client = failureClient(failures);
     clrRemember("rtc:ABCDEFGH");
@@ -260,8 +261,8 @@ Deno.test("a map of the server's name with more submodels than the server's is r
         "The server has another " + map + ". It may run a mod you don't have.",
       );
       assertEqual(failures.length, 1, "the join's failure screen");
-      assertEqual(failures[0].step, "data", "at the game data");
-      assertEqual(failures[0].host, "rtc:ABCDEFGH", "what to join again");
+      assertEqual(failures[0]?.step, "data", "at the game data");
+      assertEqual(failures[0]?.host, "rtc:ABCDEFGH", "what to join again");
     } finally {
       gameClientState.client = saved;
       clrRemember("local");
@@ -336,7 +337,7 @@ Deno.test("a map that can't be fetched ends the connection", async () => {
       // a local game, whatever room was joined before it, has no screen
       clrRemember("rtc:ABCDEFGH");
       clrRemember("local");
-      const failures = [];
+      const failures: (JoinFailure | undefined)[] = [];
       const saved = gameClientState.client;
       gameClientState.client = failureClient(failures);
       try {
@@ -376,7 +377,7 @@ Deno.test("a message that ends where an index goes is a Host_Error", () => {
       [15, [0x11], "CL_ParseServerMessage: svc_updatecolors"],
       [15, [0x81, 0x08, 0x02], colormap],
       [666, [0x81, 0x08, 0x02], colormap],
-    ]
+    ] as const
   ) {
     withServerBytes(
       protocol,
@@ -389,7 +390,7 @@ Deno.test("a message that ends where an index goes is a Host_Error", () => {
 Deno.test("a demo's serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;
-  const hello = (...longs) => (m) => {
+  const hello = (...longs: number[]) => (m: SizeBufLike) => {
     msgWriteByte(m, svc_serverinfo);
     for (const long of longs) msgWriteLong(m, long);
   };
@@ -510,27 +511,43 @@ Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
   }
 });
 
+type Fuzz = typeof import("../../../support/fuzz.ts");
+type ProtocolDefs = typeof import("../../../../src/games/shared/protocol.ts");
+/** A protocol number's name, its `svc_*` commands among them */
+type NumberName = {
+  [K in keyof ProtocolDefs]: ProtocolDefs[K] extends number ? K : never;
+}[keyof ProtocolDefs];
+type Field = (m: SizeBufLike) => void;
+
 /**
  * The command corpus for `protocol` (see FZ_Case), written for the coordinate
  * and angle layout that `flags` gives it
  */
-function serverCorpus(fuzz, protocol, flags, defs) {
+function serverCorpus(
+  fuzz: Fuzz,
+  protocol: number,
+  flags: number,
+  defs: ProtocolDefs,
+) {
   const icaro = protocol === PROTOCOL_ICARO;
   const int32 = (flags & defs.PRFL_INT32COORD) !== 0;
   const shortAngle = (flags & defs.PRFL_SHORTANGLE) !== 0;
 
-  const byte = (v) => (m) => msgWriteByte(m, v);
-  const short = (v) => (m) => msgWriteShort(m, v);
-  const long = (v) => (m) => msgWriteLong(m, v);
-  const text = (v) => (m) => msgWriteString(m, v);
-  const float = (v) => (m) => msgIo.msgWriteFloat(m, v);
+  const byte = (v: number): Field => (m) => msgWriteByte(m, v);
+  const short = (v: number): Field => (m) => msgWriteShort(m, v);
+  const long = (v: number): Field => (m) => msgWriteLong(m, v);
+  const text = (v: string): Field => (m) => msgWriteString(m, v);
+  const float = (v: number): Field => (m) => msgIo.msgWriteFloat(m, v);
   const coord = icaro ? float(64) : int32 ? long(64 * 16) : short(64 * 8);
   const coord3 = [coord, coord, coord];
   const angle = shortAngle || icaro ? short(8192) : byte(32);
   const angle3 = [angle, angle, angle];
-  const command = (...fields) =>
-    fuzz.FZ_Bytes((m) => fields.flat().forEach((field) => field(m)));
-  const svc = (name, ...fields) => command(byte(defs[name]), ...fields);
+  const command = (...fields: (Field | Field[])[]): Uint8Array =>
+    fuzz.FZ_Bytes((m: SizeBufLike) =>
+      fields.flat().forEach((field) => field(m))
+    );
+  const svc = (name: NumberName, ...fields: (Field | Field[])[]) =>
+    command(byte(defs[name]), ...fields);
 
   const baseline = [byte(1), byte(0), byte(0), byte(0)];
   for (let i = 0; i < 3; i++) baseline.push(coord, angle);
@@ -651,17 +668,26 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   }
 
   const numbers = new Set(
-    Object.keys(defs).filter((k) => /^svc(dp)?_/.test(k)).map((k) => defs[k]),
+    Object.entries(defs).filter(([name]) => /^svc(dp)?_/.test(name))
+      .map(([, value]) => value),
   );
   numbers.delete(0); // svc_bad
-  const opcodes = [];
+  const opcodes: number[] = [];
   for (let i = 0; i < (icaro ? 256 : 128); i++) {
     if (!numbers.has(i)) opcodes.push(i);
   }
-  return { commands, bad, opcodes, captured: [] };
+  const captured: Uint8Array[] = [];
+  return { commands, bad, opcodes, captured };
 }
 
-let fuzzSession = null;
+/** The level's models, sounds and world */
+type Level = Pick<
+  typeof cl,
+  "modelPrecache" | "soundPrecache" | "worldmodel"
+>;
+
+let fuzzSession: Promise<{ captured: Uint8Array[]; level: Level }> | null =
+  null;
 
 /**
  * Runs the base's start map once, keeps what the server sent the client, and
@@ -678,12 +704,12 @@ function fuzzClient() {
     );
     const { cbufAddText } = await import("../../../../src/console/cmd.ts");
     const quiet = (await import("../../../support/fuzz.ts")).FZ_Quiet();
-    const captured = [];
-    await TD_WithBasePak((pak) =>
+    const captured: Uint8Array[] = [];
+    await TD_WithBasePak((pak: string) =>
       headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
     );
     const serverWorker = headlessServerWorker();
-    assert(serverWorker !== null, "the server runs in its Worker");
+    assertExists(serverWorker, "the server runs in its Worker");
     globalThis.addEventListener("unload", () => serverWorker.stop());
     const loop = net.netDrivers[0]; // netInit fills it
     const get = loop.qGetMessage;
@@ -718,8 +744,14 @@ function fuzzClient() {
  * A whole serverinfo as `protocol`'s servers write it, naming the first few of
  * the level's models and sounds, to be mutated
  */
-function serverinfo(fuzz, protocol, flags, level, defs) {
-  return fuzz.FZ_Bytes((m) => {
+function serverinfo(
+  fuzz: Fuzz,
+  protocol: number,
+  flags: number,
+  level: Level,
+  defs: ProtocolDefs,
+): Uint8Array {
+  return fuzz.FZ_Bytes((m: SizeBufLike) => {
     msgWriteByte(m, svc_serverinfo);
     msgWriteLong(m, protocol);
     if (protocol === defs.PROTOCOL_RMQ) msgWriteLong(m, flags);
@@ -734,8 +766,9 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
     msgWriteByte(m, 0); // gametype
     msgWriteString(m, "fuzz");
     for (const list of [level.modelPrecache, level.soundPrecache]) {
-      for (let i = 1; i < 4 && list[i]; i++) {
-        msgWriteString(m, list[i].name);
+      for (const entry of list.slice(1, 4)) {
+        if (entry === null) break;
+        msgWriteString(m, entry.name);
       }
       msgWriteByte(m, 0);
     }
@@ -746,7 +779,11 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
  * Fuzzes the reader of `protocol`, once with each of the protocol flags in
  * `flagList`
  */
-async function fuzzServerMessages(protocol, flagList, count) {
+async function fuzzServerMessages(
+  protocol: number,
+  flagList: number[],
+  count: number,
+) {
   const fuzz = await import("../../../support/fuzz.ts");
   const { captured, level } = await fuzzClient();
   const defs = await import("../../../../src/games/shared/protocol.ts");
@@ -756,7 +793,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const savedDemoplayback = cls.demoplayback;
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msgState);
-  let sock = null;
+  let sock: NetSocket | null = null;
   let dirty = true;
 
   /** The client as it is in a level on a remote server */
@@ -790,18 +827,17 @@ async function fuzzServerMessages(protocol, flagList, count) {
   sysSetClockOverride(() => 1);
 
   const savedDriver = net.netDrivers[net.MAX_NET_DRIVERS - 1];
-  net.netDrivers[net.MAX_NET_DRIVERS - 1] = {
-    initialized: true,
+  net.netDrivers[net.MAX_NET_DRIVERS - 1] = fakeNetDriver({
     // clKeepaliveMessage reads and writes while a serverinfo loads
     qGetMessage: () => 0,
     canSendMessage: () => true,
     qSendMessage: () => 1,
     sendUnreliableMessage: () => 1,
     close() {},
-  };
+  });
 
   /** Parses `bytes`; returns what refused it, or null */
-  function parse(bytes, flags) {
+  function parse(bytes: Uint8Array, flags: number): string | null {
     guard.reset();
     connect();
     // 15, 666 and 999 come only from a demo (clStreamReader)
@@ -813,6 +849,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
       clParseServerMessage();
     } catch (e) {
       // what _Host_Frame catches; anything else would escape the frame
+      if (!(e instanceof Error)) throw e;
       if (!/^Host_(Error|EndGame):/.test(e.message)) throw e;
       assertEqual(cls.state, ca_disconnected, "still connected after: " + e);
       return e.message;
@@ -843,15 +880,18 @@ async function fuzzServerMessages(protocol, flagList, count) {
 
       let refused = 0;
       let read = 0;
-      fuzz.FZ_Run({ count, corpus }, (c) => {
-        const error = parse(c.bytes, flags);
-        dirty = error !== null;
-        if (dirty) refused++;
-        else {
-          assert(!c.mustFail, "the bad message was accepted");
-          read++;
-        }
-      });
+      fuzz.FZ_Run(
+        { count, corpus },
+        (c: { bytes: Uint8Array; mustFail: boolean }) => {
+          const error = parse(c.bytes, flags);
+          dirty = error !== null;
+          if (dirty) refused++;
+          else {
+            assert(!c.mustFail, "the bad message was accepted");
+            read++;
+          }
+        },
+      );
       assert(
         refused > count / 3 && read > count / 20,
         `refused ${refused}, read ${read}`,
@@ -867,7 +907,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   }
 }
 
-const fuzzName = (protocol) =>
+const fuzzName = (protocol: number | string) =>
   `fuzzed server messages under protocol ${protocol} never escape the ` +
   "frame, and a bad one disconnects";
 

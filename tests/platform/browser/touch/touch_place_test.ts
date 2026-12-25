@@ -1,16 +1,18 @@
-// @ts-nocheck: the fake page is untyped
-import { assert, assertEqual } from "../../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
 import {
   byId,
   styleBox,
+  type TouchPage,
   withTouchControls,
 } from "../../../support/touch_input.ts";
 import { inDown } from "../../../../src/client/input.ts";
+import { Model } from "../../../../src/sim/model/types.ts";
 import { touchPort } from "../../../../src/platform/ports/touch_port.ts";
 
 Deno.test("place: DOWN shows only while it does something, and lets go when it hides", () =>
   withTouchControls({}, ({ body, touch, touched }) => {
     const down = byId(body, "touch-movedown");
+    assertExists(down);
     const { canDescend } = touchPort;
     try {
       touchPort.canDescend = () => true;
@@ -36,14 +38,14 @@ Deno.test("place: DOWN hidden in the layout stays hidden in water", () =>
   withTouchControls({}, ({ body, touch, tl }) => {
     tl.tlHideButton("touch-movedown", true);
     touch.touchFrame();
-    assertEqual(byId(body, "touch-movedown").style.display, "none");
+    assertEqual(byId(body, "touch-movedown")?.style.display, "none");
     touch.touchSetEditing(true);
     touch.touchSetEditing(false);
-    assertEqual(byId(body, "touch-movedown").style.display, "none");
+    assertEqual(byId(body, "touch-movedown")?.style.display, "none");
   }));
 
 // The controls on an upright phone as circles, the stick as its resting base
-function uprightCircles(page, w, h) {
+function uprightCircles(page: TouchPage, w: number, h: number) {
   const circles = [];
   for (
     const id of [
@@ -62,7 +64,8 @@ function uprightCircles(page, w, h) {
     ]
   ) {
     const el = byId(page.body, id);
-    assert(el !== null && el.style.display !== "none", id + " is shown");
+    assertExists(el, id + " is shown");
+    assert(el.style.display !== "none", id + " is shown");
     const r = styleBox(el, w, h);
     circles.push({
       id,
@@ -72,7 +75,10 @@ function uprightCircles(page, w, h) {
     });
   }
   const stick = byId(page.body, "touch-stick");
-  const [x, y] = stick.style.transform.match(/-?[\d.]+/g).map(Number);
+  assertExists(stick);
+  const place = stick.style.transform.match(/-?[\d.]+/g);
+  assertExists(place);
+  const [x, y] = place.map(Number);
   const radius = parseFloat(stick.style.width) / 2;
   circles.push({ id: "stick", x: x + radius, y: y + radius, r: radius });
   return circles;
@@ -88,9 +94,10 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
           const oldW = window.innerWidth;
           const oldH = window.innerHeight;
           const { gameButtons, cl } = touchPort;
+          assertExists(cl);
           try {
             // a map, so the controls read the game's buttons
-            touchPort.cl = Object.create(cl, { worldmodel: { value: {} } });
+            touchPort.cl = { ...cl, worldmodel: new Model() };
             touchPort.gameButtons = () =>
               ["USE", "GADGET", "BUILD", "SHOP"].map((label, i) => ({
                 label,
@@ -151,7 +158,9 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
             // a button the player moved keeps their place, on screen
             tl.tlMoveButton("touch-fire", true, 600, 112);
             touch.touchFrame();
-            const r = styleBox(byId(page.body, "touch-fire"), 320, 568);
+            const fire = byId(page.body, "touch-fire");
+            assertExists(fire);
+            const r = styleBox(fire, 320, 568);
             assert(
               r.left >= 0 && r.right <= 320,
               "a moved button is on screen",
@@ -170,16 +179,18 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
 
 // The controls with the game's buttons (icaro.json "touch") USE, on stat 69,
 // and GADGET, always; the taps' commands go to sent
-function withGameButtons(fn) {
+function withGameButtons(
+  fn: (page: TouchPage & { stats: number[]; sent: string[] }) => void,
+) {
   return withTouchControls({}, (page) => {
     const saved = { ...touchPort };
-    const stats = new Array(256).fill(0);
+    const stats: number[] = new Array(256).fill(0);
     stats[0] = 100;
-    const sent = [];
+    const sent: string[] = [];
     try {
       Object.assign(touchPort, {
         cl: { items: 0, stats, intermission: 0, worldmodel: {} }, // a map
-        cbufAddText: (text) => sent.push(text.trim()),
+        cbufAddText: (text: string) => sent.push(text.trim()),
         gameButtons: () => [
           { label: "USE", impulse: 30, stat: 69 },
           { label: "GADGET", impulse: 40, stat: null },
@@ -199,12 +210,14 @@ Deno.test("place: a game's button shows while its stat is nonzero, and a tap sen
   withGameButtons(({ body, touch, touched, stats, sent }) => {
     const use = byId(body, "touch-game-1");
     const gadget = byId(body, "touch-game-2");
+    assertExists(use);
+    assertExists(gadget);
     assertEqual(use.textContent, "USE");
     assertEqual(gadget.textContent, "GADGET");
     assertEqual(use.style.display, "none", "stat 69 is 0");
     assertEqual(gadget.style.display, "flex", "no stat: always");
     for (let i = 3; i <= 8; i++) {
-      assertEqual(byId(body, "touch-game-" + i).style.display, "none", i);
+      assertEqual(byId(body, "touch-game-" + i)?.style.display, "none", "" + i);
     }
     stats[69] = 1;
     touch.touchFrame();
@@ -220,7 +233,7 @@ Deno.test("place: a game's button shows while its stat is nonzero, and a tap sen
     touch.touchSetEditing(true);
     assertEqual(use.style.display, "flex", "the layout editor has it");
     assertEqual(
-      byId(body, "touch-game-3").style.display,
+      byId(body, "touch-game-3")?.style.display,
       "none",
       "but not one the game hasn't",
     );
@@ -234,9 +247,15 @@ Deno.test("place: the layout editor moves and hides a game's button, by its id",
     assert(tl.tlMovable("touch-game-1"), "it moves");
     tl.tlHideButton("touch-game-2", true);
     touch.touchFrame();
-    assertEqual(byId(body, "touch-game-2").style.display, "none", "hidden");
+    assertEqual(byId(body, "touch-game-2")?.style.display, "none", "hidden");
     tl.tlMoveButton("touch-game-1", false, 120, 300);
-    const b = tl.tlButton("touch-game-1", false, {});
+    const b = tl.tlButton("touch-game-1", false, {
+      cx: 0,
+      cy: 0,
+      size: 0,
+      hidden: false,
+      atDefault: true,
+    });
     assertEqual([b.cx, b.cy, b.atDefault].join(), "120,300,false", "moved");
     assertEqual(
       tl.tlParse(JSON.stringify(tl.tlStore())).profiles[0].buttons[

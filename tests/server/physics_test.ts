@@ -1,7 +1,8 @@
 // physics.ts: server physics.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import type { GameModule } from "../../src/game-api/game_module.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
 import { Edict } from "../../src/vm/edict_mem.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
@@ -40,7 +41,12 @@ import {
   cvarRegisterVariable,
   cvarSet,
 } from "../../src/console/cvar.ts";
-import { OFS_RETURN, OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
+import {
+  DFunction,
+  OFS_RETURN,
+  OP_CALL0,
+  OP_DONE,
+} from "../../src/vm/opcodes.ts";
 import { prAllocEdicts, prExtfuncs } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
 import {
@@ -57,6 +63,7 @@ import {
   sv as server_sv,
   svs,
   svs as server_svs,
+  svUser,
 } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
@@ -85,6 +92,9 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
+import { Model } from "../../src/sim/model/types.ts";
+import { Hull } from "../../src/sim/model/types_brush.ts";
+import { Trace } from "../../src/sim/trace.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { svClearWorld, svWorldTestHooks } from "../../src/sim/world.ts";
 import {
@@ -95,9 +105,30 @@ import {
   sv_gameplayfix_spawnbeforethinks,
 } from "../../src/sim/server_cvars.ts";
 import { makeHull } from "../support/hull.ts";
+import { makeClient, withSavedServer } from "../support/sv_client_fixtures.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 
 await import("../support/server_calls.ts");
+
+/** A progs function, bound to builtin -firstStatement when that is negative */
+function makeFunction(firstStatement: number): DFunction {
+  return Object.assign(new DFunction(), { firstStatement });
+}
+
+/** What a test says of a trace: its plane by the normal alone */
+type TraceFixture = Partial<Omit<Trace, "endpos" | "plane">> & {
+  endpos: Vec3Read;
+  normal?: Vec3Read;
+};
+
+/** A trace for a stub of svMoveInto to return */
+function makeTrace({ endpos, normal, ...fields }: TraceFixture): Trace {
+  const trace = Object.assign(new Trace(), fields);
+  trace.endpos.set(endpos);
+  if (normal !== undefined) trace.plane.normal.set(normal);
+  return trace;
+}
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
@@ -182,7 +213,10 @@ const G_RECORD = 30;
 // Runs two frames: the first with the cvar off, the second with it on.
 // Returns what each frame ran and the server time after it. Entity 2 gets
 // otherMovetype.
-function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
+function runFrames(
+  otherMovetype: number = MOVETYPE_NONE,
+  setup: (other: Edict, player: Edict) => void = () => {},
+) {
   const saved = {
     prBuiltins: qcvm.prBuiltins,
     prNumbuiltins: qcvm.prNumbuiltins,
@@ -192,24 +226,21 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     prCode: qcvm.prCode,
     progs_sv: serverState.sv,
     progs_svs: serverState.svs,
-    cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
+    cvar: [sv_freezenonclients.string, sv_freezenonclients.value] as const,
   };
 
-  const ran = [];
-  const gs = {
-    self: 0,
-    other: 0,
-    time: 0,
+  const ran: number[] = [];
+  const gs = Object.assign(zeroedGlobals(), {
     StartFrame: 1,
     PlayerPreThink: 1,
     PlayerPostThink: 1,
-    force_retouch: 0,
-  };
+  });
+  const edicts = prAllocEdicts(3, 105);
 
   // svLinkEdict is stubbed: there is no world to link into
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(3, 105), numEdicts: 3, time: 1 },
-    svs: { maxclients: 1, clients: [{ active: true, move: {}, pmove: {} }] },
+    sv: { edicts, numEdicts: 3, time: 1 },
+    svs: { maxclients: 1, clients: [makeClient({ active: true })] },
     globals: gs,
     phys: { svLinkEdict: () => {} },
     frametime: 0.1,
@@ -221,20 +252,11 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     qcvm.prGlobalsInt[G_RECORD] = 2;
-    qcvm.prBuiltins = [null, () => ran.push(gs.self)];
+    qcvm.prBuiltins = [() => {}, () => ran.push(gs.self)];
     qcvm.prNumbuiltins = 2;
 
     // function 1 calls builtin #1 (function 2), which records self
-    const fn = (firstStatement) => ({
-      firstStatement,
-      parmStart: 0,
-      locals: 0,
-      profile: 0,
-      sName: 0,
-      numparms: 0,
-      parmSize: [],
-    });
-    qcvm.prFunctions = [null, fn(0), fn(-1)];
+    qcvm.prFunctions = [new DFunction(), makeFunction(0), makeFunction(-1)];
     qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
@@ -246,18 +268,18 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     // world (0) and a non-client (2) both think this frame; 1 is a live
     // client, whose PlayerPreThink and PlayerPostThink record it
     for (const e of [0, 1]) {
-      sv.edicts[e].v.movetype = MOVETYPE_NONE;
+      edicts[e].v.movetype = MOVETYPE_NONE;
     }
-    sv.edicts[2].v.movetype = otherMovetype;
-    setup(sv.edicts[2], sv.edicts[1]);
+    edicts[2].v.movetype = otherMovetype;
+    setup(edicts[2], edicts[1]);
     const frames = [];
 
     for (const freeze of [0, 1]) {
       sv_freezenonclients.string = String(freeze);
       sv_freezenonclients.value = freeze;
       for (const e of [0, 2]) {
-        sv.edicts[e].v.think = 1;
-        sv.edicts[e].v.nextthink = sv.time + 0.05;
+        edicts[e].v.think = 1;
+        edicts[e].v.nextthink = sv.time + 0.05;
       }
 
       ran.length = 0;
@@ -301,21 +323,22 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
   withSavedServer(() => {
     const ent = setupWorld(4)[1];
     const restore = SV_TestState({
-      globals: { self: 0, other: 0, time: 0 },
+      globals: zeroedGlobals(),
       frametime: 0,
       phys: {
-        svMoveInto: (_world, start) => ({
-          fraction: 0.5,
-          endpos: start,
-          plane: { normal: [0.6, 0, 0.8] },
-          ent: ent,
-        }),
+        svMoveInto: (_world, start) =>
+          makeTrace({
+            fraction: 0.5,
+            endpos: start,
+            normal: [0.6, 0, 0.8],
+            ent,
+          }),
         svPointContents: () => CONTENTS_EMPTY,
       },
     });
     const saved = sv_gameplayfix_bouncedownslopes.value;
     try {
-      for (const [cvar, grounded] of [[0, true], [1, false]]) {
+      for (const [cvar, grounded] of [[0, true], [1, false]] as const) {
         sv_gameplayfix_bouncedownslopes.value = cvar;
         setBox(ent, [0, 0, 0], 8);
         ent.v.movetype = MOVETYPE_BOUNCE;
@@ -332,11 +355,40 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
   });
 });
 
+// WinQuake sv_phys.c SV_Physics_Toss
+Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: zeroedGlobals(),
+      frametime: 0,
+      phys: {
+        svMoveInto: (_world, start) =>
+          makeTrace({ fraction: 0.5, endpos: start, normal: [0, 0, 1], ent }),
+        svPointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    try {
+      // half the speed it falls at comes back up
+      for (const [fall, rise] of [[-119, 0], [-120, 60]]) {
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCE;
+        ent.v.flags = 0;
+        ent.v.velocity[2] = fall;
+        svPhysicsToss(ent);
+        assertEqual(ent.v.velocity[2], rise, `falling at ${fall}`);
+      }
+    } finally {
+      restore();
+    }
+  });
+});
+
 // As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
 Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       const aiment = edicts[1];
       const ent = edicts[2];
@@ -364,21 +416,17 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
   withSavedServer(() => {
     const ent = setupWorld(4)[1];
     const restore = SV_TestState({
-      globals: { self: 0, other: 0, time: 0 },
+      globals: zeroedGlobals(),
       frametime: 0.1,
       phys: {
-        svMoveInto: (_world, start) => ({
-          fraction: 0.5,
-          endpos: start,
-          plane: { normal: [-1, 0, 0] },
-          ent: null,
-        }),
+        svMoveInto: (_world, start) =>
+          makeTrace({ fraction: 0.5, endpos: start, normal: [-1, 0, 0] }),
         svPointContents: () => CONTENTS_EMPTY,
       },
     });
     const qex = qcvm.qexProgs;
     try {
-      for (const [rerelease, speed] of [[false, -100], [true, 0]]) {
+      for (const [rerelease, speed] of [[false, -100], [true, 0]] as const) {
         qcvm.qexProgs = rerelease;
         setBox(ent, [0, 0, 0], 8);
         ent.v.movetype = MOVETYPE_BOUNCEMISSILE;
@@ -442,11 +490,11 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
 
 // As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
 Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
-  const ends = [];
+  const ends: number[] = [];
   const hooks = svWorldTestHooks({
     svMoveInto: (_world, _start, _mins, _maxs, end) => {
       ends.push(end[2]);
-      return { fraction: 1, allsolid: false, endpos: end, ent: null };
+      return makeTrace({ fraction: 1, endpos: end });
     },
     svPointContents: () => CONTENTS_EMPTY,
     svTestEntityPosition: () => null,
@@ -463,7 +511,7 @@ Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
 // Runs `seconds` of svPhysics frames of `step` with entity 2 thinking every
 // 0.1 s, as a QuakeC `self.nextthink = time + 0.1` does. Returns each think's
 // QuakeC time, and the server time of the frame it ran in.
-function thinkTimes(step, seconds) {
+function thinkTimes(step: number, seconds: number) {
   const saved = {
     prBuiltins: qcvm.prBuiltins,
     prNumbuiltins: qcvm.prNumbuiltins,
@@ -474,18 +522,13 @@ function thinkTimes(step, seconds) {
     progs_sv: serverState.sv,
     progs_svs: serverState.svs,
   };
-  const thinks = [];
-  const gs = {
-    self: 0,
-    other: 0,
-    time: 0,
+  const thinks: { time: number; sv: number }[] = [];
+  const gs = Object.assign(zeroedGlobals(), {
     StartFrame: 3, // returns at once
-    PlayerPreThink: 0,
-    PlayerPostThink: 0,
-    force_retouch: 0,
-  };
+  });
+  const edicts = prAllocEdicts(3, 105);
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(3, 105), numEdicts: 3, time: 1 },
+    sv: { edicts, numEdicts: 3, time: 1 },
     svs: { maxclients: 0, clients: [] },
     globals: gs,
     phys: { svLinkEdict: () => {} },
@@ -497,30 +540,26 @@ function thinkTimes(step, seconds) {
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     qcvm.prGlobalsInt[G_RECORD] = 2;
-    qcvm.prBuiltins = [null, () => {
+    qcvm.prBuiltins = [() => {}, () => {
       thinks.push({ time: gs.time, sv: sv.time });
-      sv.edicts[2].v.nextthink = gs.time + 0.1;
+      edicts[2].v.nextthink = gs.time + 0.1;
     }];
     qcvm.prNumbuiltins = 2;
-    const fn = (firstStatement) => ({
-      firstStatement,
-      parmStart: 0,
-      locals: 0,
-      profile: 0,
-      sName: 0,
-      numparms: 0,
-      parmSize: [],
-    });
-    qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
+    qcvm.prFunctions = [
+      new DFunction(),
+      makeFunction(0),
+      makeFunction(-1),
+      makeFunction(1),
+    ];
     qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
     serverState.sv = sv;
     serverState.svs = server_svs;
-    for (const e of [0, 1, 2]) sv.edicts[e].v.movetype = MOVETYPE_NONE;
-    sv.edicts[2].v.think = 1;
-    sv.edicts[2].v.nextthink = 1.1;
+    for (const e of [0, 1, 2]) edicts[e].v.movetype = MOVETYPE_NONE;
+    edicts[2].v.think = 1;
+    edicts[2].v.nextthink = 1.1;
     const frames = Math.round(seconds / step);
     for (let i = 0; i < frames; i++) svPhysics();
     return { thinks, time: sv.time };
@@ -564,9 +603,19 @@ const G_POSTTHINK = 31;
 
 // and builtin #2's
 
+/** What withServer gives a test */
+interface OneClientServer {
+  client: Client;
+  player: Edict;
+  /** A physics frame whose thinks set these waterlevels; null sets none */
+  frame: (pre: number | null, post: number | null) => void;
+  /** What the reliable message has gained */
+  flush: () => Uint8Array;
+}
+
 // Runs fn with a one-client server whose PlayerPreThink and PlayerPostThink
 // set the player's waterlevel from think.pre and think.post
-function withServer(fn) {
+function withServer(fn: (server: OneClientServer) => void) {
   const saved = {
     prBuiltins: qcvm.prBuiltins,
     prNumbuiltins: qcvm.prNumbuiltins,
@@ -585,28 +634,29 @@ function withServer(fn) {
   client.active = true;
   client.spawned = true;
 
+  const edicts = prAllocEdicts(2, 105);
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(2, 105), numEdicts: 2, time: 1 },
+    sv: { edicts, numEdicts: 2, time: 1 },
     svs: { maxclients: 1, clients: [client] },
-    globals: {
-      self: 0,
-      other: 0,
-      time: 0,
+    globals: Object.assign(zeroedGlobals(), {
       PlayerPreThink: 1,
       PlayerPostThink: 2,
-    },
+    }),
     phys: { svLinkEdict: () => {} }, // there is no world to link into
     frametime: 0.1,
   });
 
   try {
-    const player = sv.edicts[1];
+    const player = edicts[1];
     player.v.movetype = MOVETYPE_NONE;
     client.edict = player;
     client.oldFrags = player.v.frags;
 
-    const think = { pre: null, post: null };
-    const set = (level) => {
+    const think: Record<"pre" | "post", number | null> = {
+      pre: null,
+      post: null,
+    };
+    const set = (level: number | null) => {
       if (level !== null) player.v.waterlevel = level;
     };
 
@@ -615,20 +665,17 @@ function withServer(fn) {
     qcvm.prGlobalsInt = new Int32Array(buffer);
     qcvm.prGlobalsInt[G_PRETHINK] = 3;
     qcvm.prGlobalsInt[G_POSTTHINK] = 4;
-    qcvm.prBuiltins = [null, () => set(think.pre), () => set(think.post)];
+    qcvm.prBuiltins = [() => {}, () => set(think.pre), () => set(think.post)];
     qcvm.prNumbuiltins = 3;
 
     // functions 1 and 2 are the thinks, which call builtins 3 and 4
-    const func = (firstStatement) => ({
-      firstStatement,
-      parmStart: 0,
-      locals: 0,
-      profile: 0,
-      sName: 0,
-      numparms: 0,
-      parmSize: [],
-    });
-    qcvm.prFunctions = [null, func(0), func(2), func(-1), func(-2)];
+    qcvm.prFunctions = [
+      new DFunction(),
+      makeFunction(0),
+      makeFunction(2),
+      makeFunction(-1),
+      makeFunction(-2),
+    ];
     qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_PRETHINK, b: 0, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
@@ -642,7 +689,7 @@ function withServer(fn) {
     rd.cursize = 0;
 
     // One physics frame, then what the reliable message gained
-    const frame = (pre, post) => {
+    const frame = (pre: number | null, post: number | null) => {
       think.pre = pre;
       think.post = post;
       svPhysicsClient(player, 1);
@@ -664,7 +711,7 @@ function withServer(fn) {
   }
 }
 
-function stufftext(bytes) {
+function stufftext(bytes: Uint8Array) {
   if (bytes.length === 0) return "";
   assertEqual(bytes[0], svc_stufftext, "svc");
   assertEqual(bytes[bytes.length - 1], 0, "terminator");
@@ -711,7 +758,7 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
           1,
           true,
           3,
-        ]]
+        ]] as const
       ) {
         sv_gameplayfix_spawnbeforethinks.value = cvar;
         client.knowntoqc = known;
@@ -728,11 +775,8 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
     const hooks = svWorldTestHooks({
-      svMoveInto: (_world, _start, _mins, _maxs, end) => ({
-        fraction: 1,
-        endpos: end,
-        ent: null,
-      }),
+      svMoveInto: (_world, _start, _mins, _maxs, end) =>
+        makeTrace({ fraction: 1, endpos: end }),
     });
     try {
       player.v.movetype = MOVETYPE_BOUNCEMISSILE;
@@ -766,26 +810,8 @@ Deno.test('"//v_water" waits for the client to spawn', () => {
   });
 });
 
-// Save and restore every sv field a test may change (hostShutdownServer
-// replaces them all).
-function withSavedServer(fn) {
-  const saved = Object.assign({}, sv);
-  const oldProgsSV = serverState.sv;
-  const oldClients = svs.clients;
-  const oldMaxclients = svs.maxclients;
-
-  try {
-    return fn();
-  } finally {
-    Object.assign(sv, saved);
-    serverState.sv = oldProgsSV;
-    svs.clients = oldClients;
-    svs.maxclients = oldMaxclients;
-  }
-}
-
 // A world with no brushes, big enough to split into area nodes
-function setupWorld(numEdicts) {
+function setupWorld(numEdicts: number): Edict[] {
   const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
@@ -793,12 +819,12 @@ function setupWorld(numEdicts) {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.numEdicts = numEdicts;
@@ -812,7 +838,7 @@ function setupWorld(numEdicts) {
   return sv.edicts;
 }
 
-function setBox(ent, origin, size) {
+function setBox(ent: Edict, origin: Vec3Read, size: number) {
   for (let i = 0; i < 3; i++) {
     ent.v.origin[i] = origin[i];
     ent.v.mins[i] = -size;
@@ -824,7 +850,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
   withSavedServer(() => {
     const edicts = setupWorld(8);
     // the physics calls the real world; only the globals are a stub
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       const pusher = edicts[1];
       const rider = edicts[2];
@@ -833,13 +859,13 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
         const [name, push] of [["SV_PushMove", svPushMove], [
           "SV_PushRotate",
           svPushRotate,
-        ]]
+        ]] as const
       ) {
         for (
           const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
             SOLID_NOT,
             false,
-          ], [SOLID_BBOX, true]]
+          ], [SOLID_BBOX, true]] as const
         ) {
           setBox(pusher, [0, 0, 0], 8);
           pusher.v.angles.fill(0);
@@ -889,7 +915,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
 Deno.test("a rotating pusher with a velocity also travels, with its rider", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       const pusher = edicts[1];
       const rider = edicts[2];
@@ -922,7 +948,7 @@ Deno.test("a rotating pusher with a velocity also travels, with its rider", () =
 // ahead of it was stopped by them, and held a rising pusher for good
 Deno.test("a rising pusher carries touching riders in any slot order, and a stuck one holds it", () => {
   withSavedServer(() => {
-    const globals = { self: 0, other: 0, time: 0 };
+    const globals = zeroedGlobals();
     const restore = SV_TestState({ globals });
     const saved = {
       prFunctions: qcvm.prFunctions,
@@ -930,10 +956,10 @@ Deno.test("a rising pusher carries touching riders in any slot order, and a stuc
       prNumbuiltins: qcvm.prNumbuiltins,
     };
     try {
-      const blockedBy = [];
+      const blockedBy: number[] = [];
       // function and builtin 0 are none; function 1 is the blocked builtin
-      qcvm.prFunctions = [null, { firstStatement: -1 }];
-      qcvm.prBuiltins = [null, () => blockedBy.push(globals.other)];
+      qcvm.prFunctions = [new DFunction(), makeFunction(-1)];
+      qcvm.prBuiltins = [() => {}, () => blockedBy.push(globals.other)];
       qcvm.prNumbuiltins = 2;
 
       // riders' places in the row by slot, 0 at the front, as close as a
@@ -946,7 +972,7 @@ Deno.test("a rising pusher carries touching riders in any slot order, and a stuc
           [[1, 2, 0], 0],
           [[0, 1], 1],
           [[1, 0], 2],
-        ]
+        ] as const
       ) {
         const name = `riders ${places}, stuck ${stuck}`;
         const xs = places.map((place) => 32 - 32.03125 * place);
@@ -996,12 +1022,12 @@ Deno.test("a rising pusher carries touching riders in any slot order, and a stuc
 Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     const saved = pr_checkextension.value;
     try {
       const pusher = edicts[1];
       const rider = edicts[2];
-      for (const [cvar, kept] of [[1, FL_ONGROUND], [0, 0]]) {
+      for (const [cvar, kept] of [[1, FL_ONGROUND], [0, 0]] as const) {
         pr_checkextension.value = cvar;
         setBox(pusher, [0, 0, 0], 8);
         pusher.v.solid = SOLID_BBOX;
@@ -1031,10 +1057,10 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
 Deno.test("a corpse caught in a door still lands on the floor", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       // brush entities without a model clip as their boxes
-      const brush = (ent, origin, size) => {
+      const brush = (ent: Edict, origin: Vec3Read, size: number) => {
         setBox(ent, origin, size);
         ent.v.solid = SOLID_BSP;
         ent.v.movetype = MOVETYPE_PUSH;
@@ -1063,7 +1089,7 @@ Deno.test("a corpse caught in a door still lands on the floor", () => {
 Deno.test("an item on a lift with a player in it keeps its box", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       const pusher = edicts[5];
       setBox(pusher, [0, 0, 0], 32);
@@ -1101,9 +1127,9 @@ Deno.test("an item on a lift with a player in it keeps its box", () => {
 // not stay in the air with FL_ONGROUND for good
 Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries keeps it, as does one put back", () => {
   withSavedServer(() => {
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
-      const rise = (setup) => {
+      const rise = (setup: (edicts: Edict[]) => void) => {
         const edicts = setupWorld(8);
         const pusher = edicts[1];
         setBox(pusher, [0, 0, 0], 8);
@@ -1123,7 +1149,7 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
         svPushMove(pusher, 0.1);
         return rider;
       };
-      const wall = (edicts, x, y, z) => {
+      const wall = (edicts: Edict[], x: number, y: number, z: number) => {
         const w = edicts[4];
         setBox(w, [x, y, z], 1);
         w.v.solid = SOLID_BBOX;
@@ -1183,7 +1209,7 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
 Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pusher", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     const saved = sv_gameplayfix_elevators.value;
     try {
       assertEqual(sv_gameplayfix_elevators.string, "2", "Ironwail's default");
@@ -1223,10 +1249,10 @@ Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pu
 Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROTATINGBMODEL", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
-    const printed = [];
+    const restore = SV_TestState({ globals: zeroedGlobals() });
+    const printed: string[] = [];
     conSetPrintFunctions((fmt, ...args) => {
-      printed.push(args.length > 0 ? fmt.replace("%s", args[0]) : fmt);
+      printed.push(args.length > 0 ? fmt.replace("%s", String(args[0])) : fmt);
     }, null);
     const old = {
       frametime: hostTiming.hostFrametime,
@@ -1291,7 +1317,7 @@ Deno.test("a pusher's think marks it moving on only if it moved before and after
   );
   await withSavedServer(() => {
     const edicts = setupWorld(4);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     const saved = {
       frametime: hostTiming.hostFrametime,
       prFunctions: qcvm.prFunctions,
@@ -1306,15 +1332,15 @@ Deno.test("a pusher's think marks it moving on only if it moved before and after
       // function and builtin 0 are none
       qcvm.prFunctions = saved.prFunctions.length > 0 ?
         [...saved.prFunctions] :
-        [null];
+        [new DFunction()];
       qcvm.prBuiltins = saved.prBuiltins.length > 0 ?
         [...saved.prBuiltins] :
-        [null];
+        [() => {}];
       qcvm.prBuiltins.push(() => pusher.v.velocity.set(next));
-      qcvm.prFunctions.push({ firstStatement: -(qcvm.prBuiltins.length - 1) });
+      qcvm.prFunctions.push(makeFunction(-(qcvm.prBuiltins.length - 1)));
       qcvm.prNumbuiltins = qcvm.prBuiltins.length;
       const think = qcvm.prFunctions.length - 1;
-      const run = (velocity, after) => {
+      const run = (velocity: number[], after: number[]) => {
         setBox(pusher, [0, 0, 0], 8);
         pusher.v.solid = SOLID_BSP;
         pusher.v.movetype = MOVETYPE_PUSH;
@@ -1346,7 +1372,7 @@ Deno.test("a pusher's think marks it moving on only if it moved before and after
 
 // The precache number of each svc_sound that `fn` writes, with sounds 1 and 2
 // precached. A sound here is 17 bytes: no optional fields, 3 int32 coords.
-function soundsOf(game, fn) {
+function soundsOf(game: GameModule, fn: () => void) {
   const old = {
     game: serverState.game,
     precache: sv.soundPrecache,
@@ -1386,24 +1412,22 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
     },
   };
   withSavedServer(() => {
-    const ent = setupWorld(2)[1];
+    const [world, ent] = setupWorld(2);
     const oldGlobals = qcvm.prGlobalStruct;
-    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 }; // svImpact
+    qcvm.prGlobalStruct = zeroedGlobals(); // svImpact
     let contents = CONTENTS_EMPTY;
     const prev = svWorldTestHooks({
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // a floor under the entity
-      svMoveInto: (_world, start) => ({
-        allsolid: false,
-        startsolid: false,
-        inopen: true,
-        inwater: false,
-        fraction: 0,
-        endpos: new Float32Array(start),
-        plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
-        ent: sv.edicts[0],
-      }),
+      svMoveInto: (_world, start) =>
+        makeTrace({
+          inopen: true,
+          fraction: 0,
+          endpos: start,
+          normal: [0, 0, 1],
+          ent: world,
+        }),
     });
     const splash = () => {
       ent.v.watertype = CONTENTS_EMPTY;
@@ -1419,7 +1443,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       svPhysicsStep(ent);
     };
     try {
-      sv.edicts[0].v.solid = SOLID_BSP;
+      world.v.solid = SOLID_BSP;
       assertEqual(soundsOf(quakeGame, splash), "2,2", "Quake's splashes");
       assertEqual(soundsOf(quakeGame, land), "1", "Quake's landing");
       assertEqual(soundsOf(silent, splash), "", "no splash sound");
@@ -1457,7 +1481,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
     step.v.maxs.set([35, 64, 5]);
     svLinkEdictDirect(sv.world, step, false);
 
-    const walk = (flags, player) => {
+    const walk = (flags: number, player: Edict | null) => {
       walker.v.origin.set([0, 0, 0]);
       walker.v.velocity.set([320, 0, 0]);
       walker.v.mins.set([-16, -16, -24]);
@@ -1467,10 +1491,10 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       walker.v.flags = FL_ONGROUND | flags;
       svLinkEdictDirect(sv.world, walker, false);
       const restore = SV_TestState({
-        globals: { self: 0, other: 0, time: 0 },
-        player,
+        globals: zeroedGlobals(),
         frametime: 0.1,
       });
+      svUser.svPlayer = player; // restore puts the old one back
       try {
         svWalkMove(walker);
       } finally {
@@ -1501,7 +1525,13 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
 });
 
 // A brush entity solid throughout its box, with the contents of skin
-function brushVolume(ent, origin, mins, maxs, skin) {
+function brushVolume(
+  ent: Edict,
+  origin: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  skin: number,
+) {
   const hull = makeHull({
     firstclipnode: CONTENTS_SOLID,
     lastclipnode: CONTENTS_SOLID,
@@ -1509,7 +1539,10 @@ function brushVolume(ent, origin, mins, maxs, skin) {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  sv.models[2] = { type: 0, hulls: [hull, hull, hull] };
+  sv.models[2] = Object.assign(new Model(), {
+    type: 0,
+    hulls: [hull, hull, hull],
+  });
   ent.v.origin.set(origin);
   ent.v.mins.set(mins);
   ent.v.maxs.set(maxs);
@@ -1549,10 +1582,10 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
 
         // a wall: a brush solid from x = 20 for a player's hull
         const wall = edicts[3];
-        sv.models[3] = {
+        sv.models[3] = Object.assign(new Model(), {
           type: 0,
           hulls: [
-            null,
+            new Hull(),
             makeHull({
               firstclipnode: 0,
               lastclipnode: 0,
@@ -1560,11 +1593,11 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
                 planenum: 0,
                 children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
               }],
-              planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
+              planes: [{ type: 0, dist: -10, normal: [1, 0, 0] }],
               clipMins: new Float32Array([-16, -16, -24]),
             }),
           ],
-        };
+        });
         wall.v.origin.set([30, 0, 0]);
         wall.v.mins.set([-10, -64, -64]);
         wall.v.maxs.set([10, 64, 64]);
@@ -1592,7 +1625,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
 Deno.test("a moving water brush carries the swimmer inside it", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
-    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const restore = SV_TestState({ globals: zeroedGlobals() });
     try {
       const water = edicts[1];
       const swimmer = edicts[2];
@@ -1621,7 +1654,11 @@ Deno.test("sv_gameplayfix_maxvelocitylength clamps the velocity vector, not each
   const saved = sv_gameplayfix_maxvelocitylength.value;
   try {
     for (
-      const [cvar, expected] of [[0, [2000, 0, 2000]], [1, [1200, 0, 1600]]]
+      const [cvar, expected] of [[0, [2000, 0, 2000]], [1, [
+        1200,
+        0,
+        1600,
+      ]]] as const
     ) {
       sv_gameplayfix_maxvelocitylength.value = cvar;
       ent.v.velocity.set([3000, 0, 4000]);
@@ -1641,7 +1678,7 @@ Deno.test("sv_gameplayfix_maxvelocitylength clamps the velocity vector, not each
 
 Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin per axis", () => {
   const ent = new Edict(1, 106);
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions(
     (fmt) => printed.push(String(fmt).split(" on ")[0]),
     null,
@@ -1682,26 +1719,16 @@ Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a 
     svs.maxclients = 1; // edict 1 is a client
     let free = false;
     const restore = SV_TestState({
-      globals: { self: 0, other: 0, time: 0 },
+      globals: zeroedGlobals(),
       frametime: 0.1,
       phys: {
         svMoveInto: (_world, start, _mins, _maxs, end) =>
-          free ?
-            {
-              allsolid: false,
-              startsolid: false,
-              fraction: 1,
-              endpos: new Float32Array(end),
-              plane: { normal: new Float32Array(3) },
-              ent: null,
-            } :
-            {
-              allsolid: false,
-              fraction: 0.5,
-              endpos: start,
-              plane: { normal: [0, 0, 1] },
-              ent: box,
-            },
+          free ? makeTrace({ fraction: 1, endpos: end }) : makeTrace({
+            fraction: 0.5,
+            endpos: start,
+            normal: [0, 0, 1],
+            ent: box,
+          }),
         svLinkEdict: () => {},
         svPointContents: () => CONTENTS_EMPTY,
       },
@@ -1731,7 +1758,10 @@ Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a 
       const monster = edicts[3];
       monster.v.movetype = MOVETYPE_STEP;
       for (
-        const [solid, grounded] of [[SOLID_SLIDEBOX, false], [SOLID_BSP, true]]
+        const [solid, grounded] of [[SOLID_SLIDEBOX, false], [
+          SOLID_BSP,
+          true,
+        ]] as const
       ) {
         box.v.solid = solid;
         setBox(monster, [0, 0, 0], 8);
@@ -1772,20 +1802,18 @@ Deno.test("SV_FlyMove keeps its speed sliding along the crease of two planes", (
     const normals = [[0, 0, 1], [Math.SQRT1_2, 0, Math.SQRT1_2]];
     let calls = 0;
     const restore = SV_TestState({
-      globals: { self: 0, other: 0, time: 0 },
+      globals: zeroedGlobals(),
       frametime: 0.1,
       phys: {
         svMoveInto: (_world, start) => {
           const normal = normals[calls++];
-          return {
-            allsolid: false,
-            startsolid: false,
+          return makeTrace({
             // the second plane is met at once, with the floor still under it
             fraction: normal === undefined ? 1 : calls === 1 ? 0.5 : 0,
             endpos: start,
-            plane: { normal: normal ?? [0, 0, 0] },
+            normal,
             ent: normal === undefined ? null : box,
-          };
+          });
         },
         svLinkEdict: () => {},
       },
@@ -1810,16 +1838,8 @@ Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // nothing in the way
-      svMoveInto: (_world, _start, _mins, _maxs, end) => ({
-        allsolid: false,
-        startsolid: false,
-        inopen: true,
-        inwater: false,
-        fraction: 1,
-        endpos: new Float32Array(end),
-        plane: { normal: new Float32Array(3), dist: 0 },
-        ent: null,
-      }),
+      svMoveInto: (_world, _start, _mins, _maxs, end) =>
+        makeTrace({ inopen: true, fraction: 1, endpos: end }),
     });
     // a grenade falls in, then rises out again, without touching anything
     const flight = () => {
@@ -1855,7 +1875,7 @@ Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
 });
 
 Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
-  const announced = [];
+  const announced: string[] = [];
   const vars = [
     phys_cvars.sv_gravity,
     server_cvars.sv_friction,
@@ -1885,31 +1905,33 @@ Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce
 Deno.test("a push inside another's touch leaves the outer push its own trace", () => {
   withSavedServer(() => {
     const [, mover, wall, other, otherWall] = setupWorld(5);
-    for (const [ent, x, y] of [[wall, 100, 0], [otherWall, 40, 500]]) {
+    for (const [ent, x, y] of [[wall, 100, 0], [otherWall, 40, 500]] as const) {
       setBox(ent, [x, y, 0], 8);
       ent.v.solid = SOLID_BBOX;
       svLinkEdictDirect(sv.world, ent, false);
     }
-    for (const [ent, y] of [[mover, 0], [other, 500]]) {
+    for (const [ent, y] of [[mover, 0], [other, 500]] as const) {
       setBox(ent, [0, y, 0], 8);
       ent.v.solid = SOLID_BBOX;
       svLinkEdictDirect(sv.world, ent, false);
     }
-    let inner = null;
+    const nested: Trace[] = [];
     const restore = SV_TestState({
-      globals: { self: 0, other: 0, time: 0 },
+      globals: zeroedGlobals(),
       phys: {
         // where a trigger's touch function runs, and could push something
         svLinkEdict: (world, ent, touchTriggers) => {
           svLinkEdictDirect(world, ent, false);
           if (ent === mover && touchTriggers) {
-            inner = svPushEntity(other, new Float32Array([200, 0, 0]));
+            nested.push(svPushEntity(other, new Float32Array([200, 0, 0])));
           }
         },
       },
     });
     try {
       const outer = svPushEntity(mover, new Float32Array([200, 0, 0]));
+      assertEqual(nested.length, 1, "nested pushes");
+      const [inner] = nested;
       assert(outer !== inner, "shared trace");
       assert(outer.ent === wall, "outer hit");
       assert(inner.ent === otherWall, "inner hit");
@@ -1917,6 +1939,39 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
       assertNear(inner.endpos[0], 40 - 16, 0.1);
     } finally {
       restore();
+    }
+  });
+});
+
+Deno.test("a slide inside another's touch leaves the outer slide its own trace", () => {
+  withSavedServer(() => {
+    const [, mover, wall, other] = setupWorld(4);
+    for (
+      const [ent, x, y] of [
+        [mover, 0, 0],
+        [wall, 100, 0],
+        [other, 0, 500],
+      ] as const
+    ) {
+      setBox(ent, [x, y, 0], 8);
+      ent.v.solid = SOLID_BBOX;
+      // both at one velocity: nqFlyMove's scratch isn't kept through a touch
+      if (ent !== wall) ent.v.velocity[0] = 200;
+      svLinkEdictDirect(sv.world, ent, false);
+    }
+    wall.v.touch = 1;
+    const { prFunctions, prBuiltins, prNumbuiltins } = qcvm;
+    const restore = SV_TestState({ globals: zeroedGlobals() });
+    try {
+      qcvm.prFunctions = [new DFunction(), makeFunction(-1)];
+      qcvm.prBuiltins = [() => {}, () => svFlyMove(other, 1)];
+      qcvm.prNumbuiltins = 2;
+      svFlyMove(mover, 1);
+      assertNear(other.v.origin[0], 200, 0.1, "the inner slide's way is clear");
+      assertEqual(mover.v.velocity[0], 0, "the outer one stops at the wall");
+    } finally {
+      restore();
+      Object.assign(qcvm, { prFunctions, prBuiltins, prNumbuiltins });
     }
   });
 });

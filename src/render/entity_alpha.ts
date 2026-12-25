@@ -34,7 +34,7 @@ import {
   entAlphaDecode,
 } from "../sim/limits.ts";
 import { glRegisterCullMaterial } from "./definitions.ts";
-import { glTintedColorNode } from "./materials.ts";
+import { glTintedColorNode } from "./materials/surfaces.ts";
 import type { DrawCache } from "./draw_cache.ts";
 
 /**

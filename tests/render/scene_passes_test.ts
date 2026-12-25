@@ -51,7 +51,7 @@ const { AliasHdr } = await import("../../src/sim/model/types_alias.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 const { glCreateAliasMaterial } = await import(
-  "../../src/render/materials.ts"
+  "../../src/render/materials/alias.ts"
 );
 
 /** A mesh as an instance's draw cache holds it */
@@ -1031,7 +1031,9 @@ Deno.test("a frame checks the window size, times the GPU and lets targets clear 
 });
 
 Deno.test("each pass gives the GPU the changed lightmaps and light styles", async () => {
-  const { glGetLightstyle } = await import("../../src/render/materials.ts");
+  const { glGetLightstyle } = await import(
+    "../../src/render/materials/lightmap_nodes.ts"
+  );
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
   const oldEntities = r_drawentities.value;

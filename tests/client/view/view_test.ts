@@ -1,13 +1,17 @@
 // view.ts and the view's neighbours: bobbing, stair smoothing, the gun and
 // its kick, colour shifts and their percentages, the chase camera, efrags and
 // the client's entity limits.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
+import type { ClientPic } from "../../../src/game-api/game_module.ts";
+import type { Efrag } from "../../../src/sim/entity_types.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
-import { makeHull } from "../../support/hull.ts";
+import { hullModel, makeHull } from "../../support/hull.ts";
+import { NamedPic, picName } from "../../support/hud_fakes.ts";
+import { required } from "../../support/required.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 
 await import("../../support/server_calls.ts");
@@ -78,7 +82,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     view.vInit();
   }
 
-  const cycle = cvarFindVar("cl_bobcycle");
+  const cycle = required(cvarFindVar("cl_bobcycle"), "cl_bobcycle");
   const saved = {
     cycle: cycle.string,
     demo: cls.demoplayback,
@@ -113,7 +117,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
 });
 
 // One plane at x = wallx: empty in front (x > wallx), solid behind.
-function wallHull(wallx) {
+function wallHull(wallx: number) {
   return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
@@ -139,13 +143,13 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
     // looking along +x, so chase_back 100 puts the camera at x = -100
     cl.viewangles.fill(0);
 
-    cl.worldmodel = { hulls: [wallHull(-1000)] };
+    cl.worldmodel = hullModel([wallHull(-1000)]);
     rRefdef.vieworg.fill(0);
     chaseUpdate();
     assertNear(rRefdef.vieworg[0], -100, 1e-4, "open camera x");
     assertNear(rRefdef.vieworg[2], 16, 1e-4, "open camera z");
 
-    cl.worldmodel = { hulls: [wallHull(-64)] };
+    cl.worldmodel = hullModel([wallHull(-64)]);
     rRefdef.vieworg.fill(0);
     chaseUpdate();
     // svRecursiveHullCheck stops DIST_EPSILON in front of the plane
@@ -191,14 +195,21 @@ Deno.test("chase_right moves the chase camera to the player's right", () => {
   }
 });
 
+/** How many efrags an entity's or the free chain holds */
+function chainLength(ef: Efrag | null): number {
+  let n = 0;
+  for (; ef !== null; ef = ef.entnext) n++;
+  return n;
+}
+
 Deno.test("efrags are allocated on demand once the pool is used up", () => {
   const saved = { free: cl.freeEfrags, worldmodel: cl.worldmodel };
   const worldmodel = makeBrushModel({ root: { contents: CONTENTS_EMPTY } });
   const ent = new engine_defs.Entity();
-  ent.model = {
+  ent.model = hullModel([], {
     mins: new Float32Array([-8, -8, -8]),
     maxs: new Float32Array([8, 8, 8]),
-  };
+  });
 
   try {
     rEfragInit(cl);
@@ -212,12 +223,12 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
       true,
       "entity efrag",
     );
-    assertEqual(worldmodel.leafs.efrags[1], ent.efrag, "leaf efrag");
-    let free = 0;
-    for (let ef = cl.freeEfrags; ef !== null; ef = ef.entnext) {
-      free++;
-    }
-    assertEqual(free, 127, "efrags left from the new batch");
+    assertEqual(worldmodel.leafs?.efrags?.[1], ent.efrag, "leaf efrag");
+    assertEqual(
+      chainLength(cl.freeEfrags),
+      127,
+      "efrags left from the new batch",
+    );
   } finally {
     cl.freeEfrags = saved.free;
     cl.worldmodel = saved.worldmodel;
@@ -242,7 +253,7 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     vieworg: Float32Array.from(rRefdef.vieworg),
     refangles: Float32Array.from(rRefdef.viewangles),
   };
-  const setNoclip = (flags) =>
+  const setNoclip = (flags: number) =>
     clSetPlayerInfo(
       0,
       ent.origin,
@@ -366,8 +377,9 @@ Deno.test("sky contents give no colour shift", () => {
 });
 
 Deno.test("intermission screen is centred and the status bar is hidden", () => {
-  const pics = [];
-  const record = (x, y, pic) => pics.push({ x, y, name: pic.name });
+  const pics: { x?: number; y?: number; name: string }[] = [];
+  const record = (x: number, y: number, pic: ClientPic) =>
+    pics.push({ x, y, name: picName(pic) });
   const fakeCl = {
     stats: new Int32Array(32),
     items: 0,
@@ -383,7 +395,9 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     completedTime: 75,
   };
   const hadWindow = "window" in globalThis; // gl_draw's virtual size reads it
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = hadWindow ?
+    null :
+    stubGlobal("window", { devicePixelRatio: 1 });
   let restoreCl = () => {};
   try {
     restoreCl = TC_Set(cl, fakeCl);
@@ -392,11 +406,14 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
       drawTransPic: record,
       drawCharacter: () => pics.push({ name: "char" }),
       drawFill: () => pics.push({ name: "fill" }),
-      drawCachePic: (name) => ({ name, width: 0, height: 0 }),
+      drawCachePic: (name: string) => new NamedPic(name),
     });
 
     sbar.sbarIntermissionOverlay();
-    const complete = pics.find((p) => p.name === "gfx/complete.lmp");
+    const complete = required(
+      pics.find((p) => p.name === "gfx/complete.lmp"),
+      "gfx/complete.lmp drawn",
+    );
     assertEqual(
       complete.x,
       ((drawGetVirtualWidth() - 320) >> 1) + 64,
@@ -416,7 +433,6 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     sbarState.sbLines = 0;
     restoreCl();
     TC_BindClient();
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -507,7 +523,7 @@ Deno.test("only the contents' colour shift applies during intermission", () => {
 
 cvarRegisterVariable(v_gunkick);
 
-function kick(mode) {
+function kick(mode: number) {
   cvarSetValue("v_gunkick", mode);
   const angles = new Float32Array(3);
   vAddPunchAngles(angles);

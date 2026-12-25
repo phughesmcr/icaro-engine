@@ -140,8 +140,10 @@ function serverChains(
     f.startsWith("src/server/") || /^src\/games\/[^/]+\/game\.ts$/.test(f) ||
     f === "src/games/server_games.ts" || f === "src/games/client_registry.ts"
   ).sort().map((file) => {
-    const chain = [];
-    for (let f = file; f !== null; f = seen.get(f)) chain.unshift(f);
+    const chain: string[] = [];
+    for (let f: string | null = file; f !== null; f = seen.get(f) ?? null) {
+      chain.unshift(f);
+    }
     return chain.join(" -> ");
   });
 }

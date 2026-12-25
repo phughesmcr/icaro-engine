@@ -1,12 +1,10 @@
 // client_drop.ts: dropping a client.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { Client, svs } from "../../src/server/state.ts";
 import { netState } from "../../src/net/globals.ts";
 import { svDropClient } from "../../src/server/client_drop.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import {
   clc_disconnect,
   clc_nop,
@@ -16,16 +14,16 @@ import { netMessage } from "../../src/net/framing.ts";
 import { szClear, szWrite } from "../../src/net/sizebuf.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { captureOutput } from "../support/net_driver.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
 import { openSocket, useSockets } from "../support/net_sockets.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c does", () => {
-  const oldHostClient = hostState.hostClient;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
   const oldConnections = netState.netActiveConnections;
   const oldLog = console.log;
-  const logged = [];
+  const logged: string[] = [];
   const printed = [];
 
   try {
@@ -44,7 +42,6 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     conSetPrintFunctions(null, null);
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    hostState.hostClient = oldHostClient;
     netState.netActiveConnections = oldConnections;
   }
 
@@ -100,32 +97,36 @@ Deno.test("a client dropped while joining gets one log line, with the reason", a
     connections: netState.netActiveConnections,
     data: netMessage.data,
     maxsize: netMessage.maxsize,
-    quiet: globalThis.__ICARO_QUIET_LOGS,
+    quiet: Reflect.get(globalThis, "__ICARO_QUIET_LOGS"),
   };
   const restoreSockets = useSockets(8);
   netMessage.data = new Uint8Array(256);
   netMessage.maxsize = 256;
-  globalThis.__ICARO_QUIET_LOGS = true;
+  Reflect.set(globalThis, "__ICARO_QUIET_LOGS", true);
 
   // The log of one server read of a client that sends message (null: its
   // connection is lost), then of drop, for a client the read didn't drop
   const log = async (
-    message,
-    { name = "unconnected", spawned = false, lostReason = "", drop } = {},
+    message: Uint8Array | null,
+    { name = "unconnected", spawned = false, lostReason = "", drop }: {
+      name?: string;
+      spawned?: boolean;
+      lostReason?: string;
+      drop?: (client: Client) => void;
+    } = {},
   ) => {
     const queue = message === null ? [] : [message];
-    netDrivers[driver] = {
-      initialized: true,
+    netDrivers[driver] = fakeNetDriver({
       qGetMessage() {
-        if (queue.length === 0) return message === null ? -1 : 0;
         const bytes = queue.shift();
+        if (bytes === undefined) return message === null ? -1 : 0;
         szClear(netMessage);
         szWrite(netMessage, bytes, bytes.length);
         return 1;
       },
       canSendMessage: () => false,
       close: () => {},
-    };
+    });
     const client = new Client();
     client.active = true;
     client.spawned = spawned;
@@ -189,6 +190,6 @@ Deno.test("a client dropped while joining gets one log line, with the reason", a
     netState.netActiveConnections = saved.connections;
     netMessage.data = saved.data;
     netMessage.maxsize = saved.maxsize;
-    globalThis.__ICARO_QUIET_LOGS = saved.quiet;
+    Reflect.set(globalThis, "__ICARO_QUIET_LOGS", saved.quiet);
   }
 });

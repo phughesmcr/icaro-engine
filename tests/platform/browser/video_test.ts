@@ -1,7 +1,8 @@
 // video.ts: pixel ratio, render scale and palette resizes.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { fakeRenderer, fakeXr } from "../../support/render_fakes.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { assertEquals, assertRejects } from "@std/assert";
 
 // Load the renderer's module cycle in its safe order.
@@ -59,37 +60,36 @@ Deno.test("VID_ComputePixelRatio caps touch devices at 2", () => {
       [3, "native", true, 3, "native lifts the cap"],
       [3, 1, true, 1, "explicit number"],
       [1, 3, false, 3, "explicit number above device"],
-      [undefined, null, true, 1, "missing dpr"],
-    ]
+      [NaN, null, true, 1, "missing dpr"],
+    ] satisfies [
+      dpr: number,
+      param: number | "native" | null,
+      touch: boolean,
+      want: number,
+      message: string,
+    ][]
   ) {
     assertEqual(vidComputePixelRatio(dpr, param, touch), want, message);
   }
 });
 
-function withWindow(win, fn) {
-  const had = Object.getOwnPropertyDescriptor(globalThis, "window");
-  Object.defineProperty(globalThis, "window", {
-    value: win,
-    configurable: true,
-    writable: true,
-  });
+function withWindow(win: object, fn: () => void) {
+  using _window = stubGlobal("window", win);
   vidResetPixelRatio();
   try {
     fn();
   } finally {
-    if (had !== undefined) Object.defineProperty(globalThis, "window", had);
-    else delete globalThis.window;
     vidResetPixelRatio();
   }
 }
 
-function media(coarse, fine, hover = false) {
-  const matches = {
+function media(coarse: boolean, fine: boolean, hover = false) {
+  const matches: Record<string, boolean> = {
     "(pointer: coarse)": coarse,
     "(any-pointer: fine)": fine,
     "(any-hover: hover)": hover,
   };
-  return (q) => ({ matches: matches[q] === true });
+  return (q: string) => ({ matches: matches[q] === true });
 }
 
 Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
@@ -195,7 +195,16 @@ Deno.test("vid_viewlimit caps the 3D view's pixels, under r_scale and over vid_d
         [1440, 1440, 900, 1, 0.5, 0.5, true, "a step with no limit in force"],
         [1440, 3840, 2160, 4, 1, 1 / 4, true, "r_scale is already below it"],
         [1440, 7680, 4320, 2, 1, 1 / 3, true, "r_scale keeps hard pixels"],
-      ]
+      ] satisfies [
+        lines: number,
+        w: number,
+        h: number,
+        div: number,
+        dyn: number,
+        want: number,
+        hard: boolean,
+        message: string,
+      ][]
     ) {
       vid_viewlimit.value = lines;
       vidState.vidScaleDiv = div;
@@ -213,7 +222,7 @@ Deno.test("vid_viewlimit caps the 3D view's pixels, under r_scale and over vid_d
 
 Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   // 760x473 overlay, UI scale 2, drawing buffer 1520x946 at pixel ratio 2
-  const viewport = (vrect) =>
+  const viewport = (vrect: Int32Array) =>
     rVrectToViewport(new Float64Array(4), vrect, 2, 1520, 946, 2);
 
   // viewsize 100 above an opaque status bar: the view starts at the top
@@ -271,6 +280,7 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   const data = new Uint8Array(width * height);
   data.fill(255);
   const sky = rInitSky({ data, offsets: [0], width, height }, d8to24table);
+  assertExists(sky);
   assertEqual(
     sky.alpha[3],
     0,
@@ -286,26 +296,31 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   assertEqual(sky.solid[3], 255, "back layer is opaque");
 });
 
+/** A canvas with only `parts`, which is all video.ts reads of it */
+const fakeCanvas = (parts: Partial<HTMLCanvasElement> = {}) =>
+  parts as HTMLCanvasElement;
+
 Deno.test("the resize handler skips a presenting session and resyncs afterwards", async () => {
-  const calls = [];
-  const renderer = {
-    xr: { isPresenting: true },
+  const calls: [name: string, ...sizes: number[]][] = [];
+  const xr = { isPresenting: true };
+  const renderer = fakeRenderer({
+    xr: fakeXr(xr),
     setSize(w, h) {
       calls.push(["size", w, h]);
     },
     setPixelRatio(r) {
       calls.push(["ratio", r]);
     },
-  };
-  const canvas = { width: 640, height: 480 };
+  });
+  const canvas = fakeCanvas({ width: 640, height: 480 });
   const savedWidth = vid.width;
   const savedHeight = vid.height;
 
-  globalThis.window = {
+  using _window = stubGlobal("window", {
     innerWidth: 1000,
     innerHeight: 500,
     devicePixelRatio: 2,
-  };
+  });
 
   try {
     vidResize(renderer, canvas);
@@ -314,7 +329,7 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
     assertEqual(vid.width, savedWidth, "vid untouched while presenting");
 
     // The sessionend listener calls vidResize again
-    renderer.xr.isPresenting = false;
+    xr.isPresenting = false;
     vidResize(renderer, canvas);
     assertEqual(canvas.width, 1000, "canvas width");
     assertEqual(canvas.height, 500, "canvas height");
@@ -338,94 +353,127 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
 
     // A renderer without WebXR resizes as before
     calls.length = 0;
-    vidResize({
-      setSize() {
-        calls.push(1);
+    const plain = fakeRenderer({
+      setSize(w, h) {
+        calls.push(["size", w, h]);
       },
       setPixelRatio() {},
-    }, canvas);
+    });
+    vidResize(plain, canvas);
     assertEqual(calls.length, 1, "renderer without xr resizes");
   } finally {
-    delete globalThis.window;
     vid.width = savedWidth;
     vid.height = savedHeight;
   }
 });
 
+interface GPUCalls {
+  requests: number;
+  /** the timers set, in ms */
+  delays: number[];
+}
+
 // navigator.gpu giving these adapters in turn, and a setTimeout that runs at
 // once and records the delay
-async function withGPU(adapters, run) {
+async function withGPU(
+  adapters: (ReturnType<typeof fakeAdapter> | null)[],
+  run: (gpu: GPUCalls, state: typeof vidState) => Promise<void>,
+) {
   const had = Object.getOwnPropertyDescriptor(navigator, "gpu");
-  const realTimeout = globalThis.setTimeout;
-  const gpu = { requests: 0, delays: [] };
+  const gpu: GPUCalls = { requests: 0, delays: [] };
   Object.defineProperty(navigator, "gpu", {
     configurable: true,
     value: {
       requestAdapter: () => Promise.resolve(adapters[gpu.requests++] ?? null),
     },
   });
-  globalThis.setTimeout = (done, ms) => {
+  using _timeout = stubGlobal("setTimeout", (done: () => void, ms: number) => {
     gpu.delays.push(ms);
     queueMicrotask(done);
     return 0;
-  };
+  });
   const { vidState } = await import("../../../src/platform/vid_state.ts");
   const saved = vidState.renderer;
   try {
     await run(gpu, vidState);
   } finally {
-    globalThis.setTimeout = realTimeout;
-    if (had === undefined) delete navigator.gpu;
+    if (had === undefined) Reflect.deleteProperty(navigator, "gpu");
     else Object.defineProperty(navigator, "gpu", had);
     vidSetTestCanvas(null);
     vidState.renderer = saved;
   }
 }
 
-function fakeDevice(descriptor, log = []) {
-  return { descriptor, log, destroy: () => log.push("destroy") };
+interface FakeDevice extends GPUDevice {
+  descriptor?: GPUDeviceDescriptor;
+  /** the calls that free it or its renderer */
+  log: string[];
 }
 
-function fakeAdapter(requestDevice) {
+function fakeDevice(descriptor?: GPUDeviceDescriptor): FakeDevice {
+  const log: string[] = [];
+  const parts: Partial<FakeDevice> = {
+    descriptor,
+    log,
+    destroy() {
+      log.push("destroy");
+    },
+  };
+  // only the parts that vidRecreateRenderer and the tests read
+  return parts as FakeDevice;
+}
+
+function fakeAdapter(
+  requestDevice = (descriptor?: GPUDeviceDescriptor) =>
+    Promise.resolve(fakeDevice(descriptor)),
+) {
   return {
     features: new Set(["timestamp-query", "not-one-of-threes"]),
-    requestDevice: requestDevice ??
-      ((descriptor) => Promise.resolve(fakeDevice(descriptor))),
+    requestDevice,
   };
 }
 
+interface Made {
+  target: HTMLCanvasElement;
+  useWebGL: boolean;
+  device?: FakeDevice;
+}
+
 // A factory for vidSetTestCanvas that records what it was asked for
-function recorder(made) {
-  return (target, useWebGL, device) => {
+function recorder(made: Made[]): Parameters<typeof vidSetTestCanvas>[1] {
+  return (target, useWebGL, gpuDevice) => {
+    // fakeAdapter's, the only one there is
+    const device = gpuDevice as FakeDevice | undefined;
     made.push({ target, useWebGL, device });
     const log = device?.log ?? [];
-    return Promise.resolve({
+    return Promise.resolve(fakeRenderer({
       dispose: async () => {
         await Promise.resolve();
         log.push("dispose");
       },
-    });
+    }));
   };
 }
 
 Deno.test("a window that grows after its last resize event fires one more", () => {
   const { renderer } = vidState;
   const { width, height } = vid;
-  const canvas = { width: 896, height: 304 };
-  const r = { xr: null, setSize() {}, setPixelRatio() {} };
+  const canvas = fakeCanvas({ width: 896, height: 304 });
+  const r = fakeRenderer({ setSize() {}, setPixelRatio() {} });
   let events = 0;
-  globalThis.window = {
+  const page = {
     innerWidth: 896,
     innerHeight: 304,
     devicePixelRatio: 2,
     // the page's listener, as vidInit adds it
-    dispatchEvent: (e) => {
+    dispatchEvent: (e: Event) => {
       assertEqual(e.type, "resize");
       events++;
       vidResize(r, canvas);
       return true;
     },
   };
+  using _window = stubGlobal("window", page);
   try {
     vidState.renderer = r;
     vidSetTestCanvas(canvas);
@@ -434,15 +482,15 @@ Deno.test("a window that grows after its last resize event fires one more", () =
     vidCheckSize();
     assertEqual(events, 0, "the size the event gave");
 
-    window.innerHeight = 350; // 50 ms later, with no event
+    page.innerHeight = 350; // 50 ms later, with no event
     vidCheckSize();
     assertEqual([events, vid.height, canvas.height].join(), "1,350,350");
     vidCheckSize();
     assertEqual(events, 1, "once");
 
     // a headset owns the size: sessionend resizes
-    r.xr = { isPresenting: true };
-    window.innerHeight = 304;
+    r.xr = fakeXr({ isPresenting: true });
+    page.innerHeight = 304;
     vidCheckSize();
     assertEqual(events, 1, "presenting");
 
@@ -455,14 +503,13 @@ Deno.test("a window that grows after its last resize event fires one more", () =
     vidState.renderer = renderer;
     vid.width = width;
     vid.height = height;
-    delete globalThis.window;
   }
 });
 
 Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
   await withGPU([fakeAdapter()], async (gpu, vidState) => {
-    const canvas = {};
-    const made = [];
+    const canvas = fakeCanvas();
+    const made: Made[] = [];
     vidSetTestCanvas(null);
     await assertRejects(() => vidRecreateRenderer(false), Error, "no canvas");
 
@@ -470,13 +517,13 @@ Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
     for (const webgl of [false, true]) {
       const r = await vidRecreateRenderer(webgl);
       assertEqual(vidState.renderer, r, "it is the renderer");
-      assertEqual(made.at(-1).target, canvas, "on the same canvas");
-      assertEqual(made.at(-1).useWebGL, webgl, "with the same backend");
+      assertEqual(made.at(-1)?.target, canvas, "on the same canvas");
+      assertEqual(made.at(-1)?.useWebGL, webgl, "with the same backend");
     }
     assertEqual(gpu.requests, 1, "WebGL2 asks for no adapter");
     assertEqual(made[1].device, undefined);
     assertEqual(
-      made[0].device.descriptor.requiredFeatures.join(),
+      [...made[0].device?.descriptor?.requiredFeatures ?? []].join(),
       "timestamp-query",
       "the features three asks for",
     );
@@ -492,14 +539,17 @@ Deno.test("the device given to three is destroyed with its renderer", async () =
   const device = fakeDevice();
   const adapter = fakeAdapter(() => Promise.resolve(device));
   await withGPU([adapter, adapter], async (_gpu, vidState) => {
-    vidSetTestCanvas({}, recorder([]));
+    vidSetTestCanvas(fakeCanvas(), recorder([]));
     const r = await vidRecreateRenderer(false);
     assertEqual(device.log.length, 0, "kept while it draws");
     await r.dispose();
     assertEqual(device.log.join(), "dispose,destroy", "after three's dispose");
 
     device.log.length = 0;
-    vidSetTestCanvas({}, () => Promise.reject(new Error("no renderer")));
+    vidSetTestCanvas(
+      fakeCanvas(),
+      () => Promise.reject(new Error("no renderer")),
+    );
     const before = vidState.renderer;
     await assertRejects(() => vidRecreateRenderer(false), Error, "no renderer");
     assertEqual(device.log.join(), "destroy", "a failed one leaves no device");
@@ -508,18 +558,19 @@ Deno.test("the device given to three is destroyed with its renderer", async () =
 });
 
 // A canvas vidShutdown leaves alone
-const detached = () => ({ parentNode: null });
+const detached = () => fakeCanvas({ parentNode: null });
 
 Deno.test("vidShutdown ends the adapter retry", async () => {
   await withGPU([null, fakeAdapter()], async (gpu, vidState) => {
-    const made = [];
+    const made: Made[] = [];
     vidSetTestCanvas(detached(), recorder(made));
-    let waiting;
-    const atRetry = new Promise((done) => waiting = done);
-    globalThis.setTimeout = () => {
+    const { promise: atRetry, resolve: waiting } = Promise.withResolvers<
+      void
+    >();
+    using _timeout = stubGlobal("setTimeout", () => {
       waiting(); // and never fires
       return 0;
-    };
+    });
     const rejected = assertRejects(
       () => vidRecreateRenderer(false),
       Error,
@@ -542,19 +593,22 @@ Deno.test("a device or renderer made after vidShutdown is dropped", async () => 
   });
   await withGPU([late, fakeAdapter()], async (_gpu, vidState) => {
     vidState.renderer = null;
-    const made = [];
+    const made: Made[] = [];
     vidSetTestCanvas(detached(), recorder(made));
     await assertRejects(() => vidRecreateRenderer(false), Error, "shut down");
     assertEqual(device.log.join(), "destroy");
     assertEqual(made.length, 0);
 
     // while three initializes it
-    const log = [];
+    const log: string[] = [];
     vidSetTestCanvas(detached(), () => {
       vidShutdown();
-      return Promise.resolve({
-        dispose: () => Promise.resolve(log.push("dispose")),
-      });
+      return Promise.resolve(fakeRenderer({
+        dispose() {
+          log.push("dispose");
+          return Promise.resolve();
+        },
+      }));
     });
     await assertRejects(() => vidRecreateRenderer(true), Error, "shut down");
     assertEqual(log.join(), "dispose");
@@ -564,8 +618,8 @@ Deno.test("a device or renderer made after vidShutdown is dropped", async () => 
 
 Deno.test("vidRecreateRenderer asks for an adapter once more", async () => {
   await withGPU([null, fakeAdapter()], async (gpu) => {
-    const made = [];
-    vidSetTestCanvas({}, recorder(made));
+    const made: Made[] = [];
+    vidSetTestCanvas(fakeCanvas(), recorder(made));
     await vidRecreateRenderer(false);
     assertEqual(gpu.requests, 2);
     assertEqual(gpu.delays.join(), "1000", "after a short wait");
@@ -575,8 +629,8 @@ Deno.test("vidRecreateRenderer asks for an adapter once more", async () => {
 
 Deno.test("vidRecreateRenderer makes no renderer without an adapter", async () => {
   await withGPU([null, null, fakeAdapter()], async (gpu) => {
-    const made = [];
-    vidSetTestCanvas({}, recorder(made));
+    const made: Made[] = [];
+    vidSetTestCanvas(fakeCanvas(), recorder(made));
     await assertRejects(
       () => vidRecreateRenderer(false),
       Error,
@@ -588,15 +642,15 @@ Deno.test("vidRecreateRenderer makes no renderer without an adapter", async () =
 });
 
 Deno.test("automatic picks WebGL2 only where there is immersive VR", async () => {
-  const asked = [];
-  const xr = (answer) => ({
-    isSessionSupported(mode) {
+  const asked: XRSessionMode[] = [];
+  const xr = (answer: Promise<boolean>) => ({
+    isSessionSupported(mode: XRSessionMode) {
       asked.push(mode);
       return answer;
     },
   });
   const headset = xr(Promise.resolve(true));
-  const agent = (platform, end) =>
+  const agent = (platform: string, end: string) =>
     `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
     `Chrome/138.0.0.0 ${end}/537.36`;
   const quest = agent("X11; Linux x86_64; Quest 3", "VR Safari");
@@ -633,7 +687,9 @@ Deno.test("rInitSky's flat colour is the front layer's opaque average", () => {
   const data = new Uint8Array([1, 2, 5, 5]);
   const flat = (front: number[]) => {
     data.set(front);
-    return rInitSky({ data, offsets: [0], width: 4, height: 1 }, table)!.flat;
+    const sky = rInitSky({ data, offsets: [0], width: 4, height: 1 }, table);
+    assertExists(sky);
+    return sky.flat;
   };
   assertEqual(String(flat([1, 2])), String([100 / 255, 0, 50 / 255]), "both");
   assertEqual(String(flat([0, 2])), String([0, 0, 100 / 255]), "one opaque");

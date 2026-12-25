@@ -1,6 +1,5 @@
 // Driver functions in input_port.ts pass the browser driver's result through
 // to the game modules that call them.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   inputDriverInstall,

@@ -1,20 +1,25 @@
 // server_builtins.ts: QuakeC builtins (aim, leaf contents, localsound, setmodel, infokey, precache
 // from lazy paks).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assert,
   assertEqual,
+  assertExists,
   assertNear,
   assertThrows,
 } from "../../support/assert.ts";
-import { makeBrushModel } from "../../support/brush_model.ts";
+import {
+  type LeafFixture,
+  makeBrushModel,
+  type NodeFixture,
+} from "../../support/brush_model.ts";
 import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
 import { sv_gameplayfix_setmodelrealbox } from "../../../src/sim/phys_cvars.ts";
 import {
   mod_alias,
   mod_brush,
   mod_sprite,
+  Model,
 } from "../../../src/sim/model/types.ts";
 import {
   cvarFindVar,
@@ -28,6 +33,7 @@ import {
   prInitBuiltins,
 } from "../../../src/server/builtins/server_builtins.ts";
 import {
+  DFunction,
   ev_string,
   OFS_PARM0,
   OFS_PARM2,
@@ -39,14 +45,18 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
-import { prEdictNum, prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import {
+  type Edict,
+  prEdictNum,
+  prEdictToProg,
+} from "../../../src/vm/edict_mem.ts";
 import {
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
-import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
+import { type Builtin, progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import { MAX_SOUNDS, SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
@@ -63,12 +73,12 @@ import {
 
 import { svClearWorld, svLinkEdict } from "../../../src/sim/world.ts";
 import { svFindTouchedLeafs } from "../../../src/sim/world_link.ts";
-import { serverState } from "../../support/server_state.ts";
+import { newServer, serverState } from "../../support/server_state.ts";
+import { makeClient } from "../../support/sv_client_fixtures.ts";
+import { zeroedGlobals } from "../../support/vm_words.ts";
+import { NetSocket } from "../../../src/net/socket.ts";
 import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
-import {
-  PROTOCOL_ICARO,
-  svc_icaro_static,
-} from "../../../src/net/protocol/protocol_defs.ts";
+import { svc_icaro_static } from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -114,7 +124,14 @@ const { ss_loading } = await import("../../../src/sim/edict_constants.ts");
 await import("../../support/model_bind.ts");
 await import("../../support/server_calls.ts");
 
-function configureTarget(ent, origin, team) {
+/** The server's builtin of this name, whatever its number */
+function extBuiltin(name: string): Builtin {
+  const row = prExtbuiltins.find((r) => r[0] === name);
+  assertExists(row, name);
+  return row[1];
+}
+
+function configureTarget(ent: Edict, origin: number[], team: number) {
   ent.v.origin.set(origin);
   ent.v.mins.set([-16, -16, -24]);
   ent.v.maxs.set([16, 16, 32]);
@@ -143,10 +160,8 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
   const globalsInt = new Int32Array(globalsBuffer);
-  const qcGlobals = {
-    v_forward: new Float32Array([1, 0, 0]),
-    teamplay: 0,
-  };
+  const qcGlobals = zeroedGlobals();
+  qcGlobals.v_forward.set([1, 0, 0]);
   const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
@@ -154,12 +169,12 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   try {
     sv.edicts = prAllocEdicts(4, 105);
@@ -233,14 +248,14 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
 // A random BSP, as the tables and as the objects they are made from. About a third of the planes are axial ( type 0-2 ), the rest general with
 // every signbits value; leaf 0 is solid, as in a real map, and so are a few more.
 // A seeded generator in [0, 1), so a failure names the seed that reproduces it
-function seeded_random(seed) {
+function seeded_random(seed: number) {
   let state = seed;
   return () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-function make_model(seed, depth) {
+function make_model(seed: number, depth: number) {
   const rnd = seeded_random(seed);
-  const leafs = [];
+  const leafs: LeafFixture[] = [];
 
   function make_plane() {
     const dist = (rnd() - 0.5) * 1000;
@@ -255,7 +270,7 @@ function make_model(seed, depth) {
     return { normal, dist, type: 3 };
   }
 
-  function build(d) {
+  function build(d: number): NodeFixture | LeafFixture {
     if (d === 0 || (d < depth - 1 && rnd() < 0.15)) {
       const leaf = { contents: leafs.length === 0 || rnd() < 0.1 ? -2 : -1 };
       leafs.push(leaf);
@@ -313,14 +328,20 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
 // The leaves id's walk collects, in its order, with its cap of 16 an entity,
 // over the fixture's objects.
 Deno.test("SV_FindTouchedLeafs collects the leaves the C's walk does", () => {
-  const reference = (node, leafs, mins, maxs, out) => {
+  const reference = (
+    node: NodeFixture | LeafFixture,
+    leafs: LeafFixture[],
+    mins: Float32Array,
+    maxs: Float32Array,
+    out: number[],
+  ) => {
     if ("contents" in node) {
       if (node.contents !== -2 && out.length < 16) {
         out.push(leafs.indexOf(node) - 1);
       }
       return;
     }
-    const { normal, dist } = node.plane;
+    const { normal, dist = 0 } = node.plane;
     let near = 0, far = 0;
     for (let i = 0; i < 3; i++) {
       far += normal[i] * (normal[i] < 0 ? mins[i] : maxs[i]);
@@ -334,7 +355,9 @@ Deno.test("SV_FindTouchedLeafs collects the leaves the C's walk does", () => {
   for (let seed = 21; seed <= 26; seed++) {
     const { root, leafs, model } = make_model(seed, 9);
     const random = seeded_random(seed + 1000);
-    const ent = { leafnums: new Int32Array(16) };
+    const ent = prAllocEdicts(1, 105)[0];
+    assertExists(model.nodes);
+    assertExists(model.leafs);
     const mins = new Float32Array(3), maxs = new Float32Array(3);
     let capped = 0;
     for (let i = 0; i < 3000; i++) {
@@ -344,7 +367,7 @@ Deno.test("SV_FindTouchedLeafs collects the leaves the C's walk does", () => {
         maxs[k] = mins[k] + size;
       }
 
-      const want = [];
+      const want: number[] = [];
       reference(root, leafs, mins, maxs, want);
       ent.numLeafs = 0;
       svFindTouchedLeafs(ent, model.nodes, model.leafs, 0, mins, maxs);
@@ -363,7 +386,7 @@ Deno.test("SV_FindTouchedLeafs collects the leaves the C's walk does", () => {
 
 // localsound (Ironwail, 2021 re-release builtin #80 and ex_localsound): the
 // server sends svc_localsound to one client, which plays the sound locally.
-const printed = [];
+const printed: string[] = [];
 
 print.conSetPrintFunctions(
   (fmt, ...args) =>
@@ -375,11 +398,15 @@ print.conSetPrintFunctions(
 
 // The builtin a progs's "= #0" ex_localsound binds to (the 2021 re-release
 // has no number for it; #80 is infokey, as Quakespasm-Spiked)
-const exLocalsound = prExtbuiltins.find((row) => row[0] === "ex_localsound")[1];
+const exLocalsound = extBuiltin("ex_localsound");
 
 // Calls ex_localsound as QuakeC would: localsound( EDICT_NUM( entnum ), sample ).
 // Returns the bytes written to each client's message, joined.
-function localsound(entnum, sample, left = null) {
+function localsound(
+  entnum: number,
+  sample: string,
+  left: number | null = null,
+) {
   const saved = {
     builtins: qcvm.prBuiltins,
     numbuiltins: qcvm.prNumbuiltins,
@@ -400,11 +427,11 @@ function localsound(entnum, sample, left = null) {
     pr_strings.prSetStringsData(new TextEncoder().encode("\0" + sample + "\0"));
     prInitBuiltins();
 
-    const edicts = [];
-    for (let i = 0; i < 4; i++) {
-      edicts.push({ index: i });
-    }
-    serverState.sv = { edicts, numEdicts: 4 };
+    serverState.sv = newServer({
+      edicts: prAllocEdicts(4, 105),
+      numEdicts: 4,
+      maxEdicts: 4,
+    });
     serverState.svs = svs;
 
     svs.maxclients = 2;
@@ -506,7 +533,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     net_framing.netMessage.maxsize = 64;
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
-    cl.soundPrecache[2] = { name: "items/r_item1.wav" };
+    cl.soundPrecache[2] = { name: "items/r_item1.wav", cache: null };
     sizebuf.szClear(net_framing.netMessage);
     msgIo.msgWriteByte(net_framing.netMessage, svc_localsound);
     msgIo.msgWriteByte(net_framing.netMessage, 0);
@@ -541,7 +568,7 @@ const SUB_MODEL = "maps/lazy_brk/rock.bsp";
 const WORLD = "maps/lazyworld.bsp";
 
 // A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
-function makePak(entries) {
+function makePak(entries: [name: string, body: Uint8Array][]) {
   let dirofs = 12;
   for (const [, body] of entries) dirofs += body.length;
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
@@ -562,12 +589,17 @@ function makePak(entries) {
 }
 
 // A server that honours Range requests for pakUrl and has nothing else
-function stubFetch(pak, pakUrl = PAK_URL) {
+function stubFetch(
+  pak: Uint8Array<ArrayBuffer>,
+  pakUrl = PAK_URL,
+): typeof fetch {
   return (url, init) => {
     if (url !== pakUrl) {
       return Promise.resolve(new Response(null, { status: 404 }));
     }
-    const m = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
+    const range = new Headers(init?.headers).get("range") ?? "";
+    const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    assertExists(m);
     const start = parseInt(m[1], 10);
     const end = Math.min(parseInt(m[2], 10), pak.length - 1);
     return Promise.resolve(
@@ -580,7 +612,7 @@ function stubFetch(pak, pakUrl = PAK_URL) {
 }
 
 // Calls the precache_model builtin on name, as a spawn function does
-function precacheModel(name) {
+function precacheModel(name: string) {
   const old = {
     builtins: qcvm.prBuiltins,
     numbuiltins: qcvm.prNumbuiltins,
@@ -641,7 +673,8 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
     assert(comFindFile(WORLD) === null, "the world map stays unfetched");
 
     const mod = precacheModel(SUB_MODEL);
-    assert(mod !== null && mod.name === SUB_MODEL, "model loaded");
+    assertExists(mod);
+    assert(mod.name === SUB_MODEL, "model loaded");
     assert(mod.numsurfaces > 0, "brush model has surfaces");
   } finally {
     comSetLazyPakSize(COM_LAZY_PAK_SIZE);
@@ -668,7 +701,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   p.field("classname", ev_string, 28);
   p.field("model", ev_string, 29);
   const total = p.float(0);
-  const adds = (name, n) => {
+  const adds = (name: string, n: number) => {
     const v = p.float(n);
     p.function(name, {}, () => [[OP_ADD_F, total, v, total], [OP_DONE]]);
   };
@@ -704,7 +737,6 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     sv.time = 1;
     sv.state = ss_loading;
     sv.nomonsters = false;
-    sv.protocol = PROTOCOL_ICARO;
     sv.worldmodel = modForName(ROOM, true);
     sv.modelPrecache = [""];
     sv.models = [null];
@@ -781,10 +813,10 @@ const PF_SETSIZE = 4;
 const PF_INFOKEY = 80;
 
 // numberless: called directly, not through a slot
-const pfInfokeyf = prExtbuiltins.find((row) => row[0] === "infokeyf")[1];
+const pfInfokeyf = extBuiltin("infokeyf");
 
 // Install fresh globals and builtins for one test; returns a restore function.
-function setupGlobals(qcGlobals) {
+function setupGlobals(qcGlobals = zeroedGlobals()) {
   const oldBuiltins = qcvm.prBuiltins;
   const oldNumBuiltins = qcvm.prNumbuiltins;
   const oldGlobalStruct = qcvm.prGlobalStruct;
@@ -813,7 +845,7 @@ function setupGlobals(qcGlobals) {
 }
 
 Deno.test("PF_lightstyle takes styles up to 255 and ignores the rest", () => {
-  const restore = setupGlobals({});
+  const restore = setupGlobals();
   const oldState = sv.state;
   const oldLightstyles = sv.lightstyles;
   const oldClients = svs.clients;
@@ -825,7 +857,7 @@ Deno.test("PF_lightstyle takes styles up to 255 and ignores the rest", () => {
     serverState.sv = sv;
     sv.state = ss_active;
     sv.lightstyles = new Array(MAX_SV_LIGHTSTYLES).fill(null);
-    svs.clients = [{ active: true, spawned: true, message }];
+    svs.clients = [makeClient({ active: true, spawned: true, message })];
     svs.maxclients = 1;
     prSetStringsData(new TextEncoder().encode("\0mmnmmommommnonmmonqnmmo\0"));
 
@@ -866,10 +898,7 @@ Deno.test("PF_lightstyle takes styles up to 255 and ignores the rest", () => {
 });
 
 Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
-  const qcGlobals = {
-    trace_endpos: new Float32Array(3),
-    trace_plane_normal: new Float32Array(3),
-  };
+  const qcGlobals = zeroedGlobals();
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
@@ -884,12 +913,12 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
@@ -950,7 +979,7 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
 });
 
 Deno.test("ftos and vtos results survive later temp strings until the ring wraps", () => {
-  const restore = setupGlobals({});
+  const restore = setupGlobals();
 
   try {
     prSetStringsData(
@@ -1010,8 +1039,8 @@ Deno.test("ftos and vtos results survive later temp strings until the ring wraps
 });
 
 Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel", () => {
-  const restore = setupGlobals({});
-  const errors = [];
+  const restore = setupGlobals();
+  const errors: string[] = [];
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
     errors.push(message);
@@ -1019,17 +1048,22 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
   };
 
   try {
-    serverState.sv = {
+    serverState.sv = newServer({
       numEdicts: 1,
       maxEdicts: 1,
       edicts: prAllocEdicts(1, 105),
-    };
+    });
     prSetStringsData(new TextEncoder().encode("\0misc/null.wav\0"));
     const cases = [
       [0, -1, 1, "SV_StartSound: volume = -255"],
       [0, 1, 5, "SV_StartSound: attenuation = 5.000000"],
       [256, 1, 1, "SV_StartSound: channel = 256"],
-    ];
+    ] satisfies [
+      channel: number,
+      volume: number,
+      attenuation: number,
+      expected: string,
+    ][];
 
     for (const [channel, volume, attenuation, expected] of cases) {
       qcvm.prGlobalsInt[OFS_PARM0] = 0;
@@ -1063,7 +1097,7 @@ Deno.test("find() with an empty string matches an empty field", () => {
 
   try {
     prInitBuiltins();
-    serverState.sv = { time: 0, numEdicts: 4, maxEdicts: 4, edicts };
+    serverState.sv = newServer({ numEdicts: 4, maxEdicts: 4, edicts });
     prSetStringsData(new TextEncoder().encode("\0targ\0"));
     qcvm.prGlobalsInt = new Int32Array(32);
     edicts[1]._fieldAccessor.setInt32(field, 1); // "targ"
@@ -1086,7 +1120,7 @@ Deno.test("find() with an empty string matches an empty field", () => {
 });
 
 Deno.test("find() starts after a valid edict, and skips free ones", () => {
-  const restore = setupGlobals({});
+  const restore = setupGlobals();
   const oldSV = serverState.sv;
   const oldHostError = progsDeps.hostError;
   const field = 100;
@@ -1096,9 +1130,9 @@ Deno.test("find() starts after a valid edict, and skips free ones", () => {
   };
 
   try {
-    serverState.sv = { time: 0, numEdicts: 5, maxEdicts: 6, edicts };
+    serverState.sv = newServer({ numEdicts: 5, maxEdicts: 6, edicts });
     prSetStringsData(new TextEncoder().encode("\0targ\0targ\0"));
-    const find = (start, fld, match) => {
+    const find = (start: number, fld: number, match: number) => {
       qcvm.prGlobalsInt[OFS_PARM0] = start;
       qcvm.prGlobalsInt[OFS_PARM1] = fld;
       qcvm.prGlobalsInt[OFS_PARM2] = match;
@@ -1129,8 +1163,8 @@ Deno.test("find() starts after a valid edict, and skips free ones", () => {
 });
 
 // setmodel( e, m ) on each kind of model; returns e's mins, maxs and size
-function setmodel(name, models) {
-  const restore = setupGlobals({});
+function setmodel(name: string, models: Record<string, Model>) {
+  const restore = setupGlobals();
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
@@ -1145,12 +1179,12 @@ function setmodel(name, models) {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: mod_brush,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
@@ -1187,23 +1221,23 @@ function setmodel(name, models) {
 // setmodel calls the same modSetmodelBox.
 Deno.test("setmodel gives an alias model +/-16 (its bounds under sv_gameplayfix_setmodelrealbox), a brush model its clip box and a sprite its size", () => {
   const models = {
-    "progs/thing.mdl": {
+    "progs/thing.mdl": Object.assign(new Model(), {
       type: mod_alias,
       mins: new Float32Array([-10, -4, -24]),
       maxs: new Float32Array([0, 13, 24]),
-    },
-    "sprites/s.spr": {
+    }),
+    "sprites/s.spr": Object.assign(new Model(), {
       type: mod_sprite,
       mins: new Float32Array([-4, -4, -3]),
       maxs: new Float32Array([4, 4, 3]),
-    },
-    "*1": {
+    }),
+    "*1": Object.assign(new Model(), {
       type: mod_brush,
       mins: new Float32Array([-64, -64, 0]),
       maxs: new Float32Array([64, 64, 8]),
       clipmins: new Float32Array([-72, -64, 0]),
       clipmaxs: new Float32Array([64, 80, 8]),
-    },
+    }),
   };
   assertEqual(sv_gameplayfix_setmodelrealbox.value, 0, "default 0");
   assertEqual(
@@ -1240,8 +1274,8 @@ Deno.test("setmodel gives an alias model +/-16 (its bounds under sv_gameplayfix_
 
 // infokey( EDICT_NUM( entnum ), key ), or infokeyf, with three client slots;
 // returns the string (null for the null string) or the float
-function infokey(entnum, key, asFloat = false) {
-  const restore = setupGlobals({});
+function infokey(entnum: number, key: string, asFloat = false) {
+  const restore = setupGlobals();
   const saved = {
     progs_svs: serverState.svs,
     maxclients: svs.maxclients,
@@ -1256,9 +1290,11 @@ function infokey(entnum, key, asFloat = false) {
     prSetStringsData(strings);
     qcvm.prStringTempOfs = 1;
 
-    const edicts = [];
-    for (let i = 0; i < 5; i++) edicts.push({ index: i });
-    serverState.sv = { edicts, numEdicts: 5 };
+    serverState.sv = newServer({
+      edicts: prAllocEdicts(5, 105),
+      numEdicts: 5,
+      maxEdicts: 5,
+    });
     serverState.svs = svs;
     svs.maxclients = 3;
     svs.clients = [0, 1, 2].map(() => new server.Client());
@@ -1266,7 +1302,9 @@ function infokey(entnum, key, asFloat = false) {
     player.active = true;
     player.name = "Ranger";
     player.colors = (4 << 4) | 13;
-    player.netconnection = { address: "198.51.100.7:26000" };
+    player.netconnection = Object.assign(new NetSocket(), {
+      address: "198.51.100.7:26000",
+    });
     player.pingTimes.fill(0.05);
     svs.clients[1].active = true; // no netconnection
     // client 3 is not active
@@ -1308,7 +1346,11 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
   assertEqual(infokey(1, "name", true), 0, "infokeyf of a word");
   assertEqual(infokey(1, "skin", true), 0, "infokeyf of no key");
 
-  assertEqual(infokey(0, "*version").startsWith("Icaro "), true, "*version");
+  assertEqual(
+    String(infokey(0, "*version")).startsWith("Icaro "),
+    true,
+    "*version",
+  );
   assertEqual(infokey(0, "nokey"), null, "no serverinfo key");
 
   for (const cvar of [rules.deathmatch, sv_aim]) {
@@ -1338,9 +1380,10 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
 // and localsound, which the 2021 re-release's progs bind by name
 // (qc_extension_builtins_test.ts)
 Deno.test("builtin #80 is infokey and #79 is unassigned", () => {
-  const restore = setupGlobals({});
+  const restore = setupGlobals();
   try {
     const row = prExtbuiltins.find((r) => r[0] === "infokey");
+    assertExists(row);
     assertEqual(row[2], 80, "infokey's number");
     assertEqual(qcvm.prBuiltins[80], row[1], "#80 is infokey");
     assertEqual(qcvm.prBuiltins[79], qcvm.prBuiltins[0], "#79 is PF_Fixme");
@@ -1350,7 +1393,7 @@ Deno.test("builtin #80 is infokey and #79 is unassigned", () => {
 });
 
 Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdictError", () => {
-  const qcGlobals = { self: 0, msg_entity: 0 };
+  const qcGlobals = zeroedGlobals();
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
@@ -1375,7 +1418,7 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
     sv.lastchecktime = 0;
     svs.maxclients = 1;
     serverState.sv = sv;
-    qcvm.prXfunction = { sName: 0 };
+    qcvm.prXfunction = new DFunction();
     prSetStringsData(new Uint8Array(1));
     qcvm.prGlobalsFloat[OFS_PARM0] = 1; // MSG_ONE, for WriteByte
 
@@ -1388,7 +1431,11 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
       ["changeyaw", 49, "self"],
       ["WriteByte", 52, "msg_entity"],
       ["movetogoal", 67, "self"],
-    ];
+    ] satisfies [
+      name: string,
+      builtin: number,
+      global: "self" | "msg_entity",
+    ][];
     // -1, and past sv.maxEdicts: a number below it reads a zeroed edict
     for (const num of [-1, 2]) {
       for (const [name, builtin, global] of builtins) {
@@ -1416,7 +1463,7 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
 
 // FTEQW's ED_CanFree: freeing the world dropped all world collision
 Deno.test("remove refuses the world and client edicts", () => {
-  const restore = setupGlobals({ self: 0 });
+  const restore = setupGlobals();
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
@@ -1449,7 +1496,7 @@ Deno.test("remove refuses the world and client edicts", () => {
 });
 
 Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edict throw PR_BadEdictError", () => {
-  const qcGlobals = { self: 1 };
+  const qcGlobals = Object.assign(zeroedGlobals(), { self: 1 });
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
@@ -1489,7 +1536,9 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
 });
 
 Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
-  const rain = prExtbuiltins.find((row) => row[2] === 409)[1];
+  const row = prExtbuiltins.find((r) => r[2] === 409);
+  assertExists(row);
+  const rain = row[1];
   const saved = {
     float: qcvm.prGlobalsFloat,
     sv: serverState.sv,
@@ -1499,7 +1548,7 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
     qcvm.prGlobalsFloat = globals;
     const datagram = new sizebuf.SizeBuf();
     sizebuf.szAlloc(datagram, 256);
-    serverState.sv = { datagram };
+    serverState.sv = newServer({ datagram });
 
     // parms are three globals apart, from 4
     globals.set([-64, -32, 100], 4);
@@ -1535,10 +1584,7 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
 });
 
 Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
-  const qcGlobals = {
-    trace_endpos: new Float32Array(3),
-    trace_plane_normal: new Float32Array(3),
-  };
+  const qcGlobals = zeroedGlobals();
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
@@ -1553,12 +1599,12 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
@@ -1780,10 +1826,7 @@ Deno.test("precache_model during play doesn't wait for a file its pak has yet to
 });
 
 Deno.test("tracebox, findchain and copyentity work on the server's edicts", () => {
-  const qcGlobals = {
-    trace_endpos: new Float32Array(3),
-    trace_plane_normal: new Float32Array(3),
-  };
+  const qcGlobals = zeroedGlobals();
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
@@ -1799,12 +1842,12 @@ Deno.test("tracebox, findchain and copyentity work on the server's edicts", () =
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
+  const worldmodel = Object.assign(new Model(), {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
     mins: new Float32Array([-4096, -4096, -4096]),
     maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  });
 
   try {
     sv.edicts = prAllocEdicts(4, 105);
