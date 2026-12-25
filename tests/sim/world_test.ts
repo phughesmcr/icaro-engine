@@ -1,6 +1,9 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../support/assert.ts";
 import { FZ_BoundVec } from "../support/fuzz.ts";
 import {
   CONTENTS_EMPTY,
@@ -28,7 +31,7 @@ import {
   Trace,
 } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
-import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
+import { DFunction, OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
 import { edFree } from "../../src/vm/edict.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import {
@@ -48,8 +51,17 @@ import {
   MOVETYPE_PUSH,
 } from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
-import { qcvm } from "../../src/vm/progs.ts";
-import { hullNode, makeHull } from "../support/hull.ts";
+import { type Builtin, qcvm } from "../../src/vm/progs.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
+import { mod_alias, type Model } from "../../src/sim/model/types.ts";
+import type { Hull } from "../../src/sim/model/types_brush.ts";
+import {
+  hullModel,
+  hullNode,
+  makeHull,
+  type PlaneFixture,
+} from "../support/hull.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");
 
@@ -81,10 +93,7 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
   });
   const start = new Float32Array([100, 0, 0]);
   const end = new Float32Array([-100, 0, 0]);
-  const trace = new Trace();
-  trace.fraction = 1;
-  trace.allsolid = true;
-  trace.endpos.set(end);
+  const trace = newTrace(end);
 
   const clear = svRecursiveHullCheck(
     hull,
@@ -115,7 +124,7 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
 // HullTree's arrays must give bit-identical traces.
 const REF_DIST_EPSILON = 0.03125;
 
-function refPointContents(hull, num, p) {
+function refPointContents(hull: Hull, num: number, p: Float32Array): number {
   while (num >= 0) {
     const node = hullNode(hull, num);
     const plane = node.plane;
@@ -132,7 +141,15 @@ function refPointContents(hull, num, p) {
   return num;
 }
 
-function refHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
+function refHullCheck(
+  hull: Hull,
+  num: number,
+  p1f: number,
+  p2f: number,
+  p1: Float32Array,
+  p2: Float32Array,
+  trace: Trace,
+): boolean {
   if (num < 0) {
     if (num !== CONTENTS_SOLID) {
       trace.allsolid = false;
@@ -227,7 +244,7 @@ function refHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
   return false;
 }
 
-function makeRandom(seed) {
+function makeRandom(seed: number): () => number {
   return function () {
     seed = seed + 0x6D2B79F5 | 0;
     let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -238,10 +255,10 @@ function makeRandom(seed) {
 
 // A complete binary clip tree with axial and non-axial planes and random
 // empty, water and solid leaves, shaped like Mod_LoadClipnodes output
-function makeRandomHull(rand, nodeCount) {
+function makeRandomHull(rand: () => number, nodeCount: number): Hull {
   const leaves = [CONTENTS_EMPTY, CONTENTS_SOLID, CONTENTS_WATER];
-  const planes = [];
-  const clipnodes = [];
+  const planes: PlaneFixture[] = [];
+  const clipnodes: { planenum: number; children: Int16Array }[] = [];
   for (let i = 0; i < nodeCount; i++) {
     const type = Math.floor(rand() * 4) === 3 ?
       3 + Math.floor(rand() * 3) :
@@ -275,7 +292,7 @@ function makeRandomHull(rand, nodeCount) {
   });
 }
 
-function newTrace(end) {
+function newTrace(end: Float32Array): Trace {
   const trace = new Trace();
   trace.fraction = 1;
   trace.allsolid = true;
@@ -283,8 +300,14 @@ function newTrace(end) {
   return trace;
 }
 
-function assertSameTrace(a, b, message) {
-  const fields = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
+function assertSameTrace(a: Trace, b: Trace, message: string): void {
+  const fields = [
+    "allsolid",
+    "startsolid",
+    "inopen",
+    "inwater",
+    "fraction",
+  ] as const;
   for (const f of fields) {
     if (!Object.is(a[f], b[f])) {
       throw new Error(`${message}: ${f} ${a[f]} !== ${b[f]}`);
@@ -308,7 +331,13 @@ function assertSameTrace(a, b, message) {
   }
 }
 
-function compareTraces(hull, rand, count, span, label) {
+function compareTraces(
+  hull: Hull,
+  rand: () => number,
+  count: number,
+  span: number,
+  label: string,
+): void {
   const start = new Float32Array(3), end = new Float32Array(3);
   for (let n = 0; n < count; n++) {
     for (let i = 0; i < 3; i++) {
@@ -374,14 +403,14 @@ Deno.test("SV_HullForBox traces match the C's walk for each box", () => {
 
 // Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
-function withSavedServer(fn) {
+function withSavedServer(fn: () => void): void {
   const saved = Object.assign({}, sv);
   const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
   try {
-    return fn();
+    fn();
   } finally {
     Object.assign(sv, saved);
     serverState.sv = oldProgsSV;
@@ -390,8 +419,13 @@ function withSavedServer(fn) {
   }
 }
 
+const WORLD_BOX = {
+  mins: new Float32Array([-4096, -4096, -4096]),
+  maxs: new Float32Array([4096, 4096, 4096]),
+};
+
 // A world with no brushes, big enough to split into area nodes
-function setupWorld(numEdicts) {
+function setupWorld(numEdicts: number): Edict[] {
   const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
@@ -399,12 +433,7 @@ function setupWorld(numEdicts) {
     planes: [],
     clipMins: new Float32Array(3),
   });
-  const worldmodel = {
-    type: 0,
-    hulls: [emptyHull, emptyHull, emptyHull],
-    mins: new Float32Array([-4096, -4096, -4096]),
-    maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  const worldmodel = hullModel([emptyHull, emptyHull, emptyHull], WORLD_BOX);
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.numEdicts = numEdicts;
@@ -418,7 +447,7 @@ function setupWorld(numEdicts) {
   return sv.edicts;
 }
 
-function setBox(ent, origin, size) {
+function setBox(ent: Edict, origin: number[], size: number): void {
   for (let i = 0; i < 3; i++) {
     ent.v.origin[i] = origin[i];
     ent.v.mins[i] = -size;
@@ -426,9 +455,16 @@ function setBox(ent, origin, size) {
   }
 }
 
+/** A function with no parameters or locals */
+function qcFunction(firstStatement: number): DFunction {
+  const f = new DFunction();
+  f.firstStatement = firstStatement;
+  return f;
+}
+
 // QuakeC functions 1..n that each call JS callback i, through a builtin:
 // function i is "builtin_i(); done", function n + i is builtin #i.
-function withTouchFunctions(callbacks, fn) {
+function withTouchFunctions(callbacks: Builtin[], fn: () => void): void {
   const oldFunctions = qcvm.prFunctions;
   const oldCode = qcvm.prCode;
   const oldGlobalStruct = qcvm.prGlobalStruct;
@@ -440,45 +476,27 @@ function withTouchFunctions(callbacks, fn) {
   const n = callbacks.length;
   const buffer = new ArrayBuffer(128 * 4);
   const globalsInt = new Int32Array(buffer);
-  const functions = [{
-    firstStatement: 0,
-    parmStart: 0,
-    locals: 0,
-    numparms: 0,
-    parmSize: [],
-  }];
+  const functions = [qcFunction(0)];
   const statements = [{ op: OP_DONE, a: 0, b: 0, c: 0 }];
-  const builtins = [null];
+  const builtins: Builtin[] = [() => {}]; // 0 is never called
 
   for (let i = 1; i <= n; i++) {
     const global = 64 + i;
     globalsInt[global] = n + i;
-    functions[i] = {
-      firstStatement: statements.length,
-      parmStart: 0,
-      locals: 0,
-      numparms: 0,
-      parmSize: [],
-    };
+    functions[i] = qcFunction(statements.length);
     statements.push({ op: OP_CALL0, a: global, b: 0, c: 0 });
     statements.push({ op: OP_DONE, a: 0, b: 0, c: 0 });
     builtins[i] = callbacks[i - 1];
   }
 
   for (let i = 1; i <= n; i++) {
-    functions[n + i] = {
-      firstStatement: -i,
-      parmStart: 0,
-      locals: 0,
-      numparms: 0,
-      parmSize: [],
-    };
+    functions[n + i] = qcFunction(-i);
   }
 
   try {
     qcvm.prFunctions = functions;
     qcvm.prCode = statementCode(statements);
-    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = globalsInt;
     qcvm.prBuiltins = builtins;
@@ -495,7 +513,12 @@ function withTouchFunctions(callbacks, fn) {
   }
 }
 
-function makeTrigger(ent, origin, size, touchFunction) {
+function makeTrigger(
+  ent: Edict,
+  origin: number[],
+  size: number,
+  touchFunction: number,
+): void {
   setBox(ent, origin, size);
   ent.v.solid = SOLID_TRIGGER;
   ent.v.touch = touchFunction;
@@ -508,7 +531,7 @@ Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
     const player = edicts[1];
     const a = edicts[2];
     const b = edicts[3];
-    const touched = [];
+    const touched: string[] = [];
 
     withTouchFunctions([
       () => {
@@ -536,12 +559,12 @@ Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another
     const player = edicts[1];
     const a = edicts[2];
     const b = edicts[3];
-    const touched = [];
+    const touched: string[] = [];
 
     // whichever trigger runs first moves the other far away, into a
     // child area node's list. C's walk would follow it into that list
     // and never get back to this node's head.
-    const moveAway = (ent) => {
+    const moveAway = (ent: Edict) => {
       setBox(ent, [3000, 3000, 3000], 32);
       svLinkEdict(sv.world, ent, false);
     };
@@ -575,13 +598,13 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
     const b = edicts[3];
     const far = edicts[4];
     const monster = edicts[5];
-    const touched = [];
+    const touched: string[] = [];
 
     withTouchFunctions([
       // a's or b's touch relinks a monster onto the far trigger, which
       // runs a nested svTouchLinks with its own list
       () => {
-        touched.push("near:" + qcvm.prGlobalStruct.self);
+        touched.push("near:" + qcvm.prGlobalStruct?.self);
         if (touched.length === 1) {
           svLinkEdict(sv.world, monster, true);
         }
@@ -649,7 +672,7 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
 });
 
 // A point trace along +x from the origin
-function traceAlongX(passedict = null) {
+function traceAlongX(passedict: Edict | null = null): Trace {
   const zero = new Float32Array(3);
   return svMoveInto(
     sv.world,
@@ -664,7 +687,7 @@ function traceAlongX(passedict = null) {
 }
 
 // Edict 1 as a SOLID_BSP entity at x = 100, spanning 0..64 on x
-function setupBspEntity(movetype, model) {
+function setupBspEntity(movetype: number, model: Model | null): Edict {
   const edicts = setupWorld(4);
   const ent = edicts[1];
   ent.v.origin.set([100, 0, 0]);
@@ -679,9 +702,9 @@ function setupBspEntity(movetype, model) {
 }
 
 // A brush model whose hulls are solid for x >= 0
-function halfSpaceModel() {
-  const hull = { ...nanTrapHull(), clipMins: new Float32Array(3) };
-  return { type: 0, hulls: [hull, hull, hull] };
+function halfSpaceModel(): Model {
+  const hull = nanTrapHull();
+  return hullModel([hull, hull, hull]);
 }
 
 Deno.test("a SOLID_BSP entity that is not MOVETYPE_PUSH still clips with its brush hulls", () => {
@@ -702,7 +725,7 @@ Deno.test("a SOLID_BSP entity that is not MOVETYPE_PUSH still clips with its bru
 
 Deno.test("a SOLID_BSP entity with no brush model clips as its box", () => {
   withSavedServer(() => {
-    for (const model of [null, { type: 2 }]) {
+    for (const model of [null, hullModel([], { type: mod_alias })]) {
       const ent = setupBspEntity(MOVETYPE_PUSH, model);
       const trace = traceAlongX();
       const name = model === null ? "no model" : "an alias model";
@@ -726,7 +749,7 @@ Deno.test("slideboxes and corpses pass through a corpse, boxes don't", () => {
       const [solid, hit] of [[SOLID_SLIDEBOX, false], [SOLID_CORPSE, false], [
         SOLID_BBOX,
         true,
-      ]]
+      ]] as const
     ) {
       mover.v.solid = solid;
       assertEqual(traceAlongX(mover).ent === corpse, hit, `solid ${solid}`);
@@ -786,7 +809,8 @@ Deno.test("an entity with a water, ladder or sky skin is moved through; a clip o
 
 Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes only", () => {
   withSavedServer(() => {
-    const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
+    const model = halfSpaceModel();
+    const ent = setupBspEntity(MOVETYPE_PUSH, model);
     const inside = new Float32Array([120, 0, 0]);
     const outside = new Float32Array([50, 0, 0]);
     assertEqual(svEntityContents(sv.world, inside), null, "a plain brush");
@@ -800,8 +824,9 @@ Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes o
 
     ent.v.skin = -16; // a ladder is not a fluid
     assertEqual(svEntityContents(sv.world, inside), null, "ladder");
-    sv.models[2].hulls[1].clipMins.set([-16, -16, -24]); // a player's hull
-    const player = sv.edicts[2];
+    model.hulls[1].clipMins.set([-16, -16, -24]); // a player's hull
+    const player = sv.edicts?.[2];
+    assertExists(player);
     player.v.origin.set([110, 0, 0]);
     player.v.mins.set([-16, -16, -24]);
     player.v.maxs.set([16, 16, 32]);
@@ -817,8 +842,9 @@ Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks noth
     const trigger = edicts[2];
     const player = edicts[1];
     // solid for x >= 0 of the model, so the near half of its box is empty
-    sv.models[2] = halfSpaceModel();
-    sv.models[2].hulls[1].clipMins.fill(-16);
+    const model = halfSpaceModel();
+    model.hulls[1].clipMins.fill(-16);
+    sv.models[2] = model;
     let touched = 0;
 
     withTouchFunctions([() => touched++], () => {
@@ -954,7 +980,7 @@ Deno.test("svTestEntityPosition: an item or a corpse is not stuck in a player or
         [SOLID_BBOX, "SOLID_BBOX", true],
         [SOLID_TRIGGER, "SOLID_TRIGGER", false],
         [SOLID_NOT, "SOLID_NOT", false],
-      ]
+      ] as const
     ) {
       other.v.solid = solid;
       assertEqual(svTestEntityPosition(sv.world, other) !== null, stuck, name);
@@ -1018,7 +1044,7 @@ Deno.test("two worlds link their own edicts: a trace in one never meets the othe
  * (FTEQW's SOLID_PORTAL)
  */
 function setupPortalWall(impulse = 128) {
-  const wall = (dist, clipMins) =>
+  const wall = (dist: number, clipMins: Float32Array) =>
     makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
@@ -1032,16 +1058,11 @@ function setupPortalWall(impulse = 128) {
       clipMins,
     });
   const edicts = setupWorld(4);
-  const worldmodel = {
-    type: 0,
-    hulls: [
-      wall(128, new Float32Array(3)),
-      wall(112, new Float32Array([-16, -16, -24])),
-      wall(96, new Float32Array([-32, -32, -24])),
-    ],
-    mins: new Float32Array([-4096, -4096, -4096]),
-    maxs: new Float32Array([4096, 4096, 4096]),
-  };
+  const worldmodel = hullModel([
+    wall(128, new Float32Array(3)),
+    wall(112, new Float32Array([-16, -16, -24])),
+    wall(96, new Float32Array([-32, -32, -24])),
+  ], WORLD_BOX);
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   edicts[0].v.solid = SOLID_BSP;
@@ -1055,10 +1076,14 @@ function setupPortalWall(impulse = 128) {
   portal.v.solid = SOLID_PORTAL;
   portal.v.impulse = impulse;
   svLinkEdict(sv.world, portal, false);
-  return { world: edicts[0], portal, box: edicts[2] };
+  return { world: edicts[0], portal, box: edicts[2], block: edicts[3] };
 }
 
-function traceAt(y, type, passedict = null) {
+function traceAt(
+  y: number,
+  type: number,
+  passedict: Edict | null = null,
+): Trace {
   const zero = new Float32Array(3);
   return svMoveInto(
     sv.world,
@@ -1158,8 +1183,7 @@ Deno.test("a portal's brushes are clipped by a box trace's origin only", () => {
 
 Deno.test("an entity in a portal's hole still blocks a trace", () => {
   withSavedServer(() => {
-    const { box } = setupPortalWall();
-    const block = sv.edicts[3];
+    const { box, block } = setupPortalWall();
     block.v.origin.set([112, 50, 0]);
     block.v.mins.set([-8, -8, -8]);
     block.v.maxs.set([8, 8, 8]);

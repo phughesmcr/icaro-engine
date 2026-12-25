@@ -5,7 +5,6 @@
 // hooks: chase.ts uses the PM hooks where chase.c used the SV walk. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_BoundVec } from "../../support/fuzz.ts";
@@ -19,7 +18,9 @@ import {
   BUTTON_JUMP,
   createMovevars,
   createPlayerMove,
+  type Movevars,
   movevars as boundVars,
+  type PlayerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_WALK,
   pmBind,
@@ -29,6 +30,7 @@ import {
   pmGetWaterType,
   pmove as boundMove,
   PmTrace,
+  type PortalTransformFn,
 } from "../../../src/sim/pmove/pmove_state.ts";
 import { playerMove, pmPlayerMove } from "../../../src/sim/pmove/pmove.ts";
 import {
@@ -38,7 +40,17 @@ import {
   pmRecursiveHullCheck,
 } from "../../../src/sim/pmove/pmove_hull.ts";
 import { nudgePosition } from "../../../src/sim/pmove/pmove_position.ts";
-import { hullNode, makeHull, portalWorld } from "../../support/hull.ts";
+import {
+  axialPlane,
+  hullModel,
+  hullNode,
+  makeHull,
+  type PlaneFixture,
+  portalWorld,
+} from "../../support/hull.ts";
+import type { HullTrace } from "../../../src/sim/hull.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import { Hull } from "../../../src/sim/model/types_brush.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 
@@ -106,7 +118,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   try {
     pmove.numphysent = 1;
     pe.origin.fill(0);
-    pe.model = { hulls: [null, hull] };
+    pe.model = hullModel([new Hull(), hull]);
 
     const start = new Float32Array([1, 10, 0]);
     const end = new Float32Array([-0.01, -10, 0]);
@@ -147,7 +159,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
 });
 
 // the walk as the C has it, a node object at a time
-function ref_contents(hull, num, p) {
+function ref_contents(hull: Hull, num: number, p: Float32Array): number {
   while (num >= 0) {
     const node = hullNode(hull, num);
     const plane = node.plane;
@@ -163,9 +175,9 @@ function ref_contents(hull, num, p) {
   return num;
 }
 
-function make_hull(rnd) {
+function make_hull(rnd: () => number): Hull {
   const nplanes = 12;
-  const planes = [];
+  const planes: PlaneFixture[] = [];
   for (let i = 0; i < nplanes; i++) {
     const type = i % 6;
     const normal = new Float32Array(3);
@@ -175,7 +187,7 @@ function make_hull(rnd) {
   }
   const count = 40;
   const leaves = [CONTENTS_EMPTY, CONTENTS_SOLID, CONTENTS_WATER];
-  const clipnodes = [];
+  const clipnodes: { planenum: number; children: Int16Array }[] = [];
   for (let i = 0; i < count; i++) {
     const kid = () =>
       i * 2 + 2 < count && rnd() < 0.7 ?
@@ -212,7 +224,7 @@ Deno.test("PM_HullPointContents matches the C's walk on random hulls", () => {
   }
 });
 
-function reset(trace, allsolid, end) {
+function reset(trace: HullTrace, allsolid: boolean, end: Float32Array): void {
   trace.allsolid = allsolid;
   trace.startsolid = false;
   trace.inopen = false;
@@ -227,10 +239,16 @@ function reset(trace, allsolid, end) {
   trace.plane.dist = 0;
 }
 
-const FIELDS = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
+const FIELDS = [
+  "allsolid",
+  "startsolid",
+  "inopen",
+  "inwater",
+  "fraction",
+] as const;
 
 // pmove's trace against the server's, field by field
-function sameTrace(pm, sv, where) {
+function sameTrace(pm: HullTrace, sv: HullTrace, where: string): void {
   for (const f of FIELDS) {
     if (pm[f] !== sv[f]) {
       throw new Error(`${where}: ${f} ${pm[f]} vs ${sv[f]}`);
@@ -250,8 +268,9 @@ function sameTrace(pm, sv, where) {
 }
 
 // a box hull built the way pmInitBoxHull builds it, as plain objects
-function ref_box(mins, maxs) {
-  const clipnodes = [], planes = [];
+function ref_box(mins: Float32Array, maxs: Float32Array): Hull {
+  const clipnodes: { planenum: number; children: number[] }[] = [];
+  const planes: PlaneFixture[] = [];
   for (let i = 0; i < 6; i++) {
     const side = i & 1;
     const children = [0, 0];
@@ -421,7 +440,7 @@ Deno.test("an exact origin against an angled wall is left where it is, and one i
   try {
     pmove.numphysent = 1;
     pe.origin.fill(0);
-    pe.model = { hulls: [null, hull] };
+    pe.model = hullModel([new Hull(), hull]);
 
     // 1/32 in front of the plane: clear, so exactly as it was
     const near = Math.fround(1 / 32 / side / 2);
@@ -451,11 +470,6 @@ Deno.test("an exact origin against an angled wall is left where it is, and one i
  * air where x < 0 (hull 0), and the player hull's floor at z 24 (hull 1)
  */
 function waterWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
   const points = makeHull({
     firstclipnode: 0,
     lastclipnode: 1,
@@ -466,7 +480,7 @@ function waterWorld() {
         children: new Int16Array([CONTENTS_WATER, CONTENTS_EMPTY]),
       },
     ],
-    planes: [plane(2, 0), plane(0, 0)],
+    planes: [axialPlane(2, 0), axialPlane(0, 0)],
   });
   const player = makeHull({
     firstclipnode: 0,
@@ -477,13 +491,18 @@ function waterWorld() {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
       },
     ],
-    planes: [plane(2, 24)],
+    planes: [axialPlane(2, 24)],
   });
-  return { hulls: [points, player] };
+  return hullModel([points, player]);
 }
 
 /** A QW-physics move state in waterWorld, at origin, with a command */
-function worldMove(world, origin, forwardmove, upmove) {
+function worldMove(
+  world: Model,
+  origin: readonly number[],
+  forwardmove: number,
+  upmove: number,
+): PlayerMove {
   const state = createPlayerMove();
   state.origin.set(origin);
   state.numphysent = 1;
@@ -495,7 +514,7 @@ function worldMove(world, origin, forwardmove, upmove) {
 }
 
 /** What a move leaves in state, for an exact comparison */
-function moveResult(state) {
+function moveResult(state: PlayerMove): string {
   return JSON.stringify([
     Array.from(state.origin),
     Array.from(state.velocity),
@@ -512,8 +531,8 @@ Deno.test("two move states run interleaved as each runs alone", () => {
   const walker = () => worldMove(world, [-200, 0, 24.5], 400, 0);
   const swimmer = () => worldMove(world, [200, 0, 100], 200, 200);
 
-  const alone = (state) => {
-    const results = [];
+  const alone = (state: PlayerMove) => {
+    const results: string[] = [];
     for (let i = 0; i < 20; i++) {
       playerMove(state, vars);
       results.push(moveResult(state));
@@ -589,13 +608,8 @@ Deno.test("the QW arm holds backward movement while the teleporter lock runs, an
  * A ladder world: floor at z 0 and a wall at x 0 (the player hull's at z 24
  * and x -16), with a ladder volume, physent 1, in front of the wall
  */
-function ladderWorld(state) {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
-  const hull = (floor, wall) =>
+function ladderWorld(state: PlayerMove): void {
+  const hull = (floor: number, wall: number) =>
     makeHull({
       firstclipnode: 0,
       lastclipnode: 1,
@@ -606,10 +620,10 @@ function ladderWorld(state) {
           children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
         },
       ],
-      planes: [plane(2, floor), plane(0, wall)],
+      planes: [axialPlane(2, floor), axialPlane(0, wall)],
     });
   state.numphysent = 2;
-  state.physents[0].model = { hulls: [hull(0, 0), hull(24, -16)] };
+  state.physents[0].model = hullModel([hull(0, 0), hull(24, -16)]);
   const ladder = state.physents[1];
   ladder.model = null;
   ladder.origin.fill(0);
@@ -623,11 +637,6 @@ function ladderWorld(state) {
  * in the player's hull (lq_e1m2's corner by door 12)
  */
 function cornerWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
   const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
@@ -639,9 +648,9 @@ function cornerWorld() {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
       },
     ],
-    planes: [plane(2, -8), plane(1, 1200), plane(0, 1600)],
+    planes: [axialPlane(2, -8), axialPlane(1, 1200), axialPlane(0, 1600)],
   });
-  return { hulls: [hull, hull] };
+  return hullModel([hull, hull]);
 }
 
 /**
@@ -649,11 +658,6 @@ function cornerWorld() {
  * plane is in the wall (a plane's front child), as on lq_e1m1's y 1624 face
  */
 function northWallWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
   const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 1,
@@ -664,9 +668,9 @@ function northWallWorld() {
         children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
       },
     ],
-    planes: [plane(2, -8), plane(1, 1200)],
+    planes: [axialPlane(2, -8), axialPlane(1, 1200)],
   });
-  return { hulls: [hull, hull] };
+  return hullModel([hull, hull]);
 }
 
 /**
@@ -674,11 +678,6 @@ function northWallWorld() {
  * in the player's hull
  */
 function stepWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
   const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
@@ -690,13 +689,18 @@ function stepWorld() {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
       },
     ],
-    planes: [plane(2, -8), plane(0, 100), plane(2, 8)],
+    planes: [axialPlane(2, -8), axialPlane(0, 100), axialPlane(2, 8)],
   });
-  return { hulls: [hull, hull] };
+  return hullModel([hull, hull]);
 }
 
 /** A PM_FLY move state in world: FLY on pmove's own arm, as #347 runs it */
-function flyMove(world, origin, forwardmove, upmove) {
+function flyMove(
+  world: Model,
+  origin: number[],
+  forwardmove: number,
+  upmove: number,
+): PlayerMove {
   const state = worldMove(world, origin, forwardmove, upmove);
   state.movetype = PM_MOVETYPE_FLY;
   state.nqphysics = false;
@@ -771,11 +775,6 @@ Deno.test("a player overlapping a wall's corner by up to 2 units walks straight 
 
 /** Solid where y < 1200 or x < 1600, above a floor under z -8: an inside corner */
 function insideCornerWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
   const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
@@ -787,19 +786,26 @@ function insideCornerWorld() {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
       },
     ],
-    planes: [plane(2, -8), plane(1, 1200), plane(0, 1600)],
+    planes: [axialPlane(2, -8), axialPlane(1, 1200), axialPlane(0, 1600)],
   });
-  return { hulls: [hull, hull] };
+  return hullModel([hull, hull]);
 }
 
 Deno.test("SV_TryUnstick frees a player from rest at any step length and wish speed, and doesn't move one held into a wall", () => {
-  const walk = (world, origin, yaw, msec, speed, seconds) => {
+  const walk = (
+    world: Model,
+    origin: readonly number[],
+    yaw: number,
+    msec: number,
+    speed: number,
+    seconds: number,
+  ) => {
     const state = worldMove(world, origin, speed, 0);
     state.cmd.msec = msec;
     state.angles.set([0, yaw, 0]);
     state.cmd.angles.set([0, yaw, 0]);
     const vars = createMovevars();
-    const trail = [];
+    const trail: number[] = [];
     for (let i = 0; i < seconds * 1000 / msec; i++) {
       playerMove(state, vars);
       trail.push(state.origin[0], state.origin[1]);
@@ -818,7 +824,8 @@ Deno.test("SV_TryUnstick frees a player from rest at any step length and wish sp
           speed,
           3,
         );
-        assert(trail.at(-1) < 1190, at + ": stopped at y " + trail.at(-1));
+        const y = trail[trail.length - 1];
+        assert(y < 1190, at + ": stopped at y " + y);
       }
     }
   }
@@ -830,7 +837,7 @@ Deno.test("SV_TryUnstick frees a player from rest at any step length and wish sp
         const [world, origin, yaw] of [
           [northWallWorld(), [1500, 1199.969, -7.969], 90],
           [insideCornerWorld(), [1601, 1201, -7.969], 225],
-        ]
+        ] as const
       ) {
         const trail = walk(world, origin, yaw, msec, speed, 2);
         const end = trail.length - 2;
@@ -862,7 +869,7 @@ Deno.test("a player held into a wall isn't snapped flush against it or onto the 
 
 Deno.test("a walk step moves from the origin as it was unless it starts still and stuck", () => {
   // in the air, in open space: moving, or still, it isn't snapped
-  const step = (vx) => {
+  const step = (vx: number) => {
     const state = worldMove(cornerWorld(), [2000.3, 1500.3, 500.3], 0, 0);
     state.velocity.set([vx, 0, 0]);
     playerMove(state, createMovevars());
@@ -916,7 +923,7 @@ Deno.test("NetQuake's fly arm moves from the origin as it was, as its server doe
 });
 
 Deno.test("a WALK player takes pmove's arm with nqphysics set; only NOCLIP and FLY take NetQuake's", () => {
-  const fall = (movetype) => {
+  const fall = (movetype: number) => {
     const state = worldMove(cornerWorld(), [2000, 1500, 500], 0, 0);
     state.nqphysics = true;
     state.movetype = movetype;
@@ -961,7 +968,14 @@ function ladderWater() {
 }
 
 /** A player in the air at the ladder, facing the wall, after one move */
-function ladderMove(nq, ladder, upmove, z = 100, side = 0, flooded = false) {
+function ladderMove(
+  nq: boolean,
+  ladder: boolean,
+  upmove: number,
+  z = 100,
+  side = 0,
+  flooded = false,
+): PlayerMove {
   const state = createPlayerMove();
   state.origin.set([-30, 0, z]);
   state.velocity[1] = side;
@@ -970,7 +984,7 @@ function ladderMove(nq, ladder, upmove, z = 100, side = 0, flooded = false) {
   if (flooded) {
     // a water volume over the whole ladder, physent 2
     const water = state.physents[2];
-    water.model = { hulls: [ladderWater(), ladderWater()] };
+    water.model = hullModel([ladderWater(), ladderWater()]);
     water.origin.fill(0);
     water.contents = CONTENTS_WATER;
     state.numphysent = 3;
@@ -1011,7 +1025,7 @@ Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", 
 
 Deno.test("the QW arm drags velocity at the start's water level when movevars.waterdrag is set, outside a water jump", () => {
   const world = waterWorld();
-  const swim = (drag, vx, waterjumptime) => {
+  const swim = (drag: number, vx: number, waterjumptime: number) => {
     const vars = createMovevars();
     vars.waterdrag = drag;
     const state = worldMove(world, [200, 0, 100], 0, 0);
@@ -1032,7 +1046,7 @@ Deno.test("the QW arm drags velocity at the start's water level when movevars.wa
 
 Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm, and keeps a faster velocity", () => {
   // open space, no physents: air moves only
-  const air = (cap, vx) => {
+  const air = (cap: number, vx: number) => {
     const state = createPlayerMove();
     state.cmd.msec = 20;
     state.velocity.set([vx, 0, 0]);
@@ -1059,7 +1073,11 @@ Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm,
  * NetQuake's landing frame with the jump held: SV_ClientThink's ground
  * friction and acceleration, then PlayerPreThink's jump. The speed along x.
  */
-function nqLandingJumpSpeed(vx, forwardmove, vars) {
+function nqLandingJumpSpeed(
+  vx: number,
+  forwardmove: number,
+  vars: Movevars,
+): number {
   const dt = 0.02;
   const velocity = new Float32Array([vx, 0, 0]);
   const speed = Math.abs(vx);
@@ -1078,7 +1096,7 @@ function nqLandingJumpSpeed(vx, forwardmove, vars) {
 }
 
 Deno.test("a jump takes the landing frame's ground friction and acceleration first, as NetQuake does", () => {
-  const land = (vx, forwardmove) => {
+  const land = (vx: number, forwardmove: number) => {
     const state = worldMove(stepWorld(), [40, 0, -7.969], forwardmove, 0);
     state.cmd.buttons = BUTTON_JUMP;
     state.velocity.set([vx, 0, 0]);
@@ -1100,12 +1118,7 @@ Deno.test("a jump takes the landing frame's ground friction and acceleration fir
  * whose hull the map's compiler grows 16 units
  */
 function ledgeWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
-  const hull = (edge, floor) =>
+  const hull = (edge: number, floor: number) =>
     makeHull({
       firstclipnode: 0,
       lastclipnode: 1,
@@ -1116,13 +1129,13 @@ function ledgeWorld() {
           children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
         },
       ],
-      planes: [plane(0, edge), plane(2, floor)],
+      planes: [axialPlane(0, edge), axialPlane(2, floor)],
     });
-  return { hulls: [hull(100, -32), hull(116, -8)] };
+  return hullModel([hull(100, -32), hull(116, -8)]);
 }
 
 Deno.test("friction over a ledge is the edgefriction cvar's, from a point trace ahead of the player", () => {
-  const slide = (x, edgefriction) => {
+  const slide = (x: number, edgefriction: number) => {
     const state = worldMove(ledgeWorld(), [x, 0, -7.969], 0, 0);
     state.velocity.set([320, 0, 0]);
     const vars = createMovevars();
@@ -1151,12 +1164,10 @@ Deno.test("friction over a ledge is the edgefriction cvar's, from a point trace 
  * Water up to z 70 over the whole world, and a slab of a ledge 4 units thick
  * (x 10 to 14) below z `top`, in the world or as a brush entity
  */
-function ledgeWaterWorld(top, asEntity) {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
+function ledgeWaterWorld(
+  top: number,
+  asEntity: boolean,
+): { world: Model; ent: Model | null } {
   const world = makeHull({
     firstclipnode: 0,
     lastclipnode: 3,
@@ -1169,7 +1180,12 @@ function ledgeWaterWorld(top, asEntity) {
       { planenum: 2, children: new Int16Array([3, 1]) },
       { planenum: 3, children: new Int16Array([1, CONTENTS_SOLID]) },
     ],
-    planes: [plane(0, 14), plane(2, 70), plane(0, 10), plane(2, top)],
+    planes: [
+      axialPlane(0, 14),
+      axialPlane(2, 70),
+      axialPlane(0, 10),
+      axialPlane(2, top),
+    ],
   });
   const waterOnly = makeHull({
     firstclipnode: 0,
@@ -1180,7 +1196,7 @@ function ledgeWaterWorld(top, asEntity) {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
       },
     ],
-    planes: [plane(2, 70)],
+    planes: [axialPlane(2, 70)],
   });
   const slab = makeHull({
     firstclipnode: 0,
@@ -1193,15 +1209,15 @@ function ledgeWaterWorld(top, asEntity) {
         children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
       },
     ],
-    planes: [plane(0, 14), plane(0, 10), plane(2, top)],
+    planes: [axialPlane(0, 14), axialPlane(0, 10), axialPlane(2, top)],
   });
   return asEntity ?
-    { world: { hulls: [waterOnly, waterOnly] }, ent: { hulls: [slab, slab] } } :
-    { world: { hulls: [world, world] }, ent: null };
+    { world: hullModel([waterOnly, waterOnly]), ent: hullModel([slab, slab]) } :
+    { world: hullModel([world, world]), ent: null };
 }
 
 Deno.test("a swimmer climbs out onto a thin ledge, in the world or a brush entity", () => {
-  const swim = (top, asEntity) => {
+  const swim = (top: number, asEntity: boolean) => {
     const { world, ent } = ledgeWaterWorld(top, asEntity);
     const state = worldMove(world, [0, 0, 60], 320, 0);
     if (ent !== null) {
@@ -1242,7 +1258,7 @@ Deno.test("a player in air pressed into a 135-degree corner falls at gravity's p
     ],
     planes: [{ normal: [1, 0, 0] }, { normal: [s, s, 0] }],
   });
-  const state = worldMove({ hulls: [hull, hull] }, [4, 1, 1000], 0, 0);
+  const state = worldMove(hullModel([hull, hull]), [4, 1, 1000], 0, 0);
   const vars = createMovevars();
   const frames = 10;
   for (let i = 0; i < frames; i++) {
@@ -1254,8 +1270,16 @@ Deno.test("a player in air pressed into a 135-degree corner falls at gravity's p
   assertNear(state.velocity[2], free, 1, "vz " + state.velocity[2]);
 });
 
+/** A portal: `size` is its hole's, `partner` the other end's number */
+interface PortalFixture {
+  origin: number[];
+  angles: number[];
+  size: number;
+  partner: number;
+}
+
 /** The pair, each its hole's size square: the floor's may be smaller */
-function portalPair(floorSize = 128) {
+function portalPair(floorSize = 128): PortalFixture[] {
   return [
     { origin: [-256, 0, 0], angles: [-90, 0, 0], size: floorSize, partner: 1 },
     { origin: [192, 0, 64], angles: [0, 0, 0], size: 128, partner: 0 },
@@ -1263,7 +1287,7 @@ function portalPair(floorSize = 128) {
 }
 
 /** Two portals in the floor, 444 apart: they share a plane */
-function floorPair() {
+function floorPair(): PortalFixture[] {
   return [
     { origin: [-256, 0, 0], angles: [-90, 0, 0], size: 128, partner: 1 },
     { origin: [-700, 0, 0], angles: [-90, 0, 0], size: 128, partner: 0 },
@@ -1274,8 +1298,8 @@ function floorPair() {
  * camera_transform for the pair, as portal QuakeC has it: in through one, out
  * of the other's front, half a turn about the portals' up
  */
-function portalPairTransform(portals) {
-  const basis = (p) => {
+function portalPairTransform(portals: PortalFixture[]): PortalTransformFn {
+  const basis = (p: PortalFixture) => {
     const f = new Float32Array(3), r = new Float32Array(3);
     const u = new Float32Array(3);
     angleVectors(new Float32Array(p.angles), f, r, u);
@@ -1285,10 +1309,10 @@ function portalPairTransform(portals) {
     const from = portals[info], to = portals[from.partner];
     const [ff, fr, fu] = basis(from);
     const [tf, tr, tu] = basis(to);
-    const turn = (v, point) => {
+    const turn = (v: Float32Array, point: boolean) => {
       const o = point ? from.origin : [0, 0, 0];
       const d = [v[0] - o[0], v[1] - o[1], v[2] - o[2]];
-      const dot = (x) => d[0] * x[0] + d[1] * x[1] + d[2] * x[2];
+      const dot = (x: Float32Array) => d[0] * x[0] + d[1] * x[1] + d[2] * x[2];
       const lf = -dot(ff), lr = -dot(fr), lu = dot(fu);
       const t = point ? to.origin : [0, 0, 0];
       for (let k = 0; k < 3; k++) {
@@ -1303,17 +1327,19 @@ function portalPairTransform(portals) {
   };
 }
 
+type BoxFixture = [origin: number[], mins: number[], maxs: number[]];
+
 /**
- * A walker in portalWorld with the pair as physents, after boxes (each
- * [origin, mins, maxs]): portals last, as the sides add them
+ * A walker in portalWorld with the pair as physents, after boxes: portals
+ * last, as the sides add them
  */
 function portalMoveState(
-  origin,
-  angles,
-  forwardmove,
+  origin: number[],
+  angles: number[],
+  forwardmove: number,
   portals = portalPair(),
-  boxes = [],
-) {
+  boxes: BoxFixture[] = [],
+): PlayerMove {
   const state = worldMove(portalWorld(), origin, forwardmove, 0);
   state.portalTransform = portalPairTransform(portals);
   for (let i = 0; i < boxes.length; i++) {
@@ -1354,7 +1380,11 @@ function portalMoveState(
 }
 
 /** Runs moves until done( state ) or 200 moves; the moves taken */
-function runUntil(state, done, eachMove) {
+function runUntil(
+  state: PlayerMove,
+  done: (state: PlayerMove) => boolean,
+  eachMove?: (state: PlayerMove) => void,
+): number {
   const vars = createMovevars();
   for (let n = 0; n < 200; n++) {
     playerMove(state, vars);
@@ -1365,7 +1395,7 @@ function runUntil(state, done, eachMove) {
 }
 
 /** Moves until the player stands still for 5 moves */
-function runUntilStill(state) {
+function runUntilStill(state: PlayerMove): void {
   let still = 0;
   runUntil(state, () => still > 5, (s) => {
     const speed = Math.abs(s.velocity[0]) + Math.abs(s.velocity[1]);
@@ -1457,7 +1487,7 @@ Deno.test("a player stopped at a portal with no transform goes no further", () =
 
 Deno.test("a box over the far portal keeps a player from crossing", () => {
   // a door shut over the floor portal
-  const door = [[-256, 0, 0], [-64, -64, 0], [64, 64, 8]];
+  const door: BoxFixture = [[-256, 0, 0], [-64, -64, 0], [64, 64, 8]];
   const state = portalMoveState(
     [260, 0, 24],
     [0, 180, 0],
@@ -1493,7 +1523,7 @@ Deno.test("a player out of a portal isn't moved into a far one on the exit's pla
   ];
   const state = portalMoveState([-256, 30, 80], [90, 0, 0], 0, portals);
   // a transform that puts them out 4 above the exit portal's plane
-  const pair = state.portalTransform;
+  const pair = portalPairTransform(portals);
   state.portalTransform = (info, org, angles, a, b, c) => {
     pair(info, org, angles, a, b, c);
     org[2] += 4;
@@ -1535,8 +1565,8 @@ Deno.test("a player over a floor portal isn't on the ground", () => {
 });
 
 /** A world whose hulls 0, 1 and 2 are floors at the given heights, with solid below */
-function floorHulls(z0, z1, z2) {
-  const floor = (z) =>
+function floorHulls(z0: number, z1: number, z2: number): Model {
+  const floor = (z: number) =>
     makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
@@ -1546,12 +1576,12 @@ function floorHulls(z0, z1, z2) {
       }],
       planes: [{ type: 2, dist: z, normal: new Float32Array([0, 0, 1]) }],
     });
-  return { hulls: [floor(z0), floor(z1), floor(z2)] };
+  return hullModel([floor(z0), floor(z1), floor(z2)]);
 }
 
 /** A world whose hulls 0, 1 and 2 are walls at the given x, with solid beyond */
-function wallHulls(x0, x1, x2) {
-  const wall = (x) =>
+function wallHulls(x0: number, x1: number, x2: number): Model {
+  const wall = (x: number) =>
     makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
@@ -1561,11 +1591,11 @@ function wallHulls(x0, x1, x2) {
       }],
       planes: [{ type: 0, dist: x, normal: new Float32Array([1, 0, 0]) }],
     });
-  return { hulls: [wall(x0), wall(x1), wall(x2)] };
+  return hullModel([wall(x0), wall(x1), wall(x2)]);
 }
 
 /** Where a player of box (mins, maxs) walking +x from the origin stops, in world */
-function wallStop(world, mins, maxs) {
+function wallStop(world: Model, mins: number[], maxs: number[]): number {
   const state = createPlayerMove();
   state.numphysent = 1;
   state.physents[0].model = world;
@@ -1608,7 +1638,7 @@ Deno.test("a player's box clips the world with the hull that fits its width, off
 });
 
 Deno.test("a player's box falls to the floor of the hull that fits it", () => {
-  const settle = (mins, maxs) => {
+  const settle = (mins: number[], maxs: number[]) => {
     const state = worldMove(floorHulls(0, 0, 10), [0, 0, 60], 0, 0);
     state.mins.set(mins);
     state.maxs.set(maxs);
@@ -1628,7 +1658,7 @@ Deno.test("a player's box falls to the floor of the hull that fits it", () => {
 });
 
 Deno.test("a player's box is grown into other players' boxes, not the standard one", () => {
-  const stop = (mins, maxs) => {
+  const stop = (mins: number[], maxs: number[]) => {
     const state = createPlayerMove();
     state.numphysent = 2;
     state.physents[0].model = wallHulls(1e6, 1e6, 1e6);
@@ -1649,7 +1679,7 @@ Deno.test("a player's box is grown into other players' boxes, not the standard o
 });
 
 Deno.test("the water checks and the ground probe use the player's box", () => {
-  const level = (mins, maxs) => {
+  const level = (mins: number[], maxs: number[]) => {
     // water above z 0 in the world's hull 0, nothing else solid
     const water = makeHull({
       firstclipnode: 0,
@@ -1660,7 +1690,7 @@ Deno.test("the water checks and the ground probe use the player's box", () => {
       }],
       planes: [{ type: 2, dist: 0, normal: new Float32Array([0, 0, 1]) }],
     });
-    const state = worldMove({ hulls: [water, water, water] }, [0, 0, 20], 0, 0);
+    const state = worldMove(hullModel([water, water, water]), [0, 0, 20], 0, 0);
     state.mins.set(mins);
     state.maxs.set(maxs);
     state.cmd.msec = 1;
