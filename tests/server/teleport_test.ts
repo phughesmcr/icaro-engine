@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assert, assertNear } from "../support/assert.ts";
 import { Client } from "../../src/server/state.ts";
 import {
@@ -9,6 +7,10 @@ import {
   svTeleportTurn,
   svTeleportWrite,
 } from "../../src/server/teleport.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
+import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { netMessage } from "../../src/net/framing.ts";
 import {
@@ -37,14 +39,12 @@ import {
   clTeleportNote,
 } from "../../src/client/predict/prediction.ts";
 
-// svTeleportNote reads only these
-function player(vAngle, angles) {
-  return {
-    v: {
-      v_angle: Float32Array.from(vAngle),
-      angles: Float32Array.from(angles),
-    },
-  };
+// svTeleportNote reads only these fields
+function player(vAngle: Vec3Read, angles: Vec3Read): Edict {
+  const ent = prAllocEdicts(1, ENTVARS_COUNT)[0];
+  ent.v.v_angle.set(vAngle);
+  ent.v.angles.set(angles);
+  return ent;
 }
 
 function writeBuf() {
@@ -55,7 +55,7 @@ function writeBuf() {
 }
 
 /** The last count turns of client, oldest first, as svTeleportWrite sends them */
-function turnsOf(client, count) {
+function turnsOf(client: Client, count: number) {
   const kinds = [], sequences = [], rotations = [];
   for (let n = count - 1; n >= 0; n--) {
     const at = (client.teleport.count - n) & (TELEPORT_RING - 1);
@@ -67,7 +67,7 @@ function turnsOf(client, count) {
 }
 
 /** An angle in [-180, 180) */
-const wrap = (a) => ((a % 360) + 540) % 360 - 180;
+const wrap = (a: number) => ((a % 360) + 540) % 360 - 180;
 
 Deno.test("a move made before a turn of the view is turned by it, one made after is not", () => {
   const client = new Client();
@@ -241,7 +241,7 @@ Deno.test("prediction turns unacknowledged moves exactly as the server turns the
     svTeleportNote(client, player([-7.3, 34.2, 0], [0, 211.7, 0]));
     svPortalTurnNote(client, 99, [0, 212, 0], [15, 3.3, 0]);
     const [kinds, sequences, rotations] = turnsOf(client, 2);
-    const sets = [];
+    const sets: number[] = [];
     const note = () =>
       clTeleportNote(
         client.teleport.count,
@@ -309,7 +309,11 @@ Deno.test("the turns svTeleportWrite sends are read back as written, and turn th
   clResetPrediction();
   const client = new Client();
   svTeleportReset(client);
-  const saved = [netMessage.data, netMessage.maxsize, netMessage.cursize];
+  const saved = [
+    netMessage.data,
+    netMessage.maxsize,
+    netMessage.cursize,
+  ] as const;
   const savedCommon = msgState.netMessage;
   try {
     const cmd = {

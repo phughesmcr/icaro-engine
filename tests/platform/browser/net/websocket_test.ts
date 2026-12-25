@@ -1,9 +1,20 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import "../../../support/page_hooks.ts";
-import { assert, assertEqual } from "../../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertEquals,
+  assertExists,
+  assertInstanceOf,
+} from "../../../support/assert.ts";
+import type { FakeWebSocket } from "../../../support/fake_websocket.ts";
+import { drain, type Received } from "../../../support/net_received.ts";
+import { rejection } from "../../../support/rejection.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
+import { stubWindow } from "../../../support/stub_window.ts";
+import type { QSocket } from "../../../../src/net/framing.ts";
+import { Edict } from "../../../../src/vm/edict_mem.ts";
 import { freeSocketCount } from "../../../support/net_sockets.ts";
-import { SV_MOVE_FLOOD_BURST } from "../../../../src/server/state.ts";
+import { SV_MOVE_FLOOD_BURST, svs } from "../../../../src/server/state.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/websocket.ts) and
 // the server driver (apps/room-server/websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.ts).
@@ -37,7 +48,6 @@ const { netResumeRoom, netResumeSecret } = await import(
 const { svReadClientMessage } = await import(
   "../../../../src/server/client_messages.ts"
 );
-const { hostState } = await import("../../../../src/host/host_state.ts");
 const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/console/keys/keys.ts");
@@ -61,7 +71,6 @@ const {
   captureOutput,
   delay,
   message,
-  netMessage,
   netState,
   setupNetServer,
   svCheckForNewClients,
@@ -73,21 +82,23 @@ const { noClientPorts, wireServerPorts } = await import(
 wireServerPorts(noClientPorts);
 
 // The client driver registers its page-hide handler on window; capture it.
-const pageHandlers = {};
-globalThis.window = {
-  addEventListener(type, handler) {
+const pageHandlers: Record<string, (() => void) | undefined> = {};
+const restoreWindow = stubWindow({
+  addEventListener(type: string, handler: () => void) {
     pageHandlers[type] = handler;
   },
-};
+});
 
 // new WebSocket( url ) returns whatever the current test's factory makes.
-let socketFactory = null;
-globalThis.WebSocket = function (url) {
-  return socketFactory(url);
+let socketFactory = (_url: string): FakeWebSocket => {
+  throw new Error("the test set no socketFactory");
 };
+stubGlobal("WebSocket", function (url: string) {
+  return socketFactory(url);
+});
 
 assertEqual(client.wsInit(1), true, "WS_Init");
-delete globalThis.window;
+restoreWindow();
 assert(
   typeof pageHandlers.pagehide === "function",
   "pagehide handler registered",
@@ -113,7 +124,23 @@ const DEFAULT_CONFIG = {
   closeFlushMs: 1000,
 };
 
-function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
+type FakePair = ReturnType<typeof createFakeWebSocketPair>;
+
+/**
+ * The server's session counts, with the open sockets, which
+ * WS_GetSessionStatsForTest's type leaves out
+ */
+function sessionStats() {
+  const stats = server.WS_GetSessionStatsForTest();
+  if (!("sockets" in stats)) throw new Error("no count of the open sockets");
+  return stats;
+}
+
+function setupServer({ maxclients = 2, sockets = 8, config = {} }: {
+  maxclients?: number;
+  sockets?: number;
+  config?: Parameters<typeof server.WS_SetConfig>[0];
+} = {}) {
   const restore = setupNetServer({
     checkNewConnections: server.WS_CheckNewConnections,
     maxclients,
@@ -135,7 +162,7 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     while (server.WS_CheckNewConnections() !== null) { /* drain */ }
     await waitFor(
       () => {
-        const stats = server.WS_GetSessionStatsForTest();
+        const stats = sessionStats();
         return stats.handshaking === 0 && stats.live === 0 &&
           stats.pending === 0 && stats.sessionsByIp === 0 &&
           stats.sockets === 0;
@@ -154,8 +181,16 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
 
 let nextAddress = 1;
 
+// What Deno.serve says of a request from this address
+function serveInfo(hostname: string): Deno.ServeHandlerInfo<Deno.NetAddr> {
+  return {
+    remoteAddr: { hostname, port: 5000, transport: "tcp" },
+    completed: Promise.resolve(),
+  };
+}
+
 // Finishes the handshake of a fake pair's session.
-function sendHello(pair) {
+function sendHello(pair: FakePair) {
   pair.client.readyState = OPEN;
   pair.client.send(
     net_framing.netBuildHello(crypto.getRandomValues(new Uint8Array(16))),
@@ -177,7 +212,7 @@ function openServerSession(url = "ws://127.0.0.1:4433/") {
 
 // Each new WebSocket the client opens is served by the server driver.
 function useServerDriver() {
-  const pairs = [];
+  const pairs: FakePair[] = [];
   socketFactory = (url) => {
     const { pair } = openServerSession(url);
     pairs.push(pair);
@@ -190,47 +225,50 @@ function useServerDriver() {
 async function connectClient(host = "ws://127.0.0.1:4433") {
   const pairs = useServerDriver();
   const sock = await client.wsConnect(host);
-  assert(sock != null, "client connected");
+  assertExists(sock, "client connected");
   const [serverSock] = svCheckForNewClients();
-  assert(serverSock != null, "server accepted the client");
+  assertExists(serverSock, "server accepted the client");
   return { sock, serverSock, pair: pairs[0] };
 }
 
-function drainServer(sock) {
-  const results = [];
-  while (true) {
-    const ret = server.WS_QGetMessage(sock);
-    if (ret <= 0) {
-      results.push(ret);
-      return results;
-    }
-
-    results.push({
-      ret,
-      payload: netMessage.data.slice(0, netMessage.cursize),
-    });
-  }
+/** What the tests read of either driver's connection */
+interface Connection {
+  pendingMessages: readonly unknown[];
+  connected: boolean;
+  /** the server driver's: the connection is over */
+  dead?: boolean;
 }
 
-function drainClient(sock) {
-  const results = [];
-  while (true) {
-    const ret = client.wsQGetMessage(sock);
-    if (ret <= 0) {
-      results.push(ret);
-      return results;
-    }
-
-    results.push({
-      ret,
-      payload: netMessage.data.slice(0, netMessage.cursize),
-    });
-  }
+/** `sock`'s connection, which it must still have */
+function connection(sock: QSocket): Connection {
+  assertExists(sock.driverdata, "the socket has a connection");
+  // C's void *driverdata: only its driver knows the class
+  return sock.driverdata as Connection;
 }
+
+const drainServer = (sock: QSocket) => drain(sock, server.WS_QGetMessage);
+const drainClient = (sock: QSocket) => drain(sock, client.wsQGetMessage);
 
 // Messages the server wrote after the handshake reply
-function serverGameMessages(pair) {
-  return pair.server.sent.slice(1);
+function serverGameMessages(pair: FakePair) {
+  return pair.server.sent.slice(1).map((data) => {
+    assertInstanceOf(data, Uint8Array);
+    return data;
+  });
+}
+
+/** The message `socket` sent at `index`, which must be a binary one */
+function sentBytes(socket: FakeWebSocket, index: number): Uint8Array {
+  const data = socket.sent[index];
+  assertInstanceOf(data, Uint8Array);
+  return data;
+}
+
+/** The server's reply to a hello, which must be its first message */
+function handshakeReply(pair: FakePair) {
+  const reply = net_framing.netParseHandshakeReply(sentBytes(pair.server, 0));
+  assertExists(reply, "a handshake reply");
+  return reply;
 }
 
 // Tests
@@ -250,13 +288,13 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
 
     // Wire format: the hello has no length
     assertEqual(
-      pair.client.sent[0].length,
+      sentBytes(pair.client, 0).length,
       net_framing.netBuildHello(crypto.getRandomValues(new Uint8Array(16)))
         .length,
       "hello size",
     );
     assertEqual(
-      net_framing.netParseHello(pair.client.sent[0]),
+      net_framing.netParseHello(sentBytes(pair.client, 0)),
       ICARO_REVISION,
       "hello revision",
     );
@@ -265,7 +303,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     server.WS_QSendMessage(serverSock, message([svc_disconnect - 1, 7]));
     server.WS_SendUnreliableMessage(serverSock, message([42]));
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === 2,
+      () => connection(sock).pendingMessages.length === 2,
       1000,
       "server messages",
     );
@@ -274,7 +312,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     assertEqual(results[0].payload[1], 7, "reliable payload");
     assertEqual(results[1].ret, 2, "then unreliable");
     assertEqual(results[1].payload[0], 42, "unreliable payload");
-    assertEqual(results[2], 0, "then idle");
+    assertEqual(results[2].ret, 0, "then idle");
 
     const sent = serverGameMessages(pair);
     assertEqual(
@@ -295,11 +333,15 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     client.wsQSendMessage(sock, message([clc_nop]));
     client.wsSendUnreliableMessage(sock, message([9, 9]));
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 2,
+      () => connection(serverSock).pendingMessages.length === 2,
       1000,
       "client messages",
     );
-    assertEqual(messageAck(pair.client.sent[1]), 1, "client acks sequence 1");
+    assertEqual(
+      messageAck(sentBytes(pair.client, 1)),
+      1,
+      "client acks sequence 1",
+    );
     results = drainServer(serverSock);
     assertEqual(results[0].ret, 1, "server gets reliable");
     assertEqual(results[0].payload[0], clc_nop, "reliable payload");
@@ -326,7 +368,7 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
     server.WS_SendUnreliableMessage(serverSock, message([4]));
     server.WS_SendUnreliableMessage(serverSock, message([5]));
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === 5,
+      () => connection(sock).pendingMessages.length === 5,
       1000,
       "messages queued",
     );
@@ -350,7 +392,7 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
       ),
     );
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === 1,
+      () => connection(sock).pendingMessages.length === 1,
       1000,
       "stale message queued",
     );
@@ -365,7 +407,7 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
 // One clc_move as clSendMove writes it (revision 19): the ping time and one
 // move of no length, look angles, movement, view time, turns of the view or
 // crossings
-function move(sequence, buttons, impulse) {
+function move(sequence: number, buttons: number, impulse: number) {
   return message([
     clc_move,
     0,
@@ -386,53 +428,30 @@ function move(sequence, buttons, impulse) {
 
 Deno.test("WS: a server reads every queued move, so an impulse survives", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
-  const savedClient = hostState.hostClient;
   try {
     const { sock, serverSock } = await connectClient();
-    const edict = { v: { v_angle: new Float32Array(3) } };
-    hostState.hostClient = {
-      active: true,
-      netconnection: serverSock,
-      edict,
-      cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-      pingTimes: new Float32Array(16),
-      numPings: 0,
-      spawned: false, // read, not run
-      move: {
-        sequence: -1,
-        last: {
-          angles: new Float32Array(3),
-          forwardmove: 0,
-          sidemove: 0,
-          upmove: 0,
-          buttons: 0,
-          impulse: 0,
-        },
-        tokens: SV_MOVE_FLOOD_BURST,
-        tokenTime: 0,
-      },
-      teleport: {},
-      csqc: {},
-    };
+    const player = svs.clients.find((c) => c.netconnection === serverSock);
+    assertExists(player, "the player's client");
+    const edict = player.edict = new Edict(1, 106);
+    player.move.tokens = SV_MOVE_FLOOD_BURST;
     // netGetMessage reads through the socket's driver
     net.netDrivers[serverSock.driver].qGetMessage = server.WS_QGetMessage;
 
     client.wsSendUnreliableMessage(sock, move(1, 2, 7));
     client.wsSendUnreliableMessage(sock, move(2, 0, 0));
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 2,
+      () => connection(serverSock).pendingMessages.length === 2,
       1000,
       "both moves queued",
     );
-    assert(svReadClientMessage(hostState.hostClient), "client kept");
+    assert(svReadClientMessage(player), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
-    assertEqual(hostState.hostClient.move.sequence, 2, "newest move");
-    assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
+    assertEqual(player.move.sequence, 2, "newest move");
+    assertEqual(connection(serverSock).pendingMessages.length, 0, "all read");
 
     client.wsClose(sock);
   } finally {
-    hostState.hostClient = savedClient;
     await teardown();
   }
 });
@@ -469,7 +488,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
 Deno.test("WS: a refused secret is told it was removed, and its client stops retrying", async () => {
   const teardown = setupServer({ maxclients: 1, sockets: 10 });
   const giveUp = net_framing.netPort.giveUpReconnect;
-  const gaveUp = [];
+  const gaveUp: string[] = [];
   net_framing.netPort.giveUpReconnect = (reason) => gaveUp.push(reason) > 0;
   try {
     const first = await connectClient();
@@ -483,9 +502,7 @@ Deno.test("WS: a refused secret is told it was removed, and its client stops ret
     session.pair.client.readyState = OPEN;
     session.pair.client.send(net_framing.netBuildHello(secret));
     await waitFor(() => session.pair.server.sent.length === 1, 1000, "reply");
-    const reply = net_framing.netParseHandshakeReply(
-      session.pair.server.sent[0],
-    );
+    const reply = handshakeReply(session.pair);
     assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "refused");
     assertEqual(reply.reason, net_framing.NET_REMOVED_REASON, "removed");
     assertEqual(freeSocketCount(), free, "no socket taken");
@@ -535,9 +552,7 @@ Deno.test("WS: clients that connect at once get no more sockets than there are f
         1000,
         "a reply each",
       );
-      const replies = sessions.map(({ pair }) =>
-        net_framing.netParseHandshakeReply(pair.server.sent[0])
-      );
+      const replies = sessions.map(({ pair }) => handshakeReply(pair));
       assertEqual(
         replies.filter((r) => r.status === net_framing.HANDSHAKE_ACCEPT).length,
         2,
@@ -590,7 +605,7 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         1000,
         "reject reply",
       );
-      let reply = net_framing.netParseHandshakeReply(bad.pair.server.sent[0]);
+      let reply = handshakeReply(bad.pair);
       assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
       assert(
         reply.reason.includes("Protocol mismatch"),
@@ -605,7 +620,10 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
       // A hello from a build before revision 16, whose version byte was 3,
       // and one from a newer build
       for (
-        const [byte, side] of [[3, "older"], [ICARO_REVISION + 1, "newer"]]
+        const { byte, side } of [
+          { byte: 3, side: "older" },
+          { byte: ICARO_REVISION + 1, side: "newer" },
+        ]
       ) {
         const old = openServerSession();
         old.pair.client.readyState = OPEN;
@@ -619,7 +637,7 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
           1000,
           "revision reply",
         );
-        reply = net_framing.netParseHandshakeReply(old.pair.server.sent[0]);
+        reply = handshakeReply(old.pair);
         assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
         assertEqual(
           reply.version,
@@ -706,9 +724,6 @@ Deno.test("WS: WS_HandleRequest counts a local proxy's players by the forwarded 
     new Request("http://10.0.0.5:4500/?ip=203.0.113.9", {
       headers: { upgrade: "websocket", "cf-connecting-ip": "198.51.100.7" },
     });
-  const from = (hostname: string) => ({
-    remoteAddr: { hostname, port: 5000, transport: "tcp" },
-  });
   try {
     await captureOutput(async () => {
       // 198.51.100.7 already has its one session
@@ -732,13 +747,13 @@ Deno.test("WS: WS_HandleRequest counts a local proxy's players by the forwarded 
       // A non-loopback peer is the address, whatever it forwards, so the
       // limit passes and the (unserved) request fails to upgrade
       assertEqual(
-        server.WS_HandleRequest(request(), from("10.0.0.2")).status,
+        server.WS_HandleRequest(request(), serveInfo("10.0.0.2")).status,
         400,
         "a remote peer's own address",
       );
 
       assertEqual(
-        server.WS_HandleRequest(request(), from("127.0.0.1")).status,
+        server.WS_HandleRequest(request(), serveInfo("127.0.0.1")).status,
         503,
         "forwarded address hits its per-IP limit",
       );
@@ -762,7 +777,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
 
     client.wsQSendMessage(sock, message([clc_nop]));
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 1,
+      () => connection(serverSock).pendingMessages.length === 1,
       1000,
       "client message",
     );
@@ -805,14 +820,14 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
 
     // The client catches up and acknowledges
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === most + 1,
+      () => connection(sock).pendingMessages.length === most + 1,
       1000,
       "server messages",
     );
     drainClient(sock);
     client.wsSendUnreliableMessage(sock, message([1]));
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 1,
+      () => connection(serverSock).pendingMessages.length === 1,
       1000,
       "ack",
     );
@@ -920,7 +935,7 @@ Deno.test("WS: a server close delivers the queued disconnect before the socket c
     const results = drainClient(sock);
     assertEqual(results[0].ret, 1, "disconnect delivered");
     assertEqual(results[0].payload[0], svc_disconnect, "payload");
-    assertEqual(results[1], -1, "then the connection reads as closed");
+    assertEqual(results[1].ret, -1, "then the connection reads as closed");
     assert(pair.server.closeCalls.includes(1000), "server closed normally");
 
     client.wsClose(sock);
@@ -940,7 +955,7 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
 
     // The server reads the clc_disconnect, then drops the client
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 1,
+      () => connection(serverSock).pendingMessages.length === 1,
       1000,
       "clc_disconnect",
     );
@@ -948,11 +963,8 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
     assertEqual(results[0].payload[0], clc_disconnect, "payload");
 
     // A reconnect started now waits until the old socket has closed
-    let reconnected = null;
     const pairs = useServerDriver();
-    const pending = client.wsConnect("ws://127.0.0.1:4433").then((s) => {
-      reconnected = s;
-    });
+    const pending = client.wsConnect("ws://127.0.0.1:4433");
     await delay(20);
     assertEqual(pairs.length, 0, "reconnect waits for the close");
 
@@ -962,8 +974,8 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
       1000,
       "old socket closed",
     );
-    await pending;
-    assert(reconnected !== null, "reconnected");
+    const reconnected = await pending;
+    assertExists(reconnected, "reconnected");
     assertEqual(pairs.length, 1, "one new socket");
 
     svCheckForNewClients();
@@ -978,13 +990,14 @@ Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhil
   const saved = net.netDrivers[2];
   try {
     useServerDriver();
-    net.netDrivers[2] = { initialized: false };
+    net.netDrivers[2] = { ...net.netDrivers[1], initialized: false };
     netState.netNumDrivers = 3;
 
     const connecting = client.wsConnect("ws://127.0.0.1:4433");
     netMain.netCheckNewConnections(); // as slist, listen and SV_Frame loop
     const sock = await connecting;
 
+    assertExists(sock, "connected");
     assertEqual(sock.driver, 1, "the index WS_Init was given");
     svCheckForNewClients();
     client.wsClose(sock);
@@ -999,16 +1012,16 @@ Deno.test("WS: page hide closes without a clc_disconnect, so the server holds th
   try {
     const { serverSock, pair } = await connectClient();
 
-    pageHandlers.pagehide();
+    pageHandlers.pagehide?.();
 
     await waitFor(
-      () => serverSock.driverdata.dead === true,
+      () => connection(serverSock).dead === true,
       1000,
       "the server sees the close",
     );
     // a reload is a lost transport, not a player who left on purpose
     const results = drainServer(serverSock);
-    assertEqual(results[0], -1, "closed, with no clc_disconnect");
+    assertEqual(results[0].ret, -1, "closed, with no clc_disconnect");
     assertEqual(pair.client.readyState, CLOSED, "client socket closed");
   } finally {
     await teardown();
@@ -1027,15 +1040,15 @@ Deno.test("WS: a message that comes in with the handshake reply is kept", async 
     socketFactory = (url) => {
       const { pair } = openServerSession(url);
       // as Deno's WebSocket can: both messages with no await run in between
-      pair.server.send = (reply) =>
+      pair.server.send = (reply) => {
+        assertInstanceOf(reply, Uint8Array);
         setTimeout(() => {
           for (const data of [reply, first]) {
             const copy = new Uint8Array(data).buffer;
-            if (pair.client.onmessage !== null) {
-              pair.client.onmessage({ data: copy });
-            }
+            pair.client.onmessage?.({ data: copy });
           }
         }, 1);
+      };
       pair.client.open();
       return pair.client;
     };
@@ -1043,7 +1056,7 @@ Deno.test("WS: a message that comes in with the handshake reply is kept", async 
     const { result: sock } = await captureOutput(() =>
       client.wsConnect("ws://127.0.0.1:4433")
     );
-    assert(sock !== null, "connected");
+    assertExists(sock, "connected");
     const results = drainClient(sock);
     assertEqual(results[0].ret, 1, "the server's first reliable message");
     assertEqual(results[0].payload[0], 11, "its payload");
@@ -1061,7 +1074,7 @@ Deno.test("WS: protocol errors from the server disconnect the client", async () 
 
     pair.server.send(new Uint8Array([5, 0x71, 0, 0, 0, 0, 0, 0, 0, 0]));
     await waitFor(
-      () => sock.driverdata.connected === false,
+      () => connection(sock).connected === false,
       1000,
       "protocol error",
     );
@@ -1075,7 +1088,7 @@ Deno.test("WS: protocol errors from the server disconnect the client", async () 
 });
 
 Deno.test("WS: room list over the lobby socket", async () => {
-  let request = null;
+  const requests: { url: string; bytes: Uint8Array }[] = [];
   const room = {
     id: "R1",
     name: "x",
@@ -1087,7 +1100,8 @@ Deno.test("WS: room list over the lobby socket", async () => {
   socketFactory = (url) => {
     const pair = createFakeWebSocketPair(url);
     pair.server.onmessage = (event) => {
-      request = { url, bytes: new Uint8Array(event.data) };
+      assertInstanceOf(event.data, ArrayBuffer);
+      requests.push({ url, bytes: new Uint8Array(event.data) });
       const body = new TextEncoder().encode(JSON.stringify(answer));
       const reply = new Uint8Array(3 + body.length);
       reply[0] = 0x81;
@@ -1103,6 +1117,7 @@ Deno.test("WS: room list over the lobby socket", async () => {
   const query = () =>
     captureOutput(() => client.wsQueryRooms("wss://quake.example/mp"));
   const { result: old } = await query();
+  const [request] = requests;
   assertEqual(request.url, "wss://quake.example/mp/lobby", "lobby URL");
   assertEqual(request.bytes[0], 0x01, "LOBBY_LIST");
   assertEqual(
@@ -1110,11 +1125,13 @@ Deno.test("WS: room list over the lobby socket", async () => {
     true,
     "asks whether the lobby has a list",
   );
+  assertExists(old, "the old lobby's answer");
   assertEqual(old.publicRooms, true, "an array is a list");
-  assertEqual(old.rooms[0].id, "R1", "room id");
+  assertEquals(old.rooms, [room], "its rooms");
 
   answer = { publicRooms: false, rooms: [] };
   const { result: none } = await query();
+  assertExists(none, "the answer with no list");
   assertEqual(none.publicRooms, false, "no list");
   assertEqual(none.rooms.length, 0, "no rooms");
 });
@@ -1136,11 +1153,8 @@ Deno.test("WS: a lobby's error text is printed as printable text on one line", a
     pair.client.open();
     return pair.client;
   };
-  let error = null;
-  const { output } = await captureOutput(() =>
-    client.wsQueryRooms("wss://quake.example/mp").catch((e) => {
-      error = e;
-    })
+  const { result: error, output } = await captureOutput(() =>
+    rejection(client.wsQueryRooms("wss://quake.example/mp"))
   );
   assertEqual(error !== null, true, "the query still fails");
   assertEqual(
@@ -1158,11 +1172,8 @@ Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () =
       pair.client.open(); // opens, then never replies
       return pair.client;
     };
-    let error = null;
-    await captureOutput(() =>
-      client.wsQueryRooms("wss://quake.example/mp").catch((e) => {
-        error = e;
-      })
+    const { result: error } = await captureOutput(() =>
+      rejection(client.wsQueryRooms("wss://quake.example/mp"))
     );
     assertEqual(error?.message, "Lobby request timed out", "the list's error");
   } finally {
@@ -1174,9 +1185,10 @@ Deno.test("WS: a connect past its deadline closes its socket and returns to the 
   client.wsSetTimeouts({ connectMs: 150 });
   try {
     for (const quiet of [false, true]) {
-      let pair = null;
+      const pairs: FakePair[] = [];
       socketFactory = (url) => {
-        pair = createFakeWebSocketPair(url);
+        const pair = createFakeWebSocketPair(url);
+        pairs.push(pair);
         return pair.client; // never opens
       };
 
@@ -1190,7 +1202,7 @@ Deno.test("WS: a connect past its deadline closes its socket and returns to the 
         watch.restore();
       }
 
-      assert(pair.client.closeCalls.length > 0, "socket closed");
+      assert(pairs[0].client.closeCalls.length > 0, "socket closed");
       assertEqual(
         watch.calls.join(),
         quiet ?
@@ -1208,7 +1220,7 @@ Deno.test("WS: a socket that fails returns to the main menu unless the connect i
   for (const quiet of [false, true]) {
     socketFactory = (url) => {
       const pair = createFakeWebSocketPair(url);
-      queueMicrotask(() => pair.client.onerror?.({}));
+      queueMicrotask(() => pair.client.onerror?.({ type: "error" }));
       return pair.client;
     };
 
@@ -1245,9 +1257,10 @@ Deno.test("WS: a server from before revision 16 refuses the hello, and the clien
     net_framing.HANDSHAKE_REJECT,
     ...new TextEncoder().encode(text),
   ]);
-  let pair = null;
+  const pairs: FakePair[] = [];
   socketFactory = (url) => {
-    pair = createFakeWebSocketPair(url);
+    const pair = createFakeWebSocketPair(url);
+    pairs.push(pair);
     pair.client.open();
     pair.server.send(old);
     return pair.client;
@@ -1262,7 +1275,7 @@ Deno.test("WS: a server from before revision 16 refuses the hello, and the clien
     watch.restore();
   }
   assertEqual(
-    net_framing.netParseHello(pair.client.sent[0]),
+    net_framing.netParseHello(sentBytes(pairs[0].client, 0)),
     ICARO_REVISION,
     "it was sent our revision",
   );
@@ -1307,185 +1320,161 @@ Deno.test("WS: URL helpers", () => {
     assertEqual(netLobbyJoinURL(lobby, bad), null, bad);
   }
 
-  const savedLocation = globalThis.location;
-  try {
-    globalThis.location = {
-      hostname: "localhost",
-      host: "localhost:8000",
-      protocol: "http:",
-      search: "",
-    };
-    assertEqual(
-      client.wsDefaultServer(),
-      "ws://127.0.0.1:4433",
-      "local page uses the local lobby",
-    );
-    globalThis.location = {
-      hostname: "quake.example",
-      host: "quake.example",
-      protocol: "https:",
-      search: "",
-    };
-    assertEqual(
-      client.wsDefaultServer(),
-      "wss://quake.example/mp",
-      "hosted page uses /mp on the same host",
-    );
-    assertEqual(
-      netLobbyServer(),
-      "wss://quake.example/mp",
-      "lobby server default",
-    );
-    globalThis.location = {
-      hostname: "quake.example",
-      host: "quake.example",
-      protocol: "https:",
-      search: "?server=wss://other.example/mp",
-    };
-    assertEqual(
-      netUnconfirmedLobby(),
-      "wss://other.example/mp",
-      "another lobby is asked about",
-    );
-    assertEqual(netLobbyServer(), null, "and refused until a yes");
-    assertEqual(netRtcLobbyURL(), null, "for browser rooms too");
-    netAcceptLobby("wss://other.example/mp");
-    assertEqual(netUnconfirmedLobby(), null, "asked once");
-    assertEqual(
-      netLobbyServer(),
-      "wss://other.example/mp",
-      "?server= wins",
-    );
-    globalThis.location.search = "?server=wss://third.example/mp";
-    assertEqual(
-      netLobbyServer(),
-      null,
-      "a yes covers only the lobby that was asked about",
-    );
-    for (
-      const server of ["wss://quake.example/mp", "wss://QUAKE.example:443/mp"]
-    ) {
-      globalThis.location.search = "?server=" + server;
-      assertEqual(netUnconfirmedLobby(), null, server);
-      assertEqual(netLobbyServer(), "wss://quake.example/mp", server);
-    }
-    globalThis.location = {
-      hostname: "quake.example",
-      host: "quake.example",
-      protocol: "https:",
-      search: "?server=wss://a.example/mp%22;bind%20w%20quit;%22",
-    };
-    assertEqual(
-      netLobbyServer(),
-      null,
-      "crafted ?server= is refused, not replaced by the default",
-    );
-  } finally {
-    globalThis.location = savedLocation;
+  const page = {
+    hostname: "localhost",
+    host: "localhost:8000",
+    protocol: "http:",
+    search: "",
+  };
+  using _location = stubGlobal("location", page);
+  assertEqual(
+    client.wsDefaultServer(),
+    "ws://127.0.0.1:4433",
+    "local page uses the local lobby",
+  );
+  Object.assign(page, {
+    hostname: "quake.example",
+    host: "quake.example",
+    protocol: "https:",
+    search: "",
+  });
+  assertEqual(
+    client.wsDefaultServer(),
+    "wss://quake.example/mp",
+    "hosted page uses /mp on the same host",
+  );
+  assertEqual(
+    netLobbyServer(),
+    "wss://quake.example/mp",
+    "lobby server default",
+  );
+  Object.assign(page, {
+    hostname: "quake.example",
+    host: "quake.example",
+    protocol: "https:",
+    search: "?server=wss://other.example/mp",
+  });
+  assertEqual(
+    netUnconfirmedLobby(),
+    "wss://other.example/mp",
+    "another lobby is asked about",
+  );
+  assertEqual(netLobbyServer(), null, "and refused until a yes");
+  assertEqual(netRtcLobbyURL(), null, "for browser rooms too");
+  netAcceptLobby("wss://other.example/mp");
+  assertEqual(netUnconfirmedLobby(), null, "asked once");
+  assertEqual(
+    netLobbyServer(),
+    "wss://other.example/mp",
+    "?server= wins",
+  );
+  page.search = "?server=wss://third.example/mp";
+  assertEqual(
+    netLobbyServer(),
+    null,
+    "a yes covers only the lobby that was asked about",
+  );
+  for (
+    const server of ["wss://quake.example/mp", "wss://QUAKE.example:443/mp"]
+  ) {
+    page.search = "?server=" + server;
+    assertEqual(netUnconfirmedLobby(), null, server);
+    assertEqual(netLobbyServer(), "wss://quake.example/mp", server);
   }
+  Object.assign(page, {
+    hostname: "quake.example",
+    host: "quake.example",
+    protocol: "https:",
+    search: "?server=wss://a.example/mp%22;bind%20w%20quit;%22",
+  });
+  assertEqual(
+    netLobbyServer(),
+    null,
+    "crafted ?server= is refused, not replaced by the default",
+  );
 });
 
 Deno.test("NET: a page's own lobby is its default, and isn't asked about", () => {
-  const savedLocation = globalThis.location;
-  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   // as the build writes it: without the /lobby the socket adds
   let lobby: string | null = "wss://swarm.example/mp";
-  try {
-    const host = "game.example";
-    globalThis.location = {
-      hostname: host,
-      host,
-      protocol: "https:",
-      search: "",
-    } as Location;
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: {
-        querySelector: (selector: string) =>
-          selector === 'meta[name="icaro-lobby"]' && lobby !== null ?
-            { getAttribute: () => lobby } :
-            null,
-      },
-    });
+  const host = "game.example";
+  const page = { hostname: host, host, protocol: "https:", search: "" };
+  using _location = stubGlobal("location", page);
+  using _document = stubGlobal("document", {
+    querySelector: (selector: string) =>
+      selector === 'meta[name="icaro-lobby"]' && lobby !== null ?
+        { getAttribute: () => lobby } :
+        null,
+  });
 
-    assertEqual(client.wsDefaultServer(), "wss://swarm.example/mp");
-    assertEqual(netLobbyServer(), "wss://swarm.example/mp");
-    assertEqual(
-      client.wsLobbyURL(netLobbyServer()!),
-      "wss://swarm.example/mp/lobby",
-    );
-    assertEqual(netUnconfirmedLobby(), null, "the site chose it");
-    // a link naming another is still asked about, this site's own /mp too
-    globalThis.location.search = "?server=wss://game.example/mp";
-    assertEqual(netUnconfirmedLobby(), "wss://game.example/mp");
-    assertEqual(netLobbyServer(), null, "not before a yes");
-    globalThis.location.search = "";
-    // never ws:, which the build refuses
-    for (const other of ["ws://swarm.example/mp", "https://swarm.example/mp"]) {
-      lobby = other;
-      assertEqual(client.wsDefaultServer(), "wss://game.example/mp", other);
-    }
-    lobby = null;
-    assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
-  } finally {
-    globalThis.location = savedLocation;
-    if (savedDocument !== undefined) {
-      Object.defineProperty(globalThis, "document", savedDocument);
-    } else {
-      delete (globalThis as { document?: unknown }).document;
-    }
+  assertEqual(client.wsDefaultServer(), "wss://swarm.example/mp");
+  const own = netLobbyServer();
+  assertExists(own, "a lobby server");
+  assertEqual(own, "wss://swarm.example/mp");
+  assertEqual(
+    client.wsLobbyURL(own),
+    "wss://swarm.example/mp/lobby",
+  );
+  assertEqual(netUnconfirmedLobby(), null, "the site chose it");
+  // a link naming another is still asked about, this site's own /mp too
+  page.search = "?server=wss://game.example/mp";
+  assertEqual(netUnconfirmedLobby(), "wss://game.example/mp");
+  assertEqual(netLobbyServer(), null, "not before a yes");
+  page.search = "";
+  // never ws:, which the build refuses
+  for (const other of ["ws://swarm.example/mp", "https://swarm.example/mp"]) {
+    lobby = other;
+    assertEqual(client.wsDefaultServer(), "wss://game.example/mp", other);
   }
+  lobby = null;
+  assertEqual(client.wsDefaultServer(), "wss://game.example/mp");
 });
 
 Deno.test("NET: page locality and default lobbies", () => {
-  const savedLocation = globalThis.location;
-  try {
-    const page = (hostname, search = "", protocol = "https:") => {
-      globalThis.location = { hostname, host: hostname, protocol, search };
-    };
+  const location = { hostname: "", host: "", protocol: "", search: "" };
+  using _location = stubGlobal("location", location);
+  const page = (hostname: string, search = "", protocol = "https:") => {
+    Object.assign(location, { hostname, host: hostname, protocol, search });
+  };
 
-    for (
-      const host of ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]", ""]
-    ) {
-      page(host);
-      assertEqual(client.wsDefaultServer(), "ws://127.0.0.1:4433", host);
-    }
-
-    for (const host of ["quake.example", "192.168.1.5", "localhost.example"]) {
-      page(host);
-      assertEqual(client.wsDefaultServer(), "wss://" + host + "/mp", host);
-    }
-
-    // The public page's default lobby is /mp on its own host
-    page("quake.example");
-    assertEqual(
-      netLobbyServer(),
-      "wss://quake.example/mp",
-      "public https page lobby",
-    );
-    page("quake.example", "", "http:");
-    assertEqual(
-      netLobbyServer(),
-      "ws://quake.example/mp",
-      "public http page lobby",
-    );
-    page("quake.example", "?server=");
-    assertEqual(
-      netLobbyServer(),
-      "wss://quake.example/mp",
-      "empty ?server= uses the default",
-    );
-    page("quake.example", "?server=https://mp.example:4433");
-    assertEqual(netLobbyServer(), null, "a lobby is ws:// or wss://");
-  } finally {
-    globalThis.location = savedLocation;
+  for (
+    const host of ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]", ""]
+  ) {
+    page(host);
+    assertEqual(client.wsDefaultServer(), "ws://127.0.0.1:4433", host);
   }
+
+  for (const host of ["quake.example", "192.168.1.5", "localhost.example"]) {
+    page(host);
+    assertEqual(client.wsDefaultServer(), "wss://" + host + "/mp", host);
+  }
+
+  // The public page's default lobby is /mp on its own host
+  page("quake.example");
+  assertEqual(
+    netLobbyServer(),
+    "wss://quake.example/mp",
+    "public https page lobby",
+  );
+  page("quake.example", "", "http:");
+  assertEqual(
+    netLobbyServer(),
+    "ws://quake.example/mp",
+    "public http page lobby",
+  );
+  page("quake.example", "?server=");
+  assertEqual(
+    netLobbyServer(),
+    "wss://quake.example/mp",
+    "empty ?server= uses the default",
+  );
+  page("quake.example", "?server=https://mp.example:4433");
+  assertEqual(netLobbyServer(), null, "a lobby is ws:// or wss://");
 });
 
 Deno.test("WS: WS_Init fails without WebSocket", async () => {
-  const saved = globalThis.WebSocket;
+  const webSocket = stubGlobal("WebSocket", undefined);
   try {
-    delete globalThis.WebSocket;
     const original = console.log;
     console.log = () => {};
     try {
@@ -1494,19 +1483,19 @@ Deno.test("WS: WS_Init fails without WebSocket", async () => {
       console.log = original;
     }
   } finally {
-    globalThis.WebSocket = saved;
+    webSocket[Symbol.dispose]();
     await captureOutput(() => client.wsInit(1));
   }
 });
 
 // A message of n bytes whose every byte depends on its offset
-function patternMessage(n) {
+function patternMessage(n: number) {
   const bytes = new Uint8Array(n);
   for (let i = 0; i < n; i++) bytes[i] = (i * 7 + (i >> 8)) & 0xff;
   return { data: bytes, cursize: n };
 }
 
-function assertPattern(result, n, what) {
+function assertPattern(result: Received, n: number, what: string) {
   assertEqual(result.ret, 1, what + " is reliable");
   assertEqual(result.payload.length, n, what + " size");
   const expected = patternMessage(n).data;
@@ -1530,7 +1519,7 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
       "server sends",
     );
     await waitFor(
-      () => sock.driverdata.pendingMessages.length > 0,
+      () => connection(sock).pendingMessages.length > 0,
       1000,
       "server message",
     );
@@ -1542,7 +1531,7 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
       "client sends",
     );
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length > 0,
+      () => connection(serverSock).pendingMessages.length > 0,
       1000,
       "client message",
     );
@@ -1573,29 +1562,30 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     crypto.getRandomValues(new Uint8Array(16)),
   );
   // Opens a session from ip, sends it data (if any) and waits for it to close
-  const refused = async (ip, data = null) => {
+  const refused = async (ip: string, data: Uint8Array | null = null) => {
     const pair = createFakeWebSocketPair();
     pair.client.readyState = OPEN;
     server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
     if (data !== null) pair.client.send(data);
     await waitFor(() => pair.client.readyState === CLOSED, 2000, "close");
   };
-  const open = (ip) => {
+  const open = (ip: string) => {
     const pair = createFakeWebSocketPair();
     pair.client.readyState = OPEN;
     server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
     return pair;
   };
-  const lines = async (fn, expected) =>
+  const lines = async (fn: () => unknown, expected: string[]) =>
     assertEqual(
       (await captureJoinLog(fn)).join("|"),
       expected.join("|"),
       "log",
     );
-  const request = (headers) =>
-    server.WS_HandleRequest(new Request("http://10.2.0.1:4500/", { headers }), {
-      remoteAddr: { hostname: "10.2.0.1", port: 5000, transport: "tcp" },
-    });
+  const request = (headers: Record<string, string>) =>
+    server.WS_HandleRequest(
+      new Request("http://10.2.0.1:4500/", { headers }),
+      serveInfo("10.2.0.1"),
+    );
 
   try {
     await lines(() => refused("10.2.0.2", new Uint8Array([1, 2, 3])), [
@@ -1711,7 +1701,8 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
 });
 
 Deno.test("isDead: each WebSocket driver says when its own connection is gone", () => {
-  const sock = (driverdata) => ({ driverdata });
+  const sock = (driverdata: unknown) =>
+    Object.assign(new net.NetSocket(), { driverdata });
   assertEqual(client.wsIsDead(sock(null)), true, "client: closed");
   assertEqual(client.wsIsDead(sock({ connected: true, error: null })), false);
   assertEqual(client.wsIsDead(sock({ connected: false, error: null })), true);
@@ -1734,8 +1725,8 @@ Deno.test("WS: silent connections are dropped for newer ones, players are not", 
   try {
     await captureOutput(async () => {
       const { sock, serverSock } = await connectClient();
-      const silent = [];
-      const open = (ip) => {
+      const silent: FakePair[] = [];
+      const open = (ip: string) => {
         const pair = createFakeWebSocketPair();
         silent.push(pair);
         return server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
@@ -1772,11 +1763,11 @@ Deno.test("WS: silent connections are dropped for newer ones, players are not", 
 
 Deno.test("WS: a socket counts against its address until it has closed", async () => {
   const teardown = setupServer({ config: { maxSessionsPerIp: 1 } });
-  const sockets = () => server.WS_GetSessionStatsForTest().sockets;
+  const sockets = () => sessionStats().sockets;
   try {
     await captureOutput(async () => {
       // peers that never answer close()
-      const pairs = [];
+      const pairs: { pair: FakePair; close: () => void }[] = [];
       const open = () => {
         const pair = createFakeWebSocketPair();
         const close = pair.server.close.bind(pair.server);

@@ -3,11 +3,13 @@
 // apps/headless/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
 // the same game: the first goto toward the health pack is stopped by a grunt.
 
-import { assert } from "../../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../../tests/support/assert.ts";
 import {
-  local_open,
-  mcp_session,
-} from "../../../../tests/support/agent_mcp_client.ts";
+  argument_schema,
+  call,
+  ENGINE_TEST,
+  raw,
+} from "../../../../tests/support/agent_session.ts";
 import {
   agentEntities,
   ATTACK_DEFAULT_TICS,
@@ -17,25 +19,7 @@ import { cl } from "../../../../src/client/session.ts";
 import { STAT_SHELLS } from "../../../../src/games/quake/constants.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-// One host per process, kept across tests (local_open, in
-// tests/support/agent_mcp_client.ts)
-const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
-
-let session = null;
-async function raw(name, args) {
-  if (session === null) {
-    session = await mcp_session({ open: local_open });
-  }
-  return await session.raw(name, args);
-}
-
-async function call(name, args = {}) {
-  const r = await raw(name, args);
-  assert(r.isError !== true, name + " failed: " + r.content[0].text);
-  return r.content[0].text;
-}
-
-const first = (text) => text.split("\n")[0];
+const first = (text: string) => text.split("\n")[0];
 // lq_e1m1 starts the player in a train, behind secret doors that open from the
 // far side, so the agent's walk graph can't take it anywhere. lq_e1m2 starts
 // in the open, with grunts in the first hall.
@@ -50,7 +34,7 @@ async function meet_monster() {
   const m = agentEntities(64).find((e) =>
     e.hp !== null && e.visible === true && e.dist < 400
   );
-  assert(m !== undefined, "no monster near after the first goto");
+  assertExists(m, "no monster near after the first goto");
   return m;
 }
 
@@ -59,13 +43,20 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     const m = await meet_monster();
-    const tic = (t) => t.match(/tic=(\d+)/)[1];
+    const tic = (t: string) => {
+      const found = /tic=(\d+)/.exec(t);
+      assertExists(found, "no tic: " + t);
+      return found[1];
+    };
     const before = await call("observe", { ents: 0 });
     const text = await call("turn_to", { id: m.id, ents: 64 });
     assert(first(text).startsWith("turn_to #" + m.id + ": yaw "), text);
     assert(tic(text) === tic(before), "turn_to advanced the game");
     const line = text.split("\n").find((l) => l.startsWith("#" + m.id + " "));
-    const yaw = Number(line.match(/ yaw([+-]\d+)/)[1]);
+    assertExists(line, "#" + m.id + " isn't listed: " + text);
+    const turn = / yaw([+-]\d+)/.exec(line);
+    assertExists(turn, "no yaw: " + line);
+    const yaw = Number(turn[1]);
     assert(Math.abs(yaw) <= 1, "still off by " + yaw + ": " + line);
     assert(!/ pitch[+-]/.test(line), "pitch not aimed: " + line);
 
@@ -108,7 +99,7 @@ Deno.test({
     const far = agentEntities(64).find((e) =>
       e.visible === false && e.hp === null
     );
-    assert(far !== undefined, "something hidden from the start");
+    assertExists(far, "something hidden from the start");
     const shells = cl.stats[STAT_SHELLS];
     const text = first(
       await call("attack", { id: far.id, ents: 0, stop_on_enemy: false }),
@@ -135,20 +126,18 @@ Deno.test({
         ["turn_to", {}],
         ["turn_to", { id: 5, yaw: 10 }],
         ["turn_to", { id: 9999 }],
-      ]
+      ] as const
     ) {
       const r = await raw(name, args);
       assert(r.isError === true, name + " " + JSON.stringify(args) + " ok");
     }
 
-    const list = await session.request("tools/list", {});
-    const props = list.result.tools.find((t) => t.name === "attack")
-      .inputSchema.properties;
-    assert(props.stop_on_enemy?.type === "boolean", "no stop_on_enemy");
-    const schema = props.max_tics;
+    const stop = await argument_schema("attack", "stop_on_enemy");
+    assert(stop.type === "boolean", "no stop_on_enemy");
+    const schema = await argument_schema("attack", "max_tics");
     assert(schema.maximum === ATTACK_MAX_TICS, "max_tics disagrees");
     assert(
-      schema.description.includes("(default " + ATTACK_DEFAULT_TICS + " "),
+      schema.description?.includes("(default " + ATTACK_DEFAULT_TICS + " "),
       "default disagrees: " + schema.description,
     );
   },

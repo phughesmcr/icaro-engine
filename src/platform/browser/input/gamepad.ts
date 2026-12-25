@@ -73,8 +73,9 @@ interface GamepadEdgeState {
 // Gamepad button edge detection (standard mapping)
 let _gpPrev: GamepadEdgeState | null = null;
 
-// A button held while the page had the pad (padNav.take): the game never saw it
-// go down, and it sends nothing until it is let go
+// A button held while the page had the pad (padNav.take), which the game never
+// saw go down, or as the input states were cleared, which sent its key up. It
+// sends nothing until it is let go
 const GP_HELD_OFF = -1;
 // The page had the pad at the last poll
 let gpTaken = false;
@@ -340,10 +341,22 @@ export function gpUpdateRumble(): void {
     ?.catch(gpIgnoreRumbleError);
 }
 
-/** Forgets the buttons that are down, once their keys are up, and stops the rumble */
+/**
+ * Holds off the buttons that are down until they are let go, once
+ * inClearAllStates has sent their keys up, and stops the rumble. Taking them
+ * for up would make the next poll press them again: Start opened the menu, which
+ * drops pointer lock and clears the states, and then closed it.
+ * As in FTEQW, whose ClearAllStates leaves the pad's oldbuttonstate alone.
+ * Deviation: letting go sends no second key up, which could release the same
+ * key held on the keyboard by then.
+ * @see FTEQW engine/client/in_win.c INS_Commands
+ */
 export function gpClearStates(): void {
-  // The gamepad edge state now matches "everything up"
-  _gpPrev = null;
+  if (_gpPrev !== null) {
+    for (const name of GP_BUTTONS) {
+      if (_gpPrev[name] !== 0) _gpPrev[name] = GP_HELD_OFF;
+    }
+  }
 
   // the frame loop that would update the rumble may be about to stop
   gpStopRumble();

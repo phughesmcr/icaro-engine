@@ -19,7 +19,7 @@ import {
 } from "../../../src/platform/key_codes.ts";
 import type { AgentServerEdict } from "./server_truth.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
-import type { NavGraph } from "./walk_grid.ts";
+import type { NavGraph } from "./walk_graph.ts";
 
 // TYPES
 
@@ -332,7 +332,7 @@ interface AgentStore {
   eventSeq: number;
   /** first event not yet returned by agentObserve */
   eventRead: number;
-  /** walk_grid.ts walk graph of the current level, or null */
+  /** walk_graph.ts walk graph of the current level, or null */
   navGraph: NavGraph | null;
   /** agentCancel asked the call running to stop at its next tic */
   cancel: boolean;

@@ -1,5 +1,4 @@
 // parse/svc.ts: achievements, light styles, stats, names and the view.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../../support/assert.ts";
 import { msgState } from "../../../../src/net/msg_read.ts";
@@ -136,8 +135,8 @@ Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
 
 // svc_setview [short], then svc_damage: armor, blood and three zero coords
 const setviewThenDamage = (
-  lo,
-  hi,
+  lo: number,
+  hi: number,
 ) => [5, lo, hi, 19, 5, 10, ...Array(6).fill(0)];
 
 Deno.test("svc_setview refuses a number no entity can have", () => {
