@@ -7,7 +7,7 @@ and loss, run a script and report what each measured. They talk over a real
 WebSocket on `127.0.0.1`; nothing listens on another address. The room and the clients exit when the run ends, however it ends.
 
 ```bash
-deno task netplay path/to/script.js
+deno task netplay path/to/script.ts
 ```
 
 `--pak=<path>` mounts another data set at both ends; without it they use
@@ -186,7 +186,7 @@ older fields are unchanged: `predictionError` and `errors` per client per run
 are what they were.
 
 ```bash
-deno task netplay path/to/script.js  # "runs": 8 in the script
+deno task netplay path/to/script.ts  # "runs": 8 in the script
 ```
 
 Spawns are the largest source of run-to-run noise, and the room's seeded

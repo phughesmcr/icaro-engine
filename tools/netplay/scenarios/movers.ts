@@ -61,12 +61,15 @@ const setKey = (entity: string, name: string, value: string | number) =>
  * them away from the player, 270 towards the player, each 230 units.
  */
 function spawnAtDoors(bsp: Bytes, speed: number, angle?: number): Bytes {
-  const kept = mapEntities(bsp).filter((e) => {
+  const entities = mapEntities(bsp);
+  const pair = ["*15", "*16"].map((model) =>
+    requireEntity(entities, "model", model, "func_door")
+  );
+  const kept = entities.filter((e) => {
     const name = key(e, "classname") ?? "";
     return !name.startsWith("info_player") && !name.startsWith("monster_");
   }).map((e) => {
-    const model = key(e, "model");
-    if (model !== "*15" && model !== "*16") return e;
+    if (!pair.includes(e)) return e;
     const door = setKey(e, "speed", speed);
     return angle === undefined ?
       door :
