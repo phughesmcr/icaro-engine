@@ -6,7 +6,7 @@
 // load the renderer graph in its safe order first.
 import * as THREE from "three/webgpu";
 import type { RendererLike } from "../../../src/platform/vid_state.ts";
-import type { GammaUniforms } from "../../../src/render/materials.ts";
+import type { GammaUniforms } from "../../../src/render/materials/passes.ts";
 import {
   assertEqual,
   assertExists,
