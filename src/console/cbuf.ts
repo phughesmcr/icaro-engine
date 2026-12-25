@@ -23,8 +23,9 @@ const INITIAL_RING_CAPACITY = 16;
 // elsewhere. cbufAddServerText marks each of its commands with CMD_MARK_SERVER,
 // cbufExecute carries the mark to every ';'-separated command of the line,
 // and cmdExecuteString runs a marked command only if cmdServerMayRun allows
-// it (the SERVER_OK flag). Text from the player's own local server is not
-// marked and runs as in C (stufftext.ts clParseStuffText decides).
+// it (the SERVER_OK flag). Text the player's own local server stuffs is not
+// marked and runs as in C (stufftext.ts clParseStuffText decides); a localcmd
+// line that server hands to the page is marked (server_worker_link.ts).
 
 /** Web-only trust mark for local player, config, and local-server commands. */
 export const CMD_MARK_NONE = 0 as const;
@@ -105,6 +106,19 @@ export class CommandBuffer {
     this.#count = 0;
     this.#size = 0;
     this.#wait = false;
+  }
+
+  /** Web-only: drops the text `source` queued that hasn't run yet. */
+  dropSource(source: string): void {
+    for (let left = this.#count; left > 0; left--) {
+      const chunk = this.#peekFront();
+      this.#shiftFront();
+      if (chunk.source === source) {
+        this.#size -= chunk.text.length - chunk.offset;
+      } else {
+        this.#pushBack(chunk);
+      }
+    }
   }
 
   /** Defers remaining buffered commands until the next execute call. */

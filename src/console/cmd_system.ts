@@ -21,6 +21,7 @@ import {
   type CmdFunction,
   type CmdSource,
   cmdState,
+  LOCALCMD_SOURCE,
   srcClient,
   srcCommand,
   type XCommand,
@@ -64,10 +65,11 @@ const BLOCKED_NAME_MAX = 32;
 // (quake-rerelease-qc: quakec, quakec_hipnotic, quakec_rogue, quakec_ctf,
 // quakec_mg1, quakec_mg3) and the main mods' sources (Arcane Dimensions,
 // Copper, Alkaline, progs_dump, LibreQuake), and the text the engine's own
-// server stuffs. No bind, alias, exec, connect or file-writing command has
-// it, nor any that changes state a disconnect can't undo (Arcane
-// Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
-// saved nor kept after disconnect (cvarRestoreServerChanges).
+// server stuffs; menu_credits comes from the rerelease's localcmd calls. No
+// bind, alias, exec, connect or file-writing command has it, nor any that
+// changes state a disconnect can't undo (Arcane Dimensions' gl_texturemode
+// toggle). Any cvar a server changes is neither saved nor kept after
+// disconnect (cvarRestoreServerChanges).
 
 /** Web-only: whether the command running now came from a remote server. */
 export function cmdFromServer(): boolean {
@@ -76,8 +78,8 @@ export function cmdFromServer(): boolean {
 
 /**
  * Web-only: who the command running now came from, as `Cvar.source` records
- * it: `"stuffcmd"` for a remote server's, else the file `exec` read it from,
- * else `"console"`.
+ * it: `"stuffcmd"` for a remote server's, `"localcmd"` for one the server's
+ * QuakeC queued, else the file `exec` read it from, else `"console"`.
  */
 export function cmdTextSource(): string {
   return cmdState.execCtx.fromServer ? "stuffcmd" : cmdState.execCtx.textSource;
@@ -377,6 +379,13 @@ export function cmdExecuteString(
 
     // check cvars
     if (cvarCommand(cmdState.execCtx) === false) {
+      // web-only: a client's line never gets here (srcClient, above)
+      const hook = cmdState.localcmdHook;
+      if (hook !== null && textSource === LOCALCMD_SOURCE) {
+        hook(text);
+        return;
+      }
+
       // Ironwail: a line the player typed (or bound, or an alias of theirs
       // ran) lists what contains the word. Ironwail tells a config's lines
       // by a marker command after them; a line here carries the file exec
@@ -407,6 +416,19 @@ export function cmdSetQcConsoleHook(
   hook: ((text: string) => boolean) | null,
 ): void {
   cmdState.qcConsoleHook = hook;
+}
+
+/**
+ * Web-only: takes the `localcmd` lines that name no command, alias or cvar
+ * here, in place of the "Unknown command" report (null for none). A server in
+ * a Worker hands them to its page, whose half of C's one command buffer has
+ * the client's commands.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_localcmd
+ */
+export function cmdSetLocalcmdHook(
+  hook: ((text: string) => void) | null,
+): void {
+  cmdState.localcmdHook = hook;
 }
 
 /** Web-only: registers a filter (`host.ts`) that injects web defaults and saved configs into `exec`. */

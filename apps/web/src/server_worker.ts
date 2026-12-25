@@ -33,7 +33,11 @@ import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
-import { cbufAddText } from "../../../src/console/cmd.ts";
+import {
+  cbufAddText,
+  cbufDropLocalcmd,
+  cmdSetLocalcmdHook,
+} from "../../../src/console/cmd.ts";
 import {
   cvarCreate,
   cvarFindVar,
@@ -118,6 +122,9 @@ let ready = false;
 const early: unknown[] = [];
 // the page's last spawn or shutdown request: a status says which it follows
 let requestId = 0;
+// the spawn request the running game came from: behind requestId from the
+// page's next request until that spawn's command runs
+let gameId = 0;
 // a spawn whose command runs in the next frame, answered after it
 let spawnPending: { id: number; text: string; spawnCount: number } | null =
   null;
@@ -241,6 +248,7 @@ async function start(init: SWInit): Promise<void> {
   setLocalClient(pageClient);
   hostSetChangelevelFetch(changelevelFetch);
   svSetSpawnNotice(spawnNotice);
+  cmdSetLocalcmdHook(pageCommand);
   composeWorker();
 
   await hostInit(
@@ -384,6 +392,11 @@ function cvarChanged(variable: Cvar): void {
   }
 }
 
+/** QuakeC's `localcmd` of a client command (`menu_credits`, `disconnect`). */
+function pageCommand(text: string): void {
+  post({ t: "command", id: gameId, text });
+}
+
 /** A cvar the page set, set here without telling it back. */
 function setCvar(name: string, value: string): void {
   mirroring = true;
@@ -477,7 +490,11 @@ function sendBoxes(): void {
  * shutdown or another spawn before the frame still replaces it.
  */
 function runFrame(frametime: number): void {
-  if (spawnPending !== null) {
+  if (spawnPending !== null && spawnPending.text !== "") {
+    // what the last game's QuakeC queued, or a `wait` held back, isn't for
+    // this one. FTEQW would run it
+    cbufDropLocalcmd();
+    gameId = spawnPending.id;
     cbufAddText(spawnPending.text);
     spawnPending.text = ""; // once, if the frame throws
   }

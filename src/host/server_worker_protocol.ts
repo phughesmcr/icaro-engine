@@ -183,6 +183,11 @@ export type SWWorkerMessage =
   /** Console text, formatted */
   | { readonly t: "print"; readonly text: string }
   /**
+   * A `localcmd` line that names nothing in the Worker, for the page's
+   * console. `id` is the page's spawn request that started the game
+   */
+  | { readonly t: "command"; readonly id: number; readonly text: string }
+  /**
    * A cvar the server or QuakeC changed. `def` is the registered value of a
    * cvar a program made as saved (cvarCreateProgram): the page makes it too,
    * so its console reaches it and `reset` finds the default
