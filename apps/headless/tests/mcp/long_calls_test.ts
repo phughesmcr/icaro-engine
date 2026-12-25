@@ -7,15 +7,26 @@
 // events, polled and pushed over stdio; a benchmark session's events show what
 // its observations show and no more.
 
-import { assert } from "../../../../tests/support/assert.ts";
+import * as z from "zod";
+import { assert, assertExists } from "../../../../tests/support/assert.ts";
 import {
   mcp_client,
   mcp_connect,
   MODERN_META,
+  type RpcMessage,
+  type ToolArguments,
+  type ToolResult,
 } from "../../../../tests/support/agent_mcp_client.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
+import type { AgentMcpServeOptions, AgentMcpSession } from "../../agent_mcp.ts";
+import type { ExecResult } from "../../mcp/exec.ts";
 import { OBSERVATION_SCHEMA } from "../../mcp/results.ts";
-import { paused_answer, PROGRESS_EVENT } from "../../mcp/long_calls.ts";
+import {
+  paused_answer,
+  type Progress,
+  PROGRESS_EVENT,
+  PROGRESS_SCHEMA,
+} from "../../mcp/long_calls.ts";
 
 // Real children and a MessageChannel the engine keeps: no sanitizers
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
@@ -26,14 +37,93 @@ const TASKS_META = {
   "io.modelcontextprotocol/clientCapabilities": { extensions: { [TASKS]: {} } },
 };
 
-const tic_of = (text) => Number(/\ntic=([0-9]+)/.exec(text)[1]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A pause, with the arguments its resume call has */
+type Paused = {
+  tics: number;
+  limit: number;
+  resume: { tool: string; arguments: { session: string; resume: string } };
+};
+
+/** An observation's fields, as a step, goto or observe answers them */
+type Observed =
+  & Partial<Omit<z.infer<typeof OBSERVATION_SCHEMA>, "paused">>
+  & { paused?: Paused };
+
+/** A call's own result: resultType is there to show that it isn't a task */
+interface CallResult<S = Observed> extends ToolResult<S> {
+  resultType?: string;
+}
+
+/** What a call that became a task answers at once */
+interface TaskMade {
+  resultType: string;
+  taskId: string;
+  status: string;
+}
+
+/** A tasks/get result; result is the call's, once it has completed */
+interface TaskState<S = Observed> {
+  status: string;
+  statusMessage?: string;
+  result?: CallResult<S>;
+}
+
+interface EventTypes {
+  events: { name: string; delivery: string[] }[];
+}
+
+interface Polled {
+  events: { data: Progress }[];
+  cursor: string;
+}
+
+interface Discovered {
+  capabilities: { extensions?: Record<string, unknown> };
+}
+
+// The parts read of an initialize result
+const INIT_SCHEMA = z.object({
+  capabilities: z.looseObject({
+    extensions: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+// The parts read of a notifications/events/event's params
+const PUSHED_SCHEMA = z.object({
+  name: z.string(),
+  data: PROGRESS_SCHEMA,
+  _meta: z.record(z.string(), z.unknown()),
+});
+
+// A response's result, which an error reply hasn't
+function result_of<R>(msg: RpcMessage<R>): R {
+  assertExists(msg.result, "no result: " + JSON.stringify(msg));
+  return msg.result;
+}
+
+// A result's structured output
+function output_of<S>(result: ToolResult<S> | undefined) {
+  const output = result?.structuredContent;
+  assertExists(output, "no structured output: " + JSON.stringify(result));
+  return output;
+}
+
+function tic_of(text: string): number {
+  const m = /\ntic=([0-9]+)/.exec(text);
+  assertExists(m, "no tic: " + text);
+  return Number(m[1]);
+}
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 // A 2026-07-28 connection: each call carries its own _meta
-function modern(options = {}) {
+function modern(options: AgentMcpServeOptions = {}) {
   const c = mcp_connect(options);
-  const call = (name, args, meta = MODERN_META, id) =>
-    c.request("tools/call", { name, arguments: args, _meta: meta }, id);
+  const call = <R = CallResult>(
+    name: string,
+    args: ToolArguments,
+    meta: typeof MODERN_META = MODERN_META,
+    id?: number,
+  ) => c.request<R>("tools/call", { name, arguments: args, _meta: meta }, id);
   // A seeded game in session s1
   const begin = async () => {
     const opened = await call("open", {});
@@ -44,14 +134,16 @@ function modern(options = {}) {
       skill: 1,
       seed: 7,
     });
-    assert(started.result.isError !== true, JSON.stringify(started));
-    return tic_of(started.result.content[0].text);
+    const result = result_of(started);
+    assert(result.isError !== true, JSON.stringify(started));
+    return tic_of(result.content[0].text);
   };
-  const get = (taskId) => c.request("tasks/get", { taskId, _meta: TASKS_META });
+  const get = <S = Observed>(taskId: string) =>
+    c.request<TaskState<S>>("tasks/get", { taskId, _meta: TASKS_META });
   // Waits for a task to leave "working"
-  const settled = async (taskId, ms = 90000) => {
+  const settled = async <S = Observed>(taskId: string, ms = 90000) => {
     for (const end = performance.now() + ms; performance.now() < end;) {
-      const { result } = await get(taskId);
+      const result = result_of(await get<S>(taskId));
       if (result.status !== "working") return result;
       await sleep(50);
     }
@@ -62,13 +154,16 @@ function modern(options = {}) {
 
 // A call, and the calls its pauses ask for, to the end: how many pauses, and
 // the last result
-async function to_the_end(call, args) {
+async function to_the_end(
+  call: ReturnType<typeof modern>["call"],
+  args: ToolArguments,
+) {
   let pauses = 0;
   let a = args;
   for (;;) {
-    const { result } = await call("step", a);
+    const result = result_of(await call("step", a));
     assert(result.isError !== true, JSON.stringify(result));
-    const { paused } = result.structuredContent;
+    const { paused } = output_of(result);
     if (paused === undefined) return { pauses, result };
     assert(++pauses < 100, "it never ends");
     assert(paused.resume.tool === "step", JSON.stringify(paused));
@@ -121,9 +216,10 @@ Deno.test({
       assert(one.pauses === 0, "a call inside its budget paused");
 
       // The first pause: the text, the field, the game where it stopped
-      const first = (await cut.call("step", args)).result;
+      const first = result_of(await cut.call("step", args));
       const text = first.content[0].text;
-      const p = first.structuredContent.paused;
+      const p = output_of(first).paused;
+      assertExists(p, "no pause: " + text);
       assert(
         text.startsWith("step paused after " + p.tics + " tics: it ran 0.3 s"),
         text,
@@ -142,12 +238,13 @@ Deno.test({
       // Going on, as many times as it takes: the same game as one call
       let rest = p.resume.arguments;
       let pauses = 1;
-      let last;
+      let last: CallResult;
       for (;;) {
-        last = (await cut.call("step", rest)).result;
-        if (last.structuredContent.paused === undefined) break;
+        last = result_of(await cut.call("step", rest));
+        const { paused } = output_of(last);
+        if (paused === undefined) break;
         pauses++;
-        rest = last.structuredContent.paused.resume.arguments;
+        rest = paused.resume.arguments;
       }
       assert(pauses > 1, "only " + pauses + " pause");
       const a = one.result.content[0].text.split("\n").slice(-2);
@@ -171,38 +268,44 @@ Deno.test({
     const m = modern({ call_budget: 100 });
     try {
       await m.begin();
-      const r = (await m.call("step", { session: "s1", tics: 4000 })).result;
-      const p = r.structuredContent.paused;
-      assert(p !== undefined, "no pause");
+      const r = result_of(await m.call("step", { session: "s1", tics: 4000 }));
+      const p = output_of(r).paused;
+      assertExists(p, "no pause");
       // the handle with more is refused, and so is an attack with nothing
-      const more = (await m.call("step", {
-        session: "s1",
-        resume: p.resume.arguments.resume,
-        tics: 5,
-      })).result;
+      const more = result_of(
+        await m.call("step", {
+          session: "s1",
+          resume: p.resume.arguments.resume,
+          tics: 5,
+        }),
+      );
       assert(
         more.isError === true &&
           /resume takes the handle and nothing else/.test(more.content[0].text),
         JSON.stringify(more),
       );
-      const bare = (await m.call("attack", { session: "s1" })).result;
+      const bare = result_of(await m.call("attack", { session: "s1" }));
       assert(
         bare.isError === true && /attack takes id/.test(bare.content[0].text),
         JSON.stringify(bare),
       );
       // an observation runs first: the parked step is dropped, and it says so
-      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      const seen = result_of(
+        await m.call("observe", { session: "s1", ents: 0 }),
+      );
       assert(seen.isError !== true, JSON.stringify(seen));
       assert(
-        seen.structuredContent.dropped === "step" &&
+        output_of(seen).dropped === "step" &&
           seen.content[0].text.startsWith("the paused step was dropped"),
         seen.content[0].text,
       );
       // a handle is for one pause
-      const stale = (await m.call("step", {
-        session: "s1",
-        resume: p.resume.arguments.resume,
-      })).result;
+      const stale = result_of(
+        await m.call("step", {
+          session: "s1",
+          resume: p.resume.arguments.resume,
+        }),
+      );
       assert(
         stale.isError === true &&
           /nothing is paused under that handle/.test(stale.content[0].text),
@@ -221,11 +324,12 @@ Deno.test({
     const m = modern({ call_budget: 100 });
     try {
       await m.begin();
-      const r = (await m.call("goto", { session: "s1", pos: [0, 0, 0] }))
-        .result;
+      const r = result_of(
+        await m.call("goto", { session: "s1", pos: [0, 0, 0] }),
+      );
       assert(r.isError !== true, JSON.stringify(r));
-      const p = r.structuredContent.paused;
-      assert(p !== undefined, "no pause: " + r.content[0].text);
+      const p = output_of(r).paused;
+      assertExists(p, "no pause: " + r.content[0].text);
       assert(
         r.content[0].text.startsWith("goto paused after " + p.tics + " tics"),
         r.content[0].text,
@@ -235,7 +339,7 @@ Deno.test({
           typeof p.resume.arguments.resume === "string",
         JSON.stringify(p),
       );
-      assert(r.structuredContent.outcome === undefined, "no outcome yet");
+      assert(output_of(r).outcome === undefined, "no outcome yet");
     } finally {
       await m.c.close();
     }
@@ -251,32 +355,38 @@ Deno.test({
     const legacy = await mcp_client();
     try {
       // what each era is told
-      const d = await m.c.request("server/discover", { _meta: MODERN_META });
-      const ext = d.result.capabilities.extensions;
+      const d = await m.c.request<Discovered>("server/discover", {
+        _meta: MODERN_META,
+      });
+      const { capabilities } = result_of(d);
+      const ext = capabilities.extensions;
       assert(
         ext !== undefined && TASKS in ext &&
           "io.modelcontextprotocol/events" in ext,
-        "discover: " + JSON.stringify(d.result.capabilities),
+        "discover: " + JSON.stringify(capabilities),
       );
+      const init = INIT_SCHEMA.parse(legacy.init);
       assert(
-        legacy.init.capabilities.extensions?.[
+        init.capabilities.extensions?.[
           "io.modelcontextprotocol/events"
         ] === undefined,
-        "initialize: " + JSON.stringify(legacy.init.capabilities),
+        "initialize: " + JSON.stringify(init.capabilities),
       );
 
       const tic0 = await m.begin();
       // without the declaration: the call itself
-      const plain = (await m.call("step", { session: "s1", tics: 5 })).result;
+      const plain = result_of(await m.call("step", { session: "s1", tics: 5 }));
       assert(plain.resultType !== "task", JSON.stringify(plain));
       assert(tic_of(plain.content[0].text) === tic0 + 5, "a plain step");
 
       // with it: a task, at once
-      const made = (await m.call(
-        "step",
-        { session: "s1", tics: 30 },
-        TASKS_META,
-      )).result;
+      const made = result_of(
+        await m.call<TaskMade>(
+          "step",
+          { session: "s1", tics: 30 },
+          TASKS_META,
+        ),
+      );
       assert(made.resultType === "task", JSON.stringify(made));
       assert(
         /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -287,6 +397,7 @@ Deno.test({
       const done = await m.settled(made.taskId);
       assert(done.status === "completed", JSON.stringify(done));
       const result = done.result;
+      assertExists(result, JSON.stringify(done));
       assert(result.isError !== true, JSON.stringify(result));
       assert(tic_of(result.content[0].text) === tic0 + 35, "the task's step");
       const o = OBSERVATION_SCHEMA.parse(result.structuredContent);
@@ -294,8 +405,9 @@ Deno.test({
 
       // not a long call: the call itself, with or without
       for (const meta of [MODERN_META, TASKS_META]) {
-        const seen = (await m.call("observe", { session: "s1", ents: 0 }, meta))
-          .result;
+        const seen = result_of(
+          await m.call("observe", { session: "s1", ents: 0 }, meta),
+        );
         assert(seen.resultType !== "task", "observe: " + JSON.stringify(seen));
         assert(tic_of(seen.content[0].text) === tic0 + 35, "observe");
       }
@@ -313,7 +425,10 @@ Deno.test({
       // a legacy client's long call is a plain one
       const s = await legacy.open();
       await legacy.call("start", { session: s, map: GD_MAPS.level, skill: 1 });
-      const old = await legacy.raw("step", { session: s, tics: 3 });
+      const old: CallResult = await legacy.raw<Observed>("step", {
+        session: s,
+        tics: 3,
+      });
       assert(old.resultType !== "task" && old.content[0].text.includes("tic="));
     } finally {
       await Promise.all([m.c.close(), legacy.close()]);
@@ -329,18 +444,20 @@ Deno.test({
     const m = modern({ task_budget: 300, call_budget: 60000 });
     try {
       await m.begin();
-      const made = (await m.call(
-        "step",
-        { session: "s1", tics: 4000, buttons: "forward" },
-        TASKS_META,
-      )).result;
+      const made = result_of(
+        await m.call<TaskMade>(
+          "step",
+          { session: "s1", tics: 4000, buttons: "forward" },
+          TASKS_META,
+        ),
+      );
       const done = await m.settled(made.taskId);
       assert(done.status === "completed", JSON.stringify(done));
-      const { paused } = done.result.structuredContent;
+      const { paused } = output_of(done.result);
       assert(
         paused !== undefined && paused.limit === 0.3 &&
           paused.resume.arguments.resume.length === 36,
-        JSON.stringify(done.result.structuredContent.paused),
+        JSON.stringify(paused),
       );
     } finally {
       await m.c.close();
@@ -356,11 +473,13 @@ Deno.test({
     const m = modern();
     try {
       const tic0 = await m.begin();
-      const made = (await m.call(
-        "step",
-        { session: "s1", tics: 4320 },
-        TASKS_META,
-      )).result;
+      const made = result_of(
+        await m.call<TaskMade>(
+          "step",
+          { session: "s1", tics: 4320 },
+          TASKS_META,
+        ),
+      );
       assert(made.resultType === "task", JSON.stringify(made));
       await sleep(300);
       const t0 = performance.now();
@@ -369,18 +488,20 @@ Deno.test({
         _meta: TASKS_META,
       });
       assert(cancelled.error === undefined, JSON.stringify(cancelled));
-      const task = (await m.get(made.taskId)).result;
+      const task = result_of(await m.get(made.taskId));
       assert(task.status === "cancelled", JSON.stringify(task));
       // the call stops between tics, and a call after it runs
-      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      const seen = result_of(
+        await m.call("observe", { session: "s1", ents: 0 }),
+      );
       const ms = performance.now() - t0;
       assert(ms < 1500, "the step ran on for " + Math.round(ms) + " ms");
       const tic1 = tic_of(seen.content[0].text);
       assert(tic1 > tic0 && tic1 < tic0 + 4320, tic0 + " -> " + tic1);
-      const next = (await m.call("step", { session: "s1", tics: 1 })).result;
+      const next = result_of(await m.call("step", { session: "s1", tics: 1 }));
       assert(tic_of(next.content[0].text) === tic1 + 1, "the session runs on");
       // the task stays cancelled, whatever the call ended as
-      assert((await m.get(made.taskId)).result.status === "cancelled");
+      assert(result_of(await m.get(made.taskId)).status === "cancelled");
     } finally {
       await m.c.close();
     }
@@ -398,7 +519,9 @@ Deno.test({
       m.call("step", { session: "s1", tics: 4320 }, MODERN_META, 9001); // no reply
       await sleep(300);
       m.c.notify("notifications/cancelled", { requestId: 9001, reason: "t" });
-      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      const seen = result_of(
+        await m.call("observe", { session: "s1", ents: 0 }),
+      );
       const tic1 = tic_of(seen.content[0].text);
       assert(tic1 > tic0 && tic1 < tic0 + 4320, tic0 + " -> " + tic1);
       assert(m.c.unmatched.every((n) => n.method !== undefined), "a reply");
@@ -409,7 +532,8 @@ Deno.test({
 });
 
 // Event data of a poll result, in order
-const polled = (r) => r.result.events.map((e) => e.data);
+const polled = (r: RpcMessage<Polled>) =>
+  result_of(r).events.map((e) => e.data);
 
 Deno.test({
   name:
@@ -420,9 +544,12 @@ Deno.test({
     const legacy = await mcp_client();
     try {
       // Events are 2026-07-28's, with poll and push and no webhook
-      const list = await m.c.request("events/list", { _meta: MODERN_META });
-      assert(list.result.events.length === 1, JSON.stringify(list));
-      const [type] = list.result.events;
+      const list = await m.c.request<EventTypes>("events/list", {
+        _meta: MODERN_META,
+      });
+      const types = result_of(list).events;
+      assert(types.length === 1, JSON.stringify(list));
+      const [type] = types;
       assert(type.name === PROGRESS_EVENT, type.name);
       assert(
         JSON.stringify(type.delivery) === '["poll","push"]',
@@ -431,8 +558,8 @@ Deno.test({
       const none = await legacy.request("events/list", {});
       assert(none.error !== undefined, "a legacy client has no events");
 
-      const poll = (arguments_, cursor) =>
-        m.c.request("events/poll", {
+      const poll = (arguments_: { session?: string }, cursor?: string) =>
+        m.c.request<Polled>("events/poll", {
           name: PROGRESS_EVENT,
           arguments: arguments_,
           ...(cursor !== undefined ? { cursor } : {}),
@@ -443,13 +570,13 @@ Deno.test({
       const all0 = await poll({});
       const s1_0 = await poll({ session: "s1" });
       const s9_0 = await poll({ session: "s9" });
-      assert(all0.result.events.length === 0, JSON.stringify(all0));
+      assert(result_of(all0).events.length === 0, JSON.stringify(all0));
 
       // a call of a few seconds: a "running" event about each second
       await m.call("step", { session: "s1", tics: 3000, ents: 0 });
-      const all = await poll({}, all0.result.cursor);
-      const s1 = await poll({ session: "s1" }, s1_0.result.cursor);
-      const s9 = await poll({ session: "s9" }, s9_0.result.cursor);
+      const all = await poll({}, result_of(all0).cursor);
+      const s1 = await poll({ session: "s1" }, result_of(s1_0).cursor);
+      const s9 = await poll({ session: "s9" }, result_of(s9_0).cursor);
       assert(
         polled(s9).length === 0,
         "another session's: " + polled(s9).length,
@@ -464,33 +591,36 @@ Deno.test({
       let tic = 0;
       for (const e of running) {
         assert(e.session === "s1" && e.call === "step", JSON.stringify(e));
+        assertExists(e.tic, "tic " + e.tic);
         assert(e.tic > tic && e.tic < 3000 + 100, "tic " + e.tic);
         tic = e.tic;
         // the status of an observation, nothing else
         OBSERVATION_SCHEMA.shape.status.unwrap().parse(e.status);
       }
       const end = events.at(-1);
+      assertExists(end, "no events");
       assert(
         end.phase === "ended" && end.ended === "done" &&
           end.status === undefined,
         JSON.stringify(end),
       );
+      assertExists(end.tic, "the end's tic " + end.tic);
       assert(end.tic >= tic, "the end's tic " + end.tic);
 
       // a pause is an end of its own, with the tic it stopped at
       const q = modern({ call_budget: 200 });
       try {
         await q.begin();
-        const p0 = await q.c.request("events/poll", {
+        const p0 = await q.c.request<Polled>("events/poll", {
           name: PROGRESS_EVENT,
           arguments: {},
           _meta: MODERN_META,
         });
         await q.call("step", { session: "s1", tics: 3000, ents: 0 });
-        const p1 = await q.c.request("events/poll", {
+        const p1 = await q.c.request<Polled>("events/poll", {
           name: PROGRESS_EVENT,
           arguments: {},
-          cursor: p0.result.cursor,
+          cursor: result_of(p0).cursor,
           _meta: MODERN_META,
         });
         const last = polled(p1).at(-1);
@@ -518,28 +648,30 @@ Deno.test({
         _meta: MODERN_META,
       }, 77);
       stream.catch(() => {});
-      const made = (await m.call(
-        "step",
-        { session: "s1", tics: 3000, ents: 0 },
-        TASKS_META,
-      )).result;
+      const made = result_of(
+        await m.call<TaskMade>(
+          "step",
+          { session: "s1", tics: 3000, ents: 0 },
+          TASKS_META,
+        ),
+      );
       assert(made.resultType === "task", JSON.stringify(made));
       const done = await m.settled(made.taskId);
       assert(done.status === "completed", JSON.stringify(done));
       await sleep(100);
 
-      const note = (method) =>
+      const note = (method: string) =>
         m.c.unmatched.filter((n) =>
           n.method === "notifications/events/" + method
         );
       assert(note("active").length === 1, "active: " + note("active").length);
-      const pushed = note("event").map((n) => n.params);
+      const pushed = note("event").map((n) => PUSHED_SCHEMA.parse(n.params));
       assert(pushed.length >= 2, "pushed " + pushed.length);
       for (const e of pushed) {
         assert(e.name === PROGRESS_EVENT && e.data.session === "s1", e.name);
         assert(e._meta["io.modelcontextprotocol/subscriptionId"] === 77, "id");
       }
-      assert(pushed.at(-1).data.phase === "ended", "the last is the end");
+      assert(pushed.at(-1)?.data.phase === "ended", "the last is the end");
       assert(
         pushed.some((e) => e.data.phase === "running"),
         "progress while it ran",
@@ -553,7 +685,7 @@ Deno.test({
 
 // A session that isn't a process: its request answers, and sends the progress
 // lines it is given first
-function stand_in(lines, delay = 0) {
+function stand_in(lines: unknown[], delay = 0): AgentMcpSession {
   return {
     ended: null,
     onprogress: null,
@@ -611,30 +743,32 @@ Deno.test({
     const m = modern();
     try {
       await m.begin();
-      const p0 = await m.c.request("events/poll", {
+      const p0 = await m.c.request<Polled>("events/poll", {
         name: PROGRESS_EVENT,
         _meta: MODERN_META,
       });
       const args = { session: "s1", code: EXEC_LOOP, max_tics: 7200 };
 
       // without the declaration it is a call, whose events still come
-      const plain = (await m.call("exec", args)).result;
+      const plain = result_of(
+        await m.call<CallResult<ExecResult>>("exec", args),
+      );
       assert(plain.isError !== true, JSON.stringify(plain));
       assert(plain.resultType !== "task", "a task without the declaration");
       assert(
-        plain.structuredContent.ended === "returned",
+        output_of(plain).ended === "returned",
         plain.content[0].text,
       );
-      const p1 = await m.c.request("events/poll", {
+      const p1 = await m.c.request<Polled>("events/poll", {
         name: PROGRESS_EVENT,
-        cursor: p0.result.cursor,
+        cursor: result_of(p0).cursor,
         _meta: MODERN_META,
       });
       const plain_events = polled(p1).filter((e) => e.call === "exec");
       assert(
         plain_events.some((e) => e.phase === "running" && e.status !== null) &&
-          plain_events.at(-1).phase === "ended" &&
-          plain_events.at(-1).ended === "done",
+          plain_events.at(-1)?.phase === "ended" &&
+          plain_events.at(-1)?.ended === "done",
         JSON.stringify(plain_events),
       );
       for (const e of plain_events.filter((e) => e.phase === "running")) {
@@ -645,31 +779,31 @@ Deno.test({
       }
 
       // with it: a task, settled with the call's result, its status following
-      const made = (await m.call("exec", args, TASKS_META)).result;
+      const made = result_of(await m.call<TaskMade>("exec", args, TASKS_META));
       assert(made.resultType === "task", JSON.stringify(made));
       let message = "";
       for (let i = 0; i < 200 && !/^exec: tic \d+ hp=/.test(message); i++) {
-        const t = (await m.get(made.taskId)).result;
+        const t = result_of(await m.get(made.taskId));
         message = t.statusMessage ?? "";
         if (t.status !== "working") break;
         await sleep(50);
       }
       assert(/^exec: tic \d+ hp=/.test(message), "status message: " + message);
-      const done = await m.settled(made.taskId);
+      const done = await m.settled<ExecResult>(made.taskId);
       assert(done.status === "completed", JSON.stringify(done));
       assert(
-        done.result.structuredContent.ended === "returned",
-        JSON.stringify(done.result.content),
+        output_of(done.result).ended === "returned",
+        JSON.stringify(done.result?.content),
       );
-      const p2 = await m.c.request("events/poll", {
+      const p2 = await m.c.request<Polled>("events/poll", {
         name: PROGRESS_EVENT,
-        cursor: p1.result.cursor,
+        cursor: result_of(p1).cursor,
         _meta: MODERN_META,
       });
       const task_events = polled(p2).filter((e) => e.call === "exec");
       assert(
         task_events.some((e) => e.phase === "running") &&
-          task_events.at(-1).ended === "done",
+          task_events.at(-1)?.ended === "done",
         JSON.stringify(task_events),
       );
     } finally {
@@ -686,12 +820,14 @@ Deno.test({
     const m = modern();
     try {
       const tic0 = await m.begin();
-      const made = (await m.call("exec", {
-        session: "s1",
-        code: EXEC_FOREVER,
-        max_tics: 43200,
-        max_ms: 55000,
-      }, TASKS_META)).result;
+      const made = result_of(
+        await m.call<TaskMade>("exec", {
+          session: "s1",
+          code: EXEC_FOREVER,
+          max_tics: 43200,
+          max_ms: 55000,
+        }, TASKS_META),
+      );
       assert(made.resultType === "task", JSON.stringify(made));
       await sleep(400);
       const cancelled = await m.c.request("tasks/cancel", {
@@ -699,12 +835,14 @@ Deno.test({
         _meta: TASKS_META,
       });
       assert(cancelled.error === undefined, JSON.stringify(cancelled));
-      assert((await m.get(made.taskId)).result.status === "cancelled");
+      assert(result_of(await m.get(made.taskId)).status === "cancelled");
       // the next call waits for the run to let go, then runs
-      const seen = (await m.call("observe", { session: "s1", ents: 0 })).result;
+      const seen = result_of(
+        await m.call("observe", { session: "s1", ents: 0 }),
+      );
       const tic1 = tic_of(seen.content[0].text);
       assert(tic1 > tic0 && tic1 < tic0 + 43200, tic0 + " -> " + tic1);
-      const next = (await m.call("step", { session: "s1", tics: 1 })).result;
+      const next = result_of(await m.call("step", { session: "s1", tics: 1 }));
       assert(tic_of(next.content[0].text) === tic1 + 1, "the session runs on");
     } finally {
       await m.c.close();
@@ -713,20 +851,24 @@ Deno.test({
 });
 
 Deno.test("long_calls: a task whose call ends after tasks/cancel stays cancelled, and the server goes on", async () => {
-  const errors = [];
+  const errors: string[] = [];
   const c = mcp_connect({
     open: () => Promise.resolve(stand_in([], 400)), // ignores the cancel
   });
   const origin = console.error;
   console.error = (m) => errors.push(String(m));
   try {
-    const call = (name, args, meta = MODERN_META) =>
-      c.request("tools/call", { name, arguments: args, _meta: meta });
-    const get = (taskId) =>
-      c.request("tasks/get", { taskId, _meta: TASKS_META });
+    const call = <R = CallResult>(
+      name: string,
+      args: ToolArguments,
+      meta: typeof MODERN_META = MODERN_META,
+    ) => c.request<R>("tools/call", { name, arguments: args, _meta: meta });
+    const get = (taskId: string) =>
+      c.request<TaskState>("tasks/get", { taskId, _meta: TASKS_META });
     await call("open", {});
-    const made = (await call("step", { session: "s1", tics: 2 }, TASKS_META))
-      .result;
+    const made = result_of(
+      await call<TaskMade>("step", { session: "s1", tics: 2 }, TASKS_META),
+    );
     assert(made.resultType === "task", JSON.stringify(made));
     const cancelled = await c.request("tasks/cancel", {
       taskId: made.taskId,
@@ -734,12 +876,12 @@ Deno.test("long_calls: a task whose call ends after tasks/cancel stays cancelled
     });
     assert(cancelled.error === undefined, JSON.stringify(cancelled));
     await sleep(900); // the call ends, as a completed one
-    const task = (await get(made.taskId)).result;
+    const task = result_of(await get(made.taskId));
     assert(task.status === "cancelled", JSON.stringify(task));
     assert(task.result === undefined, "a cancelled task has no result");
     // the server answers, and nothing was reported as an error
     const after = await call("step", { session: "s1", tics: 1 });
-    assert(after.result.isError !== true, JSON.stringify(after));
+    assert(result_of(after).isError !== true, JSON.stringify(after));
     assert(errors.length === 0, "reported: " + errors.join("|"));
   } finally {
     console.error = origin;
@@ -757,7 +899,7 @@ Deno.test("long_calls: an event carries an observation's status and nothing the 
     { tic: 5, status: null },
     "not a line",
   ];
-  const errors = [];
+  const errors: string[] = [];
   const c = mcp_connect({
     profile: "benchmark",
     open: () => Promise.resolve(stand_in(lines)),
@@ -765,18 +907,22 @@ Deno.test("long_calls: an event carries an observation's status and nothing the 
   const origin = console.error;
   console.error = (m) => errors.push(String(m));
   try {
-    const call = (name, args) =>
-      c.request("tools/call", { name, arguments: args, _meta: MODERN_META });
+    const call = (name: string, args: ToolArguments) =>
+      c.request<CallResult>("tools/call", {
+        name,
+        arguments: args,
+        _meta: MODERN_META,
+      });
     await call("open", {});
-    const p0 = await c.request("events/poll", {
+    const p0 = await c.request<Polled>("events/poll", {
       name: PROGRESS_EVENT,
       _meta: MODERN_META,
     });
     const r = await call("step", { session: "s1", tics: 2 });
-    assert(r.result.isError !== true, JSON.stringify(r));
-    const p1 = await c.request("events/poll", {
+    assert(result_of(r).isError !== true, JSON.stringify(r));
+    const p1 = await c.request<Polled>("events/poll", {
       name: PROGRESS_EVENT,
-      cursor: p0.result.cursor,
+      cursor: result_of(p0).cursor,
       _meta: MODERN_META,
     });
     const events = polled(p1);
@@ -808,21 +954,24 @@ Deno.test({
     const m = modern({ profile: "benchmark" });
     try {
       await m.begin();
-      const p0 = await m.c.request("events/poll", {
+      const p0 = await m.c.request<Polled>("events/poll", {
         name: PROGRESS_EVENT,
         _meta: MODERN_META,
       });
       await m.call("step", { session: "s1", tics: 2500, buttons: "forward" });
-      const p1 = await m.c.request("events/poll", {
+      const p1 = await m.c.request<Polled>("events/poll", {
         name: PROGRESS_EVENT,
-        cursor: p0.result.cursor,
+        cursor: result_of(p0).cursor,
         _meta: MODERN_META,
       });
       const events = polled(p1);
       const running = events.filter((e) => e.phase === "running");
       assert(running.length >= 1, JSON.stringify(events));
-      const seen = (await m.call("observe", { session: "s1" })).result
-        .structuredContent;
+      const seen = output_of(
+        result_of(await m.call("observe", { session: "s1" })),
+      );
+      assertExists(seen.status, "no status");
+      assertExists(seen.entities, "no entities");
       for (const e of events) {
         const keys = Object.keys(e).sort().join();
         assert(
@@ -832,6 +981,7 @@ Deno.test({
         );
       }
       for (const e of running) {
+        assertExists(e.status, "no status: " + JSON.stringify(e));
         assert(
           Object.keys(e.status).sort().join() ===
             Object.keys(seen.status).sort().join(),

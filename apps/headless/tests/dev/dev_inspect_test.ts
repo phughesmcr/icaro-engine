@@ -2,7 +2,11 @@
 // Icaro's base and synthetic data. The search path can't be unmounted, so one
 // test mounts the base, and cvars and commands use names of their own.
 
-import { assert, assertJson } from "../../../../tests/support/assert.ts";
+import {
+  assert,
+  assertExists,
+  assertJson,
+} from "../../../../tests/support/assert.ts";
 import { TD_MountBase } from "../../../../tests/support/test_data.ts";
 import * as commands from "../../dev/commands.ts";
 import * as cvars from "../../dev/cvars.ts";
@@ -37,6 +41,7 @@ import {
   comMounts,
   comSetLooseFileBasePaths,
 } from "../../../../src/fs/game_files.ts";
+import type { Pack } from "../../../../src/fs/pak_format.ts";
 import { comArgsState } from "../../../../src/console/args_state.ts";
 import {
   CLIENT_OK,
@@ -45,12 +50,12 @@ import {
 } from "../../../../src/platform/trust.ts";
 
 /** A dev result must reach a session unchanged (it crosses as JSON) */
-function resultJson(result) {
+function resultJson<T>(result: T): T {
   assertJson(JSON.parse(JSON.stringify(result)), result, "not plain JSON");
   return result;
 }
 
-async function sha256(bytes) {
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(
     new Uint8Array(digest),
@@ -62,10 +67,11 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
   cvarRegisterVariable({
     name: "devtest_a",
     string: "1",
+    value: 1,
     archive: false,
     flags: SERVER_OK | URL_SAFE,
   });
-  cvarRegisterVariable({ name: "devtest_b", string: "x" });
+  cvarRegisterVariable({ name: "devtest_b", string: "x", value: 0 });
   cvarSet("devtest_a", "2");
   assert(cvarCreate("devtest_set", "5") !== null, "not created");
 
@@ -102,7 +108,7 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
   assertJson(cvars.find("devtest_").length, 0, "whole name");
 });
 
-const source = (name) => cvars.get(name).source;
+const source = (name: string) => cvars.get(name).source;
 
 /** Runs the command buffer dry */
 function drain() {
@@ -116,9 +122,15 @@ Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
     cvarRegisterVariable({
       name: "devsrc_saved",
       string: "1",
+      value: 1,
       archive: true,
     });
-    cvarRegisterVariable({ name: "devsrc_url", string: "1", flags: URL_SAFE });
+    cvarRegisterVariable({
+      name: "devsrc_url",
+      string: "1",
+      value: 1,
+      flags: URL_SAFE,
+    });
     assertJson(source("devsrc_saved"), "stored", "saved setting");
     assertJson(source("devsrc_url"), "code", "registered");
 
@@ -136,8 +148,13 @@ Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
 Deno.test("dev cvars: source is the console for every cvar command", () => {
   cbufInit();
   cmdInit();
-  cvarRegisterVariable({ name: "devsrc_cmd", string: "0" });
-  cvarRegisterVariable({ name: "devsrc_arch", string: "0", archive: true });
+  cvarRegisterVariable({ name: "devsrc_cmd", string: "0", value: 0 });
+  cvarRegisterVariable({
+    name: "devsrc_arch",
+    string: "0",
+    value: 0,
+    archive: true,
+  });
   try {
     for (
       const command of [
@@ -180,9 +197,13 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
   cbufInit();
   cmdInit();
   for (const name of ["a", "b", "c", "d", "e"]) {
-    cvarRegisterVariable({ name: "devsrc_file_" + name, string: "0" });
+    cvarRegisterVariable({
+      name: "devsrc_file_" + name,
+      string: "0",
+      value: 0,
+    });
   }
-  const add = (name, text) =>
+  const add = (name: string, text: string) =>
     comAddVirtualFile(name, new TextEncoder().encode(text));
   // no newline at the end; an alias, a nested exec and a command after it
   add(
@@ -194,7 +215,7 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
   add("devsrc_inner.cfg", "devsrc_file_d 1");
 
   cbufAddText("exec DevSrc_Outer.cfg\ndevsrc_file_after 1\n");
-  cvarRegisterVariable({ name: "devsrc_file_after", string: "0" });
+  cvarRegisterVariable({ name: "devsrc_file_after", string: "0", value: 0 });
   drain();
 
   assertJson(
@@ -214,7 +235,7 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
 Deno.test("dev cvars: source is console for the command line's +cvar", () => {
   cbufInit();
   cmdInit();
-  cvarRegisterVariable({ name: "devsrc_argv", string: "0" });
+  cvarRegisterVariable({ name: "devsrc_argv", string: "0", value: 0 });
   comAddVirtualFile(
     "devsrc_rc.cfg",
     new TextEncoder().encode("stuffcmds\n"),
@@ -239,6 +260,7 @@ Deno.test("dev cvars: a server's source lasts until its value does", () => {
   cvarRegisterVariable({
     name: "devsrc_server",
     string: "0",
+    value: 0,
     flags: SERVER_OK,
   });
   try {
@@ -275,8 +297,8 @@ Deno.test("dev commands: commands and aliases with their trust flags", () => {
 
   const alias = resultJson(commands.get("devtest_alias"));
   assertJson(alias.command, null, "no command");
-  assertJson(alias.alias.trust, [], "alias trust");
-  assert(alias.alias.value.startsWith("echo hi"), "alias value");
+  assertJson(alias.alias?.trust, [], "alias trust");
+  assert(alias.alias?.value.startsWith("echo hi"), "alias value");
   assertJson(alias.serverMayRun, false, "a server never runs an alias");
 
   const found = resultJson(commands.find("devtest_*"));
@@ -316,7 +338,9 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     assertJson(found.places[1].where, loose[0] + "progs.dat", "loose named");
     assertJson(found.places[1].size, progs.length, "loose size");
     assertJson(found.places[1].sha256, await sha256(progs), "loose hash");
-    const bytes = new Uint8Array(comLoadFile("progs.dat"));
+    const packed = comLoadFile("progs.dat");
+    assertExists(packed, "the pak's progs.dat");
+    const bytes = new Uint8Array(packed);
     assertJson(found.places[0].size, bytes.length, "pak size");
     assertJson(found.places[0].sha256, await sha256(bytes), "pak hash");
     assert(!comMounts().loaded.has("progs.dat"), "find loaded a file");
@@ -406,7 +430,7 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
 });
 
 /** A pak named later.pak holding one file */
-function Dev_SyntheticPak(name, data) {
+function Dev_SyntheticPak(name: string, data: Uint8Array): Pack {
   return comLoadPackFile(
     "later.pak",
     Dev_SyntheticPakBytes(name, data).buffer,
@@ -414,7 +438,10 @@ function Dev_SyntheticPak(name, data) {
 }
 
 /** The bytes of a pak holding one file */
-function Dev_SyntheticPakBytes(name, data) {
+function Dev_SyntheticPakBytes(
+  name: string,
+  data: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(12 + data.length + 64);
   const view = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("PACK"), 0);

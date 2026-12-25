@@ -1,4 +1,4 @@
-// A stand-in for the agent-mcp server (exec_test.js): it starts exec's real
+// A stand-in for the agent-mcp server (exec_test.ts): it starts exec's real
 // runner on a loop that never reads stdin, prints the runner's pid, and waits
 // to be killed. With the argument "starting" it prints the pid at once, before
 // the runner is ready; otherwise as soon as it has sent the code. Run with
