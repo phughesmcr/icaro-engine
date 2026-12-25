@@ -88,6 +88,7 @@ declare global {
     /** gpuErrorProbe's */
     __smokeGpuErrors: string[];
     __smokePipelines: string[];
+    __smokePipelinesPending: number;
     /** devSrcProbe's: the URL of src/, ending in "/" */
     __icaroDevSrc: string;
   }
@@ -608,11 +609,13 @@ export async function webgpuMissing(
 // validation errors to the console, but stops after a few; this sees all of
 // them. Three.js sets device.onuncapturederror itself, so this listens
 // alongside it rather than replacing it.
-// It also counts the render pipelines the page creates, which is how a test
-// sees three.js rebuild the scene's pipelines.
+// It also lists the render pipelines the page creates, which is how a test
+// sees three.js rebuild the scene's pipelines, and counts the ones still being
+// compiled in the background.
 export function gpuErrorProbe(): void {
   window.__smokeGpuErrors = [];
   window.__smokePipelines = [];
+  window.__smokePipelinesPending = 0;
   if (typeof GPUAdapter === "undefined") return;
   const record = (d: GPURenderPipelineDescriptor) => {
     // the colour and depth formats say which render target a pipeline is for
@@ -630,7 +633,9 @@ export function gpuErrorProbe(): void {
   };
   GPUDevice.prototype.createRenderPipelineAsync = function (descriptor) {
     record(descriptor);
-    return createRenderPipelineAsync.call(this, descriptor);
+    window.__smokePipelinesPending++;
+    return createRenderPipelineAsync.call(this, descriptor)
+      .finally(() => window.__smokePipelinesPending--);
   };
   const requestDevice = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = async function (...args) {
@@ -787,6 +792,19 @@ export function isGpuWarning(text: string): boolean {
  */
 export function pipelineLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => window.__smokePipelines);
+}
+
+/**
+ * Waits until no WebGPU render pipeline is being compiled in the background,
+ * as warmup.ts's are: it compiles in stages, and on a slow machine goes on
+ * after the loading plaque has gone. WebGL has none to wait for.
+ */
+export async function waitForPipelines(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => window.__smokePipelinesPending === 0,
+    undefined,
+    { timeout: 60_000, polling: 50 },
+  );
 }
 
 /** Moves the in-page probe's WebGPU errors into problems. */
