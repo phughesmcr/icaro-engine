@@ -1,9 +1,8 @@
 // Tests for the shared Screen Wake Lock (src/platform/browser/wake_lock.ts):
 // reasons, the
 // pending request, the browser's release on hide and the retake on show.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import {
   wakeLockHeld,
   wakeLockHold,
@@ -13,63 +12,85 @@ import {
   wakeLockSetPlatform,
 } from "../../../src/platform/browser/wake_lock.ts";
 
+type FakeNavigator = NonNullable<Parameters<typeof wakeLockSetPlatform>[0]>;
+
+/** Makes a lock, whose drop is the browser taking it (the page was hidden) */
+function makeLock() {
+  const handlers: (() => void)[] = [];
+  const lock = {
+    released: false,
+    addEventListener: (type: string, fn: () => void) => {
+      if (type === "release") handlers.push(fn);
+    },
+    release: () => {
+      lock.drop();
+      return Promise.resolve();
+    },
+    drop: () => {
+      lock.released = true;
+      for (const fn of handlers) fn();
+    },
+  };
+  return lock;
+}
+
 // A fake navigator.wakeLock whose requests resolve when the test says so
 function makePlatform() {
-  const env = { requests: [], locks: [], listeners: [], refuse: false };
-  env.doc = {
+  const requests: PromiseWithResolvers<ReturnType<typeof makeLock>>[] = [];
+  const listeners: { type: string; fn: () => void }[] = [];
+  const doc = {
     visibilityState: "visible",
-    addEventListener: (type, fn) => env.listeners.push({ type, fn }),
+    addEventListener: (type: string, fn: () => void) => {
+      listeners.push({ type, fn });
+    },
   };
-  env.nav = {
+  const nav: FakeNavigator = {
     wakeLock: {
       request: (type) => {
         if (type !== "screen") throw new Error("not a screen lock");
-        return new Promise((resolve, reject) => {
-          env.requests.push({ resolve, reject });
-        });
+        const request = Promise.withResolvers<ReturnType<typeof makeLock>>();
+        requests.push(request);
+        return request.promise;
       },
     },
   };
+  const oldestRequest = () => {
+    const request = requests.shift();
+    assertExists(request, "a request");
+    return request;
+  };
+  const gesture = (type: string) => {
+    for (const l of listeners) if (l.type === type) l.fn();
+  };
+  const refuseNext = async (
+    error: Error = new DOMException("no", "NotAllowedError"),
+  ) => {
+    oldestRequest().reject(error);
+    await settle();
+  };
   // Grant the oldest request
-  env.grant = async () => {
-    const req = env.requests.shift();
-    const handlers = [];
-    const lock = {
-      released: false,
-      addEventListener: (type, fn) => {
-        if (type === "release") handlers.push(fn);
-      },
-      release: () => {
-        lock.released = true;
-        for (const fn of handlers) fn();
-        return Promise.resolve();
-      },
-      // the browser drops it (the page was hidden)
-      drop: () => {
-        lock.released = true;
-        for (const fn of handlers) fn();
-      },
-    };
-    env.locks.push(lock);
-    req.resolve(lock);
+  const grant = async () => {
+    const request = oldestRequest();
+    const lock = makeLock();
+    request.resolve(lock);
     await settle();
     return lock;
   };
-  env.setVisible = (visible) => {
-    env.doc.visibilityState = visible ? "visible" : "hidden";
-    for (const l of env.listeners) {
-      if (l.type === "visibilitychange") l.fn();
-    }
+  const setVisible = (visible: boolean) => {
+    doc.visibilityState = visible ? "visible" : "hidden";
+    gesture("visibilitychange");
   };
-  env.refuseNext = async () => {
-    env.requests.shift().reject(new DOMException("no", "NotAllowedError"));
-    await settle();
+  wakeLockSetPlatform(nav, doc);
+  return {
+    requests,
+    listeners,
+    doc,
+    nav,
+    grant,
+    setVisible,
+    refuseNext,
+    gesture,
   };
-  env.gesture = (type) => {
-    for (const l of env.listeners) if (l.type === type) l.fn();
-  };
-  wakeLockSetPlatform(env.nav, env.doc);
-  return env;
 }
 
 async function settle() {
@@ -156,8 +177,7 @@ Deno.test("WakeLock: a refused request is retried on the next show", async () =>
   console.log = () => {};
   try {
     wakeLockHold("host");
-    env.requests.shift().reject(new Error("NotAllowedError"));
-    await settle();
+    await env.refuseNext(new Error("NotAllowedError"));
     assertEqual(wakeLockHeld(), false, "refused");
     assertEqual(wakeLockPending(), false, "not pending");
     env.setVisible(false);
@@ -174,8 +194,8 @@ Deno.test("WakeLock: a refused request is retried on the next show", async () =>
 Deno.test("WakeLock: a tap asks again after a refusal at load", async () => {
   const env = makePlatform();
   const { log } = console;
-  const logged = [];
-  console.log = (...args) => logged.push(args.join(" "));
+  const logged: string[] = [];
+  console.log = (...args: unknown[]) => logged.push(args.join(" "));
   try {
     wakeLockHold("touch");
     await env.refuseNext();
@@ -255,10 +275,11 @@ Deno.test("WakeLock: taps stop asking where the answer is always no", async () =
 Deno.test("WakeLock: drags the browser takes for no gesture don't use up the taps", async () => {
   const env = makePlatform();
   const { log } = console;
-  const logged = [];
-  console.log = (...args) => logged.push(args);
+  const logged: unknown[][] = [];
+  console.log = (...args: unknown[]) => logged.push(args);
   try {
-    env.nav.userActivation = { isActive: false };
+    const userActivation = { isActive: false };
+    env.nav.userActivation = userActivation;
     wakeLockHold("touch");
     await env.refuseNext();
     for (let i = 0; i < 50; i++) {
@@ -268,7 +289,7 @@ Deno.test("WakeLock: drags the browser takes for no gesture don't use up the tap
     }
     assertEqual(logged.length, 1, "logged once");
 
-    env.nav.userActivation.isActive = true;
+    userActivation.isActive = true;
     env.gesture("touchend");
     await env.grant();
     assertEqual(wakeLockHeld(), true, "the first real tap gets it");

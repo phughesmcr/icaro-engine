@@ -6,9 +6,9 @@
 // runs through the old predicate and the new path: both must accept and
 // refuse the same. The engine runs headless (apps/headless/host.ts), so the
 // flags are the ones the real registrations carry.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertJson } from "../support/assert.ts";
+import type { CvarDesc } from "../../src/platform/cvar_desc.ts";
 import { headlessFrame, headlessInit } from "../../apps/headless/host.ts";
 import { fixedGame } from "../../src/games/client_registry.ts";
 import {
@@ -117,21 +117,21 @@ const OLD_URL_CVARS = Object.freeze([
 ]);
 
 /** The old stuffcmd gate: the first token, lowercased, is on the list */
-function oldServerMayRun(line) {
+function oldServerMayRun(line: string) {
   cmdTokenizeString(line);
   if (cmdArgc() === 0) return null; // no command: neither gate runs
   return OLD_SERVER_ALLOWED.includes(cmdArgv(0).toLowerCase());
 }
 
 /** The new stuffcmd gate, as cmdExecuteString runs it */
-function newServerMayRun(line) {
+function newServerMayRun(line: string) {
   cmdTokenizeString(line);
   if (cmdArgc() === 0) return null;
   return cmdServerMayRun(cmdArgv(0));
 }
 
 /** id's list and QW's rate, but matching a whole word, not a prefix (#294) */
-function listedClientCommand(s) {
+function listedClientCommand(s: string) {
   return [...OLD_CLIENT_PREFIXES, "rate"].some((name) => {
     const n = name.length;
     return s.substring(0, n).toLowerCase() === name &&
@@ -140,8 +140,8 @@ function listedClientCommand(s) {
 }
 
 /** The registered commands and cvars that carry flag, sorted */
-function flagged(flag) {
-  const names = [];
+function flagged(flag: number): string[] {
+  const names: string[] = [];
   for (const cmd of cmdState.cmdFunctions.values()) {
     if ((cmd.flags & flag) !== 0) names.push(cmd.name);
   }
@@ -151,7 +151,7 @@ function flagged(flag) {
   return names.sort();
 }
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(fixedGame("quake"), { pak, menuPorts: null })
 );
 // The headless host has no renderer,
@@ -306,7 +306,7 @@ Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", ()
 });
 
 /** The old ?cfg. path: on the old list, and its value passes the check */
-function oldUrlAccepts(name, raw) {
+function oldUrlAccepts(name: string, raw: string) {
   return OLD_URL_CVARS.includes(name) &&
     urlCfgParseCvarValue(name, raw).error === undefined;
 }
@@ -315,7 +315,7 @@ function oldUrlAccepts(name, raw) {
  * The new ?cfg. path: urlCfgParse passes it and cvarSetTransient would
  * take it (a registered URL_SAFE cvar)
  */
-function newUrlAccepts(name, raw) {
+function newUrlAccepts(name: string, raw: string) {
   const cfg = urlCfgParse(new URLSearchParams([["cfg." + name, raw]]));
   if (cfg.cvars.length !== 1) return false;
   const v = cvarFindVar(name);
@@ -361,7 +361,7 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
 Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
   const plain = new Cvar("zz_trust_plain", "5");
   const safe = new Cvar("zz_trust_safe", "5", false, false, URL_SAFE);
-  const literal = { name: "zz_trust_literal", string: "5", value: 5 };
+  const literal: CvarDesc = { name: "zz_trust_literal", string: "5", value: 5 };
   cvarRegisterVariable(plain);
   cvarRegisterVariable(safe);
   cvarRegisterVariable(literal);
