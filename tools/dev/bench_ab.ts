@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Dev_Checkout, Dev_ResolveRef } from "./checkout.js";
+import { dev_temp_dir } from "./temp_dir.ts";
 
 export type BenchAbSide = "base" | "tree";
 
@@ -298,10 +299,10 @@ async function main(argv: string[]): Promise<number> {
 
   const { bench, ref, rounds, flags } = args;
   const script = `tools/bench/${bench}_bench.js`;
-  const temp = await Deno.makeTempDir({ prefix: "icaro-bench-ab-" });
+  await using temp = await dev_temp_dir("icaro-bench-ab-");
   try {
     const dirs: Record<BenchAbSide, string> = {
-      base: join(temp, "base"),
+      base: join(temp.path, "base"),
       tree: ROOT,
     };
     await Dev_Checkout(sha, dirs.base);
@@ -333,8 +334,6 @@ async function main(argv: string[]): Promise<number> {
   } catch (error) {
     console.error((error as Error).message);
     return 1;
-  } finally {
-    await Deno.remove(temp, { recursive: true });
   }
 }
 

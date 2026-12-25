@@ -574,7 +574,7 @@ let _batched = new Uint8Array(0);
 
 // rDrawViewModel
 
-// Cached objects for XR weapon positioning (Golden Rule #4: no allocations in render loop)
+// Reused every frame to place the XR weapon
 const _xrControllerWorldPos = new THREE.Vector3();
 const _xrControllerQuat = new THREE.Quaternion();
 
@@ -699,7 +699,7 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
 
 // rDrawAliasModel (stub -- full implementation requires mesh.ts)
 
-// Cached buffers for rSetupGL (Golden Rule #4)
+// Reused by rSetupGL, which runs every frame
 const _setupGLForward = new Float32Array(3);
 const _setupGLRight = new Float32Array(3);
 const _setupGLUp = new Float32Array(3);
@@ -787,7 +787,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
       mesh,
       drawCache(t.key[row]),
       (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
-    ); //johnfitz -- entity alpha (gl_entalpha.ts)
+    ); //johnfitz -- entity alpha (entity_alpha.ts)
     mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
       QUAKE_LABEL_GUN :
       t.label[row];
@@ -834,7 +834,7 @@ function rDrawBrushModel(t: InstanceTable, row: number): void {
     cache,
     (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
     t.colormod[row],
-  ); //johnfitz -- entity alpha (gl_entalpha.ts); colormod
+  ); //johnfitz -- entity alpha (entity_alpha.ts); colormod
 }
 
 // rDrawSpriteModel

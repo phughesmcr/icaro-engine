@@ -148,7 +148,7 @@ import {
   clSnapshotPlayersTo,
 } from "./snapshot.ts";
 
-// Cached buffers for clParsePlayerInfo (Golden Rule #4)
+// Reused by every clParsePlayerInfo: one runs for each player in a snapshot
 const _playerinfoOrigin = new Float32Array(3);
 const _playerinfoVelocity = new Float32Array(3);
 const _playerinfoCmdAngles = new Float32Array(3);

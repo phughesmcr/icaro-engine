@@ -1,7 +1,7 @@
-// Web-only developer tool, no Quake equivalent: the netplay harness (Phase 9
-// step 9.4, tools/netplay/README.md). One room on 127.0.0.1 and N headless
-// clients, each in a process of its own with its own network profile, run a
-// script and return what each client measured.
+// Web-only developer tool, no Quake equivalent: the netplay harness
+// (tools/netplay/README.md). One room on 127.0.0.1 and N headless clients, each
+// in a process of its own with its own network profile, run a script and return
+// what each client measured.
 //
 //   deno task netplay <script> [--pak=<path>]
 

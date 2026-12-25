@@ -1,10 +1,9 @@
 // Origin: Icaro
 // Connection lifecycle shared by the browser net drivers
-// (platform/browser/net/websocket.ts and webrtc.ts)
-// New module: C's drivers connect synchronously. Each
-// driver opens, reads, writes and closes its own byte pipe; the connect
-// deadline, the return to the menu on failure and the wait for closing
-// connections are here. It sits beside framing.ts.
+// (platform/browser/net/websocket.ts and webrtc.ts). No C counterpart: C's
+// drivers connect synchronously. Each driver opens, reads, writes and closes
+// its own byte pipe; the connect deadline, the return to the menu on failure
+// and the wait for closing connections are here. It sits beside framing.ts.
 
 import { type JoinFailure, netPort } from "./framing.ts";
 import { sysPageReplaceURL, sysPageURL } from "../platform/sys.ts";

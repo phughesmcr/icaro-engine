@@ -1,16 +1,15 @@
 /**
- * The common builtins in the client program's table (PR 15): the string,
- * math, tokenizer, buffer, hash table, JSON, digest and info builtins the
- * server's table has or Quakespasm-Spiked and FTEQW give both VMs. They are
- * `src/vm/builtins/` (core, math, strings, tokenize, cvars), `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s,
- * shared with the server; the few here need the client (`registercvar`'s cap,
- * `gettime`'s client clock and `getresolution`).
+ * The common builtins in the client program's table: the string, math,
+ * tokenizer, buffer, hash table, JSON, digest and info builtins the server's
+ * table has or Quakespasm-Spiked and FTEQW give both VMs. They are
+ * `src/vm/builtins/` (core, math, strings, tokenize, cvars),
+ * `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s, shared with the
+ * server; the few here need the client (`registercvar`'s cap, `gettime`'s
+ * client clock and `getresolution`).
  *
  * Not built: `base64encode`, `base64decode` and `createbuffer` (they take and
- * give QuakeC pointers, which this VM has not until version 7 programs, PR
- * 27), `gettimed` (a double), `cvars_haveunsaved`, `buf_loadfile` and
- * `buf_writefile` (files, PR 23), and `strippedstringlen` and
- * `decolorizedstring`, which no reference engine has.
+ * give QuakeC pointers), `gettimed` (a double), `cvars_haveunsaved`, and
+ * `strippedstringlen` and `decolorizedstring`, which no reference engine has.
  *
  * Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c
  *

@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only addition (mobile roadmap Tier 2 item 14).
+// Web-only addition.
 //
 // iOS discards background tabs, so a single-player game is lost when the
 // player switches apps. host/commands/save_page.ts hostAutoSave writes the game into a

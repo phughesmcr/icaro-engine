@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c
-// Split out of world_surfaces.ts: the frame clock and an animated material's
-// textures, which the world, water, sky and brush entity code share
-// (R_WarpTime is gl_warp.c's realtime; see its comment).
+// The frame clock and an animated material's textures, which the world, water,
+// sky and brush entity code share (R_WarpTime is gl_warp.c's realtime; see its
+// comment).
 
 import * as THREE from "three";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";

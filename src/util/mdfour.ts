@@ -19,7 +19,7 @@ const SHIFT1 = new Uint8Array([3, 7, 11, 19]);
 const SHIFT2 = new Uint8Array([3, 5, 9, 13]);
 const SHIFT3 = new Uint8Array([3, 9, 11, 15]);
 
-// scratch, so a hash allocates nothing (Golden Rule #4)
+// scratch, so a hash allocates nothing
 const state = new Uint32Array(4);
 const words = new Uint32Array(16);
 const tail = new Uint8Array(2 * BLOCK);

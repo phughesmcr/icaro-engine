@@ -1,6 +1,6 @@
 // Cloudflare Turnstile checks for lobby room creation, and for joining a room
 // hosted in a browser (which gives the joiner TURN credentials), for the
-// Cloudflare lobby Worker (apps/lobby/worker/). New module, with no C counterpart.
+// Cloudflare lobby Worker (apps/lobby/worker/). No C counterpart.
 //
 // A lobby with a sitekey answers a room request that carries no token with
 // LOBBY_VERIFY { sitekey, action }; the client shows the widget

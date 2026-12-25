@@ -170,7 +170,7 @@ export function qAtof(str: string): number {
   return val * sign;
 }
 
-/** Scratch result populated and returned by `scanComToken` (Golden Rule #4). */
+/** The result `scanComToken` fills and returns. */
 export interface ComTokenScan {
   /** The scanned token string, or `""` at EOF. */
   token: string;
@@ -186,9 +186,9 @@ const comTokenScan: ComTokenScan = { token: "", nextPos: -1 };
  * punctuation `{ } ( ) ' :`).
  *
  * Writes into `out` (defaulting to a shared module-level `ComTokenScan` scratch
- * object to avoid per-token allocations, Golden Rule #4). When using the
- * default scratch, callers must read `.token` and `.nextPos` before the next
- * `scanComToken` call.
+ * object, so a token allocates no result). When using the default scratch,
+ * callers must read `.token` and `.nextPos` before the next `scanComToken`
+ * call.
  *
  * With `cEscapes`, a token that starts with `\"` is a C string up to the next
  * unescaped `"`, with the escapes `\n \r \t` (any other escaped character is

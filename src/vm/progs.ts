@@ -595,8 +595,8 @@ function prNewIndex(): PrIndex {
 }
 
 /**
- * How many edicts the client VM's table grows by (not in C, where
- * qcvm->edicts is all max_edicts at load; design: memory on low-end devices)
+ * How many edicts the client VM's table grows by (not in C, where qcvm->edicts
+ * is all max_edicts at load, which costs too much memory on a low-end device)
  */
 const CLIENT_EDICT_CHUNK = 64;
 
