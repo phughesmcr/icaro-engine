@@ -3,12 +3,16 @@
 // Icaro's base (docs/wiki/base-content.md) with its own progs.dat, so the stub
 // server half has Quake's progs profile. stub_game_test.ts is the dedicated
 // server's test, with a progs.dat of the stub's own.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { clParseSvcClientdataIcaro } from "../../src/client/net/parse/svc.ts";
 import { svc_clientdata } from "../../src/net/protocol/protocol_defs.ts";
 import { svWriteQuakeClientdata } from "../../src/server/client_data.ts";
 import { QUAKE_CLIENTDATA_FIELDS } from "../../src/net/protocol/snapshot_state.ts";
+import type {
+  GameClient,
+  GameManifest,
+  RegisteredGame,
+} from "../../src/game-api/game_module.ts";
 import { assert } from "../support/assert.ts";
 import { gameChains, reachableFrom } from "../support/import_graph.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
@@ -50,10 +54,9 @@ const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const SELF = "tests/game-api/stub_client_game_test.ts";
 
 /** How often the engine called each member of the stub's client half. */
-const calls = {};
-const count = (name, result) => () => {
+const calls: Record<string, number> = {};
+const count = (name: string) => () => {
   calls[name] = (calls[name] ?? 0) + 1;
-  return result;
 };
 
 /** A menu with nothing in it: escape opens and closes it. */
@@ -62,7 +65,7 @@ function toggleMenu() {
   keyState.keyDest = keyState.keyDest === key_menu ? key_game : key_menu;
 }
 
-const stubClient = {
+const stubClient: GameClient = {
   initMenus: count("initMenus"),
   initScreen: count("initScreen"),
   initHud: count("initHud"),
@@ -76,7 +79,10 @@ const stubClient = {
   loadPics: () => Promise.resolve(),
   shouldReturnOnError: () => false,
   connectionError: count("connectionError"),
-  hudLines: count("hudLines", 0),
+  hudLines: () => {
+    count("hudLines")();
+    return 0;
+  },
   hudLayoutChanged: () => false,
   hudChanged: count("hudChanged"),
   drawHud: count("drawHud"),
@@ -99,7 +105,7 @@ const stubClient = {
 };
 
 /** What every realm loads of the stub */
-const stubManifest = {
+const stubManifest: GameManifest = {
   name: "stub",
   protocolId: "stub",
   defaultCfg: null,
@@ -111,7 +117,7 @@ const stubManifest = {
   physicsSounds: { landSound: null, splashSound: null },
 };
 
-const stub = {
+const stub: RegisteredGame = {
   manifest: stubManifest,
   server: {
     manifest: stubManifest,
@@ -135,6 +141,7 @@ const stub = {
       tempEntities: {
         init: count("tempEntities.init"),
         parse: count("tempEntities.parse"),
+        spawn: () => false,
         update: count("tempEntities.update"),
       },
       svcs: [],
@@ -144,14 +151,14 @@ const stub = {
 };
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
-  await TD_WithBasePak((pak) =>
+  await TD_WithBasePak((pak: string) =>
     headlessInit({ content: null, choose: () => stub }, {
       pak,
       menuPorts: null,
       serverWorker: true,
     })
   );
-  globalThis.addEventListener("unload", () => headlessServerWorker()!.stop());
+  globalThis.addEventListener("unload", () => headlessServerWorker()?.stop());
 
   assert(gameClientState.client === stubClient, "the stub's GameClient");
   assert(gameClientState.protocolId === "stub", "the stub's protocol id");
