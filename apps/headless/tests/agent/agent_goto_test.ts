@@ -455,6 +455,58 @@ Deno.test({
 });
 
 Deno.test({
+  name: "agent goto: blocked under a lift that is up, it says to step out",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e3m2");
+    const UP = { pos: [-3072, 640, 440], ents: 0, stop_on_enemy: false };
+    const UNDER = [-3072, 640, 160];
+    // lift #7 takes the player up, who is then put back under it
+    await stand(UNDER);
+    await agentStep({}, 200, { ents: 0 });
+    assertEqual(edict(7).v.absmax[2], 417, "the lift is up");
+    await stand(UNDER);
+    const under = first(await call("goto", UP));
+    assert(
+      /: blocked by #7 lift at \S+ \(step out from under the lift and wait for it to come down\) /
+        .test(under),
+      under,
+    );
+    // what it says works
+    await call("goto", { ...UP, pos: [-2916, 752, 152] });
+    await agentStep({}, 300, { ents: 0 });
+    const up = first(await call("goto", UP));
+    assert(/: arrived /.test(up), up);
+  },
+});
+
+Deno.test({
+  name:
+    "agent goto: a lift its button has triggered is ridden, not opened by the button",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e4m4");
+    const DOWN = { pos: [-208, -416, -88], ents: 0, stop_on_enemy: false };
+    await stand([-208, -416, 89]); // on lift #72, by its button
+    const waiting = first(await call("goto", DOWN));
+    assert(
+      /: blocked by #72 lift at \S+ \(opened by button #67\) /.test(waiting),
+      waiting,
+    );
+    // it goes down, and up again with the player on it
+    const use = first(await agentUse(67, { ents: 0, stop_on_enemy: false }));
+    assert(use.startsWith("use #67 button: fired "), use);
+    await agentStep({}, 200, { ents: 0 });
+    const up = first(await call("goto", DOWN));
+    assert(
+      /: blocked by #72 lift at \S+ \(step off the lift and wait for it to go down\) /
+        .test(up),
+      up,
+    );
+  },
+});
+
+Deno.test({
   name: "agent use: walks into a button, which fires and works its door",
   ...ENGINE_TEST,
   fn: async () => {
