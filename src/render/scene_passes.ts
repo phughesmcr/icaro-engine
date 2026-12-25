@@ -20,14 +20,13 @@ import {
   xrSetCamera,
 } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/cvar_desc.ts";
+import { glGetSceneFogNode, glSetSceneFog } from "./materials/nodes.ts";
+import { glCreateSpriteMaterial } from "./materials/sprites.ts";
 import {
-  glCreateSpriteMaterial,
-  glGetSceneFogNode,
   glSetOldWater,
-  glSetSceneFog,
   glSetSkyFog,
   glTintedSpriteMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import { rGammaBeginView, rGammaCorrect } from "./gamma.ts";
 import {
   rPostprocessBeginView,
@@ -574,7 +573,7 @@ let _batched = new Uint8Array(0);
 
 // rDrawViewModel
 
-// Cached objects for XR weapon positioning (Golden Rule #4: no allocations in render loop)
+// Reused every frame to place the XR weapon
 const _xrControllerWorldPos = new THREE.Vector3();
 const _xrControllerQuat = new THREE.Quaternion();
 
@@ -699,7 +698,7 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
 
 // rDrawAliasModel (stub -- full implementation requires mesh.ts)
 
-// Cached buffers for rSetupGL (Golden Rule #4)
+// Reused by rSetupGL, which runs every frame
 const _setupGLForward = new Float32Array(3);
 const _setupGLRight = new Float32Array(3);
 const _setupGLUp = new Float32Array(3);
@@ -787,7 +786,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
       mesh,
       drawCache(t.key[row]),
       (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
-    ); //johnfitz -- entity alpha (gl_entalpha.ts)
+    ); //johnfitz -- entity alpha (entity_alpha.ts)
     mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
       QUAKE_LABEL_GUN :
       t.label[row];
@@ -834,7 +833,7 @@ function rDrawBrushModel(t: InstanceTable, row: number): void {
     cache,
     (t.flags[row] & INSTANCE_ADDITIVE) !== 0,
     t.colormod[row],
-  ); //johnfitz -- entity alpha (gl_entalpha.ts); colormod
+  ); //johnfitz -- entity alpha (entity_alpha.ts); colormod
 }
 
 // rDrawSpriteModel
@@ -1082,14 +1081,14 @@ export function rPolyBlend(): void {
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
 // which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance
-// from the eye. The fog node (materials.ts) does the same, with the density
+// from the eye. The fog node (materials/nodes.ts) does the same, with the density
 // set here as density * 0.85 / 64 (QuakeSpasm uses the older depth fog without
 // the 0.85). In WebXR the scene is scaled to metres
 // (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
 // scene.fog holds the colour and density; three draws scene.fogNode instead
 // (GL_GetSceneFogNode), which blends in display space as Ironwail does.
 // Sky materials opt out of the scene fog (fog: false) and blend toward
-// GL_SetSkyFog in display space (materials.ts), matching Ironwail's
+// GL_SetSkyFog in display space (materials/surfaces.ts), matching Ironwail's
 // r_skyfog.
 let _threeFog: THREE.FogExp2 | null = null;
 

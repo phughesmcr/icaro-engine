@@ -5,7 +5,7 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
 import * as THREE from "three";
 import type { QuakeTexture } from "../../src/render/definitions.ts";
-import type { AliasMaterial } from "../../src/render/materials.ts";
+import type { AliasMaterial } from "../../src/render/materials/alias.ts";
 
 const {
   rAliasMeshAdd,

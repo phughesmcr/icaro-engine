@@ -105,7 +105,7 @@ if (import.meta.main) {
       }
       errors.sort((a, b) => a - b);
       const p95 = errors[Math.ceil(0.95 * errors.length) - 1] ?? 0;
-      const max = errors[errors.length - 1] ?? 0;
+      const max = errors.at(-1) ?? 0;
       console.log(
         `| ${id} | ${along.length} | ${span(along)} | ${span(across)} | ${
           p95.toFixed(2)

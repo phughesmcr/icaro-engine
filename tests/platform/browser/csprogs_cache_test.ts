@@ -1,7 +1,6 @@
 // csprogs_cache.ts: the IndexedDB cache of downloaded programs. Deno has no
 // IndexedDB, so this covers the key and that a missing database is only a miss;
 // the real database is checked in a browser (icaro-browser-check).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 
@@ -38,6 +37,6 @@ Deno.test("csprogs cache: with no IndexedDB a read misses and a write is dropped
     await csprogsCachePort.put(1, 2, new Uint8Array(2));
   } finally {
     if (had !== undefined) Object.defineProperty(globalThis, "indexedDB", had);
-    else delete globalThis.indexedDB;
+    else Reflect.deleteProperty(globalThis, "indexedDB");
   }
 });

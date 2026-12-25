@@ -13,8 +13,10 @@
 
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
-import { glCreateShowTrisMaterial } from "./materials.ts";
-import type { ShowTrisMaterial } from "./materials.ts";
+import {
+  glCreateShowTrisMaterial,
+  type ShowTrisMaterial,
+} from "./materials/passes.ts";
 import type { LineList } from "../platform/ports/scene_port.ts";
 import { vidState } from "../platform/vid_state.ts";
 

@@ -257,7 +257,7 @@ export function csqcEntsInit(): void {
     def !== null && (def.type & ~DEF_SAVEGLOBAL) === ev_float ? def.ofs : -1;
 }
 
-// scratch for the builtins (Golden Rule #4)
+// reused by the builtins, which programs call many times a frame
 const scratchTrace = new Trace();
 // DarkPlaces' and FTEQW's trace_networkentity, if the program has it, -1 if
 // not, and the server's entity that ended the last trace (0 for none)

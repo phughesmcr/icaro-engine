@@ -13,22 +13,22 @@
 // write them after the load. A lost device or context, and stains turned on,
 // have the front-end fill them again from the map's light data.
 //
-// Split out of world_surfaces.ts. SceneResources.loadWorld (world_load.ts)
-// builds the pages' textures over the WorldDesc's planes (rBuildLightmapPlanes)
-// and clearWorld disposes them (rDisposeLightmapAtlas).
+// SceneResources.loadWorld (world_load.ts) builds the pages' textures over the
+// WorldDesc's planes (rBuildLightmapPlanes) and clearWorld disposes them
+// (rDisposeLightmapAtlas).
 
 import * as THREE from "three";
 import { WORLD_ARRAY_MAX_LAYERS } from "./world_arrays.ts";
 import {
   glSetDynamicLightmaps,
   glSetDynamicLightMode,
-  glSetFullbrights,
   glSetFullLight,
   glSetLightmapOnly,
   glSetLightmapScale,
   glSetLightstyles,
   type LightmapTextures,
-} from "./materials.ts";
+} from "./materials/lightmap_nodes.ts";
+import { glSetFullbrights } from "./materials/nodes.ts";
 import { r_lightmap } from "./definitions.ts";
 import { gl_fullbrights } from "./shared/cvars.ts";
 import { gl_overbright } from "./shared/cvars.ts";
@@ -198,7 +198,7 @@ function rUploadLightmapRows(
   );
 }
 
-// rWriteLightmapRows' arguments (Golden Rule #4)
+// rWriteLightmapRows' arguments, reused by every upload
 const _texelDst = {
   texture: null as unknown as GPUTexture,
   origin: { x: 0, y: 0, z: 0 },
@@ -427,7 +427,7 @@ export function rNeedLightmapBlock(n: number): void {
   _blocksOnCard[n] = 1;
 }
 
-// rBlendLightmaps' rows of a page to upload, the block's width (Golden Rule #4)
+// rBlendLightmaps' rows of a page to upload, the block's width; reused
 const _uploadRect = new GLRect();
 _uploadRect.w = BLOCK_WIDTH;
 // Unchanged rows this many between two runs are sent with them: one upload of

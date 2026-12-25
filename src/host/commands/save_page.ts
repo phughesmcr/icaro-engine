@@ -30,15 +30,16 @@ export const web_autosave = new Cvar("web_autosave", "1", true);
 
 // hostAutoSave
 //
-// Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
-// discards background tabs, so web_input.ts calls this when the page is hidden
-// (visibilitychange, pagehide). A local single-player game in progress is saved
-// into the reserved slot "autosave", which the s0-s19 menu slots never touch.
-// The server saves it in its Worker, with the refusals of hostSavegameF and
-// printing nothing (hostAutoSaveServer), after the event; its answer writes the
-// record. A page that is going away doesn't hear back, so the event itself
-// records the game's newest save that is already stored, for the Continue offer
-// to fall back on. the map of the record this page wrote, "" for none
+// Web-only deviation (its rules are in autosave.ts): iOS discards background
+// tabs, so page_focus.ts calls this when the page is hidden (visibilitychange,
+// pagehide). A local single-player game in progress is saved into the reserved
+// slot "autosave", which the s0-s19 menu slots never touch. The server saves it
+// in its Worker, with the refusals of hostSavegameF and printing nothing
+// (hostAutoSaveServer), after the event; its answer writes the record. A page
+// that is going away doesn't hear back, so the event itself records the game's
+// newest save that is already stored, for the Continue offer to fall back on.
+
+// the map of the record this page wrote, "" for none
 let autosaveLastName = "";
 
 export function hostAutoSave(): void {

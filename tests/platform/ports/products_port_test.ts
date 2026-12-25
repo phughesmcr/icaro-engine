@@ -1,6 +1,5 @@
 // src/platform/ports/products_port.ts: reading product facts before productsSet
 // throws rather than falling back to an empty set.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertThrows } from "../../support/assert.ts";
 import { productsGet } from "../../../src/platform/ports/products_port.ts";

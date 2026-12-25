@@ -3,10 +3,9 @@
 // sky comes from the walk's list (frontend/world_vis.ts) and is one batch, a
 // draw a layer; a brush entity's comes from brush_draw.ts, a mesh a face.
 //
-// Split out of world_surfaces.ts: the sky layer and skybox materials, the sky
-// geometry and meshes, and their disposal (rDisposeSkyMaterials). The
-// front-end makes the layers' pixels (frontend/warp.ts) and chooses the box
-// (frontend/sky.ts).
+// This module has the sky layer and skybox materials, the sky geometry and
+// meshes, and their disposal (rDisposeSkyMaterials). The front-end makes the
+// layers' pixels (frontend/warp.ts) and chooses the box (frontend/sky.ts).
 
 import * as THREE from "three";
 import {
@@ -21,7 +20,7 @@ import {
   glSetSkyWind,
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import { threeTables } from "./scene_tables.ts";
 import { asQuakeTexture, type SkySurface } from "./definitions.ts";
 import {
@@ -269,8 +268,8 @@ export function rFastSkyMaterial(): MeshBasicNodeMaterial {
 }
 
 /**
- * Split out of rDrawSkySurfaces (web-only) so rWarmupMeshes can build the sky
- * materials before the first frame. The code is unchanged.
+ * Apart from rDrawSkySurfaces (web-only) so rWarmupMeshes can build the sky
+ * materials before the first frame.
  */
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)

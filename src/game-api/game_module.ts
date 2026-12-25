@@ -35,12 +35,11 @@ import type {
 import type { Renderer } from "../platform/ports/view_port.ts";
 
 /**
- * The game's part of the QuakeC VM profile (prProfile in progs.ts, G3): the
- * header CRC, builtins and extensions. The rest is the engine's: the field
- * layout (globalvars_t in progdefs.ts and entvars_t in entvars.ts, the QuakeC
- * ABI every Quake mod shares) and the server calls
- * edict.ts and monster_move.ts make through edictDeps and monsterMoveDeps.
- * Differs from the 2.7 sketch, as the Phase 4 decisions say.
+ * The game's part of the QuakeC VM profile (prProfile in progs.ts): the header
+ * CRC, builtins and extensions. The rest is the engine's: the field layout
+ * (globalvars_t in progdefs.ts and entvars_t in entvars.ts, the QuakeC ABI
+ * every Quake mod shares) and the server calls edict.ts and monster_move.ts
+ * make through edictDeps and monsterMoveDeps.
  */
 export interface ProgsProfile {
   /** progdefs.h PROGHEADER_CRC: the header CRC a progs.dat must carry */
@@ -146,7 +145,7 @@ export interface GameManifest {
    * The game's console commands (Quake's give), which run on the server. Each
    * realm's registrar adds them, CLIENT_OK, where Host_InitCommands registered
    * give: from the console they are forwarded, and from a client they run the
-   * server half's handler (GameModule.commands). Not in the 2.7 sketch.
+   * server half's handler (GameModule.commands).
    */
   readonly commands: readonly string[];
   /**
@@ -242,7 +241,7 @@ export interface ClientServices {
   readonly drawConsoleBackground: (lines: number) => void;
   /** sLocalSound */
   readonly sLocalSound: (name: string) => void;
-  /** Web-only: the platform's pointer lock (web_input.ts) */
+  /** Web-only: the platform's pointer lock (input/mouse.ts) */
   readonly inRequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net/rooms.ts), or null for a
   // host with no lobby
@@ -262,11 +261,6 @@ export interface ClientCshift {
   percent: number;
 }
 
-/**
- * Client-side game code: menus, HUD and intermission (G4). Every member is
- * bound once when the client is created, so the frame loop's calls allocate
- * nothing.
- */
 /**
  * What a menu row is, and so what its value means:
  * - button: Enter acts, or the row is a line of text that does nothing;
@@ -312,8 +306,8 @@ export interface ClientMenuRow {
 }
 
 /**
- * The open menu, for the accessibility mirror and the agent. name and rows
- * are what the agent used to read from the menu directly.
+ * The open menu, for the accessibility mirror and the agent. name and rows are
+ * what the agent and the mirror read.
  */
 export interface ClientMenuState {
   /** The cursor's row, or -1 when the menu has none */
@@ -326,6 +320,10 @@ export interface ClientMenuState {
   readonly rows: readonly ClientMenuRow[] | null;
 }
 
+/**
+ * Client-side game code: menus, HUD and intermission. Every member is bound
+ * once when the client is created, so the frame loop's calls allocate nothing.
+ */
 export interface GameClient {
   /** mInit (hostInit's initMenus step) */
   initMenus(): void;
@@ -425,9 +423,8 @@ export interface GameClient {
    */
   wheelCoversWeapons(): boolean;
 
-  // The screen, which belongs on GameClient:
-  // core's keys.ts and console.ts and host/commands/ reach it through here
-  // until the engine half of gl_screen.ts moves into core (phase 4D).
+  // The screen: core's keys.ts and console.ts and host/commands/ reach it
+  // through here.
   /** scrUpdateScreen */
   updateScreen(): void;
   /** scrBeginLoadingPlaque */
@@ -563,7 +560,7 @@ export interface ClientGame {
  */
 export interface RegisteredGame {
   readonly manifest: GameManifest;
-  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  /** The server half; null on a page, whose server runs in a Worker. */
   readonly server: GameModule | null;
   /** Null on a dedicated server or in the Worker, which load no client module */
   readonly client: ClientGame | null;

@@ -975,10 +975,10 @@ Deno.test({
   },
 });
 
-// quit used to shut the host down: the Worker, no longer answered, stopped
-// after 60 s, and every later call failed. Each route to it ends the game,
-// and start begins a new one that the Worker still serves. Each route has a
-// session of its own, so the menu or console it opens goes with it.
+// quit must not shut the host down: the Worker, unanswered, would stop after 60
+// s, and every later call would fail. Each route to it ends the game, and start
+// begins a new one that the Worker still serves. Each route has a session of
+// its own, so the menu or console it opens goes with it.
 Deno.test({
   name: "agent_mcp: quitting ends the game and start begins a new one",
   ...ENGINE_TEST,

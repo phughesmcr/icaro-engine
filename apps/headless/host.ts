@@ -452,7 +452,7 @@ export async function headlessInit(
   const chosen = choice.choose();
   const game = pageGame(chosen);
 
-  // No renderer (decision 4): no draw data, external skins, .lit or MD5
+  // No renderer: no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
   const clhost = composeHeadless(
     chosen,

@@ -163,7 +163,7 @@ function steps(
   disp: number[],
   ideal: number[],
 ): netplay_steps_t {
-  const sorted = disp.slice().sort((a, b) => a - b);
+  const sorted = disp.toSorted((a, b) => a - b);
   const rank = (q: number) =>
     sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
   const n = disp.length || 1;
@@ -188,7 +188,7 @@ type shot_t = { at: number; seen: number; origin: number[] };
 function snapshots(samples: netplay_sample_t[]): shot_t[] {
   const shots: shot_t[] = [];
   for (const s of samples) {
-    const last = shots[shots.length - 1];
+    const last = shots.at(-1);
     if (last === undefined || s.serverTime > last.at) {
       shots.push({ at: s.serverTime, seen: s.time, origin: s.server });
     }
@@ -302,7 +302,7 @@ export function snapshot_gaps(
 /** The middle of the values (the mean of the two middle ones if even) */
 export function netplay_median(values: number[]): number {
   if (values.length === 0) return 0;
-  const sorted = values.slice().sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const mid = sorted.length >> 1;
   return sorted.length % 2 === 1 ?
     sorted[mid] :

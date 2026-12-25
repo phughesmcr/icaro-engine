@@ -570,7 +570,7 @@ export function devSrcUrl(root = ROOT) {
   if (existsSync(join(root, "apps", "web", "index.html")) === false) {
     return "/src/";
   }
-  const path = realpathSync(root).split(sep).join("/");
+  const path = realpathSync(root).replaceAll(sep, "/");
   return "/@fs" + (path.startsWith("/") ? "" : "/") + path + "/src/";
 }
 

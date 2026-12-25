@@ -226,7 +226,7 @@ export function svSpawnServer(server: string): void {
   // set up sizebuf data pointers
   sv.datagram.maxsize = MAX_DATAGRAM;
   sv.datagram.cursize = 0;
-  svClearDatagramMarks(); // PROTO-1
+  svClearDatagramMarks();
   sv.datagram.data = sv.datagramBuf;
   sv.datagram.allowoverflow = true; // unreliable messages can be dropped
 

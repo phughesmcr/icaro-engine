@@ -99,7 +99,7 @@ deno task bench-ab build --ref HEAD~1 --rounds 10 -- -maps start,lq_e1m1
 ```
 
 `bench_ab.ts` exports the commit `--ref` names (`checkout.js`) and runs
-`tools/bench/<bench>_bench.js` on it and on the working tree, uncommitted
+`tools/bench/<bench>_bench.ts` (or `.js`) on it and on the working tree, uncommitted
 changes included: base, tree, base, tree, one fresh process at a time. After a
 warm-up run each it times `--rounds` runs a side (5), then prints each timing's
 median, lowest and highest on both sides and the tree's median against the
@@ -165,7 +165,7 @@ pak or the game directory is missing, so the launcher never downloads one. A
 Either is served by the Vite installed in it, under its own `deno.json`, never
 this tree's.
 
-A `ref` must be merge `cf530da` (PR #989, the `core/agent` rename to TypeScript
+A `ref` must be merge `cf530da` (the `core/agent` rename to TypeScript
 names) or later, for `dev-compare` too: the session calls engine functions by
 their current names, so an older commit fails to open with an error such as
 `agent.agentAttach is not a function`.

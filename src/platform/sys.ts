@@ -52,7 +52,7 @@ export function sysError(format: string, ...args: unknown[]): never {
   throw new SysError(error);
 }
 
-// CONSOLE PRINT HOOKS (step 12: breaks the cmd/common/cvar/pak cycle)
+// CONSOLE PRINT HOOKS: sys.ts must not import the console, which imports it
 let _conPrintf: PrintFn | null = null;
 let _conDPrintf: PrintFn | null = null;
 

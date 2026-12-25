@@ -1,8 +1,8 @@
 /**
  * Key table sizes and key-name conversion helpers (`keyLineString`,
- * `keyStringToKeynum`, `keyKeynumToString`). Split out of `keys.ts` (which
- * re-exports them) so console modules can read the edit line and binding table
- * (in `keyState`) without creating an import cycle with `keys.ts`.
+ * `keyStringToKeynum`, `keyKeynumToString`). Apart from `keys.ts` so that
+ * console modules can read the edit line and binding table (in `keyState`)
+ * without creating an import cycle with `keys.ts`.
  *
  * Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
  *
@@ -259,7 +259,7 @@ const keynames: readonly KeyNameEntry[] = [
   { name: "SEMICOLON", keynum: 59 }, // ';' - because a raw semicolon separates commands
 
   // QuakeSpasm: game controller buttons, and Ironwail's d-pad names. An
-  // unbound d-pad direction sends its arrow key (web_input.ts gpGameKey).
+  // unbound d-pad direction sends its arrow key (gamepad.ts gpGameKey).
   { name: "DPAD_UP", keynum: K_DPAD_UP },
   { name: "DPAD_DOWN", keynum: K_DPAD_DOWN },
   { name: "DPAD_LEFT", keynum: K_DPAD_LEFT },

@@ -669,9 +669,9 @@ function clFinishPrecache(soundPrecache: string[]) {
   // local state
   clEntities[0].model = cl.worldmodel = cl.modelPrecache[1];
 
-  // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap).
-  // Client state since the Renderer port: filled before the warm-up so its
-  // frame carries the map's fog (#346).
+  // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap). Fog is
+  // client state: filled before the warm-up so its frame carries the map's fog;
+  // without it the first real frame would rebuild the pipelines.
   fogNewMap(cl.worldmodel);
   if (clState.clRenderer !== null) {
     perfMark("map-newmap-start");

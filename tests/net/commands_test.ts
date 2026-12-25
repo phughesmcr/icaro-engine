@@ -3,9 +3,10 @@
 // netState (src/net/globals.ts), with stub drivers and a fake clock: no
 // network. Its own file because netInit registers the commands once per
 // process, and the transport tests rely on it not having run.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import { fakeWsTransport } from "../support/fake_net_driver.ts";
+import type { LobbyRooms } from "../../src/net/transports.ts";
 import { printed, run, withStubDrivers } from "../support/net_stub_drivers.ts";
 
 const { netSlistF } = await import("../../src/net/commands.ts");
@@ -61,26 +62,32 @@ Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () =>
 const { netSetBrowserTransports } = await import(
   "../../src/net/transports.ts"
 );
-const lobbyReply = { reply: null, fail: null, asked: 0 };
-function withLobby(fn) {
+interface LobbyReply {
+  reply: LobbyRooms;
+  fail: Error | null;
+  asked: number;
+}
+const lobbyReply: LobbyReply = {
+  reply: { publicRooms: false, rooms: [] },
+  fail: null,
+  asked: 0,
+};
+function withLobby(fn: () => Promise<void>): Promise<void> {
   netSetBrowserTransports({
-    ws: {
-      available: () => true,
-      driver: null,
+    ws: fakeWsTransport({
       queryRooms: () => {
         lobbyReply.asked++;
         return lobbyReply.fail !== null ?
           Promise.reject(lobbyReply.fail) :
           Promise.resolve(lobbyReply.reply);
       },
-      toWebSocketURL: (url) => url,
       defaultServer: () => "wss://lobby.test/mp",
       lobbyURL: (url) => url,
-    },
+    }),
   });
   lobbyReply.asked = 0;
   lobbyReply.fail = null;
-  return Promise.resolve(fn()).finally(() => netSetBrowserTransports(null));
+  return fn().finally(() => netSetBrowserTransports(null));
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
