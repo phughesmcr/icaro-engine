@@ -198,11 +198,11 @@ function gameFolder(path) {
 
 /**
  * The sub-layers inside the engine: the folders of src/ that each folder may
- * not import (the structure review's sim < vm < server|client < ui|fx). server/
- * and client/ may not import each other, nor ui/ and fx/; ui/ and fx/ may
- * import client/. client/, ui/, fx/, render/ and host/ run on the page, which
- * has no server: only wire/ and the roots connect server/ (stage 4). A folder
- * with no row here (net/, console/, fs/ and the rest) is not ordered.
+ * not import (sim < vm < server|client < ui|fx). server/ and client/ may not
+ * import each other, nor ui/ and fx/; ui/ and fx/ may import client/. client/,
+ * ui/, fx/, render/ and host/ run on the page, which has no server: only wire/
+ * and the roots connect server/. A folder with no row here (net/, console/, fs/
+ * and the rest) is not ordered.
  */
 const ABOVE = {
   sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
@@ -690,8 +690,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       f.startsWith("apps/headless/")
     ) {
       for (const g of readGlobals(ast)) {
-        if (!globals.has(g.name)) globals.set(g.name, []);
-        globals.get(g.name).push({ file: f, ...g });
+        globals.getOrInsertComputed(g.name, () => []).push({ file: f, ...g });
       }
     }
     for (const imp of readImports(ast)) {
@@ -834,8 +833,8 @@ function checkDuplicates(result, allowed) {
   const okFiles = new Map();
   for (const { names, files } of allowed) {
     for (const name of names) {
-      if (!okFiles.has(name)) okFiles.set(name, new Set());
-      for (const f of files) okFiles.get(name).add(f);
+      const ok = okFiles.getOrInsertComputed(name, () => new Set());
+      for (const f of files) ok.add(f);
     }
   }
   const found = new Map(result.duplicates.map((d) => [d.name, d.files]));

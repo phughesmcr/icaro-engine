@@ -19,11 +19,10 @@ const RULE = "=".repeat(72);
  */
 export async function Client_LibraryLicences(paths, read) {
   const vendored = new Map();
-  for (const path of [...paths].sort()) {
+  for (const path of paths.toSorted()) {
     const parts = path.split("/");
     if (parts[0] !== "vendor" || parts.length < 3) continue;
-    const texts = vendored.get(parts[1]) ?? [];
-    vendored.set(parts[1], texts);
+    const texts = vendored.getOrInsertComputed(parts[1], () => []);
     if (parts.length === 3 && parts[2].startsWith("LICENSE")) texts.push(path);
   }
   const licences = [];

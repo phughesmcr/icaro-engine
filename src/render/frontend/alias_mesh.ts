@@ -1,9 +1,7 @@
 // Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c
-// GL_MakeAliasModelDisplayLists and BuildTris in the core front-end:
-// an .mdl's strips and
-// fans, its poses' vertexes in their order, and the streams the backend makes
-// the model's mesh from (SceneResources.createAliasMesh). Moved from
-// render/mesh.ts.
+// GL_MakeAliasModelDisplayLists and BuildTris in the core front-end: an .mdl's
+// strips and fans, its poses' vertexes in their order, and the streams the
+// backend makes the model's mesh from (SceneResources.createAliasMesh).
 
 import {
   POSEVERT_MISSING,

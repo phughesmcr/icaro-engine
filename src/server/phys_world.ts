@@ -18,7 +18,7 @@ import {
 } from "../sim/trace.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 
-// Cached buffer for svPushEntity (Golden Rule #4)
+// Reused by every svPushEntity
 const _pushentityEnd = new Float32Array(3);
 
 /**

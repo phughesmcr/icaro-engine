@@ -1,8 +1,8 @@
 /**
  * Key table sizes and key-name conversion helpers (`keyLineString`,
- * `keyStringToKeynum`, `keyKeynumToString`). Split out of `keys.ts` (which
- * re-exports them) so console modules can read the edit line and binding table
- * (in `keyState`) without creating an import cycle with `keys.ts`.
+ * `keyStringToKeynum`, `keyKeynumToString`). Apart from `keys.ts` so that
+ * console modules can read the edit line and binding table (in `keyState`)
+ * without creating an import cycle with `keys.ts`.
  *
  * Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
  *

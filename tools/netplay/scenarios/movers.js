@@ -1,11 +1,10 @@
-// Web-only developer tool, no Quake equivalent: Phase 9 step 9.17's lift and
-// door cells on LibreQuake (the netplay baseline's G11, #611),
-// and train cells. One client rides a func_plat or a func_train, or walks
-// into a pair of sliding doors as they
-// open, and its prediction error is measured per acknowledged move, with the
-// view's corrections after and before smoothing. "from 3rd" leaves out each
-// run's first two acks: the first is predicted from the only snapshot there is,
-// which can't show motion, and the second before prediction.ts has measured the
+// Web-only developer tool, no Quake equivalent: the netplay harness's lift,
+// door and train cells on LibreQuake. One client rides a func_plat or a
+// func_train, or walks into a pair of sliding doors as they open, and its
+// prediction error is measured per acknowledged move, with the view's
+// corrections after and before smoothing. "from 3rd" leaves out each run's
+// first two acks: the first is predicted from the only snapshot there is, which
+// can't show motion, and the second before prediction.ts has measured the
 // server's frame.
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \

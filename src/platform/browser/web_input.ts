@@ -672,7 +672,7 @@ function gpGetPrimary(): Gamepad | null {
   return null;
 }
 
-// Stick scratch vectors, [ x, y ] (Golden Rule #4)
+// Stick vectors, [ x, y ], reused every frame
 const _gpMove = new Float32Array(2);
 const _gpLook = new Float32Array(2);
 
@@ -2093,7 +2093,7 @@ function inSetTouchMode(on: boolean): void {
   }
 }
 
-// Decide touch vs mouse per input event (IN-2)
+// Decide touch vs mouse per input event
 function handlePointerDown(event: PointerEvent): void {
   if (!inInitialized) return;
   inResumeFromHide();

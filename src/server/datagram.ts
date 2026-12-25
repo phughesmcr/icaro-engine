@@ -98,7 +98,7 @@ export function svClearDatagram() {
   szClear(sv.datagram);
   sv.datagram.overflowed = false;
   svMulticastClear();
-  svClearDatagramMarks(); // PROTO-1
+  svClearDatagramMarks();
 }
 
 /**
@@ -432,10 +432,10 @@ function svSendClientDatagram(client: Client): boolean {
   _scdMsg.allowoverflow = false;
   _scdMsg.overflowed = false;
   _scdMsg.cursize = 0;
-  // johnfitz/QuakeSpasm: a nonlocal client gets a smaller limit. The
-  // playerinfo and packet entity writers stop at msg.maxsize and defer the
-  // rest; sv.datagram is appended below, whole if it fits, else as many of
-  // its first messages as fit (svCopyServerDatagram, PROTO-1).
+  // johnfitz/QuakeSpasm: a nonlocal client gets a smaller limit. The playerinfo
+  // and packet entity writers stop at msg.maxsize and defer the rest;
+  // sv.datagram is appended below, whole if it fits, else as many of its first
+  // messages as fit (svCopyServerDatagram).
   _scdMsg.maxsize = svClientDatagramSize(client.netconnection!);
 
   msgWriteByte(_scdMsg, svc_time);

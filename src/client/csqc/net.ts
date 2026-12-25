@@ -22,7 +22,7 @@
  * - `sendevent` takes strings, floats, vectors, entities and 32-bit integers
  *   (`s f v e i u`): this VM has no double or 64-bit types, so `F`, `I` and `U`
  *   are a warning and the event is not sent. Before signon is over the event
- *   is held and sent after `begin`, as a `cmd` is (program.ts, PR 2).
+ *   is held and sent after `begin`, as a `cmd` is (program.ts).
  * - `ReadPicture` reads the picture's name and skips its data; nothing is
  *   downloaded or precached.
  *

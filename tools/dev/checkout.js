@@ -44,8 +44,8 @@ export async function Dev_ResolveRef(ref) {
       "--end-of-options",
       ref + "^{commit}",
     ], ROOT);
-  } catch {
-    throw new Error("no commit " + JSON.stringify(ref));
+  } catch (e) {
+    throw new Error("no commit " + JSON.stringify(ref), { cause: e });
   }
 }
 

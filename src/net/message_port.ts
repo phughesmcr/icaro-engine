@@ -19,10 +19,10 @@
  * that many small messages don't each take a fresh buffer.
  *
  * Messages travel in ArrayBuffers that are transferred, not copied, and the
- * reader sends them back once read, so after the first few messages no
- * buffer is allocated (Golden Rule #4). postMessage still allocates its
- * envelope and the receiver a view of each buffer; no Web API avoids that
- * without SharedArrayBuffer, which needs cross-origin isolation.
+ * reader sends them back once read, so after the first few messages no buffer
+ * is allocated. postMessage still allocates its envelope and the receiver a
+ * view of each buffer; no Web API avoids that without SharedArrayBuffer, which
+ * needs cross-origin isolation.
  *
  * Each connection has an id, so a message for one that has closed is
  * dropped rather than read by the next. Other messages on the port (the

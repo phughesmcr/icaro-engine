@@ -19,6 +19,7 @@ import { Png_Encode } from "../formats/png.js";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "./diff.js";
 import { dev_script_path } from "./run.ts";
+import { dev_temp_dir } from "./temp_dir.ts";
 import {
   dev_open,
   type DevOpenOptions,
@@ -269,40 +270,36 @@ export async function dev_compare(
   }
 
   // one export for every run, beside the working tree
-  const temp = await Deno.makeTempDir({ prefix: "icaro-compare-" });
+  await using temp = await dev_temp_dir("icaro-compare-");
   let same = true;
-  try {
-    const checkout = join(temp, "checkout");
-    const sha = await Dev_Checkout(args.ref, checkout);
-    await Deno.mkdir(OUT, { recursive: true });
-    const out = await Deno.makeTempDir({ dir: OUT, prefix: "compare-" });
-    report("against " + args.ref + " (" + sha.slice(0, 9) + "), in " + out);
+  const checkout = join(temp.path, "checkout");
+  const sha = await Dev_Checkout(args.ref, checkout);
+  await Deno.mkdir(OUT, { recursive: true });
+  const out = await Deno.makeTempDir({ dir: OUT, prefix: "compare-" });
+  report("against " + args.ref + " (" + sha.slice(0, 9) + "), in " + out);
 
-    for (const renderer of args.renderers) {
-      const run = (side: DevSide) =>
-        capture(
-          module.default,
-          side,
-          renderer,
-          side === "tree" ? null : checkout,
-          join(out, renderer, side),
-        );
-      const ref = await run("ref");
-      const again = await run("again");
-      const tree = await run("tree");
-      const results = await dev_compare_shots(
-        ref,
-        again,
-        tree,
-        join(out, renderer, "diff"),
+  for (const renderer of args.renderers) {
+    const run = (side: DevSide) =>
+      capture(
+        module.default,
+        side,
+        renderer,
+        side === "tree" ? null : checkout,
+        join(out, renderer, side),
       );
-      for (const result of results) {
-        report(dev_compare_line(renderer, result));
-        if (result.status !== "same") same = false;
-      }
+    const ref = await run("ref");
+    const again = await run("again");
+    const tree = await run("tree");
+    const results = await dev_compare_shots(
+      ref,
+      again,
+      tree,
+      join(out, renderer, "diff"),
+    );
+    for (const result of results) {
+      report(dev_compare_line(renderer, result));
+      if (result.status !== "same") same = false;
     }
-  } finally {
-    await Deno.remove(temp, { recursive: true });
   }
   return same;
 }

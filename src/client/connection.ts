@@ -453,8 +453,7 @@ export function clDisconnect(retry = false): void {
   }
 
   if (lost === true) {
-    // hostError, which a lost connection used to reach, did this: a drop
-    // during a map change would otherwise hide the retries behind the
+    // A drop during a map change would otherwise hide the retries behind the
     // loading plaque
     clientScreen.scrEndLoadingPlaque();
     clrConnectionLost();
