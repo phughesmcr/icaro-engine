@@ -1,5 +1,4 @@
 // pvs.ts: the fat PVS and the skyroom.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
 import { sv } from "../../src/server/state.ts";
@@ -12,6 +11,7 @@ import {
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { SOLID_PORTAL } from "../../src/sim/limits.ts";
 import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { serverState } from "../support/server_state.ts";
 import { withSavedServer } from "../support/sv_client_fixtures.ts";
@@ -69,6 +69,15 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     svAddSkyRoomToPVS(org);
     assert(pvs[0] === 3, `with the skyroom: ${pvs[0]}`);
     assert(org[0] === 0, "the view origin is left alone");
+
+    // its camera moves with the viewer, at paralax: x 60, then 40
+    // as Quakespasm-Spiked; FTEQW adds only the fixed point
+    for (const [x, seen] of [[-80, 3], [-120, 1]]) {
+      org[0] = x;
+      pvs = svFatPVS(org);
+      svAddSkyRoomToPVS(org);
+      assert(pvs[0] === seen, `from x ${x}: ${pvs[0]}`);
+    }
     sv.skyroomPos = null;
   });
 });
@@ -94,7 +103,7 @@ Deno.test("a portal in the PVS adds what its partner faces", () => {
     serverState.sv = sv;
     svClearWorld(sv.world);
     // the viewer at the origin sees leaf 1, x > 50, which sees leaf 2
-    const portal = (ent, x, yaw, skin) => {
+    const portal = (ent: Edict, x: number, yaw: number, skin: number) => {
       ent.v.origin.set([x, 0, 0]);
       ent.v.angles.set([0, yaw, 0]);
       ent.v.mins.set([-1, -32, -32]);

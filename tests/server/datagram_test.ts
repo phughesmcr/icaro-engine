@@ -1,7 +1,6 @@
 // datagram.ts: a client's datagram size and rate.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { svSetIdealPitch } from "../../src/server/client_think.ts";
 import { edFindFieldOffset, prExtfields } from "../../src/vm/edict.ts";
@@ -32,15 +31,21 @@ import {
   netDrivers,
   NetSocket,
 } from "../../src/net/socket.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");
 
 const FAKE_DRIVER = MAX_NET_DRIVERS - 1;
 
+/** An open connection over the driver numbered `driver` */
+function connection(driver: number): NetSocket {
+  return Object.assign(new NetSocket(), { driver });
+}
+
 /** Snapshots of `size` bytes a client takes from a 20 Hz server */
-function paced(rate, size, seconds) {
+function paced(rate: number, size: number, seconds: number) {
   const client = new Client();
-  client.netconnection = { driver: 1 };
+  client.netconnection = connection(1);
   client.rate.bytesPerSec = rate;
   let bytes = 0;
   let last = 100;
@@ -114,7 +119,8 @@ Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
   assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM_ID, "zero");
 
   for (const v of [-1, NaN, Infinity, undefined, null, "1200"]) {
-    sock.maxdatagram = v;
+    // Object.assign, as some of these aren't numbers
+    Object.assign(sock, { maxdatagram: v });
     assertEqual(
       svClientDatagramSize(sock),
       MAX_DATAGRAM_ID,
@@ -123,11 +129,8 @@ Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
   }
 
   // a driver that never sets the field (as the fakes in sv_signon_test.ts)
-  assertEqual(
-    svClientDatagramSize({ driver: 0, disconnected: false }),
-    MAX_DATAGRAM_ID,
-    "no field",
-  );
+  Reflect.deleteProperty(sock, "maxdatagram");
+  assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM_ID, "no field");
 });
 
 Deno.test("a client's rate holds its bytes down without long gaps (QW Netchan_CanPacket)", () => {
@@ -142,11 +145,11 @@ Deno.test("a client's rate holds its bytes down without long gaps (QW Netchan_Ca
 Deno.test("loopback has no budget, and a paused server owes nothing", () => {
   const client = new Client();
   client.rate.bytesPerSec = 500;
-  client.netconnection = { driver: 0 };
+  client.netconnection = connection(0);
   svRateCharge(client, 5000, 100);
   assertEqual(client.rate.cleartime, 0, "loopback");
 
-  client.netconnection = { driver: 1 };
+  client.netconnection = connection(1);
   svRateCharge(client, 5000, 100);
   assertEqual(client.rate.cleartime, 110.02, "owed");
   const paused = sv.paused;
@@ -162,23 +165,25 @@ Deno.test("loopback has no budget, and a paused server owes nothing", () => {
 Deno.test("a customizer that changes sv_player is seen by the next client's ideal pitch", async () => {
   const { serverRealm } = await import("../support/server_realm.ts");
   await serverRealm({ argv: ["-listen", "4"], map: "next" });
-  const [p1, p2] = [sv.edicts[1], sv.edicts[2]];
-  const start = sv.edicts.find((e) =>
+  const { edicts } = sv;
+  assertExists(edicts);
+  const [p1, p2] = [edicts[1], edicts[2]];
+  const start = edicts.find((e) =>
     !e.free && prGetString(e.v.classname) === "info_player_start"
   );
+  assertExists(start, "no info_player_start");
   for (const client of svs.clients.slice(0, 2)) {
     client.active = client.spawned = true;
     client.message.data = client.msgbuf;
     client.message.maxsize = client.msgbuf.length;
-    client.netconnection = { driver: FAKE_DRIVER, disconnected: false };
+    client.netconnection = connection(FAKE_DRIVER);
   }
-  netDrivers[FAKE_DRIVER] = {
-    initialized: true,
+  netDrivers[FAKE_DRIVER] = fakeNetDriver({
     canSendMessage: () => true,
     canSendUnreliableMessage: () => true,
     qSendMessage: () => 1,
     sendUnreliableMessage: () => 1,
-  };
+  });
   for (const ent of [p1, p2]) {
     ent.v.origin.set(start.v.origin);
     ent.v.view_ofs[2] = 22;
