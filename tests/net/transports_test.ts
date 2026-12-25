@@ -1,7 +1,7 @@
 // src/net/transports.ts: the local driver that takes loopback's place.
 
 import { assertEqual } from "../support/assert.ts";
-import type { QSocket } from "../../src/net/framing.ts";
+import type { NetDriver, QSocket } from "../../src/net/framing.ts";
 import { fakeNetDriver } from "../support/fake_net_driver.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -22,14 +22,17 @@ wireServerPorts(noClientPorts);
 Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and the local-socket checks", () => {
   const saved = net.netDrivers[0];
   const ours = Object.assign(new net.NetSocket(), { address: "page" });
-  const local = {
+  const local: NetDriver & {
+    side: "client" | "server";
+    isConnection(sock: QSocket | null): boolean;
+  } = {
     ...fakeNetDriver({
       name: "MessagePort",
       initialized: false,
       init: () => true,
     }),
-    side: "client" as "client" | "server",
-    isConnection: (sock: QSocket | null) => sock === ours,
+    side: "client",
+    isConnection: (sock) => sock === ours,
   };
   try {
     netSetLocalDriver(local);

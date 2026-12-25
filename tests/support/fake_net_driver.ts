@@ -5,7 +5,7 @@ import type { NetDriver } from "../../src/net/framing.ts";
 import type { NetBrowserTransports } from "../../src/net/transports.ts";
 
 function unexpected(): never {
-  throw new Error("a driver call the test doesn't expect");
+  throw new Error("a driver or transport call the test doesn't expect");
 }
 
 /** An initialized driver with `overrides`; a call to any other function throws */
@@ -31,7 +31,7 @@ export function fakeNetDriver(overrides: Partial<NetDriver> = {}): NetDriver {
 /** WebSocket's transport, available, with `overrides` */
 export function fakeWsTransport(
   overrides: Partial<NonNullable<NetBrowserTransports["ws"]>> = {},
-): NetBrowserTransports["ws"] {
+): NonNullable<NetBrowserTransports["ws"]> {
   return {
     available: () => true,
     driver: fakeNetDriver(),
@@ -46,7 +46,7 @@ export function fakeWsTransport(
 /** WebRTC's transport, available, with `overrides` */
 export function fakeRtcTransport(
   overrides: Partial<NonNullable<NetBrowserTransports["rtc"]>> = {},
-): NetBrowserTransports["rtc"] {
+): NonNullable<NetBrowserTransports["rtc"]> {
   return {
     available: () => true,
     driver: fakeNetDriver(),
