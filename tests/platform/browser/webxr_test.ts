@@ -1579,6 +1579,68 @@ Deno.test("the end of an XR session lets go of what the controllers hold, and th
   });
 });
 
+Deno.test("a grip held off by a clear leaves the other hand's +use alone", async () => {
+  await withXRControls(({ fake, left, right, sent, hold, frame }) => {
+    const hands: [string, XRSource, XRSource][] = [
+      ["left held", left, right],
+      ["right held", right, left],
+    ];
+    for (const [name, held, other] of hands) {
+      const heldOff = () => {
+        hold(held, 1, true);
+        assertEqual(frame(), "+use\n", name + ": pressed");
+        sent.length = 0;
+        inClearAllStates();
+        assertEqual(sent.includes("-use\n"), true, name + ": let go");
+        assertEqual(frame(), "", name + ": held off");
+        hold(other, 1, true);
+        assertEqual(frame(), "+use\n", name + ": the other grip");
+      };
+
+      heldOff();
+      hold(held, 1, false);
+      assertEqual(frame(), "", name + ": let go first, the other keeps +use");
+      hold(held, 1, true);
+      assertEqual(frame(), "", name + ": pressed again, +use is down already");
+      hold(other, 1, false);
+      assertEqual(frame(), "", name + ": and now keeps it");
+      hold(held, 1, false);
+      assertEqual(frame(), "-use\n", name + ": both up");
+
+      heldOff();
+      hold(other, 1, false);
+      assertEqual(frame(), "-use\n", name + ": the other let go first");
+      assertEqual(frame(), "", name + ": still held off");
+      hold(held, 1, false);
+      assertEqual(frame(), "", name + ": let go last");
+
+      // both held off: each comes back by itself
+      hold(held, 1, true);
+      hold(other, 1, true);
+      assertEqual(frame(), "+use\n", name + ": both pressed");
+      inClearAllStates();
+      assertEqual(frame(), "", name + ": both held off");
+      hold(held, 1, false);
+      assertEqual(frame(), "", name + ": one let go");
+      hold(held, 1, true);
+      assertEqual(frame(), "+use\n", name + ": and pressed again");
+      hold(other, 1, false);
+      assertEqual(frame(), "", name + ": the one held off let go");
+      hold(held, 1, false);
+      assertEqual(frame(), "-use\n", name + ": nothing held");
+
+      heldOff();
+      hold(other, 1, false);
+      frame();
+      fake.fire("sessionend");
+      fake.fire("sessionstart");
+      assertEqual(frame(), "+use\n", name + ": not held off in a new session");
+      hold(held, 1, false);
+      frame();
+    }
+  });
+});
+
 Deno.test("webxr: a live session ends, and the replaced renderer's manager is set up", async () => {
   const old = new FakeXR();
   const session = fakeSession();

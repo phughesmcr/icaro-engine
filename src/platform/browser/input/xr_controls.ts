@@ -46,7 +46,9 @@ const _xrKeys: Record<string, number> = {
   right: 0,
 };
 let _xrUseHeld = false;
-let _xrUseHeldOff = false; // a grip was down at inXRClearStates, and still is
+// Each grip: it was down at inXRClearStates, and still is
+let _xrLeftGripHeldOff = false;
+let _xrRightGripHeldOff = false;
 let _xrWeaponNext = false;
 let _xrWeaponPrev = false;
 let _xrSnapArmed = true;
@@ -133,9 +135,11 @@ export function inXRButtons(): void {
   _xrWeaponPrev = xrInput.buttonX;
 
   // +use on either grip
-  const gripDown = xrInput.leftSqueeze || xrInput.rightSqueeze;
-  if (!gripDown) _xrUseHeldOff = false;
-  const useDown = inGame && gripDown && !_xrUseHeldOff;
+  if (!xrInput.leftSqueeze) _xrLeftGripHeldOff = false;
+  if (!xrInput.rightSqueeze) _xrRightGripHeldOff = false;
+  const useDown = inGame &&
+    ((xrInput.leftSqueeze && !_xrLeftGripHeldOff) ||
+      (xrInput.rightSqueeze && !_xrRightGripHeldOff));
   if (useDown !== _xrUseHeld) {
     cbufAddText(useDown ? "+use\n" : "-use\n");
     _xrUseHeld = useDown;
@@ -169,7 +173,8 @@ export function inXRClearStates(): void {
     cbufAddText("-use\n");
     _xrUseHeld = false;
   }
-  _xrUseHeldOff = xrInput.leftSqueeze || xrInput.rightSqueeze;
+  _xrLeftGripHeldOff = xrInput.leftSqueeze;
+  _xrRightGripHeldOff = xrInput.rightSqueeze;
 }
 
 /** Release everything the XR controllers hold, as the XR session ends (webxr.ts) */
@@ -188,7 +193,8 @@ export function inXRReleaseAll(): void {
     cbufAddText("-use\n");
     _xrUseHeld = false;
   }
-  _xrUseHeldOff = false;
+  _xrLeftGripHeldOff = false;
+  _xrRightGripHeldOff = false;
 
   _xrWeaponNext = false;
   _xrWeaponPrev = false;
