@@ -150,7 +150,7 @@ function baseStep(name, problems, page, fn) {
       await unlessProblem(problems, fn());
     } catch (e) {
       console.log(`FAIL ${name}`);
-      throw new Error(`${name}:\n  ${e.message}`);
+      throw new Error(`${name}:\n  ${e.message}`, { cause: e });
     }
   });
 }

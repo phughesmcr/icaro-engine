@@ -92,7 +92,7 @@ export function bench_ab_parse(bench: string, stdout: string): BenchAbOutput {
 
 /** The median, lowest and highest of one or more values */
 export function bench_ab_stat(values: number[]): BenchAbStat {
-  const s = [...values].sort((a, b) => a - b);
+  const s = values.toSorted((a, b) => a - b);
   const mid = s.length >> 1;
   return {
     median: s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2,

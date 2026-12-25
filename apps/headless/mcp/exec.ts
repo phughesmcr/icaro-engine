@@ -291,7 +291,7 @@ function scrub_text(text: string, paths: string[]): string {
     FILE_URLS,
     (url) => url === "file:///exec" ? url : "<a local file>",
   );
-  for (const p of paths) out = out.split(p).join("<a local path>");
+  for (const p of paths) out = out.replaceAll(p, "<a local path>");
   return out;
 }
 
@@ -357,6 +357,7 @@ export async function session_exec(
     ) {
       throw new Error(
         "exec can't start deno: it needs deno on PATH and a server started with --allow-run=deno",
+        { cause: err },
       );
     }
     throw err;
