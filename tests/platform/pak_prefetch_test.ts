@@ -28,8 +28,8 @@ import {
   pakPrefetch,
   pakTakePrefetched,
 } from "../../src/platform/pak_prefetch.ts";
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.ts";
+import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { productsSet } from "../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";

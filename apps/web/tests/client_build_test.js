@@ -83,13 +83,13 @@ import {
   CLIENT_PAKS,
   Client_SelectFiles,
 } from "../../../tools/client-build/policy.js";
-import { Base_Build, Base_Progs } from "../../../content/base/gen/build.js";
-import { EnginePak_Build } from "../../../content/base/gen/engine_pak.js";
+import { Base_Build, Base_Progs } from "../../../content/base/gen/build.ts";
+import { EnginePak_Build } from "../../../content/base/gen/engine_pak.ts";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../../content/base/gen/sources.js";
+} from "../../../content/base/gen/launcher_art.ts";
+import { Base_ReadSources } from "../../../content/base/gen/sources.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { COM_RESERVED_GAMEDIRS } from "../../../src/platform/sys.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
@@ -117,7 +117,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "server/cert.pem",
       "apps/web/tests/client_build_test.js",
       "docs/README.md",
-      "content/base/gen/launcher_art.js",
+      "content/base/gen/launcher_art.ts",
       "apps/lobby/worker/wrangler.jsonc",
       "deno.json",
       "package.json",
@@ -1225,7 +1225,7 @@ Deno.test("client build: the base pak, engine pak and launcher's art are built f
     [
       ...tracked,
       "base/.DS_Store",
-      "content/base/gen/build.js",
+      "content/base/gen/build.ts",
       "content/base/tests/build_test.js",
       "src/fs/game_files.ts",
     ],

@@ -17,17 +17,17 @@ import {
 } from "../../src/platform/deno/serve_files.ts";
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { DataDir_Candidates } from "../../src/platform/deno/data_files.ts";
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.ts";
+import { Base_DevPak } from "../../content/base/gen/dev_pak.ts";
 import {
   ENGINE_PAK_PATH,
   EnginePak_Build,
-} from "../../content/base/gen/engine_pak.js";
+} from "../../content/base/gen/engine_pak.ts";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../content/base/gen/sources.js";
+} from "../../content/base/gen/launcher_art.ts";
+import { Base_ReadSources } from "../../content/base/gen/sources.ts";
 import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
@@ -267,7 +267,7 @@ export function icaroLicencesPlugin(): Plugin {
 /**
  * Icaro's own two paks in the dev server: answers /static/icaro/icaro/pak0.pak
  * (?base=icaro) and /static/icaro/engine.pak with builds of content/base/ held in
- * memory (content/base/gen/dev_pak.js), each made on the first request and again
+ * memory (content/base/gen/dev_pak.ts), each made on the first request and again
  * after content/base/ changes, so no task has to run first. progs.dat is the committed
  * content/base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
  * to the generators in content/base/gen/ restarts the server, as they are imported
@@ -315,7 +315,7 @@ export function icaroBasePakPlugin(): Plugin {
 }
 
 /**
- * Serves the launcher's art (content/base/gen/launcher_art.js: backdrops, icons and
+ * Serves the launcher's art (content/base/gen/launcher_art.ts: backdrops, icons and
  * launch images) in the dev and preview servers, each file drawn from content/base/
  * when first asked for. client-build writes the same files into dist/.
  */

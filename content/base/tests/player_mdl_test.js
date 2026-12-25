@@ -16,7 +16,7 @@ const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { TR_BindClient } = await import("../../../tests/support/render_bind.ts");
 TR_BindClient();
 const { Mdl_Parse, Mdl_SignedVolume } = await import(
-  "../gen/mdlview.js"
+  "../gen/mdlview.ts"
 );
 const {
   PLAYER_MDL_FRAMES,
@@ -24,7 +24,7 @@ const {
   PLAYER_SKIN_HEIGHT,
   PLAYER_SKIN_WIDTH,
   PlayerMdl_Build,
-} = await import("../gen/player_mdl.js");
+} = await import("../gen/player_mdl.ts");
 await import("../../../tests/support/model_bind.ts");
 
 Deno.test("base player.mdl: two builds give identical bytes, named as the pak has it", () => {

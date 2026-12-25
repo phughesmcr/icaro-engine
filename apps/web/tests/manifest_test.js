@@ -1,12 +1,12 @@
 // The manifest's images and index.html's iOS launch images exist, or are drawn
-// by content/base/gen/launcher_art.js, and have the sizes declared for them.
+// by content/base/gen/launcher_art.ts, and have the sizes declared for them.
 
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
   LauncherArt_Splashes,
-} from "../../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../../content/base/gen/sources.js";
+} from "../../../content/base/gen/launcher_art.ts";
+import { Base_ReadSources } from "../../../content/base/gen/sources.ts";
 import { assert } from "../../../tests/support/assert.ts";
 const root = new URL("../../../", import.meta.url);
 // what the site serves at its root: manifest and page paths are relative to it

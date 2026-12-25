@@ -18,12 +18,12 @@ import {
   GOLD_INK,
   INK,
   SHADOW,
-} from "../gen/conchars.js";
-import { Gfx_Build } from "../gen/gfx.js";
-import { Glyphs_Parse } from "../gen/glyphs.js";
+} from "../gen/conchars.ts";
+import { Gfx_Build } from "../gen/gfx.ts";
+import { Glyphs_Parse } from "../gen/glyphs.ts";
 import { Png_Encode } from "../../../tools/formats/png.js";
-import { Render_Art } from "../gen/render.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Render_Art } from "../gen/render.ts";
+import { Base_ReadSources } from "../gen/sources.ts";
 import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));

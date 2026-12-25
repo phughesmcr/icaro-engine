@@ -1,5 +1,5 @@
 // Icaro's engine pak:
-// what content/base/gen/engine_pak.js builds and how src/fs/game_files.ts COM_AddEnginePak
+// what content/base/gen/engine_pak.ts builds and how src/fs/game_files.ts COM_AddEnginePak
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 
@@ -20,14 +20,14 @@ import {
   comSearchPathLines,
 } from "../../../src/fs/game_files.ts";
 import { M_CONTINUE_PIC } from "../../../src/games/quake/menu.ts";
-import { Base_Build, BASE_MODULE_FILE } from "../gen/build.js";
+import { Base_Build, BASE_MODULE_FILE } from "../gen/build.ts";
 import {
   ENGINE_PAK_BUDGET,
   EnginePak_Build,
   Picture_Parse,
-} from "../gen/engine_pak.js";
+} from "../gen/engine_pak.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 
 comSetContent(quakeContent);
 

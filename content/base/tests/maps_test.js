@@ -82,16 +82,16 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../../src/sim/model/types_brush.ts";
 import { surfaceVertex } from "../../../src/sim/model/types.ts";
-import { Base_Build } from "../gen/build.js";
+import { Base_Build } from "../gen/build.ts";
 import {
   BASE_COMPILED_MAP,
   BASE_MAP_NAMES,
   BASE_ROOM_NAMES,
   Map_Describe,
-} from "../gen/map.js";
-import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
-import { Base_ReadSources } from "../gen/sources.js";
-import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
+} from "../gen/map.ts";
+import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.ts";
+import { Base_ReadSources } from "../gen/sources.ts";
+import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.ts";
 import { handPack } from "../../../tests/support/hand_pack.ts";
 await import("../../../tests/support/model_bind.ts");
 await import("../../../tests/support/server_calls.ts");

@@ -17,9 +17,9 @@ import { quakeGame } from "../../../src/games/quake/game.ts";
 import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
 import { globalVarsFields, PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../../../src/vm/opcodes.ts";
-import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.js";
-import { Qc_ProgramHash, QC_PROGRAMS, Qc_SourcesHash } from "../gen/qc.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.ts";
+import { Qc_ProgramHash, QC_PROGRAMS, Qc_SourcesHash } from "../gen/qc.ts";
+import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
