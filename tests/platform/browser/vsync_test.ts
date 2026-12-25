@@ -1,8 +1,8 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
 // the loop itself with a stand-in renderer and document (vsync.ts)
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import {
   vidFrameMode,
   vidHoldFrameLoop,
@@ -87,7 +87,7 @@ function macrotask() {
 
 // The uncapped loop runs on MessageChannel messages, which a timer set later
 // can overtake: wait for what a message does, not for a number of timers
-async function waitUntil(done, msg) {
+async function waitUntil(done: () => boolean, msg: string) {
   const limit = performance.now() + 5000;
   while (done() === false) {
     if (performance.now() > limit) throw new Error(msg + ": timed out");
@@ -95,21 +95,28 @@ async function waitUntil(done, msg) {
   }
 }
 
+/** The renderer's part in the loop; the test makes its animation frames */
+class LoopRenderer {
+  loop: ((time: number) => void) | null = null;
+
+  setAnimationLoop(fn: ((time: number) => void) | null) {
+    this.loop = fn;
+  }
+  animationFrame(time: number) {
+    assertExists(this.loop);
+    this.loop(time);
+  }
+}
+
 Deno.test("vid_vsync: the frame loop switches between animation frames and the uncapped loop", async () => {
-  const hadDocument = "document" in globalThis;
-  const oldDocument = globalThis.document;
-  globalThis.document = { visibilityState: "visible" };
+  const page = { visibilityState: "visible" };
+  using _document = stubGlobal("document", page);
   const oldVsync = vid_vsync.value;
-  const renderer = {
-    loop: null,
-    setAnimationLoop(fn) {
-      this.loop = fn;
-    },
-  };
-  const stamps = [];
+  const renderer = new LoopRenderer();
+  const stamps: number[] = [];
   let lockstep = false;
   let refused = 0;
-  function frame(timestamp) {
+  function frame(timestamp: number) {
     if (lockstep) {
       refused++;
       return false;
@@ -124,35 +131,35 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
 
     // vid_vsync 1: each animation frame is a frame
     vid_vsync.value = 1;
-    renderer.loop(16);
-    renderer.loop(33);
+    renderer.animationFrame(16);
+    renderer.animationFrame(33);
     assertEqual(stamps.join(), "16,33", "animation frames drive it");
 
     // vid_vsync 0: the animation frame only starts the uncapped loop, which
     // keeps going between animation frames on performance.now() stamps
     vid_vsync.value = 0;
     stamps.length = 0;
-    renderer.loop(50);
+    renderer.animationFrame(50);
     assertEqual(stamps.length, 0, "no frame from the animation frame");
     await waitUntil(() => stamps.length > 1, "uncapped frames run");
     assertEqual(stamps.includes(50), false, "stamps are its own");
     // another animation frame doesn't start a second loop or draw
-    renderer.loop(66);
+    renderer.animationFrame(66);
     assertEqual(stamps.includes(66), false, "animation frame skipped");
 
     // a hidden tab stops the loop; requestAnimationFrame takes over
-    globalThis.document.visibilityState = "hidden";
+    page.visibilityState = "hidden";
     await macrotask();
     const stopped = stamps.length;
     await macrotask();
     await macrotask();
     assertEqual(stamps.length, stopped, "stopped while hidden");
-    renderer.loop(500);
+    renderer.animationFrame(500);
     assertEqual(stamps[stamps.length - 1], 500, "animation frame while hidden");
 
     // visible again: the next animation frame restarts it
-    globalThis.document.visibilityState = "visible";
-    renderer.loop(516);
+    page.visibilityState = "visible";
+    renderer.animationFrame(516);
     assertEqual(stamps[stamps.length - 1], 500, "restart doesn't draw");
     await waitUntil(() => stamps.length > stopped + 1, "running again");
 
@@ -164,7 +171,7 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     await macrotask();
     await macrotask();
     assertEqual(stamps.length, held, "stopped after a frame that didn't run");
-    renderer.loop(600);
+    renderer.animationFrame(600);
     await waitUntil(
       () => stamps.length > held,
       "the next animation frame resumes",
@@ -177,38 +184,33 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     const back = stamps.length;
     await macrotask();
     assertEqual(stamps.length, back, "uncapped loop ended");
-    renderer.loop(700);
+    renderer.animationFrame(700);
     assertEqual(stamps[stamps.length - 1], 700, "animation frames again");
   } finally {
     vid_vsync.value = oldVsync;
     vidStopFrameLoop();
-    if (hadDocument) globalThis.document = oldDocument;
-    else delete globalThis.document;
   }
   assertEqual(renderer.loop, null, "stop clears the animation loop");
 });
 
 Deno.test("the frame loop runs on the window while its renderer is replaced", () => {
-  const oldRequest = globalThis.requestAnimationFrame;
-  const oldCancel = globalThis.cancelAnimationFrame;
-  const oldDocument = globalThis.document;
   const oldVsync = vid_vsync.value;
-  const pending = new Map();
+  const pending = new Map<number, FrameRequestCallback>();
   let nextId = 0;
-  globalThis.requestAnimationFrame = (fn) => {
-    pending.set(++nextId, fn);
-    return nextId;
-  };
-  globalThis.cancelAnimationFrame = (id) => pending.delete(id);
-  globalThis.document = { visibilityState: "visible" };
-  const make = () => ({
-    loop: null,
-    setAnimationLoop(fn) {
-      this.loop = fn;
+  using _request = stubGlobal(
+    "requestAnimationFrame",
+    (fn: FrameRequestCallback) => {
+      pending.set(++nextId, fn);
+      return nextId;
     },
-  });
-  const stamps = [];
-  const fireWindowFrame = (stamp) => {
+  );
+  using _cancel = stubGlobal(
+    "cancelAnimationFrame",
+    (id: number) => pending.delete(id),
+  );
+  using _document = stubGlobal("document", { visibilityState: "visible" });
+  const stamps: number[] = [];
+  const fireWindowFrame = (stamp: number) => {
     const [[id, fn]] = pending;
     pending.delete(id);
     fn(stamp);
@@ -216,24 +218,28 @@ Deno.test("the frame loop runs on the window while its renderer is replaced", ()
 
   try {
     vid_vsync.value = 1;
-    const old = make();
-    vidStartFrameLoop(old, (stamp) => stamps.push(stamp), () => 0);
+    const old = new LoopRenderer();
+    vidStartFrameLoop(
+      old,
+      (stamp) => {
+        stamps.push(stamp);
+        return true;
+      },
+      () => 0,
+    );
     vidHoldFrameLoop();
     assertEqual(old.loop, null, "off the old renderer");
     fireWindowFrame(16);
     fireWindowFrame(33);
     assertEqual(stamps.join(), "16,33", "window frames drive it");
 
-    const next = make();
+    const next = new LoopRenderer();
     vidResumeFrameLoop(next);
     assertEqual(pending.size, 0, "no window frame left");
-    next.loop(50);
+    next.animationFrame(50);
     assertEqual(stamps.join(), "16,33,50", "the new renderer drives it");
   } finally {
     vidStopFrameLoop();
     vid_vsync.value = oldVsync;
-    globalThis.requestAnimationFrame = oldRequest;
-    globalThis.cancelAnimationFrame = oldCancel;
-    globalThis.document = oldDocument;
   }
 });
