@@ -295,8 +295,8 @@ export async function Client_CommercialMatches(game, commercial, own) {
 
 /** Hex SHA-256 of bytes. */
 export async function Client_Sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return new Uint8Array(digest).toHex();
 }
 
 // length bytes of file from offset
@@ -340,13 +340,13 @@ async function findPaks(dir, depth, out) {
 
 // The paks of id's and commercial data in the data folder, for
 // Client_CommercialMatches: only their directories are read, and an entry's
-// bytes when a game's file has its size. Close each one's file after use.
-async function commercialPaks(dataDir) {
+// bytes when a game's file has its size. files, a DisposableStack, closes them.
+async function commercialPaks(dataDir, files) {
   const paths = [];
   // the folders in any case (ID1/ on a case-sensitive disk)
   let names = [];
   try {
-    names = (await Array.fromAsync(Deno.readDir(dataDir))).map((e) => e.name);
+    names = await Array.fromAsync(Deno.readDir(dataDir), (e) => e.name);
   } catch (e) {
     if ((e instanceof Deno.errors.NotFound) === false) throw e;
   }
@@ -359,14 +359,9 @@ async function commercialPaks(dataDir) {
   // short read, a bad directory, a permissions error) stops the build: a pak
   // that isn't read can't be compared, so the check would pass it
   const paks = [];
-  try {
-    for (const path of paths) {
-      const pak = await commercialPak(path);
-      if (pak !== null) paks.push(pak);
-    }
-  } catch (e) {
-    for (const pak of paks) pak.file.close();
-    throw e;
+  for (const path of paths) {
+    const pak = await commercialPak(path, files);
+    if (pak !== null) paks.push(pak);
   }
   return paks;
 }
@@ -374,20 +369,13 @@ async function commercialPaks(dataDir) {
 // One commercial pak opened for Client_CommercialMatches, or null for a file
 // that isn't a pak at all (no "PACK" magic). Throws, naming path, on anything
 // else that stops it being read.
-async function commercialPak(path) {
-  let file = null;
+async function commercialPak(path, files) {
   try {
-    file = await Deno.open(path);
-    const size = (await file.stat()).size;
-    if (size < PAK_HEADER_BYTES) {
-      file.close();
-      return null;
-    }
+    const file = files.use(await Deno.open(path));
+    const { size } = await file.stat();
+    if (size < PAK_HEADER_BYTES) return null;
     const header = await readAt(file, 0, PAK_HEADER_BYTES);
-    if (Client_IsPak(header) === false) {
-      file.close();
-      return null;
-    }
+    if (Client_IsPak(header) === false) return null;
     const { dirofs, dirlen } = Client_PakDirectory(header, null, size);
     const { entries } = Client_PakDirectory(
       header,
@@ -398,13 +386,12 @@ async function commercialPak(path) {
       path,
       entries,
       read: (entry) => readAt(file, entry.offset, entry.size),
-      file,
     };
   } catch (e) {
-    if (file !== null) file.close();
     throw new Error(
       "can't read " + path + " to compare a game's paks with it: " +
         (e instanceof Error ? e.message : String(e)),
+      { cause: e },
     );
   }
 }
@@ -440,7 +427,7 @@ async function readSettings(gameDir, game) {
   try {
     settings = Client_GameSettings(new TextDecoder().decode(bytes), game);
   } catch (e) {
-    throw new Error(path + ": " + e.message);
+    throw new Error(path + ": " + e.message, { cause: e });
   }
   const image = async (name, check) => {
     if (name === undefined) return null;
@@ -451,7 +438,7 @@ async function readSettings(gameDir, game) {
     try {
       check(file);
     } catch (e) {
-      throw new Error(gameDir + "/" + name + ": " + e.message);
+      throw new Error(gameDir + "/" + name + ": " + e.message, { cause: e });
     }
     return file;
   };
@@ -545,26 +532,23 @@ export async function Client_ReadGame(
     try {
       Client_PakEntries(bytes);
     } catch (e) {
-      throw new Error(from + ": " + e.message);
+      throw new Error(from + ": " + e.message, { cause: e });
     }
     paks.push({ path: Client_GamePakPath(game, i), from, bytes });
   }
 
-  const commercial = await commercialPaks(dataDir);
-  try {
-    const matches = await Client_CommercialMatches(
-      paks.map((p) => ({ path: p.from, bytes: p.bytes })),
-      commercial,
-      own,
+  using files = new DisposableStack();
+  const commercial = await commercialPaks(dataDir, files);
+  const matches = await Client_CommercialMatches(
+    paks.map((p) => ({ path: p.from, bytes: p.bytes })),
+    commercial,
+    own,
+  );
+  if (matches.length > 0) {
+    throw new Error(
+      "refusing to deploy files of id's or commercial data:\n" +
+        matches.map((m) => "  " + m).join("\n"),
     );
-    if (matches.length > 0) {
-      throw new Error(
-        "refusing to deploy files of id's or commercial data:\n" +
-          matches.map((m) => "  " + m).join("\n"),
-      );
-    }
-  } finally {
-    for (const pak of commercial) pak.file.close();
   }
   const firstMap = page?.settings.firstMap;
   if (firstMap !== undefined) {
@@ -588,7 +572,7 @@ export async function Client_ReadGame(
     try {
       last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
     } catch (e) {
-      throw new Error(last.from + ": " + e.message);
+      throw new Error(last.from + ": " + e.message, { cause: e });
     }
     if (last.bytes.byteLength > limit.bytes) {
       throw new Error(

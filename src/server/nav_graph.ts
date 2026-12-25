@@ -1,11 +1,10 @@
 /**
  * The 2021 rerelease's navigation graph for the running map
  * (docs/design/rerelease-bots-nav.md, "Loading for a map"). `svSpawnServer`
- * loads `bots/navigation/<map>.nav` once the map's entities have spawned,
- * ties each of the graph's edicts to the brush entity it stands for, and
- * builds a grid for nearest-node queries. The graph lives in `sv.nav`, so
- * the next spawn drops it. Nothing reads it yet: `ex_walkpathtogoal` (PR 3)
- * and bots (PR 4) will.
+ * loads `bots/navigation/<map>.nav` once the map's entities have spawned, ties
+ * each of the graph's edicts to the brush entity it stands for, and builds a
+ * grid for nearest-node queries. The graph lives in `sv.nav`, so the next spawn
+ * drops it. Nothing reads it yet: `ex_walkpathtogoal` and bots will.
  *
  * KEX is closed source; how it matches its edicts to entities is unknown,
  * so the matching here is Icaro's (inferred from the shipped graphs).

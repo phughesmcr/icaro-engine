@@ -63,7 +63,7 @@ function movedFromSlot(i: number): Float32Array {
   return _movedFrom[i];
 }
 
-// Cached buffers for svPushMove (Golden Rule #4)
+// Reused by svPushMove, which runs for every moving pusher each frame
 const _pushmoveMins = new Float32Array(3);
 const _pushmoveMaxs = new Float32Array(3);
 const _pushmoveMove = new Float32Array(3);
@@ -74,7 +74,7 @@ const _pushmoveWaitingRides = new Uint8Array(MAX_EDICTS);
 // by moved slot: 1 if the push cleared FL_ONGROUND of a rider it left behind
 const _pushmoveGroundLost = new Uint8Array(MAX_EDICTS);
 
-// Cached buffers for svPushRotate (Golden Rule #4)
+// Reused by svPushRotate
 const _pushrotateAmove = new Float32Array(3);
 const _pushrotateA = new Float32Array(3);
 const _pushrotatePushorig = new Float32Array(3);
@@ -311,7 +311,6 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
  * @see WinQuake/sv_phys.c SV_PushMove
  */
 export function svPushMove(pusher: Edict, movetime: number): void {
-  // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const mins = _pushmoveMins;
   const maxs = _pushmoveMaxs;
   const move = _pushmoveMove;

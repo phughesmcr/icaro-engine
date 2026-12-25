@@ -33,7 +33,7 @@ const NET_COLOR_OK = 0xfe; // white
 const NET_COLOR_DROPPED = 0x4f; // red
 const NET_COLOR_INVALID = 0xd0; // blue
 
-// the label is rebuilt only when a figure changes (Golden Rule #4)
+// the label is rebuilt only when a figure changes, not every frame
 let netgraphLoss = -1;
 let netgraphChoke = -1;
 let netgraphLabel = "";

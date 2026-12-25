@@ -184,7 +184,7 @@ const GOTO_STEER_TRUST = 0.02; // farther off what was asked isn't a push
 const GOTO_STEER_STEADY = 0.01; // of full speed: the most it changes walking
 const GOTO_STEER_SWAYED = 8; // pushes off the offset that a rotation wouldn't
 
-// Path being followed (Golden Rule #4: grown, never shrunk)
+// Path being followed (reused by every walk: grown, never shrunk)
 let gotoPos = new Float32Array(0);
 let gotoFlags = new Uint16Array(0);
 let gotoNode = new Int32Array(0);

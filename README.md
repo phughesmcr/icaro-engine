@@ -89,6 +89,28 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 - `vendor/`: vendored libraries.
 - `docs/`: the [engine wiki](docs/wiki/README.md) and [designs](docs/README.md).
 
+### Read these first
+
+If you came to see the TypeScript, start with these. None is longer than about 500
+lines:
+
+- [src/host/server_worker_protocol.ts](src/host/server_worker_protocol.ts): the
+  messages between a page and the Worker that runs its server, as discriminated
+  unions. The `switch` on each side ends in `assertNever`, so a message that one side
+  doesn't handle fails the type check.
+- [src/net/room_list.ts](src/net/room_list.ts): a lobby's JSON reply, read as
+  `unknown` and narrowed to a typed list without a cast.
+- [src/net/framing.ts](src/net/framing.ts): the packet and handshake format, and the
+  `NetDriver` interface that each transport implements.
+- [src/server/antilag.ts](src/server/antilag.ts): code that runs for every shot. Its
+  history is a ring of typed arrays, made once and reused.
+- [src/sim/world_deps.ts](src/sim/world_deps.ts) and
+  [src/wire/world.ts](src/wire/world.ts): how a lower layer calls a higher one
+  without importing its code.
+
+The [codebase page](docs/wiki/codebase.md) explains the layers, the naming and the
+rules behind them.
+
 `deno task` lists the commands, each with what it does. [AGENTS.md](AGENTS.md)
 has the rules and Git workflow for contributors, human or not.
 

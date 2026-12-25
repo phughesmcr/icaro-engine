@@ -130,7 +130,7 @@ function install() {
   const end = () => {
     const used = process.cpuUsage(cpu);
     const now = memory();
-    const sorted = durations.slice().sort((a, b) => a - b);
+    const sorted = durations.toSorted((a, b) => a - b);
     const rank = (q: number) =>
       sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
     const stats: netplay_room_stats_t = {

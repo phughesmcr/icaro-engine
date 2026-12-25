@@ -1,8 +1,8 @@
 // Web-only developer tool, no Quake equivalent: one headless client of the
-// netplay harness (Phase 9 step 9.4, tools/netplay/README.md), in a process of
-// its own. Its one argument is a netplay_client_config_t as JSON. It reports
-// on stdout as "@netplay {json}" lines, is told "go" and "quit" on stdin, and
-// exits if stdin closes first, so it can't outlive a killed harness.
+// netplay harness (tools/netplay/README.md), in a process of its own. Its one
+// argument is a netplay_client_config_t as JSON. It reports on stdout as
+// "@netplay {json}" lines, is told "go" and "quit" on stdin, and exits if stdin
+// closes first, so it can't outlive a killed harness.
 
 import process from "node:process";
 import {
@@ -197,7 +197,7 @@ function countSocketBytes() {
 }
 
 function summary(values: number[], dropped: number): netplay_summary_t {
-  const sorted = values.slice().sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const rank = (q: number) =>
     sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
   const sum = sorted.reduce((a, b) => a + b, 0);
@@ -223,7 +223,7 @@ async function play(
   seconds: number,
   each: (time: number) => void = () => {},
 ) {
-  const moves = commands.slice().sort((a, b) => a.at - b.at);
+  const moves = commands.toSorted((a, b) => a.at - b.at);
   const start = performance.now();
   let next = 0;
   await headlessRun(seconds, () => {

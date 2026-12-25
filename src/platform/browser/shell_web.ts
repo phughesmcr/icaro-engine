@@ -1,9 +1,8 @@
 // Origin: Icaro
 /**
- * The browser's driver for shellPort (PR 26 of the full CSQC): the clipboard
- * through `navigator.clipboard.writeText`, links through `navigator.share`, the
- * title through `document.title`.
- * The page's compose.ts installs it.
+ * The browser's driver for shellPort: the clipboard through
+ * `navigator.clipboard.writeText`, links through `navigator.share`, the title
+ * through `document.title`. The page's compose.ts installs it.
  * @module
  */
 

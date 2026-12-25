@@ -1,5 +1,5 @@
 // Origin: Icaro
-// GPU frame time for the r_gputime cvar (Phase 6, step 6.10).
+// GPU frame time for the r_gputime cvar.
 //
 // three r188's GPUTimer times the render passes issued between its begin()
 // and end(), with GPU timer queries: WebGPU `timestamp-query` and WebGL2
