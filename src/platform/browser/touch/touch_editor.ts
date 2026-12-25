@@ -67,24 +67,29 @@ const conPrintf = (fmt: string, ...args: unknown[]) =>
   touchPort.conPrintf(fmt, ...args);
 
 let open = false;
-// The editor's elements: null until teBuild runs, which teOpen does first
-// (`null!`, as C reads a pointer unchecked); only layer and hintLine are tested
-let layer: HTMLElement = null!;
-let toolbar: HTMLElement = null!;
-let profileSelect: HTMLSelectElement = null!;
-let nameInput: HTMLInputElement = null!;
-let deleteButton: HTMLButtonElement = null!;
-let resetButton: HTMLButtonElement = null!;
-let addButton: HTMLButtonElement = null!;
-let selRow: HTMLElement = null!;
-let selName: HTMLElement = null!;
-let sizeInput: HTMLInputElement = null!;
-let hideButton: HTMLButtonElement = null!;
-let customRow: HTMLElement = null!;
-let labelInput: HTMLInputElement = null!;
-let commandInput: HTMLInputElement = null!;
-let hintLine: HTMLElement = null!;
-let wayLabel: HTMLElement = null!;
+
+/** The editor's elements that change after they are built */
+interface EditorElements {
+  readonly layer: HTMLElement;
+  readonly toolbar: HTMLElement;
+  readonly profileSelect: HTMLSelectElement;
+  readonly nameInput: HTMLInputElement;
+  readonly deleteButton: HTMLButtonElement;
+  readonly resetButton: HTMLButtonElement;
+  readonly addButton: HTMLButtonElement;
+  readonly selRow: HTMLElement;
+  readonly selName: HTMLElement;
+  readonly sizeInput: HTMLInputElement;
+  readonly hideButton: HTMLButtonElement;
+  readonly customRow: HTMLElement;
+  readonly labelInput: HTMLInputElement;
+  readonly commandInput: HTMLInputElement;
+  readonly hintLine: HTMLElement;
+  readonly wayLabel: HTMLElement;
+}
+
+/** Built the first time the editor opens, then kept */
+let ui: EditorElements | null = null;
 
 // The picked button: its element id and custom index (-1: built-in), or ""
 let selId = "";
@@ -149,14 +154,14 @@ export function teOpen(): void {
     return;
   }
 
-  if (layer === null) teBuild();
+  if (ui === null) ui = teBuild();
   open = true;
   selId = "";
   selCustom = -1;
   dragPointer = -1;
   confirmWhat = "";
   upright = touchUpright();
-  layer.style.display = "block";
+  ui.layer.style.display = "block";
   teHint(HINT);
   touchSetEditing(true);
 
@@ -198,6 +203,7 @@ const SIDE_WIDTH = 304;
 // there is no height to spare above the custom buttons. Measures the buttons
 // itself: touchArea's bar is empty while the player uses a mouse or gamepad
 function tePlaceToolbar(): void {
+  if (ui === null) return;
   let left = window.innerWidth;
   let right = 0;
   let bottom = 0;
@@ -209,7 +215,7 @@ function tePlaceToolbar(): void {
     bottom = Math.max(bottom, r.bottom);
   }
 
-  const style = toolbar.style;
+  const style = ui.toolbar.style;
   if (upright) {
     style.top = bottom + 8 + "px";
     style.left = style.right = "8px";
@@ -227,7 +233,7 @@ function tePlaceToolbar(): void {
 
 /** Closes the editor and saves */
 export function teClose(): void {
-  if (!open) return;
+  if (!open || ui === null) return;
   open = false;
   dragPointer = -1;
   for (const type of CAPTURED) {
@@ -235,8 +241,8 @@ export function teClose(): void {
   }
   window.removeEventListener("resize", teResize);
   const active = document.activeElement as HTMLElement | null; // (an HTML document's)
-  if (active !== null && layer.contains(active)) active.blur();
-  layer.style.display = "none";
+  if (active !== null && ui.layer.contains(active)) active.blur();
+  ui.layer.style.display = "none";
   tlSave();
   touchSetEditing(false);
 }
@@ -285,8 +291,9 @@ function teOnEvent(e: Event): void {
 }
 
 function tePointerDown(e: PointerEvent): void {
-  // The toolbar's own controls work as usual (click, input, focus)
-  if (toolbar.contains(e.target as Node | null)) return; // (the DOM types target as EventTarget)
+  // The toolbar's own controls work as usual (click, input, focus). The cast
+  // is there because the DOM types target as EventTarget
+  if (ui === null || ui.toolbar.contains(e.target as Node | null)) return;
   e.preventDefault();
 
   // The topmost button under the finger: custom ones are drawn last
@@ -440,8 +447,8 @@ function teRow(parent: HTMLElement): HTMLElement {
   );
 }
 
-function teBuild(): void {
-  layer = document.createElement("div");
+function teBuild(): EditorElements {
+  const layer = document.createElement("div");
   layer.id = "touch-layout-editor";
   // Above the touch controls (200), menu taps (199), sysbar (201) and the
   // rotate prompt (202)
@@ -456,7 +463,7 @@ function teBuild(): void {
 		-webkit-user-select: none;
 	`;
 
-  toolbar = teElement(
+  const toolbar = teElement(
     "div",
     `
 		position: absolute;
@@ -478,13 +485,17 @@ function teBuild(): void {
   );
 
   const profiles = teRow(toolbar);
-  profileSelect = teElement("select", CONTROL_CSS + "width: 7em;", profiles);
+  const profileSelect = teElement(
+    "select",
+    CONTROL_CSS + "width: 7em;",
+    profiles,
+  );
   profileSelect.setAttribute("aria-label", "Layout");
   profileSelect.addEventListener("change", () => {
     tlSetActive(profileSelect.value);
     teDeselect();
   });
-  nameInput = teInput(profiles, TL_MAX_NAME, "6em");
+  const nameInput = teInput(profiles, TL_MAX_NAME, "6em");
   nameInput.setAttribute("aria-label", "Layout name");
   nameInput.addEventListener("change", () => {
     nameInput.value = tlRenameActive(nameInput.value);
@@ -499,19 +510,19 @@ function teBuild(): void {
     );
     teRefresh();
   });
-  deleteButton = teButton("Delete", profiles, () => {
+  const deleteButton = teButton("Delete", profiles, () => {
     if (!teConfirm("delete")) return;
     tlDeleteActive();
     teDeselect();
     teHint(HINT);
   });
-  resetButton = teButton("Reset", profiles, () => {
+  const resetButton = teButton("Reset", profiles, () => {
     if (!teConfirm("reset")) return;
     tlResetButtons(upright);
     teDeselect();
     teHint(HINT);
   });
-  addButton = teButton("+ Button", profiles, () => {
+  const addButton = teButton("+ Button", profiles, () => {
     const i = tlAddCustom("", "");
     if (i < 0) {
       teHint(TL_MAX_CUSTOM + " buttons at most");
@@ -525,11 +536,15 @@ function teBuild(): void {
   });
   teButton("Done", profiles, teClose);
 
-  selRow = teRow(toolbar);
-  selName = teElement("span", "font-weight: bold; min-width: 3em;", selRow);
+  const selRow = teRow(toolbar);
+  const selName = teElement(
+    "span",
+    "font-weight: bold; min-width: 3em;",
+    selRow,
+  );
   const sizeLabel = teElement("label", "display: flex; gap: 4px;", selRow);
   sizeLabel.textContent = "Size";
-  sizeInput = teElement("input", "width: 8em;", sizeLabel);
+  const sizeInput = teElement("input", "width: 8em;", sizeLabel);
   sizeInput.type = "range";
   sizeInput.min = String(TL_MIN_SIZE);
   sizeInput.max = String(TL_MAX_SIZE);
@@ -541,7 +556,7 @@ function teBuild(): void {
     touchRelayout();
   });
   sizeInput.addEventListener("change", () => tlSave());
-  hideButton = teButton("Hide", selRow, () => {
+  const hideButton = teButton("Hide", selRow, () => {
     const hidden = !touchShownButton(selId, selCustom).hidden;
     if (selCustom >= 0) tlSetCustom(selCustom, { hidden });
     else tlHideButton(selId, hidden);
@@ -549,8 +564,8 @@ function teBuild(): void {
     teRefresh();
   });
 
-  customRow = teRow(toolbar);
-  labelInput = teInput(customRow, TL_MAX_LABEL, "5em");
+  const customRow = teRow(toolbar);
+  const labelInput = teInput(customRow, TL_MAX_LABEL, "5em");
   labelInput.placeholder = "Label";
   labelInput.setAttribute("aria-label", "Button label");
   labelInput.addEventListener("input", () => {
@@ -558,7 +573,7 @@ function teBuild(): void {
     tlSetCustom(selCustom, { label: labelInput.value });
     touchRelayout();
   });
-  commandInput = teInput(customRow, TL_MAX_COMMAND, "8em");
+  const commandInput = teInput(customRow, TL_MAX_COMMAND, "8em");
   commandInput.placeholder = "Command";
   commandInput.setAttribute("aria-label", "Command");
   commandInput.addEventListener("input", () => {
@@ -578,14 +593,32 @@ function teBuild(): void {
     toolbar,
   );
   status.setAttribute("role", "status");
-  wayLabel = teElement("b", "", status);
-  hintLine = teElement("span", "", status);
+  const wayLabel = teElement("b", "", status);
+  const hintLine = teElement("span", "", status);
 
   // hover and pressed, which the inline styles can't say
   const style = teElement("style", "", layer);
   style.textContent = TE_STYLE;
 
   document.body.appendChild(layer);
+  return {
+    layer,
+    toolbar,
+    profileSelect,
+    nameInput,
+    deleteButton,
+    resetButton,
+    addButton,
+    selRow,
+    selName,
+    sizeInput,
+    hideButton,
+    customRow,
+    labelInput,
+    commandInput,
+    hintLine,
+    wayLabel,
+  };
 }
 
 // Delete and Reset need a second tap
@@ -608,7 +641,7 @@ function teConfirm(what: "delete" | "reset"): boolean {
 const HINT = "Drag a button to move it, or tap one to change it";
 
 function teHint(text: string): void {
-  if (hintLine !== null) hintLine.textContent = text;
+  if (ui !== null) ui.hintLine.textContent = text;
 }
 
 function teDeselect(): void {
@@ -620,7 +653,22 @@ function teDeselect(): void {
 
 /** Shows the toolbar for the current profile and picked button */
 function teRefresh(): void {
-  if (layer === null) return;
+  if (ui === null) return;
+  const {
+    profileSelect,
+    nameInput,
+    deleteButton,
+    resetButton,
+    addButton,
+    selRow,
+    selName,
+    sizeInput,
+    hideButton,
+    customRow,
+    labelInput,
+    commandInput,
+    wayLabel,
+  } = ui;
   tePlaceToolbar();
   const s = tlStore();
   wayLabel.textContent = upright ? "Upright: " : "On its side: ";
