@@ -1,5 +1,4 @@
 // parse/signon.ts: the PROTOCOL_ICARO hello.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
 import {
@@ -19,6 +18,7 @@ const { TC_BindClient, TC_InitClMain } = await import(
 await TC_InitClMain();
 const { svSendServerinfo } = await import("../../../../src/server/signon.ts");
 const { Client, sv, svs } = await import("../../../../src/server/state.ts");
+const { prAllocEdicts } = await import("../../../../src/vm/progs_init.ts");
 const { serverState } = await import("../../../support/server_state.ts");
 const { quakeGame } = await import("../../../../src/games/quake/game.ts");
 await import("../../../support/client_calls.ts");
@@ -47,7 +47,9 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
     svs.maxclients = 3;
     svs.clients = [client];
-    sv.edicts = [{ v: { message: -1, sounds: 2 } }];
+    sv.edicts = prAllocEdicts(1, 105);
+    sv.edicts[0].v.message = -1;
+    sv.edicts[0].v.sounds = 2;
     sv.modelPrecache = [null, "maps/__lazy_missing.bsp", "progs/player.mdl"];
     sv.soundPrecache = [null, "weapons/r_exp3.wav"];
     svSendServerinfo(client);
