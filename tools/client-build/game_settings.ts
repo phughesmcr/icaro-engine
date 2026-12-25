@@ -351,7 +351,12 @@ export function Client_CheckIcon(bytes: Uint8Array): void {
   }
 }
 
-const ENTITIES: Record<string, string> = {
+const isKeyOf = <T extends object>(
+  table: T,
+  key: PropertyKey,
+): key is keyof T => Object.hasOwn(table, key);
+
+const ENTITIES = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -360,21 +365,24 @@ const ENTITIES: Record<string, string> = {
 };
 
 // for element text and for quoted attributes
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c]);
+const escape = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => isKeyOf(ENTITIES, c) ? ENTITIES[c] : c);
 
 // Replaces the one match of pattern (a global RegExp) with make(...groups);
 // throws unless there is exactly one, so a changed page fails the build
-// rather than keeping Icaro's text. A function's result is taken as it is, so
-// a $ in a value stays a $.
+// rather than keeping Icaro's text.
 function replaceOne(
   page: string,
   pattern: RegExp,
   make: (...groups: string[]) => string,
 ): string {
-  if ([...page.matchAll(pattern)].length !== 1) {
+  const [match, ...others] = page.matchAll(pattern);
+  if (match === undefined || others.length > 0) {
     throw new Error("the built page has no single " + pattern.source);
   }
-  return page.replace(pattern, (_, ...groups: string[]) => make(...groups));
+  const [found, ...groups] = match;
+  return page.slice(0, match.index) + make(...groups) +
+    page.slice(match.index + found.length);
 }
 
 // the value of attribute in the one tag that starts with start
@@ -576,10 +584,11 @@ export function Client_SettingsServiceWorker(
   if (icon) {
     for (const path of CLIENT_ICARO_ICONS) out = swap(out, path, []);
   }
-  if (style !== null && style.wide !== null) {
+  if (style !== null && style.backdrop !== null) {
+    const { wide, tall } = style.backdrop;
     // the Game data page shows the same backdrop, so neither of Icaro's is used
     out = swap(out, ICARO_BACKDROPS[0], [
-      ...new Set([style.wide, style.tall ?? style.wide]),
+      ...new Set([wide, tall]),
     ]);
     out = swap(out, ICARO_BACKDROPS[1], []);
   }
@@ -601,12 +610,12 @@ const STYLE_MAGIC: Record<string, number[][] | undefined> = {
 };
 
 // how the page names each font: its MIME type, and its @font-face format()
-const FONT_KINDS: Record<string, { type: string; format: string }> = {
+const FONT_KINDS = {
   woff2: { type: "font/woff2", format: "woff2" },
   woff: { type: "font/woff", format: "woff" },
   ttf: { type: "font/ttf", format: "truetype" },
   otf: { type: "font/otf", format: "opentype" },
-};
+} as const;
 
 const styleExt = (name: string) =>
   name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -626,20 +635,21 @@ export function Client_CheckStyleFile(
   }
 }
 
-/** The bytes of the files a style names, by the setting that names each. */
+/** The bytes of each file a style can name, or null if it doesn't name one. */
 export interface StyleFiles {
-  backdropWide?: Uint8Array<ArrayBuffer> | null;
-  backdropTall?: Uint8Array<ArrayBuffer> | null;
-  font?: Uint8Array<ArrayBuffer> | null;
+  backdropWide: Uint8Array<ArrayBuffer> | null;
+  backdropTall: Uint8Array<ArrayBuffer> | null;
+  font: Uint8Array<ArrayBuffer> | null;
 }
 
 /** Where a style's files go in a built client, and how the page names them. */
 export interface StylePlan {
   files: [path: string, bytes: Uint8Array<ArrayBuffer>][];
-  /** the backdrops' paths; given one, it is both */
-  wide: string | null;
-  tall: string | null;
-  font: { path: string; type: string; format: string } | null;
+  /** the pictures' paths; given one, it is both */
+  backdrop: { wide: string; tall: string } | null;
+  font:
+    | { path: string } & (typeof FONT_KINDS)[keyof typeof FONT_KINDS]
+    | null;
   accent: string | null;
   loadingText: string | null;
 }
@@ -655,8 +665,7 @@ export function Client_StylePlan(
 ): StylePlan {
   const plan: StylePlan = {
     files: [],
-    wide: null,
-    tall: null,
+    backdrop: null,
     font: null,
     accent: style.accent ?? null,
     loadingText: style.loadingText ?? null,
@@ -664,31 +673,29 @@ export function Client_StylePlan(
   const put = (
     path: string,
     name: string,
-    bytes: Uint8Array<ArrayBuffer> | null | undefined,
+    bytes: Uint8Array<ArrayBuffer> | null,
   ) => {
-    if (bytes === undefined || bytes === null) {
-      throw new Error("no bytes for " + name);
-    }
+    if (bytes === null) throw new Error("no bytes for " + name);
     plan.files.push([path, bytes]);
     return path;
   };
-  for (
-    const [side, name, bytes] of [
-      ["wide", style.backdropWide, files.backdropWide],
-      ["tall", style.backdropTall, files.backdropTall],
-    ] as const
-  ) {
-    if (name === undefined) continue;
-    plan[side] = put(
+  const picture = (
+    side: "wide" | "tall",
+    name: string | undefined,
+    bytes: Uint8Array<ArrayBuffer> | null,
+  ) =>
+    name === undefined ? null : put(
       "static/game-backdrop-" + side + "." + styleExt(name),
       name,
       bytes,
     );
-  }
-  plan.wide ??= plan.tall;
-  plan.tall ??= plan.wide;
+  const wide = picture("wide", style.backdropWide, files.backdropWide);
+  const tall = picture("tall", style.backdropTall, files.backdropTall);
+  if (wide !== null) plan.backdrop = { wide, tall: tall ?? wide };
+  else if (tall !== null) plan.backdrop = { wide: tall, tall };
   if (style.font !== undefined) {
     const ext = styleExt(style.font);
+    if (!isKeyOf(FONT_KINDS, ext)) throw new Error(style.font + " is no font");
     plan.font = {
       path: put("static/game-font." + ext, style.font, files.font),
       ...FONT_KINDS[ext],
@@ -748,12 +755,13 @@ function styleBlock(plan: StylePlan): string {
   // a game's own picture and font are not pixel art
   if (plan.font !== null) rules.push("--g-smooth: auto;");
   const media: string[] = [];
-  if (plan.wide !== null) {
-    rules.push('--g-still: url("' + plan.wide + '");', "--g-render: auto;");
-    if (plan.tall !== plan.wide) {
+  if (plan.backdrop !== null) {
+    const { wide, tall } = plan.backdrop;
+    rules.push('--g-still: url("' + wide + '");', "--g-render: auto;");
+    if (tall !== wide) {
       media.push(
         '@media (orientation: portrait) {\n\t\t\t:root { --g-still: url("' +
-          plan.tall + '"); }\n\t\t}',
+          tall + '"); }\n\t\t}',
       );
     }
   }

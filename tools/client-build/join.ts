@@ -106,6 +106,8 @@ interface GameChanges {
   stamp: string;
 }
 
+const NO_STYLE_FILES = { backdropWide: null, backdropTall: null, font: null };
+
 // What a game's icaro.json changes. Reads dist and writes nothing.
 async function settingsChanges(
   dist: URL,
@@ -116,7 +118,7 @@ async function settingsChanges(
   const { settings, icon, shareImage } = pageSettings;
   const style = settings.style === undefined ?
     null :
-    Client_StylePlan(settings.style, pageSettings.style ?? {});
+    Client_StylePlan(settings.style, pageSettings.style ?? NO_STYLE_FILES);
   const has = { icon: icon !== null };
   const read = (path: string) => Deno.readTextFile(new URL(path, dist));
   const manifest = "manifest.webmanifest";
@@ -147,7 +149,7 @@ async function settingsChanges(
     }
     // the Game data page reads the game's backdrop too, so neither of
     // Icaro's is used
-    if (style.wide !== null) removed.push(...CLIENT_ICARO_BACKDROPS);
+    if (style.backdrop !== null) removed.push(...CLIENT_ICARO_BACKDROPS);
     if (style.font !== null) removed.push(CLIENT_ICARO_FONT);
   }
   return {

@@ -6,6 +6,7 @@
 
 import {
   assert,
+  assertJson,
   assertRejects,
   assertThrows,
 } from "../../../tests/support/assert.ts";
@@ -1677,6 +1678,16 @@ Deno.test("client build: a vendored library without a licence fails the build", 
   );
 });
 
+Deno.test("client build: a bundled package without a version fails the build", async () => {
+  for (const manifest of ["{}", '{"version":1}', "null"]) {
+    await assertRejects(
+      () => Client_LibraryLicences([], () => Promise.resolve(manifest)),
+      /package\.json has no version/,
+      manifest,
+    );
+  }
+});
+
 // A document with these <meta name> tags
 function metaDoc(metas) {
   return {
@@ -1940,17 +1951,25 @@ Deno.test("client build: a style file must begin as its extension says", () => {
 
 Deno.test("client build: a style plan has fixed paths, and one backdrop does for both", () => {
   const plan = (style, files) =>
-    Client_StylePlan(settingsOf({ style }).style, files);
+    Client_StylePlan(settingsOf({ style }).style, {
+      backdropWide: null,
+      backdropTall: null,
+      font: null,
+      ...files,
+    });
   const wide = plan({ backdropWide: "My Picture.JPG" }, {
     backdropWide: FILES.jpg,
   });
-  assert(wide.wide === "static/game-backdrop-wide.jpg", wide.wide);
-  assert(wide.tall === wide.wide, "the tall one is the wide one");
+  assertJson(wide.backdrop, {
+    wide: "static/game-backdrop-wide.jpg",
+    tall: "static/game-backdrop-wide.jpg",
+  }, "the tall one is the wide one");
   assert(wide.files.length === 1, "written once");
   const tall = plan({ backdropTall: "t.png" }, { backdropTall: FILES.png });
-  assert(
-    tall.wide === "static/game-backdrop-tall.png" && tall.tall === tall.wide,
-  );
+  assertJson(tall.backdrop, {
+    wide: "static/game-backdrop-tall.png",
+    tall: "static/game-backdrop-tall.png",
+  }, "the wide one is the tall one");
   const both = plan(
     { backdropWide: "a.png", backdropTall: "b.jpg", font: "f.ttf" },
     { backdropWide: FILES.png, backdropTall: FILES.jpg, font: FILES.ttf },
@@ -1961,7 +1980,9 @@ Deno.test("client build: a style plan has fixed paths, and one backdrop does for
   );
   assert(both.font.type === "font/ttf" && both.font.format === "truetype");
   const none = plan({}, {});
-  assert(none.files.length === 0 && none.wide === null && none.font === null);
+  assert(
+    none.files.length === 0 && none.backdrop === null && none.font === null,
+  );
   assertThrows(() => plan({ font: "f.otf" }, {}), /no bytes/);
 });
 

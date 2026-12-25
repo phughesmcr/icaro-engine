@@ -15,6 +15,15 @@ export interface Licence {
   text: string;
 }
 
+/** The version a package.json gives, or null if that isn't a string */
+function packageVersion(json: string): string | null {
+  const manifest: unknown = JSON.parse(json);
+  return typeof manifest === "object" && manifest !== null &&
+      "version" in manifest && typeof manifest.version === "string" ?
+    manifest.version :
+    null;
+}
+
 /**
  * The licence texts: one for each LICENSE file in
  * a library's folder under vendor/ (paths, repository paths that may hold
@@ -36,9 +45,8 @@ export async function Client_LibraryLicences(
   const licences: Licence[] = [];
   for (const name of BUNDLED_PACKAGES) {
     const dir = "node_modules/" + name + "/";
-    const { version }: { version: string } = JSON.parse(
-      await read(dir + "package.json"),
-    );
+    const version = packageVersion(await read(dir + "package.json"));
+    if (version === null) throw new Error(dir + "package.json has no version");
     licences.push({
       title: name + " " + version,
       text: await read(dir + "LICENSE"),
