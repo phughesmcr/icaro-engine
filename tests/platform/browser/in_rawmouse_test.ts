@@ -1,9 +1,12 @@
 // web_input.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
 // fullscreen fallback) and the browser input handlers.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { makeInputDom, withInputDom } from "../../support/fake_input_dom.ts";
+import {
+  type FakePage,
+  makeInputDom,
+  withInputDom,
+} from "../../support/fake_input_dom.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -16,7 +19,7 @@ const { sensitivity } = await import("../../../src/client/connection.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 
-function makeEvent(props) {
+function makeEvent(props: object) {
   return Object.assign({
     button: 0,
     clientX: 0,
@@ -33,25 +36,40 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
+interface LockPage {
+  doc: FakePage["document"];
+  body: FakePage["body"];
+  win: FakePage["window"];
+  requests: string[];
+  fullscreen: () => number;
+}
+
 // Installs a fake DOM, runs inInit, then fn( dom, requests ); requests
 // records the options of each requestPointerLock call. lockResult( options )
 // returns what requestPointerLock returns.
-async function withFakeDom(lockResult, fn) {
+async function withFakeDom(
+  lockResult: (options?: PointerLockOptions) => Promise<void> | undefined,
+  fn: (dom: LockPage) => void | Promise<void>,
+) {
   const dom = makeInputDom();
   const { document: doc, window: win, body } = dom;
   let fullscreenRequests = 0;
-  doc.documentElement = {
-    requestFullscreen() {
-      fullscreenRequests++;
-      return Promise.resolve();
+  Object.assign(doc, {
+    documentElement: {
+      requestFullscreen() {
+        fullscreenRequests++;
+        return Promise.resolve();
+      },
     },
-  };
+  });
 
-  const requests = [];
-  body.requestPointerLock = (options) => {
-    requests.push(options === undefined ? "plain" : JSON.stringify(options));
-    return lockResult(options);
-  };
+  const requests: string[] = [];
+  Object.assign(body, {
+    requestPointerLock(options?: PointerLockOptions) {
+      requests.push(options === undefined ? "plain" : JSON.stringify(options));
+      return lockResult(options);
+    },
+  });
 
   const oldRaw = cvar.cvarFindVar("in_rawmouse")?.string ?? null;
 
@@ -72,7 +90,7 @@ async function withFakeDom(lockResult, fn) {
   }
 }
 
-function click(dom) {
+function click(dom: LockPage) {
   dom.body.fire("mousedown", makeEvent({ button: 0 }));
   dom.win.fire("mouseup", makeEvent({ button: 0 }));
 }
@@ -88,8 +106,8 @@ function notSupported() {
 Deno.test("in_rawmouse is registered, archived and off by default", async () => {
   await withFakeDom(() => Promise.resolve(), (dom) => {
     const v = cvar.cvarFindVar("in_rawmouse");
-    assertEqual(v !== null && v.string, "0", "default 0");
-    assertEqual(v.archive, true, "archived");
+    assertEqual(v?.string, "0", "default 0");
+    assertEqual(v?.archive, true, "archived");
 
     click(dom);
     assertEqual(
@@ -256,36 +274,35 @@ Deno.test("a request that throws on the option or returns no promise still locks
 });
 
 Deno.test("a raw request settling after IN_Shutdown is ignored", async () => {
-  let reject = null;
+  let request = Promise.withResolvers<void>();
   let after = 0;
   await withFakeDom((options) => {
     if (options === undefined) after++;
-    return new Promise((_resolve, r) => {
-      reject = r;
-    });
+    request = Promise.withResolvers();
+    return request.promise;
   }, (dom) => {
     cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     assertEqual(dom.requests.join(","), RAW, "raw request pending");
   });
 
-  reject(notSupported());
+  request.reject(notSupported());
   await flush();
   assertEqual(after, 0, "no retry after shutdown");
 });
 
 Deno.test("a click while a raw request is unsettled makes no second request", async () => {
-  let reject = null;
-  await withFakeDom(() =>
-    new Promise((_resolve, r) => {
-      reject = r;
-    }), async (dom) => {
+  let request = Promise.withResolvers<void>();
+  await withFakeDom(() => {
+    request = Promise.withResolvers();
+    return request.promise;
+  }, async (dom) => {
     cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     click(dom);
     assertEqual(dom.requests.join(","), RAW, "one request while pending");
 
-    reject(new DOMException("refused", "NotAllowedError"));
+    request.reject(new DOMException("refused", "NotAllowedError"));
     await flush();
     dom.doc.fire("pointerlockerror", {});
     click(dom);
@@ -298,56 +315,25 @@ Deno.test("a click while a raw request is unsettled makes no second request", as
   });
 });
 
-function makeEventTarget() {
-  const listeners = new Map();
-  return {
-    listeners: listeners,
-    addEventListener(type, listener) {
-      listeners.set(type, listener);
-    },
-    removeEventListener(type, listener) {
-      if (listeners.get(type) === listener) listeners.delete(type);
-    },
-  };
-}
-
 Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
   // clInit registers it in the game
   if (cvar.cvarFindVar("sensitivity") === null) {
     cvar.cvarRegisterVariable(sensitivity);
   }
 
-  const oldDocumentDescriptor = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "document",
-  );
   const oldSensitivity = sensitivity.string;
-  const documentTarget = makeEventTarget();
-  const inputTarget = makeEventTarget();
-  documentTarget.body = inputTarget;
-  documentTarget.pointerLockElement = null;
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: documentTarget,
-  });
-
   try {
-    cvar.cvarSet("sensitivity", "7");
-    input.inInit(inputTarget);
-    documentTarget.pointerLockElement = inputTarget;
-    documentTarget.listeners.get("pointerlockchange")();
-    inputTarget.listeners.get("mousemove")({ movementX: 2, movementY: -1 });
+    withInputDom(input, ({ document: doc, body }) => {
+      cvar.cvarSet("sensitivity", "7");
+      doc.pointerLockElement = body;
+      doc.fire("pointerlockchange", {});
+      body.fire("mousemove", { movementX: 2, movementY: -1 });
 
-    const movement = input.inMouseMove();
-    assertEqual(movement.mx, 14, "horizontal mouse sensitivity");
-    assertEqual(movement.my, -7, "vertical mouse sensitivity");
+      const movement = input.inMouseMove();
+      assertEqual(movement.mx, 14, "horizontal mouse sensitivity");
+      assertEqual(movement.my, -7, "vertical mouse sensitivity");
+    });
   } finally {
-    input.inShutdown();
     cvar.cvarSet("sensitivity", oldSensitivity);
-    if (oldDocumentDescriptor === undefined) {
-      delete globalThis.document;
-    } else {
-      Object.defineProperty(globalThis, "document", oldDocumentDescriptor);
-    }
   }
 });
