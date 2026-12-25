@@ -180,6 +180,12 @@ export class CaseInsensitiveIndex<T extends { readonly name: string }> {
   }
 }
 
+/**
+ * The `textSource` of a line the server's QuakeC queued with `localcmd`; an
+ * alias such a line runs keeps it.
+ */
+export const LOCALCMD_SOURCE = "localcmd";
+
 /** Shared command and alias tables plus web-only execution state (WinQuake `cmd.h` / `cmd.c`). */
 export interface CmdState {
   /**
@@ -228,6 +234,8 @@ export interface CmdState {
   execFilter: CmdExecFilter | null;
   /** The client program's CSQC_ConsoleCommand, or null. */
   qcConsoleHook: ((text: string) => boolean) | null;
+  /** Takes a `localcmd` line that nothing here answers to, or null. */
+  localcmdHook: ((text: string) => void) | null;
   /**
    * Web-only: lowercased names whose blocked server line has printed its
    * notice, so each prints once (cleared on disconnect).
@@ -279,6 +287,7 @@ export function createCmdState(): CmdState {
     gameDefaultCfg: null,
     execFilter: null,
     qcConsoleHook: null,
+    localcmdHook: null,
     blockedServerNames: new Set(),
     blockedDemoNames: new Set(),
   };

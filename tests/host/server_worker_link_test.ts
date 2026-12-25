@@ -27,6 +27,9 @@ import {
 } from "../../src/host/server_worker_link.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { cmdAddCommand, cmdArgv } from "../../src/console/cmd.ts";
+import type { CmdExecutionContext } from "../../src/console/cmd_state.ts";
+import { SERVER_OK } from "../../src/platform/trust.ts";
 import { cvarFindVar, cvarSet } from "../../src/console/cvar.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 
@@ -297,6 +300,35 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
     await until(() => things.length > 1);
     assertEqual(things[1], null, "the answer after it");
     assertEqual(spawns.join(), "false", "the dropped spawn");
+
+    // QuakeC's localcmd of a client command runs on the page, held to
+    // SERVER_OK; one from a game the page has left doesn't
+    const commands: string[] = [];
+    cmdAddCommand("zz_open", (ctx: CmdExecutionContext) => {
+      commands.push(cmdArgv(1) + ":" + ctx.fromServer);
+    }, SERVER_OK);
+    cmdAddCommand("zz_player", () => commands.push("the player's"));
+    let request = 0;
+    const echoed: string[] = [];
+    port.onmessage = ({ data }: PageMessageEvent) => {
+      if (data.t === "shutdown") request = data.id;
+      if (data.t === "cmd") echoed.push(data.text);
+      if (data.t === "tick") port.postMessage({ t: "tock" });
+    };
+    link.shutdown(false);
+    await until(() => request > 0);
+    const command = (id: number, text: string) =>
+      port.postMessage({ t: "command", id, text });
+    command(request - 1, "zz_open old");
+    command(request, "zz_player; zz_open new");
+    command(request, "zz_nobody");
+    command(request, "zz_open last");
+    for (let i = 0; i < 100 && commands.length < 2; i++) {
+      headlessFrame(0.1);
+      await nextTask();
+    }
+    assertEqual(commands.join(), "new:true,last:true", "the page's commands");
+    assertEqual(echoed.length, 0, "none sent back");
 
     // a probe settles with its reply
     port.onmessage = ({ data }: PageMessageEvent) => {
