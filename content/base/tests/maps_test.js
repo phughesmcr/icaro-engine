@@ -82,7 +82,7 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../../src/sim/model/types_brush.ts";
 import { surfaceVertex } from "../../../src/sim/model/types.ts";
-import { Base_Build } from "../gen/build.js";
+import { Base_Build } from "../gen/build.ts";
 import {
   BASE_COMPILED_MAP,
   BASE_MAP_NAMES,

@@ -62,12 +62,12 @@ const VITE_RUN_THERE = [
 ];
 
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.ts";
+import { Base_DevPak } from "../../content/base/gen/dev_pak.ts";
 import {
   ENGINE_PAK_PATH,
   EnginePak_Build,
-} from "../../content/base/gen/engine_pak.js";
+} from "../../content/base/gen/engine_pak.ts";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
@@ -261,7 +261,7 @@ export async function startServer(
   return stop;
 }
 
-/** Icaro's base pak under the site's root (content/base/gen/build.js). */
+/** Icaro's base pak under the site's root (content/base/gen/build.ts). */
 const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
 
 /**

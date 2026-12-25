@@ -253,19 +253,19 @@
     },
     "base-build": {
       "description": "Build Icaro's base and engine paks into <data>/icaro/.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/base/gen/main.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/base/gen/main.ts"
     },
     "base-qc": {
       "description": "Recompile content/base/qc/, csqc/ and content/portal/qc/ where their sources changed ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit the .dat and .sha256 together.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run content/base/gen/qc_main.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run content/base/gen/qc_main.ts"
     },
     "portal-build": {
       "description": "Build the portal game's pak (content/portal/) into <data>/icaro/portal/pak0.pak; play it over the base with ?base=icaro&game=portal.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/portal/gen/main.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/portal/gen/main.ts"
     },
     "base-render": {
       "description": "PNG and WAV previews of the base, written into the given folder. Never commit them.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write content/base/gen/render.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write content/base/gen/render.ts"
     },
     "pak": {
       "description": "Pack a folder into a pak: deno task pak <folder> <out.pak>. Leaves out dot files and .pak files; refuses to write into the repository.",
@@ -273,7 +273,7 @@
     },
     "wad": {
       "description": "Write icaro.wad, Icaro's map textures for qbsp, to <data>/icaro/icaro.wad (or deno task wad <out.wad>). Refuses to write into the repository.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD,ICARO_DATA,HOME,USERPROFILE content/base/gen/texture_wad.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD,ICARO_DATA,HOME,USERPROFILE content/base/gen/texture_wad.ts"
     },
     "fetch-data": {
       "description": "Fetch the pinned LibreQuake into the data folder.",

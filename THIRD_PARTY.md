@@ -91,7 +91,7 @@ Software's art.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row
   under LibreQuake, which Icaro adds above the game's rows while in a game, in plain
   block letters drawn for Icaro as a text bitmap and built into the engine pak
-  (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
+  (`content/base/gen/engine_pak.ts`). Icaro's own, under the repository's licence. The
   other menu rows and graphics come from the loaded game data; under Quake, so do
   the letters of Continue, taken from its menu picture as it is drawn.
 - **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**

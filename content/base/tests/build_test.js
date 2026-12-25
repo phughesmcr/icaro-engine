@@ -14,7 +14,7 @@ import {
   BASE_MODULE_FILE,
   BASE_PAK_BUDGET,
   BASE_PAK_PATH,
-} from "../gen/build.js";
+} from "../gen/build.ts";
 import { Colormap_Build } from "../gen/colormap.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Base_ReadSources } from "../gen/sources.ts";

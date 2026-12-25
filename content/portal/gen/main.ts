@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
 import { Base_ReadSources } from "../../base/gen/sources.ts";
-import { Portal_Build, PORTAL_PAK_PATH } from "./build.js";
+import { Portal_Build, PORTAL_PAK_PATH } from "./build.ts";
 
 const sources = Base_ReadSources(
   fileURLToPath(new URL("../", import.meta.url)),

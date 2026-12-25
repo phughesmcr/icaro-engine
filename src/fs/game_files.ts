@@ -27,7 +27,7 @@ import {
   type PakMountsSnapshot,
 } from "./virtual_fs.ts";
 
-/** Where the app keeps Icaro's engine pak (`content/base/gen/engine_pak.js`). */
+/** Where the app keeps Icaro's engine pak (`content/base/gen/engine_pak.ts`). */
 export const COM_ENGINE_PAK_URL: string = PAK_ENGINE_URL;
 
 /** Returns true when `url` is Icaro's base pak, relative or on another origin. */

@@ -7,7 +7,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
-import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
+import { Base_Build, Base_Progs } from "../../content/base/gen/build.ts";
 import { Base_ReadSources } from "../../content/base/gen/sources.ts";
 
 /**

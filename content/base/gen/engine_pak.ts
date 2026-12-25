@@ -1,11 +1,13 @@
 // Builds Icaro's engine pak: the assets every game uses and only Icaro has,
 // mounted below every game's paks (src/fs/game_files.ts COM_AddEnginePak). Today
-// that is the main menu's Continue row. One pure function, like build.js: the
+// that is the main menu's Continue row. One pure function, like build.ts: the
 // sources under content/base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
 
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Png_EncodeStored } from "../../../tools/formats/png.js";
+import type { PakFile } from "./lump.ts";
+import type { Sources } from "./sources.ts";
 
 /**
  * Where the pak goes, under the data folder and static/: outside any id1/, so
@@ -29,23 +31,29 @@ export const ENGINE_PICTURES = [
   { source: "engine/menu/continue.txt", name: "icaro/menu/continue.png" },
 ];
 
+/** A picture: 4 bytes a pixel, row by row */
+export interface Picture {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
 /**
  * Parses a picture source: ";" comment lines, "size <width> <height>",
  * "colour <char> <rrggbbaa>" lines and one "row <pixels>" line per pixel row,
- * "." transparent and a short row transparent to its end. Returns
- * { width, height, rgba }. Throws on anything else.
+ * "." transparent and a short row transparent to its end. Throws on anything else.
  */
-export function Picture_Parse(text) {
+export function Picture_Parse(text: string): Picture {
   let width = 0;
   let height = 0;
-  let rgba = null;
+  let rgba: Uint8Array | null = null;
   let y = 0;
-  const colours = new Map([[".", [0, 0, 0, 0]]]);
+  const colours = new Map<string, readonly number[]>([[".", [0, 0, 0, 0]]]);
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].endsWith("\r") ? lines[i].slice(0, -1) : lines[i];
     if (line === "" || line.startsWith(";")) continue;
-    const fail = (message) => {
+    const fail: (message: string) => never = (message) => {
       throw new Error("Picture_Parse: line " + (i + 1) + ": " + message);
     };
 
@@ -61,10 +69,11 @@ export function Picture_Parse(text) {
 
     m = /^colour (\S) ([0-9a-f]{8})$/.exec(line);
     if (m !== null) {
-      if (colours.has(m[1])) fail("colour " + m[1] + " twice");
+      const [, char, hex] = m;
+      if (colours.has(char)) fail("colour " + char + " twice");
       colours.set(
-        m[1],
-        [0, 2, 4, 6].map((o) => parseInt(m[2].slice(o, o + 2), 16)),
+        char,
+        [0, 2, 4, 6].map((o) => parseInt(hex.slice(o, o + 2), 16)),
       );
       continue;
     }
@@ -94,7 +103,7 @@ export function Picture_Parse(text) {
  * BASE_MODULE_FILE: it is mounted under every base, so the file would choose a
  * module for Quake too. COM_AddEnginePak keeps com_modified as it was.
  */
-export function EnginePak_Build(sources) {
+export function EnginePak_Build(sources: Sources): Uint8Array<ArrayBuffer> {
   for (const name of sources.keys()) {
     if (
       name.startsWith(ENGINE_SOURCE_PREFIX) &&
@@ -104,7 +113,7 @@ export function EnginePak_Build(sources) {
     }
   }
 
-  const entries = ENGINE_PICTURES.map(({ source, name }) => {
+  const entries = ENGINE_PICTURES.map(({ source, name }): PakFile => {
     const data = sources.get(source);
     if (data === undefined) {
       throw new Error("EnginePak_Build: missing " + source);

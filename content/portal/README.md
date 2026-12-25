@@ -19,7 +19,7 @@ entity; the renderer draws the far side through it. What is still open is in
 | `qc/progs.dat` | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand |
 | `qc/progs.sha256` | The hash of the base's QuakeC and this folder's, written by the same task |
 | `autoexec.cfg` | Binds the second portal to the right mouse button and `q` |
-| `gen/` | The pak's build (`deno task portal-build`) and the portal's sprite, generated (`sprite.js`) |
+| `gen/` | The pak's build (`deno task portal-build`) and the portal's sprite, generated (`sprite.ts`) |
 | `tests/` | The QuakeC's tests |
 
 ## Playing it

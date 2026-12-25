@@ -1,5 +1,5 @@
 // Icaro's map textures (web-only tooling): the base maps' floor and wall grid,
-// and the rest of the set that only icaro.wad carries (texture_wad.js), for
+// and the rest of the set that only icaro.wad carries (texture_wad.ts), for
 // maps made in an editor: more surfaces, liquids, a sky and the tool textures.
 // Each has Quake's four mip levels, drawn in palette indices of Quake's palette
 // in the console's look (docs/wiki/base-content.md): the blue-grey ramp 32-47 and

@@ -1,6 +1,6 @@
 // Builds Icaro's own base pak (docs/wiki/base-content.md; web-only tooling). One
 // pure function: the committed sources of content/base/ in, the pak's bytes out.
-// Plain JavaScript with no Deno or Node API (sources.ts and main.js do the
+// Plain TypeScript with no Deno or Node API (sources.ts and main.ts do the
 // I/O), so tests, tools and the Vite plugin can all import it.
 
 import { Colormap_Build } from "./colormap.ts";
@@ -13,7 +13,8 @@ import {
   Map_IsSource,
   Map_SourceName,
 } from "./map.ts";
-import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
+import { ENGINE_SOURCE_PREFIX } from "./engine_pak.ts";
+import { type PakFile, Source_Get } from "./lump.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.ts";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.ts";
@@ -23,6 +24,7 @@ import {
   Sound_IsSource,
   Sound_SourceName,
 } from "./sound.ts";
+import type { Sources } from "./sources.ts";
 
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
@@ -51,7 +53,7 @@ export const BASE_COPIED_FILES = [
 
 /**
  * content/base/qc/ holds the QuakeC, its README, the committed progs.dat compiled from
- * it (deno task base-qc) and the sources' hash (content/base/gen/qc.js). Only
+ * it (deno task base-qc) and the sources' hash (content/base/gen/qc.ts). Only
  * progs.dat goes in the pak, as Base_Build's second argument (Base_Progs); the
  * repository holds the rest.
  */
@@ -70,10 +72,10 @@ export const BASE_CSQC_PREFIX = "csqc/";
 export const BASE_CSPROGS_SOURCE = BASE_CSQC_PREFIX + "csprogs.dat";
 
 /**
- * sources: the Map Base_ReadSources returns. Returns the committed progs.dat's
+ * sources: what Base_ReadSources returns. Returns the committed progs.dat's
  * bytes; throws when it is missing.
  */
-export function Base_Progs(sources) {
+export function Base_Progs(sources: Sources): Uint8Array {
   const progs = sources.get(BASE_PROGS_SOURCE);
   if (progs === undefined) {
     throw new Error(
@@ -103,19 +105,25 @@ export const BASE_GENERATOR_SOURCES = [
 ];
 
 /**
- * sources: a Map from path under content/base/ (forward slashes) to Uint8Array.
- * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, the models (PlayerMdl_Build, PickupMdl_Build), the 2D art
- * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
- * (Sound_Build): one sound/<name>.wav for each content/base/sound/<name>.json, the
- * maps: start as it was compiled, and (Map_Build) one maps/<name>.bsp for each
- * content/base/maps/<name>.json,
- * csprogs.dat and BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
- * packed as progs.dat; null leaves it out, which the art, sound and map tests
- * do. Throws when a source is missing or unexpected, or the pak is
- * over BASE_PAK_BUDGET.
+ * sources: what Base_ReadSources returns. Returns the pak's bytes:
+ *   - BASE_COPIED_FILES as they are, the compiled start map among them;
+ *   - gfx/colormap.lmp, generated from the palette;
+ *   - the 2D art (Gfx_Build): gfx.wad and the loose gfx/*.lmp files;
+ *   - the models (PlayerMdl_Build, PickupMdl_Build);
+ *   - progs: the compiled QuakeC (Base_Progs), packed as progs.dat; null leaves
+ *     it out, which the art, sound and map tests do;
+ *   - csprogs.dat and BASE_MODULE_FILE;
+ *   - the sounds (Sound_Build): one sound/<name>.wav for each
+ *     content/base/sound/<name>.json;
+ *   - the rooms (Map_Build): one maps/<name>.bsp for each
+ *     content/base/maps/<name>.json.
+ * Throws when a source is missing or unexpected, or the pak is over
+ * BASE_PAK_BUDGET.
  */
-export function Base_Build(sources, progs = null) {
+export function Base_Build(
+  sources: Sources,
+  progs: Uint8Array | null = null,
+): Uint8Array<ArrayBuffer> {
   for (const name of sources.keys()) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
@@ -123,7 +131,7 @@ export function Base_Build(sources, progs = null) {
       BASE_MAP_EDITING.includes(name) === false &&
       name.startsWith(BASE_QC_PREFIX) === false &&
       name.startsWith(BASE_CSQC_PREFIX) === false &&
-      // the engine pak's sources (engine_pak.js), which refuses its own strays
+      // the engine pak's sources (engine_pak.ts), which refuses its own strays
       name.startsWith(ENGINE_SOURCE_PREFIX) === false &&
       (Sound_IsSource(name) === false ||
         BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false) &&
@@ -139,21 +147,21 @@ export function Base_Build(sources, progs = null) {
     }
   }
 
-  const entries = [];
+  const entries: PakFile[] = [];
   for (const name of BASE_COPIED_FILES) {
     const data = sources.get(name);
     if (data === undefined) throw new Error("Base_Build: missing " + name);
     entries.push({ name: name, data: data });
   }
 
-  const palette = sources.get("gfx/palette.lmp");
+  const palette = Source_Get(sources, "gfx/palette.lmp");
   if (palette.byteLength !== 768) {
     throw new Error("Base_Build: gfx/palette.lmp must be 768 bytes");
   }
   entries.push({ name: "gfx/colormap.lmp", data: Colormap_Build(palette) });
 
   const gfx = Gfx_Build(
-    new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+    new TextDecoder().decode(Source_Get(sources, "fonts/small.glyphs")),
     palette,
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
@@ -164,7 +172,7 @@ export function Base_Build(sources, progs = null) {
   if (progs !== null) entries.push({ name: "progs.dat", data: progs });
   entries.push({
     name: "csprogs.dat",
-    data: sources.get(BASE_CSPROGS_SOURCE),
+    data: Source_Get(sources, BASE_CSPROGS_SOURCE),
   });
   entries.push({
     name: BASE_MODULE_FILE,

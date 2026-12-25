@@ -35,11 +35,11 @@ import type {
   netplay_move_command_t,
 } from "../client_child.ts";
 import { netplay_run } from "../run.ts";
-import { Base_Build, Base_Progs } from "../../../content/base/gen/build.js";
-import { EnginePak_Build } from "../../../content/base/gen/engine_pak.js";
+import { Base_Build, Base_Progs } from "../../../content/base/gen/build.ts";
+import { EnginePak_Build } from "../../../content/base/gen/engine_pak.ts";
 import { Base_ReadSources } from "../../../content/base/gen/sources.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.ts";
-import { Portal_Build } from "../../../content/portal/gen/build.js";
+import { Portal_Build } from "../../../content/portal/gen/build.ts";
 import { Pak_Write } from "../../formats/pak.js";
 import { tempPak } from "./map_patch.ts";
 

@@ -107,7 +107,7 @@ let level = ""; // the content's start map, start's default
 // base: "icaro" needs no task run first and shows the sources as they are
 async function build_base(dir: string): Promise<string> {
   const { Base_Build, Base_Progs } = await import(
-    "../../content/base/gen/build.js"
+    "../../content/base/gen/build.ts"
   );
   const { Base_ReadSources } = await import(
     "../../content/base/gen/sources.ts"

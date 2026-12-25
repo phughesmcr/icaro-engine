@@ -27,8 +27,8 @@ import {
   comLoadPackFile,
 } from "../../../src/fs/game_files.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { BASE_PAK_PATH } from "../gen/build.js";
-import { Base_DevPak } from "../gen/dev_pak.js";
+import { BASE_PAK_PATH } from "../gen/build.ts";
+import { Base_DevPak } from "../gen/dev_pak.ts";
 import { BASE_MAP_NAMES } from "../gen/map.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 import { serverGame } from "../../../src/games/server_games.ts";

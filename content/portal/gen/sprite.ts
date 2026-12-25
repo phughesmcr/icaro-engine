@@ -31,7 +31,7 @@ const COLOURS = [
 ];
 
 /** Returns the sprite's bytes */
-export function PortalSprite_Build() {
+export function PortalSprite_Build(): Uint8Array {
   const n = PORTAL_SPRITE_SIZE;
   const frameBytes = 4 + 16 + n * n;
   const bytes = new Uint8Array(36 + COLOURS.length * frameBytes);

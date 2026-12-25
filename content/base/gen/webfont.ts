@@ -1,7 +1,7 @@
 // The pages' font: the menu's small letters (content/base/fonts/small.glyphs) as
 // a WOFF file for the launcher and the Game data page (apps/web/src/page_ui.ts).
 // Like the rest of the launcher's art it is built, never committed. Plain
-// JavaScript with no Deno or Node API and integer arithmetic only, so the bytes
+// TypeScript with no Deno or Node API and integer arithmetic only, so the bytes
 // are the same on every platform.
 
 import { Deflate_Zlib } from "../../../tools/formats/deflate.js";

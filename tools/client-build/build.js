@@ -26,8 +26,8 @@
 // folder. The licence texts go in as one file (licences.js).
 
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
-import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
-import { EnginePak_Build } from "../../content/base/gen/engine_pak.js";
+import { Base_Build, Base_Progs } from "../../content/base/gen/build.ts";
+import { EnginePak_Build } from "../../content/base/gen/engine_pak.ts";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,

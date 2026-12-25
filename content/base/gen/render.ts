@@ -14,21 +14,32 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Base_ReadSources } from "./sources.ts";
+import { Base_ReadSources, type Sources } from "./sources.ts";
 import { Gfx_Build } from "./gfx.ts";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
+import { Source_Get } from "./lump.ts";
 import { BASE_ROOM_NAMES, Map_Describe } from "./map.ts";
 import { Maptex_All } from "./maptex.ts";
-import { Mdl_Parse, Mdl_Render } from "./mdlview.ts";
+import { Mdl_Parse, Mdl_Render, type MdlSide } from "./mdlview.ts";
 import { PlayerMdl_Build } from "./player_mdl.ts";
 import { Room_Sketch } from "./room.ts";
 import { Sound_Build } from "./sound.ts";
 
+/** A picture in palette indices */
+interface Picture {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
+/** The files a render makes, by name */
+type RenderedFiles = Record<string, Uint8Array>;
+
 const BG = [24, 24, 40];
 
-/** Reads a qpic lump: { width, height, data } */
-function qpic(lump) {
+/** Reads a qpic lump */
+function qpic(lump: Uint8Array): Picture {
   const view = new DataView(lump.buffer, lump.byteOffset, lump.byteLength);
   return {
     width: view.getInt32(0, true),
@@ -41,10 +52,15 @@ function qpic(lump) {
  * Lays pictures out left to right in rows at most maxWidth wide, each scaled,
  * and returns the PNG's bytes.
  */
-async function sheet(pics, scale, maxWidth, palette) {
+async function sheet(
+  pics: readonly Picture[],
+  scale: number,
+  maxWidth: number,
+  palette: Uint8Array,
+): Promise<Uint8Array> {
   const gap = 4;
-  const rows = [];
-  let row = [];
+  const rows: Picture[][] = [];
+  let row: Picture[] = [];
   let rowWidth = gap;
   for (const p of pics) {
     const w = p.width * scale + gap;
@@ -94,16 +110,16 @@ async function sheet(pics, scale, maxWidth, palette) {
 }
 
 /**
- * Renders the art of the sources (a Map as Base_ReadSources makes) and returns
- * { "<file>.png": bytes }.
+ * Renders the art of the sources (what Base_ReadSources returns) as
+ * "<file>.png".
  */
-export async function Render_Art(sources) {
-  const palette = sources.get("gfx/palette.lmp");
+export async function Render_Art(sources: Sources): Promise<RenderedFiles> {
+  const palette = Source_Get(sources, "gfx/palette.lmp");
   const gfx = Gfx_Build(
-    new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+    new TextDecoder().decode(Source_Get(sources, "fonts/small.glyphs")),
     palette,
   );
-  const out = {};
+  const out: RenderedFiles = {};
 
   out["conchars.png"] = await Png_Encode(
     512,
@@ -111,7 +127,9 @@ export async function Render_Art(sources) {
     Png_Expand(128, 128, gfx.conchars, palette, 4, 0, BG),
   );
 
-  const conback = qpic(gfx.lmps.find((l) => l.name === "gfx/conback.lmp").data);
+  const conbackLump = gfx.lmps.find((l) => l.name === "gfx/conback.lmp");
+  if (conbackLump === undefined) throw new Error("no lump gfx/conback.lmp");
+  const conback = qpic(conbackLump.data);
   out["conback.png"] = await Png_Encode(
     conback.width * 3,
     conback.height * 3,
@@ -124,11 +142,10 @@ export async function Render_Art(sources) {
       .map((l) => [l.name, qpic(l.data)]),
   );
   /** The pictures whose names match, in the WAD's order, taken off rest */
-  const take = (pattern) => {
-    const names = [...rest.keys()].filter((name) => pattern.test(name));
-    if (names.length === 0) throw new Error("no lump " + pattern);
-    return names.map((name) => {
-      const pic = rest.get(name);
+  const take = (pattern: RegExp): Picture[] => {
+    const found = [...rest].filter(([name]) => pattern.test(name));
+    if (found.length === 0) throw new Error("no lump " + pattern);
+    return found.map(([name, pic]) => {
       rest.delete(name);
       return pic;
     });
@@ -166,12 +183,12 @@ export async function Render_Art(sources) {
 }
 
 /**
- * The base's sounds as they are in the pak, and { "<dir>_<name>.wav": bytes }:
+ * The base's sounds as they are in the pak, as "<dir>_<name>.wav":
  * sound/misc/menu1.wav is misc_menu1.wav, so one folder holds them all and
  * plays with afplay.
  */
-export function Render_Sounds(sources) {
-  const out = {};
+export function Render_Sounds(sources: Sources): RenderedFiles {
+  const out: RenderedFiles = {};
   for (const wav of Sound_Build(sources)) {
     out[wav.name.slice("sound/".length).replace("/", "_")] = wav.data;
   }
@@ -180,12 +197,12 @@ export function Render_Sounds(sources) {
 
 /**
  * The map textures (every mip, in maptex.png) and a top-down sketch of each
- * room (map-<name>.png), as { "<file>.png": bytes }.
+ * room (map-<name>.png).
  */
-export async function Render_Maps(sources) {
-  const palette = sources.get("gfx/palette.lmp");
-  const out = {};
-  const mips = [];
+export async function Render_Maps(sources: Sources): Promise<RenderedFiles> {
+  const palette = Source_Get(sources, "gfx/palette.lmp");
+  const out: RenderedFiles = {};
+  const mips: Picture[] = [];
   for (const tex of Maptex_All()) {
     for (const m of tex.mips) mips.push(m);
   }
@@ -200,21 +217,22 @@ export async function Render_Maps(sources) {
 
 /**
  * The player model's skin (x4) and a sheet of its frames, each from the
- * front, the side and the back (x3), as { "<file>.png": bytes }.
+ * front, the side and the back (x3).
  */
-export async function Render_Model(sources) {
-  const palette = sources.get("gfx/palette.lmp");
+export async function Render_Model(sources: Sources): Promise<RenderedFiles> {
+  const palette = Source_Get(sources, "gfx/palette.lmp");
   const mdl = Mdl_Parse(PlayerMdl_Build());
-  const out = {};
+  const out: RenderedFiles = {};
   out["player-skin.png"] = await Png_Encode(
     mdl.skinwidth * 4,
     mdl.skinheight * 4,
     Png_Expand(mdl.skinwidth, mdl.skinheight, mdl.skin, palette, 4, -1, BG),
   );
 
-  const views = [];
+  const views: [frame: number, dir: MdlSide][] = [];
+  const sides: readonly MdlSide[] = ["front", "side", "back"];
   for (let f = 0; f < mdl.frames.length; f++) {
-    for (const dir of ["front", "side", "back"]) views.push([f, dir]);
+    for (const dir of sides) views.push([f, dir]);
   }
   const W = 96;
   const H = 96;

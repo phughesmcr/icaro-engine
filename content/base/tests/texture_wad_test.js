@@ -1,4 +1,4 @@
-// icaro.wad (content/base/gen/texture_wad.js): Icaro's map textures as a WAD2 for
+// icaro.wad (content/base/gen/texture_wad.ts): Icaro's map textures as a WAD2 for
 // qbsp, its miptex lumps, its determinism, the starter template's use of it,
 // and the refusal to write it into the repository.
 
@@ -14,7 +14,7 @@ import {
   TEXTURE_WAD_PATH,
   TextureWad_Build,
   TextureWad_Write,
-} from "../gen/texture_wad.js";
+} from "../gen/texture_wad.ts";
 import { WAD_TYP_MIPTEX } from "../../../tools/formats/wad.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));

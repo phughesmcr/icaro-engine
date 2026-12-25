@@ -39,8 +39,8 @@ import {
   waitFrames,
   webgpuMissing,
 } from "./lib.js";
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.ts";
+import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.ts";
 
 const OUT = ROOT + "tools/browser/out/";
 // software rendering (CI) draws a smaller window in reasonable time

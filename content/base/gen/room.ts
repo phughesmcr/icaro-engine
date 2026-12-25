@@ -318,8 +318,9 @@ function boxPlanes(
 
 /**
  * The chain of six tests over boxPlanes. The box is in front of a low plane and
- * behind a high one, so the other side is outside. outside and inside are the children the caller encodes (a leaf or
- * contents); next(n) is the child that continues the chain at test n.
+ * behind a high one, so the other side is outside. outside and inside are the
+ * children the caller encodes (a leaf or contents); next(n) is the child that
+ * continues the chain at test n.
  */
 function chain(
   planes: Planes,

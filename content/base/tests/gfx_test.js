@@ -22,7 +22,7 @@ import {
 import { Gfx_Build } from "../gen/gfx.ts";
 import { Glyphs_Parse } from "../gen/glyphs.ts";
 import { Png_Encode } from "../../../tools/formats/png.js";
-import { Render_Art } from "../gen/render.js";
+import { Render_Art } from "../gen/render.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.js";
 

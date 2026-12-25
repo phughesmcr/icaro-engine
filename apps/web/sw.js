@@ -90,9 +90,9 @@ const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 const BASE_CACHE_NAME = "icaro-base-v1";
-// Icaro's base pak under the scope (content/base/gen/build.js BASE_PAK_PATH)
+// Icaro's base pak under the scope (content/base/gen/build.ts BASE_PAK_PATH)
 const BASE_PAK = "static/icaro/icaro/pak0.pak";
-// and its engine pak (content/base/gen/engine_pak.js ENGINE_PAK_PATH), kept with it
+// and its engine pak (content/base/gen/engine_pak.ts ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them
 // (tools/client-build/join.js Client_GameServiceWorker), kept with Icaro's. A pak
