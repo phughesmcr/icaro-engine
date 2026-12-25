@@ -17,6 +17,9 @@ import {
   withServerMessage,
   writeHello,
 } from "../../../support/server_messages.ts";
+import type {
+  SyntheticModel,
+} from "../../../../tools/formats/synthetic_bsp.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../../src/render/world_surfaces.ts");
@@ -41,7 +44,7 @@ const { ca_connected, ca_disconnected } = await import(
 const net = await import("../../../../src/net/socket.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const { smallMap, writeMap } = await import(
-  "../../../../tools/formats/synthetic_bsp.js"
+  "../../../../tools/formats/synthetic_bsp.ts"
 );
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
 const msgIo = await import("../../../../src/net/msg_write.ts");
@@ -238,7 +241,7 @@ const failureClient = (failures: (JoinFailure | undefined)[]) =>
 
 Deno.test("a map of the server's name with more submodels than the server's is refused", async () => {
   const map = "maps/__other.bsp";
-  const model = {
+  const model: SyntheticModel = {
     mins: [-64, -64, -64],
     maxs: [64, 64, 64],
     origin: [0, 0, 0],

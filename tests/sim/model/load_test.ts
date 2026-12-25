@@ -19,7 +19,7 @@ const types_mod = {
 const { defaultModelCache } = await import("../../../src/sim/model/known.ts");
 const { HostError } = await import("../../../src/util/host_error.ts");
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 await import("../../support/model_bind.ts");
 
@@ -186,7 +186,7 @@ Deno.test("a damaged .bsp is a Host_Error naming the file, whatever the byte of 
 });
 
 Deno.test("a .bsp with no nodes, clipnodes or leafs is a Host_Error, not a walk that never ends", () => {
-  for (const format of [false, true, "2psb"]) {
+  for (const format of [false, true, "2psb"] as const) {
     const valid = writeMap(format, smallMap());
     assertEquals(tryLoad(valid, ".bsp"), "ok", "the map as written");
     for (

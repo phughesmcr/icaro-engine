@@ -66,7 +66,7 @@ const { GD_DATA_DIR, GD_PAK_PATH } = await import(
   "../../../src/platform/deno/game_data.ts"
 );
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../../support/render_bind.ts"

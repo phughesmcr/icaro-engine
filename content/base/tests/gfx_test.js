@@ -21,10 +21,10 @@ import {
 } from "../gen/conchars.js";
 import { Gfx_Build } from "../gen/gfx.js";
 import { Glyphs_Parse } from "../gen/glyphs.js";
-import { Png_Encode } from "../../../tools/formats/png.js";
+import { Png_Encode } from "../../../tools/formats/png.ts";
 import { Render_Art } from "../gen/render.js";
 import { Base_ReadSources } from "../gen/sources.js";
-import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.js";
+import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

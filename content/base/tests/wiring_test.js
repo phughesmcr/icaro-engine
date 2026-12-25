@@ -26,7 +26,7 @@ import {
   comFindFile,
   comLoadPackFile,
 } from "../../../src/fs/game_files.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { BASE_PAK_PATH } from "../gen/build.js";
 import { Base_DevPak } from "../gen/dev_pak.js";
 import { BASE_MAP_NAMES } from "../gen/map.js";

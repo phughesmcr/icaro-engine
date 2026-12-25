@@ -15,7 +15,7 @@ import {
   TextureWad_Build,
   TextureWad_Write,
 } from "../gen/texture_wad.js";
-import { WAD_TYP_MIPTEX } from "../../../tools/formats/wad.js";
+import { WAD_TYP_MIPTEX } from "../../../tools/formats/wad.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 

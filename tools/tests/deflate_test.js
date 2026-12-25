@@ -1,4 +1,4 @@
-import { Deflate_Zlib } from "../formats/deflate.js";
+import { Deflate_Zlib } from "../formats/deflate.ts";
 import { assert } from "../../tests/support/assert.ts";
 
 async function inflate(bytes) {

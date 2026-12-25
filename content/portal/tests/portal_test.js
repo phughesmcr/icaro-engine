@@ -31,7 +31,7 @@ import { prEdictToProg, prProgToEdict } from "../../../src/vm/edict_mem.ts";
 import { prGetString } from "../../../src/vm/progs_strings.ts";
 import { prGlobalVector, qcvm } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { Room_Build, Room_Parse } from "../../base/gen/room.js";
 import { Base_ReadSources } from "../../base/gen/sources.js";
 import { Portal_Build } from "../gen/build.js";

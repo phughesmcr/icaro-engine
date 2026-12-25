@@ -4,7 +4,7 @@
 // JavaScript with no Deno or Node API and integer arithmetic only, so the bytes
 // are the same on every platform.
 
-import { Deflate_Zlib } from "../../../tools/formats/deflate.js";
+import { Deflate_Zlib } from "../../../tools/formats/deflate.ts";
 import { GLYPH_SIZE, Glyphs_Parse } from "./glyphs.js";
 
 /** Font units to a glyph pixel: a text size of 8 px draws each as one pixel */

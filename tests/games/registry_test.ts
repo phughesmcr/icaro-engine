@@ -23,7 +23,7 @@ import {
   comLoadPackFile,
 } from "../../src/fs/game_files.ts";
 import { BASE_PATH_ID } from "../../src/fs/pak_format.ts";
-import { Pak_Write } from "../../tools/formats/pak.js";
+import { Pak_Write } from "../../tools/formats/pak.ts";
 
 comSetContent(gameContent);
 

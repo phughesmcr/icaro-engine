@@ -3,7 +3,7 @@
 // JavaScript with no Deno or Node API.
 
 import { Synth_Render } from "./synth.js";
-import { Wav_Write } from "../../../tools/formats/wav.js";
+import { Wav_Write } from "../../../tools/formats/wav.ts";
 
 /**
  * The sounds of the pak. The engine and the Quake game module name these

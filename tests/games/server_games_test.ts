@@ -14,7 +14,7 @@ import type {
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { comSetContent } from "../../src/console/args.ts";
 import { comAddPack, comLoadPackFile } from "../../src/fs/game_files.ts";
-import { Pak_Write } from "../../tools/formats/pak.js";
+import { Pak_Write } from "../../tools/formats/pak.ts";
 
 comSetContent(gameContent);
 

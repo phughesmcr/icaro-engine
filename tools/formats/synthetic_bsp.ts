@@ -2,17 +2,25 @@
 // committed, so tests build what they need from a description.
 
 import * as bspfile from "../../src/sim/model/bspfile.ts";
-import { MIPTEX_BODY_BYTES, Miptex_Write } from "./wad.js";
+import { MIPTEX_BODY_BYTES, Miptex_Write } from "./wad.ts";
 
-// Synthetic BSP builder: one description, written as BSP29, BSP2 or 2PSB.
-// bspx, if given, is [ [ name, Uint8Array ] ]: a BSPX lump table and its
-// lumps, appended after the standard lumps as ericw-tools writes them.
+/** A lump of a BSPX table: its name and its bytes */
+export type BspxLump = [name: string, data: Uint8Array];
 
-export function buildBsp(version, lumps, bspx = []) {
+/**
+ * A BSP file of lumps, by their index (LUMP_*); one left out is empty. The BSPX
+ * lumps, if any, go after the standard ones behind their table, as ericw-tools
+ * writes them.
+ */
+export function buildBsp(
+  version: bspfile.BspVersion,
+  lumps: readonly (Uint8Array | undefined)[],
+  bspx: readonly BspxLump[] = [],
+): Uint8Array<ArrayBuffer> {
   const header = 4 + bspfile.HEADER_LUMPS * 8;
   let size = header;
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
-    size += (lumps[i] !== undefined) ? (lumps[i].length + 3) & ~3 : 0;
+    size += ((lumps[i]?.length ?? 0) + 3) & ~3;
   }
   const bspxofs = size;
   if (bspx.length > 0) {
@@ -27,10 +35,10 @@ export function buildBsp(version, lumps, bspx = []) {
   let ofs = header;
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
     const lump = lumps[i];
-    const len = lump !== undefined ? lump.length : 0;
+    const len = lump?.length ?? 0;
     view.setInt32(4 + i * 8, len > 0 ? ofs : 0, true);
     view.setInt32(4 + i * 8 + 4, len, true);
-    if (len > 0) {
+    if (lump !== undefined && len > 0) {
       bytes.set(lump, ofs);
       ofs += (len + 3) & ~3;
     }
@@ -53,7 +61,12 @@ export function buildBsp(version, lumps, bspx = []) {
   return bytes;
 }
 
-export function lump(count, size, fill) {
+/** A lump of count structs of size bytes; fill writes struct index at offset */
+export function lump(
+  count: number,
+  size: number,
+  fill: (view: DataView, offset: number, index: number) => void,
+): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(count * size);
   const view = new DataView(out.buffer);
   for (let i = 0; i < count; i++) {
@@ -62,47 +75,127 @@ export function lump(count, size, fill) {
   return out;
 }
 
-// Leaf and node children are given as signed values: >= 0 is a node,
-// -1 - n is leaf n. Clipnode children: >= 0 is a clipnode, < 0 contents.
-// map.textures, if given, is [ { name, flags, offset } ]: texinfo i uses
-// miptex i, with flags and the [ s, t ] offset if given; the miptexes are
-// 16x16 headers without pixels.
-//
-// map: {
-//   planes: count, vertexes: [ [ x, y, z ] ], edges: [ [ v0, v1 ] ],
-//   surfedges: [ int ], texinfo: count,
-//   faces: [ { planenum, side, firstedge, numedges, texinfo, styles, lightofs } ],
-//   marksurfaces: [ int ],
-//   leafs: [ { contents, mins, maxs, firstmark, nummark, ambient } ],
-//   nodes: [ { planenum, children, mins, maxs, firstface, numfaces } ],
-//   clipnodes: [ [ planenum, child0, child1 ] ], visleafs,
-//   lighting: Uint8Array (optional),
-//   bspx: [ [ name, Uint8Array ] ] (optional)
-// }
-// Optional fields for a map that is more than a test fixture (room.js):
-//   planes: [ { normal: [ x, y, z ], dist, type } ] instead of a count (the
-//     count's planes are axial with dist i * 8),
-//   texinfos: [ { vecs: [ [ sx, sy, sz, so ], [ tx, ty, tz, to ] ], miptex,
-//     flags } ] instead of the texinfo count (whose vecs are s = x, t = y),
-//   textures[i].width, height and pixels: the miptex's four mip levels, one
-//     after the other (width * height * 85 / 64 bytes), instead of a header
-//     only,
-//   entities: the entities lump's text,
-//   models: [ { mins, maxs, origin, headnode: [ 4 ], visleafs, firstface,
-//     numfaces } ] instead of the one 128 unit model.
-// bsp2: false for BSP29, true for BSP2, "2psb" for RMQ's 2PSB (BSP2 with
-// short node and leaf bounds)
-export function writeMap(bsp2, map) {
+type Vec3 = [x: number, y: number, z: number];
+type Vec4 = [number, number, number, number];
+
+interface SyntheticPlane {
+  normal: Vec3;
+  dist: number;
+  type: bspfile.PlaneType;
+}
+
+interface SyntheticTexinfo {
+  /** The s and t axes, each with its offset last */
+  vecs: [s: Vec4, t: Vec4];
+  miptex: number;
+  flags: number;
+}
+
+/** A miptex: a 16x16 header without pixels, or a whole one */
+export type SyntheticTexture =
+  & {
+    name: string;
+    /** The texinfo's flags and s, t offset, where the map only counts them */
+    flags?: number;
+    offset?: [s: number, t: number];
+  }
+  & (
+    | { width?: undefined; height?: undefined; pixels?: undefined }
+    | {
+      width: number;
+      height: number;
+      /** Its four mip levels, one after the other (width * height * 85 / 64) */
+      pixels: Uint8Array;
+    }
+  );
+
+export interface SyntheticFace {
+  planenum: number;
+  side: number;
+  firstedge: number;
+  numedges: number;
+  texinfo: number;
+  styles: Vec4;
+  lightofs: number;
+}
+
+interface SyntheticLeaf {
+  /** CONTENTS_* */
+  contents: number;
+  mins: Vec3;
+  maxs: Vec3;
+  firstmark: number;
+  nummark: number;
+  /** The volume of each AMBIENT_* sound */
+  ambient: Vec4;
+}
+
+export interface SyntheticNode {
+  planenum: number;
+  /** Signed: >= 0 is a node, -1 - n is leaf n */
+  children: [front: number, back: number];
+  mins: Vec3;
+  maxs: Vec3;
+  firstface: number;
+  numfaces: number;
+}
+
+export interface SyntheticModel {
+  mins: Vec3;
+  maxs: Vec3;
+  origin: Vec3;
+  headnode: Vec4;
+  visleafs: number;
+  firstface: number;
+  numfaces: number;
+}
+
+/** What writeMap writes */
+export interface SyntheticMap {
+  /** The planes, or how many: those are axial, plane i at i * 8 */
+  planes: number | SyntheticPlane[];
+  vertexes: Vec3[];
+  edges: [v0: number, v1: number][];
+  surfedges: number[];
+  /** The texinfos, or how many: s is x and t is y, and i's miptex is i */
+  texinfo: number | SyntheticTexinfo[];
+  textures?: SyntheticTexture[];
+  faces: SyntheticFace[];
+  marksurfaces: number[];
+  leafs: SyntheticLeaf[];
+  nodes: SyntheticNode[];
+  /** A child >= 0 is a clipnode, < 0 contents */
+  clipnodes: [planenum: number, front: number, back: number][];
+  visleafs: number;
+  lighting?: Uint8Array;
+  /** The entities lump's text */
+  entities?: string;
+  /** Without them, one model of every face, 128 units a side */
+  models?: SyntheticModel[];
+  bspx?: BspxLump[];
+}
+
+/**
+ * false for BSP29, true for BSP2, "2psb" for RMQ's 2PSB (BSP2 with short node
+ * and leaf bounds)
+ */
+export type SyntheticFormat = boolean | "2psb";
+
+/** A map as a BSP file of the given format */
+export function writeMap(
+  bsp2: SyntheticFormat,
+  map: SyntheticMap,
+): Uint8Array<ArrayBuffer> {
   const wide = bsp2 !== false; // BSP2 index widths
   const shortBounds = bsp2 === "2psb"; // 2PSB's node and leaf bounds
-  const L = [];
-  const planeList = Array.isArray(map.planes) ? map.planes : null;
+  const L: Uint8Array[] = [];
+  const { planes, texinfo } = map;
   L[bspfile.LUMP_PLANES] = lump(
-    planeList !== null ? planeList.length : map.planes,
+    typeof planes === "number" ? planes : planes.length,
     20,
     (v, o, i) => {
-      if (planeList !== null) {
-        const p = planeList[i];
+      if (typeof planes !== "number") {
+        const p = planes[i];
         for (let j = 0; j < 3; j++) v.setFloat32(o + j * 4, p.normal[j], true);
         v.setFloat32(o + 12, p.dist, true);
         v.setInt32(o + 16, p.type, true);
@@ -132,13 +225,12 @@ export function writeMap(bsp2, map) {
     4,
     (v, o, i) => v.setInt32(o, map.surfedges[i], true),
   );
-  const texinfoList = map.texinfos !== undefined ? map.texinfos : null;
   L[bspfile.LUMP_TEXINFO] = lump(
-    texinfoList !== null ? texinfoList.length : map.texinfo,
+    typeof texinfo === "number" ? texinfo : texinfo.length,
     40,
     (v, o, i) => {
-      if (texinfoList !== null) {
-        const t = texinfoList[i];
+      if (typeof texinfo !== "number") {
+        const t = texinfo[i];
         for (let j = 0; j < 4; j++) {
           v.setFloat32(o + j * 4, t.vecs[0][j], true);
           v.setFloat32(o + 16 + j * 4, t.vecs[1][j], true);
@@ -156,7 +248,7 @@ export function writeMap(bsp2, map) {
           v.setFloat32(o + 28, t.offset[1], true);
         }
         v.setInt32(o + 32, i, true); // miptex
-        v.setInt32(o + 36, t.flags, true);
+        v.setInt32(o + 36, t.flags ?? 0, true);
       }
     },
   );
@@ -305,16 +397,16 @@ export function writeMap(bsp2, map) {
   }
   if (map.entities !== undefined) {
     const text = new TextEncoder().encode(map.entities);
-    L[bspfile.LUMP_ENTITIES] = new Uint8Array(text.length + 1); // NUL ends it
-    L[bspfile.LUMP_ENTITIES].set(text);
+    const entities = new Uint8Array(text.length + 1); // NUL ends it
+    entities.set(text);
+    L[bspfile.LUMP_ENTITIES] = entities;
   }
-  const modelList = map.models !== undefined ? map.models : null;
   L[bspfile.LUMP_MODELS] = lump(
-    modelList !== null ? modelList.length : 1,
+    map.models !== undefined ? map.models.length : 1,
     64,
     (v, o, i) => {
-      if (modelList !== null) {
-        const m = modelList[i];
+      if (map.models !== undefined) {
+        const m = map.models[i];
         for (let j = 0; j < 3; j++) {
           v.setFloat32(o + j * 4, m.mins[j], true);
           v.setFloat32(o + 12 + j * 4, m.maxs[j], true);
@@ -344,12 +436,14 @@ export function writeMap(bsp2, map) {
   const version = shortBounds ?
     bspfile.BSP2VERSION_2PSB :
     (wide ? bspfile.BSP2VERSION_BSP2 : bspfile.BSPVERSION);
-  return buildBsp(version, L, map.bspx !== undefined ? map.bspx : []);
+  return buildBsp(version, L, map.bspx);
 }
 
-// A small map that fits both formats: a square face and a triangle, two
-// nodes over three leafs (one of them water), and a two-node clip hull.
-export function smallMap() {
+/**
+ * A small map that fits both formats: a square face and a triangle, two
+ * nodes over three leafs (one of them water), and a two-node clip hull.
+ */
+export function smallMap(): SyntheticMap {
   return {
     planes: 3,
     vertexes: [[0, 0, 0], [64, 0, 0], [64, 64, 0], [0, 64, 0], [32, 96, 16]],

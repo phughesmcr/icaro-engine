@@ -1,6 +1,6 @@
 // The base's room generator (docs/wiki/base-content.md; web-only tooling):
 // a description of a closed, axis-aligned box room in, a BSP29 file out. It is
-// grown from synthetic_bsp.js, which writes the lumps. Plain JavaScript with no
+// grown from synthetic_bsp.ts, which writes the lumps. Plain JavaScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a lump byte
 // (no sin, pow or sqrt; raster.js), so the pak's SHA-256 holds
 // everywhere.
@@ -23,7 +23,7 @@
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Image } from "./raster.js";
-import { writeMap } from "../../../tools/formats/synthetic_bsp.js";
+import { writeMap } from "../../../tools/formats/synthetic_bsp.ts";
 
 /** Units per face tile: its lightmap is 9 x 9 samples at most */
 export const ROOM_TILE = 128;
@@ -544,7 +544,7 @@ export function Room_Build(desc, extra = []) {
     vertexes: geometry.vertexes,
     edges: geometry.edges,
     surfedges: geometry.surfedges,
-    texinfos: TEXINFOS.map((t) => {
+    texinfo: TEXINFOS.map((t) => {
       const vecs = [[0, 0, 0, 0], [0, 0, 0, 0]];
       vecs[0][t.s[0]] = t.s[1];
       vecs[1][t.t[0]] = t.t[1];

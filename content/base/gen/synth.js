@@ -32,7 +32,7 @@
 //     seed      the noise's seed (default: the layer's number)
 
 import { Hash2 } from "./raster.js";
-import { WAV_RATE } from "../../../tools/formats/wav.js";
+import { WAV_RATE } from "../../../tools/formats/wav.ts";
 
 const TWO_PI = 6.283185307179586;
 

@@ -1,5 +1,5 @@
 // Builds small progs.dat files from a description, as
-// tools/formats/synthetic_bsp.js writes maps: CI has no QuakeC compiler, and no
+// tools/formats/synthetic_bsp.ts writes maps: CI has no QuakeC compiler, and no
 // .dat is committed. Not a test; no test-only imports.
 
 import {

@@ -4,6 +4,7 @@
 import { assertEqual } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { assertBrush, type BrushModel } from "../../support/model_parts.ts";
+import type { BspxLump } from "../../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -12,7 +13,7 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 await import("../../../src/client/session.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { mod_ignorelmscale, worldspawnKey } = await import(
   "../../../src/sim/model/bsp_lightscale.ts"
@@ -20,8 +21,6 @@ const { mod_ignorelmscale, worldspawnKey } = await import(
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 await import("../../support/model_bind.ts");
 TR_BindClient();
-
-type BspxLump = [name: string, data: Uint8Array];
 
 let mapSerial = 0;
 
