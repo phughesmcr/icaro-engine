@@ -2,11 +2,11 @@
 // status_bar.ts and status_hud.ts, and what a program may do on a server that
 // isn't the player's own. The programs are
 // built by synthetic_progs.ts; the engine runs headless.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assert,
   assertEqual,
+  assertExists,
   assertJson,
   assertNear,
 } from "../../support/assert.ts";
@@ -20,7 +20,18 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { nextTask } from "../../support/worker_frames.ts";
-import { parm, ProgsWriter } from "../../support/synthetic_progs.ts";
+import { fakeViewRenderer } from "../../support/fake_view_renderer.ts";
+import { edict } from "../../support/csqc_vm.ts";
+import { makeSocket } from "../../support/make_socket.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import { required } from "../../support/required.ts";
+import { stubWindow } from "../../support/stub_window.ts";
+import {
+  parm,
+  ProgsWriter,
+  type Statement,
+} from "../../support/synthetic_progs.ts";
+import type { RenderFrame } from "../../../src/platform/ports/view_port.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 import {
   csdlForget,
@@ -145,7 +156,11 @@ import {
   cmdFindCommand,
   cmdFromServer,
 } from "../../../src/console/cmd.ts";
-import { srcCommand } from "../../../src/console/cmd_state.ts";
+import {
+  type CmdSource,
+  srcClient,
+  srcCommand,
+} from "../../../src/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRestoreServerChanges,
@@ -193,7 +208,7 @@ import { netMessage } from "../../../src/net/framing.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import { edAlloc, edFindFunctionIndex, edFree } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
-import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
+import { type Edict, prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
   K_ALT,
   K_ESCAPE,
@@ -256,7 +271,7 @@ import { sStreamQueued } from "../../../src/audio/stream.ts";
 // hostInit runs once per process; the tests share this host and run in order
 // the server runs in its Worker, with the dev entry, whose eval reads and
 // writes what the server holds
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, {
     pak,
     serverWorker: true,
@@ -268,17 +283,29 @@ await TD_WithBasePak((pak) =>
   })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
-/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
-const onServer = (fn, arg = null) =>
-  serverWorker.probe("eval", [fn.toString(), arg]);
-globalThis.window ??= { devicePixelRatio: 1 };
+/** The modules the functions below load in the server's Worker */
+interface ServerModules {
+  "src/fs/game_files.ts": typeof import("../../../src/fs/game_files.ts");
+  "src/server/state.ts": typeof import("../../../src/server/state.ts");
+}
+type LoadModule = <P extends keyof ServerModules>(
+  path: P,
+) => Promise<ServerModules[P]>;
 
-// builtin numbers the programs use; 999 is pfFixme
-const BUILTINS = {
+/** Runs fn(load, ...args) in the server's Worker (the dev entry's eval) */
+const onServer = <A extends unknown[], R>(
+  fn: (load: LoadModule, ...args: A) => R | Promise<R>,
+  ...args: A
+) => serverWorker.probe("eval", [fn.toString(), ...args]) as Promise<R>;
+stubWindow({ devicePixelRatio: 1 });
+
+// builtin numbers the programs use; 999 is pfFixme. A name that isn't here is
+// bound by name, as one with 0 is
+const BUILTINS: Record<string, number> = {
   error: 10,
   objerror: 11,
   ftos: 26,
@@ -379,22 +406,52 @@ const COUNTERS = [
 // the return value of the nth call of a function, whatever function it is in
 const RESULTS = 10;
 
+/** What a call passes to a builtin: a string, an edict reference, or: */
+type Arg =
+  | string
+  | number
+  /** a float */
+  | { f: number }
+  /** a vector */
+  | { v: readonly [number, number, number] }
+  /** the last call's return, as a string or a float */
+  | { prev: "s" | "f" }
+  /** a float global of the program */
+  | { global: string }
+  | { self: true }
+  /**
+   * the function's own parm `arg`: its string, or with `f` its float, `k`
+   * being the component of a vector
+   */
+  | { arg: number; f?: true; k?: number };
+
+type Call = [builtin: string, ...args: Arg[]];
+
+interface FunctionSpec {
+  calls: Call[];
+  /** The float the function returns */
+  returns?: number;
+  /** Leaves the last call's entity in self, as CSQC_Ent_Spawn must */
+  selfFromLast?: boolean;
+}
+
+/** A program's CSQC functions: what each calls, by its name */
+type Functions = Record<string, Call[] | FunctionSpec>;
+
+/** Reads a float global of the loaded program */
+type Reader = (name: string) => number;
+
 /**
- * A program with the given CSQC functions, each a list of builtin calls
- * [ name, ...args ], or { calls, returns } to return a float too. An arg is a
- * string constant, a number (an edict reference), { f } (a float), { prev }
- * (the last call's string return, or { prev: "f" } its float), { global: name }
- * (a float global of the program) or { arg: i, k, f } (the function's own parm
- * i: its string, or with f its float, k being the component of a vector). Each function counts its runs in a global;
+ * A program with the given CSQC functions. Each counts its runs in a global;
  * "result" holds the last call's return.
  */
-function program(functions, { crc = PROGHEADER_CRC } = {}) {
+function program(functions: Functions, { crc = PROGHEADER_CRC } = {}) {
   const w = new ProgsWriter();
-  const ofs = {};
+  const ofs: Record<string, number> = {};
   for (const name of COUNTERS) ofs[name] = w.global(name, 2);
   const one = w.float(1);
-  const builtins = {};
-  const counter = {
+  const builtins: Record<string, number> = {};
+  const counter: Record<string, string> = {
     CSQC_Init: "n_init",
     CSQC_DrawHud: "n_hud",
     CSQC_DrawScores: "n_scores",
@@ -430,14 +487,20 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
   ofs.incoming = incoming;
 
   for (const [fname, spec] of Object.entries(functions)) {
-    const { calls, returns } = Array.isArray(spec) ? { calls: spec } : spec;
-    const body = [[OP_ADD_F, ofs[counter[fname]], one, ofs[counter[fname]]]];
+    const { calls, returns, selfFromLast = false }: FunctionSpec =
+      Array.isArray(spec) ? { calls: spec } : spec;
+    const body: Statement[] = [[
+      OP_ADD_F,
+      ofs[counter[fname]],
+      one,
+      ofs[counter[fname]],
+    ]];
     for (let i = 0; i < 4; i++) {
       body.push([OP_STORE_V, parm(i), incoming + i * 3]);
     }
     let callNumber = 0;
     for (const [name, ...args] of calls) {
-      builtins[name] ??= w.builtin(name, BUILTINS[name]);
+      builtins[name] ??= w.builtin(name, BUILTINS[name] ?? 0);
       args.forEach((arg, i) => {
         if (typeof arg === "object") {
           if ("arg" in arg) {
@@ -480,7 +543,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
       callNumber++;
     }
     // CSQC_Ent_Spawn's entity is self
-    if (spec.selfFromLast === true) body.push([OP_STORE_ENT, OFS_RETURN, 28]);
+    if (selfFromLast) body.push([OP_STORE_ENT, OFS_RETURN, 28]);
     // OP_DONE returns what is at global 0: a return value needs OP_RETURN
     body.push(
       returns !== undefined ? [OP_RETURN, w.float(returns)] : [OP_DONE],
@@ -491,8 +554,10 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
   return { data: w.build({ crc }), ofs };
 }
 
+type Program = ReturnType<typeof program>;
+
 /** Loads a program as csprogs.dat; returns the reader of its globals */
-function load(functions) {
+function load(functions: Functions): Reader {
   const p = program(functions);
   assert(
     clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
@@ -503,9 +568,9 @@ function load(functions) {
 
 // Runs fn with the client on a remote connection (any socket but loopback).
 // Nothing here runs a frame, so the fake socket is never used.
-function asRemote(fn) {
+function asRemote<T>(fn: () => T): T {
   const saved = cls.netcon;
-  cls.netcon = { address: "wss://host.example/room" };
+  cls.netcon = makeSocket({ address: "wss://host.example/room" });
   try {
     return fn();
   } finally {
@@ -514,8 +579,8 @@ function asRemote(fn) {
 }
 
 /** The console text of fn, refusals included */
-function captured(fn) {
-  const lines = [];
+function captured(fn: () => void): string {
+  const lines: string[] = [];
   cmdExecuteString("developer 1", srcCommand);
   conSetAgentHook((txt) => lines.push(txt));
   try {
@@ -532,7 +597,7 @@ function captured(fn) {
  * all remote or not. Returns the console text and the bytes forwarded to the
  * server.
  */
-function runInit(calls, remote) {
+function runInit(calls: Call[], remote: boolean) {
   const before = cls.message.cursize;
   let forwarded = "";
   const run = () =>
@@ -553,18 +618,21 @@ function runInit(calls, remote) {
 }
 
 // What the engine's HUD draws, by call
-const engineDraws = [];
+const engineDraws: string[] = [];
 TC_BindClient({
   drawCharacter: () => engineDraws.push("char"),
-  drawCachePic: (name) => {
+  drawCachePic: (name: string) => {
     engineDraws.push(name);
     return null;
   },
 });
 
 /** fn with the player dead, so the classic HUD draws the solo scoreboard */
-function withHud({ health = 0, gametype = 0 }, fn) {
-  const saved = [cl.stats[STAT_HEALTH], cl.gametype];
+function withHud(
+  { health = 0, gametype = 0 }: { health?: number; gametype?: number },
+  fn: () => void,
+) {
+  const saved = [cl.stats[STAT_HEALTH], cl.gametype] as const;
   cl.stats[STAT_HEALTH] = health;
   cl.gametype = gametype;
   engineDraws.length = 0;
@@ -690,8 +758,8 @@ Deno.test("csqc: which file loads", () => {
   const scores = program({ CSQC_DrawScores: [] }).data;
   const neither = program({ CSQC_Init: [] }).data;
   const badCrc = program({ CSQC_DrawHud: [] }, { crc: 54730 }).data;
-  const tried = (files) => {
-    const read = [];
+  const tried = (files: Record<string, ArrayBuffer>) => {
+    const read: string[] = [];
     const loaded = clLoadCSProgsFrom((f) => {
       read.push(f);
       return files[f] ?? null;
@@ -729,7 +797,12 @@ Deno.test("csqc trust: localcmd on the player's own server runs as typed", () =>
 });
 
 /** Loads a program as clLoadCSProgsFrom does, with its provenance given */
-function loadFrom(functions, downloaded, own, file = "csprogs.dat") {
+function loadFrom(
+  functions: Functions,
+  downloaded: boolean,
+  own: boolean,
+  file = "csprogs.dat",
+): Reader {
   const p = program(functions);
   assert(
     clLoadCSProgsFrom((f) => f === file ? p.data : null, downloaded, own),
@@ -744,14 +817,20 @@ Deno.test("csqc Escape: the page's own game's program is offered every one, any 
     keyEvent(K_ESCAPE, true);
     keyEvent(K_ESCAPE, false);
   };
-  const offered = (functions, downloaded, own, file, presses = 2) => {
+  const offered = (
+    functions: Functions,
+    downloaded: boolean,
+    own: boolean,
+    file?: string,
+    presses = 2,
+  ) => {
     // another key, so that no Escape is "in a row" with an earlier test's
     keyState.keyDest = key_game;
     keyEvent(97, true);
     keyEvent(97, false);
     const g = loadFrom(functions, downloaded, own, file);
     try {
-      const dests = [];
+      const dests: string[] = [];
       for (let i = 0; i < presses; i++) {
         esc();
         dests.push(keyState.keyDest === key_game ? "game" : "menu");
@@ -763,11 +842,11 @@ Deno.test("csqc Escape: the page's own game's program is offered every one, any 
       keyState.keyDest = savedDest;
     }
   };
-  const takes = {
+  const takes: Functions = {
     CSQC_DrawHud: [],
     CSQC_InputEvent: { calls: [], returns: 1 },
   };
-  const declines = {
+  const declines: Functions = {
     CSQC_DrawHud: [],
     CSQC_InputEvent: { calls: [], returns: 0 },
   };
@@ -818,10 +897,13 @@ Deno.test("csqc Escape: the page's own game's program is offered every one, any 
 });
 
 Deno.test("csqc Escape: only the page's game directory, with the site's file, is the page's own game", () => {
-  const doc = (content) => ({
-    querySelector: () =>
-      content === null ? null : { getAttribute: () => content },
-  });
+  const doc = (content: string | null) => {
+    const meta: Partial<Element> = { getAttribute: () => content };
+    const page: Partial<Document> = {
+      querySelector: () => content === null ? null : meta as Element,
+    };
+    return page as Document;
+  };
   assertEqual(csqcIsPageGame(doc("Mine"), "mine"), true, "named by the page");
   assertEqual(
     csqcIsPageGame(doc("mine"), "other"),
@@ -846,7 +928,7 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
   const before = cls.message.cursize;
   const g = load({ CSQC_DrawHud: [] });
   /** the program's setpause(v): what the server is sent, or "" */
-  const ask = (v) => {
+  const ask = (v: number) => {
     const start = cls.message.cursize;
     prSwitchQCVM(clQcvm);
     try {
@@ -865,11 +947,11 @@ Deno.test("csqc setpause compares with the request in flight, then the client's 
     return at === -1 ? "" : sent[at + 9];
   };
   /** the server's svc_setpause */
-  const answer = (v) => {
+  const answer = (v: number) => {
     cl.paused = v;
     clState.csqcSetpause?.(v);
   };
-  const asks = (...vs) =>
+  const asks = (...vs: number[]) =>
     vs.map(ask).join(",").replace(/,+/g, ",").replace(/^,|,$/g, "");
   try {
     assert(g !== null, "loaded");
@@ -985,7 +1067,7 @@ Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () 
     }
     return text;
   };
-  const calls = [
+  const calls: Call[] = [
     ["localcmd", 'bind F10 "impulse 7"\n'],
     ["localcmd", "cmd csqcping\n"],
     ["localcmd", "bf;cmd say b\n"],
@@ -994,7 +1076,7 @@ Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () 
     for (const remote of [false, true]) {
       cls.signon = 1;
       cls.message.cursize = before;
-      const at = (fn) => remote ? asRemote(fn) : fn();
+      const at = (fn: () => void) => remote ? asRemote(fn) : fn();
       at(() => {
         captured(() => {
           load({ CSQC_Init: calls, CSQC_DrawHud: [] });
@@ -1051,19 +1133,28 @@ Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () 
   }
 });
 
-const withoutSize = (out) => out.replace(/^Programs occupy \d+K\.\n/, "");
+const withoutSize = (out: string) =>
+  out.replace(/^Programs occupy \d+K\.\n/, "");
+
+/** The server's csprogs.dat, and the stream it is told in */
+interface Identity {
+  hash: number;
+  size: number;
+  demo?: boolean;
+  protocol?: number;
+}
 
 /** Runs fn with the server's csprogs.dat identity and the stream's protocol set */
-function withIdentity(
-  { hash, size, demo = false, protocol = PROTOCOL_ICARO },
-  fn,
-) {
+function withIdentity<T>(
+  { hash, size, demo = false, protocol = PROTOCOL_ICARO }: Identity,
+  fn: () => T,
+): T {
   const saved = [
     clIcaro.csprogsHash,
     clIcaro.csprogsSize,
     cls.demoplayback,
     cl.protocol,
-  ];
+  ] as const;
   clIcaro.csprogsHash = hash;
   clIcaro.csprogsSize = size;
   cls.demoplayback = demo;
@@ -1077,7 +1168,9 @@ function withIdentity(
 }
 
 Deno.test("csqc identity: the program is full only when it is the server's", () => {
-  const init = [["ftos", { arg: 0, f: true }], ["print", { prev: "s" }]];
+  const init: Call[] = [["ftos", { arg: 0, f: true }], ["print", {
+    prev: "s",
+  }]];
   const p = program({
     CSQC_Init: init,
     CSQC_DrawHud: [],
@@ -1086,7 +1179,7 @@ Deno.test("csqc identity: the program is full only when it is the server's", () 
   const bytes = new Uint8Array(p.data);
   const hash = comBlockChecksum(bytes);
   const size = bytes.length;
-  const loaded = (identity) =>
+  const loaded = (identity: Identity) =>
     withIdentity(identity, () => {
       try {
         let out = "";
@@ -1123,10 +1216,10 @@ Deno.test("csqc identity: the program is full only when it is the server's", () 
 
 Deno.test("csqc identity: serverkey answers *csprogs and *csprogssize", () => {
   const ask = (
-    key,
-  ) => [["serverkey", key], ["print", { prev: "s" }], ["print", "|"]];
-  const calls = [...ask("*csprogs"), ...ask("*csprogssize")];
-  const run = (identity) =>
+    key: string,
+  ): Call[] => [["serverkey", key], ["print", { prev: "s" }], ["print", "|"]];
+  const calls: Call[] = [...ask("*csprogs"), ...ask("*csprogssize")];
+  const run = (identity: Identity) =>
     withIdentity(identity, () => {
       try {
         return withoutSize(
@@ -1150,7 +1243,7 @@ Deno.test("csqc identity: stuffed lines nothing answers go to CSQC_Parse_StuffCm
   });
   const bytes = new Uint8Array(p.data);
   const identity = { hash: comBlockChecksum(bytes), size: bytes.length };
-  const stuff = (id, text) =>
+  const stuff = (id: Identity, text: string) =>
     withIdentity(id, () => {
       try {
         clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null);
@@ -1187,9 +1280,10 @@ Deno.test("csqc identity: stuffed lines nothing answers go to CSQC_Parse_StuffCm
 
 Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
   const binding = keyState.keybindings[K_F11];
-  const calls = [["localcmd", "bind F11 quit\n"]];
+  const calls: Call[] = [["localcmd", "bind F11 quit\n"]];
   for (const remoteAtLoad of [true, false]) {
-    const at = (remote, fn) => remote ? asRemote(fn) : fn();
+    const at = (remote: boolean, fn: () => void) =>
+      remote ? asRemote(fn) : fn();
     at(remoteAtLoad, () => load({ CSQC_DrawHud: calls }));
     try {
       at(!remoteAtLoad, () => {
@@ -1208,14 +1302,13 @@ Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
 });
 
 Deno.test("csqc trust: cvar_set", () => {
-  const sensitivity = cvarFindVar("sensitivity");
-  const skyfog = cvarFindVar("r_skyfog");
+  const sensitivity = required(cvarFindVar("sensitivity"));
+  const skyfog = required(cvarFindVar("r_skyfog"));
   const saved = [sensitivity.string, skyfog.string];
-  const calls = [["cvar_set", "sensitivity", "9"], [
-    "cvar_set",
-    "r_skyfog",
-    "0.125",
-  ]];
+  const calls: Call[] = [
+    ["cvar_set", "sensitivity", "9"],
+    ["cvar_set", "r_skyfog", "0.125"],
+  ];
   try {
     const r = runInit(calls, true);
     assertEqual(sensitivity.string, saved[0], "not SERVER_OK");
@@ -1285,7 +1378,7 @@ Deno.test("csqc trust: break prints, and cvars read", () => {
     load({ CSQC_Init: [["cvar", "sensitivity"]], CSQC_DrawHud: [] })
   );
   try {
-    assertEqual(g("result"), cvarFindVar("sensitivity").value, "cvar");
+    assertEqual(g("result"), cvarFindVar("sensitivity")?.value, "cvar");
   } finally {
     clShutdownCSProgs();
   }
@@ -1303,9 +1396,14 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   clLoadCSProgs();
   assert(clQcvm.progs === null, "headless loaded a program");
 
-  clState.clRenderer = {};
+  clState.clRenderer = fakeViewRenderer({});
   try {
-    for (const [cvar, off] of [[cl_nocsqc, "1"], [pr_checkextension, "0"]]) {
+    for (
+      const [cvar, off] of [
+        [cl_nocsqc, "1"],
+        [pr_checkextension, "0"],
+      ] as const
+    ) {
       const was = cvar.string;
       cvarSet(cvar.name, off);
       try {
@@ -1324,15 +1422,16 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
 });
 
 /** The size and hash of the csprogs.dat the server spawned with */
-async function serverCsprogs() {
-  const info = await serverWorker.probe("serverInfo");
-  return { size: info.csprogsSize, hash: info.csprogsHash };
-}
+const serverCsprogs = () =>
+  onServer(async (load) => {
+    const { sv } = await load("src/server/state.ts");
+    return { size: sv.csprogsSize, hash: sv.csprogsHash };
+  });
 
 Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with", async () => {
   // the virtual file above is in the search path, and the map spawns again
   await headlessMap(GD_BASE_MAPS.hub);
-  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  const file = new Uint8Array(required(comLoadFile("csprogs.dat")));
   const { size, hash } = await serverCsprogs();
   assertEqual(size, file.length, "size");
   assertEqual(hash, comBlockChecksum(file), "hash");
@@ -1341,14 +1440,14 @@ Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with",
 Deno.test("csqc download: a client with none of the server's program gets it over the connection and runs it as the server's code", async () => {
   // the virtual csprogs.dat above is the server's: the hello names it
   await headlessMap(GD_BASE_MAPS.hub);
-  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  const file = new Uint8Array(required(comLoadFile("csprogs.dat")));
   assertEqual(clIcaro.csprogsSize, file.length, "the hello's size");
   const saved = {
     get: csprogsCachePort.get,
     put: csprogsCachePort.put,
     renderer: clState.clRenderer,
   };
-  const puts = [];
+  const puts: [hash: number, size: number, data: Uint8Array][] = [];
   csprogsCacheInstall({
     ...csprogsCachePort,
     get: () => Promise.resolve(null),
@@ -1371,7 +1470,7 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
     assert(!csqcIsDownloaded(), "loaded with no renderer");
     // a page's stored pak, whose model the program may precache at once
     await addStoredPak([["progs/__csdl.mdl", new Uint8Array(1)]]);
-    clState.clRenderer = {};
+    clState.clRenderer = fakeViewRenderer({});
     clCsprogsDownloadFrame();
     assert(!csqcIsDownloaded(), "loaded before the models came");
     for (let i = 0; i < 100 && !csqcIsDownloaded(); i++) {
@@ -1399,20 +1498,20 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
 
 Deno.test("csqc download: a server refuses an identity that isn't the program it spawned with", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const saved = [clIcaro.csprogsHash, csprogsCachePort.get];
+  const saved = [clIcaro.csprogsHash, csprogsCachePort.get] as const;
   csprogsCacheInstall({
     ...csprogsCachePort,
     get: () => Promise.resolve(null),
   });
   // why the client gave up: the server's refusal, not a program it sent
-  const printed = [];
+  const printed: string[] = [];
   conSetAgentHook((txt) => printed.push(txt));
   try {
     clShutdownCSProgs();
     csdlForget();
     clIcaro.csprogsHash = (clIcaro.csprogsHash ^ 1) >>> 0; // not the server's
     csdlStart();
-    const phases = [];
+    const phases: string[] = [];
     for (let i = 0; i < 500 && phases.at(-1) !== "idle"; i++) {
       headlessFrame();
       await nextTask();
@@ -1444,7 +1543,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
       "the program didn't load",
     );
     assertEqual(
-      cvarFindVar("csqctest_badfn").string,
+      cvarFindVar("csqctest_badfn")?.string,
       "bad function 99",
       "the cvar's default",
     );
@@ -1458,14 +1557,14 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
     await headlessMap(GD_BASE_MAPS.hub);
     assert(clQcvm.progs === null, "headless loaded a program at signon");
-    const functions = {
+    const functions: Record<string, Call[]> = {
       CSQC_Init: [["registercommand", "csqctest_error"]],
       CSQC_DrawHud: [],
       CSQC_Shutdown: [],
     };
     functions[where].push(["fixme"]);
 
-    let thrown = null;
+    let thrown: unknown = null;
     captured(() => {
       try {
         load(functions);
@@ -1489,7 +1588,7 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
   await headlessMap(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["etos", 1 << 24]] });
 
-  let thrown = null;
+  let thrown: unknown = null;
   captured(() => {
     try {
       clDrawCSQCHud(false, false);
@@ -1516,7 +1615,7 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
     throw new TypeError("from a builtin");
   };
 
-  let thrown = null;
+  let thrown: unknown = null;
   try {
     clDrawCSQCHud(false, false);
   } catch (e) {
@@ -1541,13 +1640,16 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
 // The console, print, damage and key hooks (Quakespasm-Spiked's)
 
 /** The engine runs `line` as the player typed it; returns the console text */
-function typed(line, source = srcCommand) {
+function typed(line: string, source: CmdSource = srcCommand) {
   return captured(() => cmdExecuteString(line, source));
 }
 
 Deno.test("csqc hooks: a registered command's line is the program's, else gamecode isn't running", () => {
-  const calls = [["print", "[cmd "], ["print", { arg: 0 }], ["print", "]"]];
-  const init = [["registercommand", "csqctest_a"]];
+  const calls: Call[] = [["print", "[cmd "], ["print", { arg: 0 }], [
+    "print",
+    "]",
+  ]];
+  const init: Call[] = [["registercommand", "csqctest_a"]];
   const g = load({
     CSQC_Init: init,
     CSQC_DrawHud: [],
@@ -1557,7 +1659,10 @@ Deno.test("csqc hooks: a registered command's line is the program's, else gameco
     assertEqual(typed("csqctest_a one two"), "[cmd csqctest_a one two]");
     assertEqual(g("n_cmd"), 1);
     // a line a client sent is never the program's
-    assert(!typed("csqctest_a", 0).includes("[cmd"), "offered a client's line");
+    assert(
+      !typed("csqctest_a", srcClient).includes("[cmd"),
+      "offered a client's line",
+    );
     assertEqual(g("n_cmd"), 1, "ran for a client's line");
   } finally {
     clShutdownCSProgs();
@@ -1584,7 +1689,7 @@ Deno.test("csqc hooks: a registered command's line is the program's, else gameco
 });
 
 Deno.test("csqc hooks: input commands are offered first and +showscores is told", () => {
-  const swallow = (returns) =>
+  const swallow = (returns: number) =>
     load({
       CSQC_DrawHud: [],
       CSQC_ConsoleCommand: { calls: [["print", { arg: 0 }]], returns },
@@ -1624,7 +1729,7 @@ Deno.test("csqc hooks: input commands are offered first and +showscores is told"
 });
 
 Deno.test("csqc hooks: server print goes whole lines to CSQC_Parse_Print", () => {
-  const printed = [
+  const printed: Call[] = [
     ["print", "<"],
     ["print", { arg: 0 }],
     ["ftos", { arg: 1, f: true }],
@@ -1637,7 +1742,7 @@ Deno.test("csqc hooks: server print goes whole lines to CSQC_Parse_Print", () =>
   });
   try {
     const hook = clState.csqcParsePrint;
-    assert(hook !== null, "no hook");
+    assertExists(hook, "no hook");
     assertEqual(captured(() => hook("hel")), "");
     assertEqual(g("n_print"), 0, "ran for half a line");
     assertEqual(captured(() => hook("lo\nwor")), "<hello\n2>");
@@ -1672,9 +1777,12 @@ Deno.test("csqc hooks: centerprint and damage are the program's to take", () => 
     },
   });
   try {
-    assertEqual(captured(() => clState.csqcParseCenterPrint("hi")), "hi");
+    assertEqual(
+      captured(() => required(clState.csqcParseCenterPrint)("hi")),
+      "hi",
+    );
     assertEqual(g("n_center"), 1);
-    assertEqual(clState.csqcParseDamage(3, 4, 5, 6, 7), true);
+    assertEqual(required(clState.csqcParseDamage)(3, 4, 5, 6, 7), true);
   } finally {
     clShutdownCSProgs();
   }
@@ -1687,14 +1795,14 @@ Deno.test("csqc hooks: centerprint and damage are the program's to take", () => 
     CSQC_Parse_Damage: { calls: [], returns: 0 },
   });
   try {
-    assertEqual(clState.csqcParseDamage(1, 2, 3, 4, 5), false);
+    assertEqual(required(clState.csqcParseDamage)(1, 2, 3, 4, 5), false);
   } finally {
     clShutdownCSProgs();
   }
 });
 
 Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never the console's", () => {
-  const key = (down, k) => keyEvent(k, down);
+  const key = (down: boolean, k: number) => keyEvent(k, down);
   const g = load({
     CSQC_DrawHud: [],
     CSQC_InputEvent: { calls: [], returns: 1 },
@@ -1827,13 +1935,13 @@ Deno.test("csqc hooks: a key press gives CSQC_InputEvent the character it types"
 Deno.test("csqc builtins: key names, bindings and server keys", () => {
   const saved = keyState.keybindings[113];
   keyState.keybindings[113] = "+csqctest";
-  const results = [];
-  const show = (name, ...args) => [
+  const results: string[] = [];
+  const show = (name: string, ...args: Arg[]): Call[] => [
     [name, ...args],
     ["print", { prev: "s" }],
     ["print", "|"],
   ];
-  const showf = (name, ...args) => [
+  const showf = (name: string, ...args: Arg[]): Call[] => [
     [name, ...args],
     ["ftos", { prev: "f" }],
     ["print", { prev: "s" }],
@@ -1880,7 +1988,7 @@ Deno.test("csqc builtins: setkeybind writes the program's own layer, which unloa
   const savedBind = keyState.keybindings[113];
   keyState.keybindings[113] = "+csqcplayer";
   try {
-    const show = (name, ...args) => [
+    const show = (name: string, ...args: Arg[]): Call[] => [
       [name, ...args],
       ["print", { prev: "s" }],
       ["print", "|"],
@@ -1951,7 +2059,7 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
     clShutdownCSProgs();
   }
 
-  let thrown = null;
+  let thrown: unknown = null;
   const out = captured(() => {
     try {
       load({ CSQC_DrawHud: [], CSQC_Init: [["error", "csqctest boom"]] });
@@ -1971,7 +2079,7 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
 Deno.test("csqc builtins: objerror and error print self, objerror frees it and keeps the world", () => {
   load({ CSQC_DrawHud: [["objerror", "csqctest oops"]], CSQC_Init: [] });
   try {
-    const run = (ed) => {
+    const run = (ed: Edict) => {
       prSwitchQCVM(clQcvm);
       try {
         prGlobalStruct().self = prEdictToProg(ed);
@@ -1982,7 +2090,7 @@ Deno.test("csqc builtins: objerror and error print self, objerror frees it and k
     };
     prSwitchQCVM(clQcvm);
     const ent = edAlloc();
-    const world = clQcvm.edictTable.edicts[0];
+    const world = edict(0);
     prSwitchQCVM(null);
     const out = captured(() => run(ent));
     assert(out.includes("OBJECT ERROR") && out.includes("csqctest oops"), out);
@@ -1995,7 +2103,7 @@ Deno.test("csqc builtins: objerror and error print self, objerror frees it and k
     clShutdownCSProgs();
   }
 
-  let thrown = null;
+  let thrown: unknown = null;
   const out = captured(() => {
     try {
       load({ CSQC_DrawHud: [], CSQC_Init: [["error", "csqctest boom"]] });
@@ -2011,7 +2119,7 @@ Deno.test("csqc builtins: objerror and error print self, objerror frees it and k
 // audio: queueaudio, getqueuedaudiotime and setup_reverb (audio.ts)
 
 /** A string whose bytes are those of a typed array, as a program holds them */
-function bytesString(array) {
+function bytesString(array: Float32Array<ArrayBuffer>) {
   return String.fromCharCode(...new Uint8Array(array.buffer));
 }
 
@@ -2039,18 +2147,17 @@ Deno.test("csqc audio: queueaudio's codes", () => {
 });
 
 // each error shuts the server down, so each is a test that maps first
-for (
-  const call of [
-    ["queueaudio", 8000, 1, -16, 0x7fffff, 2],
-    ["queueaudio", 8000, 1, -16, -1, 2],
-    ["setup_reverb", { f: 3 }, 0x7fffff, 108],
-    ["setup_reverb", { f: 3 }, "abcd", 0x7fffff],
-    ["setup_reverb", { f: 3 }, "abcd", -4],
-  ]
-) {
+const BAD_POINTERS: Call[] = [
+  ["queueaudio", 8000, 1, -16, 0x7fffff, 2],
+  ["queueaudio", 8000, 1, -16, -1, 2],
+  ["setup_reverb", { f: 3 }, 0x7fffff, 108],
+  ["setup_reverb", { f: 3 }, "abcd", 0x7fffff],
+  ["setup_reverb", { f: 3 }, "abcd", -4],
+];
+for (const call of BAD_POINTERS) {
   Deno.test(`csqc audio: ${call[0]} refuses a pointer outside the program ${JSON.stringify(call.slice(1))}`, async () => {
     await headlessMap(GD_BASE_MAPS.hub);
-    let thrown = null;
+    let thrown: unknown = null;
     const out = captured(() => {
       try {
         load({ CSQC_DrawHud: [], CSQC_Init: [call] });
@@ -2091,10 +2198,10 @@ Deno.test("csqc audio: queued audio reaches the stream and a program's reverb is
 
       await new Promise((resolve) => setTimeout(resolve, 0));
       const node = ctx.workletNodes.find((n) => n.name === "icaro-snd-stream");
-      assert(node !== undefined, "no stream");
+      assertExists(node, "no stream");
       assertEqual(node.messages.length, 1);
-      assertEqual(node.messages[0].chunk.data.length, 8);
-      assertEqual(node.messages[0].chunk.data[2], 0.5);
+      assertEqual(node.messages[0].chunk?.data.length, 8);
+      assertEqual(node.messages[0].chunk?.data[2], 0.5);
       assertEqual(sStreamQueued(), 4 / 8000);
 
       // the slot the program set up is heard when the listener names it
@@ -2120,47 +2227,60 @@ const NETQUAKE_DEMO = {
   protocol: PROTOCOL_VERSION,
 };
 
+/** What the renderer is told of a view */
+const drawnView = (frame: RenderFrame) => ({
+  vrect: [
+    rRefdef.vrect.x,
+    rRefdef.vrect.y,
+    rRefdef.vrect.width,
+    rRefdef.vrect.height,
+  ],
+  scale: rRefdef.vrectScale,
+  fov: [rRefdef.fovX, rRefdef.fovY],
+  world: frame.drawworld,
+  viewmodel: frame.drawviewmodel,
+  n: frame.numvisedicts,
+  before: frame.viewsdrawn,
+  spin: Array.from(frame.skyspin).join(),
+  target: frame.viewtarget === null ?
+    null :
+    frame.viewtarget.width + "x" + frame.viewtarget.height,
+  sky: frame.skycameraon ? Array.from(frame.skycamera).join() : "off",
+});
+
+type RenderLog = ("begin" | "end" | ReturnType<typeof drawnView>)[];
+
 /** fn with a fake renderer, logging what a frame hands it, and a live player */
-function withRenderer(fn) {
-  const log = [];
+function withRenderer<T>(fn: (log: RenderLog) => T): T {
+  const log: RenderLog = [];
   const saved = [
     clState.clRenderer,
     clState.clNumvisedicts,
     cl.stats[STAT_HEALTH],
     cl.intermission,
     cls.signon,
-  ];
+  ] as const;
   cls.signon = SIGNONS;
-  clState.clRenderer = {
+  clState.clRenderer = fakeViewRenderer({
     session: { cancelWarmup() {} }, // clDisconnect, after a Host_Error
-    feedback: { rFrameCount: 0 }, // a print redraws the screen
+    // a print redraws the screen
+    feedback: {
+      rOrigin: new Float32Array(3),
+      vpn: new Float32Array(3),
+      vright: new Float32Array(3),
+      vup: new Float32Array(3),
+      rFrameCount: 0,
+      gpuStatus: 0,
+      gpuSamples: 0,
+      gpuTotalMs: 0,
+    },
     beginView: () => {
       log.push("begin");
       return 0;
     },
-    renderView: (frame) => {
-      log.push({
-        vrect: [
-          rRefdef.vrect.x,
-          rRefdef.vrect.y,
-          rRefdef.vrect.width,
-          rRefdef.vrect.height,
-        ],
-        scale: rRefdef.vrectScale,
-        fov: [rRefdef.fovX, rRefdef.fovY],
-        world: frame.drawworld,
-        viewmodel: frame.drawviewmodel,
-        n: frame.numvisedicts,
-        before: frame.viewsdrawn,
-        spin: Array.from(frame.skyspin).join(),
-        target: frame.viewtarget === null ?
-          null :
-          frame.viewtarget.width + "x" + frame.viewtarget.height,
-        sky: frame.skycameraon ? Array.from(frame.skycamera).join() : "off",
-      });
-    },
-    endFrame: () => log.push("end"),
-  };
+    renderView: (frame) => void log.push(drawnView(frame)),
+    endFrame: () => void log.push("end"),
+  });
   cl.stats[STAT_HEALTH] = 100;
   cl.intermission = 0;
   try {
@@ -2173,7 +2293,7 @@ function withRenderer(fn) {
   }
 }
 
-const SCENE = [
+const SCENE: Call[] = [
   ["clearscene"],
   ["addentities", { f: 3 }],
   ["setproperty", { f: VF_SIZE }, { v: [200, 100, 0] }],
@@ -2239,7 +2359,7 @@ Deno.test("csqc view: only the masks asked for are added", () => {
 Deno.test("csqc view: each renderscene draws a view, told how many came before, up to four a frame", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
-      const view = (x) => [
+      const view = (x: number): Call[] => [
         ["clearscene"],
         ["setproperty", { f: VF_MIN }, { v: [x, 0, 0] }],
         ["setproperty", { f: VF_SIZE }, { v: [50, 50, 0] }],
@@ -2342,9 +2462,9 @@ Deno.test("csqc view: VF_RT_DESTCOLOUR0 draws views into a named target that is 
       assertEqual(views[0].vrect.join(), "0,0,128,64", "its whole area");
 
       const pic = drawCachePicQC("cam");
-      assert(pic !== null, "the target is a pic by name");
+      assertExists(pic, "the target is a pic by name");
       assertEqual(pic.width + "x" + pic.height, "128x64");
-      assert(pic.image.tex.target !== null, "on a page of its own");
+      assertExists(pic.image?.tex?.target, "on a page of its own");
       assertEqual(clFrame.viewtarget, null, "the frame's end drops it");
 
       csqcTargetClear();
@@ -2355,7 +2475,7 @@ Deno.test("csqc view: VF_RT_DESTCOLOUR0 draws views into a named target that is 
 Deno.test("csqc view: only four views a frame are drawn into targets, and a target is at most 2048 a side", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
-      const scene = [
+      const scene: Call[] = [
         ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "big", { f: -1 }, {
           v: [5000, 10, 0],
         }],
@@ -2418,7 +2538,7 @@ Deno.test("csqc view: only the server's program may set the player's aim", async
   const bytes = new Uint8Array(p.data);
   const server = { hash: comBlockChecksum(bytes), size: bytes.length };
   const saved = cl.viewangles.slice();
-  const drawn = (identity) =>
+  const drawn = (identity: Identity) =>
     withIdentity(identity, () => {
       cl.viewangles.fill(0);
       csqcView.angles.fill(0);
@@ -2489,7 +2609,7 @@ Deno.test("csqc view: only the server's program is given the player's aim in vie
   const bytes = new Uint8Array(p.data);
   const server = { hash: comBlockChecksum(bytes), size: bytes.length };
   const saved = cl.viewangles.slice();
-  const seen = (identity) =>
+  const seen = (identity: Identity) =>
     withIdentity(identity, () => {
       cl.viewangles.set([12.5, 80, -3]);
       try {
@@ -2520,7 +2640,7 @@ Deno.test("csqc view: an error in UpdateView unloads the program and the engine'
         CSQC_UpdateView: [["clearscene"], ["error", "csqcview boom"]],
       });
       clState.clNumvisedicts = 4;
-      let thrown = null;
+      let thrown: unknown = null;
       const out = captured(() => {
         try {
           clUpdateCSQCView();
@@ -2541,7 +2661,9 @@ Deno.test("csqc view: an error in UpdateView unloads the program and the engine'
 const SVC_NOP = 1;
 
 /** Bytes of a sized svcdp_csqcentities list, then an svc_nop to resync on */
-function sizedList(entries) {
+function sizedList(
+  entries: { num: number; remove?: boolean; payload?: number[] }[],
+) {
   const out = [svcdp_csqcentities];
   for (const { num, remove, payload = [] } of entries) {
     const word = num | (remove === true ? CSQC_ENT_REMOVE : 0);
@@ -2554,11 +2676,15 @@ function sizedList(entries) {
   return out;
 }
 
-const text = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+const text = (s: string) => [...s].map((c) => c.charCodeAt(0)).concat(0);
 
 /** Parses bytes as a server message; returns how far the reader got */
-function parseMessage(bytes, protocol = PROTOCOL_ICARO, pext2 = 0) {
-  const saved = [netMessage.data, netMessage.maxsize, netMessage.cursize];
+function parseMessage(bytes: number[], protocol = PROTOCOL_ICARO, pext2 = 0) {
+  const saved = [
+    netMessage.data,
+    netMessage.maxsize,
+    netMessage.cursize,
+  ] as const;
   const savedCommon = msgState.netMessage;
   try {
     assert(clSetProtocol(protocol, 0, pext2), "protocol");
@@ -2576,8 +2702,18 @@ function parseMessage(bytes, protocol = PROTOCOL_ICARO, pext2 = 0) {
   }
 }
 
+/** Reads the globals and parms of the program withFull loaded */
+interface FullProgram {
+  f: Reader;
+  i: Reader;
+  /** The first parm CSQC_Ent_Update was last called with */
+  isnew: () => number;
+  /** Parm k of the function's last call (a vector takes three) */
+  parm: (k: number) => number;
+}
+
 /** Loads `functions` as the server's own csprogs.dat (full) and runs body */
-function withFull(functions, body) {
+function withFull<T>(functions: Functions, body: (g: FullProgram) => T): T {
   const p = program(functions);
   const bytes = new Uint8Array(p.data);
   return withIdentity(
@@ -2590,12 +2726,10 @@ function withFull(functions, body) {
       assert(clCSQCIsFull(), "full");
       try {
         return body({
-          f: (name) => clQcvm.prGlobalsFloat[p.ofs[name]],
-          i: (name) => clQcvm.prGlobalsInt[p.ofs[name]],
-          // the first parm CSQC_Ent_Update was last called with
+          f: (name: string) => clQcvm.prGlobalsFloat[p.ofs[name]],
+          i: (name: string) => clQcvm.prGlobalsInt[p.ofs[name]],
           isnew: () => clQcvm.prGlobalsFloat[p.ofs.incoming],
-          // parm k of the function's last call (a vector takes three)
-          parm: (k) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
+          parm: (k: number) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
         });
       } finally {
         clShutdownCSProgs();
@@ -2606,7 +2740,7 @@ function withFull(functions, body) {
 
 Deno.test("csqc net: a sized update runs CSQC_Ent_Update with isnew and reads what the server wrote", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const update = [
+  const update: Call[] = [
     ["readbyte"],
     ["readshort"],
     ["readstring"],
@@ -2633,12 +2767,12 @@ Deno.test("csqc net: a sized update runs CSQC_Ent_Update with isnew and reads wh
 
 Deno.test("csqc net: CSQC_Ent_Update sees the move the server has just acknowledged", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const frame = (name) => [
+  const frame = (name: string): Call[] => [
     ["ftos", { global: name }],
     ["print", { prev: "s" }],
     ["print", " "],
   ];
-  const update = [
+  const update: Call[] = [
     ...frame("servercommandframe"),
     ...frame("clientcommandframe"),
   ];
@@ -2681,7 +2815,7 @@ Deno.test("csqc net: an update read short or long leaves the next entry and svc 
       assertEqual(g.f("r0"), 9, "the second began at its own bytes");
     },
   );
-  const long = [["readbyte"], ["readshort"], ["readshort"]];
+  const long: Call[] = [["readbyte"], ["readshort"], ["readshort"]];
   withFull({ CSQC_Ent_Update: long, CSQC_Init: [], CSQC_DrawHud: [] }, (g) => {
     const bytes = sizedList([
       { num: 5, payload: [1] },
@@ -2695,7 +2829,7 @@ Deno.test("csqc net: an update read short or long leaves the next entry and svc 
 
 Deno.test("csqc net: a remove runs CSQC_Ent_Remove once, and the entity is new again afterwards", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const fns = {
+  const fns: Functions = {
     CSQC_Ent_Update: [],
     CSQC_Ent_Remove: [],
     CSQC_Init: [],
@@ -2727,7 +2861,7 @@ Deno.test("csqc net: a remove runs CSQC_Ent_Remove once, and the entity is new a
 
 Deno.test("csqc net: an entity the program freed is new at its next update", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const fns = {
+  const fns: Functions = {
     CSQC_Ent_Update: [],
     CSQC_Init: [],
     CSQC_DrawHud: [],
@@ -2738,7 +2872,7 @@ Deno.test("csqc net: an entity the program freed is new at its next update", asy
     try {
       const table = clQcvm.edictTable;
       let freed = 0;
-      for (const ed of table.edicts.slice(0, table.numEdicts)) {
+      for (const ed of required(table.edicts).slice(0, table.numEdicts)) {
         if (ed.free === false && ed.index > 0) {
           edFree(ed);
           freed++;
@@ -2755,7 +2889,7 @@ Deno.test("csqc net: an entity the program freed is new at its next update", asy
 
 Deno.test("csqc net: CSQC_Ent_Spawn's entity is the one updated", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const fns = {
+  const fns: Functions = {
     CSQC_Ent_Spawn: { calls: [["spawn"]], selfFromLast: true },
     CSQC_Ent_Update: [],
     CSQC_Init: [],
@@ -2778,7 +2912,7 @@ Deno.test("csqc net: a program that is not the server's takes no entities", asyn
     const bytes = sizedList([{ num: 5, payload: [1, 2] }]);
     assertEqual(parseMessage(bytes), bytes.length, "the list is skipped");
     // the unsized form has no length to skip by
-    let thrown = null;
+    let thrown: unknown = null;
     try {
       parseMessage(
         [svcdp_csqcentities, 5, 0, 1, 0, 0, SVC_NOP],
@@ -2796,7 +2930,7 @@ Deno.test("csqc net: a program that is not the server's takes no entities", asyn
 
 Deno.test("csqc net: the unsized form is read by the program alone", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const update = [["readbyte"], ["readstring"]];
+  const update: Call[] = [["readbyte"], ["readstring"]];
   withFull(
     { CSQC_Ent_Update: update, CSQC_Init: [], CSQC_DrawHud: [] },
     (g) => {
@@ -2844,7 +2978,7 @@ Deno.test("csqc net: the unsized form is read by the program alone", async () =>
 
 Deno.test("csqc net: CSQC_Parse_Event reads its own message, and a client with none can't go on", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const event = [["readbyte"], ["readstring"]];
+  const event: Call[] = [["readbyte"], ["readstring"]];
   const bytes = [svcfte_cgamepacket, 42, ...text("ev"), SVC_NOP];
   const g = load({ CSQC_Parse_Event: event, CSQC_Init: [], CSQC_DrawHud: [] });
   try {
@@ -2854,7 +2988,7 @@ Deno.test("csqc net: CSQC_Parse_Event reads its own message, and a client with n
   } finally {
     clShutdownCSProgs();
   }
-  let thrown = null;
+  let thrown: unknown = null;
   try {
     parseMessage(bytes);
   } catch (e) {
@@ -2866,7 +3000,7 @@ Deno.test("csqc net: CSQC_Parse_Event reads its own message, and a client with n
 Deno.test("csqc net: the read builtins are a program error outside an update or event", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["readbyte"]], CSQC_Init: [] });
-  let thrown = null;
+  let thrown: unknown = null;
   const out = captured(() => {
     try {
       clDrawCSQCHud(false, false);
@@ -2880,7 +3014,7 @@ Deno.test("csqc net: the read builtins are a program error outside an update or 
 });
 
 /** The bytes a call to clLoadCSProgsFrom or fn put in the connection's message */
-function sent(fn) {
+function sent(fn: () => void): number[] {
   const before = cls.message.cursize;
   try {
     fn();
@@ -2892,10 +3026,10 @@ function sent(fn) {
 
 Deno.test("csqc net: sendevent writes the event, and one sent before signon is over waits for begin", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const calls = [
+  const calls: Call[] = [
     ["sendevent", "say", "sf", "hi", { f: 2 }],
   ];
-  const saved = [cls.state, cls.signon, cls.demoplayback];
+  const saved = [cls.state, cls.signon, cls.demoplayback] as const;
   cls.state = ca_connected;
   cls.demoplayback = false;
   try {
@@ -2929,7 +3063,7 @@ Deno.test("csqc net: sendevent writes the event, and one sent before signon is o
 
 Deno.test("csqc net: a type this VM has no value for sends nothing", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const saved = [cls.state, cls.signon, cls.demoplayback];
+  const saved = [cls.state, cls.signon, cls.demoplayback] as const;
   cls.state = ca_connected;
   cls.demoplayback = false;
   cls.signon = SIGNONS;
@@ -2944,11 +3078,11 @@ Deno.test("csqc net: a type this VM has no value for sends nothing", async () =>
 
 Deno.test("csqc net: a full program asks for the server's entities after CSQC_Init, and another doesn't", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const saved = [cls.state, cls.demoplayback];
+  const saved = [cls.state, cls.demoplayback] as const;
   cls.state = ca_connected;
   cls.demoplayback = false;
   try {
-    const asked = (identity) =>
+    const asked = (identity: (p: Program) => Identity) =>
       sent(() => {
         const p = program({ CSQC_Init: [], CSQC_DrawHud: [] });
         withIdentity(identity(p), () => {
@@ -2956,8 +3090,8 @@ Deno.test("csqc net: a full program asks for the server's entities after CSQC_In
           clShutdownCSProgs();
         });
       });
-    const bytesOf = (p) => new Uint8Array(p.data);
-    const same = (p) => ({
+    const bytesOf = (p: Program) => new Uint8Array(p.data);
+    const same = (p: Program) => ({
       hash: comBlockChecksum(bytesOf(p)),
       size: bytesOf(p).length,
     });
@@ -2971,7 +3105,7 @@ Deno.test("csqc net: a full program asks for the server's entities after CSQC_In
 
 Deno.test("csqc net: self is the same edict at each update of an entity, and another entity's is another", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const fns = {
+  const fns: Functions = {
     CSQC_Ent_Update: [["num_for_edict", { self: true }]],
     CSQC_Init: [],
     CSQC_DrawHud: [],
@@ -2989,12 +3123,12 @@ Deno.test("csqc net: self is the same edict at each update of an entity, and ano
 
 Deno.test("csqc net: a program error in CSQC_Ent_Update unloads the program, and the message is an error", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const fns = {
+  const fns: Functions = {
     CSQC_Ent_Update: [["error", "boom"]],
     CSQC_Init: [],
     CSQC_DrawHud: [],
   };
-  let thrown = null;
+  let thrown: unknown = null;
   withFull(fns, () => {
     captured(() => {
       try {
@@ -3014,12 +3148,12 @@ Deno.test("csqc net: a program error in CSQC_Ent_Update unloads the program, and
 
 Deno.test("csqc net: a sendevent carries six values, the most a call has", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const saved = [cls.state, cls.signon, cls.demoplayback];
+  const saved = [cls.state, cls.signon, cls.demoplayback] as const;
   cls.state = ca_connected;
   cls.demoplayback = false;
   cls.signon = SIGNONS;
   try {
-    const call = ["sendevent", "n", "ffffffs"];
+    const call: Call = ["sendevent", "n", "ffffffs"];
     for (let i = 0; i < 6; i++) call.push({ f: i });
     load({ CSQC_Init: [], CSQC_DrawHud: [call] });
     const bytes = sent(() => clDrawCSQCHud(false, false));
@@ -3113,7 +3247,13 @@ function e2eServerProgs() {
 }
 
 /** Runs body with the headless server's progs and edicts replaced by a synthetic one */
-function withE2eServer(body) {
+function withE2eServer(
+  body: (server: {
+    client: Client;
+    progs: ReturnType<typeof e2eServerProgs>;
+    pings: number[];
+  }) => void,
+) {
   const saved = {
     sv: serverState.sv,
     svs: serverState.svs,
@@ -3123,7 +3263,7 @@ function withE2eServer(body) {
     clients: svs.clients,
     builtins: qcvm.prBuiltins,
   };
-  const pings = [];
+  const pings: number[] = [];
   prProfile.headerCrc = E2E_CRC;
   try {
     const progs = e2eServerProgs();
@@ -3164,24 +3304,23 @@ function withE2eServer(body) {
 }
 
 /** Loads `functions` as csprogs.dat; returns the reader of its globals */
-function loadWith(functions, downloaded = false) {
+function loadWith(functions: Functions, downloaded = false) {
   const p = program(functions);
   assert(
     clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null, downloaded),
     "the program didn't load",
   );
   return {
-    g: (name) => clQcvm.prGlobalsFloat[p.ofs[name]],
-    parm: (k) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
+    g: (name: string) => clQcvm.prGlobalsFloat[p.ofs[name]],
+    parm: (k: number) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
   };
 }
 
 Deno.test("csqc info: a program learns of the renderer and the world after CSQC_Init, and of a player or the server changing", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  let out = "";
-  let g;
-  out = captured(() => {
-    g = loadWith({
+  const loaded: { g?: ReturnType<typeof loadWith> } = {};
+  const out = captured(() => {
+    loaded.g = loadWith({
       CSQC_Init: [["print", "I"]],
       CSQC_DrawHud: [],
       CSQC_RendererRestarted: [["print", { arg: 0 }]],
@@ -3190,12 +3329,13 @@ Deno.test("csqc info: a program learns of the renderer and the world after CSQC_
       CSQC_ServerInfoChanged: [],
     });
   });
+  const g = required(loaded.g);
   try {
     assert(out.includes("IIcaroW"), "init, renderer, world in order: " + out);
     assertEqual(g.g("n_render"), 1);
     assertEqual(g.g("n_world"), 1);
 
-    clState.csqcPlayerInfoChanged(3);
+    required(clState.csqcPlayerInfoChanged)(3);
     assertEqual(g.g("n_pinfo"), 1, "player info");
     assertEqual(g.parm(0), 3, "the player's slot");
 
@@ -3259,11 +3399,10 @@ Deno.test("csqc info: cl_cmd is the program's GameCommand while it is loaded", (
 });
 
 Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the player could set", () => {
-  const saved = ["_cl_name", "topcolor", "bottomcolor", "_cl_rate"].map((n) => [
-    n,
-    cvarVariableString(n),
-  ]);
-  const set = (key, value) => [
+  const saved = ["_cl_name", "topcolor", "bottomcolor", "_cl_rate"].map((n) =>
+    [n, cvarVariableString(n)] as const
+  );
+  const set = (key: string, value: string): Call => [
     "setlocaluserinfo",
     { f: 0 },
     key,
@@ -3272,8 +3411,7 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
   try {
     cmdExecuteString('name "Original"', srcCommand);
     cmdExecuteString("color 3 5", srcCommand);
-    const read = (key) => {
-      let value;
+    const read = (key: string) => {
       loadWith({
         CSQC_DrawHud: [],
         CSQC_Parse_CenterPrint: [
@@ -3282,24 +3420,23 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
         ],
       });
       try {
-        value = captured(() => clState.csqcParseCenterPrint("x"));
+        return captured(() => required(clState.csqcParseCenterPrint)("x"));
       } finally {
         clShutdownCSProgs();
       }
-      return value;
     };
     assertEqual(read("name"), "Original");
     assertEqual(read("topcolor"), "3");
     assertEqual(read("bottomcolor"), "5");
     assertEqual(read("*ip"), "", "no star key");
 
-    const change = (calls, downloaded = false) => {
+    const change = (calls: Call[], downloaded = false) => {
       loadWith(
         { CSQC_DrawHud: [], CSQC_Parse_CenterPrint: calls },
         downloaded,
       );
       try {
-        return captured(() => clState.csqcParseCenterPrint("x"));
+        return captured(() => required(clState.csqcParseCenterPrint)("x"));
       } finally {
         clShutdownCSProgs();
       }
@@ -3349,9 +3486,9 @@ Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the pla
 });
 
 Deno.test("csqc info: clipboard_set works only for a key press, and setwindowcaption is capped and put back", () => {
-  const savedPort = [shellPort.setClipboard, shellPort.setTitle];
-  const copied = [];
-  const titles = [];
+  const savedPort = [shellPort.setClipboard, shellPort.setTitle] as const;
+  const copied: string[] = [];
+  const titles: (string | null)[] = [];
   shellPort.setClipboard = (t) => (copied.push(t), true);
   shellPort.setTitle = (t) => void titles.push(t);
   const savedDest = keyState.keyDest;
@@ -3369,13 +3506,13 @@ Deno.test("csqc info: clipboard_set works only for a key press, and setwindowcap
         ["setwindowcaption", "A\u0001B" + "c".repeat(100)],
       ],
     });
-    const out = captured(() => clState.csqcParseCenterPrint("x"));
+    const out = captured(() => required(clState.csqcParseCenterPrint)("x"));
     assertJson(copied, [], "nothing copied outside a key press");
     assert(out.includes("only from a key press"), out);
     assertEqual(titles.length, 1, "caption");
-    assertEqual(titles[0].length, 64, "capped");
+    assertEqual(titles[0]?.length, 64, "capped");
     assert(
-      titles[0].startsWith("AB"),
+      titles[0]?.startsWith("AB"),
       "control character dropped: " + titles[0],
     );
 
@@ -3406,13 +3543,14 @@ Deno.test("csqc info: clipboard_set works only for a key press, and setwindowcap
 
 Deno.test("csqc info: CSQC_Parse_SetAngles can keep the engine from setting the view, for the server's own program", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
-  const angles = (g) => [g.parm(0), g.parm(1), g.parm(2), g.parm(3)];
+  const angles = (
+    g: FullProgram,
+  ) => [g.parm(0), g.parm(1), g.parm(2), g.parm(3)];
   const savedAngles = Float32Array.from(cl.viewangles);
   const turn = [svc_setangle, 64, 0, 0]; // 90 degrees of pitch
-  const run = (returns) => {
+  const run = (returns: number) => {
     cl.viewangles.set([1, 2, 3]);
-    let result;
-    withFull(
+    return withFull(
       {
         CSQC_Init: [],
         CSQC_DrawHud: [],
@@ -3420,18 +3558,20 @@ Deno.test("csqc info: CSQC_Parse_SetAngles can keep the engine from setting the 
       },
       (g) => {
         parseMessage(turn, PROTOCOL_VERSION);
-        result = [Array.from(cl.viewangles), angles(g), g.f("n_setang")];
+        return {
+          view: Array.from(cl.viewangles),
+          seen: angles(g),
+          n: g.f("n_setang"),
+        };
       },
     );
-    return result;
   };
   try {
-    const [kept, seen, n] = run(1);
-    assertJson(kept, [1, 2, 3], "the program set the view");
+    const { view, seen, n } = run(1);
+    assertJson(view, [1, 2, 3], "the program set the view");
     assertJson(seen, [90, 0, 0, 0], "angles and wasdelta");
     assertEqual(n, 1);
-    const [set] = run(0);
-    assertJson(set, [90, 0, 0], "the engine set the view");
+    assertJson(run(0).view, [90, 0, 0], "the engine set the view");
 
     // a program that is not the server's has no say
     cl.viewangles.set([1, 2, 3]);
@@ -3463,7 +3603,7 @@ Deno.test("csqc info: a teleport turns the moves once, even for a program that s
     upmove: 0,
     buttons: 0,
   });
-  const teleport = (count) => {
+  const teleport = (count: number) => {
     // one turn, a TURN_SET: yaw 90
     const m = [svc_icaro_teleport, count, 1, 0];
     const f = new DataView(new ArrayBuffer(4));
@@ -3474,7 +3614,7 @@ Deno.test("csqc info: a teleport turns the moves once, even for a program that s
     m.push(0, 0, 0, 64, 0, 0); // the view's angles as sent: 16 bits
     return m;
   };
-  const framesAfter = (functions, count) => {
+  const framesAfter = (functions: Functions | null, count: number) => {
     clResetPrediction();
     for (let i = 0; i < 4; i++) clStoreCommand(cmd(), -1);
     cl.viewangles.set([5, 6, 7]);
@@ -3535,16 +3675,22 @@ Deno.test("csqc info: a teleport turns the moves once, even for a program that s
 });
 
 /** Loads `functions` as csprogs.dat; returns the reader of its globals */
-function loadHostProg(functions) {
+function loadHostProg(functions: Functions) {
   const p = program(functions);
   assert(
     clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
     "the program didn't load",
   );
-  return { g: (name) => clQcvm.prGlobalsFloat[p.ofs[name]] };
+  return { g: (name: string) => clQcvm.prGlobalsFloat[p.ofs[name]] };
 }
 
-const hostRoom = (id, name, map, playerCount, maxPlayers) => ({
+const hostRoom = (
+  id: string,
+  name: string,
+  map: string,
+  playerCount: number,
+  maxPlayers: number,
+) => ({
   id,
   name,
   map,
@@ -3559,7 +3705,11 @@ const HOST_ROOMS = [
 const hostTick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Loads a program that refreshes the list and one that queries it */
-async function hostProgram(rooms, query, clock = () => 0) {
+async function hostProgram(
+  rooms: typeof HOST_ROOMS,
+  query: Call[],
+  clock = () => 0,
+) {
   let asked = 0;
   csqcHostcacheSetSource(() => {
     asked++;
@@ -3570,20 +3720,20 @@ async function hostProgram(rooms, query, clock = () => 0) {
     CSQC_Parse_CenterPrint: [["refreshhostcache"]],
     CSQC_Parse_Print: query,
   });
-  clState.csqcParseCenterPrint("go");
+  required(clState.csqcParseCenterPrint)("go");
   await hostTick();
   return {
     g,
     asked: () => asked,
     refresh: async () => {
-      clState.csqcParseCenterPrint("go");
+      required(clState.csqcParseCenterPrint)("go");
       await hostTick();
     },
-    query: () => captured(() => clState.csqcParsePrint("q\n")),
+    query: () => captured(() => required(clState.csqcParsePrint)("q\n")),
   };
 }
 
-const hostName = (i) => [
+const hostName = (i: number): Call[] => [
   ["gethostcachestring", { f: 0 }, { f: i }],
   ["print", { prev: "s" }],
 ];
@@ -3697,7 +3847,7 @@ Deno.test("csqc hostcache: a refresh asks at most every three seconds, and unloa
       CSQC_DrawHud: [],
       CSQC_Parse_Print: [["gethostcachevalue", { f: 1 }]],
     });
-    clState.csqcParsePrint("q\n");
+    required(clState.csqcParsePrint)("q\n");
     assertEqual(next.g("r0"), 0, "an empty list");
   } finally {
     clShutdownCSProgs();
@@ -3752,9 +3902,9 @@ Deno.test("csqc hostcache: a hostile reply is cut down, and a program with no lo
         ["print", { prev: "s" }],
       ],
     });
-    clState.csqcParseCenterPrint("go");
+    required(clState.csqcParseCenterPrint)("go");
     await hostTick();
-    const out = captured(() => clState.csqcParsePrint("q\n"));
+    const out = captured(() => required(clState.csqcParsePrint)("q\n"));
     assertEqual(g.g("r0"), 256, "capped");
     const [first, map, second, address] = out.split("|");
     assertEqual(first.length, 64, "a string is cut: " + first.length);
@@ -3771,9 +3921,9 @@ Deno.test("csqc hostcache: a hostile reply is cut down, and a program with no lo
       CSQC_Parse_CenterPrint: [["refreshhostcache"]],
       CSQC_Parse_Print: [["gethostcachevalue", { f: 1 }]],
     });
-    clState.csqcParseCenterPrint("go");
+    required(clState.csqcParseCenterPrint)("go");
     await hostTick();
-    clState.csqcParsePrint("q\n");
+    required(clState.csqcParsePrint)("q\n");
     assertEqual(none.g("r0"), 0);
     assert(asked === 1, "the first source was asked once");
   } finally {
@@ -3783,7 +3933,7 @@ Deno.test("csqc hostcache: a hostile reply is cut down, and a program with no lo
 });
 
 /** The bytes the pointer holds, up to a NUL */
-function heapString(ptr) {
+function heapString(ptr: number) {
   prSwitchQCVM(clQcvm);
   try {
     let out = "";
@@ -3799,14 +3949,14 @@ function heapString(ptr) {
 }
 
 /** Loads a program from calls in CSQC_Init; returns its globals as integers */
-function loadInit(calls) {
+function loadInit(calls: Call[]) {
   const p = program({ CSQC_DrawHud: [], CSQC_Init: calls });
   assert(
     clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
     "the program didn't load",
   );
-  return Object.assign((name) => clQcvm.prGlobalsInt[p.ofs[name]], {
-    f: (name, k = 0) => clQcvm.prGlobalsFloat[p.ofs[name] + k],
+  return Object.assign((name: string) => clQcvm.prGlobalsInt[p.ofs[name]], {
+    f: (name: string, k = 0) => clQcvm.prGlobalsFloat[p.ofs[name] + k],
   });
 }
 
@@ -3905,7 +4055,12 @@ Deno.test("csqc blobs: a key's bytes go to a pointer, its size comes without one
 });
 
 Deno.test("csqc getplayerstat reads the watched player's stat as the type asked, and any other player's as nothing", () => {
-  const saved = [cl.viewentity, cl.stats[7], cl.statsf[7], cl.stats[8]];
+  const saved = [
+    cl.viewentity,
+    cl.stats[7],
+    cl.statsf[7],
+    cl.stats[8],
+  ] as const;
   try {
     cl.viewentity = 1;
     cl.stats[7] = 0x0102;
@@ -4003,7 +4158,7 @@ Deno.test("csqc mouse target: 2 is the held cursor, 1 the game's, and getextresp
 });
 
 Deno.test("csqc consoles: con_printf makes one, con_getset reads it, and a click on a drawn link is handed to CSQC_ConsoleLink", () => {
-  const say = (...calls) =>
+  const say = (...calls: Call[]): Call[] =>
     calls.flatMap((c) => [c, ["print", { prev: "s" }], ["print", "|"]]);
   const out = captured(() =>
     withFull({
@@ -4068,7 +4223,7 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   registered.fn = hostEnableCsqcF;
   const pageTable = svQcvm.edictTable;
   svQcvm.edictTable = sv;
-  const saved = [cls.state, cls.signon, cls.demoplayback];
+  const saved = [cls.state, cls.signon, cls.demoplayback] as const;
   cls.state = ca_connected;
   cls.demoplayback = false;
   cls.signon = SIGNONS;
@@ -4101,10 +4256,10 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
             assert(svCsqcActive(client), "the server takes it");
 
             // the server's SendEntity entity, written by its real writer
-            const ent = sv.edicts[2];
+            const ent = required(sv.edicts)[2];
             ent._fieldAccessor.setInt32(110, progs.send.number);
             ent._fieldAccessor.setFloat(111, 0);
-            svCsqcSnapshot(client, client.edict, new Uint8Array([1]));
+            svCsqcSnapshot(client, required(client.edict), new Uint8Array([1]));
             const out = new SizeBuf();
             out.data = new Uint8Array(1400);
             out.maxsize = 1400;
@@ -4114,14 +4269,15 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
             // the client's real parser runs CSQC_Ent_Update on it
             const wire = [...out.data.subarray(0, out.cursize), SVC_NOP];
             assertEqual(parseMessage(wire), wire.length, "read to the end");
-            const f = (name) => clQcvm.prGlobalsFloat[csprogs.ofs[name]];
+            const f = (name: string) =>
+              clQcvm.prGlobalsFloat[csprogs.ofs[name]];
             assertEqual(f("n_ent"), 1, "CSQC_Ent_Update ran");
             assertEqual(f("r0"), 7, "first byte");
             assertEqual(f("r1"), 9, "second byte");
             prSwitchQCVM(clQcvm);
             try {
               const table = clQcvm.edictTable;
-              const live = table.edicts
+              const live = required(table.edicts)
                 .slice(1, table.numEdicts)
                 .filter((e) => e.free === false);
               assertEqual(live.length, 1, "the client has the entity");
@@ -4162,13 +4318,13 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
 Deno.test("csqc common builtins: bound by number and by name, and print what they return", () => {
   const out = runInit([
     ["strtrim", "  trimmed  "],
-    ["print", { prev: true }],
+    ["print", { prev: "s" }],
     ["digest_hex", "MD5", "abc"],
-    ["print", { prev: true }],
+    ["print", { prev: "s" }],
     ["buf_create"],
     ["bufstr_add", { prev: "f" }, "kept", { f: 1 }],
     ["bufstr_get", { f: 1 }, { f: 0 }],
-    ["print", { prev: true }],
+    ["print", { prev: "s" }],
   ], false).out;
   assert(out.includes("trimmed"), out);
   assert(!out.includes(" trimmed"), "strtrim left the space: " + out);
@@ -4192,7 +4348,7 @@ Deno.test("csqc common builtins: callfunction, isfunction and builtin_find", () 
     clShutdownCSProgs();
   }
 
-  const number = (name) => {
+  const number = (name: string) => {
     const r = load({
       CSQC_Init: [["builtin_find", name]],
       CSQC_DrawHud: [],
@@ -4215,7 +4371,7 @@ Deno.test("csqc common builtins: registercvar makes a cvar once, and not past th
     CSQC_Init: [
       ["registercvar", "csqctest_cv1", "7"],
       ["registercvar", "csqctest_cv1", "9"],
-      ...names.slice(1).map((n) => ["registercvar", n, "1"]),
+      ...names.slice(1).map((n): Call => ["registercvar", n, "1"]),
     ],
     CSQC_DrawHud: [],
   });
@@ -4235,7 +4391,9 @@ Deno.test("csqc registercvar's saved flag: the player's own program keeps a sett
     remove: (key) => void map.delete(key),
     keys: () => [...map.keys()],
   });
-  const calls = (name) => [["registercvar", name, "1", { f: 32 }]];
+  const calls = (
+    name: string,
+  ): Call[] => [["registercvar", name, "1", { f: 32 }]];
   try {
     map.set("quake_progcvar_csqcsave_own", "5");
     loadWith({ CSQC_Init: calls("csqcsave_own"), CSQC_DrawHud: [] }, false);
@@ -4269,9 +4427,9 @@ Deno.test("csqc registercvar's saved flag: the player's own program keeps a sett
 
 Deno.test("csqc file builtins: a program writes, reads and loses open files at unload, and its path can't leave data/", () => {
   const stored = () => {
-    const keys = [];
+    const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
-      keys.push(localStorage.key(i));
+      keys.push(required(localStorage.key(i)));
     }
     return keys.filter((key) => key.endsWith("data/csqctest.txt"));
   };
@@ -4335,9 +4493,9 @@ Deno.test("csqc file builtins: a downloaded program writes only under data/csqc/
         "the program didn't load",
       );
     });
-    const keys = [];
+    const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
-      keys.push(localStorage.key(i));
+      keys.push(required(localStorage.key(i)));
     }
     assertEqual(keys.length, 1);
     assert(
@@ -4352,14 +4510,13 @@ Deno.test("csqc file builtins: a downloaded program writes only under data/csqc/
 });
 
 Deno.test("csqc fonts: loadfont makes a slot findfont finds, drawn from the file's glyphs once it has loaded", async () => {
-  const made = [];
-  let finish = null;
+  const made: string[] = [];
+  const loaded = Promise.withResolvers<boolean>();
   csqcFontSetBackend({
-    load: (_bytes, family) =>
-      new Promise((resolve) => {
-        finish = () => resolve(true);
-        made.push(family);
-      }),
+    load: (_bytes, family) => {
+      made.push(family);
+      return loaded.promise;
+    },
     glyph: (_family, px, code) => ({
       width: 4,
       height: 4,
@@ -4382,7 +4539,7 @@ Deno.test("csqc fonts: loadfont makes a slot findfont finds, drawn from the file
       !csqcFontDraw(slot, 0, 0, 16, 16, "ab", [1, 1, 1], 1, 0),
       "falls back",
     );
-    finish();
+    loaded.resolve(true);
     await Promise.resolve();
     await Promise.resolve();
     assertEqual(csqcFontWidth(slot, 16, 16, "ab", 0), 16, "two 8 px glyphs");
@@ -4481,15 +4638,15 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
   prSwitchQCVM(clQcvm);
   try {
     const table = clQcvm.edictTable;
-    const eds = table.edicts.slice(0, table.numEdicts).filter((e) =>
+    const eds = required(table.edicts).slice(0, table.numEdicts).filter((e) =>
       e.index > 0
     );
     assertEqual(eds.length, 3);
-    const own = csqcSkinOf(eds[0]);
+    const own = required(csqcSkinOf(eds[0]));
     assertEqual(own.image, "own.tga", "text given by the program");
     assertEqual(own.lower, SKIN_RGB | 0xff8000, "a colour as 0xRRGGBB");
     assertEqual(own.upper, -1, "no top colour");
-    const named = csqcSkinOf(eds[1]);
+    const named = required(csqcSkinOf(eds[1]));
     assertEqual(named.image, "fallback.tga", 'the "" surface is the fallback');
     assertEqual(named.surfaces.get("wing"), "w.tga", "a named surface's image");
     assertEqual(named.surfaces.has(""), false, "the fallback is not a surface");
@@ -4509,23 +4666,32 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
 // sendpacket (#242, net.ts): FTE's out-of-band packet, here only to
 // the connected server and on the game connection
 
-async function withPacketConnection(fn) {
+async function withPacketConnection(
+  fn: (
+    send: (...parms: string[]) => number,
+    at: (realtime: number) => void,
+  ) => void,
+) {
   const { prAppendString } = await import("../../../src/vm/progs_strings.ts");
   const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
-  const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
+  const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon] as const;
   const realtime = hostTiming.realtime;
   cls.state = ca_connected;
   cls.demoplayback = false;
   cls.signon = SIGNONS;
-  cls.netcon = { address: "wss://Game.Example:4455/" };
-  const message = [cls.message.data, cls.message.maxsize, cls.message.cursize];
+  cls.netcon = makeSocket({ address: "wss://Game.Example:4455/" });
+  const message = [
+    cls.message.data,
+    cls.message.maxsize,
+    cls.message.cursize,
+  ] as const;
   cls.message.data = new Uint8Array(2048);
   cls.message.maxsize = 2048;
   cls.message.cursize = 0;
   try {
     load({ CSQC_Init: [], CSQC_DrawHud: [] });
     // a call's parms: strings, in order
-    const send = (...parms) => {
+    const send = (...parms: string[]) => {
       prSwitchQCVM(clQcvm);
       try {
         parms.forEach((p, k) => {
@@ -4587,7 +4753,7 @@ Deno.test("csqc net: sendpacket refuses another address, a long packet, no signo
 Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", async () => {
   await withPacketConnection((send, at) => {
     at(2000);
-    const sentCount = (n) => {
+    const sentCount = (n: number) => {
       let ok = 0;
       sent(() => {
         for (let i = 0; i < n; i++) {
@@ -4606,8 +4772,8 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
 
 Deno.test("csqc getentitytoken reads the world model's entity lump a token at a time, as ED_NewString does", () => {
   const saved = cl.worldmodel;
-  cl.worldmodel = { ...saved, entities: '{ "a" "b\\nc" "d\\q" }' };
-  const step = [
+  cl.worldmodel = makeModel({ ...saved, entities: '{ "a" "b\\nc" "d\\q" }' });
+  const step: Call[] = [
     ["getentitytoken"],
     ["print", { prev: "s" }],
     ["print", "|"],
