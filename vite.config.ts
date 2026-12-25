@@ -15,7 +15,7 @@ import {
   rootDir,
 } from "./tools/vite/plugins.ts";
 
-// A Vite that a developer tool started (tools/browser/lib.js spawnVite) ends
+// A Vite that a developer tool started (tools/browser/lib.ts spawnVite) ends
 // with that tool: its stdin is the tool's pipe, which closes when the tool
 // does, however it ends, so a killed session leaves no server behind.
 if (process.env.ICARO_VITE_EXIT_WITH_STDIN === "1") {

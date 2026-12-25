@@ -6,7 +6,11 @@
 // LibreQuake's restores serverflags itself, and hostInit runs once per
 // process, so this is its own file.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../tests/support/assert.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -45,6 +49,7 @@ import {
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { parm, ProgsWriter } from "../../../tests/support/synthetic_progs.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
+import { frames, framesUntil } from "../../../tests/support/worker_frames.ts";
 
 // progdefs.h globalvars_t and entvars_t offsets
 const SELF = 28;
@@ -202,17 +207,6 @@ function oneFrameModel() {
   throw new Error("no progs/player.mdl in the base pak");
 }
 
-const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-async function framesUntil(until, max, what) {
-  for (let i = 0; i < max; i++) {
-    if (until()) return;
-    headlessFrame();
-    await nextTask();
-  }
-  if (until() === false) throw new Error(what + " after " + max + " frames");
-}
-
 Deno.test("custom stats, serverflags, CSQC and the viewthing with the server in a Worker", async () => {
   const csqc = clientProgs();
   const gameDir = await Deno.makeTempDir({ prefix: "icaro-worker-csqc-" });
@@ -234,8 +228,8 @@ Deno.test("custom stats, serverflags, CSQC and the viewthing with the server in 
     menuPorts: null,
   });
   const worker = headlessServerWorker();
-  assert(worker !== null, "no server Worker");
-  const printed = [];
+  assertExists(worker, "no server Worker");
+  const printed: string[] = [];
   try {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     await framesUntil(() => cl.statsf[STAT] === 7, 500, "no custom stat");
@@ -268,10 +262,7 @@ Deno.test("custom stats, serverflags, CSQC and the viewthing with the server in 
     conSetAgentHook((text) => printed.push(text));
     const frameLine = () => printed.join("").match(/frame (\d+): /)?.[1];
     cbufAddText("viewmodel progs/player.mdl\nviewframe 9\n");
-    for (let i = 0; i < 20; i++) {
-      headlessFrame();
-      await nextTask();
-    }
+    await frames(20);
     cbufAddText("viewnext\n");
     await framesUntil(() => frameLine() !== undefined, 200, "no viewnext");
     assertEqual(frameLine(), "1", "held to the swapped model's frames");

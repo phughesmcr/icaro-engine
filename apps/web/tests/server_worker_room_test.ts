@@ -4,15 +4,29 @@
 // reach it through the relay (rtc_relay.ts). Its own file: the page's
 // WebRTC driver runs on the fake peer connections, set up before the host.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../../tests/support/assert.ts";
 import { FakeRTCPeerConnection } from "../../../tests/support/fake_webrtc.ts";
 import {
   captureOutput,
   delay,
   waitFor,
 } from "../../../tests/support/net_driver.ts";
+import {
+  answerTo,
+  rtcConnection,
+  type Signal,
+  type SignalData,
+} from "../../../tests/support/rtc_connection.ts";
+import { required } from "../../../tests/support/required.ts";
+import { stubGlobal } from "../../../tests/support/stub_global.ts";
+import type { RTCSignaller } from "../../../src/platform/browser/net/webrtc.ts";
 
-globalThis.RTCPeerConnection = FakeRTCPeerConnection;
+stubGlobal("RTCPeerConnection", FakeRTCPeerConnection);
 
 const {
   HEADLESS_FRAMETIME,
@@ -40,25 +54,16 @@ const { GD_BASE_MAPS } = await import(
   "../../../src/platform/deno/game_data.ts"
 );
 const { TD_WithBasePak } = await import("../../../tests/support/test_data.ts");
+const { frames, framesUntil } = await import(
+  "../../../tests/support/worker_frames.ts"
+);
 
-const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ROOM = "ROOM1";
 
-/** Runs frames, with the event loop between them, until until() or max. */
-async function framesUntil(until, max, what) {
-  for (let i = 0; i < max; i++) {
-    if (until()) return i;
-    headlessFrame();
-    await nextTask();
-  }
-  if (until() === false) throw new Error(what + " after " + max + " frames");
-  return max;
-}
-
 /** A lobby between the page (the room) and joiners in this same module. */
-function lobby(joinerId) {
+function lobby(joinerId: string): RTCSignaller {
   return {
-    send(to, kind, data) {
+    send(to, kind, data: SignalData) {
       const from = to === ROOM ? joinerId : ROOM;
       setTimeout(() => rtc.rtcHandleSignal(from, kind, data), 1);
     },
@@ -66,7 +71,7 @@ function lobby(joinerId) {
   };
 }
 
-async function join(joinerId) {
+async function join(joinerId: string) {
   rtc.rtcSetSignaller(lobby(joinerId));
   return await captureOutput(() => rtc.rtcConnect("rtc:" + ROOM));
 }
@@ -75,11 +80,11 @@ async function join(joinerId) {
  * A joiner played by hand: its own peer connection offers to the page, its
  * reliable channel says hello; resolves to the server's reply.
  */
-async function rawHello(joinerId) {
-  const answers = [];
+async function rawHello(joinerId: string): Promise<Uint8Array> {
+  const signals: Signal[] = [];
   rtc.rtcSetSignaller({
-    send(to, kind, data) {
-      if (to === joinerId && kind === "answer") answers.push(data);
+    send(to, kind, data: SignalData) {
+      signals.push({ to, kind, data });
     },
     iceServers: () => Promise.resolve([]),
   });
@@ -87,13 +92,17 @@ async function rawHello(joinerId) {
   const reliable = pc.createDataChannel("reliable", { ordered: true });
   pc.createDataChannel("unreliable", { ordered: false, maxRetransmits: 0 });
   reliable.binaryType = "arraybuffer";
-  const received = [];
-  reliable.onmessage = (event) => received.push(new Uint8Array(event.data));
+  const received: Uint8Array[] = [];
+  reliable.onmessage = ({ data }) => {
+    assertInstanceOf(data, ArrayBuffer);
+    received.push(new Uint8Array(data));
+  };
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
-  rtc.rtcHandleSignal(joinerId, "offer", offer);
-  await waitFor(() => answers.length > 0, 1000, "answer to " + joinerId);
-  await pc.setRemoteDescription(answers[0]);
+  rtc.rtcHandleSignal(joinerId, "offer", { ...offer });
+  const answer = () => answerTo(signals, joinerId);
+  await waitFor(() => answer() !== null, 1000, "answer to " + joinerId);
+  await pc.setRemoteDescription(required(answer()));
   await waitFor(() => reliable.readyState === "open", 1000, "channel open");
   reliable.send(netBuildHello(crypto.getRandomValues(new Uint8Array(16))));
   await waitFor(() => received.length > 0, 2000, "reply to " + joinerId);
@@ -109,13 +118,13 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     })
   );
   const worker = headlessServerWorker();
-  assert(worker !== null, "no server Worker");
+  assertExists(worker, "no server Worker");
   // The headless page registers no browser transports: its WebRTC driver
   // is started here, as netInit would
   assertEqual(rtc.rtcInit(5), true, "the page's WebRTC driver");
   // The page ends a lobby room through onServerShutdown; count the calls
   const clhost = clientHostState.host;
-  assert(clhost !== null, "no client host");
+  assertExists(clhost, "no client host");
   const onServerShutdown = clhost.onServerShutdown;
   let roomEnds = 0;
   clhost.onServerShutdown = () => {
@@ -177,14 +186,14 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     // A joiner: the page answers its offer, the Worker's server its hello
     const first = await join("joiner1");
     const sock = first.result;
-    assert(sock !== null, "joiner accepted: " + first.output);
+    assertExists(sock, "joiner accepted: " + first.output);
     await waitFor(
       () => localServer().activeClients === 2,
       2000,
       "the Worker's server took the joiner",
     );
     await waitFor(
-      () => sock.driverdata.pendingMessages.length > 0,
+      () => rtcConnection(sock).pendingMessages.length > 0,
       2000,
       "the server's messages reach the joiner",
     );
@@ -192,6 +201,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     // The room is full: the Worker's server refuses a second joiner's hello
     // (played by hand: this module's driver has one client connection)
     const reply = netParseHandshakeReply(await rawHello("joiner2"));
+    assertExists(reply, "no handshake reply");
     assertEqual(reply.status, HANDSHAKE_REJECT, "second joiner refused");
     assert(reply.reason.includes("Server is full"), reply.reason);
     assertEqual(localServer().activeClients, 2, "the first stays");
@@ -219,7 +229,8 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     // (maxplayers set it), where a client's kick is ignored: the page's own
     // server has no map and no players
     const third = await join("joiner3");
-    assert(third.result !== null, "joiner accepted: " + third.output);
+    const kicked = third.result;
+    assertExists(kicked, "joiner accepted: " + third.output);
     await waitFor(
       () => localServer().activeClients === 2,
       2000,
@@ -265,7 +276,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       await waitFor(
         () => {
           headlessFrame();
-          while (rtc.rtcQGetMessage(third.result) > 0) {
+          while (rtc.rtcQGetMessage(kicked) > 0) {
             heard += String.fromCharCode(
               ...netMessage.data.subarray(0, netMessage.cursize),
             );
@@ -283,7 +294,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     } finally {
       conSetAgentHook(null);
     }
-    rtc.rtcClose(third.result);
+    rtc.rtcClose(kicked);
 
     // Back to single player: the page's frames run the server again
     cbufAddText("disconnect\nmaxplayers 1\n");
@@ -298,10 +309,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     const before = cl.mtime[0];
     await delay(300);
-    for (let i = 0; i < 3; i++) {
-      headlessFrame();
-      await nextTask();
-    }
+    await frames(3);
     assert(
       cl.mtime[0] - before < 0.2,
       "single player keeps the page's time: " + (cl.mtime[0] - before),

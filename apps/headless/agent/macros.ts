@@ -66,7 +66,7 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_SWIM,
 } from "./walk_graph.ts";
-import type { NavEnt, NavOpenable } from "./walk_entities.ts";
+import type { NavEnt, NavOpenable, NavPlat } from "./walk_entities.ts";
 import { navFindPath } from "./walk_plan.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import {
@@ -645,9 +645,14 @@ function agentOpensText(rec: NavOpenable): string {
     case "shoot":
       return " (shoot it)";
     case "touch":
-      return " (walk into it; it may be opening)";
+      return rec.classname === "func_plat" ?
+        agentLiftText(rec) :
+        " (walk into it; it may be opening)";
     case "trigger":
     case "trigger_or_shoot": {
+      if (rec.classname === "func_plat" && agentLiftTriggered(rec)) {
+        return agentLiftText(rec);
+      }
       const parts = [];
       for (const a of rec.activators) {
         if (a.ent < 0) continue;
@@ -662,6 +667,37 @@ function agentOpensText(rec: NavOpenable): string {
       return s + (rec.opens === "trigger_or_shoot" ? ", or shoot it)" : ")");
     }
   }
+}
+
+// Whether a lift with a targetname has been triggered: it waits up, where the
+// map has it, and from then on starts by touch (plats.qc plat_use). Up again,
+// it has a think to go down
+function agentLiftTriggered(rec: NavPlat): boolean {
+  const ed = agentEdict(agentGraphEntEdict(rec));
+  return ed !== null &&
+    (ed.v.absmax[2] < rec.maxs[2] || ed.v.nextthink > 0);
+}
+
+// How to ride a lift that starts by touch. Touching one that is up, on it or
+// under it, puts off its going down (plats.qc plat_center_touch), except with
+// PLAT_LOW_TRIGGER, whose trigger is only at the bottom
+function agentLiftText(rec: NavPlat): string {
+  const ed = agentEdict(agentGraphEntEdict(rec));
+  if (ed === null || ed.v.absmax[2] < rec.maxs[2]) {
+    return " (stand on the lift and wait)";
+  }
+  return gotoMe[2] < ed.v.absmax[2] ?
+    " (step out from under the lift and wait for it to come down)" :
+    " (step off the lift and wait for it to go down)";
+}
+
+// Whether the lift on the link into waypoint k is on its way up or down
+function agentLiftMoving(k: number): boolean {
+  const e = agentGotoLinkEnt(k);
+  if (e < 0) return false;
+  // e >= 0: agentGotoLinkEnt had a graph
+  const ed = agentEdict(agentGraphEntEdict(agentStore.navGraph!.ents[e]));
+  return ed !== null && ed.v.velocity[2] !== 0;
 }
 
 /**
@@ -931,9 +967,12 @@ async function agentGotoNow(
       }
 
       // Stuck: not getting closer to the waypoint (bobbing in water or
-      // sliding along a wall is not progress), unless riding a plat
+      // sliding along a wall is not progress), unless on a plat that moves
       const d = Math.hypot(wx - gotoMe[0], wy - gotoMe[1], wz - gotoMe[2]);
-      if (gotoK !== bestK || d < best - GOTO_STUCK_DIST || riding) {
+      if (
+        gotoK !== bestK || d < best - GOTO_STUCK_DIST ||
+        (riding && agentLiftMoving(gotoK))
+      ) {
         if (gotoK !== bestK || d < best) best = d;
         bestK = gotoK;
         stillTics = 0;

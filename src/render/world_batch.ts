@@ -26,7 +26,7 @@ import * as THREE from "three";
  */
 export class WorldBatch
   extends THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
-  /** for tools/browser/perf.js's census */
+  /** for tools/browser/perf.ts's census */
   readonly isWorldBatch = true;
   /**
    * A liquid's batch (water.ts): its surfaces are triangle lists, drawn as

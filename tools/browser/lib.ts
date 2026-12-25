@@ -1,5 +1,6 @@
-// Shared helpers for the browser smoke test (smoke.js) and the local
-// performance harness (perf.js). Both run under Deno; Playwright and Vite
+/// <reference lib="dom" />
+// Shared helpers for the browser smoke test (smoke.ts) and the local
+// performance harness (perf.ts). Both run under Deno; Playwright and Vite
 // are npm: packages (`deno task smoke`, `deno task perf`).
 //
 // The smoke test's first part plays Icaro's own base from the built client
@@ -18,7 +19,7 @@
 // ?base= is offered Icaro's base there (which starts its start map), so name
 // base=librequake.
 
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcessByStdio, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -35,10 +36,63 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
+import process from "node:process";
+import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { chromium, firefox, webkit } from "playwright";
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  firefox,
+  type Page,
+  webkit,
+} from "playwright";
+
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
+import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
+import {
+  ENGINE_PAK_PATH,
+  EnginePak_Build,
+} from "../../content/base/gen/engine_pak.js";
+// types only: it declares what the page puts on window (icaro, cl, cls, ...)
+import type {} from "../../apps/web/src/engine_start.ts";
+import type { gputime } from "../../src/render/gpu_time.ts";
+
+/** What the harnesses read of the page's three.js renderer. */
+interface PageRenderer {
+  info: {
+    frame: number;
+    render: { drawCalls: number; triangles: number };
+    /** counts of what three.js holds, and its estimates of their bytes */
+    memory: Record<string, number>;
+  };
+  backend:
+    | {
+      isWebGPUBackend: true;
+      device?: GPUDevice | null;
+      adapter?: GPUAdapter | null;
+    }
+    | { isWebGPUBackend?: undefined; gl: WebGL2RenderingContext };
+  domElement: HTMLCanvasElement;
+  getPixelRatio(): number;
+}
+
+declare global {
+  interface Window {
+    /** Set for debugging (engine_start.ts, gpu_time.ts) */
+    renderer: PageRenderer;
+    gpu_time: typeof gputime;
+    /** gpuErrorProbe's */
+    __smokeGpuErrors: string[];
+    __smokePipelines: string[];
+    __smokePipelinesPending: number;
+    /** devSrcProbe's: the URL of src/, ending in "/" */
+    __icaroDevSrc: string;
+  }
+}
 
 /** `deno run` of this checkout's Vite. The version is deno.json's `vite`
  * import. */
@@ -61,14 +115,6 @@ const VITE_RUN_THERE = [
   "node_modules/vite/bin/vite.js",
 ];
 
-import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
-import {
-  ENGINE_PAK_PATH,
-  EnginePak_Build,
-} from "../../content/base/gen/engine_pak.js";
-
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
 
@@ -87,7 +133,7 @@ const LQ_PAK = LQ_DIR + "/id1/pak0.pak";
  * for optional data that LibreQuake or Icaro's base doesn't have; the browser
  * logs every 404 as a console error, and any other 404 fails the run.
  */
-export const ALLOWED_404 = new Map([
+export const ALLOWED_404: ReadonlyMap<string, string> = new Map([
   // apps/web/src/intro.ts introLocalPaks: on a local development
   // host the intro page HEADs id1's pak0.pak (userdata.ts udPakKey) to offer
   // a developer's own Quake data. LibreQuake tests have none.
@@ -105,13 +151,16 @@ export const ALLOWED_404 = new Map([
   ],
 ]);
 
+/** The page's two backends, as ?renderer= names them. */
+export type RendererName = "webgpu" | "webgl";
+
 /** Whether LibreQuake has been fetched into the data folder. */
-export function haveLibreQuake() {
+export function haveLibreQuake(): boolean {
   return existsSync(LQ_PAK);
 }
 
 /** Fails with a message when LibreQuake hasn't been fetched. */
-export function requireLibreQuake() {
+export function requireLibreQuake(): void {
   if (haveLibreQuake() === false) {
     throw new Error(
       `${LQ_PAK} is missing: run \`deno task fetch-data\` first`,
@@ -119,13 +168,21 @@ export function requireLibreQuake() {
   }
 }
 
-/**
- * What startServer started, for a report: { mode: "dev" | "prod" | "external",
- * outDir, buildMs, assets }. For "prod", outDir is the temp folder `vite
- * build` wrote and `assets` lists its scripts, styles and wasm with raw and
- * gzip sizes.
- */
-export const SERVER = {
+/** A script, style or wasm file of the production bundle. */
+interface BuiltAsset {
+  name: string;
+  bytes: number;
+  gzipBytes: number;
+}
+
+/** What startServer started, for a report. */
+export const SERVER: {
+  mode: "dev" | "prod" | "external";
+  /** the temp folder `vite build` wrote, for "prod" */
+  outDir: string | null;
+  buildMs: number | null;
+  assets: BuiltAsset[];
+} = {
   mode: "dev",
   outDir: null,
   buildMs: null,
@@ -138,7 +195,7 @@ export const SERVER = {
  * and writes the same). static/ is a folder of links, so that the paks aren't
  * written into the checkout.
  */
-async function linkPublicFiles(outDir) {
+async function linkPublicFiles(outDir: string): Promise<void> {
   for (const name of ["manifest.webmanifest", "sw.js"]) {
     symlinkSync(ROOT + "apps/web/" + name, join(outDir, name));
   }
@@ -149,13 +206,16 @@ async function linkPublicFiles(outDir) {
   const paks = [
     [BASE_PAK_PATH, Base_DevPak(ROOT + "content/base")],
     [ENGINE_PAK_PATH, Base_DevPak(ROOT + "content/base", EnginePak_Build)],
-  ];
+  ] as const;
   for (const [path, pak] of paks) {
     const file = join(outDir, "static", path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, await pak.get());
   }
 }
+
+/** Stops a server, and resolves once it has gone. */
+export type StopServer = () => Promise<void>;
 
 /**
  * Starts Vite from this checkout on a free port, or uses ICARO_URL. Sets
@@ -168,15 +228,20 @@ async function linkPublicFiles(outDir) {
  * by linkPublicFiles.
  * The temp folder is removed when the returned function is called.
  *
- * For the developer tools' browser backend (tools/dev/browser_backend.js):
+ * For the developer tools' browser backend (tools/dev/browser_backend.ts):
  * `root` serves another checkout (a path ending in a separator, without
  * `production`), `data` gives Vite that game data folder instead of the
  * LibreQuake-only one, and `started` gets the stop function as soon as there
  * is a process to stop. The stop function resolves once Vite has exited.
  */
 export async function startServer(
-  { production = false, root = ROOT, data = null, started = null } = {},
-) {
+  { production = false, root = ROOT, data = null, started }: {
+    production?: boolean;
+    root?: string;
+    data?: string | null;
+    started?: (stop: StopServer) => void;
+  } = {},
+): Promise<StopServer> {
   if (process.env.ICARO_URL !== undefined) {
     ORIGIN = new URL(process.env.ICARO_URL).origin;
     if (await serverUp() === false) {
@@ -184,10 +249,10 @@ export async function startServer(
     }
     console.log(`using the server at ${ORIGIN}`);
     SERVER.mode = "external";
-    return () => {};
+    return () => Promise.resolve();
   }
   DEV_SRC = devSrcUrl(root);
-  let outDir = null;
+  let outDir: string | null = null;
   if (production) {
     outDir = mkdtempSync(join(tmpdir(), "icaro-perf-dist-"));
     const started = Date.now();
@@ -210,14 +275,11 @@ export async function startServer(
     SERVER.assets = listAssets(join(outDir, "assets"));
   }
   // a data folder with LibreQuake alone (see the top of this file)
-  let dataDir = data;
-  if (data === null) {
-    dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
-    symlinkSync(LQ_DIR, join(dataDir, "librequake"));
-  }
+  const dataDir = data ?? mkdtempSync(join(tmpdir(), "icaro-data-"));
+  if (data === null) symlinkSync(LQ_DIR, join(dataDir, "librequake"));
   const port = await freePort();
   ORIGIN = `http://${HOST}:${port}`;
-  const args = production ?
+  const args = outDir !== null ?
     [
       "preview",
       "--outDir",
@@ -235,7 +297,9 @@ export async function startServer(
     args.push("--bypass-lock");
   }
   const child = spawnVite(args, dataDir, root);
-  const exited = new Promise((resolve) => child.process.on("exit", resolve));
+  const exited = new Promise<void>((resolve) => {
+    child.process.on("exit", () => resolve());
+  });
   const stop = () => {
     child.process.kill();
     if (data === null) {
@@ -275,7 +339,7 @@ const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
  * gone, which is how the smoke test goes offline. ICARO_URL doesn't apply.
  * Throws if the client can't be built or the base pak isn't served.
  */
-export async function startBuiltServer() {
+export async function startBuiltServer(): Promise<StopServer> {
   await run("deno", ["task", "client-build", "--allow-dirty"]);
   const dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
   const port = await freePort();
@@ -292,9 +356,9 @@ export async function startBuiltServer() {
   ], dataDir);
   const stop = async () => {
     if (child.process.exitCode === null && child.process.signalCode === null) {
-      const exited = new Promise((resolve) =>
-        child.process.on("exit", resolve)
-      );
+      const exited = new Promise<void>((resolve) => {
+        child.process.on("exit", () => resolve());
+      });
       child.process.kill();
       await exited;
     }
@@ -316,18 +380,28 @@ export async function startBuiltServer() {
 }
 
 /** Whether the checkout's Vite has --bypass-lock (an older one refuses it). */
-function hasBypassLock(root) {
+function hasBypassLock(root: string): boolean {
   return readFileSync(root + "node_modules/vite/dist/node/cli.js", "utf8")
     .includes("--bypass-lock");
+}
+
+interface ViteProcess {
+  process: ChildProcessByStdio<Writable, Readable, Readable>;
+  /** what it has printed */
+  output: string;
 }
 
 /** Starts Vite with `dataDir` as its game data folder, keeping its output.
  * Its stdin is a pipe from this process, and it exits when that closes
  * (vite.config.ts), so it ends with this process even when this is killed.
  * Another checkout's Vite does so if its vite.config.ts does. */
-function spawnVite(args, dataDir, cwd = ROOT) {
+function spawnVite(
+  args: string[],
+  dataDir: string,
+  cwd: string = ROOT,
+): ViteProcess {
   const vite = cwd === ROOT ? VITE_RUN : VITE_RUN_THERE;
-  const child = {
+  const child: ViteProcess = {
     process: spawn(process.execPath, [...vite, ...args], {
       cwd,
       env: {
@@ -339,13 +413,16 @@ function spawnVite(args, dataDir, cwd = ROOT) {
     }),
     output: "",
   };
-  child.process.stdout.on("data", (d) => child.output += d);
-  child.process.stderr.on("data", (d) => child.output += d);
+  child.process.stdout.on("data", (d: Buffer) => child.output += d);
+  child.process.stderr.on("data", (d: Buffer) => child.output += d);
   return child;
 }
 
 /** Waits until ORIGIN answers; calls stop and throws if it never does. */
-async function waitForServer(child, stop) {
+async function waitForServer(
+  child: ViteProcess,
+  stop: StopServer,
+): Promise<void> {
   const deadline = Date.now() + 30_000;
   while (await serverUp() === false) {
     if (child.process.exitCode !== null || Date.now() > deadline) {
@@ -357,15 +434,15 @@ async function waitForServer(child, stop) {
 }
 
 /** Runs a command to completion; rejects with its output on failure. */
-function run(command, args) {
+function run(command: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let output = "";
-    child.stdout.on("data", (d) => output += d);
-    child.stderr.on("data", (d) => output += d);
+    child.stdout.on("data", (d: Buffer) => output += d);
+    child.stderr.on("data", (d: Buffer) => output += d);
     child.on("error", reject);
     child.on("exit", (code) => {
       if (code === 0) resolve(output);
@@ -379,8 +456,8 @@ function run(command, args) {
 }
 
 /** The built scripts, styles and wasm under `dir`, with raw and gzip bytes. */
-function listAssets(dir) {
-  const assets = [];
+function listAssets(dir: string): BuiltAsset[] {
+  const assets: BuiltAsset[] = [];
   for (const name of readdirSync(dir).sort()) {
     if (/\.(js|css|wasm)$/.test(name) === false) continue;
     const file = join(dir, name);
@@ -395,18 +472,22 @@ function listAssets(dir) {
   return assets;
 }
 
-function freePort() {
+function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.on("error", reject);
     server.listen(0, HOST, () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
+      const address = server.address();
+      server.close(() => {
+        if (address !== null && typeof address === "object") {
+          resolve(address.port);
+        } else reject(new Error("no port for a TCP server"));
+      });
     });
   });
 }
 
-async function serverUp() {
+async function serverUp(): Promise<boolean> {
   try {
     const response = await fetch(ORIGIN + "/", {
       signal: AbortSignal.timeout(1000),
@@ -418,7 +499,7 @@ async function serverUp() {
   }
 }
 
-export function sleep(ms) {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -426,7 +507,9 @@ export function sleep(ms) {
  * The browsers the smoke test can drive: Playwright's own builds of each, which
  * are not the Firefox and Safari people install.
  */
-export const BROWSERS = ["chromium", "firefox", "webkit"];
+export const BROWSERS = ["chromium", "firefox", "webkit"] as const;
+
+export type BrowserName = typeof BROWSERS[number];
 
 /**
  * Chromium flags. `channel: "chromium"` is Chromium's new headless mode (the
@@ -437,8 +520,12 @@ export const BROWSERS = ["chromium", "firefox", "webkit"];
  * `browser: "firefox"` or `"webkit"` launches that one instead, without flags.
  */
 export async function launchBrowser(
-  { headless = true, extraArgs = [], browser = "chromium" } = {},
-) {
+  { headless = true, extraArgs = [], browser = "chromium" }: {
+    headless?: boolean;
+    extraArgs?: readonly string[];
+    browser?: BrowserName;
+  } = {},
+): Promise<Browser> {
   if (browser === "firefox") return await launchFirefox(headless);
   if (browser === "webkit") return await webkit.launch({ headless });
   const args = [
@@ -468,7 +555,7 @@ export async function launchBrowser(
  * macOS 27.3 from a shell that couldn't create that folder either), and
  * CFFIXED_USER_HOME moves that folder.
  */
-async function launchFirefox(headless) {
+async function launchFirefox(headless: boolean): Promise<Browser> {
   if (process.platform !== "darwin") return await firefox.launch({ headless });
   const home = mkdtempSync(join(tmpdir(), "icaro-firefox-"));
   const launched = await firefox.launch({
@@ -491,7 +578,9 @@ async function launchFirefox(headless) {
  * Why pages of `context` get no WebGPU device, or null when they get one. Asks
  * on a blank page of the server's origin (WebGPU needs a secure context).
  */
-export async function webgpuMissing(context) {
+export async function webgpuMissing(
+  context: BrowserContext,
+): Promise<string | null> {
   const page = await context.newPage();
   const url = ORIGIN + "/__webgpu_probe";
   await page.route(
@@ -523,43 +612,44 @@ export async function webgpuMissing(context) {
 // It also lists the render pipelines the page creates, which is how a test
 // sees three.js rebuild the scene's pipelines, and counts the ones still being
 // compiled in the background.
-export function gpuErrorProbe() {
-  globalThis.__smokeGpuErrors = [];
-  globalThis.__smokePipelines = [];
-  globalThis.__smokePipelinesPending = 0;
+export function gpuErrorProbe(): void {
+  window.__smokeGpuErrors = [];
+  window.__smokePipelines = [];
+  window.__smokePipelinesPending = 0;
   if (typeof GPUAdapter === "undefined") return;
-  for (const name of ["createRenderPipeline", "createRenderPipelineAsync"]) {
-    const create = GPUDevice.prototype[name];
-    GPUDevice.prototype[name] = function (...args) {
-      const d = args[0];
-      // the colour and depth formats say which render target a pipeline is for
-      globalThis.__smokePipelines.push(
-        `${d?.label ?? "(no label)"} ` +
-          `[${d?.fragment?.targets?.map((t) => t?.format).join(",")}] ` +
-          `${d?.depthStencil?.format}`,
-      );
-      const made = create.apply(this, args);
-      if (made instanceof Promise) {
-        globalThis.__smokePipelinesPending++;
-        const done = () => globalThis.__smokePipelinesPending--;
-        made.then(done, done);
-      }
-      return made;
-    };
-  }
+  const record = (d: GPURenderPipelineDescriptor) => {
+    // the colour and depth formats say which render target a pipeline is for
+    const targets = Array.from(d.fragment?.targets ?? [], (t) => t?.format);
+    window.__smokePipelines.push(
+      `${d.label ?? "(no label)"} [${targets.join(",")}] ` +
+        `${d.depthStencil?.format}`,
+    );
+  };
+  const { createRenderPipeline, createRenderPipelineAsync } =
+    GPUDevice.prototype;
+  GPUDevice.prototype.createRenderPipeline = function (descriptor) {
+    record(descriptor);
+    return createRenderPipeline.call(this, descriptor);
+  };
+  GPUDevice.prototype.createRenderPipelineAsync = function (descriptor) {
+    record(descriptor);
+    window.__smokePipelinesPending++;
+    return createRenderPipelineAsync.call(this, descriptor)
+      .finally(() => window.__smokePipelinesPending--);
+  };
   const requestDevice = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = async function (...args) {
     const device = await requestDevice.apply(this, args);
     device.addEventListener("uncapturederror", (event) => {
-      const e = event.error;
-      globalThis.__smokeGpuErrors.push(
-        (e?.constructor?.name ?? "GPUError") + ": " + (e?.message ?? ""),
+      const { error } = event;
+      window.__smokeGpuErrors.push(
+        error.constructor.name + ": " + error.message,
       );
     });
     device.lost.then((info) => {
       // destroy() on teardown is expected; any other reason isn't
       if (info.reason !== "destroyed") {
-        globalThis.__smokeGpuErrors.push(
+        window.__smokeGpuErrors.push(
           "device lost: " + info.reason + " " + info.message,
         );
       }
@@ -574,7 +664,7 @@ export function gpuErrorProbe() {
  * as /@fs/ URLs, and an import by any other URL would be a second copy of the
  * module. A checkout from before web/ existed serves them at /src/.
  */
-export function devSrcUrl(root = ROOT) {
+export function devSrcUrl(root: string = ROOT): string {
   if (existsSync(join(root, "apps", "web", "index.html")) === false) {
     return "/src/";
   }
@@ -583,8 +673,8 @@ export function devSrcUrl(root = ROOT) {
 }
 
 /** Runs in the page before its scripts: where engine modules load from. */
-export function devSrcProbe(src) {
-  globalThis.__icaroDevSrc = src;
+export function devSrcProbe(src: string): void {
+  window.__icaroDevSrc = src;
 }
 
 /** devSrcUrl for the checkout startServer serves. */
@@ -599,10 +689,10 @@ let DEV_SRC = devSrcUrl();
  * probes ALLOWED_404 doesn't list.
  */
 export async function openPage(
-  context,
-  problems,
-  { allowed = allowed404 } = {},
-) {
+  context: BrowserContext,
+  problems: string[],
+  { allowed = allowed404 }: { allowed?: (url: string) => boolean } = {},
+): Promise<Page> {
   const page = await context.newPage();
   await page.addInitScript(gpuErrorProbe);
   await page.addInitScript(devSrcProbe, DEV_SRC);
@@ -661,18 +751,21 @@ const FIREFOX_ADAPTER_NOTE =
   /User requested a WebGPU adapter with `featureLevel: "compatibility"`/;
 
 /** Pages closePage is closing: their aborted loads are expected. */
-const closing = new WeakSet();
+const closing = new WeakSet<Page>();
 
 /**
  * Collects the page's last WebGPU errors into problems, then closes it.
  */
-export async function closePage(page, problems) {
+export async function closePage(
+  page: Page,
+  problems: string[],
+): Promise<void> {
   await checkGpuErrors(page, problems);
   closing.add(page);
   await page.close();
 }
 
-export function allowed404(url) {
+export function allowed404(url: string): boolean {
   try {
     const parsed = new URL(url);
     return parsed.origin === ORIGIN && ALLOWED_404.has(parsed.pathname);
@@ -686,7 +779,7 @@ export function allowed404(url) {
 // failed ("While calling [Queue].Submit(...)"), and three.js warns when
 // WebGPU falls back. Other warnings (WebGL driver performance notes, the
 // service worker) don't fail the run.
-export function isGpuWarning(text) {
+export function isGpuWarning(text: string): boolean {
   return /WebGPU|\bGPU\w*(Validation|OutOfMemory|Internal)Error|While (calling|encoding|validating)|\[(Buffer|Texture|TextureView|BindGroup|BindGroupLayout|RenderPipeline|ComputePipeline|ShaderModule|Sampler|CommandBuffer|CommandEncoder|RenderPassEncoder|Queue|Device|QuerySet|PipelineLayout)\b|\[Invalid /
     .test(text);
 }
@@ -697,8 +790,8 @@ export function isGpuWarning(text) {
  * (`renderPipeline_<material name or type>_<material id>`); the probe adds the
  * colour and depth formats.
  */
-export function pipelineLabels(page) {
-  return page.evaluate(() => globalThis.__smokePipelines);
+export function pipelineLabels(page: Page): Promise<string[]> {
+  return page.evaluate(() => window.__smokePipelines);
 }
 
 /**
@@ -706,19 +799,22 @@ export function pipelineLabels(page) {
  * as warmup.ts's are: it compiles in stages, and on a slow machine goes on
  * after the loading plaque has gone. WebGL has none to wait for.
  */
-export async function waitForPipelines(page) {
+export async function waitForPipelines(page: Page): Promise<void> {
   await page.waitForFunction(
-    () => globalThis.__smokePipelinesPending === 0,
+    () => window.__smokePipelinesPending === 0,
     undefined,
     { timeout: 60_000, polling: 50 },
   );
 }
 
 /** Moves the in-page probe's WebGPU errors into problems. */
-export async function checkGpuErrors(page, problems) {
+export async function checkGpuErrors(
+  page: Page,
+  problems: string[],
+): Promise<void> {
   const errors = await page.evaluate(() => {
-    const list = globalThis.__smokeGpuErrors ?? [];
-    globalThis.__smokeGpuErrors = [];
+    const list = window.__smokeGpuErrors ?? [];
+    window.__smokeGpuErrors = [];
     return list;
   });
   for (const e of errors) problems.push(`WebGPU: ${e}`);
@@ -726,9 +822,14 @@ export async function checkGpuErrors(page, problems) {
 
 /**
  * Loads `/?<query>`, presses the launcher's main button if it shows, and waits
- * until `map` is in play and frames are being drawn. Returns { backend, ms }.
+ * until `map` is in play and frames are being drawn.
  */
-export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
+export async function loadMap(
+  page: Page,
+  query: string,
+  map: string,
+  { timeout = 120_000 }: { timeout?: number } = {},
+): Promise<{ backend: RendererName; ms: number }> {
   const start = Date.now();
   await openGame(page, query, timeout);
   await waitForMap(page, map, timeout);
@@ -738,29 +839,36 @@ export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
 /**
  * Loads `/?<query>` with no map, as a player first sees LibreQuake or id's
  * data: quake.rc starts the attract demos. Waits until a demo is playing and frames are
- * being drawn. Returns { backend, ms, map }.
+ * being drawn. `map` is its map's file, maps/<name>.bsp.
  */
-export async function loadDemo(page, query, { timeout = 120_000 } = {}) {
+export async function loadDemo(
+  page: Page,
+  query: string,
+  { timeout = 120_000 }: { timeout?: number } = {},
+): Promise<{ backend: RendererName; ms: number; map: string }> {
   const start = Date.now();
   await openGame(page, query, timeout);
   await page.waitForFunction(
     () =>
-      globalThis.cls !== undefined && globalThis.cls.demoplayback === true &&
-      globalThis.cls.signon === 4 && globalThis.cl.worldmodel !== null,
+      window.cls !== undefined && window.cls.demoplayback === true &&
+      window.cls.signon === 4 && window.cl.worldmodel !== null,
     null,
     { timeout, polling: 100 },
   );
   await waitFrames(page, 120);
-  const map = await page.evaluate(() => globalThis.cl.worldmodel.name);
+  const map = await page.evaluate(() => window.cl.worldmodel?.name ?? "");
   return { backend: await backendOf(page), ms: Date.now() - start, map };
 }
 
 /** Waits until the engine has started and is drawing frames. */
-export async function waitForEngine(page, timeout = 60_000) {
+export async function waitForEngine(
+  page: Page,
+  timeout = 60_000,
+): Promise<void> {
   await page.waitForFunction(
     () =>
-      globalThis.icaro !== undefined && globalThis.cls !== undefined &&
-      globalThis.renderer !== undefined,
+      window.icaro !== undefined && window.cls !== undefined &&
+      window.renderer !== undefined,
     null,
     { timeout, polling: 100 },
   );
@@ -768,13 +876,17 @@ export async function waitForEngine(page, timeout = 60_000) {
   await waitFrames(page, 30);
 }
 
-export function backendOf(page) {
+export function backendOf(page: Page): Promise<RendererName> {
   return page.evaluate(() =>
-    globalThis.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
+    window.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
   );
 }
 
-export async function openGame(page, query, timeout) {
+export async function openGame(
+  page: Page,
+  query: string,
+  timeout: number,
+): Promise<void> {
   await page.goto(`${ORIGIN}/?${query}`);
   // Either the intro page or the game: the intro page shows only on the
   // context's first page without a ?map=, until its Play button is pressed
@@ -782,7 +894,7 @@ export async function openGame(page, query, timeout) {
   await page.waitForFunction(
     () =>
       document.querySelector("#intro button.intro-main") !== null ||
-      globalThis.cls !== undefined,
+      window.cls !== undefined,
     null,
     { timeout },
   );
@@ -796,12 +908,16 @@ export async function openGame(page, query, timeout) {
  * exposes cls, cl, localServer, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.
  */
-export async function waitForMap(page, map, timeout = 120_000) {
+export async function waitForMap(
+  page: Page,
+  map: string,
+  timeout = 120_000,
+): Promise<void> {
   await page.waitForFunction(
     (name) =>
-      globalThis.cls !== undefined && globalThis.cls.signon === 4 &&
-      globalThis.cl.worldmodel !== null &&
-      globalThis.cl.worldmodel.name === "maps/" + name + ".bsp",
+      window.cls !== undefined && window.cls.signon === 4 &&
+      window.cl.worldmodel !== null &&
+      window.cl.worldmodel.name === "maps/" + name + ".bsp",
     map,
     { timeout, polling: 100 },
   );
@@ -809,12 +925,16 @@ export async function waitForMap(page, map, timeout = 120_000) {
 }
 
 /** Waits until three.js has rendered `count` more frames with draw calls. */
-export async function waitFrames(page, count, timeout = 60_000) {
-  const first = await page.evaluate(() => globalThis.renderer.info.frame);
+export async function waitFrames(
+  page: Page,
+  count: number,
+  timeout = 60_000,
+): Promise<void> {
+  const first = await page.evaluate(() => window.renderer.info.frame);
   await page.waitForFunction(
     ([first, count]) =>
-      globalThis.renderer.info.frame >= first + count &&
-      globalThis.renderer.info.render.drawCalls > 0,
+      window.renderer.info.frame >= first + count &&
+      window.renderer.info.render.drawCalls > 0,
     [first, count],
     { timeout, polling: 50 },
   );
