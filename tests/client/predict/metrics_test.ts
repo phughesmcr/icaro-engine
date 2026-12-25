@@ -1,5 +1,4 @@
 // metrics.ts: the netcode metric rings and the figures netstats prints.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertJson } from "../../support/assert.ts";
 import {
@@ -17,7 +16,7 @@ Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
   const capacity = clPlayermoves.capacity;
   const moves = Array.from(
     { length: capacity + 5 },
-    (_, i) => [i, i < 5 ? 1e6 : 2],
+    (_, i) => [i, i < 5 ? 1e6 : 2] as const,
   );
   fillRings(ramp(20), [[10, 4]], moves);
   const stats = clNetStats();

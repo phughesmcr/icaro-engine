@@ -1,5 +1,4 @@
 // parse/entities.ts: Nehahra's alpha and packet entity deltas.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
 import { withServerBytes } from "../../../support/server_messages.ts";
@@ -49,14 +48,16 @@ await import("../../../support/model_bind.ts");
 Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
   const signon = cls.signon;
   const floats = (
-    ...values
+    ...values: number[]
   ) => [...new Uint8Array(Float32Array.from(values).buffer)];
   const num = 3;
   try {
     cls.signon = 0;
     // U_SIGNAL | U_MOREBITS, then U_TRANS's high byte; the lightstyle after
     // each update parses only if every float was read
-    const update = (...values) => [0x81, 0x80, num, ...floats(...values)];
+    const update = (
+      ...values: number[]
+    ) => [0x81, 0x80, num, ...floats(...values)];
     const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
     for (const values of [[1, 0.5], [2, 0.5, 1]]) {
       withServerBytes(15, [...update(...values), ...style], () => {
@@ -73,7 +74,12 @@ Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", ()
  * Parses one datagram of packet entities, empty or with only the removal of
  * `remove`: from -1 is a full update
  */
-function parsePacket(seq, from, remove = -1, age = (seq - from) & 255) {
+function parsePacket(
+  seq: number,
+  from: number,
+  remove = -1,
+  age = (seq - from) & 255,
+) {
   withServerBytes(PROTOCOL_ICARO, [], () => {
     const m = net_framing.netMessage;
     szClear(m);
@@ -92,7 +98,7 @@ function parsePacket(seq, from, remove = -1, age = (seq - from) & 255) {
   });
 }
 
-function withPacketClient(fn) {
+function withPacketClient(fn: () => void) {
   const saved = { signon: cls.signon };
   clResetPrediction();
   try {
@@ -216,7 +222,7 @@ Deno.test("a model index past MAX_MODELS is a host error, in a packet entity or 
 // A model precached after loading: its svcdp_precache may arrive after the
 // update that names it
 Deno.test("an update naming a model the client has yet to be told of gives the entity no model", () => {
-  cl.modelPrecache[40] = undefined;
+  cl.modelPrecache.length = 40; // so [40] is undefined
   // U_MOREBITS, then U_MODEL in the second byte, entity 5, model 40
   withServerBytes(15, [0x81, 0x04, 5, 40], () => clParseServerMessage());
   assertEqual(clEntityNum(5).model, null, "no model, not undefined");
