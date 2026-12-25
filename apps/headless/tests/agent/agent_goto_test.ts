@@ -461,6 +461,26 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name: "agent use: a button that is shot needs ammo",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e1m3");
+    await stand([2720, -96, 89]); // by #19, as above
+    const before = edict(19).v.origin.slice();
+    // the last shell goes elsewhere; the axe is in hand only half a second on
+    await call("cmd", { text: "give s 1" });
+    await agentStep({ yaw: 0, buttons: "attack" }, 1, { ents: 0 });
+    assert(!moved(edict(19), before), "the last shot hit the button");
+    const out = first(await agentUse(19, { ents: 0, stop_on_enemy: false }));
+    assert(
+      /^use #19 button: out of ammo \(it has to be shot\) /.test(out),
+      out,
+    );
+    assert(!moved(edict(19), before), "the button moved");
+  },
+});
+
 Deno.test("agent goto: a tic is judged on course, off course or neither", () => {
   // steering along +x
   assertEqual(agentGotoCourse(1, 0, 0, 3), -1, "sideways");
