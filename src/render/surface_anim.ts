@@ -4,7 +4,7 @@
 // comment).
 
 import * as THREE from "three";
-import { glUpdateWorldMaterialTextures } from "./materials.ts";
+import { glUpdateWorldMaterialTextures } from "./materials/surfaces.ts";
 import { threeTables } from "./scene_tables.ts";
 import type { QuakeTexture } from "./definitions.ts";
 

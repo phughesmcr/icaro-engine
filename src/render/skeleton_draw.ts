@@ -9,11 +9,11 @@
 // WebGPU and WebGL2 texture here, 3 texels (the rows of a 3x4 matrix) a bone,
 // a pose after pose, wrapped at BONE_TEXTURE_WIDTH texels: the order
 // posedata already has, so the texture's bytes are the poses'. The shader
-// (materials.ts AliasMaterial) blends the two poses an entity is between.
+// (materials/alias.ts AliasMaterial) blends the two poses an entity is between.
 
 import * as THREE from "three";
 import type { SkelMeshDesc } from "../platform/ports/scene_port.ts";
-import { BONE_TEXTURE_WIDTH } from "./materials.ts";
+import { BONE_TEXTURE_WIDTH } from "./materials/alias.ts";
 import { rState } from "./render_state.ts";
 import {
   type AliasPoseTemplate,

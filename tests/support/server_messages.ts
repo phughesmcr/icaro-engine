@@ -1,9 +1,10 @@
 // Server messages for the client parse tests: a fake connection, the
 // message buffer, the Icaro hello and Host_Error checks.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "./assert.ts";
 import { openSocket, useSockets } from "./net_sockets.ts";
+import { fakeNetDriver } from "./fake_net_driver.ts";
+import type { SizeBufLike } from "../../src/net/framing.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -38,6 +39,16 @@ const { szClear } = sizebuf;
 const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 const { msgWriteShort } = msgIo;
 
+type WriteMessage = (m: SizeBufLike) => void;
+
+/** What a lazyMapCase's check gets */
+interface LazyMapChecks {
+  /** The unreliable messages sent */
+  sent: number[][];
+  reliable: number[][];
+  clock: { now: number };
+}
+
 /**
  * Connects the client over a fake driver, parses the message `write` puts in
  * netMessage and checks that the client stayed connected to wait for the
@@ -47,7 +58,11 @@ const { msgWriteShort } = msgIo;
  * keepalive is due, since one goes out once 5 s pass after the last; by the
  * wall clock a slow run would get there.
  */
-export async function lazyMapCase(write, check, prepare = null) {
+export async function lazyMapCase(
+  write: WriteMessage,
+  check: (checks: LazyMapChecks) => void | Promise<void>,
+  prepare: ((dir: string) => void | Promise<void>) | null = null,
+): Promise<void> {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
@@ -71,12 +86,11 @@ export async function lazyMapCase(write, check, prepare = null) {
   const tempDir = await Deno.makeTempDir();
   if (prepare !== null) await prepare(tempDir);
 
-  const sent = [];
-  const reliable = [];
+  const sent: number[][] = [];
+  const reliable: number[][] = [];
   const clock = { now: 0 };
   let closes = 0;
-  net.netDrivers[FAKE_DRIVER] = {
-    initialized: true,
+  net.netDrivers[FAKE_DRIVER] = fakeNetDriver({
     sendUnreliableMessage(_sock, data) {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
       return 1;
@@ -92,7 +106,7 @@ export async function lazyMapCase(write, check, prepare = null) {
     qGetMessage() {
       return 0;
     },
-  };
+  });
 
   sysSetClockOverride(() => clock.now);
   try {
@@ -150,24 +164,24 @@ export async function lazyMapCase(write, check, prepare = null) {
   }
 }
 
-export function expectHostError(fn, prefix) {
-  let thrown = null;
+export function expectHostError(fn: () => void, prefix: string): void {
+  let thrown: unknown = null;
   try {
     fn();
   } catch (e) {
     thrown = e;
   }
 
+  const message = thrown instanceof Error ? thrown.message : null;
   assertEqual(
-    thrown !== null && thrown.message.startsWith("Host_Error: " + prefix),
+    message?.startsWith("Host_Error: " + prefix),
     true,
-    "Host_Error " + prefix + " (got " +
-      (thrown === null ? "nothing" : thrown.message) + ")",
+    "Host_Error " + prefix + " (got " + (message ?? "nothing") + ")",
   );
 }
 
 // Runs fn with netMessage holding the bytes write() puts there.
-export function withServerMessage(write, fn) {
+export function withServerMessage(write: WriteMessage, fn: () => void): void {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -190,7 +204,11 @@ export function withServerMessage(write, fn) {
 }
 
 /** Parses `bytes` under `protocol`, then restores what the parse touched */
-export function withServerBytes(protocol, bytes, fn) {
+export function withServerBytes(
+  protocol: number,
+  bytes: ArrayLike<number>,
+  fn: () => void,
+): void {
   const saved = {
     state: cls.state,
     viewentity: cl.viewentity,
@@ -215,12 +233,12 @@ export function withServerBytes(protocol, bytes, fn) {
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
 export function writeHello(
-  m,
-  revision,
-  game,
+  m: SizeBufLike,
+  revision: number,
+  game: string,
   maxclients = 0,
-  csprogs = [0, 0],
-) {
+  csprogs: [checksum: number, size: number] = [0, 0],
+): void {
   msgWriteByte(m, svc_serverinfo);
   msgWriteLong(m, PROTOCOL_ICARO);
   msgWriteByte(m, 0); // marker
@@ -235,7 +253,11 @@ export function writeHello(
  * Parses `write`'s serverinfo, expecting a hostError starting `prefix`, then
  * runs `check` before restoring Icaro's reader
  */
-export function expectServerinfoError(write, prefix, check = () => {}) {
+export function expectServerinfoError(
+  write: WriteMessage,
+  prefix: string,
+  check: () => void = () => {},
+): void {
   const savedState = cls.state;
   TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
   try {

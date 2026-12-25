@@ -115,7 +115,7 @@ const controllers: (THREE.XRTargetRaySpace | null)[] = [null, null];
 // controller used for aiming: the right hand if present
 let aimController: THREE.XRTargetRaySpace | null = null;
 let _scene: THREE.Object3D | null = null; // scene reference for scale toggling
-let _onSessionEnd: (() => void) | null = null; // web_input.ts releases held XR buttons
+let _onSessionEnd: (() => void) | null = null; // input/xr_controls.ts releases held buttons
 let _enterButton: HTMLButtonElement | null = null; // "ENTER VR" button, shown while no session is active
 
 // 2D layer quad. It lives in its own scene, drawn after the world by
@@ -129,7 +129,7 @@ let hudOffset: THREE.Matrix4 | null = null; // head space → quad
 let blendMesh: XRQuad | null = null; // rPolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
-// Input state — polled each frame by xrPollInput(), consumed by web_input.ts
+// Input state — polled each frame by xrPollInput(), consumed by input/xr_controls.ts
 export const xrInput = {
   moveX: 0, // left thumbstick X (-1 to 1)
   moveY: 0, // left thumbstick Y (-1 to 1, negative = forward)

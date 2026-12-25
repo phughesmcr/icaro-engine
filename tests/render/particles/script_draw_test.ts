@@ -13,7 +13,7 @@ import {
 await import("../../../src/render/world_surfaces.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { glCreateScriptParticleMaterial } = await import(
-  "../../../src/render/materials.ts"
+  "../../../src/render/materials/sprites.ts"
 );
 const { TR_BindClient, TR_DrawScriptParticles } = await import(
   "../../support/render_bind.ts"

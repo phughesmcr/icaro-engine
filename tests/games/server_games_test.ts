@@ -1,13 +1,16 @@
 // The games a realm with no client registers (src/games/server_games.ts): the
 // dedicated server's choice from the paks, and the Worker's lookup of the
 // page's game. The search path only grows, so the tests run in order.
-// @ts-nocheck: the mount helper is JavaScript's, as registry_test.ts's
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { gameContent } from "../../src/games/registry.ts";
 import { serverGame } from "../../src/games/server_games.ts";
 import { icaroGame } from "../../src/games/icaro/game.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
+import type {
+  GameModule,
+  RegisteredGame,
+} from "../../src/game-api/game_module.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { comSetContent } from "../../src/console/args.ts";
 import { comAddPack, comLoadPackFile } from "../../src/fs/game_files.ts";
@@ -16,7 +19,7 @@ import { Pak_Write } from "../../tools/formats/pak.js";
 comSetContent(gameContent);
 
 /** Mounts a pak whose icaro-module.txt holds text (null: it has none) */
-function mount(text) {
+function mount(text: string | null): void {
   const files = [{ name: "a.txt", data: new Uint8Array(1) }];
   if (text !== null) {
     files.push({
@@ -28,17 +31,21 @@ function mount(text) {
 }
 
 /** fn's result and what it printed */
-function printing(fn) {
-  const printed = [];
+function printing<T>(fn: () => T): { result: T; printed: string[] } {
+  const printed: string[] = [];
   conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   return { result: fn(), printed };
 }
 
 /** Asserts game is name's server half, with no client and no agent */
-function serverOnly(game, name, server) {
+function serverOnly(
+  game: RegisteredGame,
+  name: string,
+  server: GameModule,
+): void {
   assertEqual(game.manifest.name, name, "the game");
   assert(game.server === server, name + "'s server half");
-  assert(game.server.manifest === game.manifest, "the module's own manifest");
+  assert(server.manifest === game.manifest, "the module's own manifest");
   assertEqual(game.client, null, "no client module");
   assertEqual(game.agent, null, "no agent's data");
 }

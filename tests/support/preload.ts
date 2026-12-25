@@ -2,21 +2,20 @@
 // Deno's own persists to disk and is shared by every test worker, so an
 // archived cvar one file sets (Cvar_SaveToStorage) is what another file reads
 // at registration, in the same run or a later one.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-const items = new Map();
+const items = new Map<string, string>();
 
 Object.defineProperty(globalThis, "localStorage", {
   value: {
-    getItem: (key) => items.get(String(key)) ?? null,
-    setItem: (key, value) => {
+    getItem: (key: string) => items.get(String(key)) ?? null,
+    setItem: (key: string, value: string) => {
       items.set(String(key), String(value));
     },
-    removeItem: (key) => {
+    removeItem: (key: string) => {
       items.delete(String(key));
     },
     clear: () => items.clear(),
-    key: (index) => [...items.keys()][index] ?? null,
+    key: (index: number) => [...items.keys()][index] ?? null,
     get length() {
       return items.size;
     },

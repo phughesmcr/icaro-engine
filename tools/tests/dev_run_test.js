@@ -11,7 +11,7 @@ import {
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../dev/run.ts";
 import { dev_open } from "../../apps/headless/mcp/sessions.ts";
-import { analyse } from "../layer_graph.js";
+import { analyse } from "../layer_graph.ts";
 import { Pak_Write } from "../formats/pak.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
 
