@@ -455,12 +455,11 @@ async function open(options, dir) {
   if (opts.game !== null) query.set("game", opts.game);
   if (opts.renderer !== null) query.set("renderer", opts.renderer);
 
-  let fail;
-  const fatal = new Promise((_resolve, reject) => fail = reject);
-  fatal.catch(() => {});
+  const fatal = Promise.withResolvers();
+  fatal.promise.catch(() => {});
   page.on("console", (msg) => {
     if (msg.text().startsWith("Icaro Engine Fatal Error") === true) {
-      fail(new Error("open: " + msg.text()));
+      fatal.reject(new Error("open: " + msg.text()));
     }
   });
   const ready = (async () => {
@@ -470,7 +469,7 @@ async function open(options, dir) {
     }
     await lib.waitForEngine(page, OPEN_TIMEOUT);
   })();
-  await Promise.race([ready, fatal]);
+  await Promise.race([ready, fatal.promise]);
 
   // a silent fallback would make a two-renderer check mean nothing
   const renderer = await lib.backendOf(page);

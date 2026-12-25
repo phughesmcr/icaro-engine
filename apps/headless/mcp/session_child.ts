@@ -907,10 +907,9 @@ async function run_long(
     return { text: await resumed.ended };
   }
   const tic0 = tic_now(e);
-  let arrived!: (value: typeof PARKED) => void;
-  const parked = new Promise<typeof PARKED>((resolve) => arrived = resolve);
+  const parked = Promise.withResolvers<typeof PARKED>();
   const budget = budget_ms === undefined ? undefined : setTimeout(() => {
-    e.agent.agentPark().then(() => arrived(PARKED));
+    e.agent.agentPark().then(() => parked.resolve(PARKED));
   }, budget_ms);
   const ticker = progress === undefined ?
     undefined :
@@ -922,9 +921,9 @@ async function run_long(
       ended = resumed.ended;
       e.agent.agentUnpark();
     } else {
-      ended = (async () => await run())();
+      ended = Promise.try(run);
     }
-    const first = await Promise.race([ended, parked]);
+    const first = await Promise.race([ended, parked.promise]);
     if (first !== PARKED) return { text: first };
     const handle = crypto.randomUUID();
     const view = resumed?.args ?? a;

@@ -43,10 +43,8 @@ export interface netplay_room_t {
 
 /** A port that was free a moment ago: other sessions share this machine */
 function freePort(): number {
-  const listener = Deno.listen({ hostname: HOST, port: 0 });
-  const { port } = listener.addr as Deno.NetAddr;
-  listener.close();
-  return port;
+  using listener = Deno.listen({ hostname: HOST, port: 0 });
+  return listener.addr.port;
 }
 
 /** Starts a room and resolves once it has spawned the map */
