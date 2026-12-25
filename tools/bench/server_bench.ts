@@ -1,7 +1,7 @@
 // Headless engine benchmark: map load, server physics + QuakeC, and hull
 // traces, on the repository's data (src/platform/deno/game_data.ts).
 //
-//   deno run --allow-read tools/bench/server_bench.js [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
+//   deno run --allow-read tools/bench/server_bench.ts [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-dedicated]
 //
 // -base rerelease mounts <data>/rerelease/id1 instead of LibreQuake (as
@@ -57,7 +57,7 @@ if (args.includes("-dedicated")) {
 
 // Quiet the engine's console output
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await bench_mount(args, () => {
@@ -73,7 +73,15 @@ await bench_mount(args, () => {
   cvarRegisterVariable(sv_cheats);
 });
 
-const results = {};
+interface ServerResult {
+  load_first_ms: number;
+  load_ms: number;
+  physics_ms: number;
+  traces_ms: number;
+  checksum: number;
+}
+
+const results: Record<string, ServerResult> = {};
 const start = new Float32Array(3), end = new Float32Array(3);
 const mins = new Float32Array([-16, -16, -24]),
   maxs = new Float32Array([16, 16, 32]);
@@ -85,7 +93,9 @@ for (const map of MAPS) {
     continue;
   }
 
-  const load = [], phys = [], trace = [];
+  const load: number[] = [];
+  const phys: number[] = [];
+  const trace: number[] = [];
   let checksum = 0;
   for (let run = 0; run < RUNS; run++) {
     deathmatch.value = 0;
@@ -115,7 +125,8 @@ for (const map of MAPS) {
     phys.push(performance.now() - t);
 
     // Hull traces between random points inside the world bounds
-    const w = sv.worldmodel;
+    const { worldmodel: w, edicts } = sv;
+    if (w === null || edicts === null) throw new Error("no map is running");
     const rand = mulberry32(1234);
     let hits = 0;
     const tr = new Trace();
@@ -134,7 +145,7 @@ for (const map of MAPS) {
         (i & 1) !== 0 ? maxs : zero,
         end,
         0,
-        sv.edicts[0],
+        edicts[0],
         tr,
       );
       hits += tr.fraction < 1 ? 1 : 0;

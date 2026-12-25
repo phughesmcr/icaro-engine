@@ -78,7 +78,7 @@ const ptBlob2 = 7;
 // Particle pool, struct of arrays: one index into each array is a particle
 // (C's particle_t). Walking 16384 small objects, each owning two typed
 // arrays, cost several times more than these flat arrays (see
-// tools/bench/render_bench.js). Sized by R_InitParticles (C's Hunk_AllocName),
+// tools/bench/render_bench.ts). Sized by R_InitParticles (C's Hunk_AllocName),
 // never per frame. A particle's list link is particleNext, so the free and
 // active lists need no allocation.
 let pOrg = new Float32Array(partState.numParticles * 3);

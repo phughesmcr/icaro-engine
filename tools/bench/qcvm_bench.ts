@@ -1,10 +1,10 @@
 // Headless benchmark of the QuakeC VM alone: small programs, built here, that
 // each spend their time in one part of the interpreter (exec.ts). In
-// server_bench.js the interpreter is about a quarter of the physics time, so a
+// server_bench.ts the interpreter is about a quarter of the physics time, so a
 // small change in it doesn't show there. Needs no game data.
 //
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE
-//       tools/bench/qcvm_bench.js [-iters N] [-runs N] [-json]
+//       tools/bench/qcvm_bench.ts [-iters N] [-runs N] [-json]
 //
 // Not part of the engine or the test suite. Prints median milliseconds per
 // program so changes can be compared before and after on the same machine.
@@ -45,7 +45,11 @@ import { qcvm, svQcvm } from "../../src/vm/progs.ts";
 import { sv } from "../../src/server/state.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
-import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";
+import {
+  parm,
+  ProgsWriter,
+  type Statement,
+} from "../../tests/support/synthetic_progs.ts";
 import { arg, median } from "./args.ts";
 
 wireServerPorts(noClientPorts);
@@ -83,7 +87,7 @@ const sum = p.global("sum", ev_float, 3);
 const vec = p.global("vec", ev_vector, 3);
 
 /** A function that runs statements `left` times */
-function loop(name, statements) {
+function loop(name: string, statements: readonly Statement[]): number {
   return p.function(name, {}, () => [
     ...statements,
     [OP_SUB_F, left, one, left],
@@ -142,7 +146,7 @@ const programs = {
 };
 
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 prInit({
@@ -156,27 +160,29 @@ prInit({
 });
 svQcvm.edictTable = sv;
 prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
-sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
+const edicts = prAllocEdicts(4, ENTITYFIELDS);
+sv.edicts = edicts;
 sv.numEdicts = sv.maxEdicts = 4;
 
 /** One run from the same start; returns milliseconds */
-function run(number) {
-  const gf = qcvm.prGlobalsFloat;
-  sv.edicts[1].clearFields();
+function run(number: number): number {
+  const { prGlobalsFloat: gf, prGlobalStruct } = qcvm;
+  if (prGlobalStruct === null) throw new Error("no progs loaded");
+  edicts[1].clearFields();
   gf.fill(0, sum, sum + 3);
   gf.set([1, 2, 3], vec);
   gf[sum] = 1;
   gf[left] = ITERS;
-  qcvm.prGlobalStruct.self = 1;
+  prGlobalStruct.self = 1;
   const t = performance.now();
   prExecuteProgram(number);
   return performance.now() - t;
 }
 
 /** FNV-1a of what a run left in the globals and the edict */
-function checksum() {
+function checksum(): string {
   let h = 0x811c9dc5;
-  for (const words of [qcvm.prGlobalsInt, sv.edicts[1]._intView]) {
+  for (const words of [qcvm.prGlobalsInt, edicts[1]._intView]) {
     for (const word of words) h = Math.imul(h ^ word, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, "0");
@@ -188,7 +194,7 @@ for (let i = 0; i < 3; i++) {
   for (const number of Object.values(programs)) run(number);
 }
 
-const results = {};
+const results: Record<string, { run_ms: number; checksum: string }> = {};
 for (const [name, number] of Object.entries(programs)) {
   const times = Array.from({ length: RUNS }, () => run(number));
   results[name] = { run_ms: +median(times).toFixed(3), checksum: checksum() };
