@@ -24,11 +24,12 @@ import {
 import {
   mcp_client,
   mcp_session,
+  type ToolArguments,
 } from "../../../../tests/support/agent_mcp_client.ts";
 
 comSetContent(quakeContent);
 
-function same(actual, expected, what) {
+function same(actual: unknown, expected: unknown, what: string) {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
     what + ": " + JSON.stringify(actual),
@@ -38,7 +39,7 @@ function same(actual, expected, what) {
 const DATA = GD_DATA_DIR;
 
 // The search paths the host would mount for a command line
-async function paths(args) {
+async function paths(args: string[]) {
   return headlessSearchPaths(
     agent_mcp_headless_options(await agent_mcp_parse_args(args)),
   );
@@ -153,7 +154,7 @@ Deno.test("agent_mcp content: each base's directories are in the data folder", a
 
 // open's reply, which names the session's content and its maps; the
 // session is a stub, so no engine starts
-async function opened(args) {
+async function opened(args: ToolArguments) {
   const stub = () =>
     Promise.resolve({
       ended: null,

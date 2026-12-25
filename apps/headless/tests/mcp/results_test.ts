@@ -3,12 +3,21 @@
 import { assert } from "../../../../tests/support/assert.ts";
 import { cmd_page, op_answer, OUTPUTS, PAGE_CHARS } from "../../mcp/results.ts";
 
+/** The parts of cmd's and log's data that the tests read */
+type CmdPage = { output: string; next: number | null };
+type LogPage = {
+  entries: { seq: number; text: string }[];
+  next: number;
+  more: number;
+};
+
 Deno.test("results: cmd's pages end at lines, and join to the whole", () => {
   const lines = Array.from({ length: 900 }, (_, i) => "line " + i + " of it");
   for (const all of [lines.join("\n"), "x".repeat(PAGE_CHARS * 2 + 5)]) {
-    let from = 0, joined = "", pages = 0;
+    let from: number | null = 0, joined = "", pages = 0;
     while (from !== null) {
-      const { text, data } = cmd_page(all, from);
+      const page = cmd_page(all, from);
+      const text = page.text, data = page.data as CmdPage;
       assert(data.output.length <= PAGE_CHARS, "a page over the cap");
       assert(text.startsWith(data.output), "the text has the page");
       if (data.next !== null) {
@@ -38,11 +47,12 @@ Deno.test("results: log's pages hold whole entries, and next reads on", () => {
   let since = 0, more = 1;
   while (more > 0) {
     const reply = { next: log.length, entries: log.slice(since) };
-    const { text, data } = op_answer("log", {}, {
+    const page = op_answer("log", {}, {
       text: JSON.stringify(reply),
       tic: 0,
       hash: "",
     });
+    const text = page.text, data = page.data as LogPage;
     assert(text.length < PAGE_CHARS + 100, "a page of " + text.length);
     assert(text === JSON.stringify(data), "the text has the page");
     OUTPUTS.log.parse({ schema: "icaro.log/1", ...data, tic: 0 });
@@ -56,10 +66,13 @@ Deno.test("results: log's pages hold whole entries, and next reads on", () => {
 Deno.test("results: no page ends within a character", () => {
   const face = "\u{1f600}";
   const all = "a".repeat(PAGE_CHARS - 1) + face + "b";
-  const first = cmd_page(all, 0).data;
+  const first = cmd_page(all, 0).data as CmdPage;
   assert(first.output.isWellFormed(), "cmd's first page");
   assert(first.next === PAGE_CHARS - 1, "it stops before: " + first.next);
-  assert(cmd_page(all, first.next).data.output === face + "b", "cmd's next");
+  assert(
+    cmd_page(all, PAGE_CHARS - 1).data.output === face + "b",
+    "cmd's next",
+  );
 
   const text = "a".repeat(PAGE_CHARS / 2 - 1) + face + "b".repeat(PAGE_CHARS);
   const { data } = op_answer("log", {}, {
@@ -70,5 +83,5 @@ Deno.test("results: no page ends within a character", () => {
     tic: 0,
     hash: "",
   });
-  assert(data.entries[0].text.isWellFormed(), "log's cut entry");
+  assert((data as LogPage).entries[0].text.isWellFormed(), "log's cut entry");
 });
