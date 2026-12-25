@@ -32,10 +32,5 @@ serverProbeRegister(
   "stateHash",
   (stats) => agentHashState(stats as ArrayLike<number>),
 );
-// what the server loaded: csprogs.dat's size and CRC as it sends them, and
-// progs.dat's CRC (the Worker's tests read these)
-serverProbeRegister("serverInfo", () => ({
-  csprogsSize: sv.csprogsSize,
-  csprogsHash: sv.csprogsHash,
-  progsCrc: svQcvm.prCrc,
-}));
+// progs.dat's CRC as the server loaded it, which a test of the Worker reads
+serverProbeRegister("serverInfo", () => ({ progsCrc: svQcvm.prCrc }));

@@ -35,6 +35,7 @@ import {
   startServer,
   waitForEngine,
   waitForMap,
+  waitForPipelines,
   waitFrames,
   webgpuMissing,
 } from "./lib.js";
@@ -481,11 +482,14 @@ async function runRenderer(context, renderer, name) {
     // changes every render object's cache key, and three.js rebuilding them
     // mid-render frees a buffer still in use.
     //
-    // First, let the pipelines of everything the map draws for the first time
-    // a few frames in (particles, sprites) be made: how long they take
-    // depends on the machine, and they are not the fog's
+    // First, let the warm-up end, and the pipelines of everything the map
+    // draws for the first time a few frames in (particles, sprites) be made:
+    // how long they take depends on the machine, and they are not the fog's.
+    // Quiet frames alone don't show it: the warm-up's next stage, whose last
+    // pipeline is gamma.ts's underwater pass, waits for the one before.
     let settled = 0;
     for (let i = 0; i < 20 && settled < 3; i++) {
+      await waitForPipelines(page);
       const before = (await pipelineLabels(page)).length;
       await waitFrames(page, 30);
       settled = (await pipelineLabels(page)).length === before ?

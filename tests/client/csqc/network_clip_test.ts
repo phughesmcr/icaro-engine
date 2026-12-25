@@ -1,9 +1,10 @@
 // network_clip.ts: CSQC's traces against the entities the server sent and
 // the other players, over a fake snapshot whose brush is a slab.
-// @ts-nocheck: a fake model, snapshot and players
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { makeHull } from "../../support/hull.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import { required } from "../../support/required.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/server_calls.ts");
@@ -27,6 +28,7 @@ const { PF_DEAD, PS_BOX, PS_BSP } = await import(
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../../src/sim/model/bspfile.ts"
 );
+const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
 const { mod_brush } = await import("../../../src/sim/model/types.ts");
 const { MOVE_NOMONSTERS, MOVE_NORMAL, Trace } = await import(
   "../../../src/sim/trace.ts"
@@ -42,13 +44,13 @@ const slab = makeHull({
     { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
   ],
 });
-const wall = {
+const wall = makeModel({
   name: "*1",
   type: mod_brush,
   hulls: [slab, slab, slab],
   mins: new Float32Array([-8, -64, -64]),
   maxs: new Float32Array([8, 64, 64]),
-};
+});
 // hull 0 as wall's, and hull 1 as the map compiler grows it for a box of
 // -16 -16 -24 to 16 16 32, so solid from x = -24 to x = 24
 const slab24 = makeHull({
@@ -62,14 +64,19 @@ const slab24 = makeHull({
     { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
   ],
 });
-const hulled = { ...wall, name: "*2", hulls: [slab, slab24, slab24] };
-const world = { index: 0 };
-const program = { index: 7 };
+const hulled = makeModel({
+  ...wall,
+  name: "*2",
+  hulls: [slab, slab24, slab24],
+});
+const edicts = prAllocEdicts(8, 105);
+const world = edicts[0];
+const program = edicts[7];
 const point = new Float32Array(3);
-const v = (x, y = 0, z = 0) => new Float32Array([x, y, z]);
+const v = (x: number, y = 0, z = 0) => new Float32Array([x, y, z]);
 
 /** The trace as svMoveInto leaves it for an open line to end */
-function open(end) {
+function open(end: Float32Array) {
   const t = new Trace();
   t.allsolid = false;
   t.fraction = 1;
@@ -77,13 +84,23 @@ function open(end) {
   return t;
 }
 
+/** An entity of the snapshot, drawn at drawnX, or not yet drawn without one */
+interface SnapshotEntity {
+  number: number;
+  solid: number;
+  x: number;
+  y?: number;
+  skin?: number;
+  box?: boolean;
+  hulled?: boolean;
+  drawnX?: number;
+}
+
 /**
- * Runs fn over a snapshot of `entities` ({ number, solid, x, y, skin, box,
- * hulled, drawnX }), a wall at modelindex 1 (`hulled` at 3), players 1 and 2
- * in a game of 3, player 1 the local. An entity is drawn at drawnX if it has
- * one, and not yet drawn if not.
+ * Runs fn over a snapshot of `entities`, a wall at modelindex 1 (`hulled` at 3),
+ * players 1 and 2 in a game of 3, player 1 the local.
  */
-function withSnapshot(entities, fn) {
+function withSnapshot(entities: SnapshotEntity[], fn: () => void) {
   const old = {
     model: cl.modelPrecache[1],
     maxclients: cl.maxclients,
@@ -117,7 +134,7 @@ function withSnapshot(entities, fn) {
       ent.origin.set([e.drawnX ?? -999, e.y ?? 0, 0]);
       ent.msgtime = e.drawnX !== undefined ? cl.mtime[0] : -1;
     });
-    return fn();
+    fn();
   } finally {
     cl.modelPrecache[1] = old.model;
     cl.modelPrecache[3] = null;
@@ -223,9 +240,9 @@ Deno.test("csqc network clip: a box entity, unless the move is nomonsters", () =
 
 Deno.test("csqc network clip: the other players who are alive, never the local or viewed one", () =>
   withSnapshot([], () => {
-    const place = (j, x, flags) => {
+    const place = (j: number, x: number, flags: number) => {
       clSetPlayerInfo(j, v(x), point, 0, flags, 0, 0, 0, 0, null, 1, 0);
-      const p = clGetPredictedPlayer(j);
+      const p = required(clGetPredictedPlayer(j));
       p.origin.set([x, 0, 0]);
       p.serverSequence = clGetServerSequence();
     };
@@ -267,7 +284,9 @@ Deno.test("csqc network clip: the other players who are alive, never the local o
       );
       assertEqual(t.startsolid, false);
     } finally {
-      for (let j = 0; j < 3; j++) clGetPredictedPlayer(j).active = false;
+      for (let j = 0; j < 3; j++) {
+        required(clGetPredictedPlayer(j)).active = false;
+      }
     }
   }));
 
@@ -358,6 +377,7 @@ Deno.test("csqc network clip: no entity's whole state is loaded", () =>
     { number: 31, solid: PS_BOX, x: 0, y: 500, box: true }, // culled
   ], () => {
     const pak = clGetEntityFrame(1).packetEntities;
+    const { load } = pak;
     pak.load = () => {
       throw new Error("loaded");
     };
@@ -368,6 +388,6 @@ Deno.test("csqc network clip: no entity's whole state is loaded", () =>
         30,
       );
     } finally {
-      delete pak.load;
+      pak.load = load;
     }
   }));

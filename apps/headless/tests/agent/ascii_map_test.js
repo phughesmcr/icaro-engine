@@ -21,7 +21,7 @@ import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../../agent/walk_grid.ts";
+} from "../../agent/walk_graph.ts";
 import { YAW } from "../../../../src/games/quake/constants.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 

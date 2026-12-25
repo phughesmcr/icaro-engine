@@ -1,9 +1,11 @@
 // parse/snapshot.ts: revision 21's players and client data as deltas from the
 // snapshot the client acknowledged, read from what the server writes
 // (docs/wiki/net.md, "Snapshot deltas").
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../../support/assert.ts";
+import type { Client as ServerClient } from "../../../../src/server/state.ts";
+import type { Edict } from "../../../../src/vm/edict_mem.ts";
+import { required } from "../../../support/required.ts";
 import { withServerBytes } from "../../../support/server_messages.ts";
 import {
   makeMsg,
@@ -63,6 +65,27 @@ const { QUAKE_CLIENTDATA_FIELDS } = await import(
   "../../../../src/net/protocol/snapshot_state.ts"
 );
 
+/** A datagram as send() writes it */
+interface Snapshot {
+  seq: number;
+  age: number;
+  bytes: number[];
+}
+
+/** What withGame gives a test */
+interface Game {
+  edicts: Edict[];
+  viewer: ServerClient;
+  /** `room`: what the players may take, null for a whole datagram */
+  send(room?: number | null): Snapshot;
+  deliver(d: Snapshot): void;
+  ack(d: Snapshot): void;
+}
+
+/** The client's state of player `slot` */
+const playerState = (slot: number) =>
+  required(clGetPredictedPlayer(slot), "player " + slot);
+
 const PLAYERS = 3;
 const PVS = new Uint8Array([1]);
 
@@ -72,7 +95,7 @@ const PVS = new Uint8Array([1]);
  * svc_serversequence, client data, players and an empty packet entities),
  * deliver() has the client parse it, and ack() is clc_delta.
  */
-function withGame(fn) {
+function withGame(fn: (game: Game) => void) {
   withSavedServer(() =>
     withStrings(() => {
       const edicts = prAllocEdicts(PLAYERS + 2, 105);
@@ -116,8 +139,7 @@ function withGame(fn) {
         clState.clPlayerindex = 1; // the model list's progs/player.mdl
         svUser.svPlayer = edicts[1];
 
-        // room: what the players may take, null for a whole datagram
-        const send = (room = null) => {
+        const send = (room: number | null = null): Snapshot => {
           const msg = makeMsg(1400);
           const seq = viewer.outgoingSequence;
           const age = svSnapshotBaseAge(viewer);
@@ -159,13 +181,13 @@ function withGame(fn) {
             bytes: Array.from(msg.data.subarray(0, msg.cursize)),
           };
         };
-        const deliver = (d) =>
+        const deliver = (d: Snapshot) =>
           withServerBytes(
             PROTOCOL_ICARO,
             d.bytes,
             () => clParseServerMessage(),
           );
-        const ack = (d) => {
+        const ack = (d: Snapshot) => {
           viewer.deltaSequence = d.seq & 255;
         };
         fn({ edicts, viewer, send, deliver, ack });
@@ -183,9 +205,9 @@ function withGame(fn) {
 }
 
 /** The client's state of player `slot` matches the server's edict */
-function assertPlayer(edicts, slot, label) {
+function assertPlayer(edicts: Edict[], slot: number, label: string) {
   const e = edicts[slot + 1];
-  const p = clGetPredictedPlayer(slot);
+  const p = playerState(slot);
   assertEqual(
     Array.from(p.stateOrigin).join(),
     Array.from(e.v.origin).map(Math.fround).join(),
@@ -246,7 +268,7 @@ Deno.test("a value that changes in an unacknowledged snapshot and changes back i
     edicts[2].v.skin = 5;
     edicts[1].v.health = 40;
     deliver(send());
-    assertEqual(clGetPredictedPlayer(1).skin, 5, "the middle skin");
+    assertEqual(playerState(1).skin, 5, "the middle skin");
     assertEqual(cl.stats[STAT_HEALTH], 40, "the middle health");
     // back to the base's values: no field is sent, and the base has them
     edicts[2].v.skin = 0;
@@ -275,7 +297,7 @@ Deno.test("a snapshot whose base the client never got is read, not applied, and 
     deliver(refused);
     assertEqual(clGetValidSequence(), 0, "the packet entities are flushed");
     assertEqual(
-      clGetPredictedPlayer(1).stateOrigin[0],
+      playerState(1).stateOrigin[0],
       100,
       "the player is left as it was",
     );
@@ -283,25 +305,25 @@ Deno.test("a snapshot whose base the client never got is read, not applied, and 
     // and the last snapshot's players stay present (and solid) to prediction
     for (let i = 0; i < 2; i++) {
       assertEqual(
-        clGetPredictedPlayer(i).serverSequence,
+        playerState(i).serverSequence,
         clGetServerSequence(),
         `player ${i} is still in the current snapshot`,
       );
     }
     // but one who had left it is not carried back in
     assert(
-      clGetPredictedPlayer(2).serverSequence !== clGetServerSequence(),
+      playerState(2).serverSequence !== clGetServerSequence(),
       "the departed player stays gone",
     );
     // a second refusal in a row too
     deliver(send());
     assertEqual(
-      clGetPredictedPlayer(1).serverSequence,
+      playerState(1).serverSequence,
       clGetServerSequence(),
       "still there after two",
     );
     assert(
-      clGetPredictedPlayer(2).serverSequence !== clGetServerSequence(),
+      playerState(2).serverSequence !== clGetServerSequence(),
       "and still gone after two",
     );
 
@@ -374,7 +396,7 @@ Deno.test("hundreds of snapshots over a lossy link, with a stretch of no acks, s
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const pick = (n) => Math.floor(random() * n);
+    const pick = (n: number) => Math.floor(random() * n);
     let checked = 0;
     let refused = 0;
     for (let i = 0; i < 900; i++) {

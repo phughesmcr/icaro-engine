@@ -3,9 +3,8 @@
 // builtins. The program is built by synthetic_progs.ts and the builtins are
 // called through the client VM's table, as the interpreter does; the engine
 // runs headless, with a fake audio context where a sound is heard.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -15,27 +14,24 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
-import { addFakePack, makeWav, withSound } from "../../support/fake_audio.ts";
 import {
-  clLoadCSProgsFrom,
-  clShutdownCSProgs,
-} from "../../../src/client/csqc/program.ts";
+  builtinNumber as byName,
+  callBuiltin as bi,
+  inVM,
+  loadFullProgram,
+  spawnEdict as spawn,
+} from "../../support/csqc_vm.ts";
+import { addFakePack, makeWav, withSound } from "../../support/fake_audio.ts";
+import { clShutdownCSProgs } from "../../../src/client/csqc/program.ts";
 import {
   csqcLightsUpdate,
   csqcListener,
 } from "../../../src/client/csqc/effects.ts";
-import {
-  cl,
-  clDlights,
-  clLightstyle,
-  cls,
-} from "../../../src/client/session.ts";
+import { cl, clDlights, clLightstyle } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { clParticles } from "../../../src/client/frame.ts";
 import { clientEffects } from "../../../src/client/effect_calls.ts";
 import { clParseStartSoundPacket } from "../../../src/client/net/parse/effects.ts";
-import { clIcaro } from "../../../src/client/net/parse/state.ts";
-import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { channels, SND_SPEED } from "../../../src/audio/channels.ts";
 import { sPrecacheSound } from "../../../src/audio/output.ts";
@@ -43,29 +39,18 @@ import * as sizebuf from "../../../src/net/sizebuf.ts";
 import * as msgIo from "../../../src/net/msg_write.ts";
 import * as msg from "../../../src/net/msg_read.ts";
 import {
-  OFS_PARM0,
   OFS_PARM3,
-  OFS_RETURN,
   OP_DONE,
   OP_RETURN,
   OP_STORE_F,
 } from "../../../src/vm/opcodes.ts";
-import {
-  clQcvm,
-  prGlobalFloat,
-  prGlobalInt,
-  prGlobalVector,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
-} from "../../../src/vm/progs.ts";
-import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
+import { clQcvm } from "../../../src/vm/progs.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
@@ -125,60 +110,11 @@ function load() {
     [OP_RETURN, swallow],
   ]);
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
-  // a demo's program is full
-  cls.demoplayback = true;
-  cl.protocol = PROTOCOL_VERSION;
-  try {
-    assert(
-      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
-      "the program didn't load",
-    );
-  } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
-    cl.protocol = protocol;
-  }
+  loadFullProgram(data);
   return { gotVolume: () => clQcvm.prGlobalsFloat[got] };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
-
-/**
- * Calls builtin num with parms: a number (float), { i } (int or edict), { v }
- * (vector) or { s } (string). Returns the return value, read three ways.
- */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("i" in p) prSetGlobalInt(ofs, p.i);
-      else if ("v" in p) prGlobalVector(ofs).set(p.v);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    return {
-      f: prGlobalFloat(OFS_RETURN),
-      i: prGlobalInt(OFS_RETURN),
-      s: prGetString(prGlobalInt(OFS_RETURN)),
-      v: Array.from(prGlobalVector(OFS_RETURN)),
-    };
-  });
-}
-
-const edict = (n) => clQcvm.edictTable.edicts[n];
-const spawn = () => edict(bi(N.spawn).i);
-
-function withProgram(fn) {
+function withProgram<T>(fn: (program: ReturnType<typeof load>) => T): T {
   const program = load();
   try {
     return fn(program);
@@ -188,7 +124,7 @@ function withProgram(fn) {
 }
 
 /** The dynamic channel that plays entnum's sound, or null */
-function channelOf(entnum) {
+function channelOf(entnum: number) {
   return channels.find((c) => c.sfx !== null && c.entnum === entnum) ?? null;
 }
 
@@ -203,7 +139,7 @@ Deno.test("sound plays on the negated entity from the middle of its box, at the 
       });
       bi(N.sound, { i: ed.index }, 2, { s: "fx/shot.wav" }, 0.5, 1);
       const ch = channelOf(-ed.index);
-      assert(ch !== null, "plays on the entity's negated number");
+      assertExists(ch, "plays on the entity's negated number");
       assertEqual(ch.entchannel, 2);
       assertEqual(ch.masterVol, 127, "the volume 0 to 1 of the program");
       assertEqual(ch.origin[0], 100);
@@ -222,12 +158,12 @@ Deno.test("pointsound, localsound and ambientsound play where and as they say", 
         const point = channels.find((c) =>
           c.sfx !== null && c.entnum === 0 && c.entchannel === 0
         );
-        assert(point !== undefined, "entity 0, channel 0");
+        assertExists(point, "entity 0, channel 0");
         assertEqual(point.origin[1], 2);
 
         bi(N.localsound, { s: "fx/hum.wav" });
         const local = channelOf(1);
-        assert(local !== null, "the view entity's");
+        assertExists(local, "the view entity's");
         assertEqual(local.entchannel, -1, "channel -1 unless given");
         assertEqual(local.distMult, 0, "not attenuated");
 
@@ -279,18 +215,10 @@ Deno.test("SetListener holds for the frame and is dropped when the program unloa
   assertEqual(csqcListener.defined, false, "gone with the program");
 });
 
-/** The number a by-name builtin (`= #0`) was bound to */
-function byName(name) {
-  const f = inVM(() =>
-    clQcvm.prFunctions.find((f) => prGetString(f.sName) === name)
-  );
-  assert(f !== undefined && f.firstStatement < 0, name + " is bound");
-  return -f.firstStatement;
-}
-
 Deno.test("the program's light styles are the engine's, and are read back", () =>
   withProgram(() => {
-    const saved = [clLightstyle[5].map, clLightstyle[5].length, cl.time];
+    const { map, length } = clLightstyle[5];
+    const { time } = cl;
     try {
       bi(N.lightstyle, 5, { s: "az" });
       assertEqual(clLightstyle[5].map, "az");
@@ -308,7 +236,8 @@ Deno.test("the program's light styles are the engine's, and are read back", () =
       cl.time = 0.1;
       assertEqual(bi(rgb, 5).v[1], 25 * 22 / 256);
     } finally {
-      [clLightstyle[5].map, clLightstyle[5].length, cl.time] = saved;
+      Object.assign(clLightstyle[5], { map, length });
+      cl.time = time;
     }
   }));
 
@@ -319,7 +248,7 @@ Deno.test("dynamiclight_add makes a light for the frame", () =>
     const dl = clDlights.find((d) =>
       d.radius === 250 && d.origin[0] === 10 && d.origin[2] === 30
     );
-    assert(dl !== undefined, "the light");
+    assertExists(dl, "the light");
     assertEqual(dl.color[0], 1);
     assertEqual(dl.color[1], 0);
     assertEqual(dl.die, cl.time, "this frame's");
@@ -419,10 +348,13 @@ Deno.test("particleeffectnum numbers by name, the server's first and the program
 
 Deno.test("trailparticles takes the effect first or, as DarkPlaces', the entity first", () =>
   withProgram(() => {
-    const calls = [];
+    const calls: [name: string, key: number][] = [];
     const savedTrail = clientEffects.pscriptTrail;
     const savedName = cl.particlePrecache[7];
-    clientEffects.pscriptTrail = (_w, name, key) => calls.push([name, key]);
+    clientEffects.pscriptTrail = (_w, name, key) => {
+      calls.push([name, key]);
+      return true;
+    };
     cl.particlePrecache[7] = "te_serverfx";
     try {
       const ent = spawn();
@@ -442,20 +374,15 @@ Deno.test("trailparticles takes the effect first or, as DarkPlaces', the entity 
   }));
 
 /** Runs fn with the classic particle calls recorded, as [name, ...args] */
-function withParticles(fn) {
-  const calls = [];
-  const saved = {};
-  for (
-    const name of [
-      "runParticleEffect",
-      "particleExplosion",
-      "particleExplosion2",
-    ]
-  ) {
-    saved[name] = clParticles[name];
-    clParticles[name] = (...a) =>
-      calls.push([name, ...a.map((x) => x?.[0] ?? x)]);
-  }
+function withParticles(fn: (calls: (string | number)[][]) => void) {
+  const calls: (string | number)[][] = [];
+  const saved = { ...clParticles };
+  clParticles.runParticleEffect = (org, dir, color, count) =>
+    calls.push(["runParticleEffect", org[0], dir[0], color, count]);
+  clParticles.particleExplosion = (org) =>
+    calls.push(["particleExplosion", org[0]]);
+  clParticles.particleExplosion2 = (org, start, length) =>
+    calls.push(["particleExplosion2", org[0], start, length]);
   try {
     fn(calls);
   } finally {
@@ -467,22 +394,22 @@ Deno.test("particle and the te_* builtins draw what the wire messages do", () =>
   withProgram(() =>
     withParticles((calls) => {
       bi(N.particle, { v: [4, 0, 0] }, { v: [0, 0, 0] }, 73, 12);
-      assertEqual(calls.at(-1).join(), "runParticleEffect,4,0,73,12");
+      assertEqual(calls.at(-1)?.join(), "runParticleEffect,4,0,73,12");
       const n = calls.length;
       bi(N.particle, { v: [4, 0, 0] }, { v: [0, 0, 0] }, 0, 255);
       // a loaded te_explosion draws it, else id's explosion of 1024
       if (calls.length > n) {
-        assertEqual(calls.at(-1)[4], 1024, "a count of 255 is an explosion");
+        assertEqual(calls.at(-1)?.[4], 1024, "a count of 255 is an explosion");
       }
 
       bi(N.te_gunshot, { v: [5, 0, 0] });
-      assertEqual(calls.at(-1).join(), "runParticleEffect,5,0,0,20");
+      assertEqual(calls.at(-1)?.join(), "runParticleEffect,5,0,0,20");
       bi(N.te_spike, { v: [6, 0, 0] });
-      assertEqual(calls.at(-1).join(), "runParticleEffect,6,0,0,10");
+      assertEqual(calls.at(-1)?.join(), "runParticleEffect,6,0,0,10");
 
       const before = clDlights.filter((d) => d.radius === 350).length;
       bi(N.te_explosion, { v: [7, 0, 0] });
-      assertEqual(calls.at(-1).join(), "particleExplosion,7");
+      assertEqual(calls.at(-1)?.join(), "particleExplosion,7");
       assert(
         clDlights.filter((d) => d.radius === 350).length >= before,
         "its light",
@@ -490,11 +417,11 @@ Deno.test("particle and the te_* builtins draw what the wire messages do", () =>
 
       // the colour length is the third argument
       bi(N.te_explosion2, { v: [8, 0, 0] }, 10, 20);
-      assertEqual(calls.at(-1).join(), "particleExplosion2,8,10,20");
+      assertEqual(calls.at(-1)?.join(), "particleExplosion2,8,10,20");
 
       bi(N.te_customflash, { v: [1, 2, 3] }, 300, 0.5, { v: [0, 1, 0] });
       const dl = clDlights.find((d) => d.radius === 300);
-      assert(dl !== undefined, "a flash");
+      assertExists(dl, "a flash");
       assertEqual(dl.die, cl.time + 0.5);
       assertEqual(dl.color[1], 1);
     })
@@ -518,7 +445,8 @@ Deno.test("CSQC_Event_Sound gets a server's sound with its volume 0 to 255, and 
   try {
     withSound(() => {
       const sfx = sPrecacheSound("fx/shot.wav");
-      const saved = [cl.soundPrecache[200], msg.msgState.netMessage];
+      const oldSfx = cl.soundPrecache[200];
+      const oldMessage = msg.msgState.netMessage;
       cl.soundPrecache[200] = sfx;
       const sb = new sizebuf.SizeBuf();
       sizebuf.szAlloc(sb, 64);
@@ -535,7 +463,8 @@ Deno.test("CSQC_Event_Sound gets a server's sound with its volume 0 to 255, and 
         assertEqual(program.gotVolume(), 180, "the wire's byte");
         assertEqual(channelOf(5), null, "the program swallowed it");
       } finally {
-        [cl.soundPrecache[200], msg.msgState.netMessage] = saved;
+        cl.soundPrecache[200] = oldSfx;
+        msg.msgState.netMessage = oldMessage;
       }
     });
   } finally {
@@ -554,7 +483,7 @@ Deno.test("te_muzzleflash lights in front of the entity, stopsound ends its soun
       });
       bi(byName("te_muzzleflash"), { i: ed.index });
       const dl = clDlights.find((d) => d.key === -ed.index);
-      assert(dl !== undefined, "keyed by the entity");
+      assertExists(dl, "keyed by the entity");
       assertEqual(dl.origin[0], 28);
       assertEqual(dl.origin[2], 46);
       assert(dl.radius >= 200 && dl.radius < 232, "radius " + dl.radius);

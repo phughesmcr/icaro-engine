@@ -18,7 +18,7 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "../../agent/api.ts";
-import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
+import { NAV_NODE_EXIT } from "../../agent/walk_graph.ts";
 import { cvarFindVar } from "../../../../src/console/cvar.ts";
 import {
   agentGotoCourse,

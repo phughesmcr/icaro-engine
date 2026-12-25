@@ -1,9 +1,10 @@
 // fte.ts: replacement deltas and their stats, from bytes laid out as
 // Quakespasm-Spiked writes them (sv_main.c SVFTE_WriteEntitiesToClient,
 // MSGFTE_WriteEntityUpdate, SVFTE_WriteStats).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import type { SizeBufLike } from "../../../src/net/framing.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -49,7 +50,7 @@ const {
   msgWriteCoord16,
 } = msgIo;
 
-const model = { name: "test", synctype: 0, flags: 0 };
+const model = makeModel({ name: "test" });
 
 /** A signed-on client of a protocol 666 stream with QSS's extensions */
 function connect() {
@@ -67,7 +68,7 @@ function connect() {
   cls.signon = client_host.SIGNONS;
 }
 
-function parse(write) {
+function parse(write: (m: SizeBufLike) => void) {
   msgState.netMessage = net_framing.netMessage; // hostInit does this
   net_framing.netMessage.data = new Uint8Array(1024);
   net_framing.netMessage.maxsize = 1024;
@@ -77,7 +78,7 @@ function parse(write) {
 }
 
 /** The delta's flag bytes, each naming whether the next follows */
-function writeBits(m, bits) {
+function writeBits(m: SizeBufLike, bits: number) {
   if (bits >>> 24) bits |= defs.UF_EXTEND3;
   if (bits >>> 16) bits |= defs.UF_EXTEND2;
   if (bits >>> 8) bits |= defs.UF_EXTEND1;
@@ -87,7 +88,7 @@ function writeBits(m, bits) {
   if (bits & defs.UF_EXTEND3) msgWriteByte(m, (bits >>> 24) & 0xff);
 }
 
-function writeEntityNum(m, num, remove = 0) {
+function writeEntityNum(m: SizeBufLike, num: number, remove = 0) {
   if (num >= 0x4000) {
     msgWriteShort(m, remove | 0x4000 | (num & 0x3fff));
     msgWriteByte(m, num >> 14);
@@ -97,16 +98,16 @@ function writeEntityNum(m, num, remove = 0) {
 }
 
 /** One svcfte_updateentities: `entities` writes the deltas and removals */
-function writeFrame(m, time, entities) {
+function writeFrame(m: SizeBufLike, time: number, entities: () => void) {
   msgWriteByte(m, defs.svcfte_updateentities);
   msgWriteShort(m, 0); // move sequence
   msgWriteFloat(m, time);
-  entities(m);
+  entities();
   msgWriteShort(m, 0);
 }
 
 /** A delta of an entity's model and x origin */
-function writeSpawn(m, num, x) {
+function writeSpawn(m: SizeBufLike, num: number, x: number) {
   writeEntityNum(m, num);
   writeBits(m, defs.UF_RESET | defs.UF_MODEL | defs.UF_ORIGINXY);
   msgWriteCoord16(m, x);
@@ -114,7 +115,7 @@ function writeSpawn(m, num, x) {
   msgWriteByte(m, 1);
 }
 
-function writeMove(m, num, x) {
+function writeMove(m: SizeBufLike, num: number, x: number) {
   writeEntityNum(m, num);
   writeBits(m, defs.UF_ORIGINXY);
   msgWriteCoord16(m, x);
@@ -154,7 +155,13 @@ Deno.test("replacement deltas keep entities until the stream removes them", () =
 
 Deno.test("an FTE delta's UF_COLORMOD tints the entity, and 32 32 32 is no tint", () => {
   connect();
-  const tint = (m, num, r, g, b) => {
+  const tint = (
+    m: SizeBufLike,
+    num: number,
+    r: number,
+    g: number,
+    b: number,
+  ) => {
     writeEntityNum(m, num);
     writeBits(m, defs.UF_COLORMOD);
     msgWriteByte(m, r);
@@ -181,7 +188,12 @@ Deno.test("an FTE delta's UF_COLORMOD tints the entity, and 32 32 32 is no tint"
 
 Deno.test("an FTE delta's UF_TAGINFO attaches the entity, and 0 detaches it", () => {
   connect();
-  const tag = (m, num, parent, index) => {
+  const tag = (
+    m: SizeBufLike,
+    num: number,
+    parent: number,
+    index: number,
+  ) => {
     writeEntityNum(m, num);
     writeBits(m, defs.UF_TAGINFO);
     msgWriteShort(m, parent);
@@ -204,7 +216,7 @@ Deno.test("an FTE delta's UF_TAGINFO attaches the entity, and 0 detaches it", ()
 
 Deno.test("FTE stats give the view and status bar what svc_clientdata did", () => {
   connect();
-  const stat = (m, svc, index) => {
+  const stat = (m: SizeBufLike, svc: number, index: number) => {
     msgWriteByte(m, svc);
     msgWriteByte(m, index);
   };
