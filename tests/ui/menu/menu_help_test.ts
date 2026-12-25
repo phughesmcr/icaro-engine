@@ -54,8 +54,11 @@ let characters = ""; // what the menu printed in text
 class NamedPic implements GLPic {
   readonly width = 320;
   readonly height = 200;
+  readonly name: string;
 
-  constructor(readonly name: string) {}
+  constructor(name: string) {
+    this.name = name;
+  }
 }
 const pic = (name: string) => new NamedPic(name);
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
