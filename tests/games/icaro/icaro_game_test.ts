@@ -115,7 +115,7 @@ function gameClient(): GameClient {
 }
 const client = gameClient();
 
-/** The value a cvar has, as a string and a number */
+/** The cvar of this name, which must exist */
 function cvarOf(name: string) {
   const v = cvarFindVar(name);
   assertExists(v, name);
@@ -376,7 +376,7 @@ Deno.test("icaro: a room can start on any mounted map", () => {
 
 // A phone on its side, one upright and a computer, in CSS pixels: the insets,
 // the touch buttons' row and the canvas CSQC draws on.
-type Screen = [
+type ScreenLayout = [
   width: number,
   height: number,
   insets: Partial<typeof touchArea>,
@@ -388,7 +388,7 @@ const SCREENS = {
   upright: [390, 844, { insetTop: 47 }, [12, 59, 154, 99]],
   "upright, full row": [360, 740, {}, [12, 12, 290, 92]],
   computer: [1280, 720, {}, [0, 0, 0, 0]],
-} satisfies Record<string, Screen>;
+} satisfies Record<string, ScreenLayout>;
 type ScreenName = keyof typeof SCREENS;
 const SCREEN_NAMES = Object.keys(SCREENS) as ScreenName[];
 

@@ -956,7 +956,7 @@ Deno.test("every options row has a stable id and the label it draws", async () =
 });
 
 Deno.test("a page packaged for itch.io has no Game data row", async () => {
-  const document = stubGlobal("document", {
+  const documentStub = stubGlobal("document", {
     querySelector: (selector: string) =>
       selector.includes('"icaro-itch"') ? { getAttribute: () => "1" } : null,
   });
@@ -974,7 +974,7 @@ Deno.test("a page packaged for itch.io has no Game data row", async () => {
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(menuState.mState, menu_state_ns.m_video, "video");
   } finally {
-    document[Symbol.dispose]();
+    documentStub[Symbol.dispose]();
     cmd.cmdExecuteString("menu_options");
     keyState.keyDest = keyCodes.key_game;
     menuState.mState = menu_state_ns.m_none;
@@ -1099,6 +1099,7 @@ function portRows(name: string): MenuRow[] {
       assertEqual(r.min === null && r.max === null, true, what + " no range");
     }
     if (r.kind === "text") {
+      assertEqual(typeof r.value, "string", what + " text");
       assertExists(r.value, what + " text");
       assertEqual(
         r.caret === null || (r.caret >= 0 && r.caret <= r.value.length),

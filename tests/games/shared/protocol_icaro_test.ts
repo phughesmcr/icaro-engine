@@ -1886,12 +1886,13 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
     "../../../src/sim/limits.ts"
   );
   // the PF_* bits are all different, and PF_KNOWN holds each of them
-  const bits = Object.entries(protocol).flatMap(([k, v]): [string, number][] =>
-    k.startsWith("PF_") && k !== "PF_KNOWN" && k !== "PF_STATE" &&
-      typeof v === "number" && (v & (v - 1)) === 0 && v !== 0 ?
-      [[k, v]] :
-      []
-  );
+  const bits = Object.entries(protocol).filter((
+    entry,
+  ): entry is [string, number] => {
+    const [k, v] = entry;
+    return k.startsWith("PF_") && k !== "PF_KNOWN" && k !== "PF_STATE" &&
+      typeof v === "number" && (v & (v - 1)) === 0 && v !== 0;
+  });
   let seen = 0;
   for (const [k, v] of bits) {
     assertEqual((seen & v) === 0, true, k + " shares its bit");
