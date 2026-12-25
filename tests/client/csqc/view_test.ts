@@ -215,12 +215,10 @@ Deno.test("csqc view: a view model entity's origin and angles are relative to th
   const saved = {
     n: clState.clNumvisedicts,
     list: clVisedicts.slice(0, 4),
-    engine: csqcView.engineCount,
     org: new Float32Array(rRefdef.vieworg),
     ang: new Float32Array(rRefdef.viewangles),
   };
   try {
-    csqcView.engineCount = 0;
     clVisedicts[0] = world;
     clVisedicts[1] = view;
     clVisedicts[2] = view; // added twice, as a power-up's shell is
@@ -241,7 +239,6 @@ Deno.test("csqc view: a view model entity's origin and angles are relative to th
   } finally {
     clState.clNumvisedicts = saved.n;
     for (let i = 0; i < saved.list.length; i++) clVisedicts[i] = saved.list[i];
-    csqcView.engineCount = saved.engine;
     rRefdef.vieworg.set(saved.org);
     rRefdef.viewangles.set(saved.ang);
   }
