@@ -356,9 +356,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.numEntities = 4;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/ogre.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/ogre.mdl" });
 
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
@@ -501,10 +499,7 @@ Deno.test("an ST_FRAMETIME model restarts its animation at a new frame or model"
 Deno.test("a sprite keeps its random phase until its model changes", () => {
   withPacketClient(() => {
     const { LERP_RESETANIM } = limits;
-    cl.modelPrecache[2] = makeModel({
-      name: "progs/other.mdl",
-      synctype: 1,
-    });
+    cl.modelPrecache[2] = makeModel({ name: "progs/other.mdl", synctype: 1 });
     snapshot(1, 0);
     clRelinkEntities();
     const phase = clEntities[2].syncbase;
@@ -651,10 +646,7 @@ Deno.test("an entity keeps the same light on the NetQuake and packet paths", () 
 Deno.test("an FTE delta's trail and emit effects are drawn on the NetQuake path", () => {
   // QSS cl_main.c CL_RelinkEntities: the entity's traileffectnum stands in
   // for its model's trail and rocket light; emiteffectnum is drawn too
-  const rocket = makeModel({
-    name: "progs/missile.mdl",
-    flags: 1,
-  });
+  const rocket = makeModel({ name: "progs/missile.mdl", flags: 1 });
   withNqEntity(() => {
     const trails: string[] = [];
     const emits: string[] = [];
@@ -674,10 +666,7 @@ Deno.test("an FTE delta's trail and emit effects are drawn on the NetQuake path"
 });
 
 Deno.test("deltalisten takes a NetQuake entity before its lights and keeps its trail unless RSES_NOTRAILS", () => {
-  const rocket = makeModel({
-    name: "progs/missile.mdl",
-    flags: 1,
-  });
+  const rocket = makeModel({ name: "progs/missile.mdl", flags: 1 });
   // [what the hook answers, lights, rocket trails, entities drawn]
   const cases = [
     [0, 1, 1, 1], // not taken: as before, the dim light, trail and rocket light
@@ -706,10 +695,7 @@ Deno.test("deltalisten takes a NetQuake entity before its lights and keeps its t
 });
 
 Deno.test("deltalisten takes a packet entity before its lights and keeps its trail unless RSES_NOTRAILS", () => {
-  const rocket = makeModel({
-    name: "progs/missile.mdl",
-    flags: 1,
-  });
+  const rocket = makeModel({ name: "progs/missile.mdl", flags: 1 });
   const hook = clState.csqcDeltaUpdate;
   const rocketTrail = cl_frame.clParticles.rocketTrail;
   const cases = [
@@ -765,10 +751,7 @@ Deno.test("a slot above cl.numEntities is emptied when its entity is gone", () =
     try {
       ent.model = null;
       ent._lastPESeq = 0;
-      cl.modelPrecache[2] = makeModel({
-        name: "progs/spr.spr",
-        synctype: 1,
-      });
+      cl.modelPrecache[2] = makeModel({ name: "progs/spr.spr", synctype: 1 });
       snapshot(1, 0);
       sendEntities(1, [[6, 0, 2]]);
       clRelinkEntities();
@@ -826,10 +809,7 @@ Deno.test("a new packet entity's first trail starts where it is first drawn", as
     withPacketClient(() => {
       lerp.clLerpReset();
       hostTiming.hostFrametime = 0.1;
-      cl.modelPrecache[2] = makeModel({
-        name: "progs/missile.mdl",
-        flags: 1,
-      });
+      cl.modelPrecache[2] = makeModel({ name: "progs/missile.mdl", flags: 1 });
       clParticles.rocketTrail = (a, b) => segments.push([a[0], b[0]]);
       let appeared = -1;
       // snapshot n is at server time 1 + n / 10; the missile is in the
@@ -898,9 +878,7 @@ Deno.test("the view entity leans with the velocity when there is no prediction",
     cl.playerentity = 1;
     cl.mtime[0] = 1.0;
     cl.viewangles[1] = 0;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/player.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/player.mdl" });
     cvarSet("chase_active", "0");
     const frame = (seq: number, modelindex: number, velocity: number[]) => {
       clSetServerSequence(seq);
@@ -1007,9 +985,7 @@ Deno.test("CL_LinkPlayers rolls a strafing player and the beam and model follow 
     cl.playerentity = 1;
     cl.mtime[0] = 1.0;
     cl.viewangles[1] = 0;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/player.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/player.mdl" });
     cl.stats[STAT_HEALTH] = 0; // clPredictMove takes the server's state
     cvarSet("chase_active", "1");
     gameClientState.tempEntities = quakeTempEntities;
@@ -1110,9 +1086,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.numEntities = 4;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/ogre.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/ogre.mdl" });
     hostTiming.hostFrametime = 0.1;
 
     // snapshot n at server time 1 + n / 10 puts both entities at 10 n. It
@@ -1184,9 +1158,7 @@ Deno.test("an attached entity's tag comes from the snapshot its origin does", as
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.numEntities = 4;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/ogre.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/ogre.mdl" });
     hostTiming.hostFrametime = 0.1;
     // entity 3 is in the world at 10 n, except that from snapshot 15 to 24
     // it is attached to 2 at an offset of 5
@@ -1279,9 +1251,7 @@ Deno.test("CL_LinkPlayers gives a camera on another player its origin", async ()
     cl.playerentity = 1;
     cl.numEntities = 3;
     cl.mtime[0] = 1.0;
-    cl.modelPrecache[1] = makeModel({
-      name: "progs/player.mdl",
-    });
+    cl.modelPrecache[1] = makeModel({ name: "progs/player.mdl" });
     other.origin.fill(0);
 
     clSetServerSequence(1);
@@ -1368,9 +1338,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cl.playerentity = 1;
     cl.numEntities = 2;
     cl.mtime[0] = 1.0;
-    const player = makeModel({
-      name: "progs/player.mdl",
-    });
+    const player = makeModel({ name: "progs/player.mdl" });
     cl.modelPrecache[1] = player;
 
     // predicted origin (50) differs from the server's (100)
