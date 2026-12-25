@@ -20,7 +20,7 @@ import {
   WAD_TYP_MIPTEX,
   WAD_TYP_QPIC,
   Wad_Write,
-} from "../../../tools/formats/wad.js";
+} from "../../../tools/formats/wad.ts";
 
 /**
  * glyphText: the contents of content/base/fonts/small.glyphs; palette: the 768-byte

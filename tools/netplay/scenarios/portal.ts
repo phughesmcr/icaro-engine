@@ -40,7 +40,7 @@ import { EnginePak_Build } from "../../../content/base/gen/engine_pak.js";
 import { Base_ReadSources } from "../../../content/base/gen/sources.js";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { Portal_Build } from "../../../content/portal/gen/build.js";
-import { Pak_Write } from "../../formats/pak.js";
+import { Pak_Write } from "../../formats/pak.ts";
 import { tempPak } from "./map_patch.ts";
 
 type Path = NonNullable<netplay_client_result_t["path"]>;

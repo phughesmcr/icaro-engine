@@ -30,7 +30,7 @@ const DIST_EXTRA = [
 ];
 
 /** The index of the last base that is not above value */
-function code(bases, value) {
+function code(bases: readonly number[], value: number): number {
   let i = bases.length - 1;
   while (bases[i] > value) i--;
   return i;
@@ -38,19 +38,21 @@ function code(bases, value) {
 
 /** Bytes written a few bits at a time, the first bit lowest */
 class Bits {
-  constructor(capacity) {
+  readonly out: Uint8Array<ArrayBuffer>;
+  length = 0;
+  hold = 0;
+  held = 0;
+
+  constructor(capacity: number) {
     this.out = new Uint8Array(capacity);
-    this.length = 0;
-    this.hold = 0;
-    this.held = 0;
   }
 
-  byte(value) {
+  byte(value: number): void {
     this.out[this.length++] = value;
   }
 
   /** count (at most 16) low bits of value, its lowest first */
-  put(value, count) {
+  put(value: number, count: number): void {
     this.hold |= value << this.held;
     this.held += count;
     while (this.held >= 8) {
@@ -61,7 +63,7 @@ class Bits {
   }
 
   /** A Huffman code, which goes highest bit first */
-  huffman(value, count) {
+  huffman(value: number, count: number): void {
     let reversed = 0;
     for (let i = 0; i < count; i++) {
       reversed = (reversed << 1) | ((value >> i) & 1);
@@ -70,7 +72,7 @@ class Bits {
   }
 
   /** A literal, a length code or the end of block, with the fixed codes */
-  symbol(s) {
+  symbol(s: number): void {
     if (s < 144) this.huffman(0x30 + s, 8);
     else if (s < 256) this.huffman(0x190 + s - 144, 9);
     else if (s < 280) this.huffman(s - 256, 7);
@@ -79,7 +81,7 @@ class Bits {
 }
 
 /** bytes as a zlib stream */
-export function Deflate_Zlib(bytes) {
+export function Deflate_Zlib(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const n = bytes.length;
   // a literal takes 9 bits at most
   const bits = new Bits(n + (n >> 3) + 16);
@@ -90,7 +92,7 @@ export function Deflate_Zlib(bytes) {
 
   const head = new Int32Array(HASH_SIZE).fill(-1);
   const prev = new Int32Array(WINDOW);
-  const insert = (i) => {
+  const insert = (i: number): number => {
     if (i + MIN_MATCH > n) return -1;
     const h = ((bytes[i] << 10) ^ (bytes[i + 1] << 5) ^ bytes[i + 2]) &
       (HASH_SIZE - 1);

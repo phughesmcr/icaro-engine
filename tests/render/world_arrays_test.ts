@@ -10,6 +10,7 @@ import type { LeafFixture, SurfaceFixture } from "../support/brush_model.ts";
 import { handPack } from "../support/hand_pack.ts";
 import { texelsOf } from "../support/model_parts.ts";
 import { fakeRenderer, makeQuakeTexture } from "../support/render_fakes.ts";
+import type { SyntheticMap } from "../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../src/render/lightmap.ts");
@@ -557,7 +558,7 @@ const model_mod = await import("../../src/sim/model/load.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
-  "../../tools/formats/synthetic_bsp.js"
+  "../../tools/formats/synthetic_bsp.ts"
 );
 const { frontState } = await import("../../src/render/frontend/state.ts");
 await import("../support/model_bind.ts");
@@ -565,7 +566,7 @@ await import("../support/model_bind.ts");
 let mapSerial = 0;
 
 function litWorld() {
-  const map = {
+  const map: SyntheticMap = {
     ...smallMap(),
     lighting: new Uint8Array(128).fill(100),
     textures: [{ name: "brick", flags: 0, offset: [0, 0] }],

@@ -12,7 +12,7 @@ import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
 import { Render_Sounds } from "../gen/render.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { Synth_Render, Synth_Sine } from "../gen/synth.js";
-import { Wav_Write } from "../../../tools/formats/wav.js";
+import { Wav_Write } from "../../../tools/formats/wav.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
@@ -224,7 +224,7 @@ Deno.test("base sounds: the sine is a sine, and uses no Math.sin", async () => {
     const file of [
       "content/base/gen/synth.js",
       "content/base/gen/sound.js",
-      "tools/formats/wav.js",
+      "tools/formats/wav.ts",
     ]
   ) {
     const text = await Deno.readTextFile(

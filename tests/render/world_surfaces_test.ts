@@ -26,6 +26,7 @@ import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
 import { handPack } from "../support/hand_pack.ts";
+import type { SyntheticTexture } from "../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
@@ -1575,7 +1576,7 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
   const model_mod = await import("../../src/sim/model/load.ts");
   const { comAddPack } = await import("../../src/fs/game_files.ts");
   const { writeMap, smallMap } = await import(
-    "../../tools/formats/synthetic_bsp.js"
+    "../../tools/formats/synthetic_bsp.ts"
   );
   const brushMeshes = await import("../../src/render/brush_meshes.ts");
   const { worldDescFirstRow } = await import(
@@ -1736,28 +1737,20 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   }
 });
 
-interface MapTexture {
-  name: string;
-  flags: number;
-  width?: number;
-  height?: number;
-  pixels?: Uint8Array;
-}
-
 /**
  * buildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first).
  * `body` gets the animation's frame 0 and the view's material frames.
  */
 async function withAnimatedWorld(
   name: string,
-  textures: MapTexture[],
+  textures: SyntheticTexture[],
   body: (base: Texture, frames: Int32Array) => void,
 ): Promise<void> {
   await import("../support/model_bind.ts"); // the model cache's file loader
   const model_mod = await import("../../src/sim/model/load.ts");
   const { comAddPack } = await import("../../src/fs/game_files.ts");
   const { writeMap, smallMap } = await import(
-    "../../tools/formats/synthetic_bsp.js"
+    "../../tools/formats/synthetic_bsp.ts"
   );
   const map = { ...smallMap(), texinfo: 1, textures };
   for (const face of map.faces) face.texinfo = 0;

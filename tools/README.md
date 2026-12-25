@@ -13,7 +13,7 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
   `dev-compare`, `bench-ab`), and the MCP server over them (`agent-mcp-dev`).
 - `formats/`: writers for Quake's file formats and PNG, used by the base's
-  generators (`content/base/gen/`), the client build and tests; `pak_folder.js` packs a
+  generators (`content/base/gen/`), the client build and tests; `pak_folder.ts` packs a
   folder (`deno task pak`).
 - `lint/`: the lint plugins `deno.json` loads (`deno task lint`).
 - `netplay/`: a room and several headless clients with injected latency and

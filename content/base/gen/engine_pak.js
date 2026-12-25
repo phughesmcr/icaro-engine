@@ -4,8 +4,8 @@
 // sources under content/base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
 
-import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Png_EncodeStored } from "../../../tools/formats/png.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
+import { Png_EncodeStored } from "../../../tools/formats/png.ts";
 
 /**
  * Where the pak goes, under the data folder and static/: outside any id1/, so

@@ -19,7 +19,7 @@ import {
 import { comEntFileCRCName } from "../../../src/fs/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { newServer, serverState } from "../../support/server_state.ts";
-import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
+import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/model_bind.ts");

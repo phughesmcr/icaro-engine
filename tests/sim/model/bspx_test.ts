@@ -5,6 +5,10 @@
 import { assertEqual } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { Model } from "../../../src/sim/model/types.ts";
+import type {
+  BspxLump,
+  SyntheticFormat,
+} from "../../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -13,7 +17,7 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 await import("../../../src/client/session.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
@@ -56,11 +60,9 @@ function loadBytes(bytes: Uint8Array, lit: Uint8Array | null = null): Model {
   return model_mod.modForName(name + ".bsp", true);
 }
 
-type BspxLump = [name: string, data: Uint8Array];
-
 function mapWith(
   bspx: BspxLump[],
-  { mono = true, bsp2 = false }: { mono?: boolean; bsp2?: boolean | "2psb" } =
+  { mono = true, bsp2 = false }: { mono?: boolean; bsp2?: SyntheticFormat } =
     {},
 ): Uint8Array {
   const lighting = mono ? monoLighting() : undefined;

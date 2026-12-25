@@ -269,7 +269,7 @@
     },
     "pak": {
       "description": "Pack a folder into a pak: deno task pak <folder> <out.pak>. Leaves out dot files and .pak files; refuses to write into the repository.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD tools/formats/pak_folder.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD tools/formats/pak_folder.ts"
     },
     "wad": {
       "description": "Write icaro.wad, Icaro's map textures for qbsp, to <data>/icaro/icaro.wad (or deno task wad <out.wad>). Refuses to write into the repository.",
