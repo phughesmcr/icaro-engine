@@ -17,7 +17,10 @@
 //   an error class and a substring, and throws AssertionError.
 //
 // The std functions are re-exported under their own names for new tests.
-// @ts-nocheck: converted from JavaScript, not typed yet
+//
+// assert returns void, not `asserts cond`: a test that asserts state.x === 1,
+// changes it and asserts state.x === 2 would not type-check, as the compiler
+// keeps the first narrowing. To rule out null, use assertExists.
 
 export {
   assertAlmostEquals,
@@ -29,7 +32,7 @@ export {
 } from "@std/assert";
 
 /** Shows a value in a failure message: strings and objects as JSON. */
-function show(value) {
+function show(value: unknown): string {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "object" && value !== null) {
     try {
@@ -42,12 +45,16 @@ function show(value) {
 }
 
 /** Throws unless `cond` is exactly `true` (Golden Rule #2: no truthiness). */
-export function assert(cond, message) {
+export function assert(cond: unknown, message = "assertion failed"): void {
   if (cond !== true) throw new Error(message);
 }
 
 /** Throws unless `actual === expected`; objects compare by identity. */
-export function assertEqual(actual, expected, message) {
+export function assertEqual(
+  actual: unknown,
+  expected: unknown,
+  message = "not equal",
+): void {
   if (actual !== expected) {
     throw new Error(
       `${message}: expected ${show(expected)}, got ${show(actual)}`,
@@ -56,15 +63,25 @@ export function assertEqual(actual, expected, message) {
 }
 
 /** Throws unless `actual` and `expected` have the same JSON. */
-export function assertJson(actual, expected, message) {
+export function assertJson(
+  actual: unknown,
+  expected: unknown,
+  message = "not the same JSON",
+): void {
   const a = JSON.stringify(actual);
   const e = JSON.stringify(expected);
   if (a !== e) throw new Error(`${message}: expected ${e}, got ${a}`);
 }
 
 /** Throws unless `actual` is finite and within `epsilon` of `expected`. */
-export function assertNear(actual, expected, epsilon, message) {
-  // A message passed as epsilon would make the comparison always false.
+export function assertNear(
+  actual: number,
+  expected: number,
+  epsilon: number,
+  message = "not near",
+): void {
+  // A message passed as epsilon would make the comparison always false; most
+  // callers are not type-checked yet.
   if (typeof epsilon !== "number") {
     throw new Error(`assertNear: epsilon is ${typeof epsilon}, not a number`);
   }
@@ -80,7 +97,11 @@ export function assertNear(actual, expected, epsilon, message) {
  * Throws unless `fn` throws an error whose message matches `pattern`, so a
  * TypeError from a broken fixture doesn't pass for the expected rejection.
  */
-export function assertThrows(fn, pattern, message) {
+export function assertThrows(
+  fn: () => unknown,
+  pattern: RegExp,
+  message = "expected a throw",
+): void {
   try {
     fn();
   } catch (e) {
@@ -94,7 +115,11 @@ export function assertThrows(fn, pattern, message) {
 }
 
 /** assertThrows for an async `fn`: it must reject, as `pattern` says. */
-export async function assertRejects(fn, pattern, message) {
+export async function assertRejects(
+  fn: () => unknown,
+  pattern: RegExp,
+  message = "expected a rejection",
+): Promise<void> {
   try {
     await fn();
   } catch (e) {
