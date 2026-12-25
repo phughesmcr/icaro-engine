@@ -20,14 +20,13 @@ import {
   xrSetCamera,
 } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/cvar_desc.ts";
+import { glGetSceneFogNode, glSetSceneFog } from "./materials/nodes.ts";
+import { glCreateSpriteMaterial } from "./materials/sprites.ts";
 import {
-  glCreateSpriteMaterial,
-  glGetSceneFogNode,
   glSetOldWater,
-  glSetSceneFog,
   glSetSkyFog,
   glTintedSpriteMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import { rGammaBeginView, rGammaCorrect } from "./gamma.ts";
 import {
   rPostprocessBeginView,
@@ -1082,14 +1081,14 @@ export function rPolyBlend(): void {
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
 // which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance
-// from the eye. The fog node (materials.ts) does the same, with the density
+// from the eye. The fog node (materials/nodes.ts) does the same, with the density
 // set here as density * 0.85 / 64 (QuakeSpasm uses the older depth fog without
 // the 0.85). In WebXR the scene is scaled to metres
 // (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
 // scene.fog holds the colour and density; three draws scene.fogNode instead
 // (GL_GetSceneFogNode), which blends in display space as Ironwail does.
 // Sky materials opt out of the scene fog (fog: false) and blend toward
-// GL_SetSkyFog in display space (materials.ts), matching Ironwail's
+// GL_SetSkyFog in display space (materials/surfaces.ts), matching Ironwail's
 // r_skyfog.
 let _threeFog: THREE.FogExp2 | null = null;
 

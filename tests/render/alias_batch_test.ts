@@ -22,7 +22,7 @@ const {
   ALIAS_INSTANCE_LERP,
   ALIAS_INSTANCE_SHADE,
   ALIAS_INSTANCE_STRIDE,
-} = await import("../../src/render/materials.ts");
+} = await import("../../src/render/materials/alias.ts");
 const { INSTANCE_ADDITIVE, INSTANCE_ALIAS, INSTANCE_GUN } = await import(
   "../../src/platform/ports/scene_port.ts"
 );

@@ -18,7 +18,7 @@ import { srgbToLinearValue } from "../sim/mathlib.ts";
 import {
   glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
-} from "./materials.ts";
+} from "./materials/passes.ts";
 import { threeTables } from "./scene_tables.ts";
 
 /** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */

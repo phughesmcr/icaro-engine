@@ -100,7 +100,10 @@ const { r_lavaalpha, r_wateralpha } = await import(
   "../../src/render/frontend/refdef.ts"
 );
 const { cl } = await import("../../src/client/session.ts");
-const gl_materials = await import("../../src/render/materials.ts");
+const gl_materials = {
+  ...await import("../../src/render/materials/lightmap_nodes.ts"),
+  ...await import("../../src/render/materials/surfaces.ts"),
+};
 const gl_world_batch = await import("../../src/render/world_batch.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../../src/sim/model/types_brush.ts");

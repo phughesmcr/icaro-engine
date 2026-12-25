@@ -15,7 +15,7 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../../fx/particle_type.ts";
-import { glCreateScriptParticleMaterial } from "../materials.ts";
+import { glCreateScriptParticleMaterial } from "../materials/sprites.ts";
 import {
   imageFindExternal,
   imageLoadExternal,
