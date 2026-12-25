@@ -1,9 +1,15 @@
 // net/dial.ts: which driver each kind of address reaches (loopback, WebRTC
 // room, WebSocket server, or every driver for no host). Its own file because
 // netInit needs the fake transports registered before it runs.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertJson } from "../support/assert.ts";
+import {
+  fakeNetDriver,
+  fakeRtcTransport,
+  fakeWsTransport,
+} from "../support/fake_net_driver.ts";
+import type { NetDriver } from "../../src/net/framing.ts";
+import type { NetSocket } from "../../src/net/socket.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -16,30 +22,26 @@ const cmd = await import("../../src/console/cmd.ts");
 const { serverState } = await import("../support/server_state.ts");
 
 /** What each driver was asked to connect to, in order: [driver, host] */
-const calls = [];
+const calls: [driver: string, host: string | null][] = [];
 
 /** What each fake driver's connect returns; null refuses */
-const answer = { loop: null, ws: null, rtc: null };
+interface Answers {
+  loop: NetSocket | null;
+  ws: NetSocket | null;
+  rtc: NetSocket | null;
+}
+const answer: Answers = { loop: null, ws: null, rtc: null };
 
-function fakeDriver(name, key) {
-  return {
+function fakeDriver(name: string, key: keyof Answers): NetDriver {
+  return fakeNetDriver({
     name,
     initialized: false,
     init: () => true,
-    listen: () => {},
     connect: (host) => {
       calls.push([name, host]);
       return answer[key];
     },
-    checkNewConnections: () => null,
-    qGetMessage: () => 0,
-    qSendMessage: () => 1,
-    sendUnreliableMessage: () => 1,
-    canSendMessage: () => true,
-    canSendUnreliableMessage: () => true,
-    close: () => {},
-    shutdown: () => {},
-  };
+  });
 }
 
 // no client slots until hostInit: netNewQSocket would refuse every connection
@@ -50,18 +52,14 @@ if (serverState.svs !== null) {
 const quiet = console.log;
 console.log = () => {};
 transports.netSetBrowserTransports({
-  ws: {
+  ws: fakeWsTransport({
     driver: fakeDriver("Ws", "ws"),
-    available: () => true,
-    isWebSocketURL: () => true,
     toWebSocketURL: (url) => `wss://${url}`,
-  },
-  rtc: {
+  }),
+  rtc: fakeRtcTransport({
     driver: fakeDriver("Rtc", "rtc"),
-    available: () => true,
     isRoomAddress: (host) => host !== null && /^rtc:/i.test(host),
-    initLobby: () => {},
-  },
+  }),
 });
 cmd.cbufInit();
 cmd.cmdInit();
@@ -80,7 +78,7 @@ const rtcSock = net_qsocket.netNewQSocket(2);
 const loopSock = net_qsocket.netNewQSocket(0);
 
 /** netConnect(host) with the drivers answering as given; returns the calls */
-function connect(host, replies = {}) {
+function connect(host: string | null, replies: Partial<Answers> = {}) {
   calls.length = 0;
   answer.loop = replies.loop ?? null;
   answer.ws = replies.ws ?? null;

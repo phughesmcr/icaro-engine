@@ -1,10 +1,19 @@
 // The MessagePort driver (src/net/message_port.ts): the local
 // connection between the page and a server Worker, here both ends of one
 // MessageChannel in the same thread.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
-import { NET_MAXMESSAGE, netMessage, netPort } from "../../src/net/framing.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../support/assert.ts";
+import {
+  NET_MAXMESSAGE,
+  netMessage,
+  netPort,
+  type SizeBufLike,
+} from "../../src/net/framing.ts";
 import {
   netSendMessage,
   netSendUnreliableMessage,
@@ -14,29 +23,15 @@ import {
   createMsgPortDriver,
   MSGPORT_UNREAD_MESSAGES,
   MSGPORT_UNRELIABLE_BYTES,
+  type MsgPortDriver,
 } from "../../src/net/message_port.ts";
 
 // netInit allocates it
 netMessage.data = new Uint8Array(NET_MAXMESSAGE);
 netMessage.maxsize = NET_MAXMESSAGE;
 
-netPort.newQSocket = (driver) => ({
-  connecttime: 0,
-  lastMessageTime: 0,
-  disconnected: false,
-  lost: false,
-  canSend: true,
-  driver,
-  driverdata: null,
-  ackSequence: 0,
-  sendSequence: 0,
-  receiveSequence: 0,
-  unreliableReceiveSequence: 0,
-  receiveMessageLength: 0,
-  receiveMessage: new Uint8Array(0),
-  address: "",
-  maxdatagram: 0,
-});
+netPort.newQSocket = (driver) =>
+  Object.assign(new net.NetSocket(), { driver, address: "" });
 
 /** A control message the pair's own onControl takes for a flush's marker. */
 const FLUSH = "msgport-test-flush";
@@ -48,18 +43,25 @@ const FLUSH = "msgport-test-flush";
  * marker posted last arrives last. A timer can't promise that; under load a
  * channel may take longer than one to deliver.
  */
-function pair(onServerControl) {
+function pair(onServerControl?: (data: unknown) => void) {
   const channel = new MessageChannel();
-  const waiting = { client: [], server: [] };
-  const control = (side, user) => (data) => {
-    if (data !== null && typeof data === "object" && data.t === FLUSH) {
-      waiting[side].shift()();
-    } else if (user !== undefined) user(data);
-  };
+  type Side = MsgPortDriver["side"];
+  const waiting: Record<Side, (() => void)[]> = { client: [], server: [] };
+  const control =
+    (side: Side, user?: (data: unknown) => void) => (data: unknown) => {
+      if (
+        data !== null && typeof data === "object" && "t" in data &&
+        data.t === FLUSH
+      ) {
+        const arrived = waiting[side].shift();
+        assertExists(arrived, "a flush nobody waits for");
+        arrived();
+      } else if (user !== undefined) user(data);
+    };
   const client = createMsgPortDriver({
     side: "client",
     port: channel.port1,
-    onControl: control("client", undefined),
+    onControl: control("client"),
   });
   const server = createMsgPortDriver({
     side: "server",
@@ -68,8 +70,8 @@ function pair(onServerControl) {
   });
   client.init(0);
   server.init(0);
-  const flush = (from, to) =>
-    new Promise((resolve) => {
+  const flush = (from: MsgPortDriver, to: Side) =>
+    new Promise<void>((resolve) => {
       waiting[to].push(resolve);
       from.postControl({ t: FLUSH });
     });
@@ -87,7 +89,7 @@ function pair(onServerControl) {
   };
 }
 
-function buf(bytes) {
+function buf(bytes: ArrayLike<number>): SizeBufLike {
   const data = new Uint8Array(NET_MAXMESSAGE);
   data.set(bytes);
   return {
@@ -108,13 +110,13 @@ Deno.test("msgport: a client's messages wait for the server to accept", async ()
   try {
     assertEqual(p.client.connect("remote"), null, "only local");
     const c = p.client.connect("local");
-    assert(c !== null, "connected");
+    assertExists(c, "connected");
     assertEqual(c.address, "localhost");
     assertEqual(p.client.qSendMessage(c, buf([1, 2, 3])), 1);
     assertEqual(p.server.checkNewConnections(), null, "nothing yet");
     await p.toServer();
     const s = p.server.checkNewConnections();
-    assert(s !== null, "accepted");
+    assertExists(s, "accepted");
     assertEqual(s.address, "LOCAL");
     assertEqual(p.server.checkNewConnections(), null, "accepted once");
     assertEqual(p.server.qGetMessage(s), 1, "reliable");
@@ -129,8 +131,10 @@ Deno.test("msgport: messages arrive in order, reliable and unreliable", async ()
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     assertEqual(p.server.qSendMessage(s, buf([10])), 1);
     assertEqual(p.server.sendUnreliableMessage(s, buf([11])), 1);
     assertEqual(p.server.sendUnreliableMessage(s, buf([12, 13])), 1);
@@ -151,8 +155,10 @@ Deno.test("msgport: a reliable message waits until the last one is read", async 
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     assertEqual(p.server.canSendMessage(s), true);
     p.server.qSendMessage(s, buf([1]));
     assertEqual(p.server.canSendMessage(s), false, "sent, unread");
@@ -171,8 +177,10 @@ Deno.test("msgport: unreliable sends wait at loopback's byte limit", async () =>
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     // as loopback queues it, a full message is exactly the limit
     const big = buf(new Uint8Array(NET_MAXMESSAGE).fill(7));
     assertEqual(MSGPORT_UNRELIABLE_BYTES, NET_MAXMESSAGE + 4);
@@ -194,8 +202,10 @@ Deno.test("msgport: many small unreliable messages wait at the message limit", a
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     let sent = 0;
     for (let i = 0; i < 200; i++) {
       if (p.server.sendUnreliableMessage(s, buf([i])) === 1) sent++;
@@ -216,8 +226,10 @@ Deno.test("msgport: closing ends the peer's reads after what was queued", async 
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     p.server.qSendMessage(s, buf([5]));
     p.server.close(s);
     assertEqual(s.driverdata, null);
@@ -241,8 +253,10 @@ Deno.test("msgport: a send that fails after the peer closed flags the socket los
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     c.driver = FAKE_DRIVER;
     net.netDrivers[FAKE_DRIVER] = p.client;
     assertEqual(p.client.isDead(c), false, "open");
@@ -267,10 +281,13 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
   const p = pair();
   try {
     const c1 = p.client.connect("local");
+    assertExists(c1);
     await p.toServer();
     const s1 = p.server.checkNewConnections();
+    assertExists(s1);
     p.client.qSendMessage(c1, buf([1]));
     const c2 = p.client.connect("local");
+    assertExists(c2);
     assert(c2 !== c1, "a new socket");
     assertEqual(p.client.isConnection(c1), false);
     assertEqual(p.client.isConnection(c2), true);
@@ -281,7 +298,7 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
     assertEqual(p.server.qGetMessage(s1), 0, "then nothing");
     assertEqual(p.server.qSendMessage(s1, buf([3])), -1, "the client went");
     const s2 = p.server.checkNewConnections();
-    assert(s2 !== null, "the new one");
+    assertExists(s2, "the new one");
     assertEqual(p.server.qGetMessage(s2), 1);
     assertEqual(received().join(), "2", "only its own");
     p.server.close(s1); // as svDropClient would, after
@@ -292,16 +309,16 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
 });
 
 Deno.test("msgport: other messages on the port go to onControl, in order", async () => {
-  const seen = [];
-  const p = pair((data) => seen.push(data.cmd));
+  const seen: unknown[] = [];
+  const p = pair((data) => seen.push(data));
   try {
     p.client.postControl({ cmd: "map start" });
     p.client.connect("local");
     p.client.postControl({ cmd: "after" });
     await p.toServer();
     const s = p.server.checkNewConnections();
-    assert(s !== null);
-    assertEqual(seen.join(), "map start,after");
+    assertExists(s);
+    assertJson(seen, [{ cmd: "map start" }, { cmd: "after" }]);
   } finally {
     p.close();
   }
@@ -311,8 +328,10 @@ Deno.test("msgport: read buffers go back to the sender for reuse", async () => {
   const p = pair();
   try {
     const c = p.client.connect("local");
+    assertExists(c);
     await p.toServer();
     const s = p.server.checkNewConnections();
+    assertExists(s);
     assertEqual(p.server.spareBuffers, 0);
     p.server.sendUnreliableMessage(s, buf([1]));
     p.server.sendUnreliableMessage(s, buf([2]));
