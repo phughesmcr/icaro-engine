@@ -37,9 +37,6 @@ import {
   navTrace,
   type NavTraceWorld,
   pointContents0,
-  tEnd,
-  tr,
-  tStart,
 } from "./walk_traces.ts";
 
 export const FLOOR_Z = 0.7; // steepest walkable plane, as in svFlyMove
@@ -143,7 +140,7 @@ export function sampleFloors(
   grid: number,
 ): NavSamples {
   const { surfaces, planes, mins: wmins, maxs: wmaxs } = worldmodel;
-  const { clips } = world;
+  const { clips, start: tStart, end: tEnd, hit: tr } = world;
   const G = grid;
   const gx0 = Math.floor(wmins[0] / G) - 1, gy0 = Math.floor(wmins[1] / G) - 1;
   const gw = Math.floor(wmaxs[0] / G) + 2 - gx0,

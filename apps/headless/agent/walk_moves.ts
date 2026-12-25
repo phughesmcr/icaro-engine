@@ -24,9 +24,6 @@ import {
   navTrace,
   type NavTraceWorld,
   pointContents0,
-  tEnd,
-  tr,
-  tStart,
 } from "./walk_traces.ts";
 
 const SUBSTEP = 16; // longest walk simulation step
@@ -56,7 +53,7 @@ export function createMoves(
   triggers: readonly NavTrigger[],
   jumpHeight: number,
 ): NavMoves {
-  const { clips } = world;
+  const { clips, start: tStart, end: tEnd, hit: tr } = world;
   const moves: NavMoves = { touched: null, walk, swim, jump };
   const pa = new Float32Array(3);
 

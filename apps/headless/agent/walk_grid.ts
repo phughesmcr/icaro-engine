@@ -62,7 +62,7 @@ import {
   nodesNear,
   sampleFloors,
 } from "./walk_samples.ts";
-import { indexClips, navClips, type NavTraceWorld } from "./walk_traces.ts";
+import { navClips, navTraceWorld } from "./walk_traces.ts";
 
 const FIRST_LINKS = 1024; // room for links, doubled as needed
 
@@ -137,16 +137,10 @@ export function navBuild(
     throw new Error(worldmodel.name + " is not a map");
   }
   const o = { ...DEFAULT_OPTS, ...opts };
-  const { submodels, hulls, mins, maxs } = worldmodel;
+  const { submodels } = worldmodel;
   const entities = navEntities(worldmodel.entities, submodels, o);
   const { ents } = entities;
-  const clips = navClips(ents, submodels);
-  const world: NavTraceWorld = {
-    hull0: hulls[0],
-    hull1: hulls[1],
-    clips,
-    index: indexClips(clips, mins, maxs),
-  };
+  const world = navTraceWorld(worldmodel, navClips(ents, submodels));
 
   const samples = sampleFloors(worldmodel, world, ents, o.grid);
   const { nodes } = samples;

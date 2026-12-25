@@ -7,7 +7,7 @@ import {
   svRecursiveHullCheck,
 } from "../../../src/sim/world_hull.ts";
 import { Trace } from "../../../src/sim/trace.ts";
-import type { DModel } from "../../../src/sim/model/types.ts";
+import type { DModel, Model } from "../../../src/sim/model/types.ts";
 import type { Hull } from "../../../src/sim/model/types_brush.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { playerMaxs, playerMins } from "../../../src/sim/pmove/pmove_state.ts";
@@ -51,17 +51,23 @@ export interface NavTraceWorld {
   readonly hull1: Hull;
   readonly clips: readonly NavClip[];
   readonly index: NavClipIndex;
+  /** where navTrace goes from and to: the caller sets them */
+  readonly start: Float32Array;
+  readonly end: Float32Array;
+  /** navTrace's result */
+  readonly hit: Trace;
 }
 
 const CLIP_CELL = 256; // side of an index square, units
 const CLIP_REACH = 128; // the widest trace looked up; build traces cross a grid step or two
 
+// Every NavTraceWorld shares these: a trace's result lasts until the next.
 // TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
 // check after an earlier "=== true" one reads it as a plain boolean
-export const tr = new Trace();
+const tr = new Trace();
 const trSub = new Trace();
-export const tStart = new Float32Array(3);
-export const tEnd = new Float32Array(3);
+const tStart = new Float32Array(3);
+const tEnd = new Float32Array(3);
 const tStartL = new Float32Array(3);
 const tEndL = new Float32Array(3);
 const tPoint = new Float32Array(3);
@@ -135,7 +141,7 @@ export function navClips(
 }
 
 /** Indexes clips by the CLIP_CELL squares their boxes touch */
-export function indexClips(
+function indexClips(
   clips: readonly NavClip[],
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -174,6 +180,22 @@ function clipsNear(
   return index.cells[
     clipCell(x0, index.x0, index.w) + clipCell(y0, index.y0, index.h) * index.w
   ];
+}
+
+/** Sets up the traces of a map with these clips */
+export function navTraceWorld(
+  { hulls, mins, maxs }: Model,
+  clips: readonly NavClip[],
+): NavTraceWorld {
+  return {
+    hull0: hulls[0],
+    hull1: hulls[1],
+    clips,
+    index: indexClips(clips, mins, maxs),
+    start: tStart,
+    end: tEnd,
+    hit: tr,
+  };
 }
 
 export function traceReset(t: Trace, end: Vec3Read): void {
