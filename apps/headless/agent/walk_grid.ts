@@ -10,29 +10,31 @@
 // event, and apps/headless/agent/macros.ts's goto follows it).
 // Nothing here touches window or document.
 //
-// How the graph is built (navBuild), a file a step, on what walk_entities.ts
-// reads and walk_traces.ts traces:
-//   1. Floor faces (plane normal z > 0.7, not sky or liquid) of the world,
-//      and the tops of doors and plats in their map positions, are sampled
-//      on a grid (opts.grid, default 32 units). Each sample is settled onto
-//      the floor with a hull 1 (player box) trace, and dropped if the player
-//      box doesn't fit there. Samples nudged up to 16 units from the grid
-//      point keep narrow places connected.
-//   2. Each node is linked to the nodes in the 8 neighbouring grid cells
-//      that the player can walk to, when a query first reaches it: most of a
-//      large map's floor can be out of the player's reach (terrain under the
-//      sky, say), and links cost far more than nodes. The move is simulated in steps of at
-//      most 16 units (step up 18, move, settle down), as SV_StepMove does,
+// How the graph is built (navBuild), on what walk_entities.ts reads and
+// walk_traces.ts traces:
+//   1. Sampling (walk_samples.ts): floor faces (plane normal z > 0.7, not
+//      sky or liquid) of the world, and the tops of doors and plats in their
+//      map positions, are sampled on a grid (opts.grid, default 32 units).
+//      Each sample is settled onto the floor with a hull 1 (player box)
+//      trace, and dropped if the player box doesn't fit there. Samples nudged
+//      up to 16 units from the grid point keep narrow places connected.
+//   2. Linking (walk_links.ts, with the moves in walk_moves.ts): each node is
+//      linked to the nodes in the 8 neighbouring grid cells that the player
+//      can walk to, when a query first reaches it: most of a large map's
+//      floor can be out of the player's reach (terrain under the sky, say),
+//      and links cost far more than nodes. The move is simulated in steps of
+//      at most 16 units (step up 18, move, settle down), as SV_StepMove does,
 //      so stairs work and gaps in the floor break the link. A walk that
 //      falls more than 18 units is a drop: a one-way link. From a node in
 //      liquid, a higher neighbour near the surface is a swim link. A
 //      neighbour the walk can't reach may be a jump link: up a ledge of up
 //      to opts.jump (40) units, or over a short gap.
-//   3. Entities from the entity lump mark nodes and links: func_door and
-//      func_door_secret (links through a closed door's position), func_plat
-//      (ride links between the plat's top and bottom positions),
-//      trigger_teleport (links to the destination), trigger_changelevel
-//      (exit nodes) and func_button (nodes that touch one).
+//   3. Marking (walk_marks.ts for nodes, walk_links.ts for links), by the
+//      entities from the entity lump: func_door and func_door_secret (links
+//      through a closed door's position), func_plat (ride links between the
+//      plat's top and bottom positions), trigger_teleport (links to the
+//      destination), trigger_changelevel (exit nodes) and func_button (nodes
+//      that touch one).
 //
 // Brush entities are not in the world's clipping hull, so traces check
 // their submodel hulls too: func_wall always blocks; doors and plats are
