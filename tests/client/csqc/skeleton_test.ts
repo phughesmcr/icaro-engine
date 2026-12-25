@@ -3,9 +3,13 @@
 // with a base frame. The program is built by synthetic_progs.ts with fields for
 // the entity, and the builtins are called through the client VM's table, as
 // the interpreter does; the model is an invented IQM in the model table.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -15,24 +19,29 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
-import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.ts";
+import { required } from "../../support/required.ts";
 import {
-  clLoadCSProgsFrom,
-  clShutdownCSProgs,
-} from "../../../src/client/csqc/program.ts";
+  builtinNumber as byName,
+  callBuiltin as bi,
+  inVM,
+  loadFullProgram,
+  ref,
+  spawnEdict as spawn,
+} from "../../support/csqc_vm.ts";
+import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.ts";
+import { clShutdownCSProgs } from "../../../src/client/csqc/program.ts";
 import { csqcAddEntities } from "../../../src/client/csqc/entities.ts";
 import {
   csqcViewAddEntities,
   csqcViewBeginFrame,
   csqcViewEndFrame,
 } from "../../../src/client/csqc/view.ts";
-import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
+import { cl, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
 import { Model } from "../../../src/sim/model/types.ts";
-import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,
@@ -42,7 +51,6 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_PARM5,
-  OFS_RETURN,
   OP_ADD_F,
   OP_DONE,
   OP_STORE_F,
@@ -52,18 +60,15 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalStruct,
-  prGlobalVector,
   prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
-import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
@@ -125,7 +130,7 @@ function load() {
   const lastCode = w.global("last_code", 2, 1);
   const lastData = w.global("last_data", 2, 1);
   const one = w.float(1);
-  for (const name of Object.keys(F)) w.field(name, ev_float, F[name]);
+  for (const [name, ofs] of Object.entries(F)) w.field(name, ev_float, ofs);
   for (
     const name of [
       "skel_postmul_bone",
@@ -143,20 +148,7 @@ function load() {
     [OP_DONE],
   ]);
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
-  // a demo's program is full
-  cls.demoplayback = true;
-  cl.protocol = PROTOCOL_VERSION;
-  try {
-    assert(
-      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
-      "the program didn't load",
-    );
-  } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
-    cl.protocol = protocol;
-  }
+  loadFullProgram(data);
   return {
     onevent: onevent.number,
     events: () => clQcvm.prGlobalsFloat[count],
@@ -166,54 +158,7 @@ function load() {
   };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
-
-/**
- * Calls builtin num with parms: a number (float), { i } (int or edict), { v }
- * (vector) or { s } (string). Returns the return value read as a float, an
- * int, a string and a vector.
- */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("i" in p) prSetGlobalInt(ofs, p.i);
-      else if ("v" in p) prGlobalVector(ofs).set(p.v);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    return {
-      f: prGlobalFloat(OFS_RETURN),
-      i: prGlobalInt(OFS_RETURN),
-      s: prGetString(prGlobalInt(OFS_RETURN)),
-      v: Array.from(prGlobalVector(OFS_RETURN)),
-    };
-  });
-}
-
-/** The number a by-name builtin (`= #0`) was bound to */
-function byName(name) {
-  const f = inVM(() =>
-    clQcvm.prFunctions.find((f) => prGetString(f.sName) === name)
-  );
-  assert(f !== undefined && f.firstStatement < 0, name + " is bound");
-  return -f.firstStatement;
-}
-
-const edict = (n) => clQcvm.edictTable.edicts[n];
-const spawn = () => edict(bi(N.spawn).i);
-const ref = (ed) => ({ i: ed.index });
-
-function withProgram(fn) {
+function withProgram<T>(fn: (program: ReturnType<typeof load>) => T): T {
   const program = load();
   const saved = cl.modelPrecache[SLOT];
   cl.modelPrecache[SLOT] = model();
@@ -234,12 +179,12 @@ const axes = () =>
     );
   });
 
-function assertVec(got, want, label) {
+function assertVec(got: number[], want: number[], label: string) {
   for (let k = 0; k < 3; k++) assertNear(got[k], want[k], 1e-5, label + k);
 }
 
 // a skeleton of the model, built from the animation at pose 1
-function posed(entity) {
+function posed(entity: Edict) {
   entity._floatView[F.frame1time] = 0.2;
   const skel = bi(N.skel_build, 0, ref(entity), SLOT, 0, 0, 0).f;
   assert(skel > 0, "built");
@@ -454,7 +399,7 @@ Deno.test("the model events: by index, the next after a time, and a function cal
     assertEqual(bi(idx, 0, 0, { i: 0 }).f, 0, "no model");
 
     // the next after a time up to another: its time replaces the first
-    const nextEvent = (base, target) => {
+    const nextEvent = (base: number, target: number) => {
       const r = bi(next, SLOT, 0, base, target);
       return inVM(() => ({
         found: r.f,
@@ -485,7 +430,7 @@ Deno.test("the model events: by index, the next after a time, and a function cal
     assertEqual(nextEvent(-3, 0.2).found, 1, "before the start");
 
     // a function called for each, and the base time moved to the target
-    const call = (base, target, fn = program.onevent) => {
+    const call = (base: number, target: number, fn = program.onevent) => {
       inVM(() => {
         prSetGlobalFloat(OFS_PARM2, base);
       });
@@ -514,7 +459,7 @@ Deno.test("the model events: by index, the next after a time, and a function cal
   }));
 
 // a scene, over three engine entities
-function withScene(fn) {
+function withScene<T>(fn: (engine: Entity[]) => T): T {
   const engine = [new Entity(), new Entity(), new Entity()];
   const saved = clVisedicts.slice(0, 3);
   const count = clState.clNumvisedicts;
@@ -541,7 +486,7 @@ Deno.test("an entity is drawn from its skeletonindex's bones, or with its base b
 
       csqcViewAddEntities(1);
       inVM(() => csqcAddEntities(1));
-      const drawn = () => clVisedicts[clState.clNumvisedicts - 1];
+      const drawn = () => required(clVisedicts[clState.clNumvisedicts - 1]);
       assertEqual(drawn().skelBones, null, "drawn by its frames");
 
       // a skeleton: the root is 5 along (and the head with it)
@@ -552,7 +497,8 @@ Deno.test("an entity is drawn from its skeletonindex's bones, or with its base b
       clState.clNumvisedicts = 0;
       inVM(() => csqcAddEntities(1));
       const bones = drawn().skelBones;
-      assert(bones !== null && bones.length === 24, "a pose a joint");
+      assertExists(bones, "posed");
+      assertEqual(bones.length, 24, "a pose a joint");
       assertNear(bones[3], 5, 1e-6, "root, as skinned");
       assertNear(bones[12 + 3], 5, 1e-6, "head");
       assertNear(bones[12 + 11], 0, 1e-6, "head z");
@@ -572,7 +518,7 @@ Deno.test("an entity is drawn from its skeletonindex's bones, or with its base b
       clState.clNumvisedicts = 0;
       inVM(() => csqcAddEntities(1));
       const base = drawn().skelBones;
-      assert(base !== null, "posed from its base frame");
+      assertExists(base, "posed from its base frame");
       assertNear(base[3], 5, 1e-6, "root from the base frame");
       assertNear(base[12 + 3], 5, 1e-6, "head under it");
       e._floatView[F.basebone] = 0;

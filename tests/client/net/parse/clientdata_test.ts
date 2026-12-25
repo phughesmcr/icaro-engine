@@ -1,7 +1,7 @@
 // parse/clientdata.ts: svc_clientdata.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
+import { required } from "../../../support/required.ts";
 import { msgState } from "../../../../src/net/msg_read.ts";
 import { withServerMessage } from "../../../support/server_messages.ts";
 
@@ -60,7 +60,10 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
     net_framing.netMessage.maxsize = 64;
 
     for (
-      const [signon, drifting] of [[2, false], [client_host.SIGNONS, true]]
+      const [signon, drifting] of [[2, false], [
+        client_host.SIGNONS,
+        true,
+      ]] as const
     ) {
       cls.signon = signon;
       cl.time = 3;
@@ -127,7 +130,7 @@ Deno.test("svc_clientdata sets the view height and ideal pitch stats a client pr
     net_framing.netMessage.data = new Uint8Array(64);
     net_framing.netMessage.maxsize = 64;
     cls.signon = client_host.SIGNONS;
-    const parse = (bytes, bits) => {
+    const parse = (bytes: number[], bits: number) => {
       net_framing.netMessage.data.fill(0);
       net_framing.netMessage.data.set(bytes);
       net_framing.netMessage.cursize = 32;
@@ -190,7 +193,7 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
   );
   const { PROTOCOL_ICARO, PF_EXTEND, PF_EXTEND2 } = protocol_defs;
   const saved = clientHostCalls.hostError;
-  const errors = [];
+  const errors: string[] = [];
   clientHostCalls.hostError = (text) => {
     errors.push(text);
     throw new Error(text);
@@ -198,7 +201,7 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND2's byte this revision doesn
   try {
     // the player, the flags with both extend bytes, and bit 28, which no revision defines
     const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, PF_EXTEND2 >> 16, 0x10];
-    let thrown = null;
+    let thrown: unknown = null;
     try {
       withServerBytes(PROTOCOL_ICARO, bytes, () => {
         msg.msgBeginReading();
@@ -233,8 +236,8 @@ Deno.test("svc_playerinfo reads an origin as floats and a velocity as shorts", a
   );
   const { PROTOCOL_ICARO, PF_ORIGIN1, PF_ORIGIN2, PF_ORIGIN3 } = protocol_defs;
   const { PF_VELOCITY1, PF_VELOCITY3 } = protocol_defs;
-  const bytes = [];
-  const float = (v) => {
+  const bytes: number[] = [];
+  const float = (v: number) => {
     const d = new DataView(new ArrayBuffer(4));
     d.setFloat32(0, v, true);
     for (let i = 0; i < 4; i++) bytes.push(d.getUint8(i));
@@ -254,7 +257,7 @@ Deno.test("svc_playerinfo reads an origin as floats and a velocity as shorts", a
     assertEqual(msgState.msgBadRead, false, "read to the end");
     assertEqual(msgState.msgReadCount === bytes.length, true, "all of it");
   });
-  const p = clGetPredictedPlayer(6);
+  const p = required(clGetPredictedPlayer(6), "player 6");
   assertEqual(
     Array.from(p.stateOrigin).join(),
     [100.0625, -50.3, 24.01].map(Math.fround).join(),
@@ -290,7 +293,7 @@ Deno.test("svc_clientdata reads ammo above 255 and a mission pack's no weapon", 
     net_framing.netMessage.data = new Uint8Array(64);
     net_framing.netMessage.maxsize = 64;
     cls.signon = client_host.SIGNONS;
-    const parse = (bytes, bits) => {
+    const parse = (bytes: number[], bits: number) => {
       net_framing.netMessage.data.fill(0);
       net_framing.netMessage.data.set(bytes);
       net_framing.netMessage.cursize = bytes.length;
@@ -302,7 +305,7 @@ Deno.test("svc_clientdata reads ammo above 255 and a mission pack's no weapon", 
     // extension byte, items, armor, health, ammo, shells..cells, weapon,
     // then the high bytes of armor and shells
     const high = (SU_SHELLS2 | SU_ARMOR2) >> 16;
-    const bytes = (weapon) => [
+    const bytes = (weapon: number) => [
       high,
       0,
       0,
@@ -396,9 +399,9 @@ Deno.test("svc_playerinfo reads a player's box, and a player with none sent has 
     "../../../../src/client/net/parse/snapshot.ts"
   );
   const { PROTOCOL_ICARO, PF_SIZE, PF_EXTEND, PF_EXTEND2 } = protocol_defs;
-  const read = (slot, box) => {
-    const bytes = [];
-    const float = (v) => {
+  const read = (slot: number, box: number[] | null) => {
+    const bytes: number[] = [];
+    const float = (v: number) => {
       const d = new DataView(new ArrayBuffer(4));
       d.setFloat32(0, v, true);
       for (let i = 0; i < 4; i++) bytes.push(d.getUint8(i));
@@ -414,7 +417,7 @@ Deno.test("svc_playerinfo reads a player's box, and a player with none sent has 
       assertEqual(msgState.msgBadRead, false, "read to the end");
       assertEqual(msgState.msgReadCount === bytes.length, true, "all of it");
     });
-    return clGetPredictedPlayer(slot);
+    return required(clGetPredictedPlayer(slot), "player " + slot);
   };
   let p = read(7, [-16, -16, -24, 16, 16, 12.5]);
   assertEqual(Array.from(p.mins).join(), "-16,-16,-24", "mins");

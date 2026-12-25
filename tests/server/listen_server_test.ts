@@ -1,6 +1,5 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEqual } from "../support/assert.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
 import { openSocket, useSockets } from "../support/net_sockets.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 
@@ -23,7 +22,7 @@ const { svc_disconnect } = await import(
   "../../src/games/shared/protocol.ts"
 );
 
-function quiet(fn) {
+function quiet<T>(fn: () => T): T {
   const original = console.log;
   console.log = () => {};
   try {
@@ -55,7 +54,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
     [["-listen", "0"], 8, 1],
     [["-listen", "99"], 16, 1],
     [["-listen", "-particles", "9"], 8, 1],
-  ];
+  ] satisfies [args: string[], maxclients: number, deathmatch: number][];
 
   try {
     for (const [args, maxclients, dm] of cases) {
@@ -78,11 +77,10 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
 
 Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; single player does nothing", () => {
   // A remote driver in slot 1 that records what it sends
-  const sent = [];
+  const sent: number[][] = [];
   let closed = 0;
   let forgot = 0;
-  const driver = {
-    initialized: true,
+  const driver = fakeNetDriver({
     canSendMessage: () => true,
     qSendMessage: (_sock, data) => {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
@@ -95,7 +93,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     forgetRefused: () => {
       forgot++;
     },
-  };
+  });
 
   const saved = {
     maxclients: svs.maxclients,
@@ -120,7 +118,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
 
   try {
     netState.netNumDrivers = 2;
-    net.netDrivers[0] ??= { initialized: false };
+    net.netDrivers[0] ??= fakeNetDriver({ initialized: false });
     net.netDrivers[1] = driver;
 
     // Single player: the server keeps running

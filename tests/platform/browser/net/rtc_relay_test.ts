@@ -3,9 +3,17 @@
 // and the host's side runs on proxies of them (webrtc.ts rtcAdoptPeer).
 // Here both halves share one module of the driver, as page and Worker would
 // each have their own; the joiner is the same driver's client.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../../support/assert.ts";
+import type { RTCChannelLike } from "../../../../src/platform/browser/net/webrtc.ts";
+import type { RTCRelayMessage } from "../../../../src/platform/browser/net/rtc_relay.ts";
+import type { NetReceived, QSocket } from "../../../../src/net/framing.ts";
+import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
+import {
+  answerTo,
+  rtcConnection,
+  type Signal,
+} from "../../../support/rtc_connection.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 
 await import("../../../../src/render/world_surfaces.ts");
 
@@ -39,7 +47,7 @@ wireServerPorts(noClientPorts);
 
 const { rtcRelayIsMessage, rtcRelayPage, rtcRelayWorker } = relayModule;
 
-globalThis.RTCPeerConnection = FakeRTCPeerConnection;
+stubGlobal("RTCPeerConnection", FakeRTCPeerConnection);
 const RTC_LEVEL = 1;
 assertEqual(rtc.rtcInit(RTC_LEVEL), true, "RTC_Init");
 rtc.rtcSetTimeouts({
@@ -58,11 +66,12 @@ const ROOM = "ROOM1";
 
 // relay: false leaves the host's answers to a joiner played by hand
 function makeLobby(joinerId = "joiner1") {
+  const log: Signal[] = [];
   return {
-    log: [],
+    log,
     relay: true,
-    send(to, kind, data) {
-      this.log.push({ to, kind, data });
+    send(to: string, kind: Signal["kind"], data: Signal["data"]) {
+      log.push({ to, kind, data });
       if (this.relay === false) return;
       const from = to === ROOM ? joinerId : ROOM;
       setTimeout(() => rtc.rtcHandleSignal(from, kind, data), 1);
@@ -115,28 +124,39 @@ function setup({ maxclients = 2 } = {}) {
 async function connect(joinerId = "joiner1") {
   rtc.rtcSetSignaller(makeLobby(joinerId));
   const sock = await rtc.rtcConnect("rtc:" + ROOM);
-  assert(sock != null, "joiner connected");
-  let serverSock = null;
+  assertExists(sock, "joiner connected");
+  let accepted: QSocket[] = [];
   await waitFor(
     () => {
-      [serverSock] = svCheckForNewClients();
-      return serverSock != null;
+      accepted = svCheckForNewClients();
+      return accepted.length > 0;
     },
     1000,
     "the server took the joiner",
   );
+  const [serverSock] = accepted;
   return { sock, serverSock };
 }
 
-function drain(sock) {
-  const out = [];
+/** A result of rtcQGetMessage, and the message's bytes when there is one */
+interface Received {
+  ret: NetReceived;
+  payload: number[];
+}
+
+/** The messages waiting on `sock`, then the result that ended them */
+function drain(sock: QSocket): Received[] {
+  const out: Received[] = [];
   for (;;) {
     const ret = rtc.rtcQGetMessage(sock);
     if (ret <= 0) {
-      out.push(ret);
+      out.push({ ret, payload: [] });
       return out;
     }
-    out.push(Array.from(netMessage.data.slice(0, netMessage.cursize)));
+    out.push({
+      ret,
+      payload: Array.from(netMessage.data.slice(0, netMessage.cursize)),
+    });
   }
 }
 
@@ -157,27 +177,27 @@ Deno.test("relay: a joiner's hello is accepted by the server behind the relay, a
     rtc.rtcQSendMessage(serverSock, message([1, 2, 3]));
     rtc.rtcSendUnreliableMessage(serverSock, message([4, 5]));
     await waitFor(
-      () => sock.driverdata.pendingMessages.length >= 2,
+      () => rtcConnection(sock).pendingMessages.length >= 2,
       1000,
       "the joiner got both",
     );
     const got = drain(sock);
-    assertEqual(got[0].join(), "1,2,3", "reliable");
-    assertEqual(got[1].join(), "4,5", "unreliable");
+    assertEqual(got[0].payload.join(), "1,2,3", "reliable");
+    assertEqual(got[1].payload.join(), "4,5", "unreliable");
 
     rtc.rtcQSendMessage(sock, message([7, 8]));
     rtc.rtcSendUnreliableMessage(sock, message([9]));
-    let back = [];
+    let back: Received[] = [];
     await waitFor(
       () => {
-        back = back.concat(drain(serverSock).filter((m) => m !== 0));
+        back = back.concat(drain(serverSock).filter((m) => m.ret !== 0));
         return back.length >= 2;
       },
       1000,
       "the server got both",
     );
-    assertEqual(back[0].join(), "7,8", "reliable from the joiner");
-    assertEqual(back[1].join(), "9", "unreliable from the joiner");
+    assertEqual(back[0].payload.join(), "7,8", "reliable from the joiner");
+    assertEqual(back[1].payload.join(), "9", "unreliable from the joiner");
 
     await waitFor(
       () => t.worker.spareBuffers > 0,
@@ -231,19 +251,25 @@ Deno.test("relay: the server's close drains through the page, and a joiner's clo
     const first = await connect("joiner1");
     // The page's channel never drains: only the page waits for it
     const [, hostPc] = FakeRTCPeerConnection.instances;
-    hostPc.channels.find((c) => c.label === "reliable").bufferedAmount = 4096;
-    const proxy = first.serverSock.driverdata.reliable;
+    const hostReliable = hostPc.channels.find((c) => c.label === "reliable");
+    assertExists(hostReliable, "the page's reliable channel");
+    hostReliable.bufferedAmount = 4096;
+    const proxy = rtcConnection(first.serverSock).reliable;
     rtc.rtcQSendMessage(first.serverSock, message([svc_disconnect]));
     rtc.rtcClose(first.serverSock);
     assertEqual(proxy.readyState, "closing", "the Worker closes at once");
     await waitFor(
-      () => first.sock.driverdata.dead === true,
+      () => rtcConnection(first.sock).dead === true,
       1000,
       "the joiner sees the close",
     );
     const got = drain(first.sock);
-    assertEqual(got[0].join(), String(svc_disconnect), "disconnect first");
-    assertEqual(got[1], -1, "then the end");
+    assertEqual(
+      got[0].payload.join(),
+      String(svc_disconnect),
+      "disconnect first",
+    );
+    assertEqual(got[1].ret, -1, "then the end");
     await waitFor(
       () => t.page.joiners === 0 && t.worker.joiners === 0,
       1000,
@@ -252,7 +278,7 @@ Deno.test("relay: the server's close drains through the page, and a joiner's clo
 
     const second = await connect("joiner2");
     rtc.rtcClose(second.sock);
-    let last = 0;
+    let last: NetReceived = 0;
     await waitFor(
       () => {
         last = rtc.rtcQGetMessage(second.serverSock);
@@ -272,13 +298,25 @@ Deno.test("relay: the server's close drains through the page, and a joiner's clo
 });
 
 Deno.test("relay: a proxy's buffer counts what the page hasn't acked, and stops at the page's limit", () => {
-  const posts = [];
-  const attached = [];
+  const posts: RTCRelayMessage[] = [];
+  const attached: RTCChannelLike[] = [];
   const worker = rtcRelayWorker(
-    (m) => posts.push({ ...m }),
-    () => ({ attach: (channel) => attached.push(channel) }),
+    (m) => {
+      posts.push({ ...m });
+    },
+    () => ({
+      attach: (channel) => {
+        attached.push(channel);
+      },
+    }),
   );
-  worker.handle({ t: "rtc", k: "join", id: 1, address: "rtc:peer9" });
+  worker.handle({
+    t: "rtc",
+    k: "join",
+    id: 1,
+    address: "rtc:peer9",
+    peerKey: null,
+  });
   const [reliable, unreliable] = attached;
   assertEqual(reliable.label, "reliable");
   assertEqual(unreliable.label, "unreliable");
@@ -301,7 +339,11 @@ Deno.test("relay: a proxy's buffer counts what the page hasn't acked, and stops 
   reliable.send(new Uint8Array(100));
   assertEqual(reliable.bufferedAmount, 400, "both still on their way");
   assertEqual(posts.length, 2, "posted");
-  assertEqual(posts[0].data.byteLength, 512, "a power-of-two buffer");
+  const [sent] = posts;
+  if (sent.k !== "send" || typeof sent.data === "string") {
+    throw new Error("the first post is not a buffer to send");
+  }
+  assertEqual(sent.data.byteLength, 512, "a power-of-two buffer");
 
   worker.handle({
     t: "rtc",
@@ -310,7 +352,7 @@ Deno.test("relay: a proxy's buffer counts what the page hasn't acked, and stops 
     r: true,
     n: 300,
     amount: 5000,
-    b: posts[0].data,
+    b: sent.data,
   });
   assertEqual(reliable.bufferedAmount, 5100, "the page's buffer and the rest");
   assertEqual(worker.spareBuffers, 1, "the buffer came back");
@@ -359,17 +401,17 @@ Deno.test("relay: an ICE restart is answered on the page and the server keeps th
     assertEqual(t.worker.joiners, 1, "the signals never reached the Worker");
 
     rtc.rtcQSendMessage(sock, message([6]));
-    let back = [];
+    let back: Received[] = [];
     await waitFor(
       () => {
-        back = back.concat(drain(serverSock).filter((m) => m !== 0));
+        back = back.concat(drain(serverSock).filter((m) => m.ret !== 0));
         return back.length >= 1;
       },
       1000,
       "the server still hears the joiner",
     );
-    assertEqual(back[0].join(), "6");
-    assert(back.includes(-1) === false, "not dropped");
+    assertEqual(back[0].payload.join(), "6");
+    assert(back.every((m) => m.ret !== -1), "not dropped");
   } finally {
     await t.teardown();
   }
@@ -389,15 +431,15 @@ Deno.test("relay: when the page stops listening, a joiner still saying hello goe
     pc.createDataChannel("unreliable", { ordered: false, maxRetransmits: 0 });
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    rtc.rtcHandleSignal("other", "offer", offer);
+    rtc.rtcHandleSignal("other", "offer", { ...offer });
     await waitFor(
-      () => lobby.log.some((m) => m.to === "other" && m.kind === "answer"),
+      () => answerTo(lobby.log, "other") !== null,
       1000,
       "answer",
     );
-    await pc.setRemoteDescription(
-      lobby.log.find((m) => m.to === "other" && m.kind === "answer").data,
-    );
+    const answer = answerTo(lobby.log, "other");
+    assertExists(answer, "the answer");
+    await pc.setRemoteDescription(answer);
     await waitFor(
       () => reliable.readyState === "open" && t.worker.joiners === 2,
       1000,
@@ -421,9 +463,17 @@ Deno.test("relay: a joiner adopted while the server isn't listening is closed on
   const t = setup();
   try {
     rtc.rtcListen(false);
-    const posts = [];
-    const worker = rtcRelayWorker((m) => posts.push({ ...m }));
-    worker.handle({ t: "rtc", k: "join", id: 1, address: "rtc:peer99" });
+    const posts: RTCRelayMessage[] = [];
+    const worker = rtcRelayWorker((m) => {
+      posts.push({ ...m });
+    });
+    worker.handle({
+      t: "rtc",
+      k: "join",
+      id: 1,
+      address: "rtc:peer99",
+      peerKey: null,
+    });
     assertEqual(
       posts.filter((m) => m.k === "close").length,
       1,

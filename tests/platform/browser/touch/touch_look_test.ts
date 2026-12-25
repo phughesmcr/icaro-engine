@@ -1,7 +1,7 @@
 // touch_look.ts: how far a finger's drag turns the view, against the gyro
-// @ts-nocheck: fake DOM events
 
 import { assertEqual, assertNear } from "../../../support/assert.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../../src/render/world_surfaces.ts");
@@ -11,14 +11,13 @@ const { touchArea } = await import(
 );
 
 Deno.test("aim slowdown scales a finger's drag, not the gyro", async () => {
-  const had = globalThis.DeviceMotionEvent;
-  globalThis.DeviceMotionEvent = class {};
+  using _motion = stubGlobal("DeviceMotionEvent", class {});
   try {
     await withTouchControls(
       { touch_gyro: "1" },
       ({ window, touch, touched }) => {
         // the yaw of a drag, then of the phone turning, at this scale
-        const yaws = (scale, at) => {
+        const yaws = (scale: number, at: number) => {
           touchArea.dragLookScale = scale;
           touched.down(1, 500, 200);
           touched.move(1, 550, 200);
@@ -40,6 +39,5 @@ Deno.test("aim slowdown scales a finger's drag, not the gyro", async () => {
     );
   } finally {
     touchArea.dragLookScale = 1;
-    globalThis.DeviceMotionEvent = had;
   }
 });
