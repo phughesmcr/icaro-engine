@@ -7,9 +7,16 @@
 // misses a TE_GUNSHOT temp entity: compare the room's `particles` (and
 // `tempents`) between the two.
 //
-//   deno task netplay tools/netplay/scenarios/antilag.js
+//   deno task netplay tools/netplay/scenarios/antilag.ts
 
-const tap = (from, to, cmd) => [
+import type { netplay_move_command_t } from "../client_child.ts";
+import type { netplay_script_t } from "../run.ts";
+
+const tap = (
+  from: number,
+  to: number,
+  cmd: string,
+): netplay_move_command_t[] => [
   { at: from, cmd: "+" + cmd },
   { at: to, cmd: "-" + cmd },
 ];
@@ -17,8 +24,8 @@ const tap = (from, to, cmd) => [
 const SECONDS = 6;
 
 /** Left and right, 0.4 s each way: about 128 units at run speed */
-function strafing(seconds) {
-  const moves = [];
+function strafing(seconds: number): netplay_move_command_t[] {
+  const moves: netplay_move_command_t[] = [];
   for (let t = 0; t + 0.8 <= seconds; t += 0.8) {
     moves.push(
       ...tap(t, t + 0.4, "moveleft"),
@@ -28,7 +35,7 @@ function strafing(seconds) {
   return moves;
 }
 
-const run = (antilag) => ({
+const run = (antilag: number): netplay_script_t => ({
   map: "start",
   coop: true,
   ticrate: 1 / 60,

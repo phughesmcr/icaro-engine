@@ -30,8 +30,9 @@ import {
 const cbufAddText = (t: string): void => inWebPort.cbufAddText(t);
 
 // XR controller state. Each button slot holds the Quake key it sent down
-// (0 = up, -1 = held but mapped to nothing), so a held button keeps its key
-// even if keyDest changes, and sends nothing new until it is pressed again.
+// (0 = up, -1 = held but it sends nothing: mapped to no key, or its key was
+// released by inXRClearStates), so a held button keeps its key even if keyDest
+// changes, and sends nothing new until it is pressed again.
 // Buttons that send the same key share it: it goes up when the last is released.
 const _xrKeys: Record<string, number> = {
   leftTrigger: 0,
@@ -45,6 +46,9 @@ const _xrKeys: Record<string, number> = {
   right: 0,
 };
 let _xrUseHeld = false;
+// Each grip: it was down at inXRClearStates, and still is
+let _xrLeftGripHeldOff = false;
+let _xrRightGripHeldOff = false;
 let _xrWeaponNext = false;
 let _xrWeaponPrev = false;
 let _xrSnapArmed = true;
@@ -131,7 +135,11 @@ export function inXRButtons(): void {
   _xrWeaponPrev = xrInput.buttonX;
 
   // +use on either grip
-  const useDown = inGame && (xrInput.leftSqueeze || xrInput.rightSqueeze);
+  if (!xrInput.leftSqueeze) _xrLeftGripHeldOff = false;
+  if (!xrInput.rightSqueeze) _xrRightGripHeldOff = false;
+  const useDown = inGame &&
+    ((xrInput.leftSqueeze && !_xrLeftGripHeldOff) ||
+      (xrInput.rightSqueeze && !_xrRightGripHeldOff));
   if (useDown !== _xrUseHeld) {
     cbufAddText(useDown ? "+use\n" : "-use\n");
     _xrUseHeld = useDown;
@@ -151,15 +159,31 @@ export function inXRButtons(): void {
 }
 
 /**
- * Release everything the XR controllers hold. Called when the XR session ends
- * (webxr.ts) and on focus loss.
+ * Lets go of what the XR controllers hold on focus loss, once inClearAllStates
+ * has sent the keys up. What is down stays held off until it is let go, as the
+ * gamepad's buttons do (gpClearStates): the next poll would press it again. The
+ * weapon buttons and snap turn keep their state, so they don't repeat either.
  */
-export function inXRReleaseAll(sendKeyUps: boolean = true): void {
+export function inXRClearStates(): void {
+  for (const slot in _xrKeys) {
+    if (_xrKeys[slot] !== 0) _xrKeys[slot] = -1;
+  }
+
+  if (_xrUseHeld) {
+    cbufAddText("-use\n");
+    _xrUseHeld = false;
+  }
+  _xrLeftGripHeldOff = xrInput.leftSqueeze;
+  _xrRightGripHeldOff = xrInput.rightSqueeze;
+}
+
+/** Release everything the XR controllers hold, as the XR session ends (webxr.ts) */
+export function inXRReleaseAll(): void {
   for (const slot in _xrKeys) {
     const held = _xrKeys[slot];
     if (held !== 0) {
       _xrKeys[slot] = 0;
-      if (sendKeyUps && held > 0 && !inXRKeyHeldByOther(slot, held)) {
+      if (held > 0 && !inXRKeyHeldByOther(slot, held)) {
         keyEvent(held, false);
       }
     }
@@ -169,6 +193,8 @@ export function inXRReleaseAll(sendKeyUps: boolean = true): void {
     cbufAddText("-use\n");
     _xrUseHeld = false;
   }
+  _xrLeftGripHeldOff = false;
+  _xrRightGripHeldOff = false;
 
   _xrWeaponNext = false;
   _xrWeaponPrev = false;
