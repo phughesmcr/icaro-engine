@@ -49,7 +49,7 @@ sysSetPage(pageOnItch() ? itchPageHooks(browserPageHooks) : browserPageHooks);
 // what the page was opened with, before addressApply rewrites it
 const loadedURL = location.href;
 
-// Web-only: a page built for a fork's game directory (tools/client-build/build.js
+// Web-only: a page built for a fork's game directory (tools/client-build/build.ts
 // client-build-game) names it in a <meta>; a URL that names no
 // content gets ?base=icaro&game=<game> before anything reads it
 // (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all

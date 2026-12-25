@@ -1,6 +1,6 @@
 // Packages a finished game build as the zip of an itch.io HTML5 game: the last
-// step of `deno task client-build-itch` (build.js runs it after join.js). Like
-// join.js it needs only the built folder, so nothing is bundled again, and dist/
+// step of `deno task client-build-itch` (build.ts runs it after join.ts). Like
+// join.ts it needs only the built folder, so nothing is bundled again, and dist/
 // is left as it was: the changes are made to what goes into the zip.
 //
 // itch serves the game from a CDN folder inside its page's frame, with no
@@ -8,8 +8,8 @@
 
 import { zipSync } from "fflate";
 import { PAGE_ITCH_META } from "../../src/platform/page_settings.ts";
-import { CLIENT_HEADERS_FILE, Client_ReplaceOnce } from "./bundle.js";
-import { CLIENT_CLOUDFLARE_LIMIT } from "./policy.js";
+import { CLIENT_HEADERS_FILE, Client_ReplaceOnce } from "./bundle.ts";
+import { CLIENT_CLOUDFLARE_LIMIT, type FileLimit } from "./policy.ts";
 
 /** Where the zips go (git ignores it). */
 export const CLIENT_ITCH_DIR = "apps/web/dist-itch/";
@@ -25,9 +25,9 @@ export const CLIENT_ITCH_LIMITS = Object.freeze({
 
 /**
  * The per-file limit a build is checked against: itch's for an itch.io build,
- * Cloudflare's for the rest. { bytes, host }.
+ * Cloudflare's for the rest.
  */
-export function Client_FileLimit(itch) {
+export function Client_FileLimit(itch: boolean): FileLimit {
   return itch ?
     { bytes: CLIENT_ITCH_LIMITS.fileBytes, host: "itch.io" } :
     CLIENT_CLOUDFLARE_LIMIT;
@@ -42,15 +42,15 @@ const LEFT_OUT = new Set([
 ]);
 
 /** Whether a file of the build (a path in dist/) stays out of the zip. */
-export function Client_ItchLeftOut(path) {
+export function Client_ItchLeftOut(path: string): boolean {
   return LEFT_OUT.has(path) || path.endsWith(".map");
 }
 
 /**
  * The built index.html for itch: without the manifest's <link>, and naming the
- * game's itch page (PAGE_ITCH_META), which join.js made the canonical address.
+ * game's itch page (PAGE_ITCH_META), which join.ts made the canonical address.
  */
-export function Client_ItchPage(page) {
+export function Client_ItchPage(page: string): string {
   const links = page.match(/[ \t]*<link rel="manifest"[^>]*>\n/g) ?? [];
   if (links.length !== 1) {
     throw new Error("index.html has no single manifest <link>");
@@ -69,9 +69,9 @@ export function Client_ItchPage(page) {
 }
 
 /** Throws naming every limit of itch's that files ([path, bytes]) breaks. */
-export function Client_ItchCheck(files) {
+export function Client_ItchCheck(files: [string, Uint8Array][]): void {
   const limits = CLIENT_ITCH_LIMITS;
-  const problems = [];
+  const problems: string[] = [];
   if (files.some(([path]) => path === "index.html") === false) {
     problems.push("no index.html at the zip's root");
   }
@@ -105,8 +105,12 @@ export function Client_ItchCheck(files) {
  * the file zip, whose folder it makes. paths are the build's files. Resolves to
  * { files, bytes, zipBytes }. Throws, writing nothing, past itch's limits.
  */
-export async function Client_ItchZip(dist, paths, zip) {
-  const files = [];
+export async function Client_ItchZip(
+  dist: URL,
+  paths: string[],
+  zip: URL,
+): Promise<{ files: number; bytes: number; zipBytes: number }> {
+  const files: [string, Uint8Array][] = [];
   for (const path of paths) {
     if (Client_ItchLeftOut(path)) continue;
     let bytes = await Deno.readFile(new URL(path, dist));

@@ -1,5 +1,6 @@
 // Walks a test file's import graph, for the tests that show a host runs with
-// nothing from src/games/ loaded (stub_game_test.ts, stub_client_game_test.ts).
+// nothing from src/games/ loaded (stub_game_test.ts, stub_client_game_test.ts)
+// and for the room server's (dedicated_server_graph_test.ts).
 
 import { parse } from "@babel/parser";
 
@@ -15,7 +16,7 @@ interface ImportGraph {
 type Reached = Map<string, string | null>;
 
 /** A file's relative imports: static, re-exports and string-literal import(). */
-function relativeImports(path: string, text: string): string[] {
+export function relativeImports(path: string, text: string): string[] {
   const ast = parse(text, {
     sourceType: "module",
     plugins: path.endsWith(".ts") ? ["typescript"] : [],

@@ -71,10 +71,10 @@ function place(ent: Entity): boolean {
 }
 
 /** Whether the view entity is in the chain above `ent` (a loop ends it) */
-function underViewEntity(ent: Entity): boolean {
+export function clAttachedUnder(ent: Entity, num: number): boolean {
   let tagent = ent.tagEntity;
   for (let depth = 0; depth < MAX_ATTACH_DEPTH && tagent !== 0; depth++) {
-    if (tagent === cl.viewentity) return true;
+    if (tagent === num) return true;
     const parent = clEntities[tagent];
     if (parent === undefined) return false;
     tagent = parent.tagEntity;
@@ -160,7 +160,9 @@ export function clAttachEntities(
       if (_placedReset[i] !== 0) {
         ent.lerpflags |= LERP_RESETMOVE;
       }
-      ent.eflags = !chase && underViewEntity(ent) ? EFLAGS_EXTERIORMODEL : 0;
+      ent.eflags = !chase && clAttachedUnder(ent, cl.viewentity) ?
+        EFLAGS_EXTERIORMODEL :
+        0;
       const num = ent._entityIndex;
       if (num !== undefined && placed(ent, num) === false) continue;
     }

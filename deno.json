@@ -36,9 +36,6 @@
     "playwright": "npm:playwright@1.66.0",
     "vite": "npm:vite@8.4.2"
   },
-  "exclude": [
-    "apps/lobby/worker/src/worker.js"
-  ],
   "test": {
     "include": [
       "tests/",
@@ -86,7 +83,6 @@
       "docs/",
       "apps/web/dist/",
       "node_modules/",
-      "!apps/lobby/worker/src/worker.js",
       "vendor/"
     ],
     "rules": {
@@ -123,7 +119,6 @@
       "**/*.css",
       "**/*.svg",
       "**/*.md",
-      "!apps/lobby/worker/src/worker.js",
       "vendor/"
     ]
   },
@@ -204,11 +199,11 @@
     },
     "smoke": {
       "description": "Smoke test of both renderers, in headless Chromium unless SMOKE_BROWSERS says otherwise. Fails on a console, page, request or WebGPU error.",
-      "command": "deno run -A tools/browser/smoke.js"
+      "command": "deno run -A tools/browser/smoke.ts"
     },
     "perf": {
       "description": "Browser frame times, on LibreQuake by default. --base and --game select other content.",
-      "command": "deno run -A tools/browser/perf.js"
+      "command": "deno run -A tools/browser/perf.ts"
     },
     "agent-mcp": {
       "description": "MCP server over stdio for agents that play: each session is a headless game (apps/headless/host.ts) in a child process of its own, with no network.",
@@ -288,10 +283,10 @@
       "command": "rm -rf apps/web/dist && deno task client-build-cached --head=$(git rev-parse HEAD)"
     },
     "client-build-cached": {
-      "description": "client-build's cached step; run client-build instead. build.js ignores --head, which only makes the first run after a commit build: which files git tracks, and the commit in licences.txt, are inputs too. On a cache hit Deno restores apps/web/dist/ but removes nothing, so client-build empties it first.",
-      "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js",
+      "description": "client-build's cached step; run client-build instead. build.ts ignores --head, which only makes the first run after a commit build: which files git tracks, and the commit in licences.txt, are inputs too. On a cache hit Deno restores apps/web/dist/ but removes nothing, so client-build empties it first.",
+      "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.ts",
       "files": [
-        "tools/client-build/*.js",
+        "tools/client-build/*.ts",
         "vite.config.ts",
         "tools/vite/plugins.ts",
         "src/platform/deno/serve_files.ts",
@@ -321,11 +316,11 @@
     },
     "client-build-game": {
       "description": "Build apps/web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default, with the page its icaro.json describes. Reads the data folder, so it is never skipped.",
-      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js --game"
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.ts --game"
     },
     "client-build-itch": {
       "description": "client-build-game, then zip it for itch.io as apps/web/dist-itch/<game>.zip: deno task client-build-itch <game>. The game needs an icaro.json.",
-      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist,apps/web/dist-itch --allow-run=git,deno tools/client-build/build.js --itch --game"
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist,apps/web/dist-itch --allow-run=git,deno tools/client-build/build.ts --itch --game"
     }
   }
 }

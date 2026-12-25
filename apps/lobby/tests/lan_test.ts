@@ -3,16 +3,22 @@
 
 import { dirname, join } from "node:path";
 import { assertEquals } from "@std/assert";
+import { required } from "../../../tests/support/required.ts";
 import { createLanHandler, lanHome, stunAnswer } from "../lan.ts";
 
 const ORIGIN = "http://192.168.1.5:8137";
 const LQ = "/static/librequake/id1/";
 
+/** What icaro-files.json lists: each file's name and size */
+interface FileListing {
+  files: [name: string, size: number][];
+}
+
 Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", async () => {
   const root = await Deno.makeTempDir();
-  const put = async (path, text = path) => {
+  const put = async (path: string) => {
     await Deno.mkdir(dirname(join(root, path)), { recursive: true });
-    await Deno.writeTextFile(join(root, path), text);
+    await Deno.writeTextFile(join(root, path), path);
   };
   for (
     const path of [
@@ -37,7 +43,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
     join(root, "data/librequake/id1/pak1.pak"),
   );
 
-  const joined = [];
+  const joined: string[] = [];
   const handler = createLanHandler({
     dist: join(root, "dist"),
     data: join(root, "data"),
@@ -47,7 +53,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
       return new Response("lobby");
     },
   });
-  const ask = (path, init) =>
+  const ask = (path: string, init?: RequestInit) =>
     handler(new Request(ORIGIN + path, init), "192.168.1.7");
 
   try {
@@ -73,7 +79,8 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
     });
     assertEquals([part.status, await part.text()], [206, "data"]);
 
-    const listing = await (await ask(LQ + "icaro-files.json")).json();
+    const listing: FileListing = await (await ask(LQ + "icaro-files.json"))
+      .json();
     assertEquals(listing.files.map(([name]) => name).sort(), [
       "maps/lqdm2.bsp",
       "pak0.pak",
@@ -105,7 +112,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
     assertEquals((await handler(outside, "203.0.113.5")).status, 403);
 
     // The lobby is for this server's own page, not another site's
-    const upgrade = (origin) =>
+    const upgrade = (origin: string) =>
       ask("/mp/lobby", {
         headers: { upgrade: "websocket", host: "192.168.1.5:8137", origin },
       });
@@ -124,7 +131,7 @@ Deno.test("LAN server: a bare visit goes to LibreQuake only on an engine build t
   const data = join(root, "data");
   await Deno.mkdir(dist);
   await Deno.mkdir(join(data, "librequake/id1"), { recursive: true });
-  const page = (head) =>
+  const page = (head: string) =>
     Deno.writeTextFile(join(dist, "index.html"), `<head>${head}</head>`);
   try {
     // A game's own build plays its game with no LibreQuake
@@ -166,9 +173,9 @@ Deno.test("LAN server: STUN tells a browser its own address", () => {
   request.set([0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42]);
   request.fill(7, 8);
   assertEquals(
-    [...stunAnswer(request, "192.168.1.7", 32853)],
+    [...required(stunAnswer(request, "192.168.1.7", 32853))],
     [1, 1, 0, 12, 0x21, 0x12, 0xa4, 0x42]
-      .concat(Array(12).fill(7))
+      .concat(Array<number>(12).fill(7))
       .concat([0, 0x20, 0, 8, 0, 1, 0xa1, 0x47, 0xe1, 0xba, 0xa5, 0x45]),
   );
   assertEquals(

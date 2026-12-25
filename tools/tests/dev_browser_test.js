@@ -1,4 +1,4 @@
-// The developer tools' browser backend (tools/dev/browser_backend.js), the
+// The developer tools' browser backend (tools/dev/browser_backend.ts), the
 // parts that need no browser: what ICARO_URL and open() it refuses, where
 // shot writes, and the runner's flags. One test starts the session's Vite
 // server, and with Chromium installed three drive a session (the network
@@ -20,7 +20,7 @@ import {
   Dev_OffLoopback,
   Dev_RequirePaks,
   Dev_ShotPath,
-} from "../dev/browser_backend.js";
+} from "../dev/browser_backend.ts";
 import { dev_args, dev_options } from "../dev/run.ts";
 
 Deno.test("dev browser: ICARO_URL names this machine or is refused", () => {
@@ -348,7 +348,7 @@ async function startsServer(ref, timeout) {
     assert(command === "deno", command);
     assert(args[0] === "run" && args[1] === "-A", args.join(" "));
     assert(
-      args[2].replaceAll("\\", "/").endsWith("/tools/dev/browser_backend.js"),
+      args[2].replaceAll("\\", "/").endsWith("/tools/dev/browser_backend.ts"),
       args[2],
     );
     const out = await new Deno.Command(command, {

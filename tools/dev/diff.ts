@@ -7,7 +7,7 @@
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
 // the predictor of PNG filter 4
-function paeth(left, up, corner) {
+function paeth(left: number, up: number, corner: number): number {
   const p = left + up - corner;
   const a = Math.abs(p - left);
   const b = Math.abs(p - up);
@@ -16,12 +16,37 @@ function paeth(left, up, corner) {
   return b <= c ? up : corner;
 }
 
+/** A decoded picture: 3 bytes a pixel, in rows from the top */
+export interface DevPicture {
+  width: number;
+  height: number;
+  rgb: Uint8Array;
+}
+
+/** How two pictures differ (Dev_DiffImages) */
+export interface DevDiff {
+  /** % of pixels that differ at all */
+  any: number;
+  /** % that differ by more than the threshold */
+  over: number;
+  /** the mean difference over every channel of every pixel */
+  mean: number;
+  /** the largest difference */
+  max: number;
+  /** around the pixels over the threshold, inclusive, or null */
+  box: [left: number, top: number, right: number, bottom: number] | null;
+  /**
+   * RGB: a's picture dimmed to grey, with the pixels over the threshold in
+   * magenta and the others that differ in yellow
+   */
+  image: Uint8Array;
+}
+
 /**
  * Decodes an 8-bit RGB or RGBA PNG, not interlaced (what Chromium's
- * screenshots and tools/formats/png.js are), to { width, height, rgb }, 3 bytes a
- * pixel. Alpha is dropped: a shot is opaque. Throws on any other PNG.
+ * screenshots and tools/formats/png.js are). Alpha is dropped: a shot is opaque. Throws on any other PNG.
  */
-export async function Dev_DecodePng(bytes) {
+export async function Dev_DecodePng(bytes: Uint8Array): Promise<DevPicture> {
   if (SIGNATURE.some((byte, i) => bytes[i] !== byte)) {
     throw new Error("not a PNG");
   }
@@ -29,7 +54,7 @@ export async function Dev_DecodePng(bytes) {
   let width = 0;
   let height = 0;
   let channels = 0;
-  const parts = [];
+  const parts: Uint8Array<ArrayBuffer>[] = [];
   for (let pos = SIGNATURE.length; pos + 8 <= bytes.length;) {
     const length = view.getUint32(pos);
     const type = String.fromCharCode(...bytes.subarray(pos + 4, pos + 8));
@@ -43,7 +68,7 @@ export async function Dev_DecodePng(bytes) {
       }
       channels = colour === 2 ? 3 : 4;
     } else if (type === "IDAT") {
-      parts.push(data);
+      parts.push(new Uint8Array(data));
     } else if (type === "IEND") {
       break;
     }
@@ -97,15 +122,12 @@ export async function Dev_DecodePng(bytes) {
 /**
  * Compares two decoded pictures of one size. A pixel's difference is its
  * largest in any channel, in levels (0 to 255).
- *
- * any: % of pixels that differ at all. over: % that differ by more than
- * threshold. mean: the mean difference over every channel of every pixel. max:
- * the largest difference. box: [left, top, right, bottom], inclusive, around
- * the pixels over the threshold, or null. image: RGB, a's picture dimmed to
- * grey, with the pixels over the threshold in magenta and the others that
- * differ in yellow.
  */
-export function Dev_DiffImages(a, b, threshold = 0) {
+export function Dev_DiffImages(
+  a: DevPicture,
+  b: DevPicture,
+  threshold = 0,
+): DevDiff {
   if (a.width !== b.width || a.height !== b.height) {
     throw new Error("the pictures differ in size");
   }
@@ -160,7 +182,10 @@ export function Dev_DiffImages(a, b, threshold = 0) {
  * Whether a compare's figures are no worse than the floor's, which are those
  * of one build captured twice
  */
-export function Dev_WithinFloor(figures, floor) {
+export function Dev_WithinFloor(
+  figures: Pick<DevDiff, "any" | "mean" | "max">,
+  floor: Pick<DevDiff, "any" | "mean" | "max">,
+): boolean {
   return figures.max <= floor.max && figures.any <= floor.any &&
     figures.mean <= floor.mean;
 }

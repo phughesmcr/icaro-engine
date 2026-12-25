@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Browser smoke test on the WebGPU and WebGL2 backends, in headless Chromium
 // by default.
 // First Icaro's own base from the built client, which needs no game data: its
@@ -12,13 +13,17 @@
 //   SMOKE_BROWSERS=webkit   these browsers (comma-separated): chromium,
 //                           firefox, webkit (Playwright's builds)
 //   HEADED=1                show the browser window
-//   SWIFTSHADER=1           software Vulkan for WebGPU (Linux CI, lib.js)
+//   SWIFTSHADER=1           software Vulkan for WebGPU (Linux CI, lib.ts)
 
+import { Buffer } from "node:buffer";
 import { mkdirSync } from "node:fs";
+import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Browser, BrowserContext, Page } from "playwright";
 
 import {
   backendOf,
+  type BrowserName,
   BROWSERS,
   checkGpuErrors,
   closePage,
@@ -29,6 +34,7 @@ import {
   openPage,
   ORIGIN,
   pipelineLabels,
+  type RendererName,
   requireLibreQuake,
   ROOT,
   startBuiltServer,
@@ -38,7 +44,7 @@ import {
   waitForPipelines,
   waitFrames,
   webgpuMissing,
-} from "./lib.js";
+} from "./lib.ts";
 import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
 
@@ -48,17 +54,23 @@ const VIEWPORT = process.env.SWIFTSHADER === "1" ?
   { width: 640, height: 360 } :
   { width: 1280, height: 720 };
 /** The comma-separated values of an option, each one of `known`. */
-function list(option, what, known, fallback) {
-  const values = (process.env[option] ?? fallback)
-    .split(",").map((v) => v.trim()).filter((v) => v !== "");
-  for (const v of values) {
-    if (known.includes(v) === false) {
-      throw new Error(`${option}: unknown ${what} "${v}"`);
-    }
-  }
-  return values;
+function list<T extends string>(
+  option: string,
+  what: string,
+  known: readonly T[],
+  fallback: string,
+): T[] {
+  return (process.env[option] ?? fallback)
+    .split(",").map((v) => v.trim()).filter((v) => v !== "")
+    .map((v) => {
+      const found = known.find((k) => k === v);
+      if (found === undefined) {
+        throw new Error(`${option}: unknown ${what} "${v}"`);
+      }
+      return found;
+    });
 }
-const RENDERERS = list(
+const RENDERERS: RendererName[] = list(
   "SMOKE_RENDERERS",
   "renderer",
   ["webgpu", "webgl"],
@@ -67,23 +79,23 @@ const RENDERERS = list(
 const SELECTED = list("SMOKE_BROWSERS", "browser", BROWSERS, "chromium");
 
 /** What the last line reports beside passes: every check that didn't run. */
-const skips = [];
-function skip(what, why) {
+const skips: string[] = [];
+function skip(what: string, why: string): void {
   skips.push(what);
   console.log(`SKIP ${what}: ${why}`);
 }
 
 /** How output names a run: Chromium's by the renderer alone. */
-function label(browser, renderer) {
+function label(browser: BrowserName, renderer: RendererName): string {
   return browser === "chromium" ? renderer : `${browser} ${renderer}`;
 }
 
 // Waits until the console is open or closed, as the agent API reports it
 // (api.ts agentUIText: the observation says "ui=console" while it is open)
-async function waitForConsole(page, open) {
+async function waitForConsole(page: Page, open: boolean): Promise<void> {
   await page.waitForFunction(
     (open) =>
-      globalThis.icaro.observe({ ents: 0, events: false })
+      window.icaro.observe({ ents: 0, events: false })
         .includes("ui=console") === open,
     open,
     { timeout: 10_000, polling: 50 },
@@ -96,7 +108,11 @@ async function waitForConsole(page, open) {
  * for the console to open or close before the next key. `closes` is for
  * commands that close the console themselves (map: hostMapF).
  */
-async function consoleCommand(page, text, { closes = false } = {}) {
+async function consoleCommand(
+  page: Page,
+  text: string,
+  { closes = false }: { closes?: boolean } = {},
+): Promise<void> {
   await page.keyboard.press("Backquote");
   await waitForConsole(page, true);
   await page.keyboard.type(text, { delay: 5 });
@@ -107,8 +123,8 @@ async function consoleCommand(page, text, { closes = false } = {}) {
 }
 
 /** The fog density the `fog` command reports (fog.ts Fog_FogCommand). */
-async function fogDensity(page) {
-  const text = await page.evaluate(() => globalThis.icaro.cmd("fog"));
+async function fogDensity(page: Page): Promise<number> {
+  const text = await page.evaluate(() => window.icaro.cmd("fog"));
   // The last one: the output can also hold an earlier `fog` typed into the
   // console
   const match = [...text.matchAll(/"density" is "([^"]*)"/g)].at(-1);
@@ -116,7 +132,16 @@ async function fogDensity(page) {
   return Number(match[1]);
 }
 
-async function step(name, problems, page, fn) {
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+async function step(
+  name: string,
+  problems: string[],
+  page: Page,
+  fn: () => Promise<void>,
+): Promise<void> {
   const start = Date.now();
   await fn();
   await checkGpuErrors(page, problems);
@@ -129,7 +154,10 @@ async function step(name, problems, page, fn) {
  * `work`, rejected as soon as a problem is recorded: a base that can't load
  * stops at once instead of at a wait's timeout.
  */
-async function unlessProblem(problems, work) {
+async function unlessProblem(
+  problems: string[],
+  work: Promise<void>,
+): Promise<void> {
   let done = false;
   const watch = async () => {
     while (done === false && problems.length === 0) await sleep(100);
@@ -145,22 +173,27 @@ async function unlessProblem(problems, work) {
 }
 
 /** A step of the base run: step(), failing on the first problem. */
-function baseStep(name, problems, page, fn) {
+function baseStep(
+  name: string,
+  problems: string[],
+  page: Page,
+  fn: () => Promise<void>,
+): Promise<void> {
   return step(name, problems, page, async () => {
     try {
       await unlessProblem(problems, fn());
     } catch (e) {
       console.log(`FAIL ${name}`);
-      throw new Error(`${name}:\n  ${e.message}`, { cause: e });
+      throw new Error(`${name}:\n  ${message(e)}`, { cause: e });
     }
   });
 }
 
 /** Waits for the observation's `ui=` line: "menu:main", or null in game. */
-async function waitForUI(page, ui) {
+async function waitForUI(page: Page, ui: string | null): Promise<void> {
   await page.waitForFunction(
     (ui) => {
-      const text = globalThis.icaro.observe({ ents: 0, events: false });
+      const text = window.icaro.observe({ ents: 0, events: false });
       return ui === null ? !text.includes("ui=") : text.includes("ui=" + ui);
     },
     ui,
@@ -173,12 +206,12 @@ async function waitForUI(page, ui) {
  * (icaro.screen_rgba): the HUD is on the game canvas, which a page screenshot
  * may not capture on a software WebGPU device.
  */
-async function statusBar(page) {
+async function statusBar(page: Page): Promise<Buffer> {
   const bytes = await page.evaluate(() => {
-    const view = globalThis.icaro.screen_rgba(160, 0, true);
+    const view = window.icaro.screen_rgba(160, 0, true);
     const rows = Math.floor(view.height / 8);
     const left = Math.floor(view.width * 2 / 3);
-    const out = [];
+    const out: number[] = [];
     for (let y = 0; y < rows; y++) {
       const row = y * view.width * 4;
       out.push(...view.data.subarray(row + left * 4, row + view.width * 4));
@@ -192,7 +225,12 @@ async function statusBar(page) {
 const ICARO_PAKS = ["static/" + BASE_PAK_PATH, "static/" + ENGINE_PAK_PATH];
 
 /** The first visit to Icaro's base, and play in it. */
-async function playBase(page, problems, renderer, name) {
+async function playBase(
+  page: Page,
+  problems: string[],
+  renderer: RendererName,
+  name: string,
+): Promise<void> {
   await baseStep(`${name}: base boot`, problems, page, async () => {
     await page.goto(`${ORIGIN}/?base=icaro&renderer=${renderer}`);
     const play = page.locator("#intro button.intro-main");
@@ -285,7 +323,7 @@ async function playBase(page, problems, renderer, name) {
  * no. A page whose server ran in a Worker may have left none: its autosave on
  * pagehide doesn't finish, and a key with no question would go to the console.
  */
-async function declineContinue(page) {
+async function declineContinue(page: Page): Promise<void> {
   // the accessibility mirror's alert region holds a y/n question's text
   const asked = await page.evaluate(() => {
     const alert = document.getElementById("a11y-alert");
@@ -295,13 +333,16 @@ async function declineContinue(page) {
 }
 
 /** That the map runs in the server Worker, not on the page. */
-async function checkServerWorker(page, problems) {
+async function checkServerWorker(
+  page: Page,
+  problems: string[],
+): Promise<void> {
   const inWorker = page.workers().some((worker) =>
     new URL(worker.url()).pathname.includes("server_worker")
   );
   if (inWorker === false) problems.push("no server Worker started");
   const linked = await page.evaluate(() =>
-    globalThis.localServerLink() !== null && globalThis.localServer().active
+    window.localServerLink() !== null && window.localServer().active
   );
   if (linked !== true) {
     problems.push("the page runs the server, not the Worker");
@@ -313,7 +354,12 @@ async function checkServerWorker(page, problems) {
  * the server Worker runs, and saves in it. The
  * offline reload after it then also needs the Worker's script precached.
  */
-async function playBaseInWorker(page, problems, renderer, name) {
+async function playBaseInWorker(
+  page: Page,
+  problems: string[],
+  renderer: RendererName,
+  name: string,
+): Promise<void> {
   await baseStep(
     `${name}: base server Worker`,
     problems,
@@ -336,13 +382,17 @@ async function playBaseInWorker(page, problems, renderer, name) {
 }
 
 /** The same page reloaded with the server gone: sw.js answers everything. */
-async function replayOffline(page, problems, name) {
+async function replayOffline(
+  page: Page,
+  problems: string[],
+  name: string,
+): Promise<void> {
   await baseStep(
     `${name}: base offline reload`,
     problems,
     page,
     async () => {
-      const fromWorker = new Set();
+      const fromWorker = new Set<string>();
       page.on("response", (response) => {
         const path = new URL(response.url()).pathname.slice(1);
         if (response.ok() && response.fromServiceWorker()) fromWorker.add(path);
@@ -363,12 +413,22 @@ async function replayOffline(page, problems, name) {
 }
 
 /** Saves what the page shows, for a failed run. */
-async function screenshot(page, name) {
+async function screenshot(page: Page, name: string): Promise<void> {
   if (page.isClosed()) return;
   mkdirSync(OUT, { recursive: true });
   const path = `${OUT}${name}.png`;
   await page.screenshot({ path }).catch(() => {});
   console.log(`screenshot: ${path}`);
+}
+
+/** One backend's visit to the base, reloaded once the server is gone. */
+interface BaseVisit {
+  name: string;
+  context: BrowserContext;
+  page: Page;
+  problems: string[];
+  /** whether everything before the reload passed */
+  ok: boolean;
 }
 
 /**
@@ -377,17 +437,25 @@ async function screenshot(page, name) {
  * backend has its own context, so its own worker and caches. Returns whether
  * every backend passed.
  */
-async function runBase(browser, renderers, browserName) {
+async function runBase(
+  browser: Browser,
+  renderers: RendererName[],
+  browserName: BrowserName,
+): Promise<boolean> {
   const stopServer = await startBuiltServer();
-  const visits = [];
+  const visits: BaseVisit[] = [];
   let passed = true;
-  const attempt = async (name, page, fn) => {
+  const attempt = async (
+    name: string,
+    page: Page,
+    fn: () => Promise<void>,
+  ): Promise<boolean> => {
     try {
       await fn();
       return true;
     } catch (e) {
       passed = false;
-      console.error(e.message);
+      console.error(message(e));
       await screenshot(page, `smoke-base-${name.replace(" ", "-")}`);
       return false;
     }
@@ -396,10 +464,9 @@ async function runBase(browser, renderers, browserName) {
     for (const renderer of renderers) {
       const name = label(browserName, renderer);
       const context = await browser.newContext({ viewport: VIEWPORT });
-      const problems = [];
+      const problems: string[] = [];
       const page = await openPage(context, problems);
-      const visit = { name, context, page, problems };
-      visit.ok = await attempt(
+      const ok = await attempt(
         name,
         page,
         async () => {
@@ -407,7 +474,7 @@ async function runBase(browser, renderers, browserName) {
           await playBaseInWorker(page, problems, renderer, name);
         },
       );
-      visits.push(visit);
+      visits.push({ name, context, page, problems, ok });
     }
     // offline: nothing listens on the port any more
     await stopServer();
@@ -433,22 +500,26 @@ async function runBase(browser, renderers, browserName) {
   return passed;
 }
 
-async function runRenderer(context, renderer, name) {
-  const problems = [];
+async function runRenderer(
+  context: BrowserContext,
+  renderer: RendererName,
+  name: string,
+): Promise<void> {
+  const problems: string[] = [];
   let page = await openPage(context, problems);
-  const checkBackend = (backend) => {
+  const checkBackend = (backend: RendererName) => {
     if (backend !== renderer) {
       problems.push(
         `asked for ${renderer} but three.js runs the ${backend} backend`,
       );
     }
   };
-  const expect = async (map) => {
+  const expect = async (map: string) => {
     const query = `map=${map}&renderer=${renderer}`;
     checkBackend((await loadMap(page, query, map)).backend);
   };
   // The last WebGPU errors a page raised fail the step it closes after
-  const close = async (after) => {
+  const close = async (after: string) => {
     await closePage(page, problems);
     if (problems.length > 0) {
       console.log(`FAIL ${name}: closing the page after ${after}`);
@@ -503,7 +574,7 @@ async function runRenderer(context, renderer, name) {
       pipelines = labels.length;
       return added;
     };
-    const noNewPipelines = async (what) => {
+    const noNewPipelines = async (what: string) => {
       const added = await newPipelines();
       if (added.length > 0) {
         problems.push(
@@ -573,7 +644,11 @@ async function runRenderer(context, renderer, name) {
 }
 
 /** The LibreQuake run on each backend. Returns whether every one passed. */
-async function runLibreQuake(browser, renderers, browserName) {
+async function runLibreQuake(
+  browser: Browser,
+  renderers: RendererName[],
+  browserName: BrowserName,
+): Promise<boolean> {
   const stopServer = await startServer();
   let passed = true;
   try {
@@ -589,12 +664,12 @@ async function runLibreQuake(browser, renderers, browserName) {
         await runRenderer(context, renderer, label(browserName, renderer));
       } catch (e) {
         passed = false;
-        console.error(e.message);
+        console.error(message(e));
       }
     }
     await context.close();
   } finally {
-    stopServer();
+    await stopServer();
   }
   return passed;
 }
@@ -604,7 +679,10 @@ async function runLibreQuake(browser, renderers, browserName) {
  * get no device. Chromium is never asked, so a Chromium that loses WebGPU fails
  * (CI relies on that).
  */
-async function renderersIn(browser, name) {
+async function renderersIn(
+  browser: Browser,
+  name: BrowserName,
+): Promise<RendererName[]> {
   if (name === "chromium" || RENDERERS.includes("webgpu") === false) {
     return RENDERERS;
   }
@@ -620,7 +698,7 @@ async function renderersIn(browser, name) {
     );
     return RENDERERS.filter((r) => r !== "webgpu");
   } finally {
-    stopServer();
+    await stopServer();
   }
 }
 
@@ -628,7 +706,7 @@ async function renderersIn(browser, name) {
  * Both parts in one browser. Returns whether all that ran passed; `ran` gets
  * "browser: renderers" for the last line.
  */
-async function runBrowser(name) {
+async function runBrowser(name: BrowserName): Promise<boolean> {
   const browser = await launchBrowser({
     browser: name,
     headless: process.env.HEADED !== "1",
@@ -660,7 +738,7 @@ async function runBrowser(name) {
   }
 }
 
-const ran = [];
+const ran: string[] = [];
 let passed = true;
 for (const name of SELECTED) passed = await runBrowser(name) && passed;
 if (!passed) {

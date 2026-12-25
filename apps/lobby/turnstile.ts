@@ -12,7 +12,7 @@
 // That hostname is the real check on where a request comes from: Siteverify
 // reports the page that ran the widget, which a script can't forge. A
 // request's Origin header only stops other sites' pages in a browser
-// (apps/lobby/worker/src/gate.js).
+// (apps/lobby/worker/src/gate.ts).
 //
 // Configuration (environment variables for Deno, vars and secrets for the
 // Worker):

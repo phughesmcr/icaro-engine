@@ -50,13 +50,13 @@ jobs:
             echo "smoke=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Browser smoke test (tools/browser/smoke.js): headless Chromium from
+  # Browser smoke test (tools/browser/smoke.ts): headless Chromium from
   # Playwright plays Icaro's base from the built client (deno task
   # client-build, which needs no game data) and reloads it offline, then loads
   # LibreQuake maps from the Vite dev server, changes map and turns fog on and
   # off. It fails on any console error, page error or WebGPU validation error.
   # The runner has no GPU, so both backends run on SwiftShader (SWIFTSHADER=1
-  # in tools/browser/lib.js).
+  # in tools/browser/lib.ts).
   browser-smoke:
     needs: scope
     if: needs.scope.outputs.smoke == 'true'

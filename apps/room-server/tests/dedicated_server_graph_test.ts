@@ -6,23 +6,25 @@
 // server doesn't load it. The lobby server and tools/fetch_data.js (the
 // fetch-data graph) import no three module either.
 
-import { parse } from "@babel/parser";
-import { analyse } from "../../../tools/layer_graph.ts";
+import { relativeImports } from "../../../tests/support/import_graph.ts";
+import { analyse, type LayerAnalysis } from "../../../tools/layer_graph.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 
-/** The files reachable from `entry`: path -> the file that first imported it. */
-function reachable(edges, entry) {
-  const adj = new Map();
-  for (const e of edges) {
-    if (!adj.has(e.from)) adj.set(e.from, []);
-    adj.get(e.from).push(e.to);
-  }
-  const seen = new Map([[entry, null]]);
+/** One import: the importing file and the file it names */
+type Edge = Pick<LayerAnalysis["edges"][number], "from" | "to">;
+
+/** The files reached: path -> the file that first imported it, null: entry */
+type Reached = Map<string, string | null>;
+
+/** The files reachable from `entry`. */
+function reachable(edges: readonly Edge[], entry: string): Reached {
+  const adj = Map.groupBy(edges, (e) => e.from);
+  const seen: Reached = new Map([[entry, null]]);
   const queue = [entry];
-  while (queue.length > 0) {
-    const f = queue.shift();
-    for (const to of adj.get(f) ?? []) {
+  // queue grows as it is walked
+  for (const f of queue) {
+    for (const { to } of adj.get(f) ?? []) {
       if (seen.has(to)) continue;
       seen.set(to, f);
       queue.push(to);
@@ -32,9 +34,11 @@ function reachable(edges, entry) {
 }
 
 /** The import chain from the entry to `file`, for the failure message. */
-function chain(seen, file) {
-  const out = [];
-  for (let f = file; f !== null; f = seen.get(f)) out.unshift(f);
+function chain(seen: Reached, file: string): string {
+  const out: string[] = [];
+  for (let f: string | null = file; f !== null; f = seen.get(f) ?? null) {
+    out.unshift(f);
+  }
   return out.join(" -> ");
 }
 
@@ -73,53 +77,15 @@ const GAME_CLIENT_FILES = [
   "src/games/shared/qc_services.ts",
 ];
 
-/** `file`'s relative imports: static, re-exports and string-literal import(). */
-function relativeImports(file, text) {
-  const ast = parse(text, {
-    sourceType: "module",
-    plugins: file.endsWith(".ts") ? ["typescript"] : [],
-  });
-  const specs = [];
-  const visit = (node) => {
-    if (node === null || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      for (const c of node) visit(c);
-      return;
-    }
-    if (
-      (node.type === "ImportDeclaration" && node.importKind !== "type") ||
-      ((node.type === "ExportAllDeclaration" ||
-        node.type === "ExportNamedDeclaration") &&
-        node.source !== null && node.source !== undefined &&
-        node.exportKind !== "type") ||
-      (node.type === "ImportExpression" &&
-        node.source.type === "StringLiteral")
-    ) {
-      specs.push(node.source.value);
-    }
-    for (const k in node) {
-      if (k !== "loc" && k !== "start" && k !== "end") visit(node[k]);
-    }
-  };
-  visit(ast.program);
-  const out = [];
-  for (const spec of specs) {
-    if (!spec.startsWith("./") && !spec.startsWith("../")) continue;
-    const parts = file.split("/").slice(0, -1);
-    for (const seg of spec.split("/")) {
-      if (seg === "..") parts.pop();
-      else if (seg !== ".") parts.push(seg);
-    }
-    out.push(parts.join("/"));
-  }
-  return out;
-}
-
 /**
  * `edges` with `file`'s own edges replaced by those parsed from its source
  * plus `extra` (a negative control's injected imports).
  */
-function withInjected(edges, file, extra) {
+function withInjected(
+  edges: readonly Edge[],
+  file: string,
+  extra: string,
+): Edge[] {
   const text = Deno.readTextFileSync(ROOT + file) + "\n" + extra + "\n";
   return edges.filter((e) => e.from !== file).concat(
     relativeImports(file, text).map((to) => ({ from: file, to })),
@@ -127,7 +93,10 @@ function withInjected(edges, file, extra) {
 }
 
 /** The client, renderer and agent files reachable from entry, as chains. */
-function clientChains(edges, entry = "apps/room-server/game_server.ts") {
+function clientChains(
+  edges: readonly Edge[],
+  entry = "apps/room-server/game_server.ts",
+): string[] {
   const seen = reachable(edges, entry);
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/client/") || f.startsWith("src/render/") ||
@@ -231,7 +200,7 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
     );
   }
 
-  const controls = [
+  const controls: [file: string, extra: string, tail: string][] = [
     // a static import in the entry point
     [
       "apps/room-server/game_server.ts",
