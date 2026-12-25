@@ -8,7 +8,7 @@ import {
   deriveSrcLayer,
   DUPLICATE_GLOBALS,
   violationKey,
-} from "../layer_graph.js";
+} from "../layer_graph.ts";
 
 Deno.test("the repository keeps the layer rules", () => {
   const problems = check(analyse());
