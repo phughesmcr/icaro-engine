@@ -5,7 +5,7 @@
 // (tests/support/server_calls.ts).
 
 import type { GameModule } from "../../src/game-api/game_module.ts";
-import type { Server, ServerStatic } from "../../src/server/state.ts";
+import { Server, type ServerStatic } from "../../src/server/state.ts";
 import { localServerDeps } from "../../src/host/local_server.ts";
 import { netState } from "../../src/net/globals.ts";
 import { svGame } from "../../src/server/server_init.ts";
@@ -55,4 +55,9 @@ export function serverTable(fields: object): EdictTable & { time: number } {
     },
     ...fields,
   };
+}
+
+/** A server with these fields set, the rest as a new one has them */
+export function newServer<T extends Partial<Server>>(fields: T): Server & T {
+  return Object.assign(new Server(), fields);
 }

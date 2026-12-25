@@ -1,6 +1,5 @@
 // MD4 and QSS's 32-bit fold of it (src/util/mdfour.ts), checked against
 // RFC 1320's test suite.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import {
@@ -8,8 +7,8 @@ import {
   comBlockFullChecksum,
 } from "../../src/util/mdfour.ts";
 
-const text = (s) => new TextEncoder().encode(s);
-const hex = (bytes) =>
+const text = (s: string) => new TextEncoder().encode(s);
+const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 Deno.test("mdfour: RFC 1320 test suite", () => {

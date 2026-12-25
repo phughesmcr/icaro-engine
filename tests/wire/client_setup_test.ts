@@ -1,7 +1,7 @@
 // Tests for the client half of hostInit in client_setup.ts. Nothing is mounted
 // here, so the search path has no gfx.wad.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { ParticleSink } from "../../src/client/particle_sink.ts";
 import { assert } from "../support/assert.ts";
 
 const { clHostRegister } = await import(
@@ -14,7 +14,7 @@ Deno.test("loadWad stops at a missing gfx.wad, naming it, as in C", () => {
   try {
     clhost.loadWad();
   } catch (e) {
-    message = e.message;
+    message = e instanceof Error ? e.message : String(e);
   }
 
   assert(message.includes("couldn't load gfx.wad"), "error: " + message);
@@ -23,10 +23,22 @@ Deno.test("loadWad stops at a missing gfx.wad, naming it, as in C", () => {
 Deno.test("clHostRegister installs the platform's particle sink behind clParticles", async () => {
   const { clParticles } = await import("../../src/client/frame.ts");
   const { clState } = await import("../../src/client/client_state.ts");
-  const calls = [];
-  const sink = new Proxy({}, {
-    get: (_, name) => () => calls.push(name),
-  });
+  const calls: string[] = [];
+  const record = (name: keyof ParticleSink) => () => {
+    calls.push(name);
+  };
+  const sink: ParticleSink = {
+    runParticleEffect: record("runParticleEffect"),
+    rocketTrail: record("rocketTrail"),
+    entityParticles: record("entityParticles"),
+    particleExplosion: record("particleExplosion"),
+    particleExplosion2: record("particleExplosion2"),
+    blobExplosion: record("blobExplosion"),
+    lavaSplash: record("lavaSplash"),
+    teleportSplash: record("teleportSplash"),
+    particleWeather: record("particleWeather"),
+    clear: record("clear"),
+  };
   const org = new Float32Array(3);
 
   try {

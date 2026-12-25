@@ -1,6 +1,7 @@
 // Dynamic resolution's controller (src/util/dynres.ts), driven with synthetic
 // frame times: no renderer, no browser.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import type { DynResStateLike } from "../../src/platform/ports/host_hidden_port.ts";
 
 const {
   dynresExpected,
@@ -13,12 +14,27 @@ const {
   DYNRES_UP_DELAY_MAX,
 } = await import("../../src/util/dynres.ts");
 
+/** The synthetic time, in seconds, which each frame moves on. */
+interface Clock {
+  t: number;
+}
+
+/** A frame's length in seconds at a resolution level. */
+type FrameTime = (level: number) => number;
+
 /**
  * Feeds frames for `seconds`. `interval` is a number or a function of the
  * current level. Returns the level changes seen, in order.
  */
-function run(st, clock, interval, seconds, maxfps, minRefresh = 0) {
-  const changes = [];
+function run(
+  st: DynResStateLike,
+  clock: Clock,
+  interval: number | FrameTime,
+  seconds: number,
+  maxfps: number,
+  minRefresh = 0,
+): number[] {
+  const changes: number[] = [];
   const end = clock.t + seconds;
   while (clock.t < end) {
     clock.t += typeof interval === "function" ? interval(st.level) : interval;
@@ -28,7 +44,7 @@ function run(st, clock, interval, seconds, maxfps, minRefresh = 0) {
   return changes;
 }
 
-function near(a, b) {
+function near(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-9;
 }
 
@@ -71,7 +87,7 @@ Deno.test("GPU-bound frames step down, one step per settle", () => {
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72); // learn the refresh interval
   // frame time follows the pixels drawn, still too slow at the floor
-  const gpu = (level) => 0.06 * DYNRES_STEPS[level] ** 2 + 0.01;
+  const gpu = (level: number) => 0.06 * DYNRES_STEPS[level] ** 2 + 0.01;
   const first = run(st, clock, gpu, 1, 72);
   if (first.length !== 1 || first[0] !== 1) {
     throw new Error(`one step down within a second: ${first}`);
@@ -145,7 +161,7 @@ Deno.test("a floor under 10% faster is given back, a faster one kept", () => {
     const st = dynresNewState();
     const clock = { t: 100 };
     run(st, clock, 1 / 60, 3, 250);
-    const gpu = (l) => (l === DYNRES_STEPS.length - 1 ? floor : 0.04);
+    const gpu = (l: number) => (l === DYNRES_STEPS.length - 1 ? floor : 0.04);
     run(st, clock, gpu, 12, 250);
     if (st.level !== level) throw new Error(`${floor}: level ${st.level}`);
   }
@@ -156,7 +172,7 @@ Deno.test("a heavier scene at the floor stays at the floor", () => {
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   let full = 0.045;
-  const gpu = (l) =>
+  const gpu = (l: number) =>
     Math.max(1 / 60, full * (0.2 + 0.8 * DYNRES_STEPS[l] ** 2));
   run(st, clock, gpu, 20, 250);
   if (st.level !== 4) throw new Error(`floor first: ${st.level}`);
@@ -203,7 +219,7 @@ Deno.test("touch: under 48 fps steps down, and 60 steps back up", () => {
   const clock = { t: 100 };
   const min = DYNRES_TOUCH_REFRESH;
   run(st, clock, 1 / 120, 5, 250, min);
-  const gpu = (level) => (level === 0 ? 1 / 40 : 1 / 60);
+  const gpu = (level: number) => (level === 0 ? 1 / 40 : 1 / 60);
   const down = run(st, clock, gpu, 3, 250, min);
   if (down.join() !== "1") throw new Error(`down: ${down}`);
   run(st, clock, 1 / 60, 10, 250, min);
@@ -225,7 +241,7 @@ Deno.test("a sustained 120 Hz is expected: 60 fps on it steps down", () => {
   const clock = { t: 100 };
   run(st, clock, 1 / 120, 5, 250);
   if (!near(st.vsync, 1 / 120)) throw new Error(`refresh ${st.vsync}`);
-  const gpu = (level) => (level === 0 ? 1 / 60 : 1 / 120);
+  const gpu = (level: number) => (level === 0 ? 1 / 60 : 1 / 120);
   const changes = run(st, clock, gpu, 3, 250);
   if (changes.join() !== "1") throw new Error(`stepped: ${changes}`);
 });
@@ -247,7 +263,7 @@ Deno.test("a really slow GPU steps down and stays down", () => {
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   // 30 fps at full scale and one step down, 60 from there
-  const gpu = (level) => (level < 2 ? 1 / 30 : 1 / 60);
+  const gpu = (level: number) => (level < 2 ? 1 / 30 : 1 / 60);
   run(st, clock, gpu, 60, 250);
   if (st.level !== 2 && st.level !== 1) throw new Error(`level ${st.level}`);
   if (!near(st.vsync, 1 / 60)) throw new Error(`refresh ${st.vsync}`);
@@ -274,7 +290,13 @@ Deno.test("gaps over a quarter second are not samples", () => {
 });
 
 /** Runs until the level changes; returns { t, level } or null. */
-function next(st, clock, interval, limit, maxfps) {
+function next(
+  st: DynResStateLike,
+  clock: Clock,
+  interval: FrameTime,
+  limit: number,
+  maxfps: number,
+): { t: number; level: number } | null {
   const end = clock.t + limit;
   while (clock.t < end) {
     clock.t += interval(st.level);
@@ -289,7 +311,7 @@ Deno.test("steps up as a probe after the delay; a failed probe doubles it", () =
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   // full scale too slow, one step down keeps up
-  const gpu = (level) => (level === 0 ? 1 / 30 : 1 / 60);
+  const gpu = (level: number) => (level === 0 ? 1 / 30 : 1 / 60);
   let down = next(st, clock, gpu, 2, 72);
   if (down === null || down.level !== 1) throw new Error("down");
 
@@ -318,7 +340,7 @@ Deno.test("a probe that holds resets the back-off", () => {
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   let heavy = true;
-  const gpu = (level) => (heavy && level === 0 ? 1 / 30 : 1 / 60);
+  const gpu = (level: number) => (heavy && level === 0 ? 1 / 30 : 1 / 60);
   run(st, clock, gpu, 1.6, 72); // down to 1
   run(st, clock, gpu, DYNRES_UP_DELAY + 2, 72); // probe to 0
   run(st, clock, gpu, 2, 72); // fails: back to 1, delay doubled

@@ -1,7 +1,6 @@
 // A client program built against FTE's or DarkPlaces' CSQC header
 // (src/vm/layout.ts): its system globals and fields are where its
 // compiler put them, and the engine finds them by name.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import * as common from "../../src/console/print.ts";
@@ -22,7 +21,7 @@ import {
 import {
   edAlloc,
   edFindFieldOffset,
-  edFindFunction,
+  edFindFunctionIndex,
 } from "../../src/vm/edict.ts";
 import {
   prAllocClientEdicts,
@@ -40,6 +39,7 @@ import {
 import {
   clQcvm,
   prClearProgs,
+  prGlobalStruct,
   prProfile,
   prSwitchQCVM,
   qcvm,
@@ -48,7 +48,7 @@ import { prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 
-const printed = [];
+const printed: string[] = [];
 common.conSetPrintFunctions(
   (fmt, ...args) => {
     let i = 0;
@@ -64,12 +64,21 @@ const NQ_NEXTTHINK = 46;
 const NQ_ORIGIN = 10;
 const NQ_MODEL = 29;
 
+/** The system globals layoutProgs declares */
+type SystemGlobal = "time" | "v_forward" | "self" | "frametime" | "other";
+
 /**
  * A csprogs whose globals and fields are in an order of their own. Its main
  * writes nextthink, origin_y and a field of its own on self, and copies time
  * to result. `lacks` leaves a global out.
  */
-function layoutProgs(crc, { lacks = [], wrongType = false } = {}) {
+function layoutProgs(
+  crc: number,
+  { lacks = [], wrongType = false }: {
+    lacks?: readonly SystemGlobal[];
+    wrongType?: boolean;
+  } = {},
+) {
   const p = new ProgsWriter();
   // fields: out of order, and the std ones nowhere near their offsets
   p.field("custom", ev_float, 3);
@@ -83,7 +92,7 @@ function layoutProgs(crc, { lacks = [], wrongType = false } = {}) {
   p.field("model", wrongType ? ev_float : ev_string, 10);
   p.field("think", ev_function, 11);
 
-  const fieldGlobal = (name, ofs) => {
+  const fieldGlobal = (name: string, ofs: number) => {
     const g = p.global("." + name, ev_field);
     p.globals.push({ ofs: g, int: ofs });
     return g;
@@ -99,8 +108,15 @@ function layoutProgs(crc, { lacks = [], wrongType = false } = {}) {
   const originYField = fieldGlobal("origin_y", 21);
 
   // the system globals, in the order a header of its own would declare them
-  const globals = {};
-  const declare = (name, type, size = 1) => {
+  // 0 for one it lacks
+  const globals: Record<SystemGlobal, number> = {
+    time: 0,
+    v_forward: 0,
+    self: 0,
+    frametime: 0,
+    other: 0,
+  };
+  const declare = (name: SystemGlobal, type: number, size = 1) => {
     if (!lacks.includes(name)) globals[name] = p.global(name, type, size);
   };
   declare("time", ev_float);
@@ -129,7 +145,10 @@ function layoutProgs(crc, { lacks = [], wrongType = false } = {}) {
 }
 
 /** Loads data into the client's VM, which is active for body */
-function inClient(data, body) {
+function inClient(
+  data: ArrayBuffer,
+  body: (loaded: boolean) => void,
+): void {
   const saved = prProfile.headerCrc;
   prProfile.headerCrc = CRC;
   printed.length = 0;
@@ -156,14 +175,17 @@ Deno.test("a header kind is known by its CRC", () => {
 });
 
 for (
-  const [crc, kind] of [[22390, "fte"], [52195, "dp"]]
+  const [crc, kind] of [[22390, "fte"], [52195, "dp"]] as const
 ) {
   Deno.test(`a ${kind} header's system fields and globals are found by name`, () => {
     const progs = layoutProgs(crc);
     inClient(progs.data, (loaded) => {
       assertEqual(loaded, true, "loads");
       assertEqual(qcvm.prHeaderKind, kind, "kind");
-      assert(qcvm.progs.entityfields >= ENTVARS_COUNT, "room for EntVars");
+      assert(
+        (qcvm.progs?.entityfields ?? 0) >= ENTVARS_COUNT,
+        "room for EntVars",
+      );
 
       // fields: the std ones at EntVars' offsets, the program's own after
       assertEqual(edFindFieldOffset("nextthink"), NQ_NEXTTHINK, "nextthink");
@@ -176,7 +198,7 @@ for (
       const ints = qcvm.prGlobalsInt;
       for (let i = 28; i < 92; i++) ints[i] = CANARY;
       const ent = edAlloc();
-      const struct = qcvm.prGlobalStruct;
+      const struct = prGlobalStruct();
       struct.self = prEdictToProg(ent);
       struct.time = 12.5;
       struct.frametime = 0.25;
@@ -192,7 +214,7 @@ for (
       assertEqual(struct.self, prEdictToProg(ent), "self read back");
 
       // a program's writes through its own field offsets reach EntVars
-      prExecuteProgram(qcvm.prFunctions.indexOf(edFindFunction("main")));
+      prExecuteProgram(edFindFunctionIndex("main"));
       assertEqual(ent.v.nextthink, 5, "nextthink");
       assertEqual(ent.v.origin[1], 7, "origin_y");
       assertEqual(
@@ -224,7 +246,7 @@ Deno.test("a global the header lacks is a spare slot", () => {
     assertEqual(loaded, true, "loads");
     const ints = qcvm.prGlobalsInt;
     for (let i = 28; i < 92; i++) ints[i] = CANARY;
-    const struct = qcvm.prGlobalStruct;
+    const struct = prGlobalStruct();
     struct.v_forward.set([4, 5, 6]);
     struct.frametime = 0.5;
     assertEqual(struct.v_forward[1], 5, "the spare slot holds a vector");
@@ -241,7 +263,7 @@ Deno.test("a global the header lacks is a spare slot", () => {
 });
 
 Deno.test("a header without self or time is refused", () => {
-  for (const name of ["self", "time"]) {
+  for (const name of ["self", "time"] as const) {
     const progs = layoutProgs(22390, { lacks: [name] });
     // main reads the one it lacks, so the file is built without main's use
     inClient(progs.data, (loaded) => {
@@ -292,12 +314,12 @@ Deno.test("a thread wakes with the self and time of a header of its own", () => 
     qcvm.prNumbuiltins = 256;
     const ints = qcvm.prGlobalsInt;
     for (let i = 28; i < 92; i++) ints[i] = CANARY;
-    const struct = qcvm.prGlobalStruct;
+    const struct = prGlobalStruct();
     const first = edAlloc();
     const second = edAlloc();
     struct.self = prEdictToProg(first);
     struct.time = 20;
-    prExecuteProgram(qcvm.prFunctions.indexOf(edFindFunction("sleeper")));
+    prExecuteProgram(edFindFunctionIndex("sleeper"));
     assertEqual(ints[seen], 0, "the rest waits");
     struct.self = prEdictToProg(second);
     struct.time = 20.5;

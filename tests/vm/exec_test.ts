@@ -1,11 +1,11 @@
 // exec.ts: the QuakeC interpreter's opcodes and addresses.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
+import { assert, assertExists } from "../support/assert.ts";
 import { prExecuteProgram, prOpName, prRunError } from "../../src/vm/exec.ts";
-import { PRBadEdictError } from "../../src/vm/edict_mem.ts";
-import { serverState } from "../support/server_state.ts";
+import { Edict, PRBadEdictError } from "../../src/vm/edict_mem.ts";
+import { newServer, serverState } from "../support/server_state.ts";
 import {
+  type Builtin,
   prGlobalStruct,
   progsDeps,
   prProfile,
@@ -18,6 +18,7 @@ import {
   prZoneString,
 } from "../../src/vm/progs_strings.ts";
 import {
+  DFunction,
   ev_entity,
   ev_float,
   ev_function,
@@ -70,7 +71,13 @@ import * as pr_comp from "../../src/vm/opcodes.ts";
 import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
 import * as common from "../../src/console/print.ts";
 import { prLoadProgs } from "../../src/vm/progs_init.ts";
-import { ProgsWriter, statementCode } from "../support/synthetic_progs.ts";
+import {
+  type BuildOptions,
+  ProgsWriter,
+  type Statement,
+  statementCode,
+} from "../support/synthetic_progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 import {
   pfMemalloc,
   pfMemcpy,
@@ -97,14 +104,15 @@ import {
   prThreadsRun,
   prThreadsSave,
 } from "../../src/vm/thread.ts";
+import { pfFixme } from "../../src/vm/builtins/core.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 
 await import("../support/server_calls.ts");
 
-function expectHostError(action, expectedMessage) {
+function expectHostError(action: () => void, expectedMessage: string): void {
   const sentinel = new Error("Host_Error sentinel");
-  let actualMessage = null;
-  let caught = null;
+  let actualMessage: string | null = null;
+  let caught: unknown = null;
 
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
@@ -141,7 +149,7 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
       "Program error",
     );
 
-    qcvm.prGlobalStruct = { self: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     expectHostError(
       () => prExecuteProgram(0),
       "PR_ExecuteProgram: NULL function",
@@ -153,12 +161,19 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
   }
 });
 
+const opcodes = new Map<string, unknown>(Object.entries(pr_comp));
+
+/** A function bound to builtin `number` */
+function boundTo(number: number): DFunction {
+  return Object.assign(new DFunction(), { firstStatement: -number });
+}
+
 // The interpreter switches (exec.ts for id's opcodes and the hot FTE ones,
 // exec_ext.ts for the rest of FTE's) use integer literals for their case
 // labels (V8 only builds a jump table for those), each with its OP_ name in a
 // comment. Check every label against opcodes.ts, so a renumbered opcode can't
 // go unnoticed.
-function switchCases(file, head) {
+function switchCases(file: string, head: RegExp): string[] {
   const source = Deno.readTextFileSync(
     new URL("../../src/vm/" + file, import.meta.url),
   );
@@ -180,13 +195,13 @@ function switchCases(file, head) {
 
   // every case must be an integer literal labelled with its OP_ name
   const cases = (body.match(/^\s*case\b[^\n]*/gm) ?? []).map((l) => l.trim());
-  const found = [];
+  const found: string[] = [];
   for (const line of cases) {
     const m = /^case (\d+):\s*\{?\s*\/\/ (OPX?_\w+)/.exec(line);
     if (m === null) {
       throw new Error(`case without an OP_ label: ${line}`);
     }
-    const want = pr_comp[m[2]];
+    const want = opcodes.get(m[2]);
     if (want !== Number(m[1])) {
       throw new Error(`case ${m[1]} is labelled ${m[2]}, which is ${want}`);
     }
@@ -247,7 +262,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
     prXstatement: qcvm.prXstatement,
   };
   const text = ["", "a", "ab", "abc", "abd", "b", "\xe9", "e", "abc"];
-  const bytes = [];
+  const bytes: number[] = [];
   const offsets = [];
   for (const s of text) {
     offsets.push(bytes.length);
@@ -265,19 +280,10 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const gf = new Float32Array(globalsBuffer);
   const gi = new Int32Array(globalsBuffer);
-  const fn = {
-    firstStatement: 0,
-    parmStart: 0,
-    locals: 0,
-    profile: 0,
-    sName: 0,
-    sFile: 0,
-    numparms: 0,
-    parmSize: [],
-  };
+  const fn = new DFunction();
 
   try {
-    qcvm.prFunctions = [null, fn];
+    qcvm.prFunctions = [new DFunction(), fn];
     prSetStringsData(new Uint8Array(bytes));
     qcvm.prGlobalsFloat = gf;
     qcvm.prGlobalsInt = gi;
@@ -288,7 +294,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
 
-    const str = (o) => {
+    const str = (o: number) => {
       let r = "";
       if (o < 0 || o >= bytes.length) return r;
       for (let i = o; i < bytes.length && bytes[i] !== 0; i++) {
@@ -297,7 +303,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       return r;
     };
 
-    const cmp = (a, b) => {
+    const cmp = (a: string, b: string) => {
       const n = Math.min(a.length, b.length);
       for (let i = 0; i < n; i++) {
         const d = a.charCodeAt(i) - b.charCodeAt(i);
@@ -347,19 +353,12 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
   const globalsInt = new Int32Array(globalsBuffer);
-  const world = { index: 0 };
-  const entity = { index: 1 };
-  const server = { active: true, state: ss_loading, edicts: [world, entity] };
-  const testFunction = {
-    firstStatement: 0,
-    parmStart: 0,
-    locals: 0,
-    profile: 0,
-    sName: 0,
-    sFile: 0,
-    numparms: 0,
-    parmSize: [],
-  };
+  const server = newServer({
+    active: true,
+    state: ss_loading,
+    edicts: [new Edict(0, 8), new Edict(1, 8)],
+  });
+  const testFunction = new DFunction();
 
   const entityGlobal = 28;
   const fieldGlobal = 29;
@@ -368,7 +367,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   globalsInt[fieldGlobal] = 7;
 
   try {
-    qcvm.prFunctions = [null, testFunction];
+    qcvm.prFunctions = [new DFunction(), testFunction];
     prSetStringsData(new Uint8Array([0]));
     qcvm.prCode = statementCode([
       { op: OP_ADDRESS, a: entityGlobal, b: fieldGlobal, c: addressGlobal },
@@ -436,7 +435,11 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
  * Loads p as the server's progs, runs body with what the console printed, and
  * puts back the VM's functions and statements
  */
-function withProgs(p, body, options = {}) {
+function withProgs(
+  p: ProgsWriter,
+  body: (printed: string[]) => void,
+  options: Partial<BuildOptions> = {},
+): void {
   const CRC = 5927;
   const saved = {
     crc: prProfile.headerCrc,
@@ -445,7 +448,7 @@ function withProgs(p, body, options = {}) {
     xstatement: qcvm.prXstatement,
     sv: serverState.sv,
   };
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
@@ -453,7 +456,12 @@ function withProgs(p, body, options = {}) {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(p.build({ crc: CRC, ...options }));
-    serverState.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
+    serverState.sv = newServer({
+      edicts: [],
+      numEdicts: 0,
+      maxEdicts: 0,
+      state: 0,
+    });
     body(printed);
   } finally {
     common.conSetPrintFunctions(null, null);
@@ -469,8 +477,13 @@ function withProgs(p, body, options = {}) {
 // table's end too
 Deno.test("OP_CALL of a function number outside the table is a PR_RunError", () => {
   const p = new ProgsWriter();
-  const callers = {};
-  for (const [name, value] of [["nullfn", 0], ["badfn", 99], ["negfn", -1]]) {
+  const callers: Record<string, number> = {};
+  for (
+    const [name, value] of [["nullfn", 0], ["badfn", 99], [
+      "negfn",
+      -1,
+    ]] as const
+  ) {
     const ofs = p.global(name, ev_function);
     p.globals.push({ ofs, int: value });
     callers[name] = p.function("call_" + name, {}, () => [
@@ -561,7 +574,9 @@ Deno.test("running off the end of the statements still reports the error", () =>
   const f = p.function("unterminated", {}, () => [[OP_ADD_F, x, x, x]]);
   withProgs(p, (printed) => {
     prInitBuiltins();
-    for (const [fn, name] of [[f, "unterminated"], [traced, "traced"]]) {
+    for (
+      const [fn, name] of [[f, "unterminated"], [traced, "traced"]] as const
+    ) {
       printed.length = 0;
       expectHostError(() => prExecuteProgram(fn.number), "Program error");
       const out = printed.join("\n");
@@ -612,7 +627,7 @@ Deno.test("OP_MUL_V rounds each product and sum to float32", () => {
 // FTEQW's version 7: the statements and defs are 16 or 32 bits wide, and the
 // opcodes past id's are FTE's
 Deno.test("a version 7 progs runs FTE's integer opcodes, at both widths", () => {
-  for (const bits of [16, 32]) {
+  for (const bits of [16, 32] as const) {
     const p = new ProgsWriter();
     const a = p.int(-7);
     const b = p.int(2);
@@ -633,8 +648,8 @@ Deno.test("a version 7 progs runs FTE's integer opcodes, at both widths", () => 
     ]);
 
     withProgs(p, () => {
-      assert(qcvm.progs.version === 7, "version");
-      assert(qcvm.progs.bits === bits, "bits");
+      assert(qcvm.progs?.version === 7, "version");
+      assert(qcvm.progs?.bits === bits, "bits");
       prExecuteProgram(f.number);
       const gi = qcvm.prGlobalsInt;
       assert(gi[sum] === -5, bits + " sum");
@@ -648,7 +663,11 @@ Deno.test("a version 7 progs runs FTE's integer opcodes, at both widths", () => 
 });
 
 Deno.test("a version 7 progs the VM can't run is refused when it loads", () => {
-  const refuse = (p, options, message) => {
+  const refuse = (
+    p: ProgsWriter,
+    options: Partial<BuildOptions>,
+    message: string,
+  ) => {
     expectHostError(
       () => withProgs(p, () => {}, options),
       message,
@@ -761,7 +780,7 @@ Deno.test("pointer opcodes reach the globals and memalloc's blocks", () => {
 });
 
 Deno.test("a pointer outside the memory a program owns is a PR_RunError", () => {
-  const bad = [
+  const bad: [what: string, address: number][] = [
     ["null", 0],
     ["a negative address", -4],
     ["the end of the address space", 0x7fffffff],
@@ -770,7 +789,10 @@ Deno.test("a pointer outside the memory a program owns is a PR_RunError", () => 
     ["an edict that doesn't exist", 0x80000000 | 0x3fff0000],
     ["an unallocated heap block", 0x20000000 + 8],
   ];
-  const kinds = [
+  const kinds: [
+    kind: string,
+    build: (ptr: number, zero: number, out: number) => Statement,
+  ][] = [
     ["LOADP_I", (ptr, zero, out) => [OP_LOADP_I, ptr, zero, out]],
     ["LOADP_F", (ptr, zero, out) => [OP_LOADP_F, ptr, zero, out]],
     ["LOADP_C", (ptr, zero, out) => [OP_LOADP_C, ptr, zero, out]],
@@ -951,7 +973,7 @@ Deno.test("OP_SWITCH_I jumps to the OP_CASE or OP_CASERANGE that holds its value
     [OP_DONE],
   ]);
 
-  for (const bits of [16, 32]) {
+  for (const bits of [16, 32] as const) {
     withProgs(p, () => {
       const gi = qcvm.prGlobalsInt;
       for (const [v, want] of [[5, 1], [10, 2], [20, 2], [15, 2], [9, 3]]) {
@@ -970,7 +992,7 @@ Deno.test("the memory builtins fill, copy and index a block, and refuse past the
   withProgs(p, () => {
     const gi = qcvm.prGlobalsInt;
     const gf = qcvm.prGlobalsFloat;
-    const call = (fn, argc) => {
+    const call = (fn: Builtin, argc: number) => {
       qcvm.prArgc = argc;
       fn();
     };
@@ -1041,14 +1063,17 @@ Deno.test("a pointer may reach the last word of its region, and no further", () 
   const p = new ProgsWriter();
   p.function("f", {}, () => [[OP_DONE]]);
   withProgs(p, () => {
-    const refused = (action, what) => {
-      let caught = null;
+    const refused = (action: () => void, what: string) => {
+      let caught: unknown = null;
       try {
         action();
       } catch (e) {
         caught = e;
       }
-      assert(caught !== null && /bad pointer/.test(caught.message), what);
+      assert(
+        caught instanceof Error && /bad pointer/.test(caught.message),
+        what,
+      );
     };
 
     // the globals
@@ -1178,8 +1203,8 @@ Deno.test("PR_ExecuteProgram runs a function bound to a builtin", () => {
   const depth = qcvm.prDepth;
   let ran = 0;
   try {
-    qcvm.prFunctions = [null, { firstStatement: -2 }];
-    qcvm.prBuiltins = [null, null, () => {
+    qcvm.prFunctions = [new DFunction(), boundTo(2)];
+    qcvm.prBuiltins = [pfFixme, pfFixme, () => {
       ran++;
       qcvm.prAbort = true; // as abort or sleep leave it
     }];
@@ -1206,8 +1231,8 @@ Deno.test("a bound builtin that throws a bad edict is a PR_RunError, not an unca
       prNumbuiltins: qcvm.prNumbuiltins,
     };
     try {
-      qcvm.prFunctions = [null, { firstStatement: -1 }, { firstStatement: -2 }];
-      qcvm.prBuiltins = [null, () => {
+      qcvm.prFunctions = [new DFunction(), boundTo(1), boundTo(2)];
+      qcvm.prBuiltins = [pfFixme, () => {
         throw new PRBadEdictError(9999);
       }, () => {
         throw new TypeError("not an engine error");
@@ -1237,7 +1262,10 @@ Deno.test("a bound builtin that throws a bad edict is a PR_RunError, not an unca
 // A bad edict number is a PR_RunError in a version 6 progs (prCheckBadEdict)
 // and in a version 7 one, whose edict opcodes are not id's
 Deno.test("a version 7 progs' opcode on an edict that doesn't exist is a PR_RunError", () => {
-  const kinds = [
+  const kinds: [
+    kind: string,
+    build: (ent: number, field: number, out: number) => Statement,
+  ][] = [
     ["ADDRESS", (ent, field, out) => [OP_ADDRESS, ent, field, out]],
     ["THINKTIME", (ent, field) => [OP_THINKTIME, ent, field, 0]],
     ["STOREF_F", (ent, field, out) => [OP_STOREF_F, ent, field, out]],
@@ -1245,7 +1273,7 @@ Deno.test("a version 7 progs' opcode on an edict that doesn't exist is a PR_RunE
     ["STOREF_I64", (ent, field, out) => [OP_STOREF_I64, ent, field, out]],
     ["LOAD_I64", (ent, field, out) => [OP_LOAD_I64, ent, field, out]],
   ];
-  for (const bits of [undefined, 16]) {
+  for (const bits of [undefined, 16] as const) {
     for (const [kind, build] of kinds) {
       // an OP_ADDRESS is the only one of these in a version 6 progs
       if (bits === undefined && kind !== "ADDRESS") continue;
@@ -1277,7 +1305,10 @@ Deno.test("a version 7 progs' opcode on an edict that doesn't exist is a PR_RunE
  * A progs whose function "boom" calls a builtin that runs fn, as a builtin
  * that fails would, with the VM's builtin table put back afterwards
  */
-function withThrowingBuiltin(fn, body) {
+function withThrowingBuiltin(
+  fn: Builtin,
+  body: (fnum: number, printed: string[]) => void,
+): void {
   const p = new ProgsWriter();
   const boom = p.builtin("boom", 1);
   const f = p.function("caller", {}, () => [[OP_CALL0, boom], [OP_DONE]]);
@@ -1286,7 +1317,7 @@ function withThrowingBuiltin(fn, body) {
       builtins: qcvm.prBuiltins,
       numbuiltins: qcvm.prNumbuiltins,
     };
-    qcvm.prBuiltins = [null, fn];
+    qcvm.prBuiltins = [pfFixme, fn];
     qcvm.prNumbuiltins = 2;
     try {
       body(f.number, printed);
@@ -1320,14 +1351,18 @@ Deno.test("a RangeError that is not a vector's still escapes the interpreter", (
   withThrowingBuiltin(() => {
     throw new RangeError("Maximum call stack size exceeded");
   }, (fnum) => {
-    let caught = null;
+    let caught: unknown = null;
     try {
       prExecuteProgram(fnum);
     } catch (error) {
       caught = error;
     }
     assert(caught instanceof RangeError, "rethrown: " + caught);
-    assert(caught.message === "Maximum call stack size exceeded", "as it was");
+    assert(
+      caught instanceof Error &&
+        caught.message === "Maximum call stack size exceeded",
+      "as it was",
+    );
   });
 });
 
@@ -1346,7 +1381,7 @@ Deno.test("a locals stack underflow names the statement that returned", () => {
       numbuiltins: qcvm.prNumbuiltins,
     };
     // as a builtin that ran QuakeC and left the VM's stack short would
-    qcvm.prBuiltins = [null, () => {
+    qcvm.prBuiltins = [pfFixme, () => {
       qcvm.localstackUsed = 0;
     }];
     qcvm.prNumbuiltins = 2;
@@ -1402,7 +1437,7 @@ Deno.test("a trace of a version 7 progs names each statement's opcode", () => {
       builtins: qcvm.prBuiltins,
       numbuiltins: qcvm.prNumbuiltins,
     };
-    qcvm.prBuiltins = [null, () => {
+    qcvm.prBuiltins = [pfFixme, () => {
       qcvm.prTrace = true;
     }];
     qcvm.prNumbuiltins = 2;
@@ -1435,8 +1470,8 @@ function sleeperProgs(
   const outEnt = p.global("outent", ev_entity);
   const done = p.float(0);
   const sleep = p.builtin("sleep", 212);
-  const slots = [];
-  const f = p.function("sleeper", { locals: 3 }, (s) => {
+  const slots: number[] = [];
+  const f = p.function("sleeper", { locals: 3 }, (s): Statement[] => {
     slots.push(...s);
     if (mode !== "none") {
       p.globaldefs.push({ type: ev_string, ofs: s[0], name: p.string("str") });
@@ -1445,13 +1480,14 @@ function sleeperProgs(
       p.globaldefs.push({ type: ev_float, ofs: s[0], name: p.string("flt") });
     }
     p.globaldefs.push({ type: ev_entity, ofs: s[1], name: p.string("ent") });
+    const repeated: Statement[] = extra ? [[OP_STORE_F, s[2], done]] : [];
     return [
       [OP_STORE_F, half, 4], // OFS_PARM0
       [OP_CALL1, sleep],
       [OP_STORE_S, s[0], out],
       [OP_STORE_ENT, s[1], outEnt],
       [OP_STORE_F, s[2], done],
-      ...(extra ? [[OP_STORE_F, s[2], done]] : []),
+      ...repeated,
       [OP_DONE],
     ];
   });
@@ -1556,7 +1592,7 @@ Deno.test("a savegame saves an empty zoned or temp string in an untyped local as
 
 Deno.test("a savegame keeps a sleeping thread, with its strings and entities", () => {
   const a = sleeperProgs();
-  const lines = [];
+  const lines: string[] = [];
   withProgs(a.p, () => {
     prInitBuiltins();
     const gi = qcvm.prGlobalsInt;
@@ -1612,7 +1648,7 @@ Deno.test("a savegame keeps a sleeping thread, with its strings and entities", (
 
 Deno.test("a savegame's damaged thread is dropped and the others stay", () => {
   const a = sleeperProgs();
-  const save = [];
+  const save: string[] = [];
   withProgs(a.p, () => {
     prInitBuiltins();
     prGlobalStruct().time = 10;
@@ -1622,6 +1658,9 @@ Deno.test("a savegame's damaged thread is dropped and the others stay", () => {
   const progs = save.find((l) => l.startsWith("qc.progs "));
   const head = save.find((l) => l.startsWith("qc.thread "));
   const frame = save.find((l) => l.startsWith("qc.frame "));
+  assertExists(progs, "names the program");
+  assertExists(head, "a thread");
+  assertExists(frame, "its frame");
   const parts = frame.split(" ");
   const variants = {
     "a function that is not there": [

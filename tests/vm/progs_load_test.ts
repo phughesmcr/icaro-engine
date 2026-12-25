@@ -1,10 +1,13 @@
 // progs_load.ts: what a progs file's tables may say. The files are built by
 // synthetic_progs.ts; a def or function the engine would read out of range is
 // refused when the file loads, with a message, and never later as an exception.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { prParseHeader, prParseProgs } from "../../src/vm/progs_load.ts";
+import {
+  type ProgsFile,
+  prParseHeader,
+  prParseProgs,
+} from "../../src/vm/progs_load.ts";
 import {
   ev_entity,
   ev_float,
@@ -20,15 +23,28 @@ const CRC = 5927;
 const ENTITYFIELDS = 128;
 const DFUNCTION_BYTES = 28 + MAX_PARMS;
 
+/** Changes a built file's bytes; p is what built it */
+type Patch = (view: DataView, p: ProgsWriter) => void;
+
 /** prParseProgs' answer for a built file, after patch changes its bytes */
-function parse(p, patch = null) {
+function parse(
+  p: ProgsWriter,
+  patch: Patch | null = null,
+): ProgsFile | string {
   const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
   if (patch !== null) patch(new DataView(data), p);
   return prParseProgs(data, prParseHeader(data));
 }
 
+function assertRefused(
+  result: ProgsFile | string,
+  what: string,
+): asserts result is string {
+  assert(typeof result === "string", what + " is refused");
+}
+
 /** The byte offset of function number n's record in a built file */
-function functionAt(view, n) {
+function functionAt(view: DataView, n: number): number {
   return view.getInt32(8 + 3 * 8, true) + n * DFUNCTION_BYTES;
 }
 
@@ -49,7 +65,7 @@ Deno.test("a global def past the globals is refused when the file loads", () => 
       ["a float past the end", ev_float, 0xffff],
       ["a string past the end", ev_string, 0xffff],
       ["a vector whose last slots are past the end", ev_vector, -1],
-    ]
+    ] as const
   ) {
     const p = new ProgsWriter();
     p.global("pad", ev_float);
@@ -59,7 +75,7 @@ Deno.test("a global def past the globals is refused when the file loads", () => 
       name: p.string("bad"),
     });
     const result = parse(p);
-    assert(typeof result === "string", what + " is refused");
+    assertRefused(result, what);
     assert(/global def/.test(result), what + ": " + result);
   }
 });
@@ -70,12 +86,12 @@ Deno.test("a field def past the entity's fields is refused when the file loads",
       ["a float past the end", ev_float, ENTITYFIELDS],
       ["a vector with its last slot past the end", ev_vector, ENTITYFIELDS - 2],
       ["an entity far past the end", ev_entity, 0xffff],
-    ]
+    ] as const
   ) {
     const p = new ProgsWriter();
     p.field("f", type, ofs);
     const result = parse(p);
-    assert(typeof result === "string", what + " is refused");
+    assertRefused(result, what);
     assert(/field def/.test(result), what + ": " + result);
   }
 });
@@ -84,7 +100,10 @@ Deno.test("a field def past the entity's fields is refused when the file loads",
 Deno.test("a def of any type is checked, but qcc's null def may lie anywhere", () => {
   for (const type of [0, ev_pointer, 99]) {
     for (
-      const [what, kind] of [["global", "globaldefs"], ["field", "fielddefs"]]
+      const [what, kind] of [["global", "globaldefs"], [
+        "field",
+        "fielddefs",
+      ]] as const
     ) {
       const p = new ProgsWriter();
       p[kind].push({ type, ofs: 0xffff, name: p.string("alpha") });
@@ -103,7 +122,7 @@ Deno.test("a def of any type is checked, but qcc's null def may lie anywhere", (
 });
 
 Deno.test("a function whose locals or parms leave the globals is refused", () => {
-  const cases = [
+  const cases: [what: string, patch: Patch][] = [
     ["negative locals", (view) => {
       view.setInt32(functionAt(view, 1) + 8, -4, true);
     }],
@@ -128,7 +147,7 @@ Deno.test("a function whose locals or parms leave the globals is refused", () =>
     const p = new ProgsWriter();
     p.function("f", { parms: 1, locals: 2 }, () => [[OP_DONE]]);
     const result = parse(p, patch);
-    assert(typeof result === "string", what + " is refused");
+    assertRefused(result, what);
     assert(/function/.test(result), what + ": " + result);
   }
 });
