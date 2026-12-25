@@ -14,30 +14,30 @@ per file and 20,000 files per version.
 
 ## Files
 
-- `tools/client-build/build.js`: fills `apps/web/dist/` from an allowlist and bundles the engine
+- `tools/client-build/build.ts`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rest is in six modules
   that `apps/web/tests/client_build_test.js` drives:
-  - `policy.js`: what may be deployed (the allowlist, the deny check, the
+  - `policy.ts`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
-  - `game_ship.js`: whether a fork's game directory may ship, and its paks;
-  - `bundle.js`: Vite's inputs and output, source maps, `sw.js` and
+  - `game_ship.ts`: whether a fork's game directory may ship, and its paks;
+  - `bundle.ts`: Vite's inputs and output, source maps, `sw.js` and
     `_headers`;
-  - `join.js`: adds a game to a finished engine build;
-  - `game_settings.js`: checks a game's `icaro.json` and applies it to the page;
-  - `licences.js`: the file of licence texts.
+  - `join.ts`: adds a game to a finished engine build;
+  - `game_settings.ts`: checks a game's `icaro.json` and applies it to the page;
+  - `licences.ts`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
 - `src/worker.ts` and `src/nonce.ts`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
 - `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
-Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js`,
-`bundle.js`, `join.js` and `game_settings.js` are in `tools/client-build/`.
+Below, `dist/` is `apps/web/dist/`, and `build.ts`, `policy.ts`, `game_ship.ts`,
+`bundle.ts`, `join.ts` and `game_settings.ts` are in `tools/client-build/`.
 
 ## What gets deployed
 
-`build.js` copies only files git tracks, from `apps/web/` (`index.html`, `sw.js`,
+`build.ts` copies only files git tracks, from `apps/web/` (`index.html`, `sw.js`,
 `manifest.webmanifest`, `privacy/index.html` and `static/`, each to the same
 path in `dist/`),
 `src/` and `LICENSE`. It fails if any of them
@@ -47,7 +47,7 @@ is a pak (no game data is copied), sits in a registered-data or music folder
 checks what landed in `dist/` against the same rules. It refuses to run while a
 client file, `content/base/` or `tools/formats/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
-It writes `static/licences.txt`, which the launcher links (`licences.js`), and fails
+It writes `static/licences.txt`, which the launcher links (`licences.ts`), and fails
 if a vendored or npm library has no licence file. A fork that changes the engine names
 its own repository in `src/platform/source_url.ts`, which the launcher, the credits and
 that file link.
@@ -74,7 +74,7 @@ deno task client-build-game <game>
 ```
 
 It makes the engine build that `client-build` makes, then joins the game to it
-(`join.js`). The second step needs only the finished folder and the game's folder, and
+(`join.ts`). The second step needs only the finished folder and the game's folder, and
 adds:
 
 - **The game's paks**, from the data folder (`$ICARO_DATA`, else `~/.quake`),
@@ -213,7 +213,7 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
 - **Workers.** The build fails unless Vite emitted every Worker and worklet in
-  `CLIENT_WORKER_ASSETS` (`bundle.js`), and if the page links an asset that isn't in
+  `CLIENT_WORKER_ASSETS` (`bundle.ts`), and if the page links an asset that isn't in
   `dist/`.
 - **Engine chunk.** `apps/web/src/main.ts` loads the engine (`apps/web/src/engine_start.ts`, with
   three.js) and the games (`src/games/client_registry.ts`) by dynamic `import()`
@@ -278,7 +278,7 @@ it in both Workers' `wrangler.jsonc`, then:
 
 ## Headers and caching
 
-`build.js` writes `dist/_headers` (`bundle.js`), which Workers static assets apply to every
+`build.ts` writes `dist/_headers` (`bundle.ts`), which Workers static assets apply to every
 response (`Client_Headers`):
 
 - `Content-Security-Policy`: scripts from this origin and Turnstile only. The

@@ -17,7 +17,7 @@ import {
   nodesNear,
   standsOn,
 } from "./walk_samples.ts";
-import { navTrace, type NavTraceWorld } from "./walk_traces.ts";
+import { navTrace, navTraceShared, type NavTraceWorld } from "./walk_traces.ts";
 
 interface NavMark {
   classname: NavMarker["classname"];
@@ -47,7 +47,7 @@ function canReach(
   mins: Vec3Read,
   maxs: Vec3Read,
 ): boolean {
-  const { start: tStart, end: tEnd, hit: tr } = world;
+  const { start: tStart, end: tEnd, hit: tr } = navTraceShared;
   for (let k = 0; k < 3; k++) {
     const p = nodePos[i * 3 + k];
     const lo = mins[k] - playerMaxs[k], hi = maxs[k] - playerMins[k];

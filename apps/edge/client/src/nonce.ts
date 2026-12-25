@@ -2,7 +2,7 @@
 // (worker.ts holds those), so Deno tests can drive it.
 //
 // Cloudflare injects its JavaScript Detections script into the page as an
-// inline script. It changes with every request, so build.js can't hash it.
+// inline script. It changes with every request, so build.ts can't hash it.
 // When the response's Content-Security-Policy header has a nonce in
 // script-src, Cloudflare reads it and puts it on the scripts it injects. So
 // the Worker runs for the page alone (run_worker_first in wrangler.jsonc)

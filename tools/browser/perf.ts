@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Local performance harness: frame times, main-thread time, GC, heap, load
 // time and a scene census on reference LibreQuake maps and a LibreQuake demo
 // (or another base's or game's maps), on the WebGPU and WebGL2 backends, for a high-end and an approximate
@@ -29,7 +30,7 @@
 //   PERF_GPU_SAMPLES=50         GPU values the GPU pass stops at (default 50,
 //                               after at most 8 passes over the path)
 //   PERF_OUT=path.json          output file (default: out/perf-<time>.json)
-//   PERF_DEVICE=android         Chrome on a phone over USB (android.js): one
+//   PERF_DEVICE=android         Chrome on a phone over USB (android.ts): one
 //                               profile, "device", with no throttle or
 //                               emulation; PERF_PROFILES is ignored, PERF_DPR
 //                               sets ?dpr= (default: the page's own)
@@ -46,11 +47,27 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
+import process from "node:process";
 import { parseArgs } from "node:util";
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  CDPSession,
+  Page,
+  Request,
+} from "playwright";
 
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
-import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
-import { androidInfo, androidThermals, connectAndroid } from "./android.js";
+import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.ts";
+import {
+  type AndroidChrome,
+  type AndroidInfo,
+  androidInfo,
+  type AndroidThermals,
+  androidThermals,
+  connectAndroid,
+} from "./android.ts";
 import {
   allowed404,
   closePage,
@@ -59,25 +76,32 @@ import {
   loadMap,
   openPage,
   ORIGIN,
+  type RendererName,
   requireLibreQuake,
   ROOT,
   SERVER,
   sleep,
   startServer,
-} from "./lib.js";
+} from "./lib.ts";
 
-const list = (value, fallback) =>
+const list = (value: string | undefined, fallback: string): string[] =>
   (value ?? fallback).split(",").map((s) => s.trim()).filter((s) => s !== "");
 
-/** Each value of `names` must be a key of `known`. */
-function check(what, names, known) {
-  for (const name of names) {
-    if (!known.includes(name)) {
+/** Returns `names`, each of which must be one of `known`. */
+function check<T extends string>(
+  what: string,
+  names: string[],
+  known: readonly T[],
+): T[] {
+  return names.map((name) => {
+    const found = known.find((k) => k === name);
+    if (found === undefined) {
       throw new Error(
         `${what}: unknown "${name}" (one of ${known.join(", ")})`,
       );
     }
-  }
+    return found;
+  });
 }
 
 const { values: ARGS } = parseArgs({
@@ -95,7 +119,7 @@ const { base: BASE, game: GAME } = Dev_ContentOptions(
 );
 /** LibreQuake itself: the reference content, with the default maps and demo */
 const REFERENCE = BASE === "librequake" && GAME === null;
-// the content whose expected 404s lib.js ALLOWED_404 lists
+// the content whose expected 404s lib.ts ALLOWED_404 lists
 const LISTED_404 = REFERENCE || BASE === "icaro";
 const CONTENT_QUERY = `base=${BASE}` + (GAME === null ? "" : `&game=${GAME}`);
 
@@ -107,12 +131,20 @@ const MAPS = list(
 if (MAPS.length === 0) {
   throw new Error("PERF_MAPS: name the maps to measure on this content");
 }
-const RENDERERS = list(process.env.PERF_RENDERERS, "webgpu,webgl");
-const PATHS = list(
-  process.env.PERF_PATHS,
-  REFERENCE || process.env.PERF_DEMOS !== undefined ?
-    "spin,demo,combat" :
-    "spin,combat",
+const RENDERERS: RendererName[] = check(
+  "PERF_RENDERERS",
+  list(process.env.PERF_RENDERERS, "webgpu,webgl"),
+  ["webgpu", "webgl"],
+);
+const PATHS = check(
+  "PERF_PATHS",
+  list(
+    process.env.PERF_PATHS,
+    REFERENCE || process.env.PERF_DEMOS !== undefined ?
+      "spin,demo,combat" :
+      "spin,combat",
+  ),
+  ["spin", "demo", "combat"],
 );
 const COMBAT_MAPS = list(
   process.env.PERF_COMBAT_MAPS,
@@ -126,20 +158,32 @@ const FRAMES = Number(process.env.PERF_FRAMES ?? 480);
 const GPU_PASS = process.env.PERF_GPU !== "0";
 const GPU_SAMPLES = Number(process.env.PERF_GPU_SAMPLES ?? 50);
 const GPU_MAX_PASSES = 8;
-const MODE = ARGS.prod === true ? "prod" : (process.env.PERF_MODE ?? "dev");
-check("PERF_MODE", [MODE], ["dev", "prod"]);
-check("PERF_PATHS", PATHS, ["spin", "demo", "combat"]);
-check("PERF_RENDERERS", RENDERERS, ["webgpu", "webgl"]);
+const [MODE] = check(
+  "PERF_MODE",
+  [ARGS.prod === true ? "prod" : (process.env.PERF_MODE ?? "dev")],
+  ["dev", "prod"],
+);
 
 /** Frames between scene censuses in the census pass. */
 const CENSUS_EVERY = 30;
+
+interface Profile {
+  /** null: the phone's own */
+  context: BrowserContextOptions | null;
+  /** ?dpr=, or null for the page's default */
+  dpr: string | null;
+  cpuThrottle: number;
+}
+
+const DEVICE = process.env.PERF_DEVICE ?? null;
+if (DEVICE !== null) check("PERF_DEVICE", [DEVICE], ["android"]);
 
 /**
  * The profiles. low-end is an approximation, not a measured device: CDP's
  * CPU throttle slows the page's main thread only (not the GPU, the GPU
  * process or the compositor), and the GPU is still this machine's.
  */
-const PROFILES = {
+const PROFILES: Record<string, Profile> = {
   "high-end": {
     context: {
       viewport: { width: 1440, height: 900 },
@@ -159,8 +203,6 @@ const PROFILES = {
     cpuThrottle: 4,
   },
 };
-const DEVICE = process.env.PERF_DEVICE ?? null;
-if (DEVICE !== null) check("PERF_DEVICE", [DEVICE], ["android"]);
 // A real phone: its own viewport, pixel ratio and CPU
 if (DEVICE !== null) {
   PROFILES.device = {
@@ -182,14 +224,56 @@ const BUCKET_S = 10;
 // a player's are (60 Hz headless) instead of uncapped
 const PACED = DEVICE === null && process.env.PERF_PACED === "1";
 
+/** What the scene held and the last frame drew. */
+interface Census {
+  objects: number;
+  visibleObjects: number;
+  batchedMeshes: number;
+  visibleBatchedMeshes: number;
+  meshes: number;
+  visibleMeshes: number;
+  sprites: number;
+  lights: number;
+  particles: number;
+  entities: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  renderTargets: number;
+  /** three.js's estimates of what it holds on the GPU */
+  [estimate: `gpu${string}Bytes`]: number;
+}
+
+/** What the census reads of an object in the page's scene. */
+interface SceneObject {
+  isBatchedMesh?: boolean;
+  isWorldBatch?: boolean;
+  isMesh?: boolean;
+  isSprite?: boolean;
+  isLight?: boolean;
+  count?: number;
+  userData: { positionAttribute?: unknown };
+  traverse(visit: (o: SceneObject) => void): void;
+  traverseVisible(visit: (o: SceneObject) => void): void;
+}
+
+declare global {
+  interface Window {
+    /** census, once runOne has put it in the page */
+    __perfCensus: typeof census;
+  }
+}
+
 // Runs in the page: what is in the scene and what the last frame drew. The
 // census counts the whole scene graph and, separately, what three.js visits
 // as visible (traverseVisible respects hidden parents), as the baseline did:
 // rSetWorldBatchVisibility hides the world batches the PVS doesn't need, so
 // a batch (a BatchedMesh or a WorldBatch) is "visible" when it is drawn.
-function census() {
-  const renderer = globalThis.renderer;
-  const c = {
+function census(): Census {
+  const renderer = window.renderer;
+  const scene = window.scene as SceneObject;
+  const c: Census = {
     objects: 0,
     visibleObjects: 0,
     batchedMeshes: 0,
@@ -199,7 +283,7 @@ function census() {
     sprites: 0,
     lights: 0,
     particles: 0,
-    entities: globalThis.cl.numEntities,
+    entities: window.cl.numEntities,
     drawCalls: renderer.info.render.drawCalls,
     triangles: renderer.info.render.triangles,
     geometries: renderer.info.memory.geometries,
@@ -213,23 +297,48 @@ function census() {
     const name = key.replace(/Size$/, "");
     c[`gpu${name[0].toUpperCase()}${name.slice(1)}Bytes`] = value;
   }
-  globalThis.scene.traverse((o) => {
+  scene.traverse((o) => {
     c.objects++;
     if (o.isBatchedMesh === true || o.isWorldBatch === true) c.batchedMeshes++;
     else if (o.isMesh === true) c.meshes++;
     else if (o.isSprite === true) {
       c.sprites++;
       // points.ts: the particle system is one Sprite, count = live particles
-      if (o.userData.positionAttribute !== undefined) c.particles = o.count;
+      if (o.userData.positionAttribute !== undefined) {
+        c.particles = o.count ?? 0;
+      }
     } else if (o.isLight === true) c.lights++;
   });
-  globalThis.scene.traverseVisible((o) => {
+  scene.traverseVisible((o) => {
     c.visibleObjects++;
     if (o.isBatchedMesh === true || o.isWorldBatch === true) {
       c.visibleBatchedMeshes++;
     } else if (o.isMesh === true) c.visibleMeshes++;
   });
   return c;
+}
+
+/** What one pass over a path recorded. */
+interface PassResult {
+  /** each frame's requestAnimationFrame timestamp */
+  stamps: number[];
+  engineFrames: number;
+  /** a frame, on average */
+  drawCalls: number;
+  triangles: number;
+  samples: Census[];
+  gpuMs: number[];
+  /** gpu_time's status (gpu_time.ts) */
+  gpuStatus: number;
+  /** a demo's map file */
+  map?: string | null;
+}
+
+interface PassOptions {
+  /** take a census every this many frames, or 0 for none */
+  sampleEvery: number;
+  /** collect GPU times (r_gputime is on) */
+  gpu: boolean;
 }
 
 // Runs in the page. A requestAnimationFrame loop alongside the engine's: the
@@ -240,30 +349,35 @@ function census() {
 // time, and is the same under the CPU throttle. `yaw0` is the spawn yaw, so
 // every pass starts and ends at the same angle. With `sampleEvery` > 0 it
 // also takes a scene census every that many frames.
-function spin({ frames, yaw0, sampleEvery, gpu }) {
-  const cl = globalThis.cl;
-  const renderer = globalThis.renderer;
+function spin(
+  { frames, yaw0, sampleEvery, gpu }: PassOptions & {
+    frames: number;
+    yaw0: number;
+  },
+): Promise<PassResult> {
+  const cl = window.cl;
+  const renderer = window.renderer;
   const stamps = new Float64Array(frames + 1);
-  const samples = [];
-  const gpuMs = [];
-  let gpuSamples = gpu ? globalThis.gpu_time.samples : 0;
+  const samples: Census[] = [];
+  const gpuMs: number[] = [];
+  let gpuSamples = gpu ? window.gpu_time.samples : 0;
   let drawCalls = 0;
   let triangles = 0;
   let firstEngineFrame = 0;
   let i = 0;
   return new Promise((resolve) => {
-    const tick = (timestamp) => {
+    const tick = (timestamp: number) => {
       stamps[i] = timestamp;
-      if (gpu && globalThis.gpu_time.samples !== gpuSamples) {
-        gpuSamples = globalThis.gpu_time.samples;
-        gpuMs.push(globalThis.gpu_time.last_ms);
+      if (gpu && window.gpu_time.samples !== gpuSamples) {
+        gpuSamples = window.gpu_time.samples;
+        gpuMs.push(window.gpu_time.last_ms);
       }
       if (i > 0) {
         drawCalls += renderer.info.render.drawCalls;
         triangles += renderer.info.render.triangles;
       } else firstEngineFrame = renderer.info.frame;
       if (sampleEvery > 0 && i % sampleEvery === 0) {
-        samples.push(globalThis.__perfCensus());
+        samples.push(window.__perfCensus());
       }
       if (i === frames) {
         cl.viewangles[1] = yaw0;
@@ -274,7 +388,7 @@ function spin({ frames, yaw0, sampleEvery, gpu }) {
           triangles: triangles / frames,
           samples,
           gpuMs,
-          gpuStatus: globalThis.gpu_time?.status ?? 0,
+          gpuStatus: window.gpu_time?.status ?? 0,
         });
         return;
       }
@@ -291,23 +405,25 @@ function spin({ frames, yaw0, sampleEvery, gpu }) {
 // frame, so the path is the same whatever the frame rate or the throttle) and
 // records from the first frame the demo advances to the last frame before it
 // ends (cls.timedemo goes false).
-async function demo({ name, sampleEvery, gpu }) {
-  const cls = globalThis.cls;
-  const renderer = globalThis.renderer;
-  const gpuMs = [];
-  let gpuSamples = gpu ? globalThis.gpu_time.samples : 0;
-  await globalThis.icaro.cmd("timedemo " + name);
-  const stamps = [];
-  const samples = [];
+async function demo(
+  { name, sampleEvery, gpu }: PassOptions & { name: string },
+): Promise<PassResult> {
+  const cls = window.cls;
+  const renderer = window.renderer;
+  const gpuMs: number[] = [];
+  let gpuSamples = gpu ? window.gpu_time.samples : 0;
+  await window.icaro.cmd("timedemo " + name);
+  const stamps: number[] = [];
+  const samples: Census[] = [];
   let drawCalls = 0;
   let triangles = 0;
   let firstEngineFrame = 0;
   let startPos = -1;
-  let map = null;
+  let map: string | null = null;
   let ticks = 0;
   const MAX_TICKS = 100_000;
   return await new Promise((resolve, reject) => {
-    const tick = (timestamp) => {
+    const tick = (timestamp: number) => {
       if (++ticks > MAX_TICKS) {
         reject(new Error(`timedemo ${name} didn't end`));
         return;
@@ -324,7 +440,7 @@ async function demo({ name, sampleEvery, gpu }) {
             triangles: triangles / n,
             samples,
             gpuMs,
-            gpuStatus: globalThis.gpu_time?.status ?? 0,
+            gpuStatus: window.gpu_time?.status ?? 0,
           });
           return;
         }
@@ -333,18 +449,18 @@ async function demo({ name, sampleEvery, gpu }) {
           // the demo has moved on from where it was when it was first seen
           if (stamps.length === 0) {
             firstEngineFrame = renderer.info.frame;
-            map = globalThis.cl.worldmodel.name;
+            map = window.cl.worldmodel?.name ?? null;
           } else {
             drawCalls += renderer.info.render.drawCalls;
             triangles += renderer.info.render.triangles;
           }
           if (sampleEvery > 0 && stamps.length % sampleEvery === 0) {
-            samples.push(globalThis.__perfCensus());
+            samples.push(window.__perfCensus());
           }
           stamps.push(timestamp);
-          if (gpu && globalThis.gpu_time.samples !== gpuSamples) {
-            gpuSamples = globalThis.gpu_time.samples;
-            gpuMs.push(globalThis.gpu_time.last_ms);
+          if (gpu && window.gpu_time.samples !== gpuSamples) {
+            gpuSamples = window.gpu_time.samples;
+            gpuMs.push(window.gpu_time.last_ms);
           }
         }
       }
@@ -356,10 +472,16 @@ async function demo({ name, sampleEvery, gpu }) {
 }
 
 // Runs in the page: what the frames were drawn with
-function describe() {
-  const renderer = globalThis.renderer;
+function describe(): {
+  backend: RendererName;
+  adapter: string | null;
+  devicePixelRatio: number;
+  pixelRatio: number;
+  drawingBuffer: [width: number, height: number];
+} {
+  const renderer = window.renderer;
   const backend = renderer.backend;
-  let adapter = null;
+  let adapter: string | null = null;
   if (backend.isWebGPUBackend === true) {
     const info = backend.device?.adapterInfo ?? backend.adapter?.info ?? null;
     if (info !== null) {
@@ -377,7 +499,7 @@ function describe() {
   return {
     backend: backend.isWebGPUBackend === true ? "webgpu" : "webgl",
     adapter,
-    devicePixelRatio: globalThis.devicePixelRatio,
+    devicePixelRatio: window.devicePixelRatio,
     pixelRatio: renderer.getPixelRatio(),
     drawingBuffer: [canvas.width, canvas.height],
   };
@@ -386,8 +508,10 @@ function describe() {
 // Runs in the page: the engine's rendered frame count. renderer.info.frame
 // counts requestAnimationFrame callbacks, so it can't count the frames of the
 // vid_vsync 0 loop; the dev server's module can (not the production bundle).
-async function engineFrameCount() {
-  const m = await import(globalThis.__icaroDevSrc + "render/frontend/state.ts");
+async function engineFrameCount(): Promise<number> {
+  const m: typeof import("../../src/render/frontend/state.ts") = await import(
+    window.__icaroDevSrc + "render/frontend/state.ts"
+  );
   return m.frontState.rFrameCount;
 }
 
@@ -396,10 +520,14 @@ async function engineFrameCount() {
  * frame costs on a device whose requestAnimationFrame can't be uncapped. Null
  * on the production bundle. `run` runs one pass and returns spin's result.
  */
-async function uncappedPass(page, cdp, run) {
+async function uncappedPass(
+  page: Page,
+  cdp: CDPSession,
+  run: () => Promise<PassResult>,
+) {
   if (SERVER.mode === "prod") return null;
   const count = () => page.evaluate(engineFrameCount);
-  await page.evaluate(() => globalThis.icaro.cmd("vid_vsync 0"));
+  await page.evaluate(() => window.icaro.cmd("vid_vsync 0"));
   try {
     const f0 = await count();
     const m0 = await metrics(cdp);
@@ -407,7 +535,8 @@ async function uncappedPass(page, cdp, run) {
     const m1 = await metrics(cdp);
     const frames = await count() - f0;
     const ms = (m1.Timestamp - m0.Timestamp) * 1000;
-    const per = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
+    const per = (name: string) =>
+      round((m1[name] - m0[name]) * 1000 / frames, 3);
     return {
       frames,
       meanMs: round(ms / frames, 3),
@@ -416,20 +545,20 @@ async function uncappedPass(page, cdp, run) {
       refreshes: result.stamps.length - 1,
     };
   } finally {
-    await page.evaluate(() => globalThis.icaro.cmd("vid_vsync 1"));
+    await page.evaluate(() => window.icaro.cmd("vid_vsync 1"));
   }
 }
 
-const round = (x, places = 2) => {
+const round = (x: number, places = 2): number => {
   const k = 10 ** places;
   return Math.round(x * k) / k;
 };
 
-function stats(stamps) {
-  const ms = [];
+function stats(stamps: number[]) {
+  const ms: number[] = [];
   for (let i = 1; i < stamps.length; i++) ms.push(stamps[i] - stamps[i - 1]);
   const sorted = ms.toSorted((a, b) => a - b);
-  const at = (q) =>
+  const at = (q: number) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
   const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
   return {
@@ -437,7 +566,7 @@ function stats(stamps) {
     medianMs: round(at(0.5)),
     p95Ms: round(at(0.95)),
     p99Ms: round(at(0.99)),
-    worstMs: round(sorted.at(-1)),
+    worstMs: round(sorted[sorted.length - 1]),
     // frames that took over 1.5 medians: with vsync, missed refreshes
     slowFrames: ms.filter((t) => t > 1.5 * at(0.5)).length,
     meanMs: round(mean),
@@ -445,18 +574,22 @@ function stats(stamps) {
   };
 }
 
+type GpuRun = Pick<PassResult, "gpuMs" | "gpuStatus" | "stamps"> & {
+  passes: number;
+};
+
 // The GPU pass: per-frame GPU ms from the engine's r_gputime (a value arrives
 // a few frames after its frame, and frames drawn while a read-back is out
 // have none), and the last pass's own frame times, which show what timing
 // costs.
 // null when the device can't time the GPU (r_gputime's status 2) or no value
 // arrived.
-function gpuStats(run) {
+function gpuStats(run: GpuRun | null) {
   if (run === null || run.gpuStatus === 2 || run.gpuMs.length === 0) {
     return null;
   }
   const sorted = run.gpuMs.toSorted((a, b) => a - b);
-  const at = (q) =>
+  const at = (q: number) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
   return {
     samples: sorted.length,
@@ -468,7 +601,7 @@ function gpuStats(run) {
   };
 }
 
-function git(...args) {
+function git(...args: string[]): string | null {
   try {
     return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
   } catch {
@@ -476,18 +609,26 @@ function git(...args) {
   }
 }
 
-const megabytes = (bytes) => round(bytes / 1048576, 1);
+const megabytes = (bytes: number) => round(bytes / 1048576, 1);
 
 /** CDP Performance.getMetrics as { name: value }. */
-async function metrics(cdp) {
+async function metrics(cdp: CDPSession): Promise<Record<string, number>> {
   const { metrics } = await cdp.send("Performance.getMetrics");
   return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
 }
 
 /** JS heap in use after a forced full GC, MB. */
-async function heapAfterGc(cdp) {
+async function heapAfterGc(cdp: CDPSession): Promise<number> {
   await cdp.send("HeapProfiler.collectGarbage");
   return megabytes((await metrics(cdp)).JSHeapUsedSize);
+}
+
+/** What tracedGc reads of a Chromium trace event. */
+interface TraceEvent {
+  name: string;
+  /** µs */
+  dur?: number;
+  args?: { usedHeapSizeBefore?: number; usedHeapSizeAfter?: number };
 }
 
 /**
@@ -495,16 +636,20 @@ async function heapAfterGc(cdp) {
  * come from the trace's MinorGC (scavenge) and MajorGC events; `freedBytes`
  * is what they freed, a rough lower bound for what the pass allocated.
  */
-async function tracedGc(cdp, pass) {
-  const events = [];
-  const onData = (e) => events.push(...e.value);
+async function tracedGc<T>(cdp: CDPSession, pass: () => Promise<T>) {
+  const events: TraceEvent[] = [];
+  // the protocol's own type says every field is a string
+  const onData = (e: { value: unknown[] }) =>
+    events.push(...e.value as TraceEvent[]);
   cdp.on("Tracing.dataCollected", onData);
-  const complete = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+  const complete = new Promise<void>((done) => {
+    cdp.once("Tracing.tracingComplete", () => done());
+  });
   await cdp.send("Tracing.start", {
     categories: "-*,devtools.timeline,v8",
     transferMode: "ReportEvents",
   });
-  let result;
+  let result: T;
   try {
     result = await pass();
   } finally {
@@ -527,8 +672,8 @@ async function tracedGc(cdp, pass) {
 }
 
 /** Field-wise maximum of census samples. */
-function peak(samples) {
-  const out = {};
+function peak(samples: Census[]): Record<string, number> {
+  const out: Record<string, number> = {};
   for (const s of samples) {
     for (const [k, v] of Object.entries(s)) out[k] = Math.max(out[k] ?? 0, v);
   }
@@ -536,8 +681,8 @@ function peak(samples) {
 }
 
 /** Field-wise mean of census samples. */
-function mean(samples) {
-  const out = {};
+function mean(samples: Census[]): Record<string, number> {
+  const out: Record<string, number> = {};
   for (const s of samples) {
     for (const [k, v] of Object.entries(s)) out[k] = (out[k] ?? 0) + v;
   }
@@ -546,7 +691,7 @@ function mean(samples) {
 }
 
 /** The page's query: the phone keeps its pixel ratio unless told. */
-function queryFor(profile, renderer) {
+function queryFor(profile: Profile, renderer: RendererName): string {
   let query = `${CONTENT_QUERY}&renderer=${renderer}`;
   if (profile.dpr !== null) query += `&dpr=${profile.dpr}`;
   // the default context can't block service workers, and sw.js would fill the
@@ -556,7 +701,7 @@ function queryFor(profile, renderer) {
 }
 
 /** The game is played in landscape; a portrait run would measure less. */
-async function requireLandscape(page) {
+async function requireLandscape(page: Page): Promise<void> {
   const landscape = await page.evaluate(() => innerWidth > innerHeight);
   if (DEVICE !== null && !landscape) {
     throw new Error("turn the phone to landscape (auto-rotate on)");
@@ -564,7 +709,7 @@ async function requireLandscape(page) {
 }
 
 /** A page that records problems; other content's 404s aren't among them. */
-function newPage(context, problems) {
+function newPage(context: BrowserContext, problems: string[]): Promise<Page> {
   return openPage(context, problems, {
     allowed: LISTED_404 ?
       allowed404 :
@@ -573,7 +718,11 @@ function newPage(context, problems) {
 }
 
 /** Closes a run's page; on the phone, clears what its origin stored first. */
-async function endPage(page, cdp, problems) {
+async function endPage(
+  page: Page,
+  cdp: CDPSession,
+  problems: string[],
+): Promise<void> {
   if (DEVICE !== null) {
     await cdp.send("Storage.clearDataForOrigin", {
       origin: ORIGIN,
@@ -582,6 +731,11 @@ async function endPage(page, cdp, problems) {
   }
   await closePage(page, problems);
 }
+
+/** What a run plays: the camera turning on a map, or a demo. */
+type Path =
+  | { kind: "spin" | "combat"; map: string }
+  | { kind: "demo"; demo: string };
 
 /**
  * One run: a fresh page (and so a fresh renderer) on `renderer`, loaded under
@@ -594,11 +748,14 @@ async function endPage(page, cdp, problems) {
  *    GPU frame times have come in (the timed pass runs with r_gputime 0);
  * 4. census: a V8 GC trace and a scene census every CENSUS_EVERY frames
  *    (tracing and walking the scene cost time, so this pass isn't timed).
- *
- * `path` is { kind: "spin", map } or { kind: "demo", demo }.
  */
-async function runOne(context, profile, renderer, path) {
-  const problems = [];
+async function runOne(
+  context: BrowserContext,
+  profile: Profile,
+  renderer: RendererName,
+  path: Path,
+) {
+  const problems: string[] = [];
   const page = await newPage(context, problems);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
@@ -609,8 +766,8 @@ async function runOne(context, profile, renderer, path) {
     });
   }
   const load = { requests: 0, bytes: 0 };
-  const sizes = [];
-  const onFinished = (request) => {
+  const sizes: Promise<void>[] = [];
+  const onFinished = (request: Request) => {
     load.requests++;
     sizes.push(
       request.sizes().then((s) => {
@@ -634,13 +791,13 @@ async function runOne(context, profile, renderer, path) {
   for (
     const cmd of ["god", "notarget", "host_maxfps 0", "r_part_adaptive 0"]
   ) {
-    await page.evaluate((c) => globalThis.icaro.cmd(c), cmd);
+    await page.evaluate((c) => window.icaro.cmd(c), cmd);
   }
   // The engine's User Timing marks (src/platform/perf_marks.ts): `startMs`
   // is the milestone's time since navigation, `ms` a phase's duration. The
   // page's last value of each name (a map change would add more).
   const phases = await page.evaluate(() => {
-    const out = {};
+    const out: Record<string, { startMs: number; ms?: number }> = {};
     for (const e of performance.getEntriesByType("mark")) {
       if (e.name.startsWith("icaro:")) {
         out[e.name.slice(6)] = { startMs: Math.round(e.startTime) };
@@ -658,24 +815,24 @@ async function runOne(context, profile, renderer, path) {
   });
   const heapAfterLoad = await heapAfterGc(cdp);
   // the passes run in the page and can't see this file's functions
-  await page.evaluate(`globalThis.__perfCensus = ${census}`);
+  await page.evaluate(`window.__perfCensus = ${census}`);
 
-  let pass;
-  let sceneAtStart = null;
+  let pass: (sampleEvery: number, gpu?: boolean) => Promise<PassResult>;
+  let sceneAtStart: Census | null = null;
   if (path.kind === "demo") {
     pass = (sampleEvery, gpu = false) =>
       page.evaluate(demo, { name: path.demo, sampleEvery, gpu });
   } else {
-    const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
-    sceneAtStart = await page.evaluate(() => globalThis.__perfCensus());
-    const spinPass = (sampleEvery, gpu = false) =>
+    const yaw0 = await page.evaluate(() => window.cl.viewangles[1]);
+    sceneAtStart = await page.evaluate(() => window.__perfCensus());
+    const spinPass = (sampleEvery: number, gpu = false) =>
       page.evaluate(spin, { frames: FRAMES, yaw0, sampleEvery, gpu });
     // All weapons and 100 rockets, the rocket launcher in hand, fire held:
     // rockets, explosions (dynamic lights, particles), smoke trails and
     // whatever they hit, while the view turns
     // host_framerate fixes the game time of a frame (one tic, 1/72 s), so
     // the same number of rockets are fired whatever the frame rate
-    const withCombat = async (run) => {
+    const withCombat = async (run: () => Promise<PassResult>) => {
       if (path.kind !== "combat") return await run();
       const cmds = [
         "host_framerate 0.013889",
@@ -684,13 +841,13 @@ async function runOne(context, profile, renderer, path) {
         "+attack",
       ];
       for (const c of cmds) {
-        await page.evaluate((c) => globalThis.icaro.cmd(c), c);
+        await page.evaluate((c) => window.icaro.cmd(c), c);
       }
       try {
         return await run();
       } finally {
         for (const c of ["-attack", "host_framerate 0"]) {
-          await page.evaluate((c) => globalThis.icaro.cmd(c), c);
+          await page.evaluate((c) => window.icaro.cmd(c), c);
         }
       }
     };
@@ -708,9 +865,9 @@ async function runOne(context, profile, renderer, path) {
   // The engine reads a value back a few frames after its frame (WebGL2 polls
   // with 1 ms timers, which an uncapped frame loop starves), so one pass can
   // yield few: repeat it until there are enough
-  let gpuRun = null;
+  let gpuRun: GpuRun | null = null;
   if (GPU_PASS) {
-    await page.evaluate(() => globalThis.icaro.cmd("r_gputime 1"));
+    await page.evaluate(() => window.icaro.cmd("r_gputime 1"));
     gpuRun = { gpuMs: [], gpuStatus: 0, stamps: [], passes: 0 };
     while (
       gpuRun.passes < GPU_MAX_PASSES && gpuRun.gpuMs.length < GPU_SAMPLES
@@ -722,7 +879,7 @@ async function runOne(context, profile, renderer, path) {
       gpuRun.passes++;
       if (p.gpuStatus === 2) break;
     }
-    await page.evaluate(() => globalThis.icaro.cmd("r_gputime 0"));
+    await page.evaluate(() => window.icaro.cmd("r_gputime 0"));
   }
   const traced = await tracedGc(cdp, () => pass(CENSUS_EVERY));
   const heapAfterRun = await heapAfterGc(cdp);
@@ -733,7 +890,8 @@ async function runOne(context, profile, renderer, path) {
   await endPage(page, cdp, problems);
 
   const frames = run.stamps.length - 1;
-  const perFrame = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
+  const perFrame = (name: string) =>
+    round((m1[name] - m0[name]) * 1000 / frames, 3);
   const samples = traced.result.samples;
   const censusStart = sceneAtStart ?? samples[0];
   return {
@@ -782,6 +940,15 @@ async function runOne(context, profile, renderer, path) {
   };
 }
 
+/** One stretch of a sustained run. */
+interface Bucket extends ReturnType<typeof stats> {
+  atSeconds: number;
+  engineFrameMs: number | null;
+  gpuMs: number | null;
+  gpuTotalBytes: number;
+  thermals: AndroidThermals | null;
+}
+
 /**
  * SUSTAIN seconds of combat on SUSTAIN_MAP in BUCKET_S buckets, to see thermal
  * throttling: frame times, GPU time and (on a phone) thermals, read again a
@@ -789,8 +956,12 @@ async function runOne(context, profile, renderer, path) {
  * slower CPU or GPU, so there it runs with vid_vsync 0 (unless PERF_UNCAPPED=0
  * or the production bundle) and engineFrameMs is the time per engine frame.
  */
-async function runSustain(context, profile, renderer) {
-  const problems = [];
+async function runSustain(
+  context: BrowserContext,
+  profile: Profile,
+  renderer: RendererName,
+) {
+  const problems: string[] = [];
   const page = await newPage(context, problems);
   const cdp = await context.newCDPSession(page);
   const thermals = () => DEVICE !== null ? androidThermals() : null;
@@ -803,7 +974,7 @@ async function runSustain(context, profile, renderer) {
   await requireLandscape(page);
   // UNCAPPED is false off a phone
   const uncapped = UNCAPPED && SERVER.mode !== "prod";
-  const cmd = (c) => page.evaluate((c) => globalThis.icaro.cmd(c), c);
+  const cmd = (c: string) => page.evaluate((c) => window.icaro.cmd(c), c);
   for (
     const c of [
       "god",
@@ -815,11 +986,13 @@ async function runSustain(context, profile, renderer) {
   ) {
     await cmd(c);
   }
-  const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
+  const yaw0 = await page.evaluate(() => window.cl.viewangles[1]);
   for (const c of ["impulse 9", "impulse 7", "+attack"]) await cmd(c);
   if (uncapped) await cmd("vid_vsync 0");
-  const count = () => uncapped ? page.evaluate(engineFrameCount) : null;
-  const buckets = [];
+  // vid_vsync 0's frames, which only the dev server's modules can count
+  const count = async () =>
+    uncapped ? await page.evaluate(engineFrameCount) : 0;
+  const buckets: Bucket[] = [];
   const start = Date.now();
   while (Date.now() - start < SUSTAIN * 1000) {
     await cmd("impulse 9"); // more rockets
@@ -833,13 +1006,13 @@ async function runSustain(context, profile, renderer) {
       gpu: true,
     });
     const elapsed = run.stamps[run.stamps.length - 1] - run.stamps[0];
-    const bucket = {
+    const bucket: Bucket = {
       atSeconds: Math.round(at),
       ...stats(run.stamps),
       engineFrameMs: uncapped ? round(elapsed / (await count() - f0), 3) : null,
       gpuMs: gpuStats({ ...run, passes: 1 })?.medianMs ?? null,
       gpuTotalBytes: await page.evaluate(() =>
-        globalThis.renderer.info.memory.total
+        window.renderer.info.memory.total
       ),
       thermals: thermals(),
     };
@@ -856,7 +1029,7 @@ async function runSustain(context, profile, renderer) {
   for (const c of ["-attack", "vid_vsync 1"]) await cmd(c);
   const info = await page.evaluate(describe);
   await endPage(page, cdp, problems);
-  let cooled = null;
+  let cooled: AndroidThermals | null = null;
   if (DEVICE !== null) {
     await sleep(60_000);
     cooled = androidThermals();
@@ -872,14 +1045,26 @@ async function runSustain(context, profile, renderer) {
   };
 }
 
-async function runProfile(browser, name, deviceContext) {
+type SustainResult =
+  & { profile: string; renderer: RendererName; path: "sustain" }
+  & Awaited<ReturnType<typeof runSustain>>;
+
+type PathResult =
+  & { profile: string; renderer: RendererName }
+  & Awaited<ReturnType<typeof runOne>>;
+
+async function runProfile(
+  browser: Browser,
+  name: string,
+  deviceContext: BrowserContext | null,
+): Promise<SustainResult[] | PathResult[]> {
   const profile = PROFILES[name];
   const context = deviceContext ?? await browser.newContext({
     ...profile.context,
     serviceWorkers: "block",
   });
   if (SUSTAIN > 0) {
-    const results = [];
+    const results: SustainResult[] = [];
     for (const renderer of RENDERERS) {
       results.push({
         profile: name,
@@ -891,8 +1076,8 @@ async function runProfile(browser, name, deviceContext) {
     if (deviceContext === null) await context.close();
     return results;
   }
-  const results = [];
-  const paths = [];
+  const results: PathResult[] = [];
+  const paths: Path[] = [];
   for (const kind of PATHS) {
     if (kind === "spin") {
       for (const map of MAPS) paths.push({ kind, map });
@@ -945,15 +1130,15 @@ if (!REFERENCE) {
   try {
     await Dev_RequirePaks(ORIGIN, BASE, GAME, "perf");
   } catch (error) {
-    stopServer();
+    await stopServer();
     throw error;
   }
 }
 // Uncapped requestAnimationFrame: without these, headless Chromium paces
 // frames to 60 Hz and a fast frame reads as 16.7 ms
 // A phone's Chrome takes no flags: its frames stay paced by the display
-let device = null;
-let browser;
+let device: AndroidChrome | null = null;
+let browser: Browser;
 try {
   if (DEVICE !== null) {
     device = await connectAndroid(ORIGIN);
@@ -967,12 +1152,17 @@ try {
     });
   }
 } catch (e) {
-  stopServer();
+  await stopServer();
   throw e;
 }
+interface PhoneReport extends AndroidInfo {
+  thermalsBefore: AndroidThermals;
+  thermalsAfter?: AndroidThermals;
+}
+
 const startedAt = new Date().toISOString();
-const results = [];
-const phone = device !== null ?
+const results: (SustainResult | PathResult)[] = [];
+const phone: PhoneReport | null = device !== null ?
   { ...androidInfo(), thermalsBefore: androidThermals() } :
   null;
 try {
@@ -985,7 +1175,7 @@ try {
 } finally {
   if (device !== null) await device.close();
   else await browser.close().catch(() => {});
-  stopServer();
+  await stopServer();
 }
 
 const report = {

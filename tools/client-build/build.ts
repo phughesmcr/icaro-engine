@@ -10,12 +10,12 @@
 //   deno task client-build-game <game> [--allow-dirty]
 //   deno task client-build-itch <game> [--allow-dirty]
 //
-// This file runs the steps in order: select the files (policy.js), read content/base/
+// This file runs the steps in order: select the files (policy.ts), read content/base/
 // once and build Icaro's two paks and the launcher's art from it, read a
-// game directory (game_ship.js), make the engine build (run Vite and check what it
-// emitted, bundle.js, then copy and write the rest), join the game to it (join.js),
+// game directory (game_ship.ts), make the engine build (run Vite and check what it
+// emitted, bundle.ts, then copy and write the rest), join the game to it (join.ts),
 // and verify dist/. client-build stops at the engine build, and client-build-itch
-// goes on to zip the game build for itch.io (itch.js). The build refuses to run
+// goes on to zip the game build for itch.io (itch.ts). The build refuses to run
 // while a client file has uncommitted changes, so dist/ is what HEAD holds;
 // --allow-dirty overrides that.
 //
@@ -23,7 +23,7 @@
 // its engine pak, which the build makes
 // from the tracked files of content/base/ and writes to CLIENT_BASE_PAK and
 // CLIENT_ENGINE_PAK. Neither is ever copied from the repository or the data
-// folder. The licence texts go in as one file (licences.js).
+// folder. The licence texts go in as one file (licences.ts).
 
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
@@ -44,20 +44,27 @@ import {
   Client_SourceMap,
   Client_ViteArgs,
   Client_WorkerAssets,
-} from "./bundle.js";
+} from "./bundle.ts";
 import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
   Client_LicencesText,
-} from "./licences.js";
-import { Client_GameArg, Client_ReadGame, Client_Sha256 } from "./game_ship.js";
+} from "./licences.ts";
 import {
+  Client_GameArg,
+  Client_ReadGame,
+  Client_Sha256,
+  type ReadGame,
+} from "./game_ship.ts";
+import {
+  Client_ErrorMessage,
   CLIENT_SETTINGS_FILE,
   CLIENT_SETTINGS_UNUSED,
   Client_StyleWarnings,
-} from "./game_settings.js";
-import { Client_FileLimit, CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.js";
-import { Client_JoinGame } from "./join.js";
+  type ClientGameSettings,
+} from "./game_settings.ts";
+import { Client_FileLimit, CLIENT_ITCH_DIR, Client_ItchZip } from "./itch.ts";
+import { Client_JoinGame } from "./join.ts";
 import {
   CLIENT_BASE_PAK,
   Client_CheckDist,
@@ -72,12 +79,22 @@ import {
   CLIENT_PAK_DIRS,
   CLIENT_PAKS,
   Client_SelectFiles,
-} from "./policy.js";
+  type FileLimit,
+} from "./policy.ts";
+
+/** Resolves to a repository file's bytes. */
+type ReadBytes = (path: string) => Promise<Uint8Array>;
+
+/** What the build itself makes: a path in dist/, and its bytes. */
+type Made = [path: string, bytes: Uint8Array<ArrayBuffer>];
 
 // The tracked files under content/base/, as content/base/gen/sources.js Base_ReadSources
 // returns them (so a stray file in a checkout can't get in)
-async function baseSources(tracked, read) {
-  const sources = new Map();
+async function baseSources(
+  tracked: string[],
+  read: ReadBytes,
+): Promise<Map<string, Uint8Array>> {
+  const sources = new Map<string, Uint8Array>();
   for (const path of tracked) {
     if (path.startsWith("content/base/") === false) continue;
     const name = path.slice("content/base/".length);
@@ -87,14 +104,21 @@ async function baseSources(tracked, read) {
   return sources;
 }
 
+export interface BaseProducts {
+  /** the base pak's bytes, built with the committed progs.dat */
+  pak: Uint8Array<ArrayBuffer>;
+  enginePak: Uint8Array<ArrayBuffer>;
+  /** the launcher's art */
+  art: Made[];
+}
+
 /**
- * What the build makes from the tracked files under content/base/, read once:
- * { pak, enginePak, art }. pak is the base pak's bytes, built with the
- * committed progs.dat; enginePak the engine pak's; art the launcher's art,
- * each path in dist/ with its bytes. read(path) resolves to a repository
- * file's bytes.
+ * What the build makes from the tracked files under content/base/, read once.
  */
-export async function Client_BaseProducts(tracked, read) {
+export async function Client_BaseProducts(
+  tracked: string[],
+  read: ReadBytes,
+): Promise<BaseProducts> {
   const sources = await baseSources(tracked, read);
   return {
     pak: Base_Build(sources, Base_Progs(sources)),
@@ -106,7 +130,7 @@ export async function Client_BaseProducts(tracked, read) {
   };
 }
 
-async function git(root, args) {
+async function git(root: URL, args: string[]): Promise<string> {
   const out = await new Deno.Command("git", {
     args,
     cwd: root,
@@ -119,12 +143,16 @@ async function git(root, args) {
   return new TextDecoder().decode(out.stdout);
 }
 
-function fail(message) {
+function fail(message: string): never {
   console.error("client-build: " + message);
   Deno.exit(1);
 }
 
-async function listDist(dist, prefix, out) {
+async function listDist(
+  dist: URL,
+  prefix: string,
+  out: string[],
+): Promise<string[]> {
   for await (const entry of Deno.readDir(new URL(prefix, dist))) {
     const path = prefix + entry.name;
     if (entry.isDirectory) await listDist(dist, path + "/", out);
@@ -135,12 +163,17 @@ async function listDist(dist, prefix, out) {
 
 // Client_ReadGame for the build: reports what it left out and compared, and
 // exits on a problem
-async function readGame(dataDir, game, own, limit) {
-  let result;
+async function readGame(
+  dataDir: string,
+  game: string,
+  own: Uint8Array<ArrayBuffer>[],
+  limit: FileLimit,
+): Promise<Pick<ReadGame, "paks" | "page">> {
+  let result: ReadGame;
   try {
     result = await Client_ReadGame(dataDir, game, own, limit);
   } catch (e) {
-    fail(e instanceof Error ? e.message : String(e));
+    fail(Client_ErrorMessage(e));
   }
   const { paks, skipped, compared, page } = result;
   if (skipped.length > 0) {
@@ -159,7 +192,7 @@ async function readGame(dataDir, game, own, limit) {
 }
 
 // Says what a game's icaro.json changes, and what of it does nothing yet
-function reportSettings(settings) {
+function reportSettings(settings: ClientGameSettings): void {
   console.log(
     "client-build: " + CLIENT_SETTINGS_FILE + ": the page is " +
       JSON.stringify(settings.name) + " at " + settings.url +
@@ -183,13 +216,18 @@ function reportSettings(settings) {
 }
 
 // The game build in dist, as a zip to upload to itch.io
-async function zipForItch(root, dist, paths, game) {
+async function zipForItch(
+  root: URL,
+  dist: URL,
+  paths: string[],
+  game: string,
+): Promise<void> {
   const name = CLIENT_ITCH_DIR + game + ".zip";
-  let made;
+  let made: Awaited<ReturnType<typeof Client_ItchZip>>;
   try {
     made = await Client_ItchZip(dist, paths, new URL(name, root));
   } catch (e) {
-    fail(e instanceof Error ? e.message : String(e));
+    fail(Client_ErrorMessage(e));
   }
   console.log(
     "client-build: " + name + ": " + made.files + " files, " + made.bytes +
@@ -197,8 +235,12 @@ async function zipForItch(root, dist, paths, game) {
   );
 }
 
-/** Fails if dist/ has a file over limit ({ bytes, host }); returns its size. */
-async function checkSize(url, path, limit) {
+/** Fails if a file of dist/ is over limit; returns its size. */
+async function checkSize(
+  url: URL,
+  path: string,
+  limit: FileLimit,
+): Promise<number> {
   const size = (await Deno.stat(url)).size;
   if (size > limit.bytes) {
     fail(path + " is " + size + " bytes, over the " + Client_LimitText(limit));
@@ -211,7 +253,11 @@ async function checkSize(url, path, limit) {
  * and normalizes every source map against inputs. Returns the sorted list of
  * Vite-emitted paths relative to dist/.
  */
-async function bundle(root, dist, inputs) {
+async function bundle(
+  root: URL,
+  dist: URL,
+  inputs: string[],
+): Promise<string[]> {
   const out = await new Deno.Command("deno", {
     args: Client_ViteArgs(),
     cwd: root,
@@ -251,10 +297,15 @@ async function bundle(root, dist, inputs) {
 /**
  * Makes the engine build in dist, which plays Icaro's base and which
  * Client_JoinGame can join a game to: Vite's output, the other selected files
- * as they are, and made, the [path, bytes] of what the build itself makes.
- * Resolves to { written, buildId }: the paths it wrote, and the build's id.
+ * as they are, and what the build itself makes. Resolves to the paths it
+ * wrote, and the build's id.
  */
-async function buildEngine(root, dist, files, made) {
+async function buildEngine(
+  root: URL,
+  dist: URL,
+  files: string[],
+  made: Made[],
+): Promise<{ written: string[]; buildId: string }> {
   try {
     await Deno.remove(dist, { recursive: true });
   } catch (e) {
@@ -329,7 +380,7 @@ async function buildEngine(root, dist, files, made) {
   };
 }
 
-async function main() {
+async function main(): Promise<void> {
   const root = new URL("../../", import.meta.url);
   const dist = new URL("../../apps/web/dist/", import.meta.url);
   const allowDirty = Deno.args.includes("--allow-dirty");
@@ -364,9 +415,9 @@ async function main() {
     null :
     (await git(root, ["rev-parse", "HEAD"])).trim();
 
-  const read = (path) => Deno.readFile(new URL(path, root));
+  const read = (path: string) => Deno.readFile(new URL(path, root));
   const { pak, enginePak, art } = await Client_BaseProducts(tracked, read);
-  const readText = (path) => Deno.readTextFile(new URL(path, root));
+  const readText = (path: string) => Deno.readTextFile(new URL(path, root));
   const licences = Client_LicencesText(
     await readText("LICENSE"),
     await Client_LibraryLicences(files, readText),
@@ -431,7 +482,7 @@ async function main() {
         (await Client_Sha256(p.bytes)) + ", from " + p.from,
     );
   }
-  if (itch) {
+  if (itch && game !== null) {
     await zipForItch(root, dist, landed, game);
     // dist/ is the itch build's input and stays: a deploy of it would hand
     // Cloudflare a file it refuses (wrangler stops, nothing goes live)

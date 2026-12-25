@@ -1,5 +1,5 @@
-// The client's build (tools/client-build/: build.js, policy.js, game_ship.js,
-// bundle.js, join.js): what the allowlist takes, what the deny check refuses, and that everything the page loads by
+// The client's build (tools/client-build/: build.ts, policy.ts, game_ship.ts,
+// bundle.ts, join.ts): what the allowlist takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
 // from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
@@ -9,7 +9,7 @@ import {
   assertRejects,
   assertThrows,
 } from "../../../tests/support/assert.ts";
-import { Client_BaseProducts } from "../../../tools/client-build/build.js";
+import { Client_BaseProducts } from "../../../tools/client-build/build.ts";
 import {
   BUNDLED_PACKAGES,
   CLIENT_BUNDLE,
@@ -25,7 +25,7 @@ import {
   Client_ViteArgs,
   CLIENT_WORKER_ASSETS,
   Client_WorkerAssets,
-} from "../../../tools/client-build/bundle.js";
+} from "../../../tools/client-build/bundle.ts";
 import {
   CLIENT_COMMERCIAL_DIRS,
   Client_CommercialMatches,
@@ -36,7 +36,7 @@ import {
   Client_PakAdd,
   Client_PakEntries,
   Client_ReadGame,
-} from "../../../tools/client-build/game_ship.js";
+} from "../../../tools/client-build/game_ship.ts";
 import {
   Client_AccentContrast,
   Client_CheckStyleFile,
@@ -49,7 +49,7 @@ import {
   Client_SettingsServiceWorker,
   Client_StylePlan,
   Client_StyleWarnings,
-} from "../../../tools/client-build/game_settings.js";
+} from "../../../tools/client-build/game_settings.ts";
 import {
   Client_FileLimit,
   CLIENT_ITCH_LIMITS,
@@ -57,8 +57,8 @@ import {
   Client_ItchLeftOut,
   Client_ItchPage,
   Client_ItchZip,
-} from "../../../tools/client-build/itch.js";
-import { Client_JoinGame } from "../../../tools/client-build/join.js";
+} from "../../../tools/client-build/itch.ts";
+import { Client_JoinGame } from "../../../tools/client-build/join.ts";
 import { icaroEnginePreloadPlugin } from "../../../tools/vite/plugins.ts";
 import {
   pageHasRooms,
@@ -69,7 +69,7 @@ import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
   Client_LicencesText,
-} from "../../../tools/client-build/licences.js";
+} from "../../../tools/client-build/licences.ts";
 import {
   Client_Allowed,
   CLIENT_BASE_PAK,
@@ -82,7 +82,7 @@ import {
   CLIENT_PAK_DIRS,
   CLIENT_PAKS,
   Client_SelectFiles,
-} from "../../../tools/client-build/policy.js";
+} from "../../../tools/client-build/policy.ts";
 import { Base_Build, Base_Progs } from "../../../content/base/gen/build.js";
 import { EnginePak_Build } from "../../../content/base/gen/engine_pak.js";
 import {
@@ -127,7 +127,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "index.html",
       "static/icon.svg",
       "apps/web/README.md",
-      "tools/client-build/build.js",
+      "tools/client-build/build.ts",
       "apps/web/dist/index.html",
       "apps/edge/client/src/worker.ts",
       "apps/edge/client/wrangler.jsonc",
@@ -1727,7 +1727,7 @@ Deno.test("client build: a single-player page offers no rooms", async () => {
 });
 
 Deno.test("client build: an itch zip leaves out what itch can't use", async () => {
-  const url = "https://a.itch.io/b&amp;$&amp;c/"; // as join.js escapes it
+  const url = "https://a.itch.io/b&amp;$&amp;c/"; // as join.ts escapes it
   const page = (await Deno.readTextFile(new URL("apps/web/index.html", root)))
     .replace(/(<link rel="canonical" href=")[^"]*/, (_, tag) => tag + url);
   const made = Client_ItchPage(page);

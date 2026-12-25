@@ -487,7 +487,7 @@ export function urlCfgGames(params: URLSearchParams): URLCfgGameArg[] {
 
 /**
  * Not in Quake. The search string a page built for a fork's game directory
- * starts with (game: the name tools/client-build/join.js Client_GamePage
+ * starts with (game: the name tools/client-build/join.ts Client_GamePage
  * writes into its <meta name="icaro-game">, null for none): search with
  * ?base=icaro&game=<game> added when it names neither a base nor a game, so a
  * bare visit, a ?map= or a ?room= link plays that game; null when search

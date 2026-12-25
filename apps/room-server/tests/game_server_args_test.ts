@@ -1,4 +1,5 @@
 import { assertEqual } from "../../../tests/support/assert.ts";
+import { required } from "../../../tests/support/required.ts";
 import { ROOM_MAX_PLAYERS } from "../../../src/platform/player_limits.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import {
@@ -28,7 +29,7 @@ const { GD_BaseGameDirectory, GD_GameBaseDirectory, GD_ICARO_DIR } =
   );
 
 // The directories Host_Init_Server mounts for args, after id1
-function dirsFor(pakPath, args) {
+function dirsFor(pakPath: string, args: readonly string[]): string {
   return gameDirectories(
     pakPath,
     common.comGameDirArgs(gameArgv(parseArgs(args, createConfig()))),
@@ -36,7 +37,7 @@ function dirsFor(pakPath, args) {
 }
 
 Deno.test("-map takes several maps to play in turn, but not in co-op", () => {
-  const config = (...args) => parseArgs(args, createConfig());
+  const config = (...args: string[]) => parseArgs(args, createConfig());
   assertEqual(config("-map", "dm1, dm2,dm3").maps.join("|"), "dm1|dm2|dm3");
   assertEqual(configError(config("-map", "dm1,dm2")), null);
   assertEqual(configError(config("-map", "e1m1", "-coop", "1")), null);
@@ -85,7 +86,7 @@ Deno.test("parseArgs collects -rogue, -hipnotic and -quoth alongside other flags
 });
 
 Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () => {
-  const flags = (args) => {
+  const flags = (args: readonly string[]) => {
     common.comInitArgv(gameArgv(parseArgs(args, createConfig())));
     return [
       quakeArgsState.rogue,
@@ -287,9 +288,10 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     "rogue teamplay modes",
   );
 
-  const saved = names.map((
+  const saved = names.map((n): [name: string, value: string | null] => [
     n,
-  ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
+    cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n),
+  ]);
   try {
     applyGameOptions(config.gameOptions);
     assertEqual(server.coop.value, 1, "coop");
@@ -301,7 +303,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     // registration can't be undone; an unregistered cvar goes back to its default
     for (const [n, v] of saved) {
       const now = cvar.cvarFindVar(n);
-      if (now !== null) cvar.cvarSet(n, v === null ? now.defaultString : v);
+      if (now !== null) cvar.cvarSet(n, v ?? required(now.defaultString));
     }
   }
 });
@@ -322,7 +324,7 @@ Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a death
     // registration can't be undone; put the defaults back
     for (const n of names) {
       const found = cvar.cvarFindVar(n);
-      if (found !== null) cvar.cvarSet(n, found.defaultString);
+      if (found !== null) cvar.cvarSet(n, required(found.defaultString));
     }
   }
 });
@@ -334,9 +336,10 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
   const cvar = await import("../../../src/console/cvar.ts");
   const names = ["noexit", "samelevel"];
 
-  const saved = names.map((
+  const saved = names.map((n): [name: string, value: string | null] => [
     n,
-  ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
+    cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n),
+  ]);
   try {
     // pfCvar reads cvarVariableValue, which is 0 for an unregistered cvar
     applyExitRules({});
@@ -420,7 +423,8 @@ Deno.test("-maxperip raises the connections one address may open from 8", () => 
 });
 
 Deno.test("-ticrate takes a server frame period from 1 to 100 ms", () => {
-  const ticrate = (...args) => parseArgs(args, createConfig()).ticrate;
+  const ticrate = (...args: string[]) =>
+    parseArgs(args, createConfig()).ticrate;
   assertEqual(ticrate(), null, "unset");
   assertEqual(ticrate("-ticrate", "0.0139"), 0.0139);
   assertEqual(ticrate("-ticrate", "0.1"), 0.1, "the longest frame");
@@ -477,7 +481,8 @@ Deno.test("parseArgs: -condebug reaches the engine's argv only when given", () =
 });
 
 Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
-  const max = (args) => parseArgs(args, createConfig()).maxClients;
+  const max = (args: readonly string[]) =>
+    parseArgs(args, createConfig()).maxClients;
   assertEqual(max(["-dedicated", "6"]), 6, "count");
   assertEqual(max(["-dedicated"]), 8, "no count: 8");
   assertEqual(max(["-dedicated", "0"]), 8, "below 1: 8");
@@ -493,12 +498,13 @@ Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
 });
 
 Deno.test("the game's icaro.json names the map when -map doesn't", () => {
-  const applied = (firstMap, ...args) => {
+  const applied = (firstMap: string | null, ...args: string[]) => {
     const config = parseArgs(args, createConfig());
     Room_ApplyGameSettings(config, {
       firstMap,
       players: { default: null, max: null },
       rooms: { type: null, hide: [] },
+      touch: [],
     });
     return config.maps.join();
   };
@@ -508,12 +514,13 @@ Deno.test("the game's icaro.json names the map when -map doesn't", () => {
 });
 
 Deno.test("the game's icaro.json sets the player count and co-op no flag did", () => {
-  const applied = (...args) => {
+  const applied = (...args: string[]) => {
     const config = parseArgs(args, createConfig());
     Room_ApplyGameSettings(config, {
       firstMap: null,
       players: { default: 6, max: 8 },
       rooms: { type: "coop", hide: [] },
+      touch: [],
     });
     return config.maxClients + " " + config.gameOptions.coop;
   };
@@ -525,12 +532,13 @@ Deno.test("the game's icaro.json sets the player count and co-op no flag did", (
 });
 
 Deno.test("a game's players.max caps a server no flag gave a count", () => {
-  const applied = (max, ...args) => {
+  const applied = (max: number, ...args: string[]) => {
     const config = parseArgs(args, createConfig());
     Room_ApplyGameSettings(config, {
       firstMap: null,
       players: { default: null, max },
       rooms: { type: null, hide: [] },
+      touch: [],
     });
     return config.maxClients;
   };

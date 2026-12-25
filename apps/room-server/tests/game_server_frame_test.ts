@@ -30,7 +30,9 @@ import { prInit } from "../../../src/vm/progs_init.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { netState } from "../../../src/net/globals.ts";
 import { netDrivers, NetSocket } from "../../../src/net/socket.ts";
+import { fakeNetDriver } from "../../../tests/support/fake_net_driver.ts";
 import { TD_MountBase } from "../../../tests/support/test_data.ts";
+import { required } from "../../../tests/support/required.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 
 const { Room_RunFrame } = await import("../game_server.ts");
@@ -49,12 +51,13 @@ Deno.test("a room tick's order, and a paused room's world", async () => {
 });
 
 /** A connected, unspawned client whose driver records sv.time at each use */
-function recordingClient(events) {
-  const at = (what) => events.push(what + " " + sv.time.toFixed(1));
+function recordingClient(events: string[]): Client {
+  const at = (what: "read" | "send") =>
+    events.push(what + " " + sv.time.toFixed(1));
   const sock = new NetSocket();
   sock.driver = netDrivers.length;
   sock.lastMessageTime = Infinity; // never timed out
-  netDrivers.push({
+  netDrivers.push(fakeNetDriver({
     initialized: false, // not asked for new connections
     qGetMessage: () => {
       at("read");
@@ -66,11 +69,11 @@ function recordingClient(events) {
     },
     canSendMessage: () => false,
     close: () => {},
-  });
+  }));
   const client = svs.clients[0];
   client.active = true;
   client.netconnection = sock;
-  client.edict = sv.edicts[1];
+  client.edict = required(sv.edicts)[1];
   client.lastMessage = -1000; // due the keepalive nop
   return client;
 }
@@ -99,7 +102,7 @@ async function roomTicks() {
   assert(await comEnsureFile("maps/" + map + ".bsp"), "no " + map);
   // before the sv.active check: the command buffer and the net
   let ran = 0;
-  let netAtCommand = null;
+  let netAtCommand: number | null = null;
   cmdAddCommand("room_probe", () => {
     ran++;
     netAtCommand = netState.netTime;
@@ -112,7 +115,7 @@ async function roomTicks() {
   assertEqual(netAtCommand, -1, "the command buffer runs before the net");
 
   // what a fetched file was for: one in memory, so no disk to wait for
-  let found = null;
+  let found: boolean | null = null;
   comAddVirtualFile("late.file", new Uint8Array(1));
   comFetchThen("late.file", (there) => found = there);
   await new Promise((resolve) => setTimeout(resolve, 5));
@@ -140,7 +143,7 @@ async function roomTicks() {
   sv.paused = false;
 
   // clients are read before the world moves, and sent to after
-  const events = [];
+  const events: string[] = [];
   const client = recordingClient(events);
   const before = sv.time;
   tick();

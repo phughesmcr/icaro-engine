@@ -21,7 +21,10 @@ export const MAX_FRAME_PAYLOAD = 0xffff;
  * [type u8][len u16le][payload]. Throws a RangeError if the payload does not
  * fit the 16-bit length.
  */
-export function Lobby_EncodeFrame(type: number, data: Uint8Array): Uint8Array {
+export function Lobby_EncodeFrame(
+  type: number,
+  data: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   if (data.length > MAX_FRAME_PAYLOAD) {
     throw new RangeError(
       "Lobby frame payload too large (" + data.length + " > " +

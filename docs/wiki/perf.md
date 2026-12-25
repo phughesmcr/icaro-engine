@@ -14,7 +14,7 @@ warms up. So Icaro also measures load time, memory and the slowest frames.
 - `tools/bench/`: benchmarks of the engine's parts under Deno. Each prints a
   checksum, so a change that makes something faster by breaking it shows.
   `deno task bench-ab` runs one alternately on a commit and the working tree.
-- `tools/browser/perf.js`: frame time, memory (the JavaScript heap, and GPU
+- `tools/browser/perf.ts`: frame time, memory (the JavaScript heap, and GPU
   memory as Three.js estimates it) and load in a browser or on a phone
   (`deno task perf`).
 - `src/render/dynamic_resolution.ts` (its controller is `src/util/dynres.ts`),
