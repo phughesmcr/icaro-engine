@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The core and game hooks platform/browser/web_input.ts reads. The realm's wiring
+// The core and game hooks browser input reads (platform/browser/web_input.ts, input/). The realm's wiring
 // (src/wire/client.ts) installs them; until then they are the defaults.
 
 import { sysPrintf } from "../sys.ts";

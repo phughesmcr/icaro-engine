@@ -3,7 +3,7 @@
  * sound, command, cvar and pak functions on audioPort and the browser's music
  * driver (cd_audio.ts), which calls them there, so parse/svc.ts never imports
  * browser code.
- * web_input.ts reads the sound levels for gamepad rumble here too.
+ * input/gamepad.ts reads the sound levels for gamepad rumble here too.
  *
  * Origin: Icaro
  * @module
