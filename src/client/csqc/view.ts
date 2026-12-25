@@ -612,6 +612,11 @@ export function csqcViewClearScene(width: number, height: number): void {
   vCalcViewRefdef();
   csqcView.origin.set(rRefdef.vieworg);
   csqcView.angles.set(rRefdef.viewangles);
+  // paused, neither the engine's view nor the weapon has moved
+  if (cl.paused === 0) {
+    weaponViewOrigin.set(rRefdef.vieworg);
+    weaponViewAngles.set(rRefdef.viewangles);
+  }
 }
 
 /**
@@ -733,10 +738,7 @@ export function csqcViewRender(setCanvas: () => void): void {
   // the renderer finishes the views before this one, and draws it over them
   clFrame.viewsdrawn = csqcView.scenes++;
 
-  clFrame.drawviewmodel = false;
-  const placed = csqcViewmodelsToWorld();
-  vRenderScene(csqcView.viewmodel && vDrawViewModel());
-  csqcViewmodelsRestore(placed);
+  drawScene(false);
 
   // the next frame's view is the engine's again
   vid.recalcRefdef = true;
@@ -749,6 +751,60 @@ export function csqcViewRender(setCanvas: () => void): void {
     if (csqcView.drawcrosshair) clientScreen.scrDrawCrosshair();
   }
   setCanvas();
+}
+
+/** The view the engine placed the weapon model for, at `clearscene` */
+const weaponViewOrigin = new Float32Array(3);
+const weaponViewAngles = new Float32Array(3);
+const weaponOrigin = new Float32Array(3);
+const weaponAngles = new Float32Array(3);
+const weaponOffset = new Float32Array(3);
+
+/**
+ * The scene from rRefdef, with the program's RF_VIEWMODEL entities and, if it
+ * added MASK_VIEWMODEL, the weapon model: on the screen or in a render target
+ * alike, as FTEQW, whose CL_LinkViewModel doesn't look at what is drawn into.
+ * @see FTEQW engine/client/pr_csqc.c PF_R_AddEntityMask
+ */
+function drawScene(target: boolean): void {
+  const placed = csqcViewmodelsToWorld();
+  const weapon = csqcView.viewmodel && vDrawViewModel();
+  if (weapon) weaponToView();
+  vRenderScene(weapon, target);
+  if (weapon) {
+    cl.viewent.origin.set(weaponOrigin);
+    cl.viewent.angles.set(weaponAngles);
+  }
+  csqcViewmodelsRestore(placed);
+}
+
+/**
+ * Moves the weapon model from the engine's view to the program's, which may
+ * have its own origin and angles: it is held in front of the view that is
+ * drawn, not where the player's eye is. drawScene puts it back.
+ * @see FTEQW engine/client/view.c V_CalcGunPositionAngle
+ */
+function weaponToView(): void {
+  const o = cl.viewent.origin;
+  const a = cl.viewent.angles;
+  weaponOrigin.set(o);
+  weaponAngles.set(a);
+  angleVectors(weaponViewAngles, vmForward, vmRight, vmUp);
+  weaponOffset.fill(0);
+  for (let k = 0; k < 3; k++) {
+    const d = o[k] - weaponViewOrigin[k];
+    weaponOffset[0] += d * vmForward[k];
+    weaponOffset[1] += d * vmRight[k];
+    weaponOffset[2] += d * vmUp[k];
+  }
+  angleVectors(rRefdef.viewangles, vmForward, vmRight, vmUp);
+  for (let k = 0; k < 3; k++) {
+    o[k] = rRefdef.vieworg[k] + vmForward[k] * weaponOffset[0] +
+      vmRight[k] * weaponOffset[1] + vmUp[k] * weaponOffset[2];
+  }
+  a[0] -= rRefdef.viewangles[0] - weaponViewAngles[0]; // pitch is backward
+  a[1] += rRefdef.viewangles[1] - weaponViewAngles[1];
+  a[2] += rRefdef.viewangles[2] - weaponViewAngles[2];
 }
 
 const VIEWMODEL_MAX = 16;
@@ -810,8 +866,9 @@ export function csqcViewmodelsRestore(n: number): void {
 
 /**
  * A view into a render target: the target's whole area, with the view's
- * field of view and angles. It draws no status bar or crosshair, and is no
- * more than CSQC_MAX_TARGET_SCENES a frame.
+ * field of view and angles. It has the weapon models the program added, as a
+ * view on the screen, but no status bar or crosshair, and there are no more
+ * than CSQC_MAX_TARGET_SCENES a frame.
  */
 function drawTargetScene(): void {
   const target = csqcView.target;
@@ -833,8 +890,7 @@ function drawTargetScene(): void {
   rRefdef.vrect.width = target.image.width;
   rRefdef.vrect.height = target.image.height;
   clFrame.viewtarget = target.image.tex;
-  clFrame.drawviewmodel = false;
-  vRenderScene(false, true);
+  drawScene(true);
   clFrame.viewtarget = null;
   vid.recalcRefdef = true;
 }
