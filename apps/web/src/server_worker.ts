@@ -32,7 +32,7 @@ import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
-import { cbufAddText } from "../../../src/console/cmd.ts";
+import { cbufAddText, cmdSetLocalcmdHook } from "../../../src/console/cmd.ts";
 import {
   cvarCreate,
   cvarFindVar,
@@ -242,6 +242,7 @@ async function start(init: SWInit): Promise<void> {
   setLocalClient(pageClient);
   hostSetChangelevelFetch(changelevelFetch);
   svSetSpawnNotice(spawnNotice);
+  cmdSetLocalcmdHook(pageCommand);
   composeWorker();
 
   await hostInit(
@@ -383,6 +384,11 @@ function cvarChanged(variable: Cvar): void {
         { t: "cvar", name: variable.name, value: variable.string },
     );
   }
+}
+
+/** QuakeC's `localcmd` of a client command (`menu_credits`, `disconnect`). */
+function pageCommand(text: string): void {
+  post({ t: "command", id: requestId, text });
 }
 
 /** A cvar the page set, set here without telling it back. */

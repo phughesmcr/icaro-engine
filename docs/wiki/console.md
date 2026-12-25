@@ -42,6 +42,12 @@ cvar it named, never the rest of the line: once per name per connection, and
 for a demo once per name until the page reloads, so a demo loop doesn't repeat
 it. `developer` also prints each blocked line in full.
 
+The local server's `localcmd` runs in the server's own console with no filter, but the
+lines it hands to the page ([server](server.md#the-server-in-a-worker)) are held to
+`SERVER_OK` too. QuakeC may build such a line from a joiner's name (the rerelease's
+CTF does), so in a hosted room a guest could otherwise run commands on the host's
+page. FTEQW runs them all at its insecure level, and each command refuses for itself.
+
 A link's settings last for that page load and are never saved.
 
 ## Features

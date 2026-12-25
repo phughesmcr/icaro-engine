@@ -26,6 +26,7 @@ export {
   cmdRemoveCommand,
   cmdServerMayRun,
   cmdSetExecFilter,
+  cmdSetLocalcmdHook,
   cmdSetQcConsoleHook,
   cmdTextSource,
 } from "./cmd_system.ts";

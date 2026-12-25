@@ -28,6 +28,7 @@ import {
   cmdAliasExists,
   cmdFindCommand,
 } from "../../console/cmd.ts";
+import { LOCALCMD_SOURCE } from "../../console/cmd_state.ts";
 import { cvarFindVar } from "../../console/cvar.ts";
 
 /** Ironwail's MAX_BUILTINS: the size of a builtin table. */
@@ -88,7 +89,7 @@ export function pfBreak(): void {
  */
 export function pfLocalcmd(): void {
   const str = prGlobalString(OFS_PARM0);
-  cbufAddText(str);
+  cbufAddText(str, LOCALCMD_SOURCE);
 }
 
 /** @see WinQuake/pr_cmds.c PF_dprint */
