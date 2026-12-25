@@ -79,8 +79,8 @@ instead, so a broken fetch can't pass a pull request.
 For each backend (`?renderer=webgpu`, then `?renderer=webgl`):
 
 1. **Attract demo:** the page with no map, as a player first sees it. The first
-   demo's map (`lq_e1m4`) has worldspawn fog, the case where #346's WebGPU
-   validation error showed.
+   demo's map (`lq_e1m4`) has worldspawn fog, which once caused a
+   WebGPU validation error.
 2. **`?map=lqdm2`.** Then `fog 0.05 0.3 0.3 0.3` and `fog 0`, typed into the
    console (the backquote key opens it). Each must change the fog density the
    `fog` command reports, and on WebGPU neither may create a render pipeline:

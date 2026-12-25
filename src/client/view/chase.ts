@@ -44,7 +44,7 @@ export const chase_active = new Cvar(
 /** @see WinQuake/chase.c chase_dest */
 const chaseDest = new Float32Array(3);
 
-// Cached vectors for chaseUpdate (Golden Rule #4 - no allocations in render loop)
+// Cached vectors for chaseUpdate (reused: it runs every frame)
 const _chaseForward = new Float32Array(3);
 const _chaseUp = new Float32Array(3);
 const _chaseRight = new Float32Array(3);
@@ -108,7 +108,6 @@ export function traceLine(
 
 /** @see WinQuake/chase.c Chase_Update */
 export function chaseUpdate(): void {
-  // Use cached vectors (Golden Rule #4)
   const forward = _chaseForward;
   const up = _chaseUp;
   const right = _chaseRight;

@@ -277,7 +277,7 @@ export function Client_GameSettings(json, game) {
   try {
     parsed = JSON.parse(json);
   } catch (e) {
-    throw new Error("not JSON: " + e.message);
+    throw new Error("not JSON: " + e.message, { cause: e });
   }
   const settings = fields(parsed, CHECKS, ["id", "name", "description", "url"]);
   if (settings.id !== game) {

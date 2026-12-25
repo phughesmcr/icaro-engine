@@ -25,8 +25,8 @@ interface DevCvar {
   /** made by set or seta, not by the engine's or a game's code */
   userDefined?: boolean;
   /**
-   * who set the value last (cvar.ts cvar_t.source, step 8.8): "code",
-   * "stored", "console", "stuffcmd", "url", or the exec'd file's name
+   * who set the value last (cvar.ts cvar_t.source): "code", "stored",
+   * "console", "stuffcmd", "url", or the exec'd file's name
    */
   source?: string;
   /** platform/trust.ts: "SERVER_OK", "URL_SAFE" */
@@ -76,9 +76,9 @@ export function get(name: string): DevCvar {
 
 /** The cvars whose names match pattern (see devMatches), sorted by name */
 export function find(pattern = "*"): DevCvar[] {
-  const found: DevCvar[] = [];
-  for (const v of cvarState.cvarVars.values()) {
-    if (devMatches(pattern, v.name)) found.push(devCvar(v));
-  }
-  return found.sort((a, b) => (a.name < b.name ? -1 : 1));
+  return cvarState.cvarVars.values()
+    .filter((v) => devMatches(pattern, v.name))
+    .map((v) => devCvar(v))
+    .toArray()
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
 }

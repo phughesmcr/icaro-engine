@@ -31,17 +31,17 @@ export interface LightStyle {
 
 /** Resolved fog for this frame (Ironwail gl_fog.c Fog_GetColor/GetDensity). */
 export interface RenderFog {
-  density: number; // 0 = off; the node stays, only the value changes (#346)
+  density: number; // 0 = off; the node stays, only the value changes
   readonly color: Float32Array; // [4] r, g, b, 1: fogGetColor's own array
   skyfog: number; // r_skyfog, or the worldspawn "skyfog" key
 }
 
 /**
- * One rendered frame. The client owns the object, allocates it once and
- * keeps it for the session (Golden Rule #4). Fields marked "accessor" are
- * getters over the client's canonical state, so they can never go stale;
- * the rest are written by vRenderView. Arrays are the client's own
- * preallocated arrays, passed by reference: the frame is a view, not a copy.
+ * One rendered frame. The client owns the object, allocates it once and keeps
+ * it for the session. Fields marked "accessor" are getters over the client's
+ * canonical state, so they can never go stale; the rest are written by
+ * vRenderView. Arrays are the client's own preallocated arrays, passed by
+ * reference: the frame is a view, not a copy.
  */
 export interface RenderFrame {
   // Clock (accessors). Each read of a double allocates: read once a frame.
@@ -233,8 +233,8 @@ export interface RenderSession {
   /** The signon that waited for them is gone (SceneResources.cancelExternalSizes). */
   cancelExternalSizes(): void;
   /**
-   * Compile the first frame's pipelines (rWarmupStart). `frame` holds the
-   * state the first real frame will have, fog included (#346).
+   * Compile the first frame's pipelines (rWarmupStart). `frame` holds the state
+   * the first real frame will have, fog included.
    */
   warmup(frame: RenderFrame): void;
   whenWarm(callback: () => void): void; // rWarmupWhenReady

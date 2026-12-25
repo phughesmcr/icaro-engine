@@ -119,7 +119,7 @@ export function rLightmapByte(t: number, overbright: boolean): number {
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.
 let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
 
-// Cached buffers for rAddDynamicLights (Golden Rule #4)
+// Reused by rAddDynamicLights, which runs for every lit surface
 const _dlightImpact = new Float32Array(3);
 const _dlightLocal = new Float32Array(2);
 
@@ -239,7 +239,6 @@ export function rAddDynamicLights(
     }
     minlight = rad - minlight;
 
-    // Use cached buffers to avoid per-call allocations (Golden Rule #4)
     const impact = _dlightImpact;
     for (let i = 0; i < 3; i++) {
       impact[i] = dl.origin[i] - n[plane * 3 + i] * dist;

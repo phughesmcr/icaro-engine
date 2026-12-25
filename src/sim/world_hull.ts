@@ -45,8 +45,9 @@ export function svHullForBox(mins: Vec3Read, maxs: Vec3Read): Hull {
 // Offset is filled in to contain the adjustment that must be added to the
 // testing object's origin to get a point to use with the returned hull.
 
-// Scratch vectors for svHullForEntity (Golden Rule #4). svHullForBox
-// copies the bounds into boxTree, so reusing them across calls is safe.
+// Reused by svHullForEntity, which runs for every entity a trace tests.
+// svHullForBox copies the bounds into boxTree, so reusing them across calls is
+// safe.
 const hullSize = new Float32Array(3);
 const hullHullmins = new Float32Array(3);
 const hullHullmaxs = new Float32Array(3);

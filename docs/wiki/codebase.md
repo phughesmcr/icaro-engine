@@ -73,6 +73,27 @@ machine and the client's. Add nothing that registers itself on import.
 Only the Worker and the game server load `src/server/` (`apps/web/tests/` checks
 it), and only `apps/` give the engine a renderer.
 
+## Names
+
+Files are `snake_case.ts`. Functions, variables and fields are camelCase, types and
+classes PascalCase, and constants UPPER_CASE. A function ported from C keeps its words,
+with the prefix joined on: `SV_PushMove` is `svPushMove`, and its `@see` line gives the
+C name. Some names that a module keeps to itself start with `_`.
+
+Quake's own spelling stays where a player, a map, a mod or a file uses the name, or
+where it is the name to search for in the C source:
+
+- cvars and console commands, and the constant that holds a cvar (`sv_antilag`);
+- QuakeC's builtins and fields (`ent.v.ideal_yaw`). The function behind a builtin is
+  camelCase with `pf` (`pfWalkmove`);
+- C's constants: message numbers (`svc_sound`), file formats (`LUMP_FACES`),
+  `MOVETYPE_STEP`;
+- keys of saved settings.
+
+`apps/`, `tools/` and a few files of `src/` (`src/platform/deno/`,
+`src/games/shared/room_config.ts`) still have functions with an underscore, such as
+`DataDir_Get`. New code doesn't copy them.
+
 ## Rules for changing code
 
 - A new check is a change in behaviour. One that refuses content that loads today
@@ -165,8 +186,12 @@ What is left from the upgrade to r188 is in [renderer](renderer.md#threejs-r188)
 
 ## Decisions
 
-- `noUncheckedIndexedAccess` stays off: vectors and typed arrays are indexed
-  everywhere, and a `!` on each read would catch nothing.
+- `noUncheckedIndexedAccess` stays off. With it on, `deno task check` reports 14,828
+  errors, 10,499 of them in `src/` (25 December 2026). Most of a sample were arithmetic
+  on vectors, matrices and flat arrays (`a[0] * b[0]`), whose length the type doesn't
+  know. The fix for those is a `!` on each read, which checks nothing when it runs.
+  Where an index can miss, give the result the type `T | undefined`, as
+  `netConnectionDead` does.
 - `sv_player` and `qcvm` stay globals, as the C code reads them. `host_client` and
   `cmd_source` are passed to each command instead.
 - Tools for building the engine are not a goal of their own.

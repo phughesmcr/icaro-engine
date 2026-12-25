@@ -1,10 +1,10 @@
-// Phase 4: the dedicated server's import graph has no client module. It
-// walks every static and dynamic (string-literal import()) edge
-// tools/layer_graph.js reads, from apps/room-server/game_server.ts. The host reaches the
-// client only through the ClientHost port (src/host/client_port.ts), which
-// game_server.ts leaves unset. The agent (apps/headless/agent/) is the same: the
-// dedicated server doesn't load it. The lobby server and tools/fetch_data.js
-// (the fetch-data graph) import no three module either.
+// The dedicated server's import graph has no client module. This test walks
+// every static and dynamic (string-literal import()) edge tools/layer_graph.js
+// reads, from apps/room-server/game_server.ts. The host reaches the client only
+// through the ClientHost port (src/host/client_port.ts), which game_server.ts
+// leaves unset. The agent (apps/headless/agent/) is the same: the dedicated
+// server doesn't load it. The lobby server and tools/fetch_data.js (the
+// fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
 import { analyse } from "../../../tools/layer_graph.js";

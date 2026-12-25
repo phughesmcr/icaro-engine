@@ -153,14 +153,13 @@ export function rSetFrustum(
 
 // viewSetupXRFrusta
 //
-// Web addition for WebXR (XR-1). rSetFrustum builds frustum[] from
-// r_refdef.viewangles, the body's view, as GLQuake does for its one camera.
-// In XR the headset looks around on its own, and culling BSP nodes and brush
-// models with the body's frustum dropped sky, water, doors and torches the
-// head could see. readHeadPose poses the XR rig, then this points
-// rCullBox at one frustum per eye. Outside XR (readHeadPose returns -1) it
-// leaves rCullBox on frustum[], unchanged; in XR before the first pose (0)
-// nothing is culled.
+// Web addition for WebXR. rSetFrustum builds frustum[] from
+// r_refdef.viewangles, the body's view, as GLQuake does for its one camera. In
+// XR the headset looks around on its own, and culling BSP nodes and brush
+// models with the body's frustum dropped sky, water, doors and torches the head
+// could see. readHeadPose poses the XR rig, then this points rCullBox at one
+// frustum per eye. Outside XR (readHeadPose returns -1) it leaves rCullBox on
+// frustum[], unchanged; in XR before the first pose (0) nothing is culled.
 
 /** Reads this frame's eye frusta from the scene. */
 export function viewSetupXRFrusta(scene: Pick<Scene, "readHeadPose">): void {

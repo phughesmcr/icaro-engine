@@ -21,8 +21,8 @@ import { vectorAdd } from "../../sim/mathlib.ts";
 // valid target.
 let checkpvs: Uint8Array | null = null;
 
-// Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
-// QuakeC while its scratch is live.
+// Reused by the builtins, which QuakeC calls many times a frame. None of these
+// builtins runs QuakeC while its scratch is live.
 const newcheckOrg = new Float32Array(3);
 const checkclientView = new Float32Array(3);
 

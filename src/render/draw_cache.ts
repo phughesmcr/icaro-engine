@@ -1,11 +1,10 @@
 // Origin: Icaro
-// The three.js backend's cache for each drawn entity: the meshes,
-// geometry and materials it keeps between frames for an alias, sprite or
-// brush entity, and its alpha state, in an array indexed by the entity's
-// render key (the instance table's `key` column, frontend/instances.ts).
-// They were fields on the Entity (EntitySlots, gone in stage 6 3c). Keys
-// start again at a new map, so clearWorld (entity_meshes.ts) disposes every
-// record and drawCachesClear empties the array.
+// The three.js backend's cache for each drawn entity: the meshes, geometry and
+// materials it keeps between frames for an alias, sprite or brush entity, and
+// its alpha state, in an array indexed by the entity's render key (the instance
+// table's `key` column, frontend/instances.ts). Keys start again at a new map,
+// so clearWorld (entity_meshes.ts) disposes every record and drawCachesClear
+// empties the array.
 
 import type * as THREE from "three";
 import type { AliasMaterial } from "./materials.ts";
