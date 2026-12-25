@@ -63,10 +63,15 @@ import {
 } from "../../../src/client/csqc/program.ts";
 import {
   csqcView,
+  csqcViewAdd,
+  csqcViewAddEntities,
+  csqcViewBeginFrame,
   csqcViewBindTarget,
   csqcViewClearScene,
+  csqcViewEndFrame,
   csqcViewRender,
   csqcViewScale,
+  MASK_ENGINE,
   VF_ANGLES,
   VF_ANGLES_X,
   VF_CL_VIEWANGLES,
@@ -2647,6 +2652,45 @@ Deno.test("csqc view: a view into a render target places RF_VIEWMODEL entities b
         clVisedicts[0] = saved;
         csqcViewBindTarget("", false, 0, 0, 0);
         csqcTargetClear();
+      }
+    }));
+});
+
+Deno.test("csqc view: an RF_VIEWMODEL entity is placed by the view before the engine's entities, or without them", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const count = clState.clNumvisedicts;
+      const saved = clVisedicts.slice(0, 4);
+      const gun = new Entity();
+      gun.eflags = EFLAGS_VIEWMODEL;
+      gun.origin.set([8, 2, -3]);
+      const world = new Entity();
+      world.origin.set([1, 2, 3]);
+      try {
+        clVisedicts[0] = world;
+        clVisedicts[1] = new Entity();
+        clState.clNumvisedicts = 2;
+        csqcViewBeginFrame();
+        for (const mask of [MASK_ENGINE, 0]) {
+          csqcViewClearScene(320, 200);
+          csqcViewAdd(gun);
+          csqcViewAddEntities(mask);
+          csqcView.origin.set([100, 200, 300]);
+          csqcView.angles.fill(0);
+          csqcViewRender(() => {});
+        }
+        csqcViewEndFrame();
+        const views = log.filter((e) => typeof e === "object");
+        assertEqual(
+          views.map((v) => v.entity.join()).join(" "),
+          "108,202,297 108,202,297",
+          "by the view, with the engine's entities and without",
+        );
+        assertEqual(gun.origin.join(), "8,2,-3", "and put back");
+        assertEqual(world.origin.join(), "1,2,3", "the engine's stays");
+      } finally {
+        saved.forEach((e, i) => clVisedicts[i] = e);
+        clState.clNumvisedicts = count;
       }
     }));
 });
