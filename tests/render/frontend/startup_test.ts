@@ -1,8 +1,15 @@
 // The front-end's startup and new map: its cvars, timerefresh and player skins.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import * as THREE from "three";
 import { assertEqual } from "../../support/assert.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
+import {
+  fakeRenderer,
+  makeEntity,
+  makeModel,
+  makeQuakeTexture,
+  meshOf,
+} from "../../support/render_fakes.ts";
 import { clState } from "../../../src/client/client_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -19,6 +26,7 @@ const { instanceKey, instancesFillEntities } = await import(
 );
 const { threeScene } = await import("../../../src/render/three_scene.ts");
 const { frontState } = await import("../../../src/render/frontend/state.ts");
+const { AliasMaterial } = await import("../../../src/render/materials.ts");
 const { rTextureAdd, rTextureDispose } = await import(
   "../../../src/render/texture_handles.ts"
 );
@@ -32,11 +40,12 @@ const { timeRefresh } = await import(
   "../../../src/render/frontend/startup.ts"
 );
 await import("../../../src/render/brush_draw.ts");
-const { Entity } = await import("../../../src/sim/entity_types.ts");
 const { cl, clVisedicts } = await import(
   "../../../src/client/session.ts"
 );
-const { SPR_SINGLE } = await import("../../../src/sim/model/types_sprite.ts");
+const { MSprite, MSpriteFrame, MSpriteFrameDesc, SPR_SINGLE } = await import(
+  "../../../src/sim/model/types_sprite.ts"
+);
 const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_NewMap } =
   await import(
     "../../support/render_bind.ts"
@@ -56,7 +65,7 @@ function captureRendererState() {
     visFrame: frontState.rVisFrameCount,
     viewLeaf: frontState.rViewLeaf,
     oldViewLeaf: frontState.rOldViewLeaf,
-    worldEntity: worldEntity,
+    worldEntity,
     worldEntityDescriptors: worldEntity != null ?
       Object.getOwnPropertyDescriptors(worldEntity) :
       null,
@@ -64,10 +73,12 @@ function captureRendererState() {
   };
 }
 
-function restoreRendererState(state) {
+function restoreRendererState(
+  state: ReturnType<typeof captureRendererState>,
+): void {
   if (state.worldEntity != null && state.worldEntityDescriptors != null) {
     for (const key of Object.keys(state.worldEntity)) {
-      delete state.worldEntity[key];
+      Reflect.deleteProperty(state.worldEntity, key);
     }
     Object.defineProperties(state.worldEntity, state.worldEntityDescriptors);
   }
@@ -81,45 +92,60 @@ function restoreRendererState(state) {
 
 Deno.test("map teardown disposes every render key's draw cache", () => {
   const rendererState = captureRendererState();
-  const entity = new Entity();
+  const entity = makeEntity();
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const disposalCounts = new Map();
-  const detachCounts = new Map();
-  function disposable(name) {
-    const value = {
-      dispose() {
-        disposalCounts.set(name, (disposalCounts.get(name) ?? 0) + 1);
-      },
-    };
+  const disposalCounts = new Map<string, number>();
+  const detachCounts = new Map<string, number>();
+  /** `value`, whose disposals are counted instead of done */
+  function disposable<T extends { dispose(): void }>(
+    name: string,
+    value: T,
+  ): T {
     disposalCounts.set(name, 0);
-    return value;
-  }
-  function mesh(name, geometry) {
-    const value = {
-      geometry: geometry,
-      parent: {
-        remove(child) {
-          if (child !== value) throw new Error(`wrong ${name} detach target`);
-          detachCounts.set(name, (detachCounts.get(name) ?? 0) + 1);
-          child.parent = null;
-        },
-      },
+    value.dispose = () => {
+      disposalCounts.set(name, (disposalCounts.get(name) ?? 0) + 1);
     };
-    detachCounts.set(name, 0);
     return value;
   }
-  const spriteGeometry = disposable("sprite geometry");
-  const aliasGeometry = disposable("alias geometry");
-  const shadowGeometry = disposable("shadow geometry");
-  const viewmodelMaterial = disposable("viewmodel material");
-  const playerMaterial = disposable("player material");
-  const spriteMesh = mesh("sprite mesh", spriteGeometry);
-  const aliasMesh = mesh("alias mesh", aliasGeometry);
-  const shadowMesh = mesh("shadow mesh", shadowGeometry);
-  const brushGroup = mesh("brush group", null);
-  brushGroup.children = []; // its geometry is its model's (brush_meshes.ts)
-  const brushSkyGeometry = disposable("brush sky geometry");
+  /** `object` under a parent, counting the times it is taken out */
+  function attached<T extends THREE.Object3D>(name: string, object: T): T {
+    detachCounts.set(name, 0);
+    new THREE.Group().add(object);
+    object.addEventListener("removed", () => {
+      detachCounts.set(name, (detachCounts.get(name) ?? 0) + 1);
+    });
+    return object;
+  }
+  const spriteGeometry = disposable(
+    "sprite geometry",
+    new THREE.BufferGeometry(),
+  );
+  const aliasGeometry = disposable(
+    "alias geometry",
+    new THREE.BufferGeometry(),
+  );
+  const shadowGeometry = disposable(
+    "shadow geometry",
+    new THREE.BufferGeometry(),
+  );
+  const viewmodelMaterial = disposable(
+    "viewmodel material",
+    new AliasMaterial(),
+  );
+  const playerMaterial = disposable("player material", new AliasMaterial());
+  const spriteMesh = attached("sprite mesh", new THREE.Mesh(spriteGeometry));
+  const aliasMesh = attached(
+    "alias mesh",
+    new THREE.Mesh(aliasGeometry, new AliasMaterial()),
+  );
+  const shadowMesh = attached("shadow mesh", new THREE.Mesh(shadowGeometry));
+  // no children: its geometry is its model's (brush_meshes.ts)
+  const brushGroup = attached("brush group", new THREE.Group());
+  const brushSkyGeometry = disposable(
+    "brush sky geometry",
+    new THREE.BufferGeometry(),
+  );
   const worldmodel = makeBrushModel({
     surfaces: [],
     root: { contents: -1 },
@@ -138,13 +164,18 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     cache.aliasShadowGeo = shadowGeometry;
     cache.aliasShadowPosArray = new Float32Array(3);
     cache.aliasShadowVertCount = 1;
-    cache.viewmodelMaterials = new Map([[{}, viewmodelMaterial]]);
+    cache.viewmodelMaterials = new Map([[
+      new AliasMaterial(),
+      viewmodelMaterial,
+    ]]);
     cache.playerMaterial = playerMaterial;
-    cache.playerSkinTexture = {};
+    cache.playerSkinTexture = makeQuakeTexture();
     cache.brushGroup = brushGroup;
     cache.brushSky = {
       source: [],
-      faces: [{ _skyGeoCache: { geometry: brushSkyGeometry } }],
+      faces: [{
+        _skyGeoCache: { geometry: brushSkyGeometry, vertexCount: 0 },
+      }],
       pose: new Float64Array(8),
     };
     cl.worldmodel = worldmodel;
@@ -187,29 +218,26 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const oldNumVisedicts = clState.clNumvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const texture = { dispose() {} };
-  const handle = rTextureAdd(texture);
-  const sprite = {
+  const handle = rTextureAdd(makeQuakeTexture());
+  const sprite = Object.assign(new MSprite(), {
     type: 0,
     numframes: 1,
-    frames: [{
-      type: SPR_SINGLE,
-      frameptr: {
-        glTextureNum: handle,
-        left: -1,
-        right: 1,
-        up: 1,
-        down: -1,
-      },
-    }],
-  };
-  const entity = {
-    origin: new Float32Array(3),
-    angles: new Float32Array(3),
-    frame: 0,
-    syncbase: 0,
-    model: { type: mod_sprite, cache: { data: sprite } },
-  };
+    frames: [
+      Object.assign(new MSpriteFrameDesc(), {
+        type: SPR_SINGLE,
+        frameptr: Object.assign(new MSpriteFrame(), {
+          glTextureNum: handle,
+          left: -1,
+          right: 1,
+          up: 1,
+          down: -1,
+        }),
+      }),
+    ],
+  });
+  const entity = makeEntity({
+    model: makeModel({ type: mod_sprite, cache: { data: sprite } }),
+  });
   const worldmodel = makeBrushModel({
     surfaces: [],
     root: { contents: -1 },
@@ -274,13 +302,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       texinfo: { texture: { name: "wall", animTotal: 0 } },
     }],
   });
-  const entity = {
-    origin: new Float32Array(3),
-    angles: new Float32Array([0, 1, 0]),
-    frame: 0,
-    scale: 16, // ENTSCALE_DEFAULT
-    model: model,
-  };
+  const entity = makeEntity({ angles: new Float32Array([0, 1, 0]), model });
   let oldGroup = null;
   let disposals = 0;
 
@@ -293,7 +315,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     if (oldGroup == null || oldGroup.children.length !== 1) {
       throw new Error("brush cache fixture was not built");
     }
-    oldGroup.children[0].geometry.dispose = () => {
+    meshOf(oldGroup.children[0]).geometry.dispose = () => {
       disposals++;
     };
 
@@ -326,7 +348,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
 Deno.test("timerefresh reports and skips when no map is loaded", () => {
   const savedWorld = cl.worldmodel;
   const savedLog = console.log;
-  const lines = [];
+  const lines: string[] = [];
   try {
     cl.worldmodel = null;
     console.log = (...args) => lines.push(args.join(" "));
@@ -360,19 +382,19 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     // the last frame's 2D, which the timed views leave alone
     d2dList.quads = 2;
     d2dList.batchCount = 1;
-    vidState.renderer = {
+    vidState.renderer = fakeRenderer({
       getRenderTarget() {
         throw new Error("drew the 2D");
       },
-    } as unknown as typeof vidState.renderer;
+    });
     clFrame.viewsdrawn = 1; // and its views
     // the last view went into a target page; renderscene has since put the
     // frame's target back to the screen
     view.viewtarget = 3;
     clFrame.viewtarget = null;
-    cl.worldmodel = {} as typeof cl.worldmodel;
+    cl.worldmodel = makeModel();
     // frontInit's, before a map: each view is refused at once
-    frontState.rWorldEntity = { model: null } as typeof frontState.rWorldEntity;
+    frontState.rWorldEntity = makeEntity();
     console.log = () => {};
     timeRefresh(backendScene, clFrame, clWorld, null);
     assertEqual(view.viewtarget, -1, "the record says the screen");

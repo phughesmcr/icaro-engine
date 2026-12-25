@@ -1,9 +1,10 @@
 // Tests for src/render/frontend/fog.ts (Ironwail gl_fog.c): worldspawn parsing,
 // the fog
 // command's argument forms, fades and the per-frame Three.js fog.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertNear } from "../../support/assert.ts";
+import * as THREE from "three";
+import { assertInstanceOf, assertNear } from "../../support/assert.ts";
+import { makeModel } from "../../support/render_fakes.ts";
 
 import * as common from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
@@ -22,6 +23,7 @@ import {
   r_skyfog,
   skyParseSkyfog,
 } from "../../../src/render/frontend/fog.ts";
+import type { FogScene } from "../../../src/render/definitions.ts";
 import { glGetSkyFog } from "../../../src/render/materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
@@ -39,23 +41,29 @@ fogSetClock(cl);
 // Ironwail Fog_SetupFrame, split by the Renderer port: the client fills the
 // frame's fog, the front-end copies it into the view record, the renderer
 // applies it.
-function setupFrame(scene) {
+function setupFrame(scene: FogScene): void {
   fogFillFrame();
   viewRecordFog(view, clFog);
   rSetupFog(scene, view);
 }
 
-function worldspawn(keys) {
+/** The scene's fog, which three types as either of its two kinds */
+function fogOf({ fog }: FogScene): THREE.FogExp2 {
+  assertInstanceOf(fog, THREE.FogExp2);
+  return fog;
+}
+
+function worldspawn(keys: string): string {
   return '{\n"classname" "worldspawn"\n' + keys +
     '\n}\n{\n"classname" "light"\n"fog" "0.9 1 1 1"\n}\n';
 }
 
-function runFog(args) {
+function runFog(args: string): void {
   cmdTokenizeString("fog " + args);
   fogFogCommandF();
 }
 
-function withTime(t, fn) {
+function withTime(t: number, fn: () => void): void {
   const saved = cl.time;
   cl.time = t;
   try {
@@ -129,7 +137,7 @@ Deno.test("Fog_ScanFloats matches sscanf %f prefixes", () => {
 });
 
 Deno.test("fog command argument forms, clamping and usage", () => {
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     withTime(10, () => {
@@ -209,31 +217,33 @@ Deno.test("timed fog commands fade on cl.time, and a new fade starts from the cu
 });
 
 Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it is off", () => {
-  const scene = { fog: null, fogNode: null, scale: { x: 1 } };
+  const scene: FogScene = Object.assign(new THREE.Scene(), { fogNode: null });
   const savedSky = r_skyfog.value;
   try {
     withTime(0, () => {
-      fogNewMap({ entities: worldspawn("") });
+      fogNewMap(makeModel({ entities: worldspawn("") }));
       setupFrame(scene);
       // the node is there from the first frame, so turning the fog on or off
       // never changes three's render object cache keys
       if (scene.fog === null || scene.fogNode === null) {
         throw new Error("no-fog map should still have the scene fog node");
       }
-      assertNear(scene.fog.density, 0, 1e-6, "no-fog map density");
+      assertNear(fogOf(scene).density, 0, 1e-6, "no-fog map density");
       assertNear(glGetSkyFog().w, 0, 1e-6, "no sky fog without fog");
       const fogNode = scene.fogNode;
 
-      fogNewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
+      fogNewMap(
+        makeModel({ entities: worldspawn('"fog" "0.032 1 0.5 0"') }),
+      );
       setupFrame(scene);
       if (scene.fog === null) throw new Error("fogged map has no scene.fog");
       assertNear(
-        scene.fog.density,
+        fogOf(scene).density,
         0.032 * 0.85 / 64,
         1e-6,
         "FogExp2 density, with Ironwail's 0.85",
       );
-      const hex = scene.fog.color.getHex("srgb");
+      const hex = fogOf(scene).color.getHex("srgb");
       if (hex !== 0xff8000) {
         throw new Error(
           "fog colour rounded to 24-bit: expected 0xff8000, got 0x" +
@@ -262,7 +272,7 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       if (scene.fog !== fogObject || scene.fogNode !== fogNode) {
         throw new Error("fog 0 should keep the scene fog and its node");
       }
-      assertNear(scene.fog.density, 0, 1e-6, "fog 0 density");
+      assertNear(fogOf(scene).density, 0, 1e-6, "fog 0 density");
     });
   } finally {
     r_skyfog.value = savedSky;
@@ -273,7 +283,7 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
 Deno.test("skyfog worldspawn key overrides r_skyfog until the cvar changes", () => {
   const savedValue = r_skyfog.value;
   const savedString = r_skyfog.string;
-  const scene = { fog: null, scale: { x: 1 } };
+  const scene = new THREE.Scene();
   try {
     withTime(0, () => {
       const ents = worldspawn('"fog" "0.05 0.2 0.2 0.2"\n"_skyfog" "0.8"');
