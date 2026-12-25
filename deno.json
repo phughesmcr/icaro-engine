@@ -36,9 +36,6 @@
     "playwright": "npm:playwright@1.66.0",
     "vite": "npm:vite@8.4.2"
   },
-  "exclude": [
-    "apps/lobby/worker/src/worker.js"
-  ],
   "test": {
     "include": [
       "tests/",
@@ -86,7 +83,6 @@
       "docs/",
       "apps/web/dist/",
       "node_modules/",
-      "!apps/lobby/worker/src/worker.js",
       "vendor/"
     ],
     "rules": {
@@ -123,7 +119,6 @@
       "**/*.css",
       "**/*.svg",
       "**/*.md",
-      "!apps/lobby/worker/src/worker.js",
       "vendor/"
     ]
   },
