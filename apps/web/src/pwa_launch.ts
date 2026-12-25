@@ -7,7 +7,7 @@
 
 /** What Chromium's window.launchQueue hands the consumer. */
 interface PWALaunchParams {
-  targetURL: string;
+  targetURL: string | null;
 }
 
 /** The slice of window used here (launchQueue is Chromium only). */
@@ -34,10 +34,11 @@ interface PWALaunchWindow {
  * still name the room, and the link loads it again.
  */
 export function pwaLaunchURL(
-  targetURL: string,
+  targetURL: string | null,
   currentURL: string,
   playing: boolean,
 ): string | null {
+  if (targetURL === null) return null;
   let target: URL, current: URL;
   try {
     target = new URL(targetURL);

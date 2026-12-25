@@ -69,8 +69,11 @@ Deno.test("the page's URL may set a menu page's cvar, but no unknown name", () =
 });
 
 Deno.test("Icaro's base starts its start map when nothing else was asked for", () => {
-  const wanted = (search, base = "icaro", quakeRcPathId = 1) =>
-    engineStartMapWanted(base, search, quakeRcPathId);
+  const wanted = (
+    search: string,
+    base: string | null = "icaro",
+    quakeRcPathId = 1,
+  ) => engineStartMapWanted(base, search, quakeRcPathId);
   assertEquals(wanted(""), true);
   assertEquals(wanted("?base=icaro&game=mymod&skill=2"), true);
   for (
@@ -86,8 +89,27 @@ Deno.test("Icaro's base starts its start map when nothing else was asked for", (
 });
 
 Deno.test("the start map waits for the Continue answer, and yields to any other game", () => {
-  const link = { spawning: false };
-  const view = { active: false };
+  const unexpected = (): never => {
+    throw new Error("the step only reads the link");
+  };
+  const link = {
+    spawning: false,
+    lastSave: null,
+    command: unexpected,
+    ran: unexpected,
+    spawn: unexpected,
+    shutdown: unexpected,
+    autosave: unexpected,
+    invalidateSave: unexpected,
+    viewthing: unexpected,
+  };
+  const view = {
+    active: false,
+    name: "",
+    maxClients: 1,
+    spawnCount: 0,
+    activeClients: 0,
+  };
   setLocalServerLink(view, link);
   const demonum = cls.demonum;
   const slot = saveKey(AUTOSAVE_SLOT);
