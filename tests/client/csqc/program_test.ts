@@ -2496,6 +2496,19 @@ Deno.test("csqc view: the weapon has the pitch, yaw and roll of the angles the p
   nearAll(inView(tilted), inView(own), "the weapon in the view");
 });
 
+Deno.test("csqc view: the weapon takes a pitch or a roll set alone", () => {
+  const [pitched, rolled] = weaponViews([
+    ["clearscene"],
+    ["addentities", { f: 2 }],
+    ["setproperty", { f: VF_ANGLES }, { v: [30, 0, 0] }],
+    ["renderscene"],
+    ["setproperty", { f: VF_ANGLES }, { v: [0, 0, 20] }],
+    ["renderscene"],
+  ]);
+  nearAll(pitched.weaponAngles, [-30, 0, 0], "pitch alone");
+  nearAll(rolled.weaponAngles, [0, 0, 20], "roll alone");
+});
+
 Deno.test("csqc view: plain angles in place of a rolled and kicked view don't tilt the weapon", () => {
   const kick = cvarVariableString("v_gunkick");
   cvarSet("v_gunkick", "1");

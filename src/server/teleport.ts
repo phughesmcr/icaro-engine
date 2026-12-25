@@ -5,7 +5,7 @@
  * at once, but the client goes on sending moves with its old view until the
  * snapshot that turns it arrives, a round trip later. NetQuake runs those
  * moves as they are, so a player leaving a teleporter at high ping is pushed
- * the way it came (tools/netplay/scenarios/teleport.js). Here each turn is
+ * the way it came (tools/netplay/scenarios/teleport.ts). Here each turn is
  * numbered and kept as the Euler delta it set (a portal crossing as a
  * rotation, revision 19, teleport_turn.ts), and every
  * move carries the number of the last turn its client had seen. A move made

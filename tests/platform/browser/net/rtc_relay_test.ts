@@ -9,6 +9,10 @@ import type { RTCRelayMessage } from "../../../../src/platform/browser/net/rtc_r
 import type { NetReceived, QSocket } from "../../../../src/net/framing.ts";
 import { assert, assertEqual, assertExists } from "../../../support/assert.ts";
 import {
+  drain as drainWith,
+  type Received,
+} from "../../../support/net_received.ts";
+import {
   answerTo,
   rtcConnection,
   type Signal,
@@ -35,7 +39,6 @@ const {
   captureOutput,
   delay,
   message,
-  netMessage,
   setupNetServer,
   svCheckForNewClients,
   waitFor,
@@ -138,27 +141,7 @@ async function connect(joinerId = "joiner1") {
   return { sock, serverSock };
 }
 
-/** A result of rtcQGetMessage, and the message's bytes when there is one */
-interface Received {
-  ret: NetReceived;
-  payload: number[];
-}
-
-/** The messages waiting on `sock`, then the result that ended them */
-function drain(sock: QSocket): Received[] {
-  const out: Received[] = [];
-  for (;;) {
-    const ret = rtc.rtcQGetMessage(sock);
-    if (ret <= 0) {
-      out.push({ ret, payload: [] });
-      return out;
-    }
-    out.push({
-      ret,
-      payload: Array.from(netMessage.data.slice(0, netMessage.cursize)),
-    });
-  }
-}
+const drain = (sock: QSocket) => drainWith(sock, rtc.rtcQGetMessage);
 
 Deno.test("relay: a joiner's hello is accepted by the server behind the relay, and packets go both ways", async () => {
   const t = setup();

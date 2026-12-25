@@ -9,28 +9,50 @@
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
-//     tools/netplay/scenarios/movers.js [results.jsonl] [--only=<regexp>]
+//     tools/netplay/scenarios/movers.ts [results.jsonl] [--only=<regexp>]
 //
 // 360 runs of a few seconds each, about 18 minutes. It prints a table and,
 // given a file, appends each run to it.
 
+import type { netplay_move_command_t } from "../client_child.ts";
 import { netplay_run } from "../run.ts";
 import {
+  type Bytes,
   key,
   mapEntities,
   modelBounds,
   patchedPak,
+  requireEntity,
+  requireKey,
   spawnOnLift,
   spawns,
+  type TempPak,
   withEntities,
-} from "./map_patch.js";
+} from "./map_patch.ts";
 
-const SPEEDS = [100, 150, 400];
+const SPEEDS = [100, 150, 400] as const;
+type Speed = typeof SPEEDS[number];
+type Seconds = Record<Speed, number>;
 const TICRATES = [0.05, 1 / 60, 0.0139];
 const LAGS = [0, 100];
 const RUNS = 5;
 // the baseline's seeds
 const SEED = 1000;
+
+interface Mover {
+  map: string;
+  /** The map with its spawn at the mover, which moves at speed */
+  patch: (bsp: Bytes, speed: number) => Bytes;
+  /** The measured window at each speed */
+  seconds: Seconds;
+  moves: netplay_move_command_t[];
+}
+
+/** The entity with its key name set to value */
+const setKey = (entity: string, name: string, value: string | number) =>
+  entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
+    // the entity's opening brace (mapEntities starts each with it)
+    .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
 
 /**
  * lq_e0m1 with its only spawn facing its first pair of sliding doors (*15 and
@@ -38,21 +60,17 @@ const SEED = 1000;
  * seam, so the player meets one door. angle, if given, turns both: 90 slides
  * them away from the player, 270 towards the player, each 230 units.
  */
-function spawnAtDoors(bsp, speed, angle) {
-  const set = (entity, name, value) =>
-    entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
-      // the entity's opening brace (mapEntities starts each with it)
-      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
+function spawnAtDoors(bsp: Bytes, speed: number, angle?: number): Bytes {
   const kept = mapEntities(bsp).filter((e) => {
     const name = key(e, "classname") ?? "";
     return !name.startsWith("info_player") && !name.startsWith("monster_");
   }).map((e) => {
     const model = key(e, "model");
     if (model !== "*15" && model !== "*16") return e;
-    const door = set(e, "speed", speed);
+    const door = setKey(e, "speed", speed);
     return angle === undefined ?
       door :
-      set(set(door, "angle", angle), "lip", -200);
+      setKey(setKey(door, "angle", angle), "lip", -200);
   });
   kept.push(...spawns("616 820 -6", 90));
   return withEntities(bsp, kept);
@@ -66,17 +84,13 @@ function spawnAtDoors(bsp, speed, angle) {
  * which the player takes on spawning. wait, if given, replaces both corners'
  * 0.8 s: a train that goes straight on at a corner, if the progs lets it.
  */
-function spawnOnTrain(bsp, speed, wait) {
-  const set = (entity, name, value) =>
-    entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
-      // the entity's opening brace (mapEntities starts each with it)
-      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
+function spawnOnTrain(bsp: Bytes, speed: number, wait?: number): Bytes {
   const entities = mapEntities(bsp);
-  const train = entities.find((e) => key(e, "model") === "*16");
-  const start = entities.find((e) => key(e, "targetname") === "p3_1");
+  const train = requireEntity(entities, "model", "*16");
+  const start = requireEntity(entities, "targetname", "p3_1");
   const { mins, maxs } = modelBounds(bsp, 16);
   // func_train_find puts the train's mins at its first corner
-  const corner = key(start, "origin").split(" ").map(Number);
+  const corner = requireKey(start, "origin").split(" ").map(Number);
   // modelBounds is a unit inside each face: the train is 96 by 64 by 16
   const top = [
     corner[0] + 1 + (maxs[0] - mins[0]) / 2,
@@ -91,16 +105,16 @@ function spawnOnTrain(bsp, speed, wait) {
     // the train and its corners are "not in deathmatch" (2048), which the
     // room is
     if (e === train) {
-      return set(
-        set(set(e, "speed", speed), "spawnflags", 0),
+      return setKey(
+        setKey(setKey(e, "speed", speed), "spawnflags", 0),
         "targetname",
         "netplay_ride",
       );
     }
     const name = key(e, "targetname");
     if (name === "p3_1" || name === "p3_2") {
-      const corner = set(e, "spawnflags", 0);
-      return wait === undefined ? corner : set(corner, "wait", wait);
+      const corner = setKey(e, "spawnflags", 0);
+      return wait === undefined ? corner : setKey(corner, "wait", wait);
     }
     return e;
   });
@@ -114,7 +128,7 @@ function spawnOnTrain(bsp, speed, wait) {
 }
 
 /** The player rides the train through a stop at p3_2 and back */
-const train = (wait) => ({
+const train = (wait?: number): Mover => ({
   map: "lq_e1m5",
   patch: (bsp, speed) => spawnOnTrain(bsp, speed, wait),
   // the first leg (244 units), the stop, and some of the way back
@@ -123,14 +137,14 @@ const train = (wait) => ({
 });
 
 /** The player walks into the doors, which open at the given angle */
-const door = (angle, seconds) => ({
+const door = (angle: number | undefined, seconds: Seconds): Mover => ({
   map: "lq_e0m1",
   patch: (bsp, speed) => spawnAtDoors(bsp, speed, angle),
   seconds,
   moves: [{ at: 0, cmd: "+forward" }],
 });
 
-export const MOVERS = {
+export const MOVERS: Record<string, Mover> = {
   lift: {
     map: "lqdm11",
     patch: spawnOnLift,
@@ -148,9 +162,9 @@ export const MOVERS = {
   "train-nowait": train(0),
 };
 
-const mean = (values) =>
+const mean = (values: number[]) =>
   values.reduce((a, b) => a + b, 0) / (values.length || 1);
-const rank = (sorted, q) =>
+const rank = (sorted: number[], q: number) =>
   sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
 
 if (import.meta.main) {
@@ -163,21 +177,24 @@ if (import.meta.main) {
   console.log("|" + " --- |".repeat(11));
   for (const [kind, mover] of Object.entries(MOVERS)) {
     for (const speed of SPEEDS) {
-      let pak = null;
+      await using paks = new AsyncDisposableStack();
+      let pak: TempPak | null = null;
       for (const ticrate of TICRATES) {
         for (const lag of LAGS) {
           const id = `${kind}-${speed}/t${
             Number(ticrate.toFixed(4))
           }/lag${lag}`;
           if (only !== undefined && !new RegExp(only).test(id)) continue;
-          pak ??= await patchedPak(
-            mover.map,
-            (bsp) => mover.patch(bsp, speed),
+          pak ??= paks.use(
+            await patchedPak(
+              mover.map,
+              (bsp) => mover.patch(bsp, speed),
+            ),
           );
-          const errors = [];
-          const later = [];
-          const corrections = [];
-          const replays = [];
+          const errors: number[] = [];
+          const later: number[] = [];
+          const corrections: number[] = [];
+          const replays: number[] = [];
           for (let run = 0; run < RUNS; run++) {
             const seed = SEED + 100 * run;
             const result = await netplay_run({
@@ -189,7 +206,7 @@ if (import.meta.main) {
               settle: 0,
               seed,
               clients: [{ profile: { lag }, moves: mover.moves }],
-            }, { pak });
+            }, { pak: pak.path });
             const client = result.results[0].clients[0];
             errors.push(...client.errors);
             later.push(...client.errors.slice(2));
@@ -218,11 +235,6 @@ if (import.meta.main) {
           ].map((value) => value.toFixed(2));
           console.log(`| ${id} | ${errors.length} | ${cells.join(" | ")} |`);
         }
-      }
-      if (pak !== null) {
-        await Deno.remove(pak.slice(0, pak.lastIndexOf("/")), {
-          recursive: true,
-        });
       }
     }
   }

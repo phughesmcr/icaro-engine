@@ -120,6 +120,9 @@ export interface ExtFields {
   traileffectnum: number;
   emiteffectnum: number;
   gravity: number;
+  // how a MOVETYPE_BOUNCE entity bounces (physics.ts svPhysicsToss)
+  bouncefactor: number;
+  bouncestop: number;
   items2: number;
   // a client's extra buttons and move, for QuakeC (client_move.ts)
   button3: number;
@@ -181,6 +184,8 @@ function prNewExtfields(): ExtFields {
     traileffectnum: -1,
     emiteffectnum: -1,
     gravity: -1,
+    bouncefactor: -1,
+    bouncestop: -1,
     items2: -1,
     button3: -1,
     button4: -1,

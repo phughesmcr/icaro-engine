@@ -1,12 +1,17 @@
 // Web-only developer tool, no Quake equivalent: patches a map's entity lump and
 // packs it beside LibreQuake's paks, for the netplay scenarios.
 
-const u32 = (bytes, at) =>
+import { dev_temp_dir } from "../../dev/temp_dir.ts";
+
+/** A map or pak file's bytes */
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+const u32 = (bytes: Bytes, at: number): number =>
   new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, true);
 
 /** name to bytes, for every file of a pak */
-function readPak(bytes) {
-  const files = new Map();
+function readPak(bytes: Bytes): Map<string, Bytes> {
+  const files = new Map<string, Bytes>();
   const dir = u32(bytes, 4);
   for (let at = dir; at < dir + u32(bytes, 8); at += 64) {
     const name = new TextDecoder().decode(bytes.subarray(at, at + 56))
@@ -17,7 +22,7 @@ function readPak(bytes) {
   return files;
 }
 
-function writePak(name, data) {
+function writePak(name: string, data: Bytes): Bytes {
   const out = new Uint8Array(12 + data.length + 64);
   const view = new DataView(out.buffer);
   out.set(new TextEncoder().encode("PACK"));
@@ -31,34 +36,58 @@ function writePak(name, data) {
 }
 
 /** The map's entities, each as its text block */
-export function mapEntities(bsp) {
+export function mapEntities(bsp: Bytes): string[] {
   const at = u32(bsp, 4);
   const text = new TextDecoder("latin1").decode(
     bsp.subarray(at, at + u32(bsp, 8)),
   ).replace(/\0+$/, "");
-  return text.match(/\{[^}]*\}/g);
+  return text.match(/\{[^}]*\}/g) ?? [];
 }
 
-export const key = (entity, name) =>
+/** The value of an entity's key, or undefined without one */
+export const key = (entity: string, name: string): string | undefined =>
   entity.match(new RegExp('"' + name + '"\\s+"([^"]*)"'))?.[1];
 
+/** The value of a key the entity must have */
+export function requireKey(entity: string, name: string): string {
+  const value = key(entity, name);
+  if (value === undefined) throw new Error("no " + name + " in " + entity);
+  return value;
+}
+
+/** The first entity whose key name is value; throws without one */
+export function requireEntity(
+  entities: string[],
+  name: string,
+  value: string,
+): string {
+  const entity = entities.find((e) => key(e, name) === value);
+  if (entity === undefined) {
+    throw new Error("the map has no entity with " + name + " " + value);
+  }
+  return entity;
+}
+
 /** The bounds of brush model *model */
-export function modelBounds(bsp, model) {
+export function modelBounds(
+  bsp: Bytes,
+  model: number,
+): { mins: number[]; maxs: number[] } {
   const models = u32(bsp, 4 + 8 * 14);
   const view = new DataView(bsp.buffer, bsp.byteOffset + models + 64 * model);
-  const f = (i) => view.getFloat32(4 * i, true);
+  const f = (i: number) => view.getFloat32(4 * i, true);
   return { mins: [f(0), f(1), f(2)], maxs: [f(3), f(4), f(5)] };
 }
 
 /** Player starts at origin, facing yaw angle */
-export const spawns = (origin, angle = 0) =>
+export const spawns = (origin: string, angle = 0): string[] =>
   ["info_player_start", "info_player_deathmatch"].map((name) =>
     '{\n"classname" "' + name + '"\n"origin" "' + origin + '"\n"angle" "' +
     angle + '"\n}'
   );
 
 /** The map with its entity lump replaced */
-export function withEntities(bsp, entities) {
+export function withEntities(bsp: Bytes, entities: string[]): Bytes {
   const lumpText = new TextEncoder().encode(entities.join("\n") + "\n\0");
   const out = new Uint8Array(bsp.length + lumpText.length);
   out.set(bsp);
@@ -74,10 +103,10 @@ export function withEntities(bsp, entities) {
  * leaves one without a targetname, so the player rides it up from the spawn;
  * a plat holds a player at the top. Its speed is set to speed.
  */
-export function spawnOnLift(bsp, speed) {
+export function spawnOnLift(bsp: Bytes, speed: number): Bytes {
   const entities = mapEntities(bsp);
-  const plat = entities.find((e) => key(e, "classname") === "func_plat");
-  const model = Number(key(plat, "model").slice(1));
+  const plat = requireEntity(entities, "classname", "func_plat");
+  const model = Number(requireKey(plat, "model").slice(1));
   const { mins, maxs } = modelBounds(bsp, model);
   const travel = Number(key(plat, "height") ?? maxs[2] - mins[2] - 8);
   const origin = [
@@ -95,19 +124,47 @@ export function spawnOnLift(bsp, speed) {
   return withEntities(bsp, kept);
 }
 
+/** The first pak of a temporary data folder, which `await using` removes */
+export type TempPak = AsyncDisposable & { path: string };
+
 /**
- * A temporary data folder: LibreQuake's paks and one holding map patched by
- * patch(bsp). Returns its pak0.pak.
+ * Makes a temporary folder whose name starts with prefix; build fills it and
+ * returns the path of its first pak. The folder is removed if build fails.
  */
-export async function patchedPak(map, patch) {
+export async function tempPak(
+  prefix: string,
+  build: (dir: string) => Promise<string>,
+): Promise<TempPak> {
+  await using stack = new AsyncDisposableStack();
+  const dir = stack.use(await dev_temp_dir(prefix));
+  const path = await build(dir.path);
+  const kept = stack.move();
+  return { path, [Symbol.asyncDispose]: () => kept.disposeAsync() };
+}
+
+/**
+ * LibreQuake's paks and one holding map patched by patch(bsp), in a temporary
+ * data folder.
+ */
+export function patchedPak(
+  map: string,
+  patch: (bsp: Bytes) => Bytes,
+): Promise<TempPak> {
+  return tempPak("netplay-map-", (to) => writePatched(map, patch, to));
+}
+
+async function writePatched(
+  map: string,
+  patch: (bsp: Bytes) => Bytes,
+  to: string,
+): Promise<string> {
   const data = Deno.env.get("ICARO_DATA") ??
     (Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE")) + "/.quake";
   const from = data + "/librequake/id1/";
-  const to = await Deno.makeTempDir({ prefix: "netplay-map-" });
   const name = "maps/" + map + ".bsp";
-  let bsp = null;
+  let bsp: Bytes | null = null;
   for (let i = 0;; i++) {
-    let bytes;
+    let bytes: Bytes;
     try {
       bytes = await Deno.readFile(from + "pak" + i + ".pak");
     } catch (error) {

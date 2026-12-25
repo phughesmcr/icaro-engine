@@ -1,9 +1,16 @@
 // Tests for external music formats: QuakeSpasm bgmusic.c's extension search
 // order, the music command and its music_* companions, snd_umx.c's container
 // parsing, and the tracker player (with a stand-in for libopenmpt).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../../support/assert.ts";
+import { assertEqual, assertExists } from "../../../support/assert.ts";
+import { FakeGain } from "../../../support/fake_audio.ts";
+import { element, FakeAudio } from "../../../support/fake_audio_element.ts";
+import {
+  type FakeLibopenmpt,
+  fakeLibopenmpt,
+} from "../../../support/fake_libopenmpt.ts";
+import { openAudioContext } from "../../../support/open_audio_context.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 const cmd = await import("../../../../src/console/cmd.ts");
 const { audioPort } = await import(
@@ -63,13 +70,13 @@ Deno.test("the music handlers keep bgmusic.c's order", () => {
 
 Deno.test("a format the browser can't play is skipped for the next one", () => {
   // Safari without Ogg: no ogg or opus
-  const safari = (mime) => mime.startsWith("audio/ogg") ? "" : "maybe";
+  const safari = (mime: string) => mime.startsWith("audio/ogg") ? "" : "maybe";
   assertEqual(
     cd_audio.cdAudioDetectMusicExtensions(safari, true).join(" "),
     "mp3 flac wav it s3m xm mod umx",
     "no Ogg",
   );
-  const noOpus = (mime) => mime.includes("opus") ? "" : "probably";
+  const noOpus = (mime: string) => mime.includes("opus") ? "" : "probably";
   assertEqual(
     cd_audio.cdAudioDetectMusicExtensions(noOpus, false).join(" "),
     "ogg mp3 flac wav",
@@ -87,13 +94,13 @@ Deno.test("music <name> URLs: with an extension, without one, and unhandled", ()
     cd_audio.cdAudioSetMusicExtensions(["ogg", "mp3", "it"]);
     const dirs = ["static/mod", "static"];
     assertEqual(
-      cd_audio.cdAudioMusicURLs("boss.IT", dirs).join(" "),
+      cd_audio.cdAudioMusicURLs("boss.IT", dirs)?.join(" "),
       "static/mod/music/boss.IT static/music/boss.IT",
       "an extension is matched in any case",
     );
     // BGM_Play_noext: each extension, each in every directory
     assertEqual(
-      cd_audio.cdAudioMusicURLs("boss", dirs).join(" "),
+      cd_audio.cdAudioMusicURLs("boss", dirs)?.join(" "),
       "static/mod/music/boss.ogg static/music/boss.ogg " +
         "static/mod/music/boss.mp3 static/music/boss.mp3 " +
         "static/mod/music/boss.it static/music/boss.it",
@@ -178,73 +185,19 @@ Deno.test("UMX: what isn't a umx with music is refused", () => {
   assertEqual(umxFindMusic(fits)?.size, mod.length - 100, "size taken as is");
 });
 
-// A stand-in for libopenmpt: a song lengthFrames long; bytes starting with 0
-// don't open.
-function fakeLibopenmpt(lengthFrames) {
-  const memory = new ArrayBuffer(1 << 20);
-  let top = 16;
-  const lib = {
-    HEAPU8: new Uint8Array(memory),
-    HEAPF32: new Float32Array(memory),
-    modules: 0,
-    destroyed: 0,
-    repeat: null,
-    played: 0,
-    seeks: [],
-    jumps: [],
-    _malloc(n) {
-      const p = top;
-      top += (n + 7) & ~7;
-      return p;
-    },
-    _free() {},
-    _openmpt_module_create_from_memory2(ptr) {
-      if (lib.HEAPU8[ptr] === 0) return 0;
-      lib.modules++;
-      return 99;
-    },
-    _openmpt_module_destroy() {
-      lib.destroyed++;
-    },
-    _openmpt_module_set_repeat_count(_mod, n) {
-      lib.repeat = n;
-    },
-    _openmpt_module_get_position_seconds() {
-      return lib.played / 48000;
-    },
-    _openmpt_module_set_position_seconds(_mod, s) {
-      lib.seeks.push(s);
-      lib.played = Math.round(s * 48000);
-    },
-    _openmpt_module_set_position_order_row(_mod, order, row) {
-      lib.jumps.push([order, row]);
-      lib.played = 0;
-    },
-    _openmpt_module_read_float_stereo(_mod, _rate, count) {
-      if (lib.repeat === -1) {
-        lib.played += count;
-        return count;
-      }
-      const n = Math.max(0, Math.min(count, lengthFrames - lib.played));
-      lib.played += n;
-      return n;
-    },
-  };
-  return lib;
-}
-
 class FakeSource {
-  constructor(ctx) {
-    this.ctx = ctx;
-    this.onended = null;
-    this.stopped = false;
-    ctx.sources.push(this);
-  }
-  connect(node) {
+  output: unknown = null;
+  onended: (() => void) | null = null;
+  stopped = false;
+  /** when start() was asked to start it; Infinity until then */
+  when = Infinity;
+  duration = 0;
+
+  connect(node: unknown) {
     this.output = node;
   }
   disconnect() {}
-  start(when, _offset, duration) {
+  start(when: number, _offset: number, duration: number) {
     this.when = when;
     this.duration = duration;
   }
@@ -254,27 +207,30 @@ class FakeSource {
 }
 
 class FakeContext {
-  constructor() {
-    this.state = "running";
-    this.sampleRate = 48000;
-    this.currentTime = 0;
-    this.destination = {};
-    this.sources = [];
-    this.gains = [];
-  }
+  state: AudioContextState = "running";
+  readonly sampleRate = 48000;
+  currentTime = 0;
+  readonly destination = {};
+  readonly sources: FakeSource[] = [];
+  readonly gains: FakeGain[] = [];
+  /** none unless a test adds it */
+  audioWorklet?: { addModule(): Promise<void> };
+
   createGain() {
-    const g = { gain: { value: 1 }, connect() {}, disconnect() {} };
+    const g = new FakeGain();
     this.gains.push(g);
     return g;
   }
   createMediaElementSource() {
     return { connect() {}, disconnect() {} };
   }
-  createBuffer(channels, length) {
+  createBuffer(channels: number, length: number) {
     return { channels, length, copyToChannel() {} };
   }
   createBufferSource() {
-    return new FakeSource(this);
+    const source = new FakeSource();
+    this.sources.push(source);
+    return source;
   }
   suspend() {
     this.state = "suspended";
@@ -290,7 +246,7 @@ class FakeContext {
 }
 
 /** Ends every source the audio clock has passed, as the browser would */
-function advance(ctx, seconds) {
+function advance(ctx: FakeContext, seconds: number): void {
   ctx.currentTime += seconds;
   for (const s of ctx.sources) {
     if (
@@ -305,12 +261,13 @@ function advance(ctx, seconds) {
 
 Deno.test("tracker player: renders ahead, ends once after the last chunk", () => {
   const ctx = new FakeContext();
+  const audio = openAudioContext(ctx);
   const lib = fakeLibopenmpt(48000); // a one-second song
   let ended = 0;
   const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
-    ctx,
-    {},
+    audio,
+    audio.destination,
     new Uint8Array([1, 2, 3]),
     false,
     () => ended++,
@@ -341,15 +298,17 @@ Deno.test("tracker player: renders ahead, ends once after the last chunk", () =>
 
 Deno.test("tracker player: pause winds back to what was heard", () => {
   const ctx = new FakeContext();
+  const audio = openAudioContext(ctx);
   const lib = fakeLibopenmpt(48000 * 60);
   const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
-    ctx,
-    {},
+    audio,
+    audio.destination,
     new Uint8Array([1]),
     true,
     null,
   );
+  assertExists(player);
   assertEqual(lib.repeat, -1, "repeats forever");
   player.resume();
   for (let i = 0; i < 4; i++) player.pump();
@@ -379,11 +338,12 @@ Deno.test("tracker player: pause winds back to what was heard", () => {
 
 Deno.test("an unreadable module gives no player", () => {
   const ctx = new FakeContext();
+  const audio = openAudioContext(ctx);
   const lib = fakeLibopenmpt(100);
   const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
-    ctx,
-    {},
+    audio,
+    audio.destination,
     new Uint8Array([0]),
     false,
     null,
@@ -391,63 +351,50 @@ Deno.test("an unreadable module gives no player", () => {
   assertEqual(player, null, "refused");
 });
 
-// A stand-in for HTMLAudioElement; play() always succeeds
-class FakeAudio {
-  constructor() {
-    this.src = "";
-    this.loop = false;
-    this.volume = 1;
-    this.currentTime = 0;
-    this.onerror = null;
-    this.onended = null;
-    this.error = null;
-    this.plays = [];
-    this.pauses = 0;
-    FakeAudio.last = this;
-  }
-  play() {
-    this.plays.push(this.src);
-    return Promise.resolve();
-  }
-  pause() {
-    this.pauses++;
-  }
-}
-
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** What withMusic gives its test */
+interface MusicFakes {
+  readonly ctx: FakeContext;
+  readonly lib: FakeLibopenmpt;
+  /** how often libopenmpt was loaded */
+  readonly loads: { count: number };
+  /** the URLs fetched, in order */
+  readonly fetched: string[];
+}
 
 /**
  * Runs fn with stand-ins for the element, Web Audio, fetch (files maps a
  * URL to its bytes; anything else is a 404) and libopenmpt.
  */
-async function withMusic(files, fn) {
+async function withMusic(
+  files: Record<string, Uint8Array<ArrayBuffer>>,
+  fn: (t: MusicFakes) => void | Promise<void>,
+): Promise<void> {
   const saved = {
-    Audio: globalThis.Audio,
-    window: globalThis.window,
-    fetch: globalThis.fetch,
     createObjectURL: URL.createObjectURL,
     revokeObjectURL: URL.revokeObjectURL,
   };
   const ctx = new FakeContext();
   const lib = fakeLibopenmpt(48000 * 30);
   const loads = { count: 0 };
-  const fetched = [];
-  globalThis.Audio = FakeAudio;
+  const fetched: string[] = [];
+  using _audio = stubGlobal("Audio", FakeAudio);
   FakeAudio.last = null;
-  globalThis.window = {
+  using _window = stubGlobal("window", {
     AudioContext: function () {
       return ctx;
     },
-  };
-  globalThis.fetch = (url) => {
+  });
+  using _fetch = stubGlobal("fetch", (url: string) => {
     fetched.push(url);
-    const bytes = files[url];
+    const bytes: Uint8Array<ArrayBuffer> | undefined = files[url];
     return Promise.resolve(
       bytes !== undefined ?
         new Response(bytes) :
         new Response("", { status: 404 }),
     );
-  };
+  });
   let blobs = 0;
   URL.createObjectURL = () => "blob:music/" + (++blobs);
   URL.revokeObjectURL = () => {};
@@ -475,25 +422,21 @@ async function withMusic(files, fn) {
     cd_audio.cdAudioSetMusicExtensions(null);
     bgm_tracker.bgmSetTrackerLoader(null);
     pak.comSetLooseFileBasePaths(oldDirs);
-    globalThis.Audio = saved.Audio;
-    if (saved.window === undefined) delete globalThis.window;
-    else globalThis.window = saved.window;
-    globalThis.fetch = saved.fetch;
     URL.createObjectURL = saved.createObjectURL;
     URL.revokeObjectURL = saved.revokeObjectURL;
   }
 }
 
 /** Fails the element's current candidate as a missing file */
-function failElement(el) {
+function failElement(el: FakeAudio): void {
   el.error = { code: 4 };
-  el.onerror();
+  el.fail();
 }
 
 Deno.test("a CD track falls through streamed formats to a tracker module", async () => {
   await withMusic({ "g/mod/music/track02.xm": makeMOD() }, async (t) => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     for (const ext of ["ogg", "opus", "mp3", "flac", "wav"]) {
       assertEqual(el.src, "g/mod/music/track02." + ext, ext + " tried");
       failElement(el);
@@ -551,7 +494,7 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
       }
 
       cd_audio.cdAudioPlay(3, true);
-      const el = FakeAudio.last;
+      const el = element();
       assertEqual(el.src, "g/mod/music/track03.ogg", state + ": new track");
       assertEqual(t.lib.destroyed, 1, state + ": the module is destroyed");
 
@@ -572,7 +515,7 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
 Deno.test("music_pause, music_resume and music_loop act on the element", async () => {
   await withMusic({}, () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     assertEqual(el.loop, true, "a CD track loops");
     const plays = el.plays.length;
     const pauses = el.pauses;
@@ -600,7 +543,7 @@ Deno.test("music_pause, music_resume and music_jump act on a module", async () =
     cmd.cmdExecuteString("music boss.xm", 0);
     await settle();
     await settle();
-    const el = FakeAudio.last;
+    const el = element();
     cmd.cmdExecuteString("music_pause", 0);
     assertEqual(t.lib.seeks.length, 1, "paused");
     const chunks = t.ctx.sources.length;
@@ -661,26 +604,32 @@ Deno.test("a module that ended without looping does not come back on unpause", a
 });
 
 Deno.test("a tracker worklet that fails while playing stops the music and says so", async () => {
-  const savedNode = globalThis.AudioWorkletNode;
-  const sent = [];
-  let node = null;
-  globalThis.AudioWorkletNode = class {
+  const sent: string[] = [];
+  class LoadedNode {
+    static last: LoadedNode | null = null;
+    onprocessorerror: (() => void) | null = null;
+    readonly port: {
+      onmessage: ((e: { data: unknown }) => void) | null;
+      postMessage(msg: { type: string }): void;
+    } = {
+      onmessage: null,
+      postMessage: (msg) => {
+        sent.push(msg.type);
+        if (msg.type === "load") {
+          assertExists(this.port.onmessage, "listens for the reply");
+          this.port.onmessage({ data: { type: "loaded", ok: true } });
+        }
+      },
+    };
+
     constructor() {
-      node = this;
-      this.port = {
-        onmessage: null,
-        postMessage: (msg) => {
-          sent.push(msg.type);
-          if (msg.type === "load") {
-            this.port.onmessage({ data: { type: "loaded", ok: true } });
-          }
-        },
-      };
+      LoadedNode.last = this;
     }
     connect() {}
     disconnect() {}
-  };
-  const printed = [];
+  }
+  using _node = stubGlobal("AudioWorkletNode", LoadedNode);
+  const printed: string[] = [];
   const oldPrintf = audioPort.conPrintf;
   audioPort.conPrintf = (fmt) => printed.push(fmt);
   try {
@@ -692,6 +641,8 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
       assertEqual(sent.join(" "), "load loop resume", "playing");
 
       printed.length = 0;
+      const node = LoadedNode.last;
+      assertExists(node?.onprocessorerror, "listens for a failure");
       node.onprocessorerror();
       assertEqual(
         printed.join(""),
@@ -708,8 +659,6 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
     });
   } finally {
     audioPort.conPrintf = oldPrintf;
-    if (savedNode === undefined) delete globalThis.AudioWorkletNode;
-    else globalThis.AudioWorkletNode = savedNode;
   }
 });
 
@@ -737,7 +686,7 @@ Deno.test("a WAV inside a umx plays in the element", async () => {
     cd_audio.cdAudioPlay(4, true);
     await settle();
     await settle();
-    const el = FakeAudio.last;
+    const el = element();
     assertEqual(el.src, "blob:music/1", "the WAV as a blob");
     assertEqual(el.plays.length, 1, "played");
     assertEqual(t.loads.count, 0, "no libopenmpt for a WAV");
@@ -759,7 +708,7 @@ Deno.test("bgm_extmusic 0 plays no CD track; music_stop stops a paused one", asy
     }
 
     cd_audio.cdAudioPlay(5, true);
-    const el = FakeAudio.last;
+    const el = element();
     cd_audio.cdAudioPause();
     cmd.cmdExecuteString("music_stop", 0);
     const plays = el.plays.length;
@@ -771,8 +720,8 @@ Deno.test("bgm_extmusic 0 plays no CD track; music_stop stops a paused one", asy
 Deno.test("music with an unhandled extension stops the music and says so", async () => {
   await withMusic({}, () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
-    const printed = [];
+    const el = element();
+    const printed: string[] = [];
     const oldPrintf = audioPort.conPrintf;
     audioPort.conPrintf = (fmt, ...args) => {
       printed.push(args.length === 0 ? fmt : `${fmt} ${args.join(" ")}`);
@@ -804,7 +753,7 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
       return Promise.reject(new Error("blocked"));
     });
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     for (const ext of ["ogg", "opus", "mp3", "flac", "wav"]) {
       assertEqual(el.src, "g/mod/music/track02." + ext, ext + " tried");
       failElement(el);
@@ -822,7 +771,7 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
     // a later streamed track still plays
     cd_audio.cdAudioPlay(3, true);
     assertEqual(
-      FakeAudio.last.plays[FakeAudio.last.plays.length - 1],
+      element().plays.at(-1),
       "g/mod/music/track03.ogg",
       "streamed track plays",
     );

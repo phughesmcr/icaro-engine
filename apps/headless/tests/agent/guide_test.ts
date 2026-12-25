@@ -7,14 +7,17 @@ import {
   agent_guide_topics,
   agent_instructions,
   GUIDE_BUTTONS,
+  type GuideProfile,
 } from "../../agent/guide.ts";
 import { AGENT_BUTTONS } from "../../agent/types.ts";
 import { DEV_INSTRUCTIONS } from "../../mcp/dev_tools.ts";
 
+const PROFILES: readonly GuideProfile[] = ["play", "benchmark"];
+
 Deno.test("guide: each profile's text names only its own tools", () => {
   const DEV = /\b(dev_read|dev_write|screenshot)\b/;
   const PLAY = /\b(goto|use \{|turn_to|attack \{|cmd|truth|map: N)\b/;
-  for (const profile of ["play", "benchmark"]) {
+  for (const profile of PROFILES) {
     for (
       const text of [
         agent_instructions(profile),
@@ -33,7 +36,7 @@ Deno.test("guide: each profile's text names only its own tools", () => {
 });
 
 Deno.test("guide: the instructions fit where clients cut them", () => {
-  for (const profile of ["play", "benchmark"]) {
+  for (const profile of PROFILES) {
     const text = agent_instructions(profile);
     assert(text.length < 4096, profile + ": " + text.length);
     const head = text.slice(0, 512);

@@ -355,8 +355,11 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
   });
 });
 
-// WinQuake sv_phys.c SV_Physics_Toss
-Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
+// Tosses ent into a floor at each speed, and checks how fast it comes back up
+function checkBounces(
+  cases: readonly (readonly [fall: number, rise: number])[],
+  setup?: (ent: Edict) => void,
+) {
   withSavedServer(() => {
     const ent = setupWorld(4)[1];
     const restore = SV_TestState({
@@ -369,10 +372,10 @@ Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
       },
     });
     try {
-      // half the speed it falls at comes back up
-      for (const [fall, rise] of [[-119, 0], [-120, 60]]) {
+      ent.v.movetype = MOVETYPE_BOUNCE;
+      setup?.(ent);
+      for (const [fall, rise] of cases) {
         setBox(ent, [0, 0, 0], 8);
-        ent.v.movetype = MOVETYPE_BOUNCE;
         ent.v.flags = 0;
         ent.v.velocity[2] = fall;
         svPhysicsToss(ent);
@@ -382,6 +385,39 @@ Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
       restore();
     }
   });
+}
+
+// WinQuake sv_phys.c SV_Physics_Toss
+Deno.test("a bounce that rises slower than 60 rests on the floor", () => {
+  // half the speed it falls at comes back up
+  checkBounces([[-119, 0], [-120, 60]]);
+});
+
+// FTEQW sv_phys.c WPhys_Physics_Toss
+Deno.test(".bouncefactor and .bouncestop set what a bounce keeps and when it rests", () => {
+  const { gravity, bouncefactor, bouncestop } = prExtfields;
+  const oldGravity = sv_gravity.value;
+  Object.assign(prExtfields, {
+    gravity: 102,
+    bouncefactor: 103,
+    bouncestop: 104,
+  });
+  sv_gravity.value = 800;
+  const fields = (factor: number, stop: number, own = 0) => (ent: Edict) => {
+    ent._fieldAccessor.setFloat(102, own);
+    ent._fieldAccessor.setFloat(103, factor);
+    ent._fieldAccessor.setFloat(104, stop);
+  };
+  try {
+    checkBounces([[-119, 0], [-120, 60]], fields(0, 0)); // id's
+    checkBounces([[-79, 0], [-80, 60]], fields(0.75, 0));
+    // an eighth of a second of gravity: 100, or 50 at half gravity
+    checkBounces([[-199, 0], [-200, 100]], fields(0, 0.125));
+    checkBounces([[-99, 0], [-100, 50]], fields(0, 0.125, 0.5));
+  } finally {
+    Object.assign(prExtfields, { gravity, bouncefactor, bouncestop });
+    sv_gravity.value = oldGravity;
+  }
 });
 
 // As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
@@ -425,16 +461,31 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
       },
     });
     const qex = qcvm.qexProgs;
+    const { bouncefactor } = prExtfields;
+    prExtfields.bouncefactor = 104;
     try {
-      for (const [rerelease, speed] of [[false, -100], [true, 0]] as const) {
+      for (
+        const [rerelease, factor, speed] of [
+          [false, 0, -100],
+          [true, 0, 0],
+          [false, 0.5, -50], // FTEQW sv_phys.c WPhys_Physics_Toss
+        ] as const
+      ) {
         qcvm.qexProgs = rerelease;
+        ent._fieldAccessor.setFloat(104, factor);
         setBox(ent, [0, 0, 0], 8);
         ent.v.movetype = MOVETYPE_BOUNCEMISSILE;
         ent.v.velocity[0] = 100;
         svPhysicsToss(ent);
-        assertNear(ent.v.velocity[0], speed, 0.001, `rerelease ${rerelease}`);
+        assertNear(
+          ent.v.velocity[0],
+          speed,
+          0.001,
+          `rerelease ${rerelease}, factor ${factor}`,
+        );
       }
     } finally {
+      prExtfields.bouncefactor = bouncefactor;
       qcvm.qexProgs = qex;
       restore();
     }

@@ -56,6 +56,7 @@ const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 const { cl, cls } = client;
 
 const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
+const { clState } = await import("../../../src/client/client_state.ts");
 
 const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 
@@ -69,9 +70,12 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 
 const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
-const { clSetPlayerInfo, clGetPredictedPlayer } = await import(
-  "../../../src/client/predict/prediction.ts"
-);
+const {
+  clGetPredictedPlayer,
+  clSetPlayerInfo,
+  clSimorg,
+  clSimvel,
+} = await import("../../../src/client/predict/prediction.ts");
 
 const { rAddEfrags, rEfragInit } = await import(
   "../../../src/render/frontend/efrags.ts"
@@ -615,6 +619,70 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     msgState.netMessage = saved.commonMessage;
     vResetPunchAngles();
   }
+});
+
+/**
+ * Runs fn as the predicted player of a remote server, standing at the origin
+ * on the ground in a running game, 0.05 seconds a frame
+ */
+function predicted(fn: () => void): void {
+  if (cvarFindVar("cl_bobcycle") === null) view.vInit();
+  const undo = [
+    TC_Set(cl, {
+      paused: 0,
+      intermission: 0,
+      viewentity: 1,
+      playerentity: 1,
+      viewheight: 22,
+      time: 2,
+      oldtime: 1.95,
+    }),
+    TC_Set(cls, { demoplayback: false }),
+    TC_Set(hostTiming, { hostStepped: false, hostFrametime: 0.05 }),
+    TC_Set(clState, { clPredictionActive: true, clSimonground: 0 }),
+  ];
+  const vectors = [clSimorg, clSimvel, rRefdef.vieworg, rRefdef.viewangles];
+  const values = vectors.map((v) => Float32Array.from(v));
+  try {
+    clSimorg.fill(0);
+    clSimvel.fill(0);
+    fn();
+  } finally {
+    vectors.forEach((v, i) => v.set(values[i]));
+    for (const restore of undo.reverse()) restore();
+  }
+}
+
+Deno.test("a predicted player's bob stands still while paused", () => {
+  predicted(() => {
+    clSimvel[0] = 300;
+    const eye = () => {
+      view.vCalcViewRefdef(false);
+      return rRefdef.vieworg[2];
+    };
+    const first = eye();
+    const running = eye();
+    assertEqual(running !== first, true, "it bobs while running");
+    cl.paused = 1;
+    for (let i = 0; i < 3; i++) {
+      assertEqual(eye(), running, "paused frame " + i);
+    }
+  });
+});
+
+Deno.test("the engine's own view is frozen while paused, and only then", () => {
+  predicted(() => {
+    const eyeX = (x: number) => {
+      clSimorg[0] = x;
+      view.vRenderView();
+      return rRefdef.vieworg[0];
+    };
+    assertNear(eyeX(100), 100, 0.1, "running");
+    cl.paused = 1;
+    assertNear(eyeX(200), 100, 0.1, "paused");
+    cl.paused = 0;
+    assertNear(eyeX(200), 200, 0.1, "running again");
+  });
 });
 
 Deno.test("the view cvars Ironwail archives are saved in config.cfg", () => {
