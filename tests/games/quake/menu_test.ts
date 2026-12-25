@@ -1,7 +1,12 @@
 // menu.ts: menus, saving and scaling.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import type {
+  AutoFireRules,
+  ClientServices,
+} from "../../../src/game-api/game_module.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 import { pagedRows } from "../../support/menu_pages.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
@@ -39,7 +44,7 @@ const menu_gameoptions = await import(
 const menu_draw = await import(
   "../../../src/ui/menu/draw.ts"
 );
-globalThis.window = { devicePixelRatio: 1 };
+stubWindow({ devicePixelRatio: 1 });
 const cvar = await import("../../../src/console/cvar.ts");
 const { drawGetVirtualWidth } = await import("../../../src/ui/canvas.ts");
 const { scrModalYesNoAt } = await import("../../../src/ui/screen/modal.ts");
@@ -62,6 +67,27 @@ cmd.cmdInit();
 keys.keyInit();
 menu.mInit();
 TC_BindClient();
+
+/** The open menu's rows */
+function menuRows() {
+  const rows = menu_dispatch.mMenuRows();
+  assertExists(rows, "the menu has rows");
+  return rows;
+}
+type MenuRow = ReturnType<typeof menuRows>[number];
+
+function cvarOf(name: string) {
+  const v = cvar.cvarFindVar(name);
+  assertExists(v, name);
+  return v;
+}
+
+/** The registered cvar, which comInit makes */
+function registeredCvar() {
+  const { registered } = comArgsState;
+  assertExists(registered, "registered");
+  return registered;
+}
 
 Deno.test("customize controls binds printable and named keys", () => {
   const oldBindings = keyState.keybindings.slice();
@@ -128,27 +154,27 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
   const common = await import("../../../src/host/content_check.ts");
   common.comInit(); // creates the registered cvar
-  const old = comArgsState.registered.value;
+  const old = registeredCvar().value;
   try {
-    comArgsState.registered.value = 0;
+    registeredCvar().value = 0;
     assertEqual(
       menu_levels.mNumEpisodes(),
       2,
       "shareware: Welcome, Doomed Dimension",
     );
-    comArgsState.registered.value = 1;
+    registeredCvar().value = 1;
     assertEqual(
       menu_levels.mNumEpisodes(),
       7,
       "registered adds E2-E4, the end and the id1 DM maps",
     );
   } finally {
-    comArgsState.registered.value = old;
+    registeredCvar().value = old;
   }
 });
 
 // The middle of a row on screen, in menu space
-function rowMiddle(row) {
+function rowMiddle(row: number): number {
   const ys = [];
   for (let y = 0; y < 200; y++) {
     if (menu_dispatch.mMenuRowAt(160, y) === row) ys.push(y);
@@ -172,8 +198,6 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "../../../src/ui/canvas.ts"
   );
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   const pageCvars = [
     "touch_sensitivity",
     "touch_gyro",
@@ -192,11 +216,12 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "viewsize",
     "sensitivity",
   ];
-  let saved = [];
+  let saved: [name: string, value: string][] = [];
   const client = gameClientState.client;
+  assertExists(client);
   // a game has auto-fire rules, or (null) has none
-  const gameRules = (rules) =>
-    gameClientState.client = { autoFireRules: () => rules };
+  const gameRules = (rules: AutoFireRules | null) =>
+    gameClientState.client = { ...client, autoFireRules: () => rules };
   try {
     cmd.cbufInit();
     cmd.cmdInit();
@@ -234,14 +259,14 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // Tap at a point in the 320x200 menu space
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    const tap = (vx, vy) =>
+    const tap = (vx: number, vy: number) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
-    const show = (name) => {
+    const show = (name: string) => {
       menu_touch.mTouchShowRow(name);
       return rowMiddle(cursor());
     };
     const cursor = () => menu_dispatch.mAgentState().cursor;
-    const near = (a, b, m) =>
+    const near = (a: number, b: number, m: string) =>
       assertEqual(
         Math.abs(a - b) < 1e-6,
         true,
@@ -250,7 +275,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
     // Options row 14 opens the Touch Controls page. A game without auto-fire
     // rules has no Auto-Fire row
-    const rowIds = () => menu_dispatch.mMenuRows().map((r) => r.id);
+    const rowIds = () => menuRows().map((r) => r.id);
     gameRules(null);
     cmd.cmdExecuteString("menu_options");
     tap(100, 32 + 14 * 8 + 4);
@@ -260,7 +285,11 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     assertEqual(rowIds().includes("touch.aimslow"), false, "no Aim Slowdown");
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
-    gameRules({});
+    gameRules({
+      monsterModels: new Set(),
+      playerModel: "",
+      weapons: new Map(),
+    });
     tap(100, 32 + 14 * 8 + 4);
     assertEqual(
       menuState.mState,
@@ -287,8 +316,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     tap(256, look);
     near(touch.touch_sensitivity.value, 1.75, "middle snaps to a step");
     // the port's row has the slider's ends, left then right
-    const row = (id) => menu_dispatch.mMenuRows().find((r) => r.id === id);
+    const row = (id: string) => menuRows().find((r) => r.id === id);
     const speed = row("touch.sensitivity");
+    assertExists(speed, "Look Speed");
     assertEqual(
       [speed.kind, speed.value, speed.min, speed.max].join(" "),
       "slider 1.75 0.25 3",
@@ -299,22 +329,22 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     near(touch.touch_sensitivity.value, 2, "label tap steps up");
 
     // Presets: a tap on a name sets it; anything else in its values is Custom
-    const preset = () => row("touch.preset").value;
+    const preset = () => row("touch.preset")?.value;
     const presetY = top + rowH / 2;
     assertEqual(preset(), "Custom", "after the changes above");
     tap(130, presetY);
     assertEqual(preset(), "Simple", "first name");
     near(touch.touch_size.value, 1.3, "Simple has larger buttons");
     assertEqual(touch_autofire.value, 1, "no preset touches auto-fire");
-    near(cvar.cvarFindVar("sv_aim").value, 0.93, "and writes sv_aim");
+    near(cvarOf("sv_aim").value, 0.93, "and writes sv_aim");
     tap(270, presetY);
     assertEqual(preset(), "Gyro", "third name");
     assertEqual(touch.touch_gyro.value, 2, "gyro while aiming");
-    near(cvar.cvarFindVar("sv_aim").value, 1, "aim assist off again");
+    near(cvarOf("sv_aim").value, 1, "aim assist off again");
     tap(200, presetY);
     assertEqual(preset(), "Standard", "second name");
     for (const name of Object.keys(menu_touch.TOUCH_PRESETS)) {
-      const v = cvar.cvarFindVar(name);
+      const v = cvarOf(name);
       assertEqual(v.string, v.defaultString, name + " at its default");
     }
     tap(60, presetY);
@@ -329,7 +359,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     assertEqual(preset(), "Gyro", "left from Custom takes the last");
 
     // Seven rows fit: no "More" button, and Advanced is the last row
-    assertEqual(menu_dispatch.mMenuRows().length, 7, "first page");
+    assertEqual(menuRows().length, 7, "first page");
     tap(100, top + 6 * rowH + rowH / 2);
     assertEqual(row("touch.sensitivity"), undefined, "Advanced page");
     assertEqual(menuState.mState, menu_state_ns.m_touch, "same menu");
@@ -350,7 +380,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
     // A list too long to show at once: "More" scrolls it, and so does the
     // cursor; rows keep their index
-    const count = menu_dispatch.mMenuRows().length;
+    const count = menuRows().length;
     assertEqual(count, 15, "with Quake's Touch HUD");
     const first = menu_dispatch.mMenuRowAt(160, top + 4);
     assertEqual(first, 0, "scrolled to the top");
@@ -392,19 +422,19 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // Screen size (row 4) and mouse speed (row 6) have their own ranges
     tap(292, 32 + 4 * 8 + 4);
     near(
-      cvar.cvarFindVar("viewsize").value,
+      cvarOf("viewsize").value,
       120,
       "screen size at the right end",
     );
     tap(220, 32 + 4 * 8 + 4);
     near(
-      cvar.cvarFindVar("viewsize").value,
+      cvarOf("viewsize").value,
       30,
       "screen size at the left end",
     );
     tap(256, 32 + 6 * 8 + 4);
     near(
-      cvar.cvarFindVar("sensitivity").value,
+      cvarOf("sensitivity").value,
       6,
       "mouse speed in the middle",
     );
@@ -427,7 +457,6 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   } finally {
     gameClientState.client = client;
     for (const [name, value] of saved) cvar.cvarSet(name, value);
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -439,8 +468,6 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
     "../../../src/ui/canvas.ts"
   );
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   const driver = { ...inputDriverRecord() }; // the record is live
   inputDriverInstall({ ...driver, touchMenuShown: () => true });
   try {
@@ -457,12 +484,12 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
 
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    const tap = (vx, vy) =>
+    const tap = (vx: number, vy: number) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 
     // Eighteen rows, six at a time, with "More" below them
     cmd.cmdExecuteString("menu_options");
-    const page = (row) => {
+    const page = (row: number) => {
       for (let i = 0; menu_dispatch.mMenuRowAt(160, 40) !== row; i++) {
         if (i === 5) throw new Error("no page starts with row " + row);
         tap(160, 186);
@@ -488,12 +515,12 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
     }
 
     // and the long ones page through every row
-    const pages = (name) => {
-      const count = menu_dispatch.mMenuRows().length;
+    const pages = (name: string) => {
+      const count = menuRows().length;
       // (a list's gaps are rows to the pages but none to the agent)
       assertEqual(pagedRows().length, count, name);
       // the menus keep their cursors, and later tests start from the first row
-      cursorTo(menu_dispatch.mMenuRows()[0].id);
+      cursorTo(menuRows()[0].id);
     };
     for (const name of ["load", "keys", "gameoptions"]) {
       cmd.cmdExecuteString("menu_" + name);
@@ -533,7 +560,6 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
   } finally {
     inputDriverInstall(driver);
     menuState.mState = menu_state_ns.m_none;
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -541,8 +567,8 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   const pak = await import("../../../src/fs/game_files.ts");
   const common = await import("../../../src/host/content_check.ts");
   common.comInit();
-  const registered = comArgsState.registered.value;
-  comArgsState.registered.value = 1;
+  const registered = registeredCvar().value;
+  registeredCvar().value = 1;
   // the virtual maps stay: game_files.ts has no way to remove one
   try {
     menu.mInit();
@@ -575,7 +601,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     );
     assertEqual(menu_gameoptions.mStartLevel().name, "start", "first level");
 
-    const seen = [];
+    const seen: string[] = [];
     // cursor to Episode (row 7)
     for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     // on Episode: one right, then the levels one by one
@@ -598,42 +624,25 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
       "the level list wraps",
     );
   } finally {
-    comArgsState.registered.value = registered;
+    registeredCvar().value = registered;
   }
 });
 
 Deno.test("load menu discovers and opens browser save slots, rerelease ones by their comment", () => {
-  const oldStorageDescriptor = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "localStorage",
-  );
-  const oldWindowDescriptor = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "window",
-  );
-  const saved = new Map();
+  const saved = new Map<string, string>();
   const comment = "THE_NECROPOLIS_KILLS_12_15_____________";
   // a 2021 rerelease save, written on Windows: its comment follows the game
   saved.set("quake_save_s0", "6\r\nid1\r\n" + comment + "\r\nrest");
   saved.set("quake_save_s19", "5\n" + comment + "\nrest");
   // another game directory's, which the list must not show
   saved.set("quake_save:hipnotic:s1", "5\nnot_id1s\nrest");
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem(key) {
-        return saved.has(key) ? saved.get(key) : null;
-      },
-    },
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: { devicePixelRatio: 1 },
+  using _storage = stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
   });
 
   keyState.keyDest = keyCodes.key_game;
-  let loadedSlot = null;
-  const glyphs = [];
+  let loadedSlot: string | null = null;
+  const glyphs: number[] = [];
 
   try {
     cmd.cbufInit();
@@ -642,16 +651,18 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
       loadedSlot = cmd.cmdArgv(1);
     });
     menu.mInit();
-    TC_BindClient({
-      drawCachePic: () => ({ width: 0, height: 0 }),
-      drawCharacter: (x, y, code) => {
-        if (y === 52 && x >= 16 && x < 16 + 39 * 8) {
-          glyphs.push(code - 128);
-        }
-      },
-      sLocalSound: () => {},
-      inRequestPointerLock: () => {},
-    });
+    TC_BindClient(
+      {
+        drawCachePic: () => ({ width: 0, height: 0 }),
+        drawCharacter: (x, y, code) => {
+          if (y === 52 && x >= 16 && x < 16 + 39 * 8) {
+            glyphs.push(code - 128);
+          }
+        },
+        sLocalSound: () => {},
+        inRequestPointerLock: () => {},
+      } satisfies Partial<ClientServices>,
+    );
 
     cmd.cmdExecuteString("menu_load");
     assertEqual(menuState.mState, menu_state_ns.m_load, "load menu state");
@@ -697,16 +708,6 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     assertEqual(loadedSlot, "s1", "the running directory's save");
   } finally {
     saveSetGameDir(null);
-    if (oldStorageDescriptor === undefined) {
-      delete globalThis.localStorage;
-    } else {
-      Object.defineProperty(globalThis, "localStorage", oldStorageDescriptor);
-    }
-    if (oldWindowDescriptor === undefined) {
-      delete globalThis.window;
-    } else {
-      Object.defineProperty(globalThis, "window", oldWindowDescriptor);
-    }
   }
 });
 
@@ -717,7 +718,7 @@ const W = 640;
 
 const H = 480;
 
-function withScale(value, fn) {
+function withScale(value: number, fn: () => void): void {
   const old = menu_draw.scr_menuscale.string;
   try {
     cvar.cvarSet("scr_menuscale", String(value));
@@ -729,7 +730,7 @@ function withScale(value, fn) {
 }
 
 // Click at an element point in the main menu; returns the menu state
-function clickMain(x, y) {
+function clickMain(x: number, y: number): number {
   cmd.cmdExecuteString("menu_main");
   menu_dispatch.mMouseButton(x, y, W, H);
   menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
@@ -796,8 +797,8 @@ Deno.test("M_Draw restores the automatic scale", () => {
 
 // The YES and NO hit points on the 320x240 screen the dialog is drawn on
 function modalYesNo() {
-  let yes = null;
-  let no = null;
+  let yes: [x: number, y: number] | null = null;
+  let no: [x: number, y: number] | null = null;
   for (let y = 0; y < 240 && (yes === null || no === null); y++) {
     for (let x = 0; x < 320; x++) {
       const c = scrModalYesNoAt(x, y);
@@ -833,7 +834,7 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
   TC_SetState({ hostTiming: { realtime: 100 } });
   withScale(1, () => {
     cmd.cmdExecuteString("menu_main");
-    let answer = null;
+    let answer: boolean | null = null;
     keys.keyBeginModal((yes) => {
       answer = yes;
     });
@@ -859,14 +860,16 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
 });
 
 Deno.test("the menu is drawn on the menu canvas", () => {
-  const drawn = [];
-  TC_BindClient({
-    drawCachePic: () => ({ width: 100, height: 20 }),
-    drawTransPic: (x, y) => drawn.push([x, y]),
-    drawPic: () => {},
-    drawSubPic: () => {},
-    drawCharacter: () => {},
-  });
+  const drawn: [x: number, y: number][] = [];
+  TC_BindClient(
+    {
+      drawCachePic: () => ({ width: 100, height: 20 }),
+      drawTransPic: (x, y) => drawn.push([x, y]),
+      drawPic: () => {},
+      drawSubPic: () => {},
+      drawCharacter: () => {},
+    } satisfies Partial<ClientServices>,
+  );
 
   // qplaque is the first pic, at menu ( 16, 4 )
   withScale(0, () => {
@@ -885,8 +888,8 @@ Deno.test("the menu is drawn on the menu canvas", () => {
 });
 
 // Moves the cursor to a row (the menus keep it between visits)
-function cursorTo(id) {
-  const target = menu_dispatch.mMenuRows().findIndex((r) => r.id === id);
+function cursorTo(id: string): void {
+  const target = menuRows().findIndex((r) => r.id === id);
   assertEqual(target >= 0, true, "row " + id);
   for (
     let i = 0;
@@ -900,18 +903,20 @@ function cursorTo(id) {
 // The rows the open menu draws in its label column, top to bottom
 async function drawnLabels() {
   const { drawGetVirtualWidth } = await import("../../../src/ui/canvas.ts");
-  const lines = new Map();
-  TC_BindClient({
-    drawCachePic: () => ({ width: 0, height: 0 }),
-    drawPic: () => {},
-    drawTransPic: () => {},
-    drawCharacter: (x, y, code) => {
-      const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
-      if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
-      lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
-    },
-    sLocalSound: () => {},
-  });
+  const lines = new Map<number, string>();
+  TC_BindClient(
+    {
+      drawCachePic: () => ({ width: 0, height: 0 }),
+      drawPic: () => {},
+      drawTransPic: () => {},
+      drawCharacter: (x, y, code) => {
+        const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
+        if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
+        lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
+      },
+      sLocalSound: () => {},
+    } satisfies Partial<ClientServices>,
+  );
   menu_dispatch.mDraw();
   return [...lines].sort((a, b) => a[0] - b[0]).map((l) => l[1].trim());
 }
@@ -919,7 +924,7 @@ async function drawnLabels() {
 Deno.test("every options row has a stable id and the label it draws", async () => {
   try {
     cmd.cmdExecuteString("menu_options");
-    const rows = menu_dispatch.mMenuRows();
+    const rows = menuRows();
     assertEqual(
       rows.map((r) => r.id.replace("options.", "")).join(" "),
       "controls console reset texture_filtering screen_size brightness " +
@@ -951,13 +956,13 @@ Deno.test("every options row has a stable id and the label it draws", async () =
 });
 
 Deno.test("a page packaged for itch.io has no Game data row", async () => {
+  const documentStub = stubGlobal("document", {
+    querySelector: (selector: string) =>
+      selector.includes('"icaro-itch"') ? { getAttribute: () => "1" } : null,
+  });
   try {
-    globalThis.document = {
-      querySelector: (selector) =>
-        selector.includes('"icaro-itch"') ? { getAttribute: () => "1" } : null,
-    };
     cmd.cmdExecuteString("menu_options");
-    const rows = menu_dispatch.mMenuRows();
+    const rows = menuRows();
     assertEqual(rows.some((r) => r.id === "options.game_data"), false, "row");
     assertEqual(
       rows.map((r) => r.label).join("|"),
@@ -969,7 +974,7 @@ Deno.test("a page packaged for itch.io has no Game data row", async () => {
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(menuState.mState, menu_state_ns.m_video, "video");
   } finally {
-    delete globalThis.document;
+    documentStub[Symbol.dispose]();
     cmd.cmdExecuteString("menu_options");
     keyState.keyDest = keyCodes.key_game;
     menuState.mState = menu_state_ns.m_none;
@@ -978,8 +983,8 @@ Deno.test("a page packaged for itch.io has no Game data row", async () => {
 });
 
 Deno.test("every menu with rows gives them unique ids and labels", () => {
-  const check = (name) => {
-    const rows = menu_dispatch.mMenuRows();
+  const check = (name: string) => {
+    const rows = menuRows();
     assertEqual(rows.length > 0, true, name + " has rows");
     assertEqual(
       new Set(rows.map((r) => r.id)).size,
@@ -1012,7 +1017,7 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
       menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(menuState.mState, menu_state_ns.m_advpage, "page open");
       const rows = check("page " + i);
-      assertEqual(rows.at(-1).id, "advpage.reset", "last row");
+      assertEqual(rows.at(-1)?.id, "advpage.reset", "last row");
       menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
@@ -1029,7 +1034,7 @@ Deno.test("New Game queues single-player cvars before the map", async () => {
   cmd.cbufInit();
   try {
     mNewGame();
-    const lines = [];
+    const lines: string[] = [];
     cmd.cbufExecute((line) => {
       lines.push(line.trim());
     });
@@ -1058,10 +1063,11 @@ const ROW_KINDS = [
 ];
 
 // The open menu's rows, checked against what their kinds promise
-function portRows(name) {
+function portRows(name: string): MenuRow[] {
   const state = menu_dispatch.mAgentState();
   const rows = state.rows;
-  assertEqual(rows !== null && rows.length > 0, true, name + " has rows");
+  assertExists(rows, name + " has rows");
+  assertEqual(rows.length > 0, true, name + " has rows");
   assertEqual(new Set(rows.map((r) => r.id)).size, rows.length, name + " ids");
   assertEqual(
     state.cursor >= -1 && state.cursor < rows.length,
@@ -1084,6 +1090,8 @@ function portRows(name) {
       assertEqual(typeof r.value, "string", what + " drawn value");
     } else if (r.kind === "slider") {
       const v = Number(r.value);
+      assertExists(r.min, what + " min");
+      assertExists(r.max, what + " max");
       const lo = Math.min(r.min, r.max);
       const hi = Math.max(r.min, r.max);
       assertEqual(v >= lo && v <= hi, true, what + " " + r.value + " in range");
@@ -1092,6 +1100,7 @@ function portRows(name) {
     }
     if (r.kind === "text") {
       assertEqual(typeof r.value, "string", what + " text");
+      assertExists(r.value, what + " text");
       assertEqual(
         r.caret === null || (r.caret >= 0 && r.caret <= r.value.length),
         true,
@@ -1101,7 +1110,11 @@ function portRows(name) {
       assertEqual(r.caret, null, what + " no caret");
     }
     if (r.kind === "pic") {
-      assertEqual(/^gfx\/.+\.lmp$/.test(r.value), true, what + " pak path");
+      assertEqual(
+        /^gfx\/.+\.lmp$/.test(r.value ?? ""),
+        true,
+        what + " pak path",
+      );
     }
     if (r.kind === "toggle") {
       assertEqual(
@@ -1174,15 +1187,16 @@ Deno.test("the options sliders publish their cvars' values and ends", async () =
     volume.value = 2; // off the track: published at its end
     cmd.cmdExecuteString("menu_options");
     const byId = new Map(portRows("options").map((r) => [r.id, r]));
-    const slider = (id) => {
+    const slider = (id: string) => {
       const r = byId.get("options." + id);
+      assertExists(r, id);
       return [r.kind, r.value, r.min, r.max].join(" ");
     };
     assertEqual(slider("screen_size"), "slider 75 30 120", "screen size");
     assertEqual(slider("brightness"), "slider 0.75 1 0.5", "brightness");
     assertEqual(slider("mouse_speed"), "slider 3 1 11", "mouse speed");
     assertEqual(slider("sound_volume"), "slider 1 0 1", "volume");
-    assertEqual(byId.get("options.crosshair").kind, "toggle", "a toggle");
+    assertEqual(byId.get("options.crosshair")?.kind, "toggle", "a toggle");
   } finally {
     cvars.forEach((c, i) => c.value = saved[i]);
     keyState.keyDest = keyCodes.key_game;
@@ -1224,20 +1238,22 @@ Deno.test("Texture Filtering flips between Ironwail's Classic and Smooth modes",
 // What each Advanced page row prints as its value, top to bottom: white text
 // that starts at ADV_VALUE_X (the page's title starts left of it)
 function drawnAdvValues() {
-  const lines = new Map();
-  TC_BindClient({
-    drawCachePic: () => ({ width: 0, height: 0 }),
-    drawPic: () => {},
-    drawTransPic: () => {},
-    drawCharacter: (x, y, code) => {
-      const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
-      if (code < 32 || code >= 128) return; // labels, slider, cursor
-      const line = lines.get(y) ?? { x: mx, text: "" };
-      line.text += String.fromCharCode(code);
-      lines.set(y, line);
-    },
-    sLocalSound: () => {},
-  });
+  const lines = new Map<number, { x: number; text: string }>();
+  TC_BindClient(
+    {
+      drawCachePic: () => ({ width: 0, height: 0 }),
+      drawPic: () => {},
+      drawTransPic: () => {},
+      drawCharacter: (x, y, code) => {
+        const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
+        if (code < 32 || code >= 128) return; // labels, slider, cursor
+        const line = lines.get(y) ?? { x: mx, text: "" };
+        line.text += String.fromCharCode(code);
+        lines.set(y, line);
+      },
+      sLocalSound: () => {},
+    } satisfies Partial<ClientServices>,
+  );
   menu_dispatch.mDraw();
   return [...lines].filter((l) => l[1].x === 156).sort((a, b) => a[0] - b[0])
     .map((l) => l[1].text);
@@ -1253,16 +1269,16 @@ Deno.test("the Advanced pages' rows carry the values they print", async () => {
   if (cvar.cvarFindVar("r_lavaalpha") === null) {
     cvar.cvarRegisterVariable(r_lavaalpha);
   }
-  const lava = cvar.cvarFindVar("r_lavaalpha");
+  const lava = cvarOf("r_lavaalpha");
   const saved = lava.value;
   let sliders = 0;
-  let lavaRow = null;
+  let lavaRow: MenuRow | null = null;
   try {
     lava.value = 0;
     cmd.cmdExecuteString("menu_options");
     cursorTo("options.advanced");
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
-    const pages = menu_dispatch.mMenuRows().length;
+    const pages = menuRows().length;
     for (let i = 0; i < pages; i++) {
       menu_dispatch.mKeydown(keyCodes.K_ENTER);
       const rows = portRows("page " + i).filter((r) =>
@@ -1287,7 +1303,7 @@ Deno.test("the Advanced pages' rows carry the values they print", async () => {
     TC_BindClient();
   }
   assertEqual(sliders > 0, true, "the pages have sliders");
-  assertEqual(lavaRow !== null, true, "Lava opacity is on a page");
+  assertExists(lavaRow, "Lava opacity is on a page");
   assertEqual(
     [lavaRow.kind, lavaRow.value, lavaRow.min, lavaRow.max].join(" "),
     "slider water  ",
@@ -1311,8 +1327,10 @@ Deno.test("Setup's name is a text row that takes typing under the cursor", () =>
     menu_dispatch.mKeydown("z".charCodeAt(0));
     rows = portRows("setup");
     assertEqual(rows[0].kind, "text", "kind");
-    assertEqual(rows[0].value.endsWith("z"), true, "typed: " + rows[0].value);
-    assertEqual(rows[0].caret, rows[0].value.length, "caret at the end");
+    const name = rows[0].value;
+    assertExists(name, "a name");
+    assertEqual(name.endsWith("z"), true, "typed: " + name);
+    assertEqual(rows[0].caret, name.length, "caret at the end");
     cursorTo("setup.shirt");
     const before = Number(portRows("setup")[1].value);
     menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
@@ -1382,8 +1400,13 @@ Deno.test("Game Options' rows follow its cursor and show what it draws", async (
     );
     const cvars = [coop, skill, teamplay];
     const saved = cvars.map((c) => c.value);
-    const value = (id) =>
-      portRows("gameoptions").find((r) => r.id === "gameoptions." + id).value;
+    const value = (id: string) => {
+      const row = portRows("gameoptions").find((r) =>
+        r.id === "gameoptions." + id
+      );
+      assertExists(row, id);
+      return row.value;
+    };
     try {
       skill.value = 2;
       assertEqual(value("skill"), "Hard difficulty", "skill");
@@ -1412,7 +1435,7 @@ Deno.test("the credits publish each line they draw", () => {
     assertEqual(rows.length, 17, "lines");
     assertEqual(rows[0].label, "Quake version 1.09 by id Software", "first");
     assertEqual(
-      rows.at(-1).label,
+      rows.at(-1)?.label,
       "github.com/phughesmcr/icaro-engine",
       "last",
     );

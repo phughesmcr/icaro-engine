@@ -252,7 +252,7 @@ function touchHideKeyboard() {
 // options. The menus only take taps, so drags go through keyEvent.
 
 function onMenuPointerDown(e: PointerEvent): void {
-  // The mouse reaches the menu through web_input.ts
+  // The mouse reaches the menu through input/mouse.ts
   if (e.pointerType === "mouse") return;
   e.preventDefault();
 

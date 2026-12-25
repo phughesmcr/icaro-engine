@@ -9,7 +9,7 @@ import { assertEqual, assertExists, assertJson } from "../../support/assert.ts";
 import { handPack, type HandPackEntry } from "../../support/hand_pack.ts";
 import { aliasOf, type Pixels, pixelsOf } from "../../support/model_parts.ts";
 import type { ImageDecoderFn } from "../../../src/fs/image.ts";
-import type { WorldNodeMaterial } from "../../../src/render/materials.ts";
+import type { WorldNodeMaterial } from "../../../src/render/materials/surfaces.ts";
 import type { QuakeTexture } from "../../../src/render/definitions.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
 import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
@@ -46,7 +46,7 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 );
 const { cl } = await import("../../../src/client/session.ts");
 const world_meshes = await import("../../../src/render/world_meshes.ts");
-const gl_materials = await import("../../../src/render/materials.ts");
+const gl_materials = await import("../../../src/render/materials/surfaces.ts");
 const { worldBatchedMeshes } = await import(
   "../../../src/render/surface_state.ts"
 );

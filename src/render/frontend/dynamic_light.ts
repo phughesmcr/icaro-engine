@@ -574,7 +574,8 @@ export function rPushDlights(
 /**
  * Puts the lit dynamic lights in `list` for the world's shader, which lights
  * every pixel of the world and of the brush models with them
- * (materials.ts glSetDynamicLights): none with r_dynamic 0 or gl_flashblend.
+ * (materials/lightmap_nodes.ts glSetDynamicLights): none with r_dynamic 0 or
+ * gl_flashblend.
  * The live lights are packed, one after the other, as Ironwail's R_PushDlights
  * packs them (a lone light in slot 63 is one light for the shader, not 64
  * slots to try); `lightmapState.dlightIndex` gives the place of each slot's

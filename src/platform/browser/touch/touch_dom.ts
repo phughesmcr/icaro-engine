@@ -107,7 +107,7 @@ export const TOUCH_STYLE = `
   box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
 `;
 
-// Browsers send a mousedown before a tap's click, and web_input.ts listens for
+// Browsers send a mousedown before a tap's click, and input/mouse.ts listens for
 // it on the body. Without this a tap on a page button is also a MOUSE1 press:
 // in a menu it counts as a tap outside the rows, which is Escape.
 export function keepPressFromGame(el: HTMLElement): void {
