@@ -1,5 +1,5 @@
 // The dedicated server's import graph has no client module. This test walks
-// every static and dynamic (string-literal import()) edge tools/layer_graph.js
+// every static and dynamic (string-literal import()) edge tools/layer_graph.ts
 // reads, from apps/room-server/game_server.ts. The host reaches the client only
 // through the ClientHost port (src/host/client_port.ts), which game_server.ts
 // leaves unset. The agent (apps/headless/agent/) is the same: the dedicated
@@ -7,7 +7,7 @@
 // fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
-import { analyse } from "../../../tools/layer_graph.js";
+import { analyse } from "../../../tools/layer_graph.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 
@@ -220,7 +220,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
 Deno.test("the dedicated server graph check catches an injected client or agent import", () => {
   const { edges } = analyse();
 
-  // Parsing game_server.ts here finds what layer_graph.js found, so the
+  // Parsing game_server.ts here finds what layer_graph.ts found, so the
   // controls below change only the injected imports
   if (
     clientChains(withInjected(edges, "apps/room-server/game_server.ts", ""))

@@ -38,7 +38,7 @@ have yet. QuakeC stays the way to make a game.
 
 ## Layers
 
-`tools/layer_graph.js` gives every file a layer, and `deno task layers` refuses an
+`tools/layer_graph.ts` gives every file a layer, and `deno task layers` refuses an
 import that goes up:
 
 | Layer | Folders |

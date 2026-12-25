@@ -9,7 +9,7 @@ import {
   assertExists,
   assertThrows,
 } from "../support/assert.ts";
-import { analyse } from "../../tools/layer_graph.js";
+import { analyse } from "../../tools/layer_graph.ts";
 import { reachableFrom } from "../support/import_graph.ts";
 const common = await import("../../src/console/print.ts");
 const cmd = await import("../../src/console/cmd.ts");
