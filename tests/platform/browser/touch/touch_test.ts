@@ -1,7 +1,15 @@
 // touch.ts: aim assist and the weapon wheel.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../../../support/assert.ts";
+import {
+  type FakeElement,
+  makeElement,
+} from "../../../support/fake_input_dom.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts";
 
@@ -27,9 +35,10 @@ function registerCvars() {
 Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   registerCvars();
   const sv_aim = cvar.cvarFindVar("sv_aim");
+  assertExists(sv_aim);
   const oldAim = sv_aim.string;
   const oldLevel = touch.touch_aimassist.string;
-  const level = (s) => cvar.cvarSet("touch_aimassist", s);
+  const level = (s: string) => cvar.cvarSet("touch_aimassist", s);
 
   try {
     // At the default level, a console sv_aim stands
@@ -79,10 +88,11 @@ Deno.test("the Touch Controls Aim Assist slider goes by sv_aim", async () => {
   );
   const { mTouchShowRow } = await import("../../../../src/ui/menu/touch.ts");
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = "window" in globalThis ?
+    null :
+    stubGlobal("window", { devicePixelRatio: 1 });
   const oldLevel = touch.touch_aimassist.string;
-  let sv_aim = null;
+  let sv_aim: ReturnType<typeof cvar.cvarFindVar> = null;
   let oldAim = "1";
   try {
     cmd.cbufInit();
@@ -91,6 +101,7 @@ Deno.test("the Touch Controls Aim Assist slider goes by sv_aim", async () => {
     menu.mInit();
     registerCvars();
     sv_aim = cvar.cvarFindVar("sv_aim");
+    assertExists(sv_aim);
     oldAim = sv_aim.string;
     // a saved level that isn't in use: the slider goes by sv_aim
     cvar.cvarSet("touch_aimassist", "2");
@@ -129,7 +140,6 @@ Deno.test("the Touch Controls Aim Assist slider goes by sv_aim", async () => {
     cvar.cvarSet("touch_aimassist", oldLevel);
     if (sv_aim !== null) cvar.cvarSet("sv_aim", oldAim);
     keyState.keyDest = keyCodes.key_game;
-    if (!hadWindow) delete globalThis.window;
   }
 });
 
@@ -163,7 +173,7 @@ Deno.test("wheel: slots run clockwise from straight up", () => {
 
 Deno.test("wheel: sector edges and the wrap past slot 1", () => {
   // 20 degrees either side of up is still slot 1; 25 degrees is the next slot
-  const at = (deg) =>
+  const at = (deg: number) =>
     touch.touchWheelSlotAt(
       Math.sin(deg * Math.PI / 180) * 100,
       -Math.cos(deg * Math.PI / 180) * 100,
@@ -270,72 +280,30 @@ const cl_input = await import("../../../../src/client/input.ts");
 const { wireInput } = await import("../../../../src/wire/client.ts");
 wireInput(null);
 
-function makeEl() {
-  const listeners = new Map();
-  return {
-    style: {},
-    children: [],
-    textContent: "",
-    appendChild(c) {
-      this.children.push(c);
-      return c;
-    },
-    addEventListener(t, l) {
-      if (!listeners.has(t)) listeners.set(t, []);
-      listeners.get(t).push(l);
-    },
-    removeEventListener(t, l) {
-      const list = listeners.get(t);
-      if (list !== undefined && list.includes(l)) {
-        list.splice(list.indexOf(l), 1);
-      }
-    },
-    getBoundingClientRect() {
-      return { left: 500, top: 300, width: 56, height: 56 };
-    },
-    fire(t, e) {
-      for (const l of (listeners.get(t) || []).slice()) l(e);
-    },
-  };
-}
-
 Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release off-slot cancels; DOWN holds +movedown", async () => {
-  const all = [];
-  const docTarget = makeEl();
-  const body = makeEl();
-  docTarget.body = body;
-  docTarget.visibilityState = "visible";
-  docTarget.createElement = () => {
-    const el = makeEl();
-    all.push(el);
-    return el;
-  };
-  const winTarget = makeEl();
-  Object.assign(winTarget, { innerWidth: 640, innerHeight: 480 });
+  const all: FakeElement[] = [];
+  const body = makeElement();
+  const docTarget = Object.assign(makeElement(), {
+    body,
+    visibilityState: "visible",
+    createElement: () => {
+      const el = makeElement();
+      all.push(el);
+      return el;
+    },
+  });
+  const winTarget = Object.assign(makeElement(), {
+    innerWidth: 640,
+    innerHeight: 480,
+  });
 
-  const saved = {};
-  for (const name of ["document", "window", "innerWidth", "innerHeight"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: docTarget,
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: winTarget,
-  });
-  Object.defineProperty(globalThis, "innerWidth", {
-    configurable: true,
-    value: 640,
-  });
-  Object.defineProperty(globalThis, "innerHeight", {
-    configurable: true,
-    value: 480,
-  });
+  using _document = stubGlobal("document", docTarget);
+  using _window = stubGlobal("window", winTarget);
+  using _width = stubGlobal("innerWidth", 640);
+  using _height = stubGlobal("innerHeight", 480);
 
   const savedItems = client.cl.items;
-  const impulses = [];
+  const impulses: string[] = [];
   cmd.cbufInit();
   cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
@@ -349,7 +317,7 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     const touched = fingers(body);
     const [wx, wy] = touched.centre("touch-weapon-next");
     const run = () => cmd.cbufExecute();
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     // Quick tap: impulse 10 on release
     touched.down(7, wx, wy);
@@ -446,6 +414,7 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     // A game without weapons: the frame hides both weapon buttons, the layout
     // editor has neither to pick, and they come back with the weapons
     const prev = all.find((e) => e.textContent === "◀");
+    assertExists(prev);
     const { hasWeapons } = touchPort;
     try {
       touchPort.hasWeapons = () => false;
@@ -467,9 +436,5 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     touch.touchDisable();
   } finally {
     client.cl.items = savedItems;
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
-    }
   }
 });
