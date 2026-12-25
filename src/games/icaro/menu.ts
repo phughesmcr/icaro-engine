@@ -412,7 +412,8 @@ export function mInit(): void {
   cmdAddCommand("menu_options", mMenuOptionsF);
   cmdAddCommand("menu_keys", mMenuKeysF);
   cmdAddCommand("menu_video", mMenuVideoF);
-  cmdAddCommand("menu_credits", mMenuCreditsF);
+  // SERVER_OK: the rerelease's endings (quakec oldone.qc finale_6)
+  cmdAddCommand("menu_credits", mMenuCreditsF, SERVER_OK);
   cmdAddCommand("menu_quit", mMenuQuitF);
   cmdAddCommand("menu_lanconfig", mMenuLanConfigF);
   cmdAddCommand("menu_gameoptions", mMenuGameOptionsF);

@@ -1,5 +1,4 @@
 // scene_poly.ts: the scene's polygons that the renderer draws with the view.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { d2dCreateImage } from "../../../src/ui/draw2d.ts";
@@ -24,7 +23,7 @@ import {
 const tri = new Float32Array([0, 0, 0, 0, 0, 10, 0, 0, 1, 0, 0, 10, 0, 0, 1]);
 const white = new Uint32Array([0xffffffff, 0xff0000ff, 0xff00ff00]);
 
-function run(k) {
+function run(k: number) {
   const o = k * SCENE_POLY_RUN_INTS;
   const r = scenePolyList.runs;
   return {

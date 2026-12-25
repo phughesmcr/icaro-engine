@@ -5,6 +5,7 @@
 // built here with zip.js's own writer.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertEquals } from "@std/assert";
 import { assert } from "../../support/assert.ts";
 import * as zip from "@zip.js/zip.js";
 import {
@@ -309,6 +310,28 @@ Deno.test("LQ_Install checks the hash, unpacks, then writes the manifest", async
     phases.has("download") && phases.has("verify") && phases.has("unpack"),
     "phases " + [...phases].join(" "),
   );
+});
+
+Deno.test("lqInstalled takes only a whole manifest", async () => {
+  const whole = { version: "v1", variant: "full", sha256: "00", files: 4 };
+  const read = (manifest) => {
+    const store = memoryStore();
+    store.files.set(UD_LQ_MANIFEST, new Blob([JSON.stringify(manifest)]));
+    return lqInstalled(store);
+  };
+  assertEquals(await read({ ...whole, extra: 1 }), whole);
+  for (
+    const bad of [
+      null,
+      [],
+      { ...whole, version: 1 },
+      { ...whole, variant: undefined },
+      { ...whole, sha256: null },
+      { ...whole, files: "4" },
+    ]
+  ) {
+    assertEquals(await read(bad), null, JSON.stringify(bad));
+  }
 });
 
 Deno.test("LQ_Install refuses a zip whose hash differs and drops it", async () => {

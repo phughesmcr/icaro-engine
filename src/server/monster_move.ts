@@ -49,14 +49,13 @@ export function monsterMoveInstall(deps: MonsterMoveDeps): void {
 
 const DI_NODIR = -1;
 
-// Cached buffers for svCheckBottom (Golden Rule #4)
+// Reused by svCheckBottom, which runs for every monster step
 const _checkbottomMins = new Float32Array(3);
 const _checkbottomMaxs = new Float32Array(3);
 const _checkbottomStart = new Float32Array(3);
 const _checkbottomStop = new Float32Array(3);
 
-// Scratch traces for svCheckBottom and svMovestep (Golden Rule #4), made on
-// first use (from when this module could load before world.ts). Each use
+// Traces reused by svCheckBottom and svMovestep, made on first use. Each use
 // finishes with its trace before its next svMoveInto and before anything that
 // can run QuakeC ( svLinkEdict, a touch function ), so one trace_t each is
 // enough. svMovestep reads its trace after calling svCheckBottom, hence two.
@@ -73,16 +72,16 @@ export function svClearMoveScratch(): void {
   if (_movestepTrace !== null) _movestepTrace.ent = null;
 }
 
-// Cached buffers for svMovestep (Golden Rule #4)
+// Reused by svMovestep
 const _movestepOldorg = new Float32Array(3);
 const _movestepNeworg = new Float32Array(3);
 const _movestepEnd = new Float32Array(3);
 
-// Cached buffers for svStepDirection (Golden Rule #4)
+// Reused by svStepDirection
 const _stepdirMove = new Float32Array(3);
 const _stepdirOldorigin = new Float32Array(3);
 
-// Cached buffer for svNewChaseDir (Golden Rule #4)
+// Reused by svNewChaseDir
 const _chasedirD = new Float32Array(3);
 
 // Debug counters

@@ -53,7 +53,7 @@ const MAX_FORWARD = 6;
 const wishdir = new Float32Array(3);
 let wishspeed = 0;
 
-// Cached buffers to avoid per-frame allocations (Golden Rule #4)
+// Reused by svSetIdealPitch, which runs every frame
 const _idealpitchZ = new Float32Array(MAX_FORWARD);
 const _idealpitchTop = new Float32Array(3);
 const _idealpitchBottom = new Float32Array(3);

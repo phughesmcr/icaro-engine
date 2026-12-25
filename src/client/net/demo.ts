@@ -84,7 +84,7 @@ export function clStopPlayback(): void {
   }
 }
 
-// One scratch word for demo playback (Golden Rule #4: no DataView per message)
+// One scratch word for demo playback (no DataView per message)
 const _demoReadView = new DataView(new ArrayBuffer(4));
 const _demoReadBytes = new Uint8Array(_demoReadView.buffer);
 

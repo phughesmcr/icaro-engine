@@ -142,7 +142,7 @@ function clAddBeam(
     }
   }
 
-  // find a free beam (fix Golden Rule #2: use explicit null check)
+  // find a free beam
   for (let i = 0; i < MAX_BEAMS; i++) {
     const b = clBeams[i];
     if (b.model == null || b.endtime < beamTime) {
@@ -158,10 +158,6 @@ function clAddBeam(
 
   conPrintf("beam list overflow!\n");
 }
-
-const _mins = new Float32Array(3);
-const _maxs = new Float32Array(3);
-const _dir = new Float32Array(3);
 
 function clReadCoords(out: Float32Array) {
   for (let i = 0; i < 3; i++) out[i] = msgReadCoord();
@@ -655,7 +651,7 @@ export function clTEntRand(): number {
   return ((t ^ (t >>> 14)) >>> 0) & 0x7fffffff;
 }
 
-// Golden Rule #4: scratch vectors for clUpdateTEnts
+// Reused by clUpdateTEnts, which runs every frame
 const _beamDist = new Float32Array(3);
 const _beamOrg = new Float32Array(3);
 
@@ -677,7 +673,6 @@ export function clUpdateTEnts(
   // update lightning
   for (let i = 0; i < MAX_BEAMS; i++) {
     const b = clBeams[i];
-    // Fix Golden Rule #2: use explicit null check instead of falsy check
     if (b.model == null || b.endtime < beamTime) {
       continue;
     }

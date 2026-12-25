@@ -1,17 +1,29 @@
 // load.ts, known.ts and model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertThrows } from "../support/assert.ts";
+import * as THREE from "three";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertThrows,
+} from "../support/assert.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 import { glTexFilter } from "../../src/render/shared/texture_filter.ts";
 import { handPack } from "../support/hand_pack.ts";
+import { pixelsOf, texelsOf } from "../support/model_parts.ts";
+import { makeModel, makeQuakeTexture } from "../support/render_fakes.ts";
+import type { QuakeTexture } from "../../src/render/definitions.ts";
+import type { Model } from "../../src/sim/model/types.ts";
+import type { GLPoly } from "../../src/sim/model/types_brush.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const types_mod = {
   ...await import("../../src/sim/model/types.ts"),
   ...await import("../../src/sim/model/types_alias.ts"),
+  ...await import("../../src/sim/model/types_brush.ts"),
+  ...await import("../../src/sim/model/types_sprite.ts"),
 };
 const shared_mod = await import("../../src/sim/model/known.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
@@ -24,7 +36,6 @@ const gl_texfilter_ns = await import(
 );
 await import("../../src/render/world_surfaces.ts");
 const gl_surf_anim = await import("../../src/render/surface_anim.ts");
-const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
@@ -49,16 +60,21 @@ const { rTexture, rTextureAdd } = await import(
 );
 await import("../support/model_bind.ts");
 
-function makeTexture(name) {
-  return {
-    name: name,
-    disposals: 0,
-    generateMipmaps: false,
-    needsUpdate: false,
-    dispose() {
-      this.disposals++;
-    },
-  };
+/** A texture without mipmaps that counts its disposals */
+class CountedTexture extends THREE.Texture {
+  declare _fullbright?: QuakeTexture | null;
+  disposals = 0;
+
+  constructor(name: string) {
+    super();
+    this.name = name;
+    this.generateMipmaps = false;
+  }
+
+  override dispose(): void {
+    this.disposals++;
+    super.dispose();
+  }
 }
 
 Deno.test("model clearing disposes only map-owned texture handles", () => {
@@ -71,14 +87,15 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
   const oldRegistry = glquake._allGameTextures.slice();
   const oldFilterMin = glTexFilter.glFilterMin;
   const oldFilterMax = glTexFilter.glFilterMax;
-  const base = makeTexture("brush base");
-  const fullbright = makeTexture("brush fullbright");
-  const spriteTexture = makeTexture("sprite");
-  const solidSky = makeTexture("solid sky");
-  const alphaSky = makeTexture("alpha sky");
-  const aliasTexture = makeTexture("alias");
+  const base = new CountedTexture("brush base");
+  const fullbright = new CountedTexture("brush fullbright");
+  const spriteTexture = new CountedTexture("sprite");
+  const solidSky = new CountedTexture("solid sky");
+  const alphaSky = new CountedTexture("alpha sky");
+  const aliasTexture = new CountedTexture("alias");
   aliasTexture.generateMipmaps = true;
-  const particleTexture = makeTexture("particle");
+  aliasTexture.minFilter = THREE.NearestFilter; // not what the filtering sets
+  const particleTexture = new CountedTexture("particle");
   base._fullbright = fullbright;
 
   try {
@@ -104,12 +121,14 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
 
     brush.type = types_mod.mod_brush;
     brush.needload = false;
-    brush.textures = [{ glTexture: baseHandle }];
+    const brushTexture = new types_mod.Texture();
+    brushTexture.glTexture = baseHandle;
+    brush.textures = [brushTexture];
     brush._textures = new Set([baseHandle, solidHandle, alphaHandle]);
 
     sprite.type = types_mod.mod_sprite;
     sprite.needload = false;
-    sprite.cache = { data: { texture: spriteHandle } };
+    sprite.cache = { data: new types_mod.MSprite() };
     sprite._textures = new Set([spriteHandle]);
 
     alias.type = types_mod.mod_alias;
@@ -127,7 +146,7 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
     assertEqual(brush.needload, true, "brush reload flag");
     assertEqual(sprite.needload, true, "sprite reload flag");
     assertEqual(alias.needload, false, "alias reload flag");
-    assertEqual(brush.textures[0].glTexture, -1, "brush texture reference");
+    assertEqual(brush.textures[0]?.glTexture, -1, "brush texture reference");
     assertEqual(base._fullbright, null, "brush fullbright reference");
     assertEqual(sprite.cache.data, null, "sprite cache reference");
     assertEqual(brush._textures.size, 0, "brush ownership set");
@@ -158,7 +177,7 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
     glTexFilter.glFilterMin = gl_texfilter_ns.GL_LINEAR_MIPMAP_LINEAR;
     glTexFilter.glFilterMax = gl_texfilter_ns.GL_LINEAR;
     glquake.glUpdateTextureFiltering();
-    assertEqual(aliasTexture.needsUpdate, true, "alias filtering update");
+    assertEqual(aliasTexture.version > 0, true, "alias filtering update");
     assertEqual(
       aliasTexture.minFilter,
       THREE.LinearMipmapLinearFilter,
@@ -166,11 +185,11 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
     );
     // like gl_draw.c Draw_TextureMode_f, only mipmapped textures change
     assertEqual(
-      particleTexture.needsUpdate,
-      false,
+      particleTexture.version,
+      0,
       "particle (no mipmaps) left alone",
     );
-    assertEqual(base.needsUpdate, false, "disposed filtering exclusion");
+    assertEqual(base.version, 0, "disposed filtering exclusion");
 
     model_mod.modClearAll();
     for (
@@ -179,9 +198,9 @@ Deno.test("model clearing disposes only map-owned texture handles", () => {
       assertEqual(texture.disposals, 1, `idempotent ${texture.name} disposal`);
     }
   } finally {
-    for (const key of Object.keys(brush)) delete brush[key];
-    for (const key of Object.keys(sprite)) delete sprite[key];
-    for (const key of Object.keys(alias)) delete alias[key];
+    for (const key of Object.keys(brush)) Reflect.deleteProperty(brush, key);
+    for (const key of Object.keys(sprite)) Reflect.deleteProperty(sprite, key);
+    for (const key of Object.keys(alias)) Reflect.deleteProperty(alias, key);
     Object.defineProperties(brush, brushDescriptors);
     Object.defineProperties(sprite, spriteDescriptors);
     Object.defineProperties(alias, aliasDescriptors);
@@ -210,7 +229,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
     "idempotent fallback texture",
   );
 
-  const material = { map: null, needsUpdate: false };
+  const material = new THREE.MeshBasicMaterial();
   assertEqual(
     gl_surf_anim.rSetAnimatedMaterialDiffuse(
       material,
@@ -242,12 +261,9 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
   const oldArchive = cvar.archive;
   cvar.archive = false; // keep the test out of localStorage
 
-  const mipmapped = {
-    generateMipmaps: true,
-    anisotropy: 4,
-    needsUpdate: false,
-  };
-  const flat = { generateMipmaps: false, anisotropy: 4, needsUpdate: false };
+  // three counts the uploads asked for (needsUpdate = true) in `version`
+  const mipmapped = makeQuakeTexture({ generateMipmaps: true, anisotropy: 4 });
+  const flat = makeQuakeTexture({ generateMipmaps: false, anisotropy: 4 });
   glquake.glRegisterTexture(mipmapped);
   glquake.glRegisterTexture(flat);
 
@@ -261,11 +277,11 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");
     assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
-    assertEqual(mipmapped.needsUpdate, true, "mipmapped texture re-uploaded");
+    assertEqual(mipmapped.version > 0, true, "mipmapped texture re-uploaded");
     assertEqual(flat.anisotropy, 4, "texture without mipmaps untouched");
     assertEqual(
-      flat.needsUpdate,
-      false,
+      flat.version,
+      0,
       "texture without mipmaps not re-uploaded",
     );
 
@@ -287,9 +303,9 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
 
     // Unchanged value: no sweep.
     mipmapped.anisotropy = 2;
-    mipmapped.needsUpdate = false;
+    const { version } = mipmapped;
     glCheckAnisotropy();
-    assertEqual(mipmapped.needsUpdate, false, "no sweep without a change");
+    assertEqual(mipmapped.version, version, "no sweep without a change");
   } finally {
     glquake.glUnregisterTexture(mipmapped);
     glquake.glUnregisterTexture(flat);
@@ -308,7 +324,7 @@ const square = () =>
     }],
   });
 
-function countPolys(polys) {
+function countPolys(polys: GLPoly | null): number {
   let count = 0;
   for (let poly = polys; poly !== null; poly = poly.next) count++;
   return count;
@@ -365,6 +381,7 @@ Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () =
 
     const sky = gl_warp.glPolyForUnlitSurface(model, 0);
     assertEqual(countPolys(sky), 1, "a sky face is not");
+    assertExists(sky);
     assertEqual(sky.numverts, 4, "with the face's own vertices");
     assertEqual(sky.verts[2 * 7], 96, "in edge order");
     assertEqual(sky.verts[2 * 7 + 3], 96, "and the texinfo's s");
@@ -376,7 +393,7 @@ Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () =
 // model_upload.ts rInitSky hands the sky texture's size and name to warp.ts
 // rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
-function buildBsp(lumps) {
+function buildBsp(lumps: Uint8Array[]): Uint8Array {
   const header = 4 + bspfile.HEADER_LUMPS * 8;
   let size = header;
   for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
@@ -402,16 +419,16 @@ function buildBsp(lumps) {
   return bytes;
 }
 
-function lump(size, fill) {
+function lump(size: number, fill: (view: DataView) => void): Uint8Array {
   const out = new Uint8Array(size);
   fill(new DataView(out.buffer));
   return out;
 }
 
 // One empty leaf and one miptex named sky1 of the given size.
-function skyBsp(width, height) {
+function skyBsp(width: number, height: number): Uint8Array {
   const pixels = Math.floor(width * height / 64 * 85);
-  const lumps = [];
+  const lumps: Uint8Array[] = [];
   lumps[bspfile.LUMP_PLANES] = lump(20, (v) => v.setFloat32(0, 1, true));
   lumps[bspfile.LUMP_LEAFS] = lump(2 * 28, (v) => {
     v.setInt32(0, bspfile.CONTENTS_SOLID, true);
@@ -450,7 +467,7 @@ function skyBsp(width, height) {
   return buildBsp(lumps);
 }
 
-function loadSkyBsp(name, width, height) {
+function loadSkyBsp(name: string, width: number, height: number): Model {
   const bytes = skyBsp(width, height);
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
@@ -463,6 +480,7 @@ function loadSkyBsp(name, width, height) {
 function skyMaps() {
   sky_chain.rDisposeSkyMaterials();
   sky_chain.rEnsureSkyMaterials();
+  assertExists(sky_chain.solidSkyMaterial);
   const solid = sky_chain.solidSkyMaterial.map;
   const alpha = sky_chain.alphaSkyMaterial?.map ?? null;
   sky_chain.rDisposeSkyMaterials();
@@ -476,17 +494,17 @@ Deno.test("a sky texture of another size is split at its own size", () => {
     throw new Error("no sky textures");
   }
   assertEqual(
-    solid.image.width,
+    pixelsOf(solid).width,
     256,
     "solid layer is the right half",
   );
   assertEqual(
-    solid.image.height,
+    pixelsOf(solid).height,
     64,
     "solid layer height",
   );
   assertEqual(
-    alpha.image.width,
+    pixelsOf(alpha).width,
     256,
     "alpha layer is the left half",
   );
@@ -522,11 +540,11 @@ Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures
   vidSetPalette(palette);
 
   const data = new Uint8Array([255, 3]);
-  const alphaTex = glLoadTexture("tex2_alpha", 2, 1, data, false, true);
-  const solidTex = glLoadTexture("tex2_solid", 2, 1, data, false, false);
+  const alphaTex = glLoadTexture("tex2_alpha", 2, 1, data, false, true, false);
+  const solidTex = glLoadTexture("tex2_solid", 2, 1, data, false, false, false);
 
-  const alphaData = alphaTex.image.data;
-  const solidData = solidTex.image.data;
+  const alphaData = texelsOf(alphaTex);
+  const solidData = texelsOf(solidTex);
   assertEqual(alphaData[0], 159, "alpha texture 255 red");
   assertEqual(alphaData[1], 91, "alpha texture 255 green");
   assertEqual(alphaData[2], 83, "alpha texture 255 blue");
@@ -548,7 +566,7 @@ const SIZEOF_DCLIPNODE = 8;
 
 const SIZEOF_DMODEL = 64;
 
-function planesLump(count) {
+function planesLump(count: number): Uint8Array {
   const out = new Uint8Array(count * SIZEOF_DPLANE);
   const view = new DataView(out.buffer);
   for (let i = 0; i < count; i++) {
@@ -559,8 +577,10 @@ function planesLump(count) {
   return out;
 }
 
-// nodes: array of [ planenum, child0, child1 ], children as raw uint16 values
-function nodesLump(nodes) {
+// A node or clipnode, its children as raw uint16 values
+type NodeRecord = [planenum: number, child0: number, child1: number];
+
+function nodesLump(nodes: NodeRecord[]): Uint8Array {
   const out = new Uint8Array(nodes.length * SIZEOF_DNODE);
   const view = new DataView(out.buffer);
   for (let i = 0; i < nodes.length; i++) {
@@ -573,7 +593,7 @@ function nodesLump(nodes) {
 }
 
 // leaf 0 is solid, the rest empty; no vis, no marksurfaces
-function leafsLump(count) {
+function leafsLump(count: number): Uint8Array {
   const out = new Uint8Array(count * SIZEOF_DLEAF);
   const view = new DataView(out.buffer);
   for (let i = 0; i < count; i++) {
@@ -584,8 +604,7 @@ function leafsLump(count) {
   return out;
 }
 
-// clipnodes: array of [ planenum, child0, child1 ], children as raw uint16
-function clipnodesLump(clipnodes) {
+function clipnodesLump(clipnodes: NodeRecord[]): Uint8Array {
   const out = new Uint8Array(clipnodes.length * SIZEOF_DCLIPNODE);
   const view = new DataView(out.buffer);
   for (let i = 0; i < clipnodes.length; i++) {
@@ -597,7 +616,7 @@ function clipnodesLump(clipnodes) {
   return out;
 }
 
-function modelsLump(visleafs) {
+function modelsLump(visleafs: number): Uint8Array {
   const out = new Uint8Array(SIZEOF_DMODEL);
   const view = new DataView(out.buffer);
   for (let j = 0; j < 3; j++) {
@@ -609,13 +628,17 @@ function modelsLump(visleafs) {
   return out;
 }
 
-function textureLump(nummiptex, entries) {
-  // entries: array of { ofs } (raw dataofs) or { width, height, payload }
-  // placed after the directory. payload is how many pixel bytes to store.
+// A raw dataofs, or a miptex placed after the directory. payload is how many
+// pixel bytes to store.
+type MiptexEntry =
+  | { ofs: number }
+  | { width: number; height: number; payload: number };
+
+function textureLump(nummiptex: number, entries: MiptexEntry[]): Uint8Array {
   const dirSize = 4 + nummiptex * 4;
   let size = dirSize;
   for (const e of entries) {
-    if (e.width !== undefined) size += 40 + e.payload;
+    if (!("ofs" in e)) size += 40 + e.payload;
   }
 
   const out = new Uint8Array(size);
@@ -624,7 +647,7 @@ function textureLump(nummiptex, entries) {
   let ofs = dirSize;
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
-    if (e.width === undefined) {
+    if ("ofs" in e) {
       view.setInt32(4 + i * 4, e.ofs, true);
       continue;
     }
@@ -644,7 +667,7 @@ function textureLump(nummiptex, entries) {
 let pakSerial = 0;
 
 // Puts the BSP in a one-file pack at the front of the search path and loads it.
-function loadBsp(bytes) {
+function loadBsp(bytes: Uint8Array): Model {
   const name = "maps/__ironwail_fix_" + (pakSerial++) + ".bsp";
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
@@ -653,8 +676,8 @@ function loadBsp(bytes) {
   return model_mod.modForName(name, true);
 }
 
-function minimalLumps(numleafs) {
-  const lumps = [];
+function minimalLumps(numleafs: number): Uint8Array[] {
+  const lumps: Uint8Array[] = [];
   lumps[bspfile.LUMP_PLANES] = planesLump(3);
   lumps[bspfile.LUMP_LEAFS] = leafsLump(numleafs);
   lumps[bspfile.LUMP_NODES] = nodesLump([[0, 0xffff, 0xfffe]]); // leaf 0, leaf 1
@@ -666,7 +689,7 @@ function minimalLumps(numleafs) {
 // 1. modDecompressVis on truncated data
 
 Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
-  const model = { numleafs: 64, name: "trunc", viswarn: false };
+  const model = makeModel({ numleafs: 64, name: "trunc", viswarn: false });
 
   // dirty the shared row so stale bits would show
   shared_mod.modDecompressVis(null, 0, model);
@@ -706,13 +729,13 @@ Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
 
 Deno.test("Mod_DecompressVis clamps a zero run that overruns the row", () => {
   // fill a longer row with 0xff so a write past this model's row would show
-  shared_mod.modDecompressVis(null, 0, {
-    numleafs: 64,
-    name: "wide",
-    viswarn: false,
-  });
+  shared_mod.modDecompressVis(
+    null,
+    0,
+    makeModel({ numleafs: 64, name: "wide", viswarn: false }),
+  );
 
-  const model = { numleafs: 16, name: "overrun", viswarn: false };
+  const model = makeModel({ numleafs: 16, name: "overrun", viswarn: false });
   const row = shared_mod.modDecompressVis(
     new Uint8Array([0x00, 0xff, 0x55]),
     0,
@@ -726,7 +749,7 @@ Deno.test("Mod_DecompressVis clamps a zero run that overruns the row", () => {
   assertEqual(model.viswarn, true, "overrun warned");
 
   // a well-formed row decompresses as before
-  const ok = { numleafs: 32, name: "ok", viswarn: false };
+  const ok = makeModel({ numleafs: 32, name: "ok", viswarn: false });
   const r2 = shared_mod.modDecompressVis(
     new Uint8Array([0x81, 0x00, 0x02, 0x42]),
     0,
@@ -778,7 +801,7 @@ Deno.test("node children are read unsigned", () => {
   // 32770 nodes: the root's front child is node 32769, which a signed
   // short read would take for a leaf.
   const count = 32770;
-  const nodes = new Array(count);
+  const nodes = new Array<NodeRecord>(count);
   for (let i = 0; i < count; i++) nodes[i] = [0, 0xffff, 0xffff];
   nodes[0] = [0, 32769, 0xfffe]; // node 32769, leaf 1
   nodes[32769] = [1, 0xfffd, 0x9000]; // leaf 2; 65535-0x9000 is no leaf
@@ -786,6 +809,7 @@ Deno.test("node children are read unsigned", () => {
   lumps[bspfile.LUMP_NODES] = nodesLump(nodes);
 
   const mod = loadBsp(buildBsp(lumps));
+  assertExists(mod.nodes);
   const { children, parent } = mod.nodes;
   assertEqual(children[0], 32769, "node index past 32767");
   assertEqual(children[1], ~1, "leaf 1");
@@ -798,19 +822,21 @@ Deno.test("node children are read unsigned", () => {
   assertEqual(parent[32769], 0, "parent set through the far child");
 
   // hull 0 keeps the node index rather than wrapping it
-  assertEqual(mod.hulls[0].tree.child0[0], 32769, "hull 0 child");
+  assertEqual(mod.hulls[0].tree?.child0[0], 32769, "hull 0 child");
 });
 
 Deno.test("clipnode children are read unsigned", () => {
   const count = 32771;
-  const clipnodes = new Array(count);
+  const clipnodes = new Array<NodeRecord>(count);
   for (let i = 0; i < count; i++) clipnodes[i] = [0, 0xffff, 0xfffe];
   clipnodes[0] = [0, 32770, 0xfff2]; // clipnode 32770, CONTENTS_SKY (-14)
   const lumps = minimalLumps(2);
   lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump(clipnodes);
 
   const mod = loadBsp(buildBsp(lumps));
-  const { child0, child1 } = mod.hulls[1].tree;
+  const { tree } = mod.hulls[1];
+  assertExists(tree);
+  const { child0, child1 } = tree;
   assertEqual(child0[0], 32770, "clipnode index past 32767");
   assertEqual(child1[0], -14, "contents stay negative");
   assertEqual(child0[1], -1, "CONTENTS_EMPTY");
@@ -877,12 +903,15 @@ Deno.test("texture lump skips bad offsets and clamps pixels to the lump", () => 
 
   const mod = loadBsp(buildBsp(lumps));
   assertEqual(mod.numtextures, 5, "numtextures");
+  assertExists(mod.textures);
   assertEqual(mod.textures[0], null, "offset past the lump");
   assertEqual(mod.textures[1], null, "negative offset");
   assertEqual(mod.textures[2], null, "-1 offset");
   assertEqual(mod.textures[4], null, "zero sized");
 
   const tx = mod.textures[3];
+  assertExists(tx);
+  assertExists(tx.pixels);
   assertEqual(tx.width, 16, "truncated texture width");
   assertEqual(tx.pixels.length, 16 * 16 * 85 / 64, "full mip chain allocated");
   // the copy stops at the end of the lump, 140 bytes in (its 100 pixel
@@ -902,9 +931,10 @@ Deno.test("a miptex too large to draw is skipped before its pixels are allocated
   ]);
 
   const mod = loadBsp(buildBsp(lumps));
+  assertExists(mod.textures);
   assertEqual(mod.textures[0], null, "16384 x 16384");
   assertEqual(mod.textures[1], null, "16 x 65536");
-  assertEqual(mod.textures[2].width, 8192, "8192 x 16 loads");
+  assertEqual(mod.textures[2]?.width, 8192, "8192 x 16 loads");
 });
 
 Deno.test("ModelCache.findName returns one slot per name, up to MAX_MOD_KNOWN", () => {
@@ -916,7 +946,7 @@ Deno.test("ModelCache.findName returns one slot per name, up to MAX_MOD_KNOWN", 
     "empty name throws",
   );
 
-  const slots = [];
+  const slots: Model[] = [];
   for (let i = 0; i < MAX_MOD_KNOWN; i++) {
     slots.push(cache.findName(`progs/slot_${i}.mdl`));
   }
@@ -941,7 +971,7 @@ Deno.test("ModelCache.clearAll drops a map's data and keeps alias models", () =>
   const world = cache.findName("maps/clear.bsp");
   world.type = types_mod.mod_brush;
   world.needload = false;
-  world.surfaces = [];
+  world.surfaces = new types_mod.SurfaceTable(0, false);
   const alias = cache.findName("progs/clear.mdl");
   alias.type = types_mod.mod_alias;
   alias.needload = false;
@@ -951,7 +981,7 @@ Deno.test("ModelCache.clearAll drops a map's data and keeps alias models", () =>
   assertEqual(next.surfaces, null, "the slot holds no map");
   assertEqual(next.needload, true, "and loads again");
   assertEqual(cache.known.includes(world), false, "the old one is let go");
-  assertEqual(world.surfaces.length, 0, "whole for whoever still holds it");
+  assertEqual(world.surfaces?.length, 0, "whole for whoever still holds it");
   assertEqual(cache.findName("progs/clear.mdl"), alias, "alias kept");
   assertEqual(alias.needload, false, "alias still loaded");
 });
@@ -1032,7 +1062,7 @@ Deno.test("ModelCache.pointInLeaf walks the BSP nodes to a leaf's number", () =>
 });
 
 Deno.test("ModelCache.loadModel rejects truncated buffers, and readString stays in them", () => {
-  const files = new Map();
+  const files = new Map<string, ArrayBuffer>();
   files.set("progs/tiny0.mdl", new ArrayBuffer(0));
   files.set("progs/tiny3.mdl", new ArrayBuffer(3));
 
@@ -1065,7 +1095,7 @@ Deno.test("ModelCache.loadModel rejects truncated buffers, and readString stays 
 });
 
 Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs treats visofs < 0 as none", () => {
-  const warnings = [];
+  const warnings: string[] = [];
   const cache = new ModelCache({ printf: (msg) => warnings.push(msg) });
   const model = new types_mod.Model();
   model.name = "maps/neg_vis.bsp";
@@ -1086,7 +1116,7 @@ Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs t
   leafView.setInt32(28 + 4, -42, true); // leaf 1 visofs = -42
   lumps[bspfile.LUMP_VISIBILITY] = new Uint8Array([0xff]);
   const bsp = loadBsp(buildBsp(lumps));
-  assertEqual(bsp.leafs.visofs[1], -1, "visofs < 0 -> no vis");
+  assertEqual(bsp.leafs?.visofs[1], -1, "visofs < 0 -> no vis");
 });
 
 Deno.test("a cut can leave a piece of 61 vertices: a Host_Error, not a Sys_Error", () => {
@@ -1103,13 +1133,14 @@ Deno.test("a cut can leave a piece of 61 vertices: a Host_Error, not a Sys_Error
       texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     }],
   });
-  let error = null;
+  let error: unknown = null;
   try {
     gl_warp.glSubdivideSurface(model, 0);
   } catch (e) {
     error = e;
   }
   assertEqual(error !== null, true, "stopped");
+  assertInstanceOf(error, Error);
   assertEqual(
     error.constructor.name,
     "HostError",

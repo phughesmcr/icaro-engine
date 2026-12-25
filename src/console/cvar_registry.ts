@@ -52,6 +52,7 @@ export type CvarSource =
   | "stored"
   | "url"
   | "stuffcmd"
+  | "localcmd"
   | "console"
   | (string & Record<never, never>);
 
@@ -135,8 +136,9 @@ export class Cvar {
    * Web-only: who set the value last. `"code"`: registration or a call (the
    * engine, the game, QuakeC, the menu, a dev tool). `"stored"`: the saved
    * setting registration read. `"url"`: a URL parameter. `"stuffcmd"`: a remote
-   * server. `"console"`: a cvar command from no file (typed, a key bind, the
-   * command line, `localcmd`). Otherwise the file `exec` read the command from:
+   * server. `"localcmd"`: a cvar command the server's QuakeC queued.
+   * `"console"`: one from no file (typed, a key bind, the command line, the
+   * client's QuakeC). Otherwise the file `exec` read the command from:
    * `"default.cfg"`, `"config.cfg"`, `"autoexec.cfg"`, etc.
    */
   declare source: CvarSource;
@@ -174,28 +176,30 @@ export class Cvar {
   }
 }
 
-function normalizeCvarDesc(desc: CvarDesc): Cvar {
-  // web-only: a cvar defined as a plain CvarDesc becomes a Cvar in place
-  // (callers keep reading .value on the same object reference). Fill in every
-  // field Cvar requires that a plain CvarDesc may leave out.
-  const variable = desc as Cvar;
-  if (variable.archive === undefined) variable.archive = false;
-  if (variable.server === undefined) variable.server = false;
-  if (variable.rom === undefined) variable.rom = false;
-  if (variable.flags === undefined) variable.flags = 0;
-  if (variable.defaultString === undefined) {
-    variable.defaultString = variable.string;
-  }
-  if (variable.userdefined === undefined) variable.userdefined = false;
-  if (variable.seta === undefined) variable.seta = false;
-  if (variable.autocvar === undefined) variable.autocvar = false;
-  if (variable.program === undefined) variable.program = false;
-  if (variable.source === undefined) variable.source = "code";
-  if (variable.sourceBeforeServer === undefined) {
-    variable.sourceBeforeServer = "code";
-  }
-  if (variable.callback === undefined) variable.callback = null;
-  return variable;
+/**
+ * Web-only: makes a cvar of a plain descriptor, by giving the same object the
+ * rest of Cvar's fields: callers keep reading `.value` on what they defined.
+ * What it has already stays, as it does for a `Cvar` or a descriptor that was
+ * registered before.
+ */
+function cvarFromDesc(desc: CvarDesc & Partial<Cvar>): Cvar {
+  return Object.assign(desc, {
+    archive: desc.archive ?? false,
+    server: desc.server ?? false,
+    rom: desc.rom ?? false,
+    flags: desc.flags ?? 0,
+    // null is a Cvar's own, until it is registered
+    defaultString: desc.defaultString === undefined ?
+      desc.string :
+      desc.defaultString,
+    userdefined: desc.userdefined ?? false,
+    seta: desc.seta ?? false,
+    autocvar: desc.autocvar ?? false,
+    program: desc.program ?? false,
+    source: desc.source ?? "code",
+    sourceBeforeServer: desc.sourceBeforeServer ?? "code",
+    callback: desc.callback ?? null,
+  });
 }
 
 /**
@@ -595,7 +599,7 @@ export function cvarSetValue(
 
 /** Adds a freestanding variable to the variable registry (WinQuake `cvar.c`). */
 export function cvarRegisterVariable(desc: CvarDesc): void {
-  const variable = normalizeCvarDesc(desc);
+  const variable = cvarFromDesc(desc);
 
   // first check to see if it has already been defined
   const existing = cvarFindVar(variable.name);

@@ -75,13 +75,20 @@ async function load_map(map) {
 const loadLevel = () => load_map(MAP);
 
 let graph = null;
+// The whole graph, every node linked
 async function build() {
   if (graph === null) {
     const w = await loadLevel();
-    graph = await quietly(() => nav.navBuild(w));
+    graph = await quietly(() => build_linked(w));
   }
 
   return graph;
+}
+
+function build_linked(world) {
+  const g = nav.navBuild(world);
+  nav.navLinkAll(g);
+  return g;
 }
 
 function pathFlags(path) {
@@ -140,17 +147,17 @@ Deno.test("Nav_Build: lq_e1m1 builds into a connected graph", async () => {
     `largest component ${biggest} of ${g.nodeCount}`,
   );
 
-  // CSR links are in range
-  assert(
-    g.linkStart[0] === 0 && g.linkStart[g.nodeCount] === g.linkCount,
-    "link_start bounds",
-  );
+  // the nodes' links are in range, and are all of them
+  let total = 0;
   for (let i = 0; i < g.nodeCount; i++) {
     assert(
-      g.linkStart[i] <= g.linkStart[i + 1],
-      `link_start not monotonic at ${i}`,
+      g.linkStart[i] >= 0 && g.linkStart[i] <= g.linkEnd[i] &&
+        g.linkEnd[i] <= g.linkCount,
+      `links of node ${i}`,
     );
+    total += g.linkEnd[i] - g.linkStart[i];
   }
+  assert(total === g.linkCount, `${total} links of ${g.linkCount}`);
   for (let l = 0; l < g.linkCount; l++) {
     assert(
       g.linkTo[l] >= 0 && g.linkTo[l] < g.nodeCount,
@@ -159,7 +166,7 @@ Deno.test("Nav_Build: lq_e1m1 builds into a connected graph", async () => {
   }
 
   // a second build gives the same graph
-  const g2 = await quietly(() => nav.navBuild(w));
+  const g2 = await quietly(() => build_linked(w));
   assert(
     g2.nodeCount === g.nodeCount && g2.linkCount === g.linkCount,
     "rebuild counts",
@@ -214,7 +221,7 @@ Deno.test("Nav_Build: lq_e1m1 entities mark doors, plats, buttons and the exit",
 
 Deno.test("Nav_Build: a teleporter links to its destination", async () => {
   const w = await load_map(TELEPORT_MAP);
-  const g = await quietly(() => nav.navBuild(w));
+  const g = await quietly(() => build_linked(w));
   let teleLinks = 0;
   for (let l = 0; l < g.linkCount; l++) {
     if ((g.linkFlags[l] & nav.NAV_LINK_TELEPORT) !== 0) teleLinks++;
@@ -288,6 +295,67 @@ Deno.test("Nav_FindPath: lq_e1m1 start to items", async () => {
   }
 });
 
+Deno.test("Nav_FindPath: links the nodes it reaches, and plans as on the whole graph", async () => {
+  const whole = await build();
+  const g = await quietly(async () => nav.navBuild(await loadLevel()));
+  assert(
+    whole.nodeFlags.every((f, i) => g.nodeFlags[i] === f) &&
+      whole.nodeEnt.every((e, i) => g.nodeEnt[i] === e),
+    "nodes are marked before any query",
+  );
+
+  for (const [name, p] of Object.entries(ITEMS)) {
+    const path = await quietly(() => nav.navFindPath(g, START, p));
+    const want = nav.navFindPath(whole, START, p);
+    assert(
+      path.count === want.count && path.cost === want.cost,
+      `${name}: cost ${path.cost}, not ${want.cost}`,
+    );
+    for (let i = 0; i < path.count; i++) {
+      assert(
+        path.node[i] === want.node[i] && path.flags[i] === want.flags[i],
+        `${name}: waypoint ${i}`,
+      );
+    }
+    if (name === "item_armor2") {
+      const linked = g.linkEnd.filter((end) => end !== -1).length;
+      assert(
+        linked > 0 && linked < g.nodeCount / 2,
+        `the first plan linked ${linked} of ${g.nodeCount} nodes`,
+      );
+    }
+  }
+});
+
+Deno.test("Nav_FindPath: goes around what is avoided if it can", async () => {
+  const g = await build();
+  const plain = nav.navFindPath(g, START, ITEMS.item_armor2);
+  const { cost } = plain;
+  // the link into a waypoint halfway
+  const k = plain.count >> 1;
+  const from = plain.node[k - 1], to = plain.node[k];
+  const link = g.linkTo.subarray(0, g.linkEnd[from])
+    .indexOf(to, g.linkStart[from]);
+  assert(link !== -1, "the path's link");
+
+  g.avoid = { ents: [], links: [link], cost: 1000000 };
+  try {
+    const path = nav.navFindPath(g, START, ITEMS.item_armor2);
+    const nodes = [...path.node.subarray(0, path.count)];
+    assert(
+      nodes.every((n, i) => n !== from || nodes[i + 1] !== to),
+      "another way",
+    );
+    assert(path.cost >= cost && path.cost < 1000000, `cost ${path.cost}`);
+  } finally {
+    g.avoid = null;
+  }
+  assert(
+    nav.navFindPath(g, START, ITEMS.item_armor2).cost === cost,
+    "the first path again",
+  );
+});
+
 Deno.test("Nav_FindPath: unreachable and off-map targets give null", async () => {
   const g = await build();
   assert(nav.navNearestNode(g, [99999, 99999, 0]) === -1, "off-map nearest");
@@ -303,7 +371,7 @@ Deno.test("Nav_FindPath: unreachable and off-map targets give null", async () =>
   seen[s] = 1;
   while (stack.length > 0) {
     const n = stack.pop();
-    for (let l = g.linkStart[n]; l < g.linkStart[n + 1]; l++) {
+    for (let l = g.linkStart[n]; l < g.linkEnd[n]; l++) {
       const m = g.linkTo[l];
       if (seen[m] === 0) {
         seen[m] = 1;

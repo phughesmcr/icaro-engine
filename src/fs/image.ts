@@ -10,6 +10,7 @@
  * @module
  */
 
+import { assertNever } from "../platform/assert_never.ts";
 import { conPrintf } from "../console/print.ts";
 import {
   comEnsureFile,
@@ -579,10 +580,8 @@ export function imageLoadTGA(
       break;
     }
 
-    default: {
-      const exhaustive: never = tgaType;
-      return exhaustive;
-    }
+    default:
+      return assertNever(tgaType);
   }
 
   return { data: targaRgba, width, height };

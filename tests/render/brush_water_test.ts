@@ -2,10 +2,11 @@
 // R_RenderBrushPoly; QuakeSpasm R_DrawTextureChains_Water, Ironwail
 // R_DrawBrushModels_Water). The map is synthetic: commercial data must never
 // be committed.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import * as THREE from "three";
+import { Entity } from "../../src/sim/entity_types.ts";
+import type { Model } from "../../src/sim/model/types.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { handPack } from "../support/hand_pack.ts";
 
@@ -17,7 +18,7 @@ const { drawBrush, fillMaterials } = await import(
 );
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
-const brushCache = (e) => drawCache(instanceKey(e));
+const brushCache = (e: Entity) => drawCache(instanceKey(e));
 const { r_litwater } = await import("../../src/render/frontend/refdef.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
@@ -33,7 +34,6 @@ const {
   entAlphaDecode,
   ENTALPHA_DEFAULT,
   entAlphaEncode,
-  ENTSCALE_DEFAULT,
 } = await import("../../src/sim/limits.ts");
 const { SURF_DRAWTURB } = await import("../../src/sim/model/types_brush.ts");
 const { writeMap, smallMap } = await import(
@@ -53,18 +53,22 @@ TR_BindClient();
 
 let mapSerial = 0;
 
+type LiquidNames = [lit: string, tiled: string];
+
 /** smallMap with a lit *water1 on face 0 and a tiled *slime0 on face 1 */
-function loadLiquidMap(names) {
-  const map = smallMap();
-  map.texinfo = 2;
-  map.textures = [
-    { name: names[0], flags: 0 },
-    { name: names[1], flags: bspfile.TEX_SPECIAL },
-  ];
+function loadLiquidMap(names: LiquidNames): Model {
+  const map = {
+    ...smallMap(),
+    texinfo: 2,
+    textures: [
+      { name: names[0], flags: 0 },
+      { name: names[1], flags: bspfile.TEX_SPECIAL },
+    ],
+    lighting: new Uint8Array(128).fill(100),
+  };
   map.faces[0].texinfo = 0;
   map.faces[0].lightofs = 0;
   map.faces[1].texinfo = 1;
-  map.lighting = new Uint8Array(128).fill(100);
 
   const name = "maps/__brushwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
@@ -76,7 +80,10 @@ function loadLiquidMap(names) {
 }
 
 /** Runs fn with the map loaded, as the world and as a brush entity's model. */
-function withLiquidModel(fn, names = ["*water1", "*slime0"]) {
+function withLiquidModel(
+  fn: (mod: Model) => void,
+  names: LiquidNames = ["*water1", "*slime0"],
+): void {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldScene = rState.scene;
@@ -103,31 +110,36 @@ function withLiquidModel(fn, names = ["*water1", "*slime0"]) {
   }
 }
 
-function makeEntity(model, x = 0) {
-  return {
-    origin: new Float32Array([x, 0, 0]),
-    angles: new Float32Array(3),
-    frame: 0,
-    alpha: ENTALPHA_DEFAULT,
-    scale: ENTSCALE_DEFAULT,
-    model,
-  };
+function makeEntity(model: Model, x = 0): Entity {
+  const entity = new Entity();
+  entity.origin[0] = x;
+  entity.model = model;
+  return entity;
 }
 
 /** What scene_passes.ts rDrawBrushModel does for one entity. */
-function draw(entity) {
+function draw(entity: Entity): void {
   const cache = brushCache(entity);
   drawBrush(entity, cache);
   rEntAlphaApply(entity.alpha, cache);
 }
 
-function liquidMeshes(entity) {
-  return brushCache(entity).brushGroup.children.filter((mesh) =>
-    mesh.material.userData.quakeKind.startsWith("turb")
-  );
+type LiquidMesh = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+
+function isLiquid(object: THREE.Object3D): object is LiquidMesh {
+  return object instanceof THREE.Mesh &&
+    object.material instanceof THREE.Material &&
+    object.material.userData.quakeKind.startsWith("turb");
 }
 
-function liquidTriangles(model) {
+function liquidMeshes(entity: Entity): LiquidMesh[] {
+  const { brushGroup } = brushCache(entity);
+  assertExists(brushGroup);
+  return brushGroup.children.filter(isLiquid);
+}
+
+function liquidTriangles(model: Model): number {
+  assertExists(model.surfaces);
   let tris = 0;
   for (let i = 0; i < model.nummodelsurfaces; i++) {
     const surf = model.firstmodelsurface + i;
@@ -139,7 +151,7 @@ function liquidTriangles(model) {
   return tris;
 }
 
-function drawnTriangles(entity) {
+function drawnTriangles(entity: Entity): number {
   return liquidMeshes(entity).reduce(
     (sum, mesh) => sum + mesh.geometry.attributes.position.count / 3,
     0,
@@ -154,13 +166,13 @@ Deno.test("a brush entity's liquid faces are drawn", () => {
     const entity = makeEntity(mod, 8);
     draw(entity);
     assertEqual(
-      brushCache(entity).brushGroup.parent,
+      brushCache(entity).brushGroup?.parent,
       rState.scene,
       "in the scene",
     );
     assertEqual(drawnTriangles(entity), tris, "every liquid triangle");
     assertEqual(
-      brushCache(entity).brushGroup.position.x,
+      brushCache(entity).brushGroup?.position.x,
       8,
       "posed with the entity",
     );
@@ -181,7 +193,8 @@ Deno.test("a brush entity's liquid faces are drawn", () => {
 // frame picks its textures' alternate animation, as a button's does
 Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
   withLiquidModel((mod) => {
-    const water = mod.textures.find((t) => t !== null && t.name === "*water1");
+    const water = mod.textures?.find((t) => t !== null && t.name === "*water1");
+    assertExists(water);
     const alternate = {
       ...water,
       name: "+awater1",
@@ -253,7 +266,7 @@ Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () =>
     const opaque = makeEntity(mod, 128);
     opaque.alpha = entAlphaEncode(1);
 
-    const check = (entity, alpha, message) => {
+    const check = (entity: Entity, alpha: number, message: string) => {
       assertEqual(liquidMeshes(entity).length, 2, `${message} meshes`);
       for (const mesh of liquidMeshes(entity)) {
         assertEqual(mesh.material.opacity, alpha, `${message} opacity`);

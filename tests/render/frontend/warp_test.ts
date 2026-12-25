@@ -1,7 +1,6 @@
 // warp.ts: splitting the sky texture into layers, and polygon bounds.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -10,17 +9,16 @@ const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 TR_BindClient();
 
-// Runs fn and returns what it printed through conPrintf
-function capturePrints(fn) {
-  const printed = [];
-  conSetPrintFunctions((text) => printed.push(text), null);
+// Runs fn; returns its result and what it printed through conPrintf
+function capturePrints<T>(fn: () => T): { result: T; printed: string } {
+  const lines: string[] = [];
+  conSetPrintFunctions((text) => lines.push(text), null);
   try {
-    fn();
+    const result = fn();
+    return { result, printed: lines.join("") };
   } finally {
     conSetPrintFunctions(null, null);
   }
-
-  return printed.join("");
 }
 
 // Palette where index p is the colour ( p, p, p ) with full alpha
@@ -32,7 +30,7 @@ for (let p = 0; p < 256; p++) {
 
 // Left half (front, masked) is index 1 except a 0 at the first texel;
 // right half (back, solid) is index 7.
-function makeSky(width, height) {
+function makeSky(width: number, height: number): Uint8Array {
   const data = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -44,16 +42,16 @@ function makeSky(width, height) {
 }
 
 Deno.test("R_InitSky splits a 256x128 sky into two 128x128 layers", () => {
-  let sky = null;
-  const printed = capturePrints(() => {
-    sky = gl_warp.rInitSky({
+  const { result: sky, printed } = capturePrints(() =>
+    gl_warp.rInitSky({
       data: makeSky(256, 128),
       offsets: [0],
       width: 256,
       height: 128,
-    }, palette);
-  });
+    }, palette)
+  );
   assertEqual(printed, "", "no warning for a 256x128 sky");
+  assertExists(sky);
   assertEqual(sky.width, 128, "solid width");
   assertEqual(sky.height, 128, "solid height");
   assertEqual(sky.solid[0], 7, "solid texel");
@@ -69,21 +67,21 @@ Deno.test("R_InitSky splits a 256x128 sky into two 128x128 layers", () => {
 
 Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", () => {
   const width = 64, height = 32;
-  let sky = null;
-  const printed = capturePrints(() => {
-    sky = gl_warp.rInitSky({
+  const { result: sky, printed } = capturePrints(() =>
+    gl_warp.rInitSky({
       data: makeSky(width, height),
       offsets: [0],
       width,
       height,
       name: "sky_small",
-    }, palette);
-  });
+    }, palette)
+  );
   assertEqual(
     printed,
     "Sky texture sky_small is 64 x 32, expected 256 x 128\n",
     "size warning",
   );
+  assertExists(sky);
   assertEqual(sky.width, 32, "solid width");
   assertEqual(sky.height, 32, "solid height");
   assertEqual(sky.width, 32, "alpha width");
@@ -95,15 +93,14 @@ Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", (
 });
 
 Deno.test("R_InitSky gives no sky for a texture too small to split", () => {
-  let sky;
-  capturePrints(() => {
-    sky = gl_warp.rInitSky({
+  const { result: sky } = capturePrints(() =>
+    gl_warp.rInitSky({
       data: new Uint8Array(1),
       offsets: [0],
       width: 1,
       height: 1,
-    }, palette);
-  });
+    }, palette)
+  );
   assertEqual(sky, null, "sky");
 });
 

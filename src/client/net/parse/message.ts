@@ -118,6 +118,7 @@ import {
   svcdp_showpic,
   svcdp_trailparticles,
   svcfte_cgamepacket,
+  U_QC_CAMERA,
 } from "../../../net/protocol/protocol_defs.ts";
 import { cl, clEntities, cls, Scoreboard } from "../../session.ts";
 import { modForName } from "../../../sim/model/load.ts";
@@ -141,7 +142,7 @@ import { clIcaro } from "./state.ts";
 import { clResetEntityExt } from "./entity_ext.ts";
 import { clParseStuffText, clStuffcmdbuf } from "./stufftext.ts";
 import { clKeepaliveMessage, clParseIcaroHello } from "./signon.ts";
-import { clNehahra } from "./entities.ts";
+import { clNehahra, clParseQcCamera } from "./entities.ts";
 import { clParseSvcMoveack, clSetMoveack } from "./clientdata.ts";
 import {
   clParseIllegible,
@@ -668,9 +669,9 @@ function clFinishPrecache(soundPrecache: string[]) {
   // local state
   clEntities[0].model = cl.worldmodel = cl.modelPrecache[1];
 
-  // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap).
-  // Client state since the Renderer port: filled before the warm-up so its
-  // frame carries the map's fog (#346).
+  // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap). Fog is
+  // client state: filled before the warm-up so its frame carries the map's fog;
+  // without it the first real frame would rebuild the pipelines.
   fogNewMap(cl.worldmodel);
   if (clState.clRenderer !== null) {
     perfMark("map-newmap-start");
@@ -780,9 +781,10 @@ const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
  * PROTOCOL_ICARO (protocol.ts): id's svcs and layouts, for QuakeC that writes
  * them, FitzQuake's *2 messages for the wide fields, Icaro's own svcs in the
  * engine layer (96 to 127, with the svc_icaro_ext escape) and the particle
- * effect messages. The server never sends fast updates, so 128 to 255 are
- * illegible (docs/wiki/net.md, "Two layers"). What a game lays
- * out its own way, such as svc_clientdata, is its profile's (clIcaroHandlers).
+ * effect messages. The engine never sends fast updates, so 128 to 255 are
+ * illegible but for the one QuakeC writes (docs/wiki/net.md, "Two layers").
+ * What a game lays out its own way, such as svc_clientdata, is its profile's
+ * (clIcaroHandlers).
  */
 const clReaderIcaro: ClReader = {
   protocol: PROTOCOL_ICARO,
@@ -814,6 +816,7 @@ const clReaderIcaro: ClReader = {
     [svcdp_pointparticles, clParseSvcdpPointparticles],
     [svcdp_pointparticles1, clParseSvcdpPointparticles],
     [svcdp_trailparticles, clParseSvcdpTrailparticles],
+    [U_QC_CAMERA & 255, clParseQcCamera],
   ], clParseIllegible),
 };
 

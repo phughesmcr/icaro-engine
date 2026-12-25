@@ -309,11 +309,9 @@ export function msgReadCoord(): number {
       return msgReadFloat();
     case MSG_COORD_INT32_16:
       return msgReadLong() * (1.0 / 16.0);
-    default: {
-      const _exhaustive: never = mode;
-      void _exhaustive;
+    default:
+      mode satisfies never;
       return msgReadShort() * (1.0 / 8);
-    }
   }
 }
 
@@ -330,11 +328,9 @@ export function msgReadAngle(): number {
       return msgReadShort() * (360.0 / 65536);
     case MSG_ANGLE_FLOAT:
       return msgReadFloat();
-    default: {
-      const _exhaustive: never = mode;
-      void _exhaustive;
+    default:
+      mode satisfies never;
       return msgReadChar() * (360.0 / 256);
-    }
   }
 }
 

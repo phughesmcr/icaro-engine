@@ -76,7 +76,7 @@ export const PROTOCOL_ICARO = 1015;
 // string for the server program's SV_ParseConnectionlessPacket.
 // Revision 14 adds PF_NOPREDICT on svc_playerinfo and _movevars argument 16
 // (the water drag to predict): the server moves players by pmove, and the
-// client predicts with it unless told not to (stage 5 PR 6).
+// client predicts with it unless told not to.
 // Revision 15 corrects the numbers of svcdp_trailparticles (60),
 // svcdp_pointparticles (61) and svcdp_pointparticles1 (62), which were 62, 60
 // and 61 until then, and reads svc_skybox, svc_bf, svc_fog and Nehahra's
@@ -117,6 +117,8 @@ export const PROTOCOL_ICARO = 1015;
 // by (docs/wiki/netplay.md).
 // Revision 26 raises MAX_CLIENTS to 24: svc_playerinfo slots go up to 23, so
 // a client of revision 25 (16 slots) can't predict itself in a slot above 15.
+// Revision 27 reads U_QC_CAMERA, the one fast update QuakeC writes by hand, in
+// protocol 15's layout with Icaro's coordinates (clParseQcCamera).
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -159,10 +161,16 @@ export const U_COLORMAP = 1 << 11;
 export const U_SKIN = 1 << 12;
 export const U_EFFECTS = 1 << 13;
 export const U_LONGENTITY = 1 << 14;
+/**
+ * The fast update Hipnotic's ending writes (its QuakeC's UpdateCamera): an
+ * entity's number as a short and its origin.
+ */
+export const U_QC_CAMERA = U_SIGNAL | U_MOREBITS | U_ORIGIN1 | U_ORIGIN2 |
+  U_ORIGIN3 | U_LONGENTITY;
 // Nehahra's, read only under protocol 15; 666 and 999 call the bit U_EXTEND1
 export const U_TRANS = 1 << 15;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new bits (Ironwail protocol.h). Read only
-// under 666 and 999; Icaro's server sends no fast updates.
+// under 666 and 999; the engine sends no fast updates on Icaro's protocol.
 export const U_EXTEND1 = 1 << 15;
 export const U_ALPHA = 1 << 16; // 1 byte, uses ENTALPHA_ENCODE, not sent if equal to baseline
 export const U_FRAME2 = 1 << 17; // 1 byte, this is .frame & 0xFF00 (second byte)
@@ -533,12 +541,11 @@ export const CM_ANGLE2 = 1 << 7;
 // QW-style delta compression for packet entities
 // Ported from: QW/client/protocol.h
 //
-// Deliberate deviation from QW's layout (and from this port's earlier one,
-// which packed a 10-bit entity number and 6 flags into the first short):
-// each entry starts with a short holding the entity number in its low 15
-// bits (MAX_EDICTS 32000) and PE_REMOVE in bit 15. 0 ends the list. Unless
-// PE_REMOVE is set, a byte of PE_* bits follows, and a second byte when
-// PE_MOREBITS is set in the first.
+// Deliberate deviation from QW's layout, which packs a 9-bit entity number and
+// 7 flags into the first short: each entry starts with a short holding the
+// entity number in its low 15 bits (MAX_EDICTS 32000) and PE_REMOVE in bit 15.
+// 0 ends the list. Unless PE_REMOVE is set, a byte of PE_* bits follows, and a
+// second byte when PE_MOREBITS is set in the first.
 
 // Revision 0 used 47 to 49, the 2021 rerelease's svc_updatesocial,
 // svc_updateplinfo and svc_rawprint.
@@ -598,12 +605,12 @@ export const CSPROGS_REFUSED = 0xffffffff;
 // UDP packet to the server it is connected to; here it rides the game
 // connection, and the server hands it to SV_ParseConnectionlessPacket.
 export const ICARO_EXT_PACKET = 0x0007;
-/** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
+/** The longest packet: a QC temp string, with its NUL, is 1024 */
 export const ICARO_PACKET_MAX = 1023;
-/** The packets a client may send a second, and how many at once (PR 25) */
+/** The packets a client may send a second, and how many at once */
 export const ICARO_PACKET_RATE = 10;
 export const ICARO_PACKET_BURST = 10;
-/** The most bytes of a csprogs.dat sent or accepted (8 MB, PR 21) */
+/** The most bytes of a csprogs.dat sent or accepted (8 MB) */
 export const CSPROGS_MAX_BYTES = 8 * 1024 * 1024;
 /** The bytes of csprogs.dat in one ICARO_EXT_CSPROGS */
 export const CSPROGS_CHUNK_BYTES = 4096;

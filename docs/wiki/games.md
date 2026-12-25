@@ -146,15 +146,16 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 
 ### The 2021 rerelease
 
-The rerelease runs on id's closed KEX engine. Its QuakeC is public and Ironwail
-runs its content, so Ironwail is the reference.
+The rerelease runs on id's closed KEX engine, though its QuakeC is public. FTEQW is
+the reference, [as for everything](README.md#the-reference-and-010); much of what
+Icaro has was ported from Ironwail, which also runs this content.
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Monsters that path along a map's `.nav` graph | partial | the graph loads at spawn (`sv.nav`), but nothing uses it: `ex_walkpathtogoal` returns `PATH_ERROR`, as in Ironwail ([design](../design/rerelease-bots-nav.md)) |
+| Monsters that path along a map's `.nav` graph | partial | the graph loads at spawn (`sv.nav`), but nothing uses it: `ex_walkpathtogoal` returns `PATH_ERROR`, as in FTEQW and Ironwail ([design](../design/rerelease-bots-nav.md)) |
 | Bots | missing | the design waits for a decision on the parts it had to guess |
 | ctf's team prompt (`ex_prompt`) | missing | ctf asks `checkextension` first, then falls back to a message and impulses 1 and 2 or jump |
-| ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW has it, and Ironwail doesn't. It is the only way a client hears the team captures, so players see a capture only as frags. Whether to ignore it or draw a scoreboard is undecided |
+| ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW, the reference, draws both teams' scores and flags by the status bar; Ironwail lacks it. It is the only way a client hears the team captures, so players see a capture only as frags |
 | ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 (team pick) and 2048 (no grapple), and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console, and a guest then picks a team (desktop Chromium, 21 December 2026) |
 | `mg3`'s Laser Cannon and Mjolnir on the status bar | missing | as in Ironwail's classic bar |
 | `mg3` over original id1 data turns `scr_usekfont` on | missing | Ironwail does; the rerelease's own config does it already |
@@ -196,6 +197,12 @@ QuakeC: every flag pickup says "the BLUE flag", and the welcome says you are on
 the blue team before you have picked one. What prediction does with the grapple
 is on [netplay](netplay.md).
 
+**The rerelease's final endings** (December 2026, headless, each started by a script
+and not by playing to it): id1's `end`, rogue's `r2m8`, dopa's `e5end`, mg1's `mgend`
+and mg3's `boss` and `boss2` show the credits and then disconnect. `end` did the same in
+Chromium. The original id1's `end` and rogue's `r2m8` stay on their text, as they
+should. How the credits reach the page is on [server](server.md).
+
 ## Open issues
 
 Still Quake's, whichever module runs:
@@ -230,7 +237,8 @@ The portal game:
 Not tested:
 
 - Third-party Copper and Quoth maps; any mod played past its first seconds;
-  a rerelease finale. (unchecked)
+  a rerelease ending reached by playing, in co-op or in a browser-hosted room.
+  (unchecked)
 - ctf flags, captures and the grapple in a browser-hosted room, and a flag carrier
   fragged by an enemy. (unchecked) Hosting, joining and picking a team work in such
   a room, and a dropped flag returns by itself (headless, after the carrier's

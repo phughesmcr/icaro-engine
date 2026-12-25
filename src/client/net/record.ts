@@ -825,7 +825,7 @@ function writeSnapshot(): void {
   // players first, as the entities 1 to maxclients
   for (let j = 0; j < cl.maxclients && j < REC_MAX_CLIENTS; j++) {
     if (playersSeen[j] === 0) continue;
-    if (pos + ENTITY_ROOM > MAX_MSGLEN) return;
+    if (pos + 2 * ENTITY_ROOM > MAX_MSGLEN) return; // writePlayer's two
     writePlayer(j);
   }
   writeEntities(frame.packetEntities);
@@ -835,32 +835,49 @@ const _angles = new Float32Array(3);
 
 function writePlayer(j: number): void {
   const p = clGetPredictedPlayer(j);
-  if (p === null || p.modelindex <= 0) return;
+  if (p === null) return;
   const num = j + 1;
-  // the local player's own state is the server's, not the predicted one, and its
-  // command is never sent back: the view angles stand for it
-  const a = j + 1 === cl.playerentity ? cl.viewangles : p.cmd.angles;
-  _angles[0] = -a[0] / 3;
-  _angles[1] = a[1];
-  _angles[2] = 0;
-  writeEntity(
-    num,
-    p.modelindex,
-    p.frame,
-    num,
-    p.skin,
-    p.effects,
-    coord16(p.stateOrigin[0]),
-    coord16(p.stateOrigin[1]),
-    coord16(p.stateOrigin[2]),
-    angle16(_angles[0]),
-    angle16(_angles[1]),
-    angle16(_angles[2]),
-    p.alpha,
-    clEntityScale(num),
-    clEntityLerpFinishByte(num),
-    false,
-  );
+  const isView = num === cl.viewentity;
+  // the view's own player is sent without a model too, as id's
+  // SV_WriteEntitiesToClient does: an intermission takes its model away and
+  // looks from its origin
+  const hidden = p.modelindex <= 0;
+  if (hidden && !isView) return;
+  if (isView && (hidden || cl.intermission !== 0)) {
+    // the camera's angles (vCalcIntermissionRefdef)
+    _angles.set(cl.setangles);
+  } else {
+    // the local player's own state is the server's, not the predicted one, and
+    // its command is never sent back: the view angles stand for it
+    const a = num === cl.playerentity ? cl.viewangles : p.cmd.angles;
+    _angles[0] = -a[0] / 3;
+    _angles[1] = a[1];
+    _angles[2] = 0;
+  }
+  // Id's client draws no entity without a model, so it leaves the origin where
+  // the first such update put it. A second update in one message is always
+  // placed (CL_ParseUpdate's forcelink), which moves the view to each camera of
+  // a cutscene.
+  for (let copies = hidden ? 2 : 1; copies > 0; copies--) {
+    writeEntity(
+      num,
+      p.modelindex,
+      p.frame,
+      num,
+      p.skin,
+      p.effects,
+      coord16(p.stateOrigin[0]),
+      coord16(p.stateOrigin[1]),
+      coord16(p.stateOrigin[2]),
+      angle16(_angles[0]),
+      angle16(_angles[1]),
+      angle16(_angles[2]),
+      p.alpha,
+      clEntityScale(num),
+      clEntityLerpFinishByte(num),
+      false,
+    );
+  }
 }
 
 function writeEntities(pe: PacketEntities): void {
@@ -869,6 +886,7 @@ function writeEntities(pe: PacketEntities): void {
     const num = pe.number[i];
     if (num === 0 || num >= REC_MAX_ENTITIES) continue;
     if (num <= cl.maxclients && num <= REC_MAX_CLIENTS) continue;
+    if (pe.modelindex[i] === 0) continue; // nothing to show
     if (pe.tagEntity[i] > 0) continue; // attached: its origin is an offset
     if (pos + ENTITY_ROOM > MAX_MSGLEN) return; // left out, as id's server does
     const at = 3 * i;
@@ -918,7 +936,6 @@ function writeEntity(
   step: boolean,
 ): void {
   const model = modelindex & 0xffff;
-  if (model === 0) return; // nothing to show
   if (bModel === null) mirrorClear();
   const frame = frameIn & 0xffff;
   const colormap = colormapIn > cl.maxclients ? 0 : colormapIn & 255;

@@ -1,7 +1,6 @@
 // Tests for rotatePointAroundVector and its helpers in src/sim/mathlib.ts,
 // which
 // reuse module-level scratch instead of allocating on every call.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
 import {
@@ -14,7 +13,11 @@ import {
 } from "../../src/sim/mathlib.ts";
 
 // Rodrigues' rotation of `p` about unit axis `k` by `deg` degrees, in doubles.
-function rodrigues(k, p, deg) {
+function rodrigues(
+  k: ArrayLike<number>,
+  p: ArrayLike<number>,
+  deg: number,
+): number[] {
   const t = deg * Math.PI / 180;
   const c = Math.cos(t), s = Math.sin(t);
   const kp = k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
@@ -26,13 +29,17 @@ function rodrigues(k, p, deg) {
   return [0, 1, 2].map((i) => p[i] * c + cx[i] * s + k[i] * kp * (1 - c));
 }
 
-function unit(x, y, z) {
+function unit(x: number, y: number, z: number): Float32Array {
   const v = new Float32Array([x, y, z]);
   vectorNormalize(v);
   return v;
 }
 
-function assertClose(got, want, label) {
+function assertClose(
+  got: Float32Array,
+  want: number[],
+  label: string,
+): void {
   for (let i = 0; i < 3; i++) {
     if (Math.abs(got[i] - want[i]) > 1e-5) {
       throw new Error(`${label}: [${Array.from(got)}] != [${want}]`);
@@ -42,7 +49,7 @@ function assertClose(got, want, label) {
 
 // Axes whose smallest component sits at each index, so perpendicularVector
 // picks every `pos` in turn.
-const CASES = [
+const CASES: [dir: Float32Array, point: Float32Array, deg: number][] = [
   [unit(0.1, 0.7, 0.7), unit(1, 0.2, -0.3), 37.5],
   [unit(0.6, 0.05, 0.8), unit(-0.4, 1, 0.1), -52],
   [unit(0.3, 0.9, 0.02), unit(0.5, 0.5, 0.7), 90 - 45],

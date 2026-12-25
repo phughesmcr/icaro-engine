@@ -111,6 +111,7 @@ Deno.test("layouts: stored values are checked, clamped and capped", () => {
       },
       { name: "Mine" }, // same name: renamed
       7, // not a profile
+      [], // nor is this
       ...Array.from({ length: 10 }, (_, i) => ({ name: "P" + i })),
     ],
   }));

@@ -330,8 +330,8 @@ export function edParseEpair(
 ): boolean {
   const ofs = key.ofs;
 
-  const type = prDefType(key.type);
-  switch (type) {
+  const t = prDefType(key.type);
+  switch (t) {
     case ev_string:
       accessor.setInt32(ofs, edNewString(s));
       break;
@@ -385,9 +385,8 @@ export function edParseEpair(
     case ev_pointer:
     case -1:
       break;
-    default: {
-      const _exhaustive: never = type;
-    }
+    default:
+      t satisfies never;
   }
 
   return true;

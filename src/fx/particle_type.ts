@@ -75,6 +75,9 @@ type ParticleShape =
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
  */
 export class ParticleType {
+  /** the config that defines it, "" for none */
+  readonly config: string;
+  readonly name: string;
   /**
    * What a free particle draws as: a billboard, a line behind it, a triangle
    * from it, a streak along its velocity, or nothing
@@ -235,7 +238,9 @@ export class ParticleType {
   /** from a config loaded only because a name asked for it */
   weak = false;
 
-  constructor(readonly config: string, readonly name: string) {
+  constructor(config: string, name: string) {
+    this.config = config;
+    this.name = name;
     this.key = config + "." + name;
   }
 }

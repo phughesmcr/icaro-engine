@@ -1,6 +1,8 @@
 // dynamic_resolution.ts: the page's once-a-frame call and the scale it sets
 // (the controller is tests/util/dynres_test.ts).
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { fakeRenderer, fakeXr } from "../support/render_fakes.ts";
+import { stubWindow } from "../support/stub_window.ts";
 
 // video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ)
 await import("../../src/render/world_surfaces.ts");
@@ -9,7 +11,7 @@ const { DYNRES_STEPS, dynresNewState } = await import(
 );
 const { vidState } = await import("../../src/platform/vid_state.ts");
 
-function near(a, b) {
+function near(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-9;
 }
 
@@ -24,38 +26,47 @@ const { vidDriverInstall } = await import("../../src/platform/vid_state.ts");
 const { videoDriver } = await import("../../src/platform/browser/video.ts");
 vidDriverInstall(videoDriver);
 
-/** A renderer stub that records setPixelRatio, with a DPR 2 window. */
-function withRenderer(basescale, fn) {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
-  globalThis.window = { location: { search: "" }, devicePixelRatio: 2 };
-  const calls = [];
-  const r = {
-    xr: { isPresenting: false },
-    setPixelRatio: (pr) => calls.push(pr),
-  };
+/**
+ * A renderer stub that records setPixelRatio, with a DPR 2 window. `fn` gets
+ * the one field of its `xr` that is read, to change, and the calls.
+ */
+function withRenderer(
+  basescale: number,
+  fn: (xr: { isPresenting: boolean }, calls: number[]) => void,
+): void {
+  const restoreWindow = stubWindow({
+    location: { search: "" },
+    devicePixelRatio: 2,
+  });
+  const calls: number[] = [];
+  const xr = { isPresenting: false };
+  const r = fakeRenderer({
+    xr: fakeXr(xr),
+    setPixelRatio: (pr: number) => {
+      calls.push(pr);
+    },
+  });
   const oldValue = vid_dynres.value;
   try {
     vidSetTestRenderer(r, basescale);
-    fn(r, calls);
+    fn(xr, calls);
   } finally {
     vidSetTestRenderer(null, 1);
     vid_dynres.value = oldValue;
     dynresState.level = 0;
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
+    restoreWindow();
   }
 }
 
 Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
   const vid = await import("../../src/platform/browser/video.ts");
-  withRenderer(0.5, (r, calls) => {
+  withRenderer(0.5, (xr, calls) => {
     vid.vidSetDynamicScale(0.7);
     if (!near(vidState.vidRenderScale, 0.35)) throw new Error("product");
     if (calls.length !== 1 || !near(calls[0], 2)) {
       throw new Error(`setPixelRatio ${calls}`);
     }
-    r.xr.isPresenting = true;
+    xr.isPresenting = true;
     vid.vidSetDynamicScale(1);
     if (calls.length !== 1) throw new Error("XR presenting: left alone");
     if (!near(vidState.vidRenderScale, 0.5)) {
@@ -66,12 +77,12 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
 
 Deno.test("VID_DynResFrame puts the full scale back when off or held", async () => {
   const vid = await import("../../src/platform/browser/video.ts");
-  withRenderer(1, (_r, calls) => {
+  withRenderer(1, (_xr, calls) => {
     vid_dynres.value = 0;
     vidDynResFrame(72, false, 1);
     if (calls.length !== 0) throw new Error("off at full scale: no call");
 
-    for (const [on, hold] of [[0, false], [1, true]]) {
+    for (const [on, hold] of [[0, false], [1, true]] as const) {
       vid_dynres.value = on;
       dynresState.level = 3;
       vid.vidSetDynamicScale(DYNRES_STEPS[3]);

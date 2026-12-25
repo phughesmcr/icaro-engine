@@ -132,10 +132,10 @@ export interface KexNav {
   /** Index into the edicts of the first edict on the link, or -1. */
   readonly linkEdict: Int32Array;
   /**
-   * Three points (nine floats) per traversal, in world coordinates, whose
-   * roles depend on the link type: for a walk-off-ledge link the first is
-   * zero, the second at the ledge and the third the target node's origin.
-   * (inferred from the files; see the design)
+   * Three points (nine floats) per traversal, in world coordinates, whose roles
+   * depend on the link type: for a walk-off-ledge link the first is zero, the
+   * second at the ledge and the third the target node's origin. (inferred from
+   * the files; see docs/design/rerelease-bots-nav.md)
    */
   readonly traversalPoints: Float32Array;
   /** The link each edict belongs to. */

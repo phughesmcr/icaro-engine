@@ -1,9 +1,8 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// WebRTC network driver for browser-hosted rooms
-// New module: a player's tab hosts a listen server and
-// other players join it peer to peer over RTCDataChannels. How it works is
-// on docs/wiki/netplay.md (the design PR was #195).
+// WebRTC network driver for browser-hosted rooms: a player's tab hosts a listen
+// server and other players join it peer to peer over RTCDataChannels. How it
+// works is on docs/wiki/netplay.md.
 //
 // One driver serves both roles:
 //   - client: rtcConnect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
@@ -51,8 +50,7 @@
 // no hello in time is dropped, and channel messages and queues are capped as
 // in the server drivers.
 //
-// The host's own tab-close handling and the listen-server rules are not here
-// (design, "Listen-server rules").
+// The host's own tab-close handling and the listen-server rules are not here.
 //
 // A room whose server runs in a Worker
 // splits the host's side at the data channel, since a Worker has no
@@ -1362,8 +1360,11 @@ async function _rtcAnswerOffer(
   conn: RTCConnection,
   offer: RTCDescription,
 ) {
+  // A function, as each await can close the connection and TypeScript keeps
+  // the first check's narrowing across them
+  const closed = () => conn.closing;
   const iceServers = await _rtcIceServers();
-  if (conn.closing === true) return;
+  if (closed()) return;
 
   const pc = _rtcCreatePeerConnection(conn, iceServers);
   pc.ondatachannel = (event) => {
@@ -1395,16 +1396,14 @@ async function _rtcAnswerOffer(
     }
   };
 
-  // Each await can close the connection; TypeScript keeps the first check's
-  // narrowing across them, so these read closing as a plain boolean
   await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
   _rtcFlushCandidates(conn);
 
   const answer = await pc.createAnswer();
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
   await pc.setLocalDescription(answer);
-  if ((conn.closing as boolean) === true) return;
+  if (closed()) return;
 
   _rtcSignal(conn.remoteId, "answer", {
     type: answer.type,

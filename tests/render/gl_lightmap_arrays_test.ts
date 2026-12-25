@@ -2,9 +2,12 @@
 // device (rLightmapArray, lightmap.ts): Arcane Dimensions' ad_tears needs
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import type { Texture } from "three";
+import type { SurfaceFixture } from "../support/brush_model.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
+import { type Pixels, texelsOf } from "../support/model_parts.ts";
+import { fakeRenderer, meshOf } from "../support/render_fakes.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../src/render/lightmap.ts");
@@ -31,8 +34,17 @@ const { rTextureAdd } = await import(
 const { makeBrushModel } = await import("../support/brush_model.ts");
 TR_BindClient();
 
+/** Where the upload has a WebGPU queue write: `get` below gives the texture */
+interface WriteTarget {
+  texture: Texture;
+  origin: { y: number; z: number };
+}
+
+/** Never settles: the fake devices aren't lost */
+const lost = new Promise<never>(() => {});
+
 /** A world of count triangles, each with a lightmap block to itself. */
-function bigWorld(count) {
+function bigWorld(count: number) {
   const glTexture = new THREE.DataTexture(new Uint8Array(8 * 8 * 4), 8, 8);
   const texture = {
     name: "brick",
@@ -47,7 +59,7 @@ function bigWorld(count) {
     vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
     texture,
   };
-  const surfaces = [];
+  const surfaces: SurfaceFixture[] = [];
   for (let i = 0; i < count; i++) {
     surfaces.push({
       numedges: 3, // the one triangle
@@ -86,23 +98,27 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
 
     const first = gl_lightmap.rLightmapArray(0);
     const second = gl_lightmap.rLightmapArray(1);
+    assertExists(first);
+    assertExists(second);
     assertEqual(first.image.depth, max, "the first array is full");
     assertEqual(second.image.depth, 6, "the second holds the rest");
     assertEqual(gl_lightmap.rLightmapArray(2), null, "and there is no third");
-    const block = gl_lightmap.lightmapTextures[max + 2].image.data;
-    assertEqual(block.buffer, second.image.data.buffer, "one buffer");
+    const block = texelsOf(gl_lightmap.lightmapTextures[max + 2]);
+    const secondData = texelsOf(second);
+    assertEqual(block.buffer, secondData.buffer, "one buffer");
     assertEqual(
-      block.byteOffset - second.image.data.byteOffset,
+      block.byteOffset - secondData.byteOffset,
       2 * block.length,
       "block max + 2 is layer 2 of the second array",
     );
 
     // each batch samples one array, and its vertices name layers of it
-    const batches = rState.scene.children
-      .find((c) => c.name === "quake_world").children;
-    const layers = batches.map((b) => {
-      const { layerPage } = b.geometry.attributes;
-      const pages = new Set();
+    const world = rState.scene.children
+      .find((c) => c.name === "quake_world");
+    assertExists(world);
+    const layers = world.children.map((b) => {
+      const { layerPage } = meshOf(b).geometry.attributes;
+      const pages = new Set<number>();
       for (let i = 0; i < layerPage.count; i++) {
         pages.add(Math.round(layerPage.getY(i) * 32767));
       }
@@ -116,19 +132,26 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     // only the dlight plane changes after the load; it has arrays of its own
     const firstDlight = gl_lightmap.rLightmapArray(0, 3);
     const secondDlight = gl_lightmap.rLightmapArray(1, 3);
+    assertExists(firstDlight);
+    assertExists(secondDlight);
     assertEqual(secondDlight.image.depth, 6, "split as the style plane is");
 
     // WebGL2 sends a changed block's rows to its own array and layer
-    const sent = [];
-    const webgl = {
+    const sent: [Texture, number][] = [];
+    const webgl = fakeRenderer({
       backend: {
         isWebGLBackend: true,
-        copyTextureToTexture(_src, dst, _region, position) {
+        copyTextureToTexture(
+          _src: Texture,
+          dst: Texture,
+          _region: unknown,
+          position: { z: number },
+        ) {
           sent.push([dst, position.z]);
         },
       },
       initTexture() {},
-    };
+    });
     gl_lightmap.rUploadLightmapRect(
       max + 2,
       { l: 0, t: 0, w: 1, h: 1 },
@@ -138,15 +161,21 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(sent[0][1], 2, "layer 2");
 
     // WebGPU writes the rows into the changed block's array and layer
-    const inits = [];
-    const writes = [];
-    const webgpu = {
+    const inits: Texture[] = [];
+    const writes: { dst: Texture; at: number[]; data: Uint8Array }[] = [];
+    const webgpu = fakeRenderer({
       backend: {
         isWebGPUBackend: true,
-        get: (texture) => ({ texture }),
+        get: (texture: Texture) => ({ texture }),
         device: {
+          lost,
           queue: {
-            writeTexture(dst, data, layout, size) {
+            writeTexture(
+              dst: WriteTarget,
+              data: Uint8Array,
+              layout: { offset: number },
+              size: { height: number },
+            ) {
               writes.push({
                 dst: dst.texture,
                 at: [dst.origin.y, dst.origin.z, layout.offset, size.height],
@@ -156,10 +185,10 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
           },
         },
       },
-      initTexture(t) {
+      initTexture(t: Texture) {
         inits.push(t);
       },
-    };
+    });
     const versions = [firstDlight.version, secondDlight.version].join();
     gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
     gl_lightmap.rUploadLightmapRect(
@@ -208,16 +237,17 @@ Deno.test("the style planes' bytes are dropped once uploaded and return after a 
     cl.modelPrecache[1] = mod;
     TR_BuildLightmaps();
     const array = gl_lightmap.rLightmapArray(0);
+    assertExists(array);
     const [seen, later] = gl_lightmap.lightmapTextures;
-    const bytes = array.image.data.slice();
+    const bytes = texelsOf(array).slice();
     // something samples the first block by itself, nothing yet the second
     gl_lightmap.lightmapGpuUsed[0] = 1;
 
-    const sent = [];
-    vidState.renderer = {
-      initTexture: (t) => sent.push([t, t.image.data?.slice()]),
+    const sent: [Texture, Pixels["data"]][] = [];
+    vidState.renderer = fakeRenderer({
+      initTexture: (t: Texture) => sent.push([t, texelsOf(t).slice()]),
       backend: {},
-    };
+    });
     gl_lightmap.rBlendLightmaps();
 
     assertEqual(sent.map(([t]) => t).join(), [array, seen].join(), "uploaded");
@@ -238,8 +268,8 @@ Deno.test("the style planes' bytes are dropped once uploaded and return after a 
     assertEqual(later.image.data, null);
 
     gl_lightmap.rLightmapsContextRestored();
-    assertEqual(array.image.data.join(), bytes.join(), "filled again");
-    assertEqual(later.image.data.buffer, array.image.data.buffer);
+    assertEqual(texelsOf(array).join(), bytes.join(), "filled again");
+    assertEqual(texelsOf(later).buffer, texelsOf(array).buffer);
   } finally {
     vidState.renderer = oldRenderer;
     rState.scene = oldScene;
@@ -262,21 +292,27 @@ Deno.test("each run of changed rows is uploaded on its own, small gaps included"
     cl.modelPrecache[1] = mod;
     TR_BuildLightmaps();
     const { rows, dirty } = threeTables.lightmaps;
-    const sent = [];
-    vidState.renderer = {
+    const sent: [number, number][] = [];
+    vidState.renderer = fakeRenderer({
       initTexture() {},
       backend: {
         isWebGPUBackend: true,
-        get: (texture) => ({ texture }),
+        get: (texture: Texture) => ({ texture }),
         device: {
+          lost,
           queue: {
-            writeTexture(dst, _data, _layout, size) {
+            writeTexture(
+              dst: WriteTarget,
+              _data: Uint8Array,
+              _layout: unknown,
+              size: { height: number },
+            ) {
               sent.push([dst.origin.y, size.height]);
             },
           },
         },
       },
-    };
+    });
     gl_lightmap.rBlendLightmaps(); // what the load left
     sent.length = 0;
 

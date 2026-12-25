@@ -13,7 +13,12 @@
 // instance the same key, which is what Three.js's once-a-render check goes by.
 
 import * as THREE from "three";
-import { ViewportTextureNode } from "three/webgpu";
+import {
+  type Node,
+  type NodeBuilder,
+  type NodeFrame,
+  ViewportTextureNode,
+} from "three/webgpu";
 import { nodeObject, screenUV } from "three/tsl";
 
 /**
@@ -53,7 +58,7 @@ const COLOUR_KEY = { copy: "colour" };
 const DEPTH_KEY = { copy: "depth" };
 
 interface TargetLike {
-  texture?: THREE.Texture;
+  texture?: Pick<THREE.Texture, "type" | "format" | "colorSpace">;
   width?: number;
   height?: number;
   stencilBuffer?: boolean;
@@ -214,38 +219,35 @@ function placeholder(depth: boolean): THREE.Texture {
   return colourPlaceholder;
 }
 
-// ViewportTextureNode's types leave out what a subclass changes
-// deno-lint-ignore no-explicit-any
-const Base = ViewportTextureNode as any;
-
 /** Samples the copy of the view's colour or depth, which it makes if need be */
-class ViewCopyNode extends Base {
+class ViewCopyNode extends ViewportTextureNode {
   static get type(): string {
     return "IcaroViewCopyNode";
   }
 
   readonly copiesDepth: boolean;
 
-  constructor(uvNode: unknown, copiesDepth: boolean) {
+  constructor(uvNode: Node, copiesDepth: boolean) {
     super(uvNode, null, placeholder(copiesDepth));
     this.copiesDepth = copiesDepth;
   }
 
   // One texture for each size and kind of target, not for each target
-  getTextureForReference(reference: TargetLike | null = null) {
+  override getTextureForReference(reference: TargetLike | null = null) {
     if (reference === null) return placeholder(this.copiesDepth);
     return this.copiesDepth ? depthFor(reference) : colourFor(reference);
   }
 
   // The base class passes the node's texture as a third argument, which is
-  // not what the constructor takes
-  clone() {
-    const copy = new ViewCopyNode(this.uvNode, this.copiesDepth);
+  // not what the constructor takes. Its type is `this`, which only a cast can
+  // give a new object; nothing extends this class, so it is one
+  override clone(): this {
+    const copy = new ViewCopyNode(this.uvNode ?? screenUV, this.copiesDepth);
     copy.generateMipmaps = this.generateMipmaps;
-    return copy;
+    return copy as this;
   }
 
-  updateReference(frame: unknown) {
+  override updateReference(frame: NodeBuilder | NodeFrame) {
     super.updateReference(frame);
     return this.copiesDepth ? DEPTH_KEY : COLOUR_KEY;
   }
@@ -256,11 +258,11 @@ class ViewCopyNode extends Base {
  * object that samples it is drawn. Every such object in a render shares the one
  * copy.
  */
-export function viewColourCopy(uv: unknown = screenUV) {
+export function viewColourCopy(uv: Node = screenUV) {
   return nodeObject(new ViewCopyNode(uv, false));
 }
 
 /** The view's depth at `uv`, copied with the colour */
-export function viewDepthCopy(uv: unknown = screenUV) {
+export function viewDepthCopy(uv: Node = screenUV) {
   return nodeObject(new ViewCopyNode(uv, true));
 }

@@ -1,12 +1,11 @@
 // The vectors of Entity and EntityState are views of a shared
 // ArrayBuffer (web-only, for memory): each must still be its own storage.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 const { EntityState, Entity } = await import(
   "../../src/sim/entity_types.ts"
 );
 
-function assertSeparate(name, vectors) {
+function assertSeparate(name: string, vectors: Float32Array[]): void {
   for (let i = 0; i < vectors.length; i++) {
     if (vectors[i].some((x) => x !== 0)) {
       throw new Error(`${name}: vector ${i} does not start at zero`);
@@ -21,7 +20,7 @@ function assertSeparate(name, vectors) {
   }
 }
 
-function stateVectors(s) {
+function stateVectors(s: InstanceType<typeof EntityState>): Float32Array[] {
   return [s.origin, s.angles, s.mins, s.maxs];
 }
 

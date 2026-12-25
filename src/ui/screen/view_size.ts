@@ -44,7 +44,6 @@ export const _vid = {
     vid.recalcRefdef = v;
   },
 };
-const _rCacheThrash = false;
 
 /** @see WinQuake/gl_screen.c CalcFov */
 function calcFov(fovX: number, width: number, height: number) {

@@ -18,7 +18,9 @@
 //      box doesn't fit there. Samples nudged up to 16 units from the grid
 //      point keep narrow places connected.
 //   2. Each node is linked to the nodes in the 8 neighbouring grid cells
-//      that the player can walk to: the move is simulated in steps of at
+//      that the player can walk to, when a query first reaches it: most of a
+//      large map's floor can be out of the player's reach (terrain under the
+//      sky, say), and links cost far more than nodes. The move is simulated in steps of at
 //      most 16 units (step up 18, move, settle down), as SV_StepMove does,
 //      so stairs work and gaps in the floor break the link. A walk that
 //      falls more than 18 units is a drop: a one-way link. From a node in
@@ -38,9 +40,9 @@
 //
 // Coordinates are player origins (feet + 24), as the server stores them.
 //
-// Queries (navFindPath, navNearestNode) allocate nothing: they use
-// scratch arrays owned by the graph, and the path they return is
-// overwritten by the next query on the same graph.
+// Queries (navFindPath, navNearestNode) use scratch arrays owned by the graph,
+// and allocate only to make room for the links they add. The path they return
+// is overwritten by the next query on the same graph.
 
 import {
   svHullPointContents,
@@ -179,7 +181,19 @@ interface NavPath {
   flags: Uint16Array;
 }
 
-/** A walk graph (navBuild); links and cells are CSR arrays */
+/** What queries go around if they can (NavGraph.avoid) */
+interface NavAvoid {
+  /** NavGraph.ents indices: the links through them, and into nodes they mark */
+  readonly ents: readonly number[];
+  readonly links: readonly number[];
+  /** what each adds to a link's cost */
+  readonly cost: number;
+}
+
+/**
+ * A walk graph (navBuild). Node n's links are linkStart[n] up to linkEnd[n];
+ * both are -1 until a query or navLinkAll links it. Cells are CSR arrays.
+ */
 export interface NavGraph {
   name: string;
   grid: number;
@@ -188,12 +202,15 @@ export interface NavGraph {
   nodePos: Float32Array;
   nodeFlags: Uint8Array;
   nodeEnt: Int16Array;
+  /** the links so far: the arrays below can be longer */
   linkCount: number;
   linkStart: Int32Array;
+  linkEnd: Int32Array;
   linkTo: Int32Array;
   linkFlags: Uint16Array;
   linkEnt: Int16Array;
   linkCost: Float32Array;
+  avoid: NavAvoid | null;
   ents: NavEnt[];
   cellX0: number;
   cellY0: number;
@@ -212,6 +229,8 @@ export interface NavGraph {
   _gen: number;
   _heapNode: Int32Array;
   _heapF: Float32Array;
+  /** adds the links of a node that has none yet */
+  _link: (node: number) => void;
   path: NavPath;
 }
 
@@ -230,6 +249,22 @@ interface NavClip {
   platLow: boolean;
 }
 
+/** The clips near each square of the map, so a trace needn't test them all */
+interface NavClipIndex {
+  readonly x0: number;
+  readonly y0: number;
+  readonly w: number;
+  readonly h: number;
+  /** by square: indices into bClips, ascending */
+  readonly cells: (readonly number[])[];
+  /** every index, for a trace longer than CLIP_REACH */
+  readonly all: readonly number[];
+}
+
+const FIRST_LINKS = 1024; // room for links and the open list, doubled as needed
+const CLIP_CELL = 256; // side of an index square, units
+const CLIP_REACH = 128; // the widest trace looked up; build traces cross a grid step or two
+
 const DEFAULT_OPTS: NavOptsFull = {
   grid: 32, // sample spacing, units
   maxdrop: 256, // longest drop linked (fall damage starts near 270)
@@ -238,7 +273,7 @@ const DEFAULT_OPTS: NavOptsFull = {
   deathmatch: false,
 };
 
-// TRACES (build time)
+// TRACES (sampling and linking)
 
 // TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
 // check after an earlier "=== true" one reads it as a plain boolean
@@ -254,8 +289,71 @@ const tPoint = new Float32Array(3);
 // inside it (so they read the hulls with !)
 let bHull1: Hull | null = null;
 let bHull0: Hull | null = null;
-let bClips: NavClip[] = [];
+let bClips: readonly NavClip[] = [];
+let bClipIndex: NavClipIndex | null = null;
 let traceHitClip = -1; // clip the last trace stopped on, -1 for the world
+
+/** Points the traces below at a map, until clearTraceWorld */
+function setTraceWorld(
+  worldmodel: Model,
+  clips: readonly NavClip[],
+  index: NavClipIndex,
+): void {
+  bHull1 = worldmodel.hulls[1];
+  bHull0 = worldmodel.hulls[0];
+  bClips = clips;
+  bClipIndex = index;
+}
+
+/** Lets go of the map, so one that has ended can be freed */
+function clearTraceWorld(): void {
+  bHull1 = null;
+  bHull0 = null;
+  bClips = [];
+  bClipIndex = null;
+}
+
+/** Indexes clips by the CLIP_CELL squares their boxes touch */
+function indexClips(
+  clips: readonly NavClip[],
+  mins: Vec3Read,
+  maxs: Vec3Read,
+): NavClipIndex {
+  const x0 = Math.floor(mins[0] / CLIP_CELL);
+  const y0 = Math.floor(mins[1] / CLIP_CELL);
+  const w = Math.floor(maxs[0] / CLIP_CELL) - x0 + 1;
+  const h = Math.floor(maxs[1] / CLIP_CELL) - y0 + 1;
+  const cells = Array.from({ length: w * h }, (): number[] => []);
+  for (const [i, { emins, emaxs }] of clips.entries()) {
+    // CLIP_REACH wider on the low side: clipsNear looks up a trace's low corner
+    const cx1 = clipCell(emaxs[0], x0, w), cy1 = clipCell(emaxs[1], y0, h);
+    for (let cy = clipCell(emins[1] - CLIP_REACH, y0, h); cy <= cy1; cy++) {
+      for (let cx = clipCell(emins[0] - CLIP_REACH, x0, w); cx <= cx1; cx++) {
+        cells[cx + cy * w].push(i);
+      }
+    }
+  }
+  return { x0, y0, w, h, cells, all: [...clips.keys()] };
+}
+
+/** The index column (or row) of a coordinate; those outside go to the edge */
+function clipCell(v: number, first: number, count: number): number {
+  return Math.min(Math.max(Math.floor(v / CLIP_CELL) - first, 0), count - 1);
+}
+
+/** The clips a trace within these bounds could touch, in bClips' order */
+function clipsNear(
+  index: NavClipIndex,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): readonly number[] {
+  if (x1 - x0 > CLIP_REACH || y1 - y0 > CLIP_REACH) return index.all;
+  return index.cells[
+    clipCell(x0, index.x0, index.w) + clipCell(y0, index.y0, index.h) * index.w
+  ];
+}
 
 function traceReset(t: Trace, end: Vec3Read): void {
   t.allsolid = true;
@@ -299,7 +397,9 @@ function navTrace(movers: boolean): void {
     hi1 = Math.max(tStart[1], tEnd[1]);
   const lo2 = Math.min(tStart[2], tEnd[2]),
     hi2 = Math.max(tStart[2], tEnd[2]);
-  for (let i = 0; i < bClips.length; i++) {
+  const near = clipsNear(bClipIndex!, lo0, hi0, lo1, hi1);
+  for (let n = 0; n < near.length; n++) {
+    const i = near[n];
     const c = bClips[i];
     if (c.kind === CLIP_MOVER && movers !== true) {
       continue;
@@ -361,8 +461,9 @@ function navFits(p: Vec3Read): boolean {
     return false;
   }
 
-  for (let i = 0; i < bClips.length; i++) {
-    const c = bClips[i];
+  const near = clipsNear(bClipIndex!, p[0], p[0], p[1], p[1]);
+  for (let n = 0; n < near.length; n++) {
+    const c = bClips[near[n]];
     if (c.blocksFit !== true) {
       continue;
     }
@@ -563,6 +664,7 @@ const NUDGES = [
   0,
   -16,
 ];
+const MAX_NUDGE = Math.max(...NUDGES); // on either axis
 
 /**
  * Builds the walk graph for a loaded brush model (sv.worldmodel or
@@ -576,10 +678,6 @@ export function navBuild(
   const t0 = performance.now();
   const o = { ...DEFAULT_OPTS, ...opts };
   const G = o.grid;
-
-  bHull1 = worldmodel.hulls[1];
-  bHull0 = worldmodel.hulls[0];
-  bClips = [];
 
   // entities
   const lump = parseEntities(worldmodel.entities);
@@ -701,6 +799,7 @@ export function navBuild(
   }
 
   // clipping hulls of brush entities
+  const clips: NavClip[] = [];
   function addClip(
     ent: number,
     kind: number,
@@ -721,7 +820,7 @@ export function navBuild(
       emaxs[k] = sm.maxs[k] + offset[k] - playerMins[k] + 1;
     }
 
-    bClips.push({
+    clips.push({
       ent,
       kind,
       headnode: sm.headnode[1],
@@ -745,12 +844,17 @@ export function navBuild(
     }
   }
 
-  // sample floors
   const wmins = worldmodel.mins, wmaxs = worldmodel.maxs;
+  const clipIndex = indexClips(clips, wmins, wmaxs);
+  setTraceWorld(worldmodel, clips, clipIndex);
+
+  // sample floors
   const gx0 = Math.floor(wmins[0] / G) - 1, gy0 = Math.floor(wmins[1] / G) - 1;
   const gw = Math.floor(wmaxs[0] / G) + 2 - gx0,
     gh = Math.floor(wmaxs[1] / G) + 2 - gy0;
-  const cells = new Map<number, number[]>(); // cell -> node indices
+  // each cell's nodes, as a list: its last node, and from each to the one before
+  const cellLast = new Int32Array(gw * gh).fill(-1);
+  const cellPrev: number[] = [];
   const px: number[] = [],
     py: number[] = [],
     pz: number[] = [],
@@ -759,6 +863,14 @@ export function navBuild(
   const xs = new Float64Array(64), ys = new Float64Array(64);
 
   const surfaces = worldmodel.surfaces!, planes = worldmodel.planes!;
+
+  /** Whether a node in the cell stands within 20 units of height z */
+  function sampledAt(cell: number, z: number): boolean {
+    for (let j = cellLast[cell]; j !== -1; j = cellPrev[j]) {
+      if (Math.abs(pz[j] - z) < 20) return true;
+    }
+    return false;
+  }
 
   function sampleSurface(s: number, clip: NavClip | null): void {
     const plane = surfaces.plane[s], flags = surfaces.flags[s];
@@ -786,8 +898,12 @@ export function navBuild(
 
     const pd = planes.dist[plane];
     const dz = clip !== null ? clip.offset[2] : 0;
-    for (let gx = Math.ceil(x0 / G); gx * G <= x1; gx++) {
-      for (let gy = Math.ceil(y0 / G); gy * G <= y1; gy++) {
+    // Kept inside the grid's outer cells: a door can lie outside the world's
+    // box, where the player never is
+    const gxEnd = Math.min(Math.floor(x1 / G), gx0 + gw - 2);
+    const gyEnd = Math.min(Math.floor(y1 / G), gy0 + gh - 2);
+    for (let gx = Math.max(Math.ceil(x0 / G), gx0 + 1); gx <= gxEnd; gx++) {
+      for (let gy = Math.max(Math.ceil(y0 / G), gy0 + 1); gy <= gyEnd; gy++) {
         const x = gx * G, y = gy * G;
         if (inPolygon(xs, ys, n, x, y) !== true) {
           continue;
@@ -795,15 +911,8 @@ export function navBuild(
         const cell = (gx - gx0) + (gy - gy0) * gw;
         const fz = (pd - nx * x - ny * y) / slope + dz;
 
-        let list = cells.get(cell);
-        if (list !== undefined) {
-          let dup = false;
-          for (const j of list) {
-            if (Math.abs(pz[j] - (fz + 24)) < 20) dup = true;
-          }
-          if (dup === true) {
-            continue;
-          }
+        if (sampledAt(cell, fz + 24) === true) {
+          continue;
         }
 
         for (let k = 0; k < NUDGES.length; k += 2) {
@@ -839,20 +948,12 @@ export function navBuild(
             break;
           }
 
-          if (list === undefined) {
-            list = [];
-            cells.set(cell, list);
-          }
-
-          let dup = false;
-          for (const j of list) {
-            if (Math.abs(pz[j] - ez) < 20) dup = true;
-          }
-          if (dup === true) {
+          if (sampledAt(cell, ez) === true) {
             break;
           }
 
-          list.push(px.length);
+          cellPrev.push(cellLast[cell]);
+          cellLast[cell] = px.length;
           px.push(sx);
           py.push(sy);
           pz.push(ez);
@@ -861,7 +962,7 @@ export function navBuild(
           // that door may be the one stood on
           pclip.push(
             traceHitClip !== -1 &&
-              bClips[traceHitClip].kind === CLIP_MOVER ?
+              clips[traceHitClip].kind === CLIP_MOVER ?
               traceHitClip :
               -1,
           );
@@ -875,7 +976,7 @@ export function navBuild(
     sampleSurface(worldmodel.firstmodelsurface + i, null);
   }
 
-  for (const c of bClips) {
+  for (const c of clips) {
     if (c.kind !== CLIP_MOVER) {
       continue;
     }
@@ -901,7 +1002,7 @@ export function navBuild(
       f |= NAV_NODE_SLIME;
     }
     if (pclip[i] !== -1) {
-      const c = bClips[pclip[i]];
+      const c = clips[pclip[i]];
       f |= NAV_NODE_MOVER;
       nodeEnt[i] = c.ent;
       if (ents[c.ent].classname === "func_plat") {
@@ -910,6 +1011,29 @@ export function navBuild(
     }
 
     nodeFlags[i] = f;
+  }
+
+  const { cellStart, cellNodes } = indexCells(gw * gh, pcell);
+
+  /** The nodes within reach units of a box, seen from above */
+  function* nodesNear(
+    mins: Vec3Read,
+    maxs: Vec3Read,
+    reach: number,
+  ): Generator<number> {
+    const r = reach + MAX_NUDGE;
+    const x0 = Math.max(Math.ceil((mins[0] - r) / G) - gx0, 0);
+    const x1 = Math.min(Math.floor((maxs[0] + r) / G) - gx0, gw - 1);
+    const y0 = Math.max(Math.ceil((mins[1] - r) / G) - gy0, 0);
+    const y1 = Math.min(Math.floor((maxs[1] + r) / G) - gy0, gh - 1);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const cell = x + y * gw;
+        for (let j = cellStart[cell]; j < cellStart[cell + 1]; j++) {
+          yield cellNodes[j];
+        }
+      }
+    }
   }
 
   // entity marks on nodes
@@ -934,7 +1058,7 @@ export function navBuild(
 
   // True if node i stands on the top of brush entity e
   function standsOn(i: number, e: number): boolean {
-    return pclip[i] !== -1 && bClips[pclip[i]].ent === e;
+    return pclip[i] !== -1 && clips[pclip[i]].ent === e;
   }
 
   // True if the player can walk from node i into the box (within reach):
@@ -968,8 +1092,7 @@ export function navBuild(
     ["trigger_teleport", NAV_NODE_TELEPORT, true],
   ];
   for (const [cls, flag, reach] of markOrder) {
-    for (let e = 0; e < ents.length; e++) {
-      const rec = ents[e];
+    for (const [e, rec] of ents.entries()) {
       if (rec.classname !== cls) {
         continue;
       }
@@ -979,8 +1102,8 @@ export function navBuild(
       if (cls === "trigger_teleport" && rec.targetname !== null) {
         continue;
       }
-      for (let i = 0; i < N; i++) {
-        // these classes are brush entities: mins and maxs are set
+      // these classes are brush entities: mins and maxs are set
+      for (const i of nodesNear(rec.mins!, rec.maxs!, playerMaxs[0] + G)) {
         if (
           boxTouches(i, rec.mins!, rec.maxs!, 0) !== true &&
           (reach !== true || boxTouches(i, rec.mins!, rec.maxs!, G) !== true ||
@@ -1002,8 +1125,7 @@ export function navBuild(
     }
   }
 
-  // The graph without links, so navNearestNode can place teleport
-  // destinations
+  // navNearestNode, which places the teleport destinations, needs no links
   const graph: NavGraph = {
     name: worldmodel.name,
     grid: G,
@@ -1013,18 +1135,20 @@ export function navBuild(
     nodeFlags,
     nodeEnt,
     linkCount: 0,
-    linkStart: new Int32Array(0),
-    linkTo: new Int32Array(0),
-    linkFlags: new Uint16Array(0),
-    linkEnt: new Int16Array(0),
-    linkCost: new Float32Array(0),
+    linkStart: new Int32Array(N).fill(-1),
+    linkEnd: new Int32Array(N).fill(-1),
+    linkTo: new Int32Array(FIRST_LINKS),
+    linkFlags: new Uint16Array(FIRST_LINKS),
+    linkEnt: new Int16Array(FIRST_LINKS),
+    linkCost: new Float32Array(FIRST_LINKS),
+    avoid: null,
     ents,
     cellX0: gx0,
     cellY0: gy0,
     cellW: gw,
     cellH: gh,
-    cellStart: new Int32Array(0),
-    cellNodes: new Int32Array(0),
+    cellStart,
+    cellNodes,
     worldmodel,
     buildMs: 0,
     traces: 0,
@@ -1034,8 +1158,9 @@ export function navBuild(
     _stamp: new Uint32Array(N),
     _closed: new Uint32Array(N),
     _gen: 0,
-    _heapNode: new Int32Array(0),
-    _heapF: new Float32Array(0),
+    _heapNode: new Int32Array(FIRST_LINKS),
+    _heapF: new Float32Array(FIRST_LINKS),
+    _link: linkNode,
     path: {
       count: 0,
       cost: 0,
@@ -1044,7 +1169,6 @@ export function navBuild(
       flags: new Uint16Array(N),
     },
   };
-  buildCells(graph, pcell);
 
   // Teleport destinations, and the triggers a walk can pass through
   const sweepTrig: number[] = [];
@@ -1073,13 +1197,7 @@ export function navBuild(
   }
 
   // links
-  const lfrom: number[] = [],
-    lto: number[] = [],
-    lflags: number[] = [],
-    lent: number[] = [],
-    lcost: number[] = [];
   const pa = new Float32Array(3);
-  let traces = 0;
   let walkEnt = -1; // the trigger walk() last touched
 
   // Simulated walk from node a to node b: link flags, -1 if it fails, or
@@ -1116,7 +1234,7 @@ export function navBuild(
       tEnd[1] = pa[1];
       tEnd[2] = pa[2] + STEPSIZE;
       navTrace(false);
-      traces++;
+      graph.traces++;
       if (tr.startsolid === true) {
         return -1;
       }
@@ -1128,7 +1246,7 @@ export function navBuild(
       tEnd[1] = ty;
       tEnd[2] = uz;
       navTrace(false);
-      traces++;
+      graph.traces++;
       if (tr.startsolid || tr.fraction < 1) {
         return -1;
       }
@@ -1138,7 +1256,7 @@ export function navBuild(
       tStart[1] = ty;
       tEnd[2] = uz - STEPSIZE - maxdrop;
       navTrace(movers);
-      traces++;
+      graph.traces++;
       if (
         tr.startsolid || tr.fraction === 1 ||
         tr.plane.normal[2] <= FLOOR_Z
@@ -1174,7 +1292,7 @@ export function navBuild(
         flags |= NAV_LINK_DROP;
       }
       if (
-        traceHitClip !== -1 && bClips[traceHitClip].kind === CLIP_MOVER
+        traceHitClip !== -1 && clips[traceHitClip].kind === CLIP_MOVER
       ) {
         flags |= NAV_LINK_MOVER;
       }
@@ -1217,7 +1335,7 @@ export function navBuild(
     tEnd[1] = ay;
     tEnd[2] = bz;
     navTrace(false);
-    traces++;
+    graph.traces++;
     if (tr.startsolid === true || tr.fraction < 1) {
       return -1;
     }
@@ -1225,7 +1343,7 @@ export function navBuild(
     tEnd[0] = bx;
     tEnd[1] = by;
     navTrace(false);
-    traces++;
+    graph.traces++;
     if (tr.startsolid || tr.fraction < 1) {
       return -1;
     }
@@ -1292,7 +1410,7 @@ export function navBuild(
     tEnd[1] = ay;
     tEnd[2] = top;
     navTrace(false);
-    traces++;
+    graph.traces++;
     if (tr.startsolid === true || tr.fraction < 1) {
       return false;
     }
@@ -1300,7 +1418,7 @@ export function navBuild(
     tEnd[0] = bx;
     tEnd[1] = by;
     navTrace(false);
-    traces++;
+    graph.traces++;
     if (tr.startsolid || tr.fraction < 1) {
       return false;
     }
@@ -1308,23 +1426,24 @@ export function navBuild(
     tStart[1] = by;
     tEnd[2] = bz - 1;
     navTrace(true);
-    traces++;
+    graph.traces++;
     return !tr.startsolid && tr.fraction < 1 &&
       Math.abs(tr.endpos[2] - bz) <= 1;
   }
 
+  /** Adds a link from the node linkNode is at */
   function addLink(
-    a: number,
     b: number,
     flags: number,
     ent: number,
     cost: number,
   ): void {
-    lfrom.push(a);
-    lto.push(b);
-    lflags.push(flags);
-    lent.push(ent);
-    lcost.push(cost);
+    const l = graph.linkCount++;
+    if (l === graph.linkTo.length) growLinks(graph);
+    graph.linkTo[l] = b;
+    graph.linkFlags[l] = flags;
+    graph.linkEnt[l] = ent;
+    graph.linkCost[l] = cost;
   }
 
   function dist(a: number, b: number): number {
@@ -1344,8 +1463,28 @@ export function navBuild(
     }
   }
 
+  /** The door whose closed position a or b touches, or -1 */
+  function doorBetween(a: number, b: number): number {
+    if (((nodeFlags[a] | nodeFlags[b]) & NAV_NODE_DOOR) === 0) {
+      return -1;
+    }
+    for (const d of doors) {
+      const { mins, maxs } = ents[d]; // doors are brush entities: these are set
+      if (
+        (boxTouches(a, mins!, maxs!, 0) === true ||
+          boxTouches(b, mins!, maxs!, 0) === true) &&
+        standsOn(a, d) !== true && standsOn(b, d) !== true
+      ) {
+        return d;
+      }
+    }
+    return -1;
+  }
+
   const teleSeen = new Set<number>();
-  for (let a = 0; a < N; a++) {
+
+  /** Links node a to the neighbours the player can get to from it */
+  function linkMoves(a: number): void {
     // a node in a teleporter leads only to its destination
     // (one whose destination has no node walks on as usual)
     // destNode is unset on a teleporter with no target: undefined >= 0 is
@@ -1355,8 +1494,8 @@ export function navBuild(
       ents[nodeTele[a]].destNode! >= 0
     ) {
       const te = nodeTele[a];
-      addLink(a, ents[te].destNode!, NAV_LINK_TELEPORT, te, 16);
-      continue;
+      addLink(ents[te].destNode!, NAV_LINK_TELEPORT, te, 16);
+      return;
     }
 
     teleSeen.clear();
@@ -1372,12 +1511,10 @@ export function navBuild(
         if (ox === 0 && oy === 0) {
           continue;
         }
-        const list = cells.get((cx + ox) + (cy + oy) * gw);
-        if (list === undefined) {
-          continue;
-        }
-
-        for (const b of list) {
+        // no node is in the grid's outer cells, so every neighbour is on it
+        const near = (cx + ox) + (cy + oy) * gw;
+        for (let j = cellStart[near]; j < cellStart[near + 1]; j++) {
+          const b = cellNodes[j];
           const dz = nodePos[b * 3 + 2] - az;
           // liquid breaks a fall (and swimming down is no fall)
           const maxdrop = (nodeFlags[b] & NAV_NODE_WATER) !== 0 ?
@@ -1407,7 +1544,6 @@ export function navBuild(
             ) {
               teleSeen.add(walkEnt);
               addLink(
-                a,
                 ents[walkEnt].destNode!,
                 NAV_LINK_TELEPORT,
                 walkEnt,
@@ -1436,30 +1572,19 @@ export function navBuild(
           if ((flags & NAV_LINK_JUMP) !== 0) {
             cost += 32;
           }
-          // through a door's closed position (either end's box touches it)
-          for (const d of doors) {
-            const r = ents[d];
-            // doors are brush entities: mins and maxs are set
-            if (
-              boxTouches(a, r.mins!, r.maxs!, 0) === true ||
-              boxTouches(b, r.mins!, r.maxs!, 0) === true
-            ) {
-              if (standsOn(a, d) === true || standsOn(b, d) === true) {
-                continue;
-              }
-              flags |= NAV_LINK_DOOR;
-              ent = d;
-              cost += 32;
-              break;
-            }
+          const door = doorBetween(a, b);
+          if (door !== -1) {
+            flags |= NAV_LINK_DOOR;
+            ent = door;
+            cost += 32;
           }
 
           // the mover is what b (or a) stands on: nodeEnt may name a
           // button or trigger instead
           if ((flags & NAV_LINK_MOVER) !== 0 && ent === -1) {
             ent = pclip[b] !== -1 ?
-              bClips[pclip[b]].ent :
-              (pclip[a] !== -1 ? bClips[pclip[a]].ent : -1);
+              clips[pclip[b]].ent :
+              (pclip[a] !== -1 ? clips[pclip[a]].ent : -1);
           }
           if ((flags & NAV_LINK_EXIT) !== 0) {
             // reaching b this way changes level (e1m6 falls into it)
@@ -1478,91 +1603,112 @@ export function navBuild(
           if ((flags & NAV_LINK_SLIME) !== 0) {
             cost = cost * 4 + 64;
           }
-          addLink(a, b, flags, ent, cost);
+          addLink(b, flags, ent, cost);
         }
       }
     }
   }
 
-  // Plat rides: each top-position node to the bottom-position node in the
-  // same cell, both ways
-  for (let a = 0; a < N; a++) {
-    if (
-      pclip[a] === -1 || bClips[pclip[a]].platLow === true ||
-      ents[bClips[pclip[a]].ent].classname !== "func_plat"
-    ) {
-      continue;
+  /** Links a node on a plat to the same place at the plat's other height */
+  function linkPlatRides(a: number): void {
+    const clip = pclip[a] !== -1 ? clips[pclip[a]] : null;
+    if (clip === null || ents[clip.ent].classname !== "func_plat") {
+      return;
     }
-    const e = bClips[pclip[a]].ent;
-    for (const b of cells.get(pcell[a])!) { // a's own cell
+    const cell = pcell[a];
+    for (let j = cellStart[cell]; j < cellStart[cell + 1]; j++) {
+      const b = cellNodes[j];
+      const other = pclip[b] !== -1 ? clips[pclip[b]] : null;
       if (
-        b === a || pclip[b] === -1 || bClips[pclip[b]].ent !== e ||
-        bClips[pclip[b]].platLow !== true
+        other === null || other.ent !== clip.ent ||
+        other.platLow === clip.platLow
       ) {
         continue;
       }
       const cost = Math.abs(nodePos[a * 3 + 2] - nodePos[b * 3 + 2]) + 64;
-      addLink(a, b, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
-      addLink(b, a, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
+      addLink(b, NAV_LINK_PLAT | NAV_LINK_MOVER, clip.ent, cost);
     }
   }
 
-  // compact the links (CSR, sorted by from node, stable)
-  const L = lfrom.length;
-  const linkStart = new Int32Array(N + 1);
-  for (let i = 0; i < L; i++) {
-    linkStart[lfrom[i] + 1]++;
-  }
-  for (let i = 0; i < N; i++) {
-    linkStart[i + 1] += linkStart[i];
-  }
-  const fill = linkStart.slice(0, N);
-  const linkTo = new Int32Array(L);
-  const linkFlags = new Uint16Array(L);
-  const linkEnt = new Int16Array(L);
-  const linkCost = new Float32Array(L);
-  for (let i = 0; i < L; i++) {
-    const j = fill[lfrom[i]]++;
-    linkTo[j] = lto[i];
-    linkFlags[j] = lflags[i];
-    linkEnt[j] = lent[i];
-    linkCost[j] = lcost[i];
+  function linkNode(a: number): void {
+    setTraceWorld(worldmodel, clips, clipIndex);
+    graph.linkStart[a] = graph.linkCount;
+    linkMoves(a);
+    linkPlatRides(a);
+    graph.linkEnd[a] = graph.linkCount;
+    clearTraceWorld();
   }
 
-  graph.linkCount = L;
-  graph.linkStart = linkStart;
-  graph.linkTo = linkTo;
-  graph.linkFlags = linkFlags;
-  graph.linkEnt = linkEnt;
-  graph.linkCost = linkCost;
-  graph._heapNode = new Int32Array(L + 2);
-  graph._heapF = new Float32Array(L + 2);
-  graph.traces = traces;
+  // Linking marks the nodes that a move into an exit ends at, and the marks
+  // have to be there before any query: link the nodes near exits now. In node
+  // order, as the last mark on a node stays
+  const nearExits = new Set<number>();
+  for (const e of sweepTrig) {
+    const { classname, mins, maxs } = ents[e];
+    if (classname !== "trigger_changelevel") {
+      continue;
+    }
+    // a move goes to the next cell, and its ends can be nudged apart
+    const reach = playerMaxs[0] + G + 2 * MAX_NUDGE;
+    for (const i of nodesNear(mins!, maxs!, reach)) nearExits.add(i); // a trigger's are set
+  }
+  for (const i of [...nearExits].sort((a, b) => a - b)) linkNode(i);
 
-  bClips = [];
-  bHull0 = null;
-  bHull1 = null;
+  clearTraceWorld();
   graph.buildMs = performance.now() - t0;
   return graph;
 }
 
-// Spatial index: nodes by grid cell (CSR)
-function buildCells(graph: NavGraph, pcell: number[]): void {
-  const ncells = graph.cellW * graph.cellH;
-  const start = new Int32Array(ncells + 1);
+/** Spatial index: nodes by grid cell (CSR) */
+function indexCells(
+  ncells: number,
+  pcell: readonly number[],
+): Pick<NavGraph, "cellStart" | "cellNodes"> {
+  const cellStart = new Int32Array(ncells + 1);
   for (let i = 0; i < pcell.length; i++) {
-    start[pcell[i] + 1]++;
+    cellStart[pcell[i] + 1]++;
   }
   for (let i = 0; i < ncells; i++) {
-    start[i + 1] += start[i];
+    cellStart[i + 1] += cellStart[i];
   }
-  const fill = start.slice(0, ncells);
-  const nodes = new Int32Array(pcell.length);
+  const fill = cellStart.slice(0, ncells);
+  const cellNodes = new Int32Array(pcell.length);
   for (let i = 0; i < pcell.length; i++) {
-    nodes[fill[pcell[i]]++] = i;
+    cellNodes[fill[pcell[i]]++] = i;
   }
-  graph.cellStart = start;
-  graph.cellNodes = nodes;
+  return { cellStart, cellNodes };
+}
+
+/** Doubles the room for links */
+function growLinks(graph: NavGraph): void {
+  const size = graph.linkTo.length * 2;
+  const { linkTo, linkFlags, linkEnt, linkCost } = graph;
+  graph.linkTo = new Int32Array(size);
+  graph.linkTo.set(linkTo);
+  graph.linkFlags = new Uint16Array(size);
+  graph.linkFlags.set(linkFlags);
+  graph.linkEnt = new Int16Array(size);
+  graph.linkEnt.set(linkEnt);
+  graph.linkCost = new Float32Array(size);
+  graph.linkCost.set(linkCost);
+}
+
+/** Doubles the room in the open list until it holds count entries */
+function growHeap(graph: NavGraph, count: number): void {
+  let size = graph._heapNode.length;
+  while (size < count) size *= 2;
+  const { _heapNode, _heapF } = graph;
+  graph._heapNode = new Int32Array(size);
+  graph._heapNode.set(_heapNode);
+  graph._heapF = new Float32Array(size);
+  graph._heapF.set(_heapF);
+}
+
+/** Links every node, for a reader of the whole graph: slow on a large map */
+export function navLinkAll(graph: NavGraph): void {
+  for (let n = 0; n < graph.nodeCount; n++) {
+    if (graph.linkEnd[n] === -1) graph._link(n);
+  }
 }
 
 // QUERIES
@@ -1681,6 +1827,18 @@ function heuristic(graph: NavGraph, a: number, b: number): number {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+/** What going around avoid adds to link l's cost */
+function avoidCost(graph: NavGraph, avoid: NavAvoid, l: number): number {
+  let cost = avoid.links.includes(l) ? avoid.cost : 0;
+  if (
+    avoid.ents.includes(graph.linkEnt[l]) ||
+    avoid.ents.includes(graph.nodeEnt[graph.linkTo[l]])
+  ) {
+    cost += avoid.cost;
+  }
+  return cost;
+}
+
 /**
  * A* from node start to node goal. Returns graph.path (count, cost, node,
  * pos as xyz triples, and flags: the link flags used to reach each waypoint)
@@ -1700,8 +1858,10 @@ export function navFindPathNodes(
 
   const g = graph._g, parent = graph._parent, plink = graph._plink;
   const stamp = graph._stamp, closed = graph._closed;
-  const hn = graph._heapNode, hf = graph._heapF;
-  const ls = graph.linkStart, lt = graph.linkTo, lc = graph.linkCost;
+  let hn = graph._heapNode, hf = graph._heapF;
+  const ls = graph.linkStart, le = graph.linkEnd;
+  let lt = graph.linkTo, lc = graph.linkCost;
+  const avoid = graph.avoid;
   const gen = ++graph._gen;
 
   stamp[start] = gen;
@@ -1745,13 +1905,25 @@ export function navFindPathNodes(
       break;
     }
 
+    if (le[n] === -1) {
+      graph._link(n);
+      lt = graph.linkTo; // they may have grown
+      lc = graph.linkCost;
+    }
+    if (size + le[n] - ls[n] > hn.length) {
+      growHeap(graph, size + le[n] - ls[n]);
+      hn = graph._heapNode;
+      hf = graph._heapF;
+    }
+
     const gn = g[n];
-    for (let l = ls[n]; l < ls[n + 1]; l++) {
+    for (let l = ls[n]; l < le[n]; l++) {
       const m = lt[l];
       if (closed[m] === gen) {
         continue;
       }
-      const ng = gn + lc[l];
+      const ng = gn + lc[l] +
+        (avoid !== null ? avoidCost(graph, avoid, l) : 0);
       if (stamp[m] === gen && ng >= g[m]) {
         continue;
       }
@@ -1824,6 +1996,7 @@ export function navFindPath(
  * an Int32Array of component ids (allocates).
  */
 export function navComponents(graph: NavGraph): Int32Array {
+  navLinkAll(graph);
   const N = graph.nodeCount;
   const parent = new Int32Array(N);
   for (let i = 0; i < N; i++) {
@@ -1839,7 +2012,7 @@ export function navComponents(graph: NavGraph): Int32Array {
   };
 
   for (let a = 0; a < N; a++) {
-    for (let l = graph.linkStart[a]; l < graph.linkStart[a + 1]; l++) {
+    for (let l = graph.linkStart[a]; l < graph.linkEnd[a]; l++) {
       const ra = find(a), rb = find(graph.linkTo[l]);
       if (ra !== rb) {
         parent[ra] = rb;

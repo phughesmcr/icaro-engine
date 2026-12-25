@@ -553,7 +553,12 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_sound", byte(3), byte(200), byte(64), short(8), byte(1), coord3),
     svc("svc_stopsound", short(8)),
-    ...(icaro ? [svc("svc_icaro_stopsound", short(8), byte(1))] : []),
+    ...(icaro ?
+      [
+        svc("svc_icaro_stopsound", short(8), byte(1)),
+        command(byte(143), byte(64), short(1), coord3), // U_QC_CAMERA
+      ] :
+      []),
     svc("svc_updatename", byte(0), text("fuzz")),
     svc("svc_updatefrags", byte(0), short(3)),
     svc("svc_updatecolors", byte(0), byte(0x4d)),

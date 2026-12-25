@@ -73,12 +73,33 @@ machine and the client's. Add nothing that registers itself on import.
 Only the Worker and the game server load `src/server/` (`apps/web/tests/` checks
 it), and only `apps/` give the engine a renderer.
 
+## Names
+
+Files are `snake_case.ts`. Functions, variables and fields are camelCase, types and
+classes PascalCase, and constants UPPER_CASE. A function ported from C keeps its words,
+with the prefix joined on: `SV_PushMove` is `svPushMove`, and its `@see` line gives the
+C name. Some names that a module keeps to itself start with `_`.
+
+Quake's own spelling stays where a player, a map, a mod or a file uses the name, or
+where it is the name to search for in the C source:
+
+- cvars and console commands, and the constant that holds a cvar (`sv_antilag`);
+- QuakeC's builtins and fields (`ent.v.ideal_yaw`). The function behind a builtin is
+  camelCase with `pf` (`pfWalkmove`);
+- C's constants: message numbers (`svc_sound`), file formats (`LUMP_FACES`),
+  `MOVETYPE_STEP`;
+- keys of saved settings.
+
+`apps/`, `tools/` and a few files of `src/` (`src/platform/deno/`,
+`src/games/shared/room_config.ts`) still have functions with an underscore, such as
+`DataDir_Get`. New code doesn't copy them.
+
 ## Rules for changing code
 
 - A new check is a change in behaviour. One that refuses content that loads today
-  needs a reference engine that refuses it too, or a reason in a comment and the
-  PR. Damaged content is a `comHostError`, which the player can recover from,
-  unless the reference quits.
+  needs FTEQW, the [reference](README.md#the-reference-and-010), to refuse it too,
+  or a reason in a comment and the PR. Damaged content is a `comHostError`, which
+  the player can recover from, unless the reference quits.
 - What uses a file fetched during play and can fail, such as loading a model, goes
   through `comFetchThen` (`src/fs/late_files.ts`), not a promise's `then`: it runs
   in the next frame, which catches a `Host_Error`.
@@ -137,7 +158,7 @@ every render pipeline, which stalls the game. So the scene keeps one fog node, w
 density 0 when fog is off, and only its values change. The warm-up before a map's
 first frame must be given that frame's fog for the same reason.
 
-What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-threejs-to-r188).
+What is left from the upgrade to r188 is in [renderer](renderer.md#threejs-r188).
 
 ## In flight and planned
 
@@ -156,8 +177,8 @@ What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-thre
 - No test fails when a frame allocates, so that rule rests on review, and none
   checks a drawn frame's pixels.
 - CI measures no coverage, runs no benchmarks and scans no licences or
-  dependencies. `deno task check` covers only some of the JavaScript in `tools/`
-  and `content/base/`.
+  dependencies. `deno task check` type-checks no JavaScript: it only resolves
+  the imports of the `.js` files it reaches.
 - `src/fx/particle_script.ts` is about 2,800 lines.
 - Splitting `sv_main.c`'s port made sending 3.7% slower on `lq_e1m3`. That is within
   the map's noise of about 6%, and no cause was found.
@@ -165,8 +186,12 @@ What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-thre
 
 ## Decisions
 
-- `noUncheckedIndexedAccess` stays off: vectors and typed arrays are indexed
-  everywhere, and a `!` on each read would catch nothing.
+- `noUncheckedIndexedAccess` stays off. With it on, `deno task check` reports 14,828
+  errors, 10,499 of them in `src/` (25 December 2026). Most of a sample were arithmetic
+  on vectors, matrices and flat arrays (`a[0] * b[0]`), whose length the type doesn't
+  know. The fix for those is a `!` on each read, which checks nothing when it runs.
+  Where an index can miss, give the result the type `T | undefined`, as
+  `netConnectionDead` does.
 - `sv_player` and `qcvm` stay globals, as the C code reads them. `host_client` and
   `cmd_source` are passed to each command instead.
 - Tools for building the engine are not a goal of their own.

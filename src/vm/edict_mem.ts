@@ -344,8 +344,11 @@ export function prEdictVector(e: Edict, o: number): Float32Array {
  * a prRunError, which this module can't call: exec.ts imports it.
  */
 export class PRBadEdictError extends Error {
-  constructor(readonly num: number) {
+  readonly num: number;
+
+  constructor(num: number) {
     super("bad edict number " + num);
+    this.num = num;
   }
 }
 

@@ -130,10 +130,7 @@ async function devPlace(
   fetched = true,
 ): Promise<DevFilePlace> {
   const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  const sha256 = Array.from(
-    new Uint8Array(digest),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
+  const sha256 = new Uint8Array(digest).toHex();
   return { kind, where, path_id, size: bytes.length, sha256, fetched };
 }
 

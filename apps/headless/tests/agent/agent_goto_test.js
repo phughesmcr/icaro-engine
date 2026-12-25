@@ -217,10 +217,8 @@ Deno.test({
       blocked,
     );
     // It avoids the door now, until the door moves
-    assert(
-      agentNavGraph().linkCost.some((c) => c >= 1e6),
-      "no links avoided",
-    );
+    const { avoid } = agentNavGraph();
+    assert(avoid !== null && avoid.ents.length === 1, "the door is avoided");
 
     // Shoot it: the door slides aside
     const shot = first(
@@ -247,7 +245,7 @@ Deno.test({
       "already there",
     );
     assert(
-      agentNavGraph().linkCost.every((c) => c < 1e6),
+      agentNavGraph().avoid === null,
       "the door moved: nothing is avoided",
     );
   },

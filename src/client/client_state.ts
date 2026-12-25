@@ -42,7 +42,7 @@ interface ClState {
   clPredictionActive: boolean;
   /**
    * Not in C: the renderer the client was registered with (CL_Host_Register),
-   * or null for a host that draws nothing (the headless host, decision 4).
+   * or null for a host that draws nothing (the headless host).
    */
   clRenderer: Renderer | null;
   /**

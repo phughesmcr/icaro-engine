@@ -32,14 +32,6 @@ export type BspFormat =
   | typeof BSP_FORMAT_BSP2;
 
 /**
- * Exhaustiveness guard for switches over `BspFormat`, turning an unhandled
- * discriminant variant into both a compile-time error and a runtime exception.
- */
-export function assertNeverFormat(format: never): never {
-  throw new Error("Unexpected BSP format: " + String(format));
-}
-
-/**
  * Standard BSP header directory entry or BSPX lump span.
  * @see WinQuake/bspfile.h lump_t
  */

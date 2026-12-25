@@ -7,8 +7,11 @@ The 2021 rerelease runs bots and lets some monsters path around obstacles,
 using a navigation graph per map. Its QuakeC is GPL
 ([id-Software/quake-rerelease-qc](https://github.com/id-Software/quake-rerelease-qc),
 `634eefa`), but the KEX engine that loads the graphs and runs the bots is
-closed. Ironwail binds the three builtins involved as stubs. This is an Icaro
-feature with no reference engine: it must not change how content without
+closed. Ironwail binds the three builtins involved as stubs. So does FTEQW, the
+[reference](../wiki/README.md#the-reference-and-010): its `ex_walkpathtogoal` always
+returns 0, though it reads `.nav` files for its own QuakeC builtin
+`route_calculate` (`server/sv_move.c`). So this is an Icaro
+feature with no reference for its behaviour: it must not change how content without
 `.nav` files plays, and every behaviour this document doesn't take from the
 QC or the data is marked **inferred** or **guessed**.
 
@@ -254,7 +257,7 @@ are evidence, not a specification.
   QuakeShack's 64-wide box started in solid at 47.8% of its own e1m1 nodes.
   Icaro could try the monster's box along a link when the search first meets
   it and cache the result (open, below).
-- Hot path (Golden Rule #4): the open set, costs and path lists are
+- Hot path (no allocations): the open set, costs and path lists are
   preallocated typed arrays sized by the graph at load, and the per-monster
   cache is a pool indexed by edict number.
 

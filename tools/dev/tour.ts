@@ -19,6 +19,7 @@ import {
   type DevOpenOptions,
   type DevSession,
 } from "../../apps/headless/mcp/sessions.ts";
+import { dev_temp_dir } from "./temp_dir.ts";
 
 export type DevTourOptions = {
   base?: string; // as open's; default "librequake"
@@ -81,22 +82,18 @@ export function dev_tour_failed(results: DevTourResult[]): boolean {
 
 /** Every map of the content, as a headless session lists them */
 async function dev_tour_maps(base: string, game: string[]): Promise<string[]> {
-  const session = await dev_open({
+  await using session = await dev_open({
     base,
     ...(game.length === 0 ? {} : { game }),
   });
-  try {
-    const found: { name: string; base: boolean }[] = await session.dev(
-      "files",
-      "maps",
-    );
-    const maps = found.filter((m) => game.length === 0 || m.base === false)
-      .map((m) => m.name);
-    if (maps.length === 0) throw new Error("dev-tour: no maps found");
-    return maps;
-  } finally {
-    await session.close();
-  }
+  const found: { name: string; base: boolean }[] = await session.dev(
+    "files",
+    "maps",
+  );
+  const maps = found.filter((m) => game.length === 0 || m.base === false)
+    .map((m) => m.name);
+  if (maps.length === 0) throw new Error("dev-tour: no maps found");
+  return maps;
 }
 
 /** Tours the maps and resolves with a result per map */
@@ -126,7 +123,7 @@ export async function dev_tour(
   const results: DevTourResult[] = [];
   let session: DevSession | null = null;
   let seen = 0; // the log's position
-  const shots = await Deno.makeTempDir({ prefix: "icaro-tour-" });
+  await using shots = await dev_temp_dir("icaro-tour-");
 
   const result = (map: string | null): DevTourResult => ({
     map,
@@ -163,7 +160,7 @@ export async function dev_tour(
     const from = performance.now();
     await s.map(map);
     // in a browser a shot waits out the pipeline warm-up and draws the view
-    const shot = join(shots, "view.png");
+    const shot = join(shots.path, "view.png");
     if (backend === "browser") await s.shot(shot);
     into.load_ms = Math.round(performance.now() - from);
     await hooks.each?.(s, map);
@@ -234,7 +231,6 @@ export async function dev_tour(
     }
   } finally {
     await (session as DevSession | null)?.close();
-    await Deno.remove(shots, { recursive: true });
   }
   return results;
 }

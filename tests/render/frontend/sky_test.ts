@@ -1,9 +1,27 @@
 // sky.ts: sky textures, skyboxes and drawing the sky.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../../support/assert.ts";
+import * as THREE from "three";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertJson,
+} from "../../support/assert.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
-import { imageLoadExternal, imageLoadTGA } from "../../../src/fs/image.ts";
+import { texelsOf } from "../../support/model_parts.ts";
+import { makeEntity } from "../../support/render_fakes.ts";
+import {
+  type DecodedImage,
+  imageLoadExternal,
+  imageLoadTGA,
+} from "../../../src/fs/image.ts";
+import type {
+  SceneResources,
+  WorldDesc,
+} from "../../../src/platform/ports/scene_port.ts";
+import type { Entity } from "../../../src/sim/entity_types.ts";
+import type { Texture } from "../../../src/sim/model/types_brush.ts";
 import {
   skyBind,
   skyClearAll,
@@ -30,7 +48,7 @@ import { cmdTokenizeString } from "../../../src/console/cmd.ts";
 import { cmdExecuteString } from "../../../src/console/cmd_system.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 import { gl_max_size } from "../../../src/render/shared/cvars.ts";
-import { handPack } from "../../support/hand_pack.ts";
+import { handPack, type HandPackEntry } from "../../support/hand_pack.ts";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 // a namespace: rBuildWorldSky replaces worldSkySlot and worldSkyFirst
@@ -47,7 +65,7 @@ const { instanceKey } = await import(
   "../../../src/render/frontend/instances.ts"
 );
 /** The render key record scene_passes.ts draws a brush entity with. */
-const brushCache = (e) => drawCache(instanceKey(e));
+const brushCache = (e: Entity) => drawCache(instanceKey(e));
 await import("../../../src/render/scene_passes.ts");
 const { r_skywind, rRefdef } = await import(
   "../../../src/render/frontend/refdef.ts"
@@ -57,9 +75,7 @@ const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../../src/sim/model/types_brush.ts"
 );
-const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../../src/sim/limits.ts"
-);
+const { entScaleEncode } = await import("../../../src/sim/limits.ts");
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../../support/render_bind.ts"
 );
@@ -74,17 +90,34 @@ TR_BindClient();
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.
-function assertPixels(image, expected, message) {
+function assertPixels(
+  image: DecodedImage | null,
+  expected: number[],
+  message: string,
+): void {
+  assertExists(image, message);
   assertEqual(image.data.length, expected.length, message + " length");
   for (let i = 0; i < expected.length; i++) {
     assertEqual(image.data[i], expected[i], message + " byte " + i);
   }
 }
 
+interface TgaFields {
+  type: number;
+  width: number;
+  height: number;
+  bpp: number;
+  attributes?: number;
+  id?: number[];
+  colormap?: { entries: number; size: number } | null;
+  body: number[];
+}
+
 // An 18-byte targa header followed by an optional image ID and the data
 function tga(
-  { type, width, height, bpp, attributes = 0, id = [], colormap = null, body },
-) {
+  { type, width, height, bpp, attributes = 0, id = [], colormap = null, body }:
+    TgaFields,
+): Uint8Array {
   const header = new Uint8Array(18);
   header[0] = id.length;
   if (colormap !== null) {
@@ -154,7 +187,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
     bpp: 24,
     body: [0xff, 1, 2, 3],
   }));
-  assertEqual(runs.data.length, 16 * 8 * 4, "128 pixels in one packet load");
+  assertEqual(runs?.data.length, 16 * 8 * 4, "128 pixels in one packet load");
   assertEqual(
     imageLoadTGA(tga({
       type: 10,
@@ -303,14 +336,22 @@ const SUF = ["rt", "bk", "lf", "ft", "up", "dn"];
 
 // Adds gfx/env/<name><suf>.tga faces, each one size x size and filled with
 // its suffix index as the red channel, to an in-memory pak
-function addSkyBox(name, size, { skip = [], sizes = {} } = {}) {
-  const files = [];
-  const blobs = [];
+function addSkyBox(
+  name: string,
+  size: number,
+  { skip = [], sizes = {} }: {
+    skip?: string[];
+    /** Widths other than `size`, by suffix */
+    sizes?: Record<string, number>;
+  } = {},
+): void {
+  const files: HandPackEntry[] = [];
+  const blobs: Uint8Array[] = [];
   let pos = 0;
   for (let i = 0; i < 6; i++) {
     if (skip.includes(SUF[i])) continue;
     const w = sizes[SUF[i]] !== undefined ? sizes[SUF[i]] : size;
-    const body = [];
+    const body: number[] = [];
     for (let p = 0; p < w * size; p++) body.push(0, 0, i + 1); // BGR
     const bytes = tga({
       type: 2,
@@ -339,7 +380,7 @@ function addSkyBox(name, size, { skip = [], sizes = {} } = {}) {
   comAddPack(handPack({ files, data: data.buffer }));
 }
 
-function worldspawn(keys) {
+function worldspawn(keys: string): string {
   return '{\n"classname" "worldspawn"\n' + keys +
     '\n}\n{\n"classname" "info_null"\n"sky" "__test_other_"\n}\n';
 }
@@ -351,7 +392,7 @@ addSkyBox("__test_b/b_", 2, { skip: ["up"] });
 addSkyBox("__test_c/c_", 2, { sizes: { lf: 1 } });
 
 /** The six faces of a box as skyLoadSkyBox reads them */
-function boxFaces(name) {
+function boxFaces(name: string) {
   return Promise.all(
     SUF.map((suf) => imageLoadExternal("gfx/env/" + name + suf + ".tga")),
   ).then((images) => skyLoadSkyBoxFaces(name, images));
@@ -359,11 +400,12 @@ function boxFaces(name) {
 
 Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => {
   const loaded = await boxFaces("__test_a/a_");
+  assertExists(loaded);
   assertEqual(loaded.size, 2, "size");
   const names = ["ft", "bk", "up", "dn", "rt", "lf"];
   for (let i = 0; i < 6; i++) {
     assertEqual(
-      loaded.faces[i][0],
+      loaded.faces[i]?.[0],
       SUF.indexOf(names[i]) + 1,
       "face " + names[i],
     );
@@ -372,18 +414,20 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => 
   // a missing face is null (drawn black); none at all, or mixed sizes, give
   // the scrolling sky
   const partial = await boxFaces("__test_b/b_");
+  assertExists(partial);
   assertEqual(partial.faces[2], null, "missing up face");
-  assertEqual(partial.faces[0][0], 4, "ft still loaded");
+  assertEqual(partial.faces[0]?.[0], 4, "ft still loaded");
   assertEqual(await boxFaces("__test_none/n_"), null, "no faces");
 
   // faces that aren't all square and the same size are stretched to one
   // square, the largest side: the lf face is 1 x 2
   const mixed = await boxFaces("__test_c/c_");
+  assertExists(mixed);
   assertEqual(mixed.size, 2, "mixed size");
-  assertEqual(mixed.faces[5].length, 2 * 2 * 4, "lf stretched");
-  assertEqual(mixed.faces[5][0], SUF.indexOf("lf") + 1, "lf colour kept");
-  assertEqual(mixed.faces[5][4], SUF.indexOf("lf") + 1, "lf second column");
-  assertEqual(mixed.faces[0][0], SUF.indexOf("ft") + 1, "ft as it was");
+  assertEqual(mixed.faces[5]?.length, 2 * 2 * 4, "lf stretched");
+  assertEqual(mixed.faces[5]?.[0], SUF.indexOf("lf") + 1, "lf colour kept");
+  assertEqual(mixed.faces[5]?.[4], SUF.indexOf("lf") + 1, "lf second column");
+  assertEqual(mixed.faces[0]?.[0], SUF.indexOf("ft") + 1, "ft as it was");
 });
 
 Deno.test("Sky_LoadSkyBoxFaces keeps the faces within gl_max_size", async () => {
@@ -391,14 +435,15 @@ Deno.test("Sky_LoadSkyBoxFaces keeps the faces within gl_max_size", async () => 
   try {
     gl_max_size.value = 1;
     const loaded = await boxFaces("__test_a/a_");
+    assertExists(loaded);
     assertEqual(loaded.size, 1, "size");
     for (let i = 0; i < 6; i++) {
-      assertEqual(loaded.faces[i].length, 4, "face " + i);
+      assertEqual(loaded.faces[i]?.length, 4, "face " + i);
     }
-    assertEqual(loaded.faces[0][0], SUF.indexOf("ft") + 1, "colour kept");
+    assertEqual(loaded.faces[0]?.[0], SUF.indexOf("ft") + 1, "colour kept");
 
     gl_max_size.value = 0; // no cap
-    assertEqual((await boxFaces("__test_a/a_")).size, 2, "uncapped");
+    assertEqual((await boxFaces("__test_a/a_"))?.size, 2, "uncapped");
   } finally {
     gl_max_size.value = old;
   }
@@ -418,23 +463,30 @@ Deno.test("Sky_LoadSkyBoxFaces caps a stretched box whatever gl_max_size is", ()
       null,
       null,
     ]);
+    assertExists(loaded);
     assertEqual(loaded.size, 2048, "capped");
     const face = loaded.faces.find((f) => f !== null);
-    assertEqual(face.length, 2048 * 2048 * 4, "one face");
+    assertEqual(face?.length, 2048 * 2048 * 4, "one face");
   } finally {
     gl_max_size.value = old;
   }
 });
+
+/** The texels of face `i` of a box, which three types as unknown */
+function faceTexels(box: THREE.CubeTexture, i: number) {
+  const face: unknown = box.image[i];
+  assertInstanceOf(face, THREE.Texture);
+  return texelsOf(face);
+}
 
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {
   try {
     await skyNewMap(worldspawn('"_sky" "__test_a/a_"'));
     const sky = rSkyBox();
     if (sky === null) throw new Error("_sky: expected a skybox");
-    const images = sky.image;
-    assertEqual(images.length, 6, "cubemap faces");
-    assertEqual(images[0].image.data[0], 4, "+X is ft");
-    assertEqual(images[4].image.data[0], 1, "+Z is rt");
+    assertEqual(sky.image.length, 6, "cubemap faces");
+    assertEqual(faceTexels(sky, 0)[0], 4, "+X is ft");
+    assertEqual(faceTexels(sky, 4)[0], 1, "+Z is rt");
 
     // the same box on the next map is reused
     await skyNewMap(worldspawn('"sky " "__test_a/a_"'));
@@ -477,8 +529,10 @@ Deno.test("Sky_NewMap drops a box whose faces arrive after the next map loaded",
 });
 
 /** Runs fn with the sky bound to resources that record the calls it gets. */
-async function withRecorder(fn) {
-  const calls = [];
+async function withRecorder(
+  fn: (take: () => string) => Promise<void>,
+): Promise<void> {
+  const calls: string[] = [];
   let next = 50;
   skyBind({
     createCubeTexture: (size, faces) => {
@@ -487,7 +541,7 @@ async function withRecorder(fn) {
     },
     setSkyBox: (cube) => calls.push("show " + cube),
     disposeTexture: (handle) => calls.push("free " + handle),
-  });
+  } as Partial<SceneResources> as SceneResources);
   const take = () => calls.splice(0).join(", ");
   try {
     await fn(take);
@@ -538,12 +592,12 @@ Deno.test("the box's calls: made once, hidden before it is freed, a late one nev
 
 // The sky command doesn't return its fetch: with the faces in the pak and no
 // loose paths to read from disk, it settles within one macrotask
-function settle() {
+function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 Deno.test("The sky command reports, loads, and retries a box that failed", async () => {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   const loosePaths = comGetLooseFileBasePaths();
   comSetLooseFileBasePaths([]); // the missing faces fail without a disk read
@@ -581,7 +635,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
 });
 
 Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () => {
-  const read = [];
+  const read: (string | URL)[] = [];
   const readFile = Deno.readFile;
   const loosePaths = comGetLooseFileBasePaths();
   comSetLooseFileBasePaths(["static/__sky/"]);
@@ -652,15 +706,15 @@ function makeSkyModel(dist = 0, both = true) {
  * Builds the world's sky batch of `n` surfaces, of which those in `sky` are
  * sky, a triangle each (rBuildWorldSky).
  */
-function makeWorldSky(n, sky) {
+function makeWorldSky(n: number, sky: number[]): void {
   const desc = {
     numSurfaces: n,
-    flags: new Uint32Array(n),
-    order: new Int32Array(n),
-    vertexCount: new Uint32Array(n),
-    firstVertex: new Uint32Array(n),
+    flags: new Uint8Array(n),
+    order: new Float64Array(n),
+    vertexCount: new Int32Array(n),
+    firstVertex: new Int32Array(n),
     position: new Float32Array(n * 9),
-  };
+  } as Partial<WorldDesc> as WorldDesc;
   for (const k of sky) {
     desc.flags[k] = 1; // WORLD_SURF_SKY
     desc.vertexCount[k] = 3;
@@ -671,7 +725,7 @@ function makeWorldSky(n, sky) {
 }
 
 /** Runs fn with a world of nothing but the given textures. */
-function withWorld(textures, fn) {
+function withWorld(textures: (Texture | null)[], fn: () => void): void {
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = frontState.rWorldEntity;
   const oldSkyTextureNum = frontState.skytexturenum;
@@ -679,7 +733,7 @@ function withWorld(textures, fn) {
 
   try {
     gl_texsort.value = 1;
-    frontState.rWorldEntity = { model: null, frame: 0 };
+    frontState.rWorldEntity = makeEntity();
     cl.worldmodel = makeBrushModel({
       root: { contents: -2 }, // CONTENTS_SOLID: nothing to recurse into
       surfaces: [],
@@ -710,8 +764,10 @@ Deno.test("the sky surfaces in the walk's list are drawn, and no others", () => 
       gl_rsurf.rDrawWorld();
 
       const geometry = rWorldSkyGeometry();
-      const slot = (k) => skyChain.worldSkyFirst[skyChain.worldSkySlot[k]];
-      const listed = (k) => [slot(k), slot(k) + 1, slot(k) + 2];
+      assertExists(geometry?.index);
+      const slot = (k: number) =>
+        skyChain.worldSkyFirst[skyChain.worldSkySlot[k]];
+      const listed = (k: number) => [slot(k), slot(k) + 1, slot(k) + 2];
       // 2 is no sky, and 5 is past the list's count
       assertJson(
         Array.from(geometry.index.array.slice(0, geometry.drawRange.count)),
@@ -743,17 +799,22 @@ Deno.test("the sky surfaces in the walk's list are drawn, and no others", () => 
 // moved into world space.
 Deno.test("a brush entity's sky faces are drawn in world space", () => {
   const model = makeSkyModel();
-  const makeEntity = (x) => ({
-    origin: new Float32Array([x, 0, 0]),
-    angles: new Float32Array(3),
-    frame: 0,
-    scale: ENTSCALE_DEFAULT,
-    model,
-  });
-  const meshOf = (entity, i) => brushCache(entity).brushSky.faces[i]._skyMesh;
-  const vertex = (mesh, i) =>
-    Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
-      .map((v) => Math.round(v)).join(" ");
+  const entityAt = (x: number) =>
+    makeEntity({ origin: new Float32Array([x, 0, 0]), model });
+  const skyOf = (entity: Entity) => {
+    const { brushSky } = brushCache(entity);
+    assertExists(brushSky, "no sky faces");
+    return brushSky;
+  };
+  const meshOf = (entity: Entity, i: number) => skyOf(entity).faces[i]._skyMesh;
+  const vertex = (
+    mesh: { geometry: THREE.BufferGeometry } | null | undefined,
+    i: number,
+  ) => {
+    assertExists(mesh);
+    const { array } = mesh.geometry.attributes.position;
+    return [0, 1, 2].map((k) => Math.round(array[i * 3 + k])).join(" ");
+  };
   const oldVieworg = Array.from(threeTables.view.origin);
   const oldModels = cl.modelPrecache.slice();
 
@@ -764,15 +825,16 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       gl_rsurf.rDrawWorld(); // creates the world group
       loadBrushModels();
 
-      const entity = makeEntity(100);
+      const entity = entityAt(100);
       drawBrush(entity, brushCache(entity));
       const mesh = meshOf(entity, 0);
-      assert(mesh != null && mesh.parent !== null, "sky face is not drawn");
+      assertExists(mesh, "sky face is not drawn");
+      assert(mesh.parent !== null, "sky face is not drawn");
       assert(meshOf(entity, 1) == null, "back-facing sky face was drawn");
       assert(vertex(mesh, 2) === "164 0 0", `at origin: ${vertex(mesh, 2)}`);
 
       // a second entity of the same model has geometry of its own
-      const other = makeEntity(300);
+      const other = entityAt(300);
       threeTables.view.origin.set([300, 10, 10]);
       drawBrush(other, brushCache(other));
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
@@ -786,8 +848,9 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       drawBrush(entity, brushCache(entity));
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
-      const second = brushCache(entity).brushSky.faces[0]._skyGeoCache2;
+      const second = skyOf(entity).faces[0]._skyGeoCache2;
       assert(vertex(second, 2) === "200 64 0", "the cloud layer's own moved");
+      assertExists(geometry.boundingSphere);
       const center = geometry.boundingSphere.center;
       assert(center.x > 150, "bounding sphere was not updated");
 
@@ -798,7 +861,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
 
       // seen from between the face's plane and the scaled face's: behind it
-      const raised = makeEntity(0);
+      const raised = entityAt(0);
       raised.model = makeSkyModel(8);
       raised.scale = entScaleEncode(2);
       threeTables.view.origin.set([0, 0, 12]);
@@ -814,7 +877,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
         brushCache(other).brushSky !== before,
         "the old model's sky stayed",
       );
-      assertEqual(brushCache(other).brushSky.faces.length, 1);
+      assertEqual(skyOf(other).faces.length, 1);
 
       // a frame without the entity takes its sky out of the scene
       gl_rsurf.rDrawWorld();
@@ -831,9 +894,9 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 
 // Quakespasm-Spiked gl_sky.c Sky_SkyRoomCommand_f and gl_rmain.c's camera
 Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((s) => printed.push(s), () => {});
-  const command = (line) => {
+  const command = (line: string) => {
     printed.length = 0;
     cmdTokenizeString(line);
     skySkyRoomCommandF();
@@ -886,10 +949,10 @@ Deno.test("skyTurnView turns a view about an axis, a zero axis being up, and lea
 });
 
 /** A pak of loose text files, by name */
-function addTextFiles(texts) {
+function addTextFiles(texts: Record<string, string>): void {
   const encoder = new TextEncoder();
   const blobs = Object.values(texts).map((text) => encoder.encode(text));
-  const files = [];
+  const files: HandPackEntry[] = [];
   let pos = 0;
   Object.keys(texts).forEach((name, i) => {
     files.push({ name, filepos: pos, filelen: blobs[i].length });
@@ -911,8 +974,8 @@ addTextFiles({
 skyInit();
 
 /** Runs a console command; what it printed */
-function command(line) {
-  const printed = [];
+function command(line: string): string {
+  const printed: string[] = [];
   conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(fmt.replace("%s", () => String(args.shift()))),
@@ -927,13 +990,13 @@ function command(line) {
 }
 
 /** skywind's "current values", as [distance, yaw, period, pitch] */
-function windValues() {
+function windValues(): string {
   return [...command("skywind").matchAll(/is "([^"]*)"/g)].map((m) => m[1])
     .join(" ");
 }
 
 /** Runs `test` with a backend for boxes, and puts the wind back after */
-async function withWind(test) {
+async function withWind(test: () => Promise<void>): Promise<void> {
   const loosePaths = comGetLooseFileBasePaths();
   comSetLooseFileBasePaths([]); // a box without a wind file asks no disk
   skyBind(threeResources);
@@ -982,7 +1045,7 @@ Deno.test("the skywind commands change the shown box's wind", async () => {
 
 Deno.test("a pak's box asks no disk for a wind file it lacks", async () => {
   await withWind(async () => {
-    const read = [];
+    const read: (string | URL)[] = [];
     const readFile = Deno.readFile;
     comSetLooseFileBasePaths(["static/__sky/"]);
     Deno.readFile = (url) => {
