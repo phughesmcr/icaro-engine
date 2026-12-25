@@ -1,9 +1,17 @@
 // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { assertEqual } from "../../support/assert.ts";
+import type {
+  ClientPic,
+  ClientServices,
+} from "../../../src/game-api/game_module.ts";
+import type { GLPic } from "../../../src/platform/ports/draw2d_port.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../support/assert.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
@@ -27,6 +35,7 @@ import {
   TC_SetState,
   TC_StateTest,
 } from "../../support/client_bind.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 
 await import("../../support/server_calls.ts");
 const server = await import("../../../src/sim/rules_cvars.ts");
@@ -40,16 +49,25 @@ for (const v of [server.fraglimit, server.timelimit, server.teamplay]) {
 menu.mInit();
 
 // Draw stubs: record every pic the menu draws as "name@x,y"
-const drawn = [];
+const drawn: string[] = [];
 let characters = ""; // what the menu printed in text
-const pic = (name) => ({ name: name, width: 320, height: 200 });
+class NamedPic implements GLPic {
+  readonly width = 320;
+  readonly height = 200;
+
+  constructor(readonly name: string) {}
+}
+const pic = (name: string) => new NamedPic(name);
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
 );
-const mx = (x) => x - ((drawGetVirtualWidth() - 320) >> 1);
-const my = (y) => y - ((drawGetVirtualHeight() - 200) >> 1);
-const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
+const mx = (x: number) => x - ((drawGetVirtualWidth() - 320) >> 1);
+const my = (y: number) => y - ((drawGetVirtualHeight() - 200) >> 1);
+const record = (x: number, y: number, p: ClientPic) => {
+  assertInstanceOf(p, NamedPic);
+  drawn.push(p.name + "@" + mx(x) + "," + my(y));
+};
 const FILE_STATE = {
   cls: { state: 0, demoplayback: false, demonum: -1 },
   sv: { active: false },
@@ -57,21 +75,26 @@ const FILE_STATE = {
 };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
-TC_BindClient({
-  drawCachePic: pic,
-  drawPic: record,
-  drawTransPic: record,
-  drawSubPic: (x, y, p, srcY, srcH, srcX, srcW) =>
-    drawn.push(
-      p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH +
-        (srcW === p.width ? "" : " of " + srcX + "+" + srcW) + "]",
-    ),
-  drawCharacter: (_x, _y, num) => {
-    characters += String.fromCharCode(num & 127);
-  },
-  drawFadeScreen: () => {},
-});
+const stateTest = (name: string, fn: () => void) =>
+  TC_StateTest(name, FILE_STATE, fn);
+TC_BindClient(
+  {
+    drawCachePic: pic,
+    drawPic: record,
+    drawTransPic: record,
+    drawSubPic: (x, y, p, srcY, srcH, srcX, srcW) => {
+      assertInstanceOf(p, NamedPic);
+      drawn.push(
+        p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH +
+          (srcW === p.width ? "" : " of " + srcX + "+" + srcW) + "]",
+      );
+    },
+    drawCharacter: (_x, _y, num) => {
+      characters += String.fromCharCode(num & 127);
+    },
+    drawFadeScreen: () => {},
+  } satisfies Partial<ClientServices>,
+);
 
 function draw() {
   drawn.length = 0;
@@ -83,18 +106,17 @@ function draw() {
 // The main menu draws the cursor dot at 32 + cursor * 20 (menu.c M_Main_Draw)
 function mainCursor() {
   const dot = draw().find((d) => d.startsWith("gfx/menudot"));
+  assertExists(dot);
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
 // canvas.ts sizes the 2D screen from window; the menu is left closed
-function withMenu(fn) {
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+function withMenu(fn: () => void): void {
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
   try {
     fn();
   } finally {
     keyState.keyDest = keyCodes.key_game;
-    if (!hadWindow) delete globalThis.window;
   }
 }
 
@@ -220,8 +242,7 @@ stateTest(
 stateTest(
   "the main menu has a Launcher row where menu_launcher is registered",
   () => {
-    const hadWindow = "window" in globalThis;
-    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+    using _window = stubGlobal("window", { devicePixelRatio: 1 });
     let ran = 0;
     try {
       cmd.cmdExecuteString("menu_main");
@@ -268,7 +289,6 @@ stateTest(
     } finally {
       FILE_STATE.sv.active = false;
       cmd.cmdRemoveCommand("menu_launcher");
-      if (!hadWindow) delete globalThis.window;
     }
   },
 );
@@ -321,7 +341,7 @@ stateTest(
 
 // A gfx/mainmenu.lmp whose mMainLetters is `letters`: all transparent but for
 // 16 pixels of one row of its E, which are enough to give any CRC
-function mainMenu(letters) {
+function mainMenu(letters: number): Uint8Array {
   const lmp = new Uint8Array(8 + 240 * 112).fill(255);
   const view = new DataView(lmp.buffer);
   view.setInt32(0, 240, true);
@@ -336,7 +356,7 @@ function mainMenu(letters) {
 }
 
 /** Mounts files as a game's pak, above the ones before, and opens the menu */
-function mainRowsWith(files) {
+function mainRowsWith(files: Record<string, Uint8Array>): string[] {
   const modified = comArgsState.comModified;
   const pak = Pak_Write(
     Object.entries(files).map(([name, data]) => ({ name, data })),
@@ -355,7 +375,8 @@ stateTest(
       TC_SetState({ sv: { active: true } });
       menu.mSetContinuePic(pic(menu.M_CONTINUE_PIC));
       const own = new Uint8Array(8);
-      const letters = (rows) => rows.filter((r) => r.includes(" of "));
+      const letters = (rows: string[]) =>
+        rows.filter((r) => r.includes(" of "));
 
       let rows = mainRowsWith({
         "gfx/mainmenu.lmp": mainMenu(menu.LETTERS_LIBREQUAKE),

@@ -1,8 +1,8 @@
 // Options > Advanced (web-only): the cvar table's stepping and clamping, and
 // the pages driven by keys and taps.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "../../support/client_bind.ts";
 import {
@@ -16,6 +16,7 @@ import {
   mCvarItemSnap,
   mCvarItemStep,
   mCvarWhenApplies,
+  type MenuCvarItem,
 } from "../../../src/ui/menu/cvars.ts";
 
 const bob = {
@@ -148,14 +149,14 @@ Deno.test("advanced menu: slider fractions and value text", () => {
 // choices, or 0/1 for a toggle. This catches typos such as gl_doubleeyes (the
 // JS name) for gl_doubleeys (the console name).
 Deno.test("advanced menu: every row is a real cvar whose default the row can reach", async () => {
-  const defaults = new Map();
+  const defaults = new Map<string, number>();
   // Either quote and any spacing, so the patterns hold with or without
   // deno fmt's layout. Group 2 is the name and group 4 the default
   const patterns = [
     /name:\s*(['"])([A-Za-z0-9_]+)\1,\s*string:\s*(['"])([^'"]*)\3/g,
     /new Cvar\(\s*(['"])([A-Za-z0-9_]+)\1,\s*(['"])([^'"]*)\3/g,
   ];
-  async function scanDir(dirURL) {
+  async function scanDir(dirURL: URL): Promise<void> {
     for await (const entry of Deno.readDir(dirURL)) {
       if (entry.isDirectory === true) {
         await scanDir(new URL(entry.name + "/", dirURL));
@@ -230,6 +231,7 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
       }
 
       const def = defaults.get(item.cvar);
+      assertExists(def);
       if (mCvarItemIsSlider(item)) {
         assertEqual(
           mCvarItemSnap(item, def),
@@ -292,7 +294,7 @@ Deno.test("advanced menu: when hides local rows online and single-player rows in
 Deno.test("advanced menu: the Developer and Local game pages are hidden online", () => {
   for (const title of ["Developer", "Local game"]) {
     const page = advancedPages.find((p) => p.title === title);
-    assertEqual(page !== undefined, true, title + " page exists");
+    assertExists(page, title + " page exists");
     assertEqual(page.when, "local", title + " page is local only");
   }
 });
@@ -316,7 +318,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never
   // registered, so the page leaves it out.
-  const items = [
+  const items: MenuCvarItem[] = [
     { label: "Slider", cvar: "test_adv_slider", min: -90, max: -45, step: 5 },
     {
       label: "Choice",
@@ -339,8 +341,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     "the test page fits the row buffers",
   );
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
   // The test page stands in for the last page, as the page list is sized
   // from the real pages at import
   const last = advancedPages.length - 1;
@@ -365,13 +366,17 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     }
 
     cvar.cvarSet("test_adv_slider", "-70");
-    const value = (name) => cvar.cvarFindVar(name).value;
+    const value = (name: string) => {
+      const found = cvar.cvarFindVar(name);
+      assertExists(found, name);
+      return found.value;
+    };
 
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    const tap = (vx, vy) =>
+    const tap = (vx: number, vy: number) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
-    const row = (r) => 48 + r * 8 + 4;
+    const row = (r: number) => 48 + r * 8 + 4;
 
     // Options row 15 opens the page list; the test page is its last row
     cmd.cmdExecuteString("menu_options");
@@ -542,6 +547,5 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   } finally {
     TC_RestoreState();
     advancedPages[last] = realLast;
-    if (!hadWindow) delete globalThis.window;
   }
 });

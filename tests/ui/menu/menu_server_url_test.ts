@@ -1,8 +1,9 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import "../../support/page_hooks.ts";
 import { assertEqual } from "../../support/assert.ts";
-import { pagedRows } from "../../support/menu_pages.ts";
+import { menuRows, pagedRows } from "../../support/menu_pages.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
+import type { NetRoomConfig } from "../../../src/net/transports.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
@@ -21,6 +22,7 @@ const menu_state_ns = await import(
 );
 import {
   localServer,
+  type LocalServerLink,
   setLocalServerLink,
 } from "../../../src/host/local_server.ts";
 import * as cvar from "../../../src/console/cvar.ts";
@@ -36,31 +38,14 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 const sys = await import("../../../src/platform/sys.ts");
 
-// Replace a global for the length of fn, then put it back.
-async function withGlobals(globals, fn) {
-  const saved = {};
-  for (const name of Object.keys(globals)) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-    Object.defineProperty(globalThis, name, {
-      value: globals[name],
-      configurable: true,
-      writable: true,
-    });
-  }
-
-  try {
-    await fn();
-  } finally {
-    for (const name of Object.keys(globals)) {
-      if (saved[name] !== undefined) {
-        Object.defineProperty(globalThis, name, saved[name]);
-      } else delete globalThis[name];
-    }
-  }
+function fakeLocation(search: string) {
+  return { origin: "https://example.test", pathname: "/play/", search: search };
 }
 
-function fakeLocation(search) {
-  return { origin: "https://example.test", pathname: "/play/", search: search };
+/** Runs fn on a page opened with this query string */
+function withSearch(search: string, fn: () => void): void {
+  using _location = stubGlobal("location", fakeLocation(search));
+  fn();
 }
 
 // Fake `connect` and `bind` commands that record what reaches them.
@@ -120,56 +105,53 @@ Deno.test("Sys_ParseLobbyURL accepts a WebSocket lobby with a plain path, and no
   }
 });
 
-Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, adds room= and drops the rest", async () => {
-  await withGlobals({
-    location: fakeLocation(
-      "?server=wss%3A%2F%2Flobby.example%2Fmp&game=rogue&room=OLD1&foo=1",
-    ),
-  }, () => {
-    const server = "&server=wss%3A%2F%2Flobby.example%2Fmp";
-    try {
-      sys.sysSetPageContent("id1", ["rogue"]);
-      assertEqual(
-        sys.sysPageURL("AB12"),
-        "https://example.test/play/?room=AB12&base=id1&game=rogue" + server,
-        "room, content and server",
-      );
-      assertEqual(
-        sys.sysPageURL(null),
-        "https://example.test/play/?base=id1&game=rogue" + server,
-        "cleared room keeps base, game and server",
-      );
-      sys.sysSetPageContent("icaro", ["mygame"]);
-      assertEqual(
-        sys.sysPageURL(null),
-        "https://example.test/play/?base=icaro&game=mygame" + server,
-        "a game over Icaro's base: a reload doesn't ask for id's data",
-      );
-      sys.sysSetPageContent("librequake");
-      assertEqual(
-        sys.sysPageURL("AB12"),
-        "https://example.test/play/?room=AB12&base=librequake" + server,
-        "LibreQuake played without the address's pack: the link has none",
-      );
-      assertEqual(
-        sys.sysPageURL(null),
-        "https://example.test/play/?" + server.slice(1),
-        "no game directory: the launcher's own pick stands",
-      );
-    } finally {
-      sys.sysSetPageContent(null);
-    }
-  });
-  await withGlobals({
-    location: fakeLocation("?server=%22;bind%20w%20quit;%22&room=OLD1"),
-  }, () => {
+Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, adds room= and drops the rest", () => {
+  withSearch(
+    "?server=wss%3A%2F%2Flobby.example%2Fmp&game=rogue&room=OLD1&foo=1",
+    () => {
+      const server = "&server=wss%3A%2F%2Flobby.example%2Fmp";
+      try {
+        sys.sysSetPageContent("id1", ["rogue"]);
+        assertEqual(
+          sys.sysPageURL("AB12"),
+          "https://example.test/play/?room=AB12&base=id1&game=rogue" + server,
+          "room, content and server",
+        );
+        assertEqual(
+          sys.sysPageURL(null),
+          "https://example.test/play/?base=id1&game=rogue" + server,
+          "cleared room keeps base, game and server",
+        );
+        sys.sysSetPageContent("icaro", ["mygame"]);
+        assertEqual(
+          sys.sysPageURL(null),
+          "https://example.test/play/?base=icaro&game=mygame" + server,
+          "a game over Icaro's base: a reload doesn't ask for id's data",
+        );
+        sys.sysSetPageContent("librequake");
+        assertEqual(
+          sys.sysPageURL("AB12"),
+          "https://example.test/play/?room=AB12&base=librequake" + server,
+          "LibreQuake played without the address's pack: the link has none",
+        );
+        assertEqual(
+          sys.sysPageURL(null),
+          "https://example.test/play/?" + server.slice(1),
+          "no game directory: the launcher's own pick stands",
+        );
+      } finally {
+        sys.sysSetPageContent(null);
+      }
+    },
+  );
+  withSearch("?server=%22;bind%20w%20quit;%22&room=OLD1", () => {
     assertEqual(
       sys.sysPageURL("AB12"),
       "https://example.test/play/?room=AB12",
       "invalid server dropped",
     );
   });
-  await withGlobals({ location: fakeLocation("?room=OLD1") }, () => {
+  withSearch("?room=OLD1", () => {
     assertEqual(
       sys.sysPageURL(null),
       "https://example.test/play/",
@@ -178,25 +160,22 @@ Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, a
   });
 });
 
-Deno.test("Sys_LeaveGameURL takes room= off the address, except once when it is kept", async () => {
+Deno.test("Sys_LeaveGameURL takes room= off the address, except once when it is kept", () => {
   const replaced: unknown[] = [];
-  await withGlobals({
-    location: fakeLocation("?room=AB12"),
-    history: {
-      replaceState: (_data: unknown, _unused: string, url: unknown) =>
-        replaced.push(url),
-    },
-  }, () => {
-    sys.sysKeepGameURL(true);
-    sys.sysLeaveGameURL();
-    assertEqual(replaced.length, 0, "a room being brought back stays");
-    sys.sysLeaveGameURL();
-    assertEqual(
-      replaced.join(),
-      "https://example.test/play/",
-      "the next game leaves the room",
-    );
+  using _location = stubGlobal("location", fakeLocation("?room=AB12"));
+  using _history = stubGlobal("history", {
+    replaceState: (_data: unknown, _unused: string, url: unknown) =>
+      replaced.push(url),
   });
+  sys.sysKeepGameURL(true);
+  sys.sysLeaveGameURL();
+  assertEqual(replaced.length, 0, "a room being brought back stays");
+  sys.sysLeaveGameURL();
+  assertEqual(
+    replaced.join(),
+    "https://example.test/play/",
+    "the next game leaves the room",
+  );
 });
 
 // Start Game
@@ -208,84 +187,120 @@ const OPTIONS = {
   fraglimit: 40,
   timelimit: 15,
 };
-const hosted = [];
-const pageUrls = [];
+const hosted: NetRoomConfig[] = [];
+const pageUrls: string[] = [];
 let canHost = true;
-let hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
+let hostReply: () => Promise<unknown> = () =>
+  Promise.resolve({ id: "ABCD2345", public: true });
 
 function initMenu() {
   common.comInit(); // registered cvar, read by the episode list
   keys.keyInit();
   menu.mInit();
-  TC_BindClient({
-    netMultiplayerAvailable: () => true,
-    netLobbyServer: () =>
-      sys.sysParseLobbyURL(
-        new URLSearchParams(globalThis.location.search).get("server"),
-      ),
-    netCanHostInBrowser: () => canHost,
-    netQueryRooms: () => Promise.resolve({ publicRooms: true, rooms: [] }),
-    netHostRoom: (config) => {
-      hosted.push(config);
-      return hostReply();
-    },
-  });
+  TC_BindClient(
+    {
+      netMultiplayerAvailable: () => true,
+      netLobbyServer: () =>
+        sys.sysParseLobbyURL(
+          new URLSearchParams(globalThis.location.search).get("server"),
+        ),
+      netCanHostInBrowser: () => canHost,
+      netQueryRooms: () => Promise.resolve({ publicRooms: true, rooms: [] }),
+      netHostRoom: (config) => {
+        hosted.push(config);
+        return hostReply();
+      },
+    } satisfies Partial<ClientServices>,
+  );
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ROOM_URL =
   "https://example.test/play/?room=ABCD2345&server=wss%3A%2F%2Flobby.example%2Fmp";
 
+const unused = () => {
+  throw new Error("these menus don't call it");
+};
+/** A Worker's link: the menus only ask whether there is one */
+const LINK: LocalServerLink = {
+  command: unused,
+  ran: unused,
+  spawn: unused,
+  spawning: false,
+  shutdown: unused,
+  autosave: unused,
+  invalidateSave: unused,
+  lastSave: null,
+  viewthing: unused,
+};
+
+interface StartGame {
+  /** the page's query string */
+  search?: string;
+  link: LocalServerLink | null;
+  /** runs once the room is hosted, before the page is put back */
+  then?: () => void | Promise<void>;
+}
+
 /** Opens Start Game, sets the options and presses begin game */
 async function beginGame(
-  { search = "?server=wss://lobby.example/mp", link, then = () => {} },
-) {
+  { search = "?server=wss://lobby.example/mp", link, then = () => {} }:
+    StartGame,
+): Promise<string[]> {
   initCommands();
   // The client registers these in hostInitLocal, which this test doesn't run
+  for (
+    const rule of [
+      rules.coop,
+      rules.teamplay,
+      rules.skill,
+      rules.fraglimit,
+      rules.timelimit,
+    ]
+  ) {
+    if (cvar.cvarFindVar(rule.name) === null) cvar.cvarRegisterVariable(rule);
+  }
   for (const [name, value] of Object.entries(OPTIONS)) {
-    if (cvar.cvarFindVar(name) === null) {
-      cvar.cvarRegisterVariable(rules[name]);
-    }
     cvar.cvarSet(name, String(value));
   }
   initMenu();
   hosted.length = 0;
   pageUrls.length = 0;
-  const commands = [];
+  const commands: string[] = [];
   const location = fakeLocation(search);
-  const replaceState = (_state, _title, url) => {
+  const replaceState = (_state: unknown, _title: string, url: string) => {
     pageUrls.push(url);
     location.search = new URL(url).search;
   };
-  await withGlobals({ location, history: { replaceState } }, async () => {
-    try {
-      setLocalServerLink(localServer(), link);
-      cmd.cmdExecuteString("menu_gameoptions");
-      await settle(); // the lobby says it has a list: Listed is shown
-      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // Max players
-      for (let i = 0; i < 20; i++) {
-        menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
-      }
-      menu_dispatch.mKeydown(keyCodes.K_UPARROW);
-      menu_dispatch.mKeydown(keyCodes.K_UPARROW); // Listed
+  using _location = stubGlobal("location", location);
+  using _history = stubGlobal("history", { replaceState });
+  try {
+    setLocalServerLink(localServer(), link);
+    cmd.cmdExecuteString("menu_gameoptions");
+    await settle(); // the lobby says it has a list: Listed is shown
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // Max players
+    for (let i = 0; i < 20; i++) {
       menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
-      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // begin game
-      menu_dispatch.mKeydown(keyCodes.K_ENTER);
-      cmd.cbufExecute((line) => commands.push(line));
-      await settle();
-      await then();
-    } finally {
-      setLocalServerLink(null, null);
-      cmd.cbufInit();
-      keyState.keyDest = keyCodes.key_game;
     }
-  });
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW); // Listed
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // begin game
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute((line) => commands.push(line));
+    await settle();
+    await then();
+  } finally {
+    setLocalServerLink(null, null);
+    cmd.cbufInit();
+    keyState.keyDest = keyCodes.key_game;
+  }
   return commands;
 }
 
 Deno.test("Start Game starts a listen server and registers the room with the lobby", async () => {
   hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
-  const commands = await beginGame({ link: {} });
+  const commands = await beginGame({ link: LINK });
   assertEqual(
     commands.map((line) => line.trim().split(" ")[0]).join(" "),
     "maxplayers listen noexit samelevel map",
@@ -303,24 +318,33 @@ Deno.test("Start Game starts a listen server and registers the room with the lob
   assertEqual(pageUrls.join(), ROOM_URL, "the address to share");
 });
 
-const rowValue = (id) =>
-  menu_dispatch.mMenuRows().find((row) => row.id === id)?.value;
+const rowValue = (id: string) => menuRows().find((row) => row.id === id)?.value;
+
+/** Presses Enter on the invite in a browser with this navigator; its status */
+async function shareInvite(navigator: unknown): Promise<string | undefined> {
+  using _navigator = stubGlobal("navigator", navigator);
+  menu_dispatch.mKeydown(keyCodes.K_ENTER);
+  await settle();
+  return menuRows().find((row) => row.id === "invite.status")?.label;
+}
 
 Deno.test("a host's invite shares the room's link, or copies it, and always shows it", async () => {
   hostReply = () => Promise.resolve({ id: "ABCD2345", public: false });
-  const calls = [];
-  const refuse = (name) => () => {
+  const calls: string[] = [];
+  const refuse = (name: string) => () => {
     calls.push(name);
     return Promise.reject(new DOMException("no", "NotAllowedError"));
   };
-  const share = (data) => Promise.resolve(void calls.push("share " + data.url));
-  const writeText = (text) => Promise.resolve(void calls.push("copy " + text));
+  const share = (data: { url: string }) =>
+    Promise.resolve(void calls.push("share " + data.url));
+  const writeText = (text: string) =>
+    Promise.resolve(void calls.push("copy " + text));
   const closeSheet = () =>
     Promise.reject(new DOMException("closed", "AbortError"));
   shellInstall(shellWebDriver);
   try {
     await beginGame({
-      link: {},
+      link: LINK,
       then: async () => {
         for (
           const [navigator, want, says] of [
@@ -339,18 +363,12 @@ Deno.test("a host's invite shares the room's link, or copies it, and always show
             ],
             // a plain http:// page
             [{}, "", "Can't share here: use the code above"],
-          ]
+          ] as const
         ) {
           calls.length = 0;
-          await withGlobals({ navigator }, async () => {
-            menu_dispatch.mKeydown(keyCodes.K_ENTER);
-            await settle();
-          });
+          const status = await shareInvite(navigator);
           assertEqual(calls.join(), want, "where the link went");
-          const status = menu_dispatch.mMenuRows().find((row) =>
-            row.id === "invite.status"
-          );
-          assertEqual(status?.label ?? null, says, "what the screen says");
+          assertEqual(status ?? null, says, "what the screen says");
           assertEqual(rowValue("invite.code"), "ABCD2345", "the code");
           assertEqual(rowValue("invite.link"), ROOM_URL, "the link");
         }
@@ -363,8 +381,8 @@ Deno.test("a host's invite shares the room's link, or copies it, and always show
 
 Deno.test("an itch.io game's invite is its itch page, shown to type where it can't be copied", async () => {
   hostReply = () => Promise.resolve({ id: "ABCD2345", public: false });
-  const copied = [];
-  const writeText = (text) => Promise.resolve(void copied.push(text));
+  const copied: string[] = [];
+  const writeText = (text: string) => Promise.resolve(void copied.push(text));
   const refuse = () =>
     Promise.reject(new DOMException("no", "NotAllowedError"));
   shellInstall(shellWebDriver);
@@ -383,36 +401,28 @@ Deno.test("an itch.io game's invite is its itch page, shown to type where it can
       ]
     ) {
       const document = {
-        querySelector: (selector) =>
+        querySelector: (selector: string) =>
           selector === 'meta[name="icaro-itch"]' ?
             { getAttribute: () => url } :
             null,
       };
-      await withGlobals({ document }, () =>
-        beginGame({
-          link: {},
-          then: async () => {
-            const link = url + "?room=ABCD2345";
-            assertEqual(rowValue("invite.link"), link, "the link");
-            assertEqual(rowValue("invite.code"), "ABCD2345", "the code");
-            assertEqual(pageUrls.join(), ROOM_URL, "the page's own address");
-            const says = async (navigator) => {
-              await withGlobals({ navigator }, async () => {
-                menu_dispatch.mKeydown(keyCodes.K_ENTER);
-                await settle();
-              });
-              return menu_dispatch.mMenuRows()
-                .find((row) => row.id === "invite.status")?.label;
-            };
-            assertEqual(
-              await says({ clipboard: { writeText } }),
-              "Link copied",
-            );
-            assertEqual(copied.pop(), link, "what was copied");
-            const refused = { share: refuse, clipboard: { writeText: refuse } };
-            assertEqual(await says(refused), typed, "neither works");
-          },
-        }));
+      using _document = stubGlobal("document", document);
+      await beginGame({
+        link: LINK,
+        then: async () => {
+          const link = url + "?room=ABCD2345";
+          assertEqual(rowValue("invite.link"), link, "the link");
+          assertEqual(rowValue("invite.code"), "ABCD2345", "the code");
+          assertEqual(pageUrls.join(), ROOM_URL, "the page's own address");
+          assertEqual(
+            await shareInvite({ clipboard: { writeText } }),
+            "Link copied",
+          );
+          assertEqual(copied.pop(), link, "what was copied");
+          const refused = { share: refuse, clipboard: { writeText: refuse } };
+          assertEqual(await shareInvite(refused), typed, "neither works");
+        },
+      });
     }
   } finally {
     shellInstall(shellDefaults);
@@ -423,13 +433,13 @@ Deno.test("the Multiplayer menu opens the invite while the page is in a room", a
   const state = cls.state;
   try {
     await beginGame({
-      link: {},
+      link: LINK,
       then: () => {
         menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
         assertEqual(menuState.mState, menu_state_ns.m_none, "back to the game");
 
         cmd.cmdExecuteString("menu_multiplayer");
-        assertEqual(menu_dispatch.mMenuRows().length, 3, "not in a game");
+        assertEqual(menuRows().length, 3, "not in a game");
 
         cls.state = 2; // ca_connected
         cmd.cmdExecuteString("menu_multiplayer");
@@ -448,10 +458,10 @@ Deno.test("the Multiplayer menu opens the invite while the page is in a room", a
 
 Deno.test("a map's invite spot opens the invite, and a server can't force it on anybody", async () => {
   const { realtime } = hostTiming;
-  const said = [];
+  const said: string[] = [];
   scrSetAgentHook((text) => said.push(text));
   const { demoplayback, signon } = cls;
-  const server = (line) => {
+  const server = (line: string) => {
     cmd.cbufAddServerText(line + "\n");
     cmd.cbufExecute();
     return menuState.mState === menu_state_ns.m_invite &&
@@ -464,7 +474,7 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
   };
   try {
     await beginGame({
-      link: {},
+      link: LINK,
       then: () => {
         close();
         cls.signon = 4; // SIGNONS
@@ -523,12 +533,12 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
 });
 
 Deno.test("Start Game that can't host stays on the menu and says why", async () => {
-  const reasons = [];
+  const reasons: string[] = [];
   for (
     const game of [
-      { link: {}, search: "?server=%22;bind%20w%20quit;%22" },
+      { link: LINK, search: "?server=%22;bind%20w%20quit;%22" },
       { link: null },
-      { link: {}, host: false },
+      { link: LINK, host: false },
     ]
   ) {
     canHost = game.host !== false;
@@ -551,15 +561,15 @@ Deno.test("Start Game that can't host stays on the menu and says why", async () 
 
 Deno.test("Start Game that fails after the map began opens the menu again and says why", async () => {
   const reason = "Too many rooms created. Wait a minute and try again.";
-  const fail = (cancelled) => () =>
+  const fail = (cancelled: boolean) => () =>
     Promise.reject(Object.assign(new Error(reason), { cancelled }));
   hostReply = fail(false);
-  await beginGame({ link: {} });
+  await beginGame({ link: LINK });
   assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "on the menu");
   assertEqual(menuState.mReturnReason, reason, "why");
 
   hostReply = fail(true);
-  await beginGame({ link: {} });
+  await beginGame({ link: LINK });
   assertEqual(menuState.mState, menu_state_ns.m_none, "replaced: no menu");
 });
 
@@ -579,7 +589,7 @@ const { cl, Scoreboard } = await import("../../../src/client/session.ts");
 const nameMessage = new SizeBuf({ size: 256 });
 
 /** The server says who is in slot, "" for nobody */
-function slotSays(slot, name) {
+function slotSays(slot: number, name: string): void {
   szClear(nameMessage);
   msgWriteByte(nameMessage, slot);
   msgWriteString(nameMessage, name);
@@ -593,32 +603,35 @@ function slotSays(slot, name) {
   }
 }
 
-const press = (key) => {
+const press = (key: number) => {
   keys.keyEvent(key, true);
   keys.keyEvent(key, false);
 };
-const rowLabels = () => menu_dispatch.mMenuRows().map((row) => row.label);
+const rowLabels = () => menuRows().map((row) => row.label);
 const cursorLabel = () =>
   rowLabels()[menu_dispatch.mAgentState().cursor] ?? null;
 
 /** The commands the last key queued */
 function queued() {
-  const lines = [];
+  const lines: string[] = [];
   cmd.cbufExecute((line) => lines.push(line.trim()));
   return lines.join("; ");
 }
 
 /** fn in a room this page hosts, the players screen open on guests */
-async function playersScreen(guests, fn) {
+async function playersScreen(guests: string[], fn: () => void): Promise<void> {
   const { state } = cls;
   const { maxclients, playerentity, scores } = cl;
   try {
     hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
     await beginGame({
-      link: {},
+      link: LINK,
       then: () => {
         menu_dispatch.mKeydown(keyCodes.K_ESCAPE); // closes the invite
-        setLocalServerLink({ active: true, maxClients: 16 }, {});
+        setLocalServerLink(
+          { ...localServer(), active: true, maxClients: 16 },
+          LINK,
+        );
         cls.state = 2; // ca_connected
         cl.maxclients = 16;
         cl.playerentity = 1; // the host, in slot 0
@@ -710,13 +723,16 @@ Deno.test("only the host of a room has the players screen", async () => {
   try {
     hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
     await beginGame({
-      link: {},
+      link: LINK,
       then: () => {
         menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
         cls.state = 2; // ca_connected
-        setLocalServerLink({ active: false, maxClients: 1 }, {}); // a guest
+        setLocalServerLink( // a guest
+          { ...localServer(), active: false, maxClients: 1 },
+          LINK,
+        );
         cmd.cmdExecuteString("menu_multiplayer");
-        assertEqual(menu_dispatch.mMenuRows().length, 4, "invite, no more");
+        assertEqual(menuRows().length, 4, "invite, no more");
       },
     });
   } finally {

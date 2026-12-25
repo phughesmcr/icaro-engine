@@ -1,10 +1,10 @@
 // view_size.ts: the status bar lines scrCalcRefdef leaves for the scaled
 // status bar (Ironwail scr_sbarscale).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const { scrCalcRefdef } = await import("../../../src/ui/screen/view_size.ts");
 const sbar_common = await import(

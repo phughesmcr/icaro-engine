@@ -1,5 +1,5 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
+import type { ClientServices } from "../../src/game-api/game_module.ts";
+import type { GLPic } from "../../src/platform/ports/draw2d_port.ts";
 import { assertEqual } from "../support/assert.ts";
 import { keyState } from "../../src/console/keys/key_state.ts"; // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
@@ -25,6 +25,7 @@ const { cl, cls } = await import("../../src/client/session.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { hostTiming } = await import("../../src/sim/frame_clock.ts");
 import { TC_BindClient, TC_Set } from "../support/client_bind.ts";
+import { stubGlobal } from "../support/stub_global.ts";
 
 await import("../support/server_calls.ts");
 
@@ -35,7 +36,7 @@ keys.keyInit();
 TC_BindClient();
 
 // stand-ins for the host commands a new game issues
-const issued = [];
+const issued: string[] = [];
 for (const name of ["disconnect", "maxplayers", "map"]) {
   cmd.cmdAddCommand(name, () => issued.push(name));
 }
@@ -114,7 +115,9 @@ Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
 });
 
 Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
-  console_.conSetExternals({ cls: { state: 2, signon: 0 } }); // ca_connected
+  console_.conSetExternals({
+    cls: { state: 2, signon: 0, demoplayback: false },
+  }); // ca_connected
   keyState.keyDest = keyCodes.key_console;
   keyState.keyLines[keyState.editLine][1] = 104;
   keyState.keyLines[keyState.editLine][2] = 105;
@@ -128,7 +131,7 @@ Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
 });
 
 Deno.test("chat input draws a blinking cursor", () => {
-  let drawn = [];
+  let drawn: [x: number, num: number][] = [];
   let now = 0;
   console_.conSetExternals({
     getRealtime: () => now,
@@ -137,7 +140,7 @@ Deno.test("chat input draws a blinking cursor", () => {
   });
   keyState.keyDest = keyCodes.key_message;
   // empty chat buffer: cursor right after "say:" at column 5
-  const cursorAt = (time) => {
+  const cursorAt = (time: number) => {
     now = time;
     drawn = [];
     console_.conDrawNotify();
@@ -161,30 +164,35 @@ Deno.test("chat input draws a blinking cursor", () => {
   }
 });
 
-function sbarDraws(num, digits) {
-  const pics = [];
-  for (let i = 0; i < 11; i++) pics.push({ frame: i });
+/** The frames of the digits sbarDrawNum draws, and their x: 10 is the minus */
+function sbarDraws(num: number, digits: number) {
+  const pics = Array.from(
+    { length: 11 },
+    (): GLPic => ({ width: 24, height: 24 }),
+  );
 
-  const drawn = [];
-  TC_BindClient({
-    drawPicFromWad: (name) => {
-      const m = /^num_(\d|minus)$/.exec(name);
-      if (!m) return { name };
-      return m[1] === "minus" ? pics[10] : pics[Number(m[1])];
-    },
-    drawPic: (x, _y, pic) => drawn.push([x, pic.frame]),
-  });
+  const drawn: [x: number, frame: number][] = [];
+  TC_BindClient(
+    {
+      drawPicFromWad: (name) => {
+        const m = /^num_(\d|minus)$/.exec(name);
+        if (!m) return { width: 0, height: 0 };
+        return m[1] === "minus" ? pics[10] : pics[Number(m[1])];
+      },
+      drawPic: (x, _y, pic) => {
+        drawn.push([x, pics.findIndex((p) => p === pic)]);
+      },
+    } satisfies Partial<ClientServices>,
+  );
   const restoreCl = TC_Set(cl, { gametype: 1 }); // GAME_DEATHMATCH: no centring offset
   sbar.sbarInit();
 
   // sbarDrawPic reads the virtual screen size, which reads devicePixelRatio
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
 
   try {
     sbar.sbarDrawNum(24, 0, num, digits, 0);
   } finally {
-    if (!hadWindow) delete globalThis.window;
     restoreCl();
     TC_BindClient();
   }
@@ -309,19 +317,19 @@ function modalChoiceY() {
   return Math.floor(drawGetVirtualHeight() * 0.35) + 2 * 8 + 8 + 4;
 }
 
-function tapModal(dx) {
+function tapModal(dx: number): void {
   const w = drawGetVirtualWidth();
   const h = drawGetVirtualHeight();
   menu_dispatch.mTouchInput((w >> 1) + dx, modalChoiceY(), w, h);
 }
 
-function tapQuit(vx, vy) {
+function tapQuit(vx: number, vy: number): void {
   const w = drawGetVirtualWidth();
   const h = drawGetVirtualHeight();
   menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 }
 
-function withNewGameMenu(fn) {
+function withNewGameMenu(fn: (clock: { now: number }) => void): void {
   issued.length = 0;
 
   // menu.ts reads the time from hostTiming.realtime
@@ -337,8 +345,7 @@ function withNewGameMenu(fn) {
   const restore = serverActive();
   const restoreTime = TC_Set(hostTiming, { realtime: 10 });
 
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  using _window = stubGlobal("window", { devicePixelRatio: 1 });
 
   try {
     fn(clock);
@@ -348,7 +355,6 @@ function withNewGameMenu(fn) {
       keys.keyEvent(keyCodes.K_ESCAPE, false);
     }
 
-    if (!hadWindow) delete globalThis.window;
     restoreTime();
     restore();
   }
@@ -498,7 +504,7 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
     withNewGameMenu((clock) => {
       const w = drawGetVirtualWidth();
       const h = drawGetVirtualHeight();
-      const moveQuit = (vx, vy) =>
+      const moveQuit = (vx: number, vy: number) =>
         menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 
       // Quit menu: hovering YES selects it, the wheel doesn't toggle it
