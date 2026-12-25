@@ -1246,7 +1246,9 @@ Deno.test("with no light listed (r_dlightpixel 0) the view's clusters are not bu
   const { rSetDynamicLights } = await import(
     "../../src/render/dynamic_light.ts"
   );
-  const { glDlightGrid } = await import("../../src/render/materials.ts");
+  const { glDlightGrid } = await import(
+    "../../src/render/materials/lightmap_nodes.ts"
+  );
   const list = newDlightList();
   const camera = new THREE.PerspectiveCamera(90, 1, 4, 4096);
   camera.updateMatrixWorld();

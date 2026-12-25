@@ -13,12 +13,14 @@
 //   (revision 21).
 // NetQuake 15 (the shareware attract demos) must still parse, and so must
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
-import { snapshotFields } from "../../support/sv_client_fixtures.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { fakeNetDriver } from "../../support/fake_net_driver.ts";
 import { TD_Mount } from "../../support/test_data.ts";
-import { serverState, serverTable } from "../../support/server_state.ts";
+import { newServer, serverState } from "../../support/server_state.ts";
+import { zeroedGlobals } from "../../support/vm_words.ts";
+import type { SizeBufLike } from "../../../src/net/framing.ts";
+import type { Renderer } from "../../../src/platform/ports/view_port.ts";
 import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import {
   MSG_ANGLE_16,
@@ -30,8 +32,9 @@ import {
   MSG_COORD_INT32_16,
   msgState,
 } from "../../../src/net/msg_read.ts";
-import { svUser } from "../../../src/server/state.ts";
+import { Client, svUser } from "../../../src/server/state.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
+import { Edict } from "../../../src/vm/edict_mem.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/world_surfaces.ts");
@@ -156,7 +159,6 @@ const {
   clResetPrediction,
 } = await import("../../../src/client/predict/prediction.ts");
 const { cl_shownet } = await import("../../../src/client/cvars.ts");
-const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const { prSetStringsData } = await import("../../../src/vm/progs_strings.ts");
 const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
 const { edAlloc, edFree } = await import("../../../src/vm/edict.ts");
@@ -185,7 +187,7 @@ const sprintf_ns = await import("../../../src/console/sprintf.ts");
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
 
-const printed = [];
+const printed: string[] = [];
 print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -194,7 +196,14 @@ print.conSetPrintFunctions(
   () => {},
 );
 
-function makeMsg(size) {
+/** Writes part of a message */
+type Write = (m: SizeBufLike) => void;
+
+/** A new client with these fields set */
+const makeClient = (fields: Partial<Client> = {}): Client =>
+  Object.assign(new Client(), fields);
+
+function makeMsg(size: number) {
   const msg = new sizebuf.SizeBuf();
   sizebuf.szAlloc(msg, size);
   return msg;
@@ -206,11 +215,11 @@ function makeMsg(size) {
 // svc_serverinfo would have set (svc_version keeps them). Restores the
 // client state it touches.
 function clientParse(
-  protocol,
-  write,
-  check,
+  protocol: number,
+  write: Write,
+  check: () => void,
   flags = 0,
-) {
+): void {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -260,12 +269,12 @@ function clientParse(
   }
 }
 
-function copyInto(dst, src) {
+function copyInto(dst: SizeBufLike, src: SizeBufLike): void {
   sizebuf.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
 }
 
 // The flags of the svc_playerinfo at the start of msg, with their extra bytes
-function playerFlags(msg) {
+function playerFlags(msg: SizeBufLike): number {
   let flags = msg.data[2] | (msg.data[3] << 8);
   if ((flags & PF_EXTEND) !== 0) flags |= msg.data[4] << 16;
   if ((flags & PF_EXTEND2) !== 0) flags |= msg.data[5] << 24;
@@ -314,7 +323,7 @@ Deno.test("MSG_WriteCoord sends a float32 that reads back past +-4096", () => {
 });
 
 // NetQuake's, Fitz's and RMQ's angle: a byte (msgWriteAngle is Icaro's 16 bits)
-const byteAngle = (m, a) =>
+const byteAngle = (m: SizeBufLike, a: number) =>
   msgIo.msgWriteByte(m, Math.round(a * 256 / 360) & 255);
 
 Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", () => {
@@ -370,13 +379,13 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
 
 // The PROTOCOL_RMQ flags table checks the modes each known protocol sets
 Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the reader", () => {
-  let error = null;
+  let error: unknown = null;
   try {
     clientParse(1234, () => {}, () => {});
   } catch (e) {
     error = e;
   }
-  if (error === null || !String(error.message).includes("protocol 1234")) {
+  if (!(error instanceof Error) || !error.message.includes("protocol 1234")) {
     throw new Error("expected a Host_Error for protocol 1234, got " + error);
   }
 
@@ -397,14 +406,19 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
 });
 
 /** Throws unless parsing `write` under `protocol` is a hostError with `text` */
-function expectParseError(protocol, write, text, what) {
-  let error = null;
+function expectParseError(
+  protocol: number,
+  write: Write,
+  text: string,
+  what: string,
+): void {
+  let error: unknown = null;
   try {
     clientParse(protocol, write, () => {});
   } catch (e) {
     error = e;
   }
-  if (error === null || !String(error.message).includes(text)) {
+  if (!(error instanceof Error) || !error.message.includes(text)) {
     throw new Error(`${what}: expected "${text}", got ${error}`);
   }
 }
@@ -499,7 +513,7 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
  * puts in, queued on a loopback socket (loopback.ts) as a local client's
  * would be. Returns [its result, the client].
  */
-function serverRead(write) {
+function serverRead(write: Write): [ok: boolean, client: Client] {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -507,13 +521,10 @@ function serverRead(write) {
     common: msgState.netMessage,
     driver: net.netDrivers[0],
   };
-  const sock = {
-    driver: 0,
-    disconnected: false,
-    driverdata: null,
+  const sock = Object.assign(new net.NetSocket(), {
     receiveMessage: new Uint8Array(net_loop.LOOP_QUEUE_BYTES),
-    receiveMessageLength: 0,
-  };
+  });
+  const sender = Object.assign(new net.NetSocket(), { driverdata: sock });
   const outgoing = {
     data: new Uint8Array(net_framing.NET_MAXMESSAGE),
     maxsize: net_framing.NET_MAXMESSAGE,
@@ -522,19 +533,18 @@ function serverRead(write) {
     overflowed: false,
   };
   write(outgoing);
-  net_loop.loopSendMessage({ driverdata: sock }, outgoing);
-  const client = {
+  net_loop.loopSendMessage(sender, outgoing);
+  const client = makeClient({
     active: true,
     netconnection: sock,
-    deltaSequence: 0,
-    teleport: {},
-    move: {},
-    csqc: {},
-  };
-  const restoreServer = SV_TestState({ client });
+    outgoingSequence: 64, // past the frames clc_delta acknowledges
+  });
+  const restoreServer = SV_TestState({});
   try {
     // netInit sets this; these tests don't run it
-    net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
+    net.netDrivers[0] = fakeNetDriver({
+      qGetMessage: net_loop.loopGetMessage,
+    });
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
@@ -652,7 +662,7 @@ Deno.test("a fast update reads short coords under 15; under PROTOCOL_ICARO only 
 
   // what Hipnotic's ending writes for the player, then for its trigger:
   // SVC_UPDATEENTITY + 15, 64, the entity and its origin
-  const camera = (m, num) => {
+  const camera = (m: SizeBufLike, num: number) => {
     msgIo.msgWriteByte(m, 128 + 15);
     msgIo.msgWriteByte(m, 64);
     msgIo.msgWriteShort(m, num);
@@ -711,18 +721,18 @@ Deno.test("a fast update reads short coords under 15; under PROTOCOL_ICARO only 
 // flags svc_serverinfo carries; 666 has none.
 
 /** int32 sixteenths (PRFL_INT32COORD) */
-function writeCoordInt32(m, f) {
+function writeCoordInt32(m: SizeBufLike, f: number): void {
   msgIo.msgWriteLong(m, Math.round(f * 16));
 }
 
 /** 16.8 fixed point (PRFL_24BITCOORD) */
-function writeCoord24(m, whole, frac255) {
+function writeCoord24(m: SizeBufLike, whole: number, frac255: number): void {
   msgIo.msgWriteShort(m, whole);
   msgIo.msgWriteByte(m, frac255);
 }
 
 /** short angles (PRFL_SHORTANGLE) */
-function writeAngleShort(m, a) {
+function writeAngleShort(m: SizeBufLike, a: number): void {
   msgIo.msgWriteShort(m, Math.round(a * 65536 / 360));
 }
 
@@ -773,7 +783,13 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
 
 Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
   // id's svc_spawnbaseline layout, with the flags' coordinates and angles
-  const write = (m, num, coord, angle) => {
+  type WriteAxis = (m: SizeBufLike, i: number) => void;
+  const write = (
+    m: SizeBufLike,
+    num: number,
+    coord: WriteAxis,
+    angle: WriteAxis,
+  ) => {
     msgIo.msgWriteByte(m, svc_spawnbaseline);
     msgIo.msgWriteShort(m, num);
     msgIo.msgWriteByte(m, 5); // model
@@ -942,7 +958,7 @@ Deno.test("Fitz clientdata reads the SU_*2 high bytes after the active weapon", 
 
 Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfinish", () => {
   const savedMtime = [cl.mtime[0], cl.mtime[1]];
-  const write = (m, model2, lerp) => {
+  const write = (m: SizeBufLike, model2: number, lerp: boolean) => {
     msgIo.msgWriteByte(m, 128 | U_MOREBITS | U_ORIGIN1 | U_ANGLE2 | U_FRAME);
     msgIo.msgWriteByte(m, (U_EXTEND1 | U_LONGENTITY | U_MODEL) >> 8);
     msgIo.msgWriteByte(
@@ -987,7 +1003,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
     }, PRFL_SHORTANGLE | PRFL_INT32COORD);
 
     // U_MODEL2 can't name a model past MAX_MODELS
-    let error = null;
+    let error: unknown = null;
     try {
       clientParse(
         PROTOCOL_RMQ,
@@ -1001,7 +1017,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
     } catch (e) {
       error = e;
     }
-    if (error === null || !String(error.message).includes("bad modnum")) {
+    if (!(error instanceof Error) || !error.message.includes("bad modnum")) {
       throw new Error("expected bad modnum, got " + error);
     }
   } finally {
@@ -1018,11 +1034,16 @@ Deno.test("svc_fog, svc_bf and svc_skybox under FitzQuake's and Icaro's protocol
   const savedPercent = bonus.percent;
   const savedRenderer = clState.clRenderer;
   const savedAngles = [cl.viewangles[0], cl.viewangles[1], cl.viewangles[2]];
-  const boxes = [];
+  const boxes: string[] = [];
   try {
+    // svc_skybox asks for nothing else of the renderer
     clState.clRenderer = {
-      session: { loadSkyBox: (name) => boxes.push(name) },
-    };
+      session: {
+        loadSkyBox: (name: string): void => {
+          boxes.push(name);
+        },
+      },
+    } as Renderer;
     for (const protocol of [PROTOCOL_FITZQUAKE, PROTOCOL_ICARO]) {
       bonus.percent = 0;
       boxes.length = 0;
@@ -1093,13 +1114,13 @@ Deno.test("Nehahra's pictures are read, and dropped, under PROTOCOL_ICARO", () =
 Deno.test("svc_botchat and the rerelease's numbers are illegible under Icaro's and RMQ's protocols", () => {
   for (const protocol of [PROTOCOL_ICARO, PROTOCOL_RMQ]) {
     for (const svc of [38, 45, 47, 48, 49]) {
-      let error = null;
+      let error: unknown = null;
       try {
         clientParse(protocol, (m) => msgIo.msgWriteByte(m, svc), () => {});
       } catch (e) {
         error = e;
       }
-      if (error === null || !String(error.message).includes("Illegible")) {
+      if (!(error instanceof Error) || !error.message.includes("Illegible")) {
         throw new Error(`svc ${svc} under ${protocol}: got ${error}`);
       }
     }
@@ -1136,7 +1157,7 @@ Deno.test("DP's precache and particle svcs are read under every protocol", () =>
   ) {
     clientParse(protocol, (m) => {
       // 16-bit eighths, but under PROTOCOL_ICARO's float32 (8 either way)
-      const coords = (n) => {
+      const coords = (n: number) => {
         for (let i = 0; i < n; i++) {
           if (protocol === PROTOCOL_ICARO) msgIo.msgWriteCoord(m, 8);
           else msgIo.msgWriteShort(m, 64);
@@ -1222,7 +1243,7 @@ Deno.test("svc_icaro_baseline and svc_icaro_static are deltas from nothing", () 
           "trailEffect",
           "emitEffect",
           "pushStop",
-        ]
+        ] as const
       ) {
         assertEqual(full[key], fullState()[key], "baseline " + key);
         assertEqual(
@@ -1269,7 +1290,7 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
 // QuakeC writes these three with WriteByte and friends, in id's layout, with
 // the stream's coordinates
 Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOCOL_ICARO", () => {
-  const entity = (m) => {
+  const entity: Write = (m) => {
     msgIo.msgWriteByte(m, 9); // model
     msgIo.msgWriteByte(m, 2); // frame
     msgIo.msgWriteByte(m, 0); // colormap
@@ -1308,7 +1329,10 @@ Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOC
 
 const NUMBERS = [1023, 1024, 8191, 9999, MAX_EDICTS - 1];
 
-function fillPacket(p, alpha) {
+function fillPacket(
+  p: InstanceType<typeof PacketEntities>,
+  alpha: number[],
+): void {
   p.numEntities = NUMBERS.length;
   for (let i = 0; i < NUMBERS.length; i++) {
     const s = new EntityState();
@@ -1324,14 +1348,14 @@ function fillPacket(p, alpha) {
   }
 }
 
-function withServerEdicts(fn) {
+function withServerEdicts(fn: () => void): void {
   const oldSV = serverState.sv;
   try {
-    serverState.sv = {
+    serverState.sv = newServer({
       maxEdicts: MAX_EDICTS,
       numEdicts: MAX_EDICTS,
       edicts: prAllocEdicts(64, 105),
-    };
+    });
     fn();
   } finally {
     serverState.sv = oldSV;
@@ -1343,7 +1367,7 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     const first = new PacketEntities();
     fillPacket(first, [0, 128, ENTALPHA_ZERO, ENTALPHA_ONE, 2]);
     const full = makeMsg(2048);
-    svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
+    svEmitPacketEntities(makeClient({ deltaSequence: -1 }), first, full);
     assertEqual(first.numEntities, NUMBERS.length, "server sent every entity");
 
     // the next frame deltas from the first: alpha changes alone on one
@@ -1353,17 +1377,13 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     second.copy(2, second, 3);
     second.copy(3, second, 4);
     second.numEntities = 4; // 8191 is gone
-    const frames = [];
-    for (let i = 0; i < 64; i++) {
-      frames.push({ entities: new PacketEntities() });
-    }
-    frames[10].entities = first;
+    const client = makeClient({
+      deltaSequence: 10,
+      outgoingSequence: 11,
+    });
+    client.frames[10].entities = first;
     const delta = makeMsg(2048);
-    svEmitPacketEntities(
-      { deltaSequence: 10, outgoingSequence: 11, frames },
-      second,
-      delta,
-    );
+    svEmitPacketEntities(client, second, delta);
 
     clientParse(PROTOCOL_ICARO, (m) => {
       cls.signon = SIGNONS;
@@ -1423,22 +1443,18 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
     fillPacket(first, [0, 0, 0, 0, 0]);
     for (let i = 0; i < FIRST.length; i++) first.frame[i] = FIRST[i];
     const full = makeMsg(2048);
-    svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
+    svEmitPacketEntities(makeClient({ deltaSequence: -1 }), first, full);
 
     const second = new PacketEntities();
     fillPacket(second, [0, 0, 0, 0, 0]);
     for (let i = 0; i < SECOND.length; i++) second.frame[i] = SECOND[i];
-    const frames = [];
-    for (let i = 0; i < 64; i++) {
-      frames.push({ entities: new PacketEntities() });
-    }
-    frames[20].entities = first;
+    const client = makeClient({
+      deltaSequence: 20,
+      outgoingSequence: 21,
+    });
+    client.frames[20].entities = first;
     const delta = makeMsg(2048);
-    svEmitPacketEntities(
-      { deltaSequence: 20, outgoingSequence: 21, frames },
-      second,
-      delta,
-    );
+    svEmitPacketEntities(client, second, delta);
 
     clientParse(PROTOCOL_ICARO, (m) => {
       cls.signon = SIGNONS;
@@ -1470,17 +1486,18 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
   const oldSV = serverState.sv;
   const oldSVS = serverState.svs;
   try {
-    const s = serverTable({
+    const s = newServer({
       maxEdicts: 2000,
       numEdicts: 2,
       reservedEdicts: 2,
       edicts: prAllocEdicts(8, 105, 2000),
     });
     serverState.sv = s;
-    let last = null;
-    for (let i = 0; i < 1030; i++) last = edAlloc();
+    let last = edAlloc();
+    for (let i = 1; i < 1030; i++) last = edAlloc();
     assertEqual(s.numEdicts, 1032, "num_edicts after 1030 allocations");
     assertEqual(last.index, 1031, "last allocated edict number");
+    assertExists(s.edicts, "the edict table");
     assertEqual(s.edicts[1031], last, "edict stored at its number");
     // C's fixed array always has the edict after the last one
     if (s.edicts.length < 1033) {
@@ -1496,7 +1513,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     // Ironwail's message names the cvar that raises the cap
     s.maxEdicts = s.numEdicts;
     assertEqual(edAlloc(), last, "the freed edict is reused first");
-    let error = null;
+    let error: unknown = null;
     const oldHostError = progsDeps.hostError;
     progsDeps.hostError = (m) => {
       throw new Error(m);
@@ -1510,7 +1527,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     }
 
     if (
-      error === null || !String(error.message).includes("max_edicts is 1032")
+      !(error instanceof Error) || !error.message.includes("max_edicts is 1032")
     ) {
       throw new Error(
         'expected "no free edicts (max_edicts is 1032)", got ' + error,
@@ -1559,7 +1576,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "field mask",
     );
 
-    cl.soundPrecache[1300] = { name: "test/large.wav" };
+    cl.soundPrecache[1300] = { name: "test/large.wav", cache: null };
     cl_shownet.value = 2; // clParseStartSoundPacket prints what it parsed
     printed.length = 0;
     clientParse(PROTOCOL_ICARO, (m) => copyInto(m, sv.datagram), () => {});
@@ -1585,7 +1602,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
 // The server side (a short weapon field) is in client_data_test.ts
 Deno.test("clientdata SU_WEAPON is a short under PROTOCOL_ICARO and a byte under 15", () => {
   const savedWeapon = cl.stats[STAT_WEAPON];
-  const write = (m, icaro, model) => {
+  const write = (m: SizeBufLike, icaro: boolean, model: number) => {
     msgIo.msgWriteByte(m, svc_clientdata);
     if (icaro) {
       // revision 21: the fields in bit order, from the defaults
@@ -1634,18 +1651,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
     ent.v.health = 100;
     ent.v.origin[0] = -7000.5;
     ent.v.origin[1] = 9000;
-    svs.clients = [{
-      move: {},
-      ...snapshotFields(),
-      csqc: {},
-      pmove: {},
-      teleport: {},
-      active: true,
-      spawned: true,
-      edict: ent,
-      localtime: 0,
-      hold: {},
-    }];
+    svs.clients = [makeClient({ active: true, spawned: true, edict: ent })];
     const msg = makeMsg(200);
     svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
 
@@ -1654,6 +1660,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
       copyInto(m, msg);
     }, () => {
       const p = clGetPredictedPlayer(0);
+      assertExists(p, "player 0");
       assertEqual(p.modelindex, 3001, "player model");
       assertEqual(p.origin[0], -7000.5, "player origin x");
       assertEqual(p.origin[1], 9000, "player origin y");
@@ -1668,7 +1675,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 
 // svWriteClientdataToMessage needs a progs: no fields, an empty string
 // table, serverflags 0 (as client_data_test.ts sets up)
-function withClientdataProgs(ent, fn) {
+function withClientdataProgs(ent: Edict, fn: () => void): void {
   const saved = {
     fielddefs: qcvm.prFielddefs,
     globals: qcvm.prGlobalStruct,
@@ -1679,7 +1686,7 @@ function withClientdataProgs(ent, fn) {
   try {
     qcvm.prFielddefs = [];
     prSetStringsData(new TextEncoder().encode("\0"));
-    qcvm.prGlobalStruct = { serverflags: 0 };
+    qcvm.prGlobalStruct = zeroedGlobals();
     sv.modelPrecache = [""];
     svUser.svPlayer = ent;
     fn();
@@ -1698,7 +1705,7 @@ Deno.test("clientdata's weapon frame is a short and SU_ICARO_WEAPONALPHA rides o
   const savedFrame = cl.stats[STAT_WEAPONFRAME];
   const savedAlpha = cl.viewent.alpha;
 
-  const write = (weaponframe, alpha) => {
+  const write = (weaponframe: number, alpha: number) => {
     ent.v.weaponframe = weaponframe;
     ent.alpha = alpha;
     const msg = makeMsg(64);
@@ -1755,39 +1762,12 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
       e.numLeafs = 1;
       e.leafnums[0] = 0; // the one leaf in the PVS below
     }
-    svs.clients = [
-      {
-        hold: {},
-        move: {},
-        ...snapshotFields(),
-        csqc: {},
-        pmove: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: edicts[1],
-        localtime: 1,
-      },
-      {
-        ...snapshotFields(),
-        csqc: {},
-        pmove: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: edicts[2],
-        localtime: 1,
-        hold: {},
-        move: {
-          last: {
-            angles: [0, 90, 0],
-            forwardmove: 200,
-            sidemove: 0,
-            upmove: 0,
-          },
-        },
-      },
-    ];
+    svs.clients = [edicts[1], edicts[2]].map((edict) =>
+      makeClient({ active: true, spawned: true, edict, localtime: 1 })
+    );
+    const { last } = svs.clients[1].move;
+    last.angles[1] = 90;
+    last.forwardmove = 200;
 
     const cases = [
       // button0, button2, flags, waterlevel, health, buttons sent
@@ -1796,7 +1776,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
       [0, 1, 0, 0, 100, 0, "held after the jump"],
       [0, 1, 0, 2, 100, 2, "swimming"],
       [0, 1, FL_JUMPRELEASED, 0, 0, 0, "dead"],
-    ];
+    ] as const;
     for (const [b0, b2, flags, water, health, buttons, what] of cases) {
       Object.assign(edicts[2].v, {
         button0: b0,
@@ -1820,6 +1800,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
         },
         () => {
           const p = clGetPredictedPlayer(1);
+          assertExists(p, "player 1");
           assertEqual(p.cmd.buttons, buttons, what);
           assertEqual(p.cmd.forwardmove, 200, `${what}: forwardmove`);
         },
@@ -1854,50 +1835,9 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
     self.v.weaponframe = 600;
     self.alpha = 64;
     other.v.frame = 12;
-    svs.clients = [
-      {
-        ...snapshotFields(),
-        csqc: {},
-        pmove: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: self,
-        localtime: 0,
-        hold: {},
-        move: {
-          last: {
-            angles: new Float32Array(3),
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            buttons: 0,
-            impulse: 0,
-          },
-        },
-      },
-      {
-        ...snapshotFields(),
-        csqc: {},
-        pmove: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: other,
-        localtime: 0,
-        hold: {},
-        move: {
-          last: {
-            angles: new Float32Array(3),
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            buttons: 0,
-            impulse: 0,
-          },
-        },
-      },
-    ];
+    svs.clients = [self, other].map((edict) =>
+      makeClient({ active: true, spawned: true, edict })
+    );
     other.numLeafs = 1;
     other.leafnums[0] = 0;
     const msg = makeMsg(400);
@@ -1914,10 +1854,12 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
       copyInto(m, msg);
     }, () => {
       const p = clGetPredictedPlayer(0);
+      assertExists(p, "player 0");
       assertEqual(p.frame, 400, "player frame");
       assertEqual(p.weaponframe, 600, "player weaponframe");
       assertEqual(p.alpha, 64, "player alpha");
       const q = clGetPredictedPlayer(1);
+      assertExists(q, "player 1");
       assertEqual(q.frame, 12, "other frame");
       assertEqual(q.alpha, ENTALPHA_DEFAULT, "other alpha");
     });
@@ -1944,10 +1886,13 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
     "../../../src/sim/limits.ts"
   );
   // the PF_* bits are all different, and PF_KNOWN holds each of them
-  const bits = Object.entries(protocol).filter(([k, v]) =>
-    k.startsWith("PF_") && k !== "PF_KNOWN" && k !== "PF_STATE" &&
-    typeof v === "number" && (v & (v - 1)) === 0 && v !== 0
-  );
+  const bits = Object.entries(protocol).filter((
+    entry,
+  ): entry is [string, number] => {
+    const [k, v] = entry;
+    return k.startsWith("PF_") && k !== "PF_KNOWN" && k !== "PF_STATE" &&
+      typeof v === "number" && (v & (v - 1)) === 0 && v !== 0;
+  });
   let seen = 0;
   for (const [k, v] of bits) {
     assertEqual((seen & v) === 0, true, k + " shares its bit");
@@ -2000,18 +1945,7 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
     fields.setFloat(100, 2);
     fields.setFloat(101, 3);
     fields.setFloat(102, 4);
-    svs.clients = [{
-      ...snapshotFields(),
-      csqc: {},
-      pmove: {},
-      teleport: {},
-      active: true,
-      spawned: true,
-      edict: ent,
-      localtime: 0,
-      hold: {},
-      move: {},
-    }];
+    svs.clients = [makeClient({ active: true, spawned: true, edict: ent })];
     const msg = makeMsg(300);
     svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
     const flags = playerFlags(msg);
@@ -2024,7 +1958,7 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
         "PF_EMITEFFECT",
         "PF_COLORMOD",
         "PF_SIZE",
-      ]
+      ] as const
     ) {
       assertEqual((flags & protocol[name]) !== 0, true, name + " is sent");
     }
@@ -2035,6 +1969,7 @@ Deno.test("svc_playerinfo with every extension field set at once reads each back
       copyInto(m, msg);
     }, () => {
       const p = clGetPredictedPlayer(0);
+      assertExists(p, "player 0");
       assertEqual(p.frame, 400, "frame");
       assertEqual(p.weaponframe, 600, "weaponframe");
       assertEqual(p.alpha, 64, "alpha");
@@ -2097,9 +2032,14 @@ Deno.test("demo3.dem (PROTOCOL_RMQ) parses message by message", async () => {
   );
 });
 
-async function demoParses(name, protocol, flags) {
+async function demoParses(
+  name: string,
+  protocol: number,
+  flags: number,
+): Promise<void> {
   await TD_Mount();
   const file = pak.comFindFile(name);
+  assertExists(file, name);
   const data = file.data.subarray(0, file.size);
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 
@@ -2130,7 +2070,7 @@ async function demoParses(name, protocol, flags) {
   };
 
   let messages = 0;
-  let ended = null;
+  let ended: unknown = null;
   try {
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(65536);
@@ -2188,7 +2128,7 @@ async function demoParses(name, protocol, flags) {
 
   // the demo ends with svc_disconnect
   if (
-    ended === null || !String(ended.message).includes("Server disconnected")
+    !(ended instanceof Error) || !ended.message.includes("Server disconnected")
   ) {
     throw new Error(`demo stopped at message ${messages}: ${ended}`);
   }
@@ -2199,7 +2139,11 @@ async function demoParses(name, protocol, flags) {
 // The first demo message is svc_serverinfo and the signon that follows it.
 // Returns svc_version plus the rest, and sets what clParseServerInfo would
 // (with PROTOCOL_RMQ's flags, which svc_version keeps).
-function replaceServerinfo(msg, protocol, flags) {
+function replaceServerinfo(
+  msg: Uint8Array,
+  protocol: number,
+  flags: number,
+): Uint8Array {
   let p = 0;
   if (msg[p] === 8) { // svc_print
     p++;

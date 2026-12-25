@@ -50,7 +50,7 @@ import {
   vidState,
   type XRHudSource,
 } from "../platform/vid_state.ts";
-import { glCreateDraw2DMaterial } from "./materials.ts";
+import { glCreateDraw2DMaterial } from "./materials/passes.ts";
 
 interface Draw2DPass {
   scene: THREE.Scene;

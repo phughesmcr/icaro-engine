@@ -2,10 +2,10 @@
 // paks by what they
 // hold, and mounting them from a Blob (game_files.ts comOpenBlobPak and
 // comSetUserPaks). Paks here are built in memory: never registered data.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertRejects } from "@std/assert";
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import {
   comAddPack,
   comAddPakSequence,
@@ -29,6 +29,7 @@ import {
   udDemoName,
   udGames,
   udImport,
+  type UDImportOpts,
   udLauncherURL,
   udLaunchURL,
   udModName,
@@ -41,10 +42,12 @@ import {
   udSaveSlot,
   userdataDriver,
 } from "../../../src/platform/browser/userdata.ts";
+// @ts-types="../../support/zipjs_writer.d.ts"
 import * as zip from "@zip.js/zip.js";
 import {
   storageGetStoreOpener,
   storageRegisterStoreOpener,
+  type StorageStore,
 } from "../../../src/platform/ports/storage_port.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
@@ -54,8 +57,10 @@ import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 productsSet(quakeProducts);
 wireServerPorts({ ...noClientPorts, userdata: userdataDriver });
 
-// A pack of entries [ name, string or Uint8Array ]: header, bodies, directory
-function makePak(entries) {
+type PakEntry = [name: string, body: string | Uint8Array];
+
+// A pack of entries: header, bodies, directory
+function makePak(entries: PakEntry[]) {
   const bodies = entries.map(([, b]) =>
     typeof b === "string" ? new TextEncoder().encode(b) : b
   );
@@ -78,13 +83,13 @@ function makePak(entries) {
   return bytes;
 }
 
-function text(name) {
+function text(name: string) {
   const file = comFindFile(name);
   return file === null ? null : new TextDecoder().decode(file.data);
 }
 
 // The marker files of each pak, as in the real paks' directories
-const KINDS = [
+const KINDS: [names: string[], dir: string | null][] = [
   [["progs.dat", "maps/e1m1.bsp", "maps/start.bsp"], "id1/pak0"],
   [["progs.dat", "maps/lq_e1m1.bsp", "maps/start.bsp"], null],
   [["maps/e2m1.bsp", "gfx/pop.lmp"], "id1"],
@@ -126,6 +131,7 @@ Deno.test("UD_PakKey is the URL apps/web/src/main.ts fetches", () => {
 Deno.test("UD_ReadPakNames reads the directory and refuses what isn't a pak", async () => {
   const pak = makePak([["MAPS/E2M1.BSP", "x"], ["gfx/pop.lmp", "y"]]);
   const names = await udReadPakNames(new Blob([pak]));
+  assertExists(names, "a pak");
   assertEqual(names.has("maps/e2m1.bsp"), true, "lower-cased name");
   assertEqual(names.size, 2, "both entries");
 
@@ -225,7 +231,7 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
         "Mod: bmaps ?game=bmaps | Mod: cwild ?game=cwild",
         "loose files that make a game, and not a shared map",
       ],
-    ]
+    ] satisfies [keys: string[], want: string, message: string][]
   ) {
     const got = udPlayOptions(new Set(keys))
       .map((o) => o.label + " " + o.query).join(" | ");
@@ -330,12 +336,13 @@ Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async 
       new Blob([makePak([["udblob/a.txt", "whole"]])]),
       "pak9.pak",
     );
+    assertExists(small, "small pak");
     comAddPack(small);
     assertEqual(text("udblob/a.txt"), "whole", "small pak entry");
 
     comSetLazyPakSize(0);
     const map = new Uint8Array(40000).fill(65);
-    const progress = [];
+    const progress: number[] = [];
     const lazy = await comOpenBlobPak(
       new Blob([
         makePak([["udblob/b.txt", "eager"], ["maps/udblob.bsp", map]]),
@@ -343,12 +350,13 @@ Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async 
       "pak8.pak",
       (p) => progress.push(p),
     );
+    assertExists(lazy, "big pak");
     comAddPack(lazy);
     assertEqual(lazy.data, null, "not read whole");
     assertEqual(text("udblob/b.txt"), "eager", "engine file read at load");
     assertEqual(comFindFile("maps/udblob.bsp"), null, "map deferred");
     assertEqual(await comEnsureFile("maps/udblob.bsp"), true, "map fetched");
-    assertEqual(comFindFile("maps/udblob.bsp").size, 40000, "map size");
+    assertEqual(comFindFile("maps/udblob.bsp")?.size, 40000, "map size");
     assertEqual(progress[progress.length - 1], 1, "progress ends at 1");
 
     assertEqual(
@@ -407,27 +415,29 @@ Deno.test("the OPFS store's remove passes over a missing file, not a failure", a
     removeEntry: () => Promise.reject(new DOMException("", refusal)),
   };
   const root = { getDirectoryHandle: () => Promise.resolve(dir) };
-  const before = globalThis.FileSystemFileHandle;
   Object.defineProperty(navigator, "storage", {
     configurable: true,
     value: { getDirectory: () => Promise.resolve(root) },
   });
-  globalThis.FileSystemFileHandle = class {
-    createWritable() {}
-  };
+  using _handle = stubGlobal(
+    "FileSystemFileHandle",
+    class {
+      createWritable() {}
+    },
+  );
   try {
     const store = await udOpenOpfs();
+    assertExists(store, "an OPFS store");
     await store.remove("demos/gone.dem");
     refusal = "NoModificationAllowedError";
     await assertRejects(() => store.remove("demos/held.dem"), DOMException);
   } finally {
-    delete navigator.storage;
-    globalThis.FileSystemFileHandle = before;
+    Reflect.deleteProperty(navigator, "storage");
   }
 });
 
 // The store interface of udOpenStore, in memory
-function memoryStore(files) {
+function memoryStore(files: Record<string, Blob>): StorageStore {
   const map = new Map(Object.entries(files));
   return {
     kind: "memory",
@@ -447,7 +457,7 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     [lq + "maps/ud_test.bsp"]: new Blob([new Uint8Array([29, 0, 0, 0])]),
     [lq + "music/track02.ogg"]: new Blob(["OggS"]),
   };
-  const track = (dirs) => cdAudioTrackURLs(2, dirs)[0];
+  const track = (dirs: string[]) => cdAudioTrackURLs(2, dirs)[0];
   try {
     await udMountPaks(cdAudioSetStoredTracks, memoryStore(files));
     assertEqual(
@@ -507,8 +517,13 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
 });
 
 // Runs udImport against a store in memory; returns its result and keys
-async function importInto(files, mod = null, keys = [], opts = {}) {
-  const map = new Map(keys.map((k) => [k, new Blob(["PACK"])]));
+async function importInto(
+  files: File[],
+  mod: string | null = null,
+  keys: string[] = [],
+  opts: UDImportOpts = {},
+) {
+  const map = new Map(keys.map((k) => [k, new Blob(["PACK"])] as const));
   const saved = storageGetStoreOpener();
   storageRegisterStoreOpener(() =>
     Promise.resolve({
@@ -534,8 +549,10 @@ async function importInto(files, mod = null, keys = [], opts = {}) {
   }
 }
 
-const pakFile = (name, entries = [["autoexec.cfg", "echo mod"]]) =>
-  new File([makePak(entries)], name);
+const pakFile = (
+  name: string,
+  entries: PakEntry[] = [["autoexec.cfg", "echo mod"]],
+) => new File([makePak(entries)], name);
 
 Deno.test("UD_Import puts a mod's paks in its folder", async () => {
   const registered = ["static/pak0.pak", "static/pak1.pak"];
@@ -608,7 +625,7 @@ Deno.test("UD_Import adds zips and loose files, and nothing once cancelled", asy
       "static/other/pak0.pak static/other/progs.dat",
     "a typed name comes first",
   );
-  assertEqual(r.lines.at(-1).includes("registered"), true, "what it needs");
+  assertEqual(r.lines.at(-1)?.includes("registered"), true, "what it needs");
 
   r = await importInto([new File(["x"], "a.txt"), new File(["x"], "b.zip")]);
   assertEqual(r.paks + r.keys, "0", "neither");

@@ -20,12 +20,12 @@ import {
   type WorldTextureRef,
 } from "./world_arrays.ts";
 import { WorldBatch } from "./world_batch.ts";
+import type { LightmapTextures } from "./materials/lightmap_nodes.ts";
 import {
   glCreateWorldArrayMaterial,
   glCreateWorldMaterial,
-  type LightmapTextures,
   type WorldNodeMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import {
   rReadFrameClock,
   rSetAnimatedMaterialDiffuse,
