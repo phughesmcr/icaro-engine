@@ -3,12 +3,12 @@
 // 2D rows run on the repository's real gfx.wad and palette (src/platform/deno/game_data.ts,
 // run deno task fetch-data first), so the charset and pics are really built.
 //
-//   deno run --allow-read tools/bench/render_bench.js [-runs N] [-json]
+//   deno run --allow-read tools/bench/render_bench.ts [-runs N] [-json]
 //
 // Not part of the engine or the test suite. Prints median microseconds per
 // call over several runs, so changes can be compared on the same machine.
 
-globalThis.window = { devicePixelRatio: 1 };
+Object.assign(globalThis, { window: { devicePixelRatio: 1 } });
 
 const THREE = await import("three");
 const { noClientPorts, wireServerPorts } = await import(
@@ -36,9 +36,7 @@ const { drawFill, drawTileClear } = await import("../../src/ui/primitives.ts");
 const { drawInit } = await import("../../src/ui/draw_init.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
-const { clFrame, clWorld } = await import(
-  "../../src/client/frame.ts"
-);
+const { clFrame } = await import("../../src/client/frame.ts");
 import { median } from "./args.ts";
 
 const args = Deno.args;
@@ -46,12 +44,18 @@ const RUNS = Number(
   args.includes("-runs") ? args[args.indexOf("-runs") + 1] : 7,
 );
 const JSON_OUT = args.includes("-json");
-const results = {};
+/** Microseconds per call, by what was called */
+const results: Record<string, number> = {};
 
 // fn is called iters times per run; reports microseconds per call
-function bench(name, iters, fn, setup = null) {
+function bench(
+  name: string,
+  iters: number,
+  fn: (i: number) => void,
+  setup: (() => void) | null = null,
+): void {
   for (let i = 0; i < Math.min(iters, 200); i++) fn(i);
-  const times = [];
+  const times: number[] = [];
   for (let r = 0; r < RUNS; r++) {
     if (setup !== null) setup();
     const t0 = performance.now();
@@ -81,15 +85,6 @@ const org = new Float32Array([0, 0, 0]);
 
 cl.time = 10;
 cl.oldtime = 9.99;
-
-// the full 16384 pool of long-lived static particles: the walk and the pack
-function fillStatic() {
-  rClearParticles();
-  cl.time = 10;
-  cl.oldtime = 9.99;
-  for (let i = 0; i < 160; i++) rRocketTrail(a, b, 128 + 3); // tracers: 300 each, die in 0.5 s
-  cl.time = 10;
-}
 
 // pt_grav particles that live for 2 s (blood): physics, no death
 function fillBlood() {
@@ -122,7 +117,7 @@ bench("R_RocketTrail 300u (alloc + fill 100)", 100, () => {
   cl.time = 10;
 });
 
-bench("alloc/free churn: trail + draw (4 rockets)", 500, (i) => {
+bench("alloc/free churn: trail + draw (4 rockets)", 500, () => {
   cl.oldtime = cl.time;
   cl.time += 0.016;
   for (let k = 0; k < 4; k++) rRocketTrail(a, b, 0);
@@ -168,7 +163,11 @@ const { d2dList, D2D_MAX_QUADS } = await import(
 // Each 2D row must reach the command list: a bench that draws nothing times a
 // no-op. The list holds D2D_MAX_QUADS and then drops quads, so it starts over
 // before it is full, as a frame does.
-function bench2d(name, iters, fn) {
+function bench2d(
+  name: string,
+  iters: number,
+  fn: (i: number) => void,
+): void {
   let quads = 0;
   bench(name, iters, (i) => {
     if (d2dList.quads > D2D_MAX_QUADS - 64) {

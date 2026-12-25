@@ -776,8 +776,8 @@ export function rUpdateWorldBatchVisibility(surfaceVisible: Uint8Array): void {
  * that cost several milliseconds a frame. counts holds one slot per batch.
  */
 export function rSetWorldBatchVisibility(
-  visInfo: WorldInstanceVis[],
-  batches: PvsBatch[],
+  visInfo: readonly WorldInstanceVis[],
+  batches: Pick<PvsBatch, "visible">[],
   counts: Uint32Array,
   surfaceVisible: Uint8Array,
 ): void {
