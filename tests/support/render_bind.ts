@@ -3,7 +3,6 @@
 // and register the three.js model uploader. Before the Renderer port,
 // client.ts bound r_scene and model_upload.ts registered its hooks at
 // import; tests now call TR_BindClient after their bootstrap imports.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
@@ -87,7 +86,7 @@ export function TR_BindClient() {
  * assets) while `fn` runs, then puts the client back. Replaces setting
  * cls.state = ca_dedicated, which r_scene.isDedicated read.
  */
-export function TR_AsDedicated(fn) {
+export function TR_AsDedicated<T>(fn: () => T): T {
   modRegisterUploader(null);
   modSetLoadClientAssets(false);
   try {
@@ -137,7 +136,11 @@ export function TR_DrawParticles() {
 }
 
 /** The same for the scripted particles, into `scene`. */
-export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
+export function TR_DrawScriptParticles(
+  scene: Parameters<typeof rShowScriptParticles>[0] | null,
+  skyFrame = -1,
+  skyOrigin: Float32Array | null = null,
+) {
   const cl = clFrame;
   if (scene === null) return;
   pscriptStepParticles(
