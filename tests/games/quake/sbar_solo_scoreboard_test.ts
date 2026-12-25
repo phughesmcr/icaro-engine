@@ -2,12 +2,14 @@
 // scoreboard has the Ironwail layout: kills and secrets either side, the skill
 // between them, and the level title centred above, scrolling when it is wider
 // than the bar.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { ClientServices } from "../../../src/game-api/game_module.ts";
 import { assert, assertEqual } from "../../support/assert.ts";
+import { makeScore, NamedPic, picName } from "../../support/hud_fakes.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubWindow({ devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const common = await import("../../../src/games/quake/status_bar_common.ts");
@@ -22,6 +24,7 @@ const { scr_sbarscale } = await import(
   "../../../src/games/shared/hud_cvars.ts"
 );
 const { cl } = await import("../../../src/client/session.ts");
+const { makeModel } = await import("../../support/render_fakes.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 import { Model } from "../../../src/sim/model/types.ts";
 import type { GLPic } from "../../../src/platform/ports/draw2d_port.ts";
@@ -36,7 +39,7 @@ const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../../../src/games/quake/constants.ts");
 
 // Characters drawn, keyed by screen y then x
-const drawn = [];
+const drawn: { x: number; y: number; c: number }[] = [];
 const FILE_STATE = {
   cl: {
     stats: new Int32Array(32),
@@ -54,21 +57,23 @@ const FILE_STATE = {
 };
 
 // Every test runs with FILE_STATE set and restores it after
-const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const stateTest = (name: string, fn: () => void | Promise<void>) =>
+  TC_StateTest(name, FILE_STATE, fn);
 // A test can ask to be told of each character, to see the state it is drawn in
-let onCharacter = null;
-TC_BindClient({
+let onCharacter: (() => void) | null = null;
+const services: Partial<ClientServices> = {
   drawCharacter: (x, y, c) => {
     drawn.push({ x, y, c });
     if (onCharacter !== null) onCharacter();
   },
-});
+};
+TC_BindClient(services);
 
 const XOFS = (drawGetVirtualWidth() - 320) >> 1;
 const YOFS = drawGetVirtualHeight() - 24; // SBAR_HEIGHT
 
 // The text drawn on sbar row y, with the bar-relative x of its first character
-function row(y) {
+function row(y: number): { x: number | null; text: string } {
   const chars = drawn.filter((d) => d.y === YOFS + y).sort((a, b) => a.x - b.x);
   if (chars.length === 0) return { x: null, text: "" };
   let text = "";
@@ -95,7 +100,7 @@ stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {
     cl.stats[STAT_SECRETS] = 1;
     cl.stats[STAT_TOTALSECRETS] = 3;
     cl.levelname = "the  Slipgate\nComplex ";
-    cl.worldmodel = { name: "maps/e1m1.bsp" };
+    cl.worldmodel = makeModel({ name: "maps/e1m1.bsp" });
 
     drawn.length = 0;
     sbar.sbarSoloScoreboard();
@@ -131,7 +136,7 @@ stateTest(
   "Sbar_SoloScoreboard falls back to the map name and scrolls long titles",
   () => {
     cl.levelname = "";
-    cl.worldmodel = { name: "maps/start.bsp" };
+    cl.worldmodel = makeModel({ name: "maps/start.bsp" });
     drawn.length = 0;
     sbar.sbarSoloScoreboard();
     assertEqual(row(4).text, "start", "map name only");
@@ -215,7 +220,7 @@ stateTest(
     );
 
     cl.levelname = "An extremely long level name for scrolling";
-    cl.worldmodel = { name: "maps/start.bsp" };
+    cl.worldmodel = makeModel({ name: "maps/start.bsp" });
     // a fill where each character goes puts the clip in force into the list
     onCharacter = () => drawFill(0, 0, 1, 1, 0);
     try {
@@ -241,12 +246,14 @@ stateTest(
 );
 
 stateTest("the deathmatch ranking title sits above its rows", () => {
-  const pics = [];
-  TC_BindClient({
-    drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
-    drawCachePic: (name) => ({ name, width: 192, height: 24 }),
-    drawPic: (x, y, pic) => pics.push({ x, y, name: pic.name }),
-  });
+  const pics: { x: number; y: number; name: string }[] = [];
+  TC_BindClient(
+    {
+      ...services,
+      drawCachePic: (name) => new NamedPic(name, 192, 24),
+      drawPic: (x, y, pic) => pics.push({ x, y, name: picName(pic) }),
+    } satisfies Partial<ClientServices>,
+  );
   try {
     cl.gametype = 1;
     sbar.sbarIntermissionOverlay();
@@ -258,24 +265,24 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
     );
   } finally {
     cl.gametype = 0;
-    TC_BindClient({
-      drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
-    });
+    TC_BindClient(services);
   }
 });
 
 stateTest(
   "a full room's rows fit a phone held sideways at any scr_sbarscale",
   () => {
-    const rows = new Set();
+    const rows = new Set<number>();
     let height = 0;
-    TC_BindClient({
-      drawCharacter: (_x, y, c) => {
-        if (c !== 35) return; // '#', each player's name
-        rows.add(y);
-        height = drawGetVirtualHeight();
-      },
-    });
+    TC_BindClient(
+      {
+        drawCharacter: (_x, y, c) => {
+          if (c !== 35) return; // '#', each player's name
+          rows.add(y);
+          height = drawGetVirtualHeight();
+        },
+      } satisfies Partial<ClientServices>,
+    );
     try {
       drawSetExternals({ vid: { width: 844, height: 390 } });
       scr_sbarscale.value = 3;
@@ -284,7 +291,7 @@ stateTest(
       cl.maxclients = 16;
       cl.scores = Array.from(
         { length: 16 },
-        () => ({ name: "#", frags: 0, colors: 0 }),
+        () => makeScore({ name: "#" }),
       );
       // scrDrawSbar draws on scr_sbarscale's canvas
       for (const draw of [scrDrawSbar, sbar.sbarIntermissionOverlay]) {
@@ -294,9 +301,7 @@ stateTest(
         assert(Math.max(...rows) + 8 <= height, draw.name + ": on screen");
       }
     } finally {
-      TC_BindClient({
-        drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
-      });
+      TC_BindClient(services);
       sbarState.sbShowscores = false;
       scr_sbarscale.value = 0;
       drawSetExternals({ vid: { width: 640, height: 480 } });
@@ -307,19 +312,21 @@ stateTest(
 stateTest(
   "the deathmatch overlay shows 24 players in 200 lines, and the player's own row at any count",
   () => {
-    const names = new Set(); // "x,y" of each name's first character
-    const markers = [];
+    const names = new Set<string>(); // "x,y" of each name's first character
+    const markers: number[] = [];
     let height = 0;
-    TC_BindClient({
-      drawCharacter: (x, y, c) => {
-        if (c !== 35) {
-          if (c === 12) markers.push(y);
-          return;
-        }
-        height = drawGetVirtualHeight();
-        names.add(x + "," + y);
-      },
-    });
+    TC_BindClient(
+      {
+        drawCharacter: (x, y, c) => {
+          if (c !== 35) {
+            if (c === 12) markers.push(y);
+            return;
+          }
+          height = drawGetVirtualHeight();
+          names.add(x + "," + y);
+        },
+      } satisfies Partial<ClientServices>,
+    );
     try {
       drawSetExternals({ vid: { width: 844, height: 390 } });
       scr_sbarscale.value = 3;
@@ -337,7 +344,7 @@ stateTest(
         // the player's own row has the fewest frags: the last to be drawn
         cl.scores = Array.from(
           { length: count },
-          (_, i) => ({ name: "#", frags: count - i, colors: 0 }),
+          (_, i) => makeScore({ name: "#", frags: count - i }),
         );
         for (const draw of [scrDrawSbar, sbar.sbarIntermissionOverlay]) {
           names.clear();
@@ -351,9 +358,7 @@ stateTest(
         }
       }
     } finally {
-      TC_BindClient({
-        drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
-      });
+      TC_BindClient(services);
       sbarState.sbShowscores = false;
       scr_sbarscale.value = 0;
       cl.viewentity = 0;
@@ -367,17 +372,17 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
     "../../../src/games/quake/status_bar_common.ts"
   );
   const saved = sbNums[0].slice();
-  const figures = [];
-  const bound = {
-    drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
-  };
-  TC_BindClient({
-    ...bound,
-    drawCachePic: () => null,
-    drawTransPic: (x, y, pic) => figures.push({ x, y, pic }),
-  });
+  const figures: { x: number; y: number; name: string | null }[] = [];
+  TC_BindClient(
+    {
+      ...services,
+      drawCachePic: () => null,
+      drawTransPic: (x, y, pic) =>
+        figures.push({ x, y, name: pic === null ? null : picName(pic) }),
+    } satisfies Partial<ClientServices>,
+  );
   try {
-    for (let i = 0; i <= 10; i++) sbNums[0][i] = "num" + i;
+    for (let i = 0; i <= 10; i++) sbNums[0][i] = new NamedPic("num" + i);
     cl.stats[STAT_SECRETS] = -3;
     sbar.sbarIntermissionOverlay();
 
@@ -387,14 +392,14 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
     );
     // right-aligned in three 24-pixel places: "-" then "3"
     assertEqual(
-      secrets.map((f) => f.pic).join(","),
+      secrets.map((f) => f.name).join(","),
       "num10,num3",
       "secrets found",
     );
   } finally {
     sbNums[0].length = 0;
     sbNums[0].push(...saved);
-    TC_BindClient(bound);
+    TC_BindClient(services);
   }
 });
 
@@ -402,7 +407,7 @@ stateTest("Sbar_SortFrags sorts more than 16 players", () => {
   cl.maxclients = 255;
   cl.scores = Array.from(
     { length: 255 },
-    (_, i) => ({ name: "p" + i, frags: i, colors: 0 }),
+    (_, i) => makeScore({ name: "p" + i, frags: i }),
   );
 
   sbarSortFrags();

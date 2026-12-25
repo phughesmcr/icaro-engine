@@ -6,7 +6,6 @@
 // view angles as angle16, and clQuantizeAngle (the angle client prediction
 // uses) must equal what svReadClientMove stores in v_angle. The sweep of
 // clQuantizeAngle against the angle16 round trip is in prediction_nq_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertNear } from "../support/assert.ts";
 import {
@@ -20,14 +19,23 @@ import { msgWriteAngle, msgWriteAngle16 } from "../../src/net/msg_write.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 import { clSendMove } from "../../src/client/input.ts";
 import { clQuantizeAngle } from "../../src/client/predict/prediction.ts";
-import { cl, cls } from "../../src/client/session.ts";
-import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
+import { cl, cls, Usercmd } from "../../src/client/session.ts";
+import type { SizeBufLike } from "../../src/net/framing.ts";
+import {
+  MAX_NET_DRIVERS,
+  netDrivers,
+  NetSocket,
+} from "../../src/net/socket.ts";
 import { clc_move } from "../../src/games/shared/protocol.ts";
 import { svReadClientMove } from "../../src/server/client_move.ts";
+import { Client } from "../../src/server/state.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
+import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)
-function angleDiff(a, b) {
+function angleDiff(a: number, b: number): number {
   let d = (a - b) % 360;
   if (d >= 180) d -= 360;
   if (d < -180) d += 360;
@@ -42,7 +50,11 @@ const _buf = {
   overflowed: false,
 };
 
-function roundTrip(write, read, f) {
+function roundTrip(
+  write: (buf: SizeBufLike, f: number) => void,
+  read: () => number,
+  f: number,
+): number {
   const old = msgState.netMessage;
   msgState.netMessage = _buf;
   try {
@@ -55,8 +67,8 @@ function roundTrip(write, read, f) {
   }
 }
 
-const angle8 = (f) => roundTrip(msgWriteAngle, msgReadAngle, f);
-const angle16 = (f) => roundTrip(msgWriteAngle16, msgReadAngle16, f);
+const angle8 = (f: number) => roundTrip(msgWriteAngle, msgReadAngle, f);
+const angle16 = (f: number) => roundTrip(msgWriteAngle16, msgReadAngle16, f);
 
 Deno.test("MSG_WriteAngle is Icaro's 16 bits, read by the protocol's own mode", () => {
   const step = 360 / 65536;
@@ -98,21 +110,12 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const oldView = Float32Array.from(cl.viewangles);
   const oldNetMessage = msgState.netMessage;
 
-  const edict = {
-    v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
-  };
+  const edict = new Edict(1, ENTVARS_COUNT);
   // not spawned: svReadClientMove reads its moves without running them
-  const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
-  const client = {
-    pingTimes: new Float32Array(16),
-    numPings: 0,
-    edict: edict,
-    move: { last: null, sequence: -1 },
-    teleport: {},
-    cmd: move,
-    spawned: false,
-  };
-  const restoreServer = SV_TestState({ sv: { time: 0 }, client });
+  const client = new Client();
+  client.edict = edict;
+  const move = client.cmd;
+  const restoreServer = SV_TestState({ sv: { time: 0 } });
 
   const views = [
     [12.34, 45.9, 0.7],
@@ -122,21 +125,23 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   ];
 
   try {
-    netDrivers[DRIVER] = {
+    netDrivers[DRIVER] = fakeNetDriver({
       sendUnreliableMessage: (_sock, data) => {
         sent.data.set(data.data.subarray(0, data.cursize));
         sent.cursize = data.cursize;
         return 1;
       },
-    };
-    cls.netcon = { driver: DRIVER, disconnected: false, sendSequence: 0 };
+    });
+    cls.netcon = Object.assign(new NetSocket(), { driver: DRIVER });
     cls.demoplayback = false;
 
     for (const view of views) {
       cl.movemessages = 10;
       cl.viewangles.set(view);
       sent.cursize = 0;
-      clSendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
+      clSendMove(
+        Object.assign(new Usercmd(), { forwardmove: 200, sidemove: -100 }),
+      );
       if (sent.cursize === 0) {
         throw new Error("CL_SendMove sent nothing");
       }

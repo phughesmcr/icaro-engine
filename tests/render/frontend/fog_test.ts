@@ -24,7 +24,7 @@ import {
   skyParseSkyfog,
 } from "../../../src/render/frontend/fog.ts";
 import type { FogScene } from "../../../src/render/definitions.ts";
-import { glGetSkyFog } from "../../../src/render/materials.ts";
+import { glGetSkyFog } from "../../../src/render/materials/surfaces.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");

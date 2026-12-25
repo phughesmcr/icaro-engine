@@ -10,7 +10,7 @@ import {
   spriteDecalMaterials,
   spriteMaterials,
 } from "../../src/render/entity_meshes.ts";
-import type { AliasMaterial } from "../../src/render/materials.ts";
+import type { AliasMaterial } from "../../src/render/materials/alias.ts";
 import { drawCache, drawCaches } from "../../src/render/draw_cache.ts";
 
 Deno.test("a new map frees each entity's meshes and materials once, and forgets them", () => {
