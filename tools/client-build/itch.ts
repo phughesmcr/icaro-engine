@@ -69,7 +69,9 @@ export function Client_ItchPage(page: string): string {
 }
 
 /** Throws naming every limit of itch's that files ([path, bytes]) breaks. */
-export function Client_ItchCheck(files: [string, Uint8Array][]): void {
+export function Client_ItchCheck(
+  files: [path: string, bytes: Pick<Uint8Array, "byteLength">][],
+): void {
   const limits = CLIENT_ITCH_LIMITS;
   const problems: string[] = [];
   if (files.some(([path]) => path === "index.html") === false) {

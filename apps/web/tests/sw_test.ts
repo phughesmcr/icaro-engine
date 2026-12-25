@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Tests for sw.js, the offline service worker. It runs here against fake
 // self, caches and fetch: the routing table, other paks passed through,
 // Icaro's base pak kept for offline play, network-first code, music cached
@@ -10,6 +11,7 @@ import {
 } from "../../../src/platform/pak_prefetch.ts";
 import { Client_ServiceWorker } from "../../../tools/client-build/bundle.ts";
 import { Client_GameServiceWorker } from "../../../tools/client-build/join.ts";
+import { required } from "../../../tests/support/required.ts";
 
 const SW_SOURCE = await Deno.readTextFile(
   new URL("../sw.js", import.meta.url),
@@ -17,28 +19,43 @@ const SW_SOURCE = await Deno.readTextFile(
 const ORIGIN = "https://play.example.test";
 const SCOPE = ORIGIN + "/game/";
 
-function fail(msg) {
+function fail(msg: string): never {
   throw new Error(msg);
 }
 
-class FakeCache {
-  constructor() {
-    this.entries = new Map(); // url -> { body, status, statusText, headers }
-  }
+/** What the worker reads of a request: a Request, or a navigation() */
+interface WorkerRequest
+  extends Pick<Request, "url" | "method" | "mode" | "headers"> {
+  readonly cache?: RequestCache;
+}
 
-  delete(key) {
+interface StoredResponse {
+  body: Uint8Array<ArrayBuffer>;
+  status: number;
+  statusText: string;
+  headers: [name: string, value: string][];
+  redirected: boolean;
+}
+
+type CacheKey = string | { url: string };
+
+class FakeCache {
+  /** by URL */
+  readonly entries = new Map<string, StoredResponse>();
+
+  delete(key: CacheKey): Promise<boolean> {
     return Promise.resolve(this.entries.delete(FakeCache.keyOf(key)));
   }
 
-  keys() {
+  keys(): Promise<{ url: string }[]> {
     return Promise.resolve([...this.entries.keys()].map((url) => ({ url })));
   }
 
-  static keyOf(key) {
+  static keyOf(key: CacheKey): string {
     return typeof key === "string" ? key : key.url;
   }
 
-  match(key) {
+  match(key: CacheKey): Promise<Response | undefined> {
     const e = this.entries.get(FakeCache.keyOf(key));
     if (e === undefined) return Promise.resolve(undefined);
     const response = new Response(e.body, {
@@ -53,7 +70,7 @@ class FakeCache {
     return Promise.resolve(response);
   }
 
-  async put(key, response) {
+  async put(key: CacheKey, response: Response): Promise<void> {
     if (response.status === 206) throw new TypeError("partial response");
     const body = new Uint8Array(await response.arrayBuffer());
     this.entries.set(FakeCache.keyOf(key), {
@@ -67,84 +84,175 @@ class FakeCache {
 }
 
 class FakeCaches {
-  constructor() {
-    this.map = new Map();
+  readonly #byName = new Map<string, FakeCache>();
+
+  open(name: string): Promise<FakeCache> {
+    return Promise.resolve(
+      this.#byName.getOrInsertComputed(name, () => new FakeCache()),
+    );
   }
 
-  open(name) {
-    if (!this.map.has(name)) this.map.set(name, new FakeCache());
-    return Promise.resolve(this.map.get(name));
+  keys(): Promise<string[]> {
+    return Promise.resolve([...this.#byName.keys()]);
   }
 
-  keys() {
-    return Promise.resolve([...this.map.keys()]);
-  }
-
-  delete(name) {
-    return Promise.resolve(this.map.delete(name));
+  delete(name: string): Promise<boolean> {
+    return Promise.resolve(this.#byName.delete(name));
   }
 }
 
-// A server: path -> body text. online=false makes every fetch reject.
-function makeNet(files) {
-  const net = { online: true, files, requests: [] };
-  net.fetch = (input, init) => {
-    const request = typeof input === "string" ? new Request(input) : input;
-    net.requests.push({
-      url: request.url,
-      range: request.headers.get("range"),
-      // the HTTP cache mode the fetch would use
-      cache: init?.cache ?? request.cache ?? "default",
-    });
-    if (!net.online) return Promise.reject(new TypeError("Failed to fetch"));
-    if (net.hang) {
-      return new Promise((resolve) =>
-        net.waiting.push(() => resolve(net.answer(request)))
-      );
-    }
-    return Promise.resolve(net.answer(request));
-  };
-  net.down = false; // the server answers everything with a 503
-  // hang: fetches wait until release() answers them
-  net.hang = false;
-  net.waiting = [];
-  net.release = () => {
-    net.hang = false;
-    for (const go of net.waiting.splice(0)) go();
-  };
-  net.answer = (request) => {
-    if (net.down) return new Response("down", { status: 503 });
-    const path = new URL(request.url).pathname;
-    if (!Object.hasOwn(files, path)) {
-      return new Response("missing", { status: 404 });
-    }
-    // like a real server, a Range request gets a 206
-    const range = /^bytes=(\d+)-(\d*)$/.exec(
-      request.headers.get("range") ?? "",
-    );
-    if (range !== null) {
-      const end = range[2] === "" ? undefined : Number(range[2]) + 1;
-      return new Response(files[path].slice(Number(range[1]), end), {
-        status: 206,
+/** The server's files: path -> body text */
+type Files = Record<string, string>;
+
+interface FakeNet {
+  files: Files;
+  /** false makes every fetch reject */
+  online: boolean;
+  /** the server answers everything with a 503 */
+  down: boolean;
+  /** fetches wait until release() answers them */
+  hang: boolean;
+  waiting: (() => void)[];
+  /** set on every 200; null removes one */
+  headers: Record<string, string | null>;
+  requests: { url: string; range: string | null; cache: RequestCache }[];
+  fetch(input: string | WorkerRequest, init?: RequestInit): Promise<Response>;
+  release(): void;
+  answer(request: WorkerRequest): Response;
+}
+
+function makeNet(files: Files): FakeNet {
+  const net: FakeNet = {
+    files,
+    online: true,
+    down: false,
+    hang: false,
+    waiting: [],
+    headers: {},
+    requests: [],
+    fetch(input, init) {
+      const request = typeof input === "string" ? new Request(input) : input;
+      net.requests.push({
+        url: request.url,
+        range: request.headers.get("range"),
+        // the HTTP cache mode the fetch would use
+        cache: init?.cache ?? request.cache ?? "default",
       });
-    }
-    const headers = new Headers({
-      "content-length": String(files[path].length),
-    });
-    for (const [name, value] of Object.entries(net.headers)) {
-      if (value === null) headers.delete(name);
-      else headers.set(name, value);
-    }
-    return new Response(files[path], { status: 200, headers });
+      if (!net.online) return Promise.reject(new TypeError("Failed to fetch"));
+      if (net.hang) {
+        return new Promise((resolve) =>
+          net.waiting.push(() => resolve(net.answer(request)))
+        );
+      }
+      return Promise.resolve(net.answer(request));
+    },
+    release() {
+      net.hang = false;
+      for (const go of net.waiting.splice(0)) go();
+    },
+    answer(request) {
+      if (net.down) return new Response("down", { status: 503 });
+      const path = new URL(request.url).pathname;
+      if (!Object.hasOwn(files, path)) {
+        return new Response("missing", { status: 404 });
+      }
+      // like a real server, a Range request gets a 206
+      const range = /^bytes=(\d+)-(\d*)$/.exec(
+        request.headers.get("range") ?? "",
+      );
+      if (range !== null) {
+        const end = range[2] === "" ? undefined : Number(range[2]) + 1;
+        return new Response(files[path].slice(Number(range[1]), end), {
+          status: 206,
+        });
+      }
+      const headers = new Headers({
+        "content-length": String(files[path].length),
+      });
+      for (const [name, value] of Object.entries(net.headers)) {
+        if (value === null) headers.delete(name);
+        else headers.set(name, value);
+      }
+      return new Response(files[path], { status: 200, headers });
+    },
   };
-  net.headers = {}; // set on every 200; null removes one
   return net;
 }
 
-function loadWorker(files, caches = new FakeCaches(), source = SW_SOURCE) {
-  const listeners = new Map();
-  const windows = { open: [], controlled: [] }; // client ids
-  const self = {
+/** How SW_Route says to answer a request; null leaves it to the browser */
+type Route =
+  | "icaropak"
+  | "immutable"
+  | "music"
+  | "network"
+  | "passthrough"
+  | null;
+
+/** The worker's global scope, as far as sw.js uses it */
+interface FakeScope {
+  readonly location: URL;
+  readonly registration: {
+    readonly scope: string;
+    unregistered: boolean;
+    unregister(): Promise<boolean>;
+  };
+  readonly clients: {
+    claim(): Promise<void>;
+    matchAll(
+      options?: { includeUncontrolled?: boolean },
+    ): Promise<{ id: string }[]>;
+  };
+  navigator?: {
+    storage: { estimate(): Promise<{ quota: number; usage: number }> };
+  };
+  skipWaiting(): Promise<void>;
+  addEventListener(type: string, fn: (event: object) => void): void;
+}
+
+/** What sw.js puts on self for these tests */
+interface WorkerExports {
+  readonly SW_Route: (request: WorkerRequest) => Route;
+  readonly SW_CACHE_NAME: string;
+  readonly SW_MUSIC_CACHE_NAME: string;
+  readonly SW_BASE_CACHE_NAME: string;
+  readonly SW_MUSIC_EXTENSIONS: string[];
+  readonly SW_GAME_PAKS: string[];
+  readonly SW_SetNetworkTimeout: (ms: number) => void;
+}
+
+const isString = (v: unknown) => typeof v === "string";
+const isFunction = (v: unknown) => typeof v === "function";
+const isStrings = (v: unknown) => Array.isArray(v) && v.every(isString);
+const EXPORT_CHECKS: Record<keyof WorkerExports, (v: unknown) => boolean> = {
+  SW_Route: isFunction,
+  SW_CACHE_NAME: isString,
+  SW_MUSIC_CACHE_NAME: isString,
+  SW_BASE_CACHE_NAME: isString,
+  SW_MUSIC_EXTENSIONS: isStrings,
+  SW_GAME_PAKS: isStrings,
+  SW_SetNetworkTimeout: isFunction,
+};
+
+function assertExports(
+  self: FakeScope,
+): asserts self is FakeScope & WorkerExports {
+  for (const [name, check] of Object.entries(EXPORT_CHECKS)) {
+    if (!check(Reflect.get(self, name))) fail("sw.js sets no self." + name);
+  }
+}
+
+function loadWorker(
+  files: Files,
+  caches = new FakeCaches(),
+  source = SW_SOURCE,
+) {
+  const listeners = new Map<string, (event: object) => void>();
+  // client ids
+  const windows: { open: string[]; controlled: string[] } = {
+    open: [],
+    controlled: [],
+  };
+  const self: FakeScope = {
     location: new URL(SCOPE + "sw.js"),
     registration: {
       scope: SCOPE,
@@ -161,20 +269,39 @@ function loadWorker(files, caches = new FakeCaches(), source = SW_SOURCE) {
       },
       matchAll: (options) =>
         Promise.resolve(
-          (options?.includeUncontrolled ? windows.open : windows.controlled)
+          (options?.includeUncontrolled === true ?
+            windows.open :
+            windows.controlled)
             .map((id) => ({ id })),
         ),
     },
     skipWaiting: () => Promise.resolve(),
-    addEventListener: (type, fn) => listeners.set(type, fn),
+    addEventListener: (type, fn) => {
+      listeners.set(type, fn);
+    },
   };
   const net = makeNet({ ...files }); // tests change files; keep FILES as written
   new Function("self", "caches", "fetch", source)(self, caches, net.fetch);
-  const background = []; // fetch events' waitUntil promises
+  assertExports(self);
+  const background: Promise<unknown>[] = []; // fetch events' waitUntil promises
 
-  const extendable = () => {
-    const waits = [];
-    return { waits, waitUntil: (p) => waits.push(p) };
+  // Resolves to the worker's Response, or null if it didn't respond
+  const offer = (
+    request: WorkerRequest,
+    clientId = "page",
+  ): Promise<Response | null> => {
+    const answers: Promise<Response>[] = [];
+    required(listeners.get("fetch"), "a fetch listener")({
+      request,
+      clientId,
+      waitUntil: (p: Promise<unknown>) => {
+        background.push(p);
+      },
+      respondWith: (p: Promise<Response>) => {
+        answers.push(p);
+      },
+    });
+    return Promise.resolve(answers.at(-1) ?? null);
   };
 
   return {
@@ -184,33 +311,37 @@ function loadWorker(files, caches = new FakeCaches(), source = SW_SOURCE) {
     windows,
     background,
     settle: () => Promise.all(background.splice(0)),
-    async lifecycle(type, extra = {}) {
-      const ev = { ...extendable(), ...extra };
-      listeners.get(type)(ev);
-      await Promise.all(ev.waits);
-    },
-    // Resolves to the worker's Response, or null if it didn't respond
-    fetch(request, clientId = "page") {
-      let answer = null;
-      listeners.get("fetch")({
-        request,
-        clientId,
-        waitUntil: (p) => background.push(p),
-        respondWith: (p) => {
-          answer = p;
+    async lifecycle(
+      type: "install" | "activate" | "message",
+      extra: { data?: unknown } = {},
+    ) {
+      const waits: Promise<unknown>[] = [];
+      required(listeners.get(type), type + " listener")({
+        waitUntil: (p: Promise<unknown>) => {
+          waits.push(p);
         },
+        ...extra,
       });
-      return answer === null ? Promise.resolve(null) : Promise.resolve(answer);
+      await Promise.all(waits);
+    },
+    offer,
+    /** The worker's Response to a request it must answer */
+    async fetch(request: WorkerRequest, clientId?: string): Promise<Response> {
+      return required(
+        await offer(request, clientId),
+        "an answer to " + request.url,
+      );
     },
   };
 }
+type LoadedWorker = ReturnType<typeof loadWorker>;
 
 // Deno's Request refuses mode 'navigate'; the worker reads only these fields
-function navigation(url) {
+function navigation(url: string): WorkerRequest {
   return { url, method: "GET", mode: "navigate", headers: new Headers() };
 }
 
-const FILES = {
+const FILES: Files = {
   "/game/": "<html>shell</html>",
   "/game/index.html": "<html>shell</html>",
   "/game/src/main.ts": "main",
@@ -235,10 +366,11 @@ Deno.test("sw: caches music in every format the game plays", () => {
 
 Deno.test("sw: routes each kind of request", () => {
   const w = loadWorker(FILES);
-  const route = (url, init) => w.self.SW_Route(new Request(url, init));
+  const route = (url: string, init?: RequestInit) =>
+    w.self.SW_Route(new Request(url, init));
   const range = { headers: { Range: "bytes=0-11" } };
 
-  const cases = [
+  const cases: [url: string, init: RequestInit | undefined, route: Route][] = [
     // Icaro's two paks, at the URLs the app mounts, are the only ones the
     // worker keeps
     [SCOPE + PAK_BASE_URL, range, "icaropak"],
@@ -443,14 +575,18 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
     "/game/static/music/track02.ogg": "0123456789",
   });
   const modes = () => {
-    const seen = {};
+    const seen: Record<string, RequestCache> = {};
     for (const r of w.net.requests.splice(0)) {
       const key = r.url + (r.range === null ? "" : " " + r.range);
       seen[key] = r.cache;
     }
     return seen;
   };
-  const expect = (seen, url, mode) => {
+  const expect = (
+    seen: Record<string, RequestCache>,
+    url: string,
+    mode: RequestCache,
+  ) => {
     if (seen[url] !== mode) {
       fail(url + " fetched with cache " + seen[url] + ", expected " + mode);
     }
@@ -497,7 +633,7 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
 });
 
 const BASE_URL = SCOPE + "static/icaro/icaro/pak0.pak";
-const BASE_FILES = {
+const BASE_FILES: Files = {
   ...FILES,
   "/game/static/icaro/icaro/pak0.pak": "PACK-icaro-base",
 };
@@ -514,7 +650,7 @@ Deno.test("sw: the base pak loaded once answers its requests offline", async () 
   // as comFetchPak asks first, by Range: the worker fetches the whole file
   // (a ranged request would come uncompressed) and answers with it
   await expectResponse(await w.fetch(baseProbe()), 200, "PACK-icaro-base");
-  const sent = w.net.requests.at(-1);
+  const sent = required(w.net.requests.at(-1));
   if (sent.range !== null || sent.cache !== "no-cache") {
     fail("sent " + JSON.stringify(sent));
   }
@@ -592,7 +728,7 @@ Deno.test("sw: a built game's paks are kept as Icaro's are, and no others", () =
   const plain = loadWorker(FILES);
   const built = loadWorker(FILES, new FakeCaches(), GAME_SW_SOURCE);
   if (plain.self.SW_GAME_PAKS.length !== 0) fail("sw.js lists game paks");
-  const cases = [
+  const cases: [url: string, before: Route, after: Route][] = [
     [SCOPE + GAME_PAKS[0], "passthrough", "icaropak"],
     [SCOPE + GAME_PAKS[1], "passthrough", "icaropak"],
     // the engine's probe for one more pak, which 404s
@@ -656,7 +792,7 @@ async function deployOverTab() {
   w.windows.controlled = ["old-tab"];
   await w.lifecycle("install");
   await w.lifecycle("activate");
-  const pageLoaded = (worker) =>
+  const pageLoaded = (worker: LoadedWorker) =>
     worker.lifecycle("message", { data: { type: "cache-urls", urls: [] } });
   return { w, chunk, old, pageLoaded };
 }
@@ -780,21 +916,26 @@ Deno.test("sw: a hanging network falls back to the cached copy after the timeout
 const TRACK_PATH = "/game/static/music/track02.ogg";
 const TRACK_URL = ORIGIN + TRACK_PATH;
 const TRACK = "0123456789";
-const MUSIC_FILES = { ...FILES, [TRACK_PATH]: TRACK };
+const MUSIC_FILES: Files = { ...FILES, [TRACK_PATH]: TRACK };
 
-function trackRequest(range) {
+function trackRequest(range?: string): Request {
   return new Request(
     TRACK_URL,
     range === undefined ? undefined : { headers: { Range: range } },
   );
 }
 
-async function musicEntries(w) {
+async function musicEntries(w: LoadedWorker) {
   const cache = await w.caches.open(w.self.SW_MUSIC_CACHE_NAME);
   return cache.entries;
 }
 
-async function expectResponse(response, status, body, headers = {}) {
+async function expectResponse(
+  response: Response,
+  status: number,
+  body: string,
+  headers: Record<string, string> = {},
+): Promise<void> {
   const got = await response.text();
   if (response.status !== status || got !== body) {
     fail(`expected ${status} "${body}", got ${response.status} "${got}"`);
@@ -862,16 +1003,21 @@ Deno.test("sw: a cached track answers Range requests offline", async () => {
   }
 });
 
-// The fake network's last response, to tell it from one the worker built
-function spyNetwork(w) {
-  const spy = { last: null };
+// The fake network's responses by the Range asked for, to tell them from ones the
+// worker built
+function spyNetwork(w: LoadedWorker) {
+  const sent = new Map<string | null, Response>();
   const answer = w.net.answer;
-  w.net.answer = (request) => (spy.last = answer(request));
-  return spy;
+  w.net.answer = (request) => {
+    const response = answer(request);
+    sent.set(request.headers.get("range"), response);
+    return response;
+  };
+  return sent;
 }
 
 // A browser's network response has a URL, and clone() keeps it
-function withURL(response, url) {
+function withURL(response: Response, url: string): Response {
   return Object.defineProperties(response, {
     url: { value: url },
     clone: {
@@ -899,10 +1045,12 @@ Deno.test("sw: a page claimed mid-load is network first until reloaded", async (
   w.windows.controlled = ["first-visit", "updated"];
   await w.lifecycle("activate");
 
-  const spy = spyNetwork(w);
+  const sent = spyNetwork(w);
   const range = () => trackRequest("bytes=0-3");
   const got = await w.fetch(range(), "first-visit");
-  if (got !== spy.last) fail("claimed page: not the network's own response");
+  if (got !== sent.get("bytes=0-3")) {
+    fail("claimed page: not the network's own response");
+  }
   await w.settle();
   if (!(await musicEntries(w)).has(TRACK_URL)) fail("track not cached");
 
@@ -939,22 +1087,22 @@ Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async ()
   await w.lifecycle("activate");
 
   // other queries still load the cached shell
-  if (await w.fetch(navigation(SCOPE + "?room=abc")) === null) {
+  if (await w.offer(navigation(SCOPE + "?room=abc")) === null) {
     fail("?room= not answered");
   }
   if (w.self.registration.unregistered) fail("unregistered too soon");
 
-  if (await w.fetch(navigation(SCOPE + "?sw=off")) !== null) {
+  if (await w.offer(navigation(SCOPE + "?sw=off")) !== null) {
     fail("?sw=off answered by the worker");
   }
   await w.settle();
   if (!w.self.registration.unregistered) fail("not unregistered");
   // the page it opens is still controlled until it closes: its scripts and
   // later navigations come from the network, not a cache that may be broken
-  if (await w.fetch(new Request(SCOPE + "src/main.ts")) !== null) {
+  if (await w.offer(new Request(SCOPE + "src/main.ts")) !== null) {
     fail("src/main.ts answered after ?sw=off");
   }
-  if (await w.fetch(navigation(SCOPE)) !== null) {
+  if (await w.offer(navigation(SCOPE)) !== null) {
     fail("navigation answered after ?sw=off");
   }
 });
@@ -965,9 +1113,9 @@ Deno.test("sw: with a saved list, an uncontrolled page is noted before claim", a
   await w.lifecycle("activate"); // saves an empty list
   w.windows.open = ["returned"];
   await w.lifecycle("activate");
-  const spy = spyNetwork(w);
+  const sent = spyNetwork(w);
   const got = await w.fetch(trackRequest("bytes=0-3"), "returned");
-  if (got !== spy.last) fail("not the network's own response");
+  if (got !== sent.get("bytes=0-3")) fail("not the network's own response");
 });
 
 Deno.test("sw: one whole fetch per track, however many requests", async () => {
@@ -1008,7 +1156,12 @@ Deno.test("sw: a track that doesn't fit streams but isn't stored", async () => {
   const room = { quota: 100 * MB, usage: MB };
   // leaves the reserve free for an empty file, not for the 10-byte track
   const full = { quota: 100 * MB, usage: 50 * MB - 5 };
-  const cases = [
+  const cases: [
+    name: string,
+    headers: FakeNet["headers"],
+    estimate: { quota: number; usage: number } | null,
+    stored: number,
+  ][] = [
     ["over the per-track cap", { "content-length": String(65 * MB) }, null, 0],
     ["would eat the reserve", {}, full, 0],
     ["no content-length, no room", noLength, full, 0],
