@@ -46,7 +46,7 @@ interface FunctionRecord {
   parms: number[];
 }
 
-interface BuildOptions {
+export interface BuildOptions {
   crc: number;
   version?: number;
   entityfields?: number;

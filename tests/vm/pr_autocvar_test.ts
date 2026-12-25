@@ -34,7 +34,7 @@ import {
 } from "../../src/vm/progs.ts";
 import { prEdictNum, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { prGetString } from "../../src/vm/progs_strings.ts";
-import { serverState } from "../support/server_state.ts";
+import { newServer, serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -48,7 +48,7 @@ import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
 import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import { msgState } from "../../src/net/msg_read.ts";
-import { Client, ClientRate, Server } from "../../src/server/state.ts";
+import { Client, ClientRate } from "../../src/server/state.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
 import * as net_loop from "../../src/net/loopback.ts";
@@ -73,15 +73,12 @@ function withServerProgs(data: ArrayBuffer, body: () => void): void {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(data);
-    serverState.sv = Object.assign(
-      new Server(),
-      {
-        edicts: prAllocEdicts(4, ENTITYFIELDS),
-        numEdicts: 4,
-        maxEdicts: 4,
-        state: 1,
-      } satisfies Partial<Server>,
-    );
+    serverState.sv = newServer({
+      edicts: prAllocEdicts(4, ENTITYFIELDS),
+      numEdicts: 4,
+      maxEdicts: 4,
+      state: 1,
+    });
     body();
   } finally {
     prSwitchQCVM(null);
@@ -399,15 +396,12 @@ Deno.test("an autocvar_ entity global loads before the map's edicts exist", () =
   const saved = serverState.sv;
   try {
     // svSpawnServer: prLoadProgs runs before sv.edicts is set
-    serverState.sv = Object.assign(
-      new Server(),
-      {
-        edicts: null,
-        numEdicts: 0,
-        maxEdicts: 0,
-        state: 0,
-      } satisfies Partial<Server>,
-    );
+    serverState.sv = newServer({
+      edicts: null,
+      numEdicts: 0,
+      maxEdicts: 0,
+      state: 0,
+    });
     withServerProgs(data, () => {
       assertEqual(
         cvarFindVar("test_autocvar_ent")?.string,

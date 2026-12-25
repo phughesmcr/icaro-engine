@@ -14,13 +14,8 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../src/vm/opcodes.ts";
-import {
-  type Builtin,
-  EdictFieldAccessor,
-  prClearProgs,
-  qcvm,
-} from "../../src/vm/progs.ts";
-import { GlobalVars, GLOBALVARS_COUNT } from "../../src/vm/progdefs.ts";
+import { type Builtin, prClearProgs, qcvm } from "../../src/vm/progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -270,13 +265,7 @@ Deno.test("common builtins: argv_start_index and argv_end_index are offsets into
 
 Deno.test("common builtins: rotatevectors turn v_forward, v_right and v_up", () =>
   withVM(() => {
-    const g = new GlobalVars(
-      new EdictFieldAccessor(
-        new ArrayBuffer(GLOBALVARS_COUNT * 4),
-        0,
-        GLOBALVARS_COUNT,
-      ),
-    );
+    const g = zeroedGlobals();
     g.v_forward = [1, 0, 0];
     g.v_right = [0, -1, 0];
     g.v_up = [0, 0, 1];
