@@ -338,6 +338,27 @@ Deno.test("modStoredItems settles an install a closed tab left", async () => {
   assertEquals(seen.size, 2, "closed both before and after the last write");
 });
 
+Deno.test("modStoredItems undoes what it can of a damaged record", async () => {
+  for (
+    const [record, want] of [
+      ["null", ["static/foo/a", "static/foo/b"]],
+      ["[]", ["static/foo/a", "static/foo/b"]],
+      ["{}", ["static/foo/a", "static/foo/b"]],
+      ['{"complete":true}', ["static/foo/a", "static/foo/b"]],
+      [
+        '{"complete":false,"added":["static/foo/b",7],"replaced":5}',
+        ["static/foo/a"],
+      ],
+    ] as const
+  ) {
+    const { store, map } = memoryStore(["static/foo/a", "static/foo/b"]);
+    map.set("install/record.json", new Blob([record]));
+    const listed = (await modStoredItems(store)).map((i) => i.key);
+    assertEquals(listed, [...want], record);
+    assertEquals(map.has("install/record.json"), false, record + " removed");
+  }
+});
+
 Deno.test("modStoredItems leaves out an install another tab is writing", async () => {
   const { store } = memoryStore(["static/foo/a"]);
   let during: string[] = [];

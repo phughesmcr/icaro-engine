@@ -13,6 +13,7 @@
 // mirror still apply on top. Each button has one place for an upright screen
 // and one for a screen on its side, so moving it one way up leaves the other.
 
+import { isFiniteNumber, isJsonObject, parseJson } from "../../json.ts";
 import {
   storageGetSetting,
   storageSetSetting,
@@ -132,10 +133,6 @@ interface TLStorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
-
-// Stored JSON before TL_Check* has looked at it: any field may be anything
-// deno-lint-ignore no-explicit-any
-type TLUntrusted = Record<string, any>;
 
 const STORAGE_KEY = "icaro_touch_layouts";
 
@@ -267,21 +264,20 @@ export function tlMovable(id: string): boolean {
   return tlDefault(id) !== null;
 }
 
-function tlCheckPlace(o: TLUntrusted | null | undefined): TLPlace {
+function tlCheckPlace(value: unknown): TLPlace {
   const out: TLPlace = {};
-  if (o === null || typeof o !== "object") return out;
-  if (Number.isFinite(o.cx) && Number.isFinite(o.cy)) {
-    out.cx = tlClamp(o.cx, 0, TL_MAX_POS);
-    out.cy = tlClamp(o.cy, 0, TL_MAX_POS);
+  if (!isJsonObject(value)) return out;
+  const { cx, cy, size } = value;
+  if (isFiniteNumber(cx) && isFiniteNumber(cy)) {
+    out.cx = tlClamp(cx, 0, TL_MAX_POS);
+    out.cy = tlClamp(cy, 0, TL_MAX_POS);
   }
-  if (Number.isFinite(o.size)) {
-    out.size = tlClamp(o.size, TL_MIN_SIZE, TL_MAX_SIZE);
-  }
+  if (isFiniteNumber(size)) out.size = tlClamp(size, TL_MIN_SIZE, TL_MAX_SIZE);
   return out;
 }
 
-function tlCheckButton(id: string, o: TLUntrusted | null): TLButtonState {
-  const checked = o !== null && typeof o === "object" ? o : {};
+function tlCheckButton(id: string, value: unknown): TLButtonState {
+  const checked = isJsonObject(value) ? value : {};
   const movable = tlDefault(id) !== null;
   return {
     hidden: typeof checked.hidden === "boolean" ?
@@ -293,49 +289,52 @@ function tlCheckButton(id: string, o: TLUntrusted | null): TLButtonState {
 }
 
 // The first slot none of buttons has (there are as many as buttons allowed)
-function tlFreeSlot(buttons: TLCustomButton[]): number {
+function tlFreeSlot(buttons: readonly TLCustomButton[]): number {
   let slot = 0;
   while (buttons.some((c) => c.slot === slot)) slot++;
   return slot;
 }
 
+function tlIsFreeSlot(
+  slot: unknown,
+  buttons: readonly TLCustomButton[],
+): slot is number {
+  return typeof slot === "number" && Number.isInteger(slot) && slot >= 0 &&
+    slot < TL_MAX_CUSTOM && !buttons.some((c) => c.slot === slot);
+}
+
 // others: the profile's custom buttons read so far
 function tlCheckCustom(
-  o: TLUntrusted | null,
-  others: TLCustomButton[],
+  value: unknown,
+  others: readonly TLCustomButton[],
 ): TLCustomButton | null {
-  if (o === null || typeof o !== "object") return null;
-  const free = Number.isInteger(o.slot) && o.slot >= 0 &&
-    o.slot < TL_MAX_CUSTOM && !others.some((c) => c.slot === o.slot);
+  if (!isJsonObject(value)) return null;
+  const { label, command, hidden, slot, up, side } = value;
   return {
-    label: tlText(o.label, TL_MAX_LABEL),
-    command: tlText(o.command, TL_MAX_COMMAND),
-    hidden: o.hidden === true,
-    slot: free ? o.slot : tlFreeSlot(others),
-    up: tlCheckPlace(o.up),
-    side: tlCheckPlace(o.side),
+    label: tlText(label, TL_MAX_LABEL),
+    command: tlText(command, TL_MAX_COMMAND),
+    hidden: hidden === true,
+    slot: tlIsFreeSlot(slot, others) ? slot : tlFreeSlot(others),
+    up: tlCheckPlace(up),
+    side: tlCheckPlace(side),
   };
 }
 
-function tlCheckProfile(p: TLUntrusted, fallbackName: string): TLProfile;
 function tlCheckProfile(
-  p: TLUntrusted | null,
-  fallbackName: string,
-): TLProfile | null;
-function tlCheckProfile(
-  p: TLUntrusted | null,
+  value: unknown,
   fallbackName: string,
 ): TLProfile | null {
-  if (p === null || typeof p !== "object") return null;
-  const name = tlText(p.name, TL_MAX_NAME).trim();
+  if (!isJsonObject(value)) return null;
+  const { buttons, custom } = value;
+  const name = tlText(value.name, TL_MAX_NAME).trim();
   const out = tlNewProfile(name !== "" ? name : fallbackName);
-  if (p.buttons !== null && typeof p.buttons === "object") {
-    for (const id of Object.keys(p.buttons)) {
-      if (tlValidId(id)) out.buttons[id] = tlCheckButton(id, p.buttons[id]);
+  if (isJsonObject(buttons)) {
+    for (const [id, button] of Object.entries(buttons)) {
+      if (tlValidId(id)) out.buttons[id] = tlCheckButton(id, button);
     }
   }
-  if (Array.isArray(p.custom)) {
-    for (const c of p.custom) {
+  if (Array.isArray(custom)) {
+    for (const c of custom) {
       if (out.custom.length >= TL_MAX_CUSTOM) break;
       const checked = tlCheckCustom(c, out.custom);
       if (checked !== null) out.custom.push(checked);
@@ -349,17 +348,11 @@ function tlCheckProfile(
  * field. Anything unreadable gives the default set (one default profile).
  */
 export function tlParse(text: string | null): TLStore {
-  let data = null;
-  try {
-    data = typeof text === "string" ? JSON.parse(text) : null;
-  } catch (_e) {
-    data = null;
-  }
+  const json = text !== null ? parseJson(text) : null;
+  const data = isJsonObject(json) ? json : {};
 
   const out: TLStore = { active: "", profiles: [] };
-  if (
-    data !== null && typeof data === "object" && Array.isArray(data.profiles)
-  ) {
+  if (Array.isArray(data.profiles)) {
     for (const p of data.profiles) {
       if (out.profiles.length >= TL_MAX_PROFILES) break;
       const checked = tlCheckProfile(p, "Layout " + (out.profiles.length + 1));
@@ -371,10 +364,8 @@ export function tlParse(text: string | null): TLStore {
   if (out.profiles.length === 0) out.profiles.push(tlNewProfile("Layout 1"));
 
   out.active = out.profiles[0].name;
-  if (data !== null && typeof data === "object") {
-    for (const p of out.profiles) {
-      if (p.name === data.active) out.active = p.name;
-    }
+  for (const p of out.profiles) {
+    if (p.name === data.active) out.active = p.name;
   }
   return out;
 }
@@ -777,7 +768,7 @@ export function tlSetActive(name: string): boolean {
 export function tlAddProfile(): string | null {
   const s = tlStore();
   if (s.profiles.length >= TL_MAX_PROFILES) return null;
-  const copy = tlCheckProfile(structuredClone(tlActive()), "");
+  const copy = structuredClone(tlActive());
   copy.name = tlUniqueName(
     s.profiles,
     "Layout " + (s.profiles.length + 1),
