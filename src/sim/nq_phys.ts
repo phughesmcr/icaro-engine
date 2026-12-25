@@ -69,29 +69,73 @@ export interface NqMover<M, T extends NqTrace> {
   land(self: M, trace: T): void;
 }
 
-const _flyOriginalVelocity = new Float32Array(3);
-const _flyPrimalVelocity = new Float32Array(3);
-const _flyNewVelocity = new Float32Array(3);
-const _flyDir = new Float32Array(3);
-const _flyEnd = new Float32Array(3);
-const _flyPlanes: Float32Array[] = [];
-for (let i = 0; i < MAX_CLIP_PLANES; i++) {
-  _flyPlanes[i] = new Float32Array(3);
+/** The vectors C's moves keep on the stack */
+class MoveScratch {
+  // SV_FlyMove
+  readonly originalVelocity = new Float32Array(3);
+  readonly primalVelocity = new Float32Array(3);
+  readonly newVelocity = new Float32Array(3);
+  readonly flyDir = new Float32Array(3);
+  readonly end = new Float32Array(3);
+  readonly planes = Array.from(
+    { length: MAX_CLIP_PLANES },
+    () => new Float32Array(3),
+  );
+  // SV_TryUnstick
+  readonly unstickOldorg = new Float32Array(3);
+  readonly unstickDir = new Float32Array(3);
+  // SV_WalkMove
+  readonly upmove = new Float32Array(3);
+  readonly downmove = new Float32Array(3);
+  readonly oldorg = new Float32Array(3);
+  readonly oldvel = new Float32Array(3);
+  readonly nosteporg = new Float32Array(3);
+  readonly nostepvel = new Float32Array(3);
+  readonly stepNormal = new Float32Array(3);
 }
+
+// Reused, one for each depth: a touch function runs inside a move and may
+// start another, which must leave the outer one's vectors alone
+const scratches = [new MoveScratch()];
+let depth = 0;
+
+function moveScratch(): MoveScratch {
+  return scratches[depth] ??= new MoveScratch();
+}
+
+/** mover.impact, whose touch functions run one level deeper */
+function nqImpact<M, T extends NqTrace>(
+  mover: NqMover<M, T>,
+  self: M,
+  trace: T,
+): boolean {
+  depth++;
+  try {
+    return mover.impact(self, trace);
+  } finally {
+    depth--;
+  }
+}
+
+/** mover.push, whose touch functions run one level deeper */
+function nqPush<M, T extends NqTrace>(
+  mover: NqMover<M, T>,
+  self: M,
+  push: Vec3Read,
+): T {
+  depth++;
+  try {
+    return mover.push(self, push);
+  } finally {
+    depth--;
+  }
+}
+
 const _wallForward = new Float32Array(3);
 const _wallRight = new Float32Array(3);
 const _wallUp = new Float32Array(3);
 const _wallInto = new Float32Array(3);
 const _wallSide = new Float32Array(3);
-const _unstickOldorg = new Float32Array(3);
-const _unstickDir = new Float32Array(3);
-const _walkUpmove = new Float32Array(3);
-const _walkDownmove = new Float32Array(3);
-const _walkOldorg = new Float32Array(3);
-const _walkOldvel = new Float32Array(3);
-const _walkNosteporg = new Float32Array(3);
-const _walkNostepvel = new Float32Array(3);
-const _walkStepNormal = new Float32Array(3);
 
 /**
  * Slide off of the impacting object. Returns the blocked flags (1 = floor,
@@ -145,12 +189,14 @@ export function nqFlyMove<M, T extends NqTrace>(
   const numbumps = 4;
 
   let blocked = 0;
-  const originalVelocity = _flyOriginalVelocity;
-  const primalVelocity = _flyPrimalVelocity;
-  const newVelocity = _flyNewVelocity;
-  const dir = _flyDir;
-  const end = _flyEnd;
-  const planes = _flyPlanes;
+  const {
+    originalVelocity,
+    primalVelocity,
+    newVelocity,
+    flyDir: dir,
+    end,
+    planes,
+  } = moveScratch();
 
   vectorCopy(velocity, originalVelocity);
   vectorCopy(velocity, primalVelocity);
@@ -200,7 +246,7 @@ export function nqFlyMove<M, T extends NqTrace>(
     }
 
     // run the impact function
-    if (!mover.impact(self, trace)) {
+    if (!nqImpact(mover, self, trace)) {
       break; // removed by the impact function
     }
 
@@ -310,8 +356,7 @@ function nqTryUnstick<M, T extends NqTrace>(
   velocity: Float32Array,
   oldvel: Vec3Read,
 ): number {
-  const oldorg = _unstickOldorg;
-  const dir = _unstickDir;
+  const { unstickOldorg: oldorg, unstickDir: dir } = moveScratch();
 
   vectorCopy(origin, oldorg);
   dir.fill(0);
@@ -353,7 +398,7 @@ function nqTryUnstick<M, T extends NqTrace>(
         break;
     }
 
-    mover.push(self, dir);
+    nqPush(mover, self, dir);
 
     // retry the original move (C keeps this slide's steptrace to itself)
     velocity[0] = oldvel[0];
@@ -390,13 +435,15 @@ export function nqWalkMove<M, T extends NqTrace>(
   vAngle: Vec3Read,
   frametime: number,
 ): void {
-  const upmove = _walkUpmove;
-  const downmove = _walkDownmove;
-  const oldorg = _walkOldorg;
-  const oldvel = _walkOldvel;
-  const nosteporg = _walkNosteporg;
-  const nostepvel = _walkNostepvel;
-  const stepNormal = _walkStepNormal;
+  const {
+    upmove,
+    downmove,
+    oldorg,
+    oldvel,
+    nosteporg,
+    nostepvel,
+    stepNormal,
+  } = moveScratch();
 
   // C leaves the stack struct uninitialised; a zero normal is the defined
   // stand-in and makes nqWallFriction a no-op if no wall was ever hit.
@@ -436,7 +483,7 @@ export function nqWalkMove<M, T extends NqTrace>(
   downmove[2] = -STEPSIZE + oldvel[2] * frametime;
 
   // move up
-  mover.push(self, upmove); // FIXME: don't link?
+  nqPush(mover, self, upmove); // FIXME: don't link?
 
   // move forward
   velocity[0] = oldvel[0];
@@ -462,7 +509,7 @@ export function nqWalkMove<M, T extends NqTrace>(
   }
 
   // move down
-  const downtrace = mover.push(self, downmove); // FIXME: don't link?
+  const downtrace = nqPush(mover, self, downmove); // FIXME: don't link?
 
   if (downtrace.plane.normal[2] > 0.7) {
     mover.land(self, downtrace);

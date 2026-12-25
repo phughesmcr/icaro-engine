@@ -1943,7 +1943,12 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
   });
 });
 
-Deno.test("a slide inside another's touch leaves the outer slide its own trace", () => {
+// Runs move for a mover at 200 0 0 with a wall 100 ahead, whose touch function
+// runs it for another at 0 200 0 with a clear way, then check with both
+function moveInsideTouch(
+  move: (ent: Edict) => void,
+  check: (mover: Edict, other: Edict) => void,
+) {
   withSavedServer(() => {
     const [, mover, wall, other] = setupWorld(4);
     for (
@@ -1955,23 +1960,39 @@ Deno.test("a slide inside another's touch leaves the outer slide its own trace",
     ) {
       setBox(ent, [x, y, 0], 8);
       ent.v.solid = SOLID_BBOX;
-      // both at one velocity: nqFlyMove's scratch isn't kept through a touch
-      if (ent !== wall) ent.v.velocity[0] = 200;
+      ent.v.movetype = MOVETYPE_WALK;
+      ent.v.flags = FL_ONGROUND; // so a walk tries the step up
       svLinkEdictDirect(sv.world, ent, false);
     }
+    mover.v.velocity[0] = 200;
+    other.v.velocity[1] = 200;
     wall.v.touch = 1;
     const { prFunctions, prBuiltins, prNumbuiltins } = qcvm;
-    const restore = SV_TestState({ globals: zeroedGlobals() });
+    const restore = SV_TestState({ globals: zeroedGlobals(), frametime: 1 });
     try {
       qcvm.prFunctions = [new DFunction(), makeFunction(-1)];
-      qcvm.prBuiltins = [() => {}, () => svFlyMove(other, 1)];
+      qcvm.prBuiltins = [() => {}, () => {
+        wall.v.touch = 0;
+        move(other);
+      }];
       qcvm.prNumbuiltins = 2;
-      svFlyMove(mover, 1);
-      assertNear(other.v.origin[0], 200, 0.1, "the inner slide's way is clear");
-      assertEqual(mover.v.velocity[0], 0, "the outer one stops at the wall");
+      move(mover);
+      check(mover, other);
     } finally {
       restore();
       Object.assign(qcvm, { prFunctions, prBuiltins, prNumbuiltins });
     }
   });
+}
+
+// C keeps SV_FlyMove's and SV_WalkMove's vectors and traces on the stack
+Deno.test("a move inside another's touch leaves the outer one its own velocity and trace", () => {
+  for (const move of [(ent: Edict) => svFlyMove(ent, 1), svWalkMove]) {
+    moveInsideTouch(move, (mover, other) => {
+      assertNear(other.v.origin[1], 700, 0.1, "the inner one's way is clear");
+      assertNear(mover.v.origin[0], 84, 0.1, "the outer one's reach");
+      assertEqual(mover.v.origin[1], 0, "and side");
+      assertEqual(mover.v.velocity.join(), "0,0,0", "it stops at the wall");
+    });
+  }
 });
