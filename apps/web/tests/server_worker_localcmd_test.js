@@ -4,8 +4,9 @@
 // (synthetic_progs.ts), and hostInit runs once per process, so this is its
 // own file.
 
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
+  headlessFrame,
   headlessInit,
   headlessMap,
   headlessServerWorker,
@@ -13,11 +14,14 @@ import {
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cls } from "../../../src/client/session.ts";
 import { cbufAddText, cmdAddCommand } from "../../../src/console/cmd.ts";
-import { ca_connected } from "../../../src/host/client_port.ts";
+import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import { localServer } from "../../../src/host/local_server.ts";
+import { saveKey } from "../../../src/platform/save_names.ts";
+import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { m_credits, menuState } from "../../../src/ui/menu/menu_state.ts";
 import {
+  ev_float,
   ev_string,
   OP_ADDRESS,
   OP_CALL1,
@@ -28,7 +32,11 @@ import {
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../../tests/support/synthetic_progs.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
-import { frames, framesUntil } from "../../../tests/support/worker_frames.ts";
+import {
+  frames,
+  framesUntil,
+  framesUntilSpawn,
+} from "../../../tests/support/worker_frames.ts";
 
 // progdefs.h globalvars_t and entvars_t offsets
 const SELF = 28;
@@ -43,6 +51,7 @@ const HEALTH = 48;
 function serverProgs() {
   const p = new ProgsWriter();
   p.field("classname", ev_string, CLASSNAME);
+  p.field("health", ev_float, HEALTH); // a save keeps the fields with a name
   const localcmd = p.builtin("localcmd", 46);
   const precacheModel = p.builtin("precache_model", 20);
   // the engine sends each player this model
@@ -121,19 +130,43 @@ Deno.test("localcmd's credits and disconnect reach the page", async () => {
     // The old game's lines never end the next one, however many of them have
     // run when the player starts it
     await headlessMap(GD_BASE_MAPS.hub, 3000);
-    for (let k = 0; k < 8; k++) {
-      cbufAddText("kill\n");
-      await frames(k);
-      try {
-        await headlessMap(GD_BASE_MAPS.hub, 500);
-      } catch (cause) {
-        throw new Error("map " + k + " frames after kill", { cause });
+    cbufAddText("save zz_next\n");
+    const slot = saveKey("zz_next");
+    await framesUntil(() => storageGetSetting(slot) !== null, 500, "no save");
+    // Resolves once the page has every message the Worker posted before now:
+    // the answer (no such probe) comes after them
+    const settled = () => assertRejects(() => worker.probe("zz_none"));
+    for (const command of ["map " + GD_BASE_MAPS.hub, "load zz_next"]) {
+      for (const late of [false, true]) {
+        for (let k = 0; k < 8; k++) {
+          const when = command + (late ? ", late, " : ", ") + k +
+            " frames after kill";
+          cbufAddText("kill\n");
+          for (let i = 0; i < k; i++) {
+            headlessFrame();
+            await settled();
+          }
+          // the sweep reaches past the game's own end
+          if (k === 7) assert(!localServer().active, when + ": still running");
+          // late: the Worker's messages for one more frame reach the page behind
+          // the command, before the frame that runs it
+          if (late) headlessFrame();
+          const { spawnCount } = localServer();
+          cbufAddText(command + "\n");
+          await settled();
+          await framesUntilSpawn(spawnCount, 500)
+            .catch((cause) => {
+              throw new Error(when, { cause });
+            });
+          await framesUntil(() => cls.signon === SIGNONS, 500, when);
+          await frames(10);
+          await settled();
+          assert(
+            localServer().active && cls.state === ca_connected,
+            when + ": the game ended",
+          );
+        }
       }
-      await frames(10);
-      assert(
-        localServer().active && cls.state === ca_connected,
-        "the game started " + k + " frames after kill ended",
-      );
     }
   } finally {
     worker.stop();

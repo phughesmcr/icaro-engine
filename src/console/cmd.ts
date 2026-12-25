@@ -40,11 +40,12 @@ export function cbufInit(): void {
 }
 
 /**
- * Web-only: adds whole lines of text from a remote server (`svc_stufftext`),
+ * Web-only: adds whole lines of text from a remote server (`svc_stufftext`), or
+ * those the player's own server hands to the page (`source` LOCALCMD_SOURCE),
  * each marked so that only `SERVER_OK` commands and cvars run (`cmdServerMayRun`).
  */
-export function cbufAddServerText(text: string): void {
-  cmdState.cbuf.addMarkedText(text, CMD_MARK_SERVER);
+export function cbufAddServerText(text: string, source?: string): void {
+  cmdState.cbuf.addMarkedText(text, CMD_MARK_SERVER, source);
 }
 
 /**

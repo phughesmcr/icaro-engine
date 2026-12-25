@@ -16,8 +16,8 @@
  * - SERVER_OK: a remote server's svc_stufftext, or a localcmd line the
  *   player's own server hands to the page (server_worker_link.ts), may run
  *   the command or set the cvar (cmd.ts cmdExecuteString, cmdServerMayRun).
- *   Names are compared lowercased. A cvar a server sets is never saved and is put back
- *   on disconnect (cvar.ts cvarRestoreServerChanges).
+ *   Names are compared lowercased. A cvar a server sets is never saved and
+ *   is put back on disconnect (cvar.ts cvarRestoreServerChanges).
  * - CLIENT_OK: a remote client's clc_stringcmd may start with the command's
  *   name (client_messages.ts svClientCommandAllowed, also used by
  *   pfClientcommand). id's check matches text prefixes, so "sayfoo" passes
