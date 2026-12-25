@@ -231,8 +231,8 @@ Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow",
 
 Deno.test("CommandBuffer dropSource drops one source's text and keeps the rest in order", () => {
   const buf = new cbuf.CommandBuffer(32);
-  const lines = [];
-  const run = (line) => {
+  const lines: string[] = [];
+  const run = (line: string) => {
     lines.push(line);
     if (line === "wait") buf.wait();
   };
