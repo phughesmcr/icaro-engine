@@ -73,27 +73,37 @@ interface CellFields {
   ticrate: number;
   impair?: netplay_impair_t;
   seconds?: number;
-  /** Lift cells only: the lift's speed */
-  lift_speed?: number;
   /** The clients' rate cvar */
   rate?: number;
   runs?: number;
   /** The kind reported, if it isn't the kind of cell */
-  tag?: string;
+  tag?: CellTag;
 }
 
-/** One cell of the matrix: what it is reported by, and the run it makes */
-interface Cell extends Omit<CellFields, "seconds" | "tag"> {
-  id: string;
-  kind: string;
-  map: string;
-  runs: number;
-  script: netplay_script_t;
-}
+type CellTag =
+  | "cvars"
+  | "rate"
+  | "reference-start"
+  | "reference-middle"
+  | "reference-end"
+  | "tick";
+
+/** What a cell is reported by. Only a lift cell has a lift speed */
+type CellAbout =
+  & Omit<CellFields, "seconds" | "tag">
+  & { id: string; map: string; runs: number }
+  & (
+    | { kind: "lift"; lift_speed: number }
+    | { kind: "input" | "move" | CellTag; lift_speed?: undefined }
+  );
+type CellKind = CellAbout["kind"];
+
+/** One cell of the matrix, and the run it makes */
+type Cell = CellAbout & { script: netplay_script_t };
 
 /** One line of the results file */
 type BaselineRecord =
-  & Omit<Cell, "script">
+  & CellAbout
   & {
     run: number;
     seed: number;
@@ -112,7 +122,11 @@ interface Finished {
   clients: netplay_client_result_t[];
 }
 
-function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
+function cell(
+  ...[kind, fields]:
+    | ["input" | "move", CellFields]
+    | ["lift", Omit<CellFields, "tag"> & { lift_speed: number }]
+): Cell {
   const {
     map = MAP,
     count,
@@ -121,13 +135,14 @@ function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
     ticrate,
     impair = "socket",
     seconds = kind === "input" ? 24 : 9.6,
-    lift_speed,
     rate,
     runs = kind === "input" ? 2 : 3,
-    tag = "",
   } = fields;
+  const reported = kind === "lift" ?
+    { kind, lift_speed: fields.lift_speed } :
+    { kind: fields.tag ?? kind };
   const id = [
-    (tag || kind) + (lift_speed === undefined ? "" : "-" + lift_speed) +
+    reported.kind + (kind === "lift" ? "-" + fields.lift_speed : "") +
     (rate === undefined ? "" : "-" + rate),
     map,
     count + "c",
@@ -144,7 +159,7 @@ function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
   };
   return {
     id,
-    kind: tag || kind,
+    ...reported,
     map,
     count,
     lag,
@@ -152,7 +167,6 @@ function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
     ticrate,
     impair,
     runs,
-    lift_speed,
     rate,
     script: {
       map,
@@ -169,7 +183,7 @@ function cell(kind: "input" | "lift" | "move", fields: CellFields): Cell {
 /** Every cell, in the order it runs */
 function matrix(): Cell[] {
   const cells: Cell[] = [];
-  const reference = (tag: string) =>
+  const reference = (tag: CellTag) =>
     cell("move", { count: 4, lag: 0, ticrate: 0.05, tag });
   cells.push(reference("reference-start"));
   for (const ticrate of TICRATES) {
@@ -288,16 +302,32 @@ function matrix(): Cell[] {
   return cells;
 }
 
-async function readResults(path: string): Promise<BaselineRecord[]> {
+/**
+ * The records of a results file, none if there is no file. Throws if an older
+ * baseline.ts wrote it, whose clients lack what the report reads.
+ */
+export async function readResults(path: string): Promise<BaselineRecord[]> {
+  let text: string;
   try {
-    const text = await Deno.readTextFile(path);
-    // only runMatrix writes it
-    return text.split("\n").filter((line) => line !== "")
-      .map((line): BaselineRecord => JSON.parse(line));
+    text = await Deno.readTextFile(path);
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) return [];
     throw error;
   }
+  // only runMatrix writes it
+  const records = text.split("\n").filter((line) => line !== "")
+    .map((line): BaselineRecord => JSON.parse(line));
+  for (const record of records) {
+    if (record.error !== undefined) continue;
+    for (const client of record.clients) {
+      const { corrections, snapshots }: Partial<netplay_client_result_t> =
+        client;
+      if (corrections === undefined || snapshots === undefined) {
+        throw new Error("results file is from an older version: " + path);
+      }
+    }
+  }
+  return records;
 }
 
 async function runMatrix(path: string, cells: Cell[]): Promise<void> {
@@ -366,7 +396,7 @@ const range = (values: number[], digits = 1) =>
  * window is short; a ride at 400 gives about a dozen acks at 20 Hz.
  */
 function excluded(
-  kind: string,
+  kind: CellKind,
   client: netplay_client_result_t,
 ): string | null {
   if (client.health <= 0) return "died";
@@ -537,7 +567,7 @@ async function report(path: string): Promise<void> {
     String(Math.round(1 / c.ticrate)),
   ];
   const head = ["map", "clients", "lag", "profile", "Hz"];
-  const of = (...kinds: string[]) =>
+  const of = (...kinds: CellKind[]) =>
     cells.filter((c) => kinds.includes(c.kind));
   const moves = of(
     "move",
