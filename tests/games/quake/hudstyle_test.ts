@@ -39,7 +39,7 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   assertEqual(cvar.defaultString, "0.75", "scr_sbaralpha default");
   const restoreCl = TC_Set(cl, {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
   });
@@ -122,7 +122,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
 Deno.test("the modern HUD takes no lines from the view", () => {
   const restoreCl = TC_Set(cl, {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
   });
