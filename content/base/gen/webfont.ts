@@ -280,7 +280,7 @@ function tables(glyphText: string): FontTable[] {
  * The font as a WOFF file. glyphText: small.glyphs' text, which needs every
  * printable ASCII character.
  */
-export function WebFont_Build(glyphText: string): Uint8Array {
+export function WebFont_Build(glyphText: string): Uint8Array<ArrayBuffer> {
   const list = tables(glyphText)
     .map((t) => ({ ...t, sum: checksum(t.bytes) }));
   const n = list.length;

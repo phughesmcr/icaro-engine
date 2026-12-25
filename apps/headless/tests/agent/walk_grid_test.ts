@@ -35,7 +35,11 @@ import type { Model } from "../../../../src/sim/model/types.ts";
 import { cls } from "../../../../src/client/session.ts";
 import { ca_dedicated } from "../../../../src/host/client_port.ts";
 import type { Vec3Read } from "../../../../src/sim/mathlib.ts";
-import { assert, assertExists } from "../../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../../tests/support/assert.ts";
 import { TD_Mount } from "../../../../tests/support/test_data.ts";
 import "../../../../tests/support/model_bind.ts";
 
@@ -229,6 +233,18 @@ Deno.test("Nav_Build: lq_e1m1 entities mark doors, plats, buttons and the exit",
   assert(dropLinks > 0, "drop links");
   assert(jumpLinks > 0, "jump links");
   assert(teleLinks === 0, "its teleporters are deathmatch-only");
+
+  // a ride costs the way it goes, and a wait
+  for (let a = 0; a < g.nodeCount; a++) {
+    for (let l = g.linkStart[a]; l < g.linkEnd[a]; l++) {
+      if ((g.linkFlags[l] & NAV_LINK_PLAT) === 0) continue;
+      const rise = Math.abs(
+        g.nodePos[g.linkTo[l] * 3 + 2] - g.nodePos[a * 3 + 2],
+      );
+      assert(rise > 24, `ride ${l} goes ${rise} units`);
+      assertEqual(g.linkCost[l], Math.fround(rise + 64), `ride ${l}'s cost`);
+    }
+  }
 
   const exit = g.ents.find((e) => e.classname === "trigger_changelevel");
   assertExists(exit, "no exit");

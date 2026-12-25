@@ -1,10 +1,10 @@
-// What the client build does with Vite's output (build.js): which files are
+// What the client build does with Vite's output (build.ts): which files are
 // bundle inputs and which emitted files may ship, source maps rewritten to
 // name repository paths, the service worker's precache and build id, and the
 // _headers file with its CSP hashes and caching rules.
 
-import { Client_Sha256 } from "./game_ship.js";
-import { Client_DenyReason, CLIENT_PAKS, CLIENT_WEB } from "./policy.js";
+import { Client_Sha256 } from "./game_ship.ts";
+import { Client_DenyReason, CLIENT_PAKS, CLIENT_WEB } from "./policy.ts";
 
 /**
  * The engine's entry point: its repository path, and the URL sw.js's SHELL
@@ -28,7 +28,7 @@ const CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+)(";)/;
  * Whether a selected file is consumed by Vite (or replaced by its output)
  * rather than copied raw into dist/.
  */
-export function Client_IsBundleInput(path) {
+export function Client_IsBundleInput(path: string): boolean {
   return path === CLIENT_BUNDLE || path === CLIENT_WEB + "index.html" ||
     path.startsWith("src/") || path.startsWith(CLIENT_WEB + "src/") ||
     path.startsWith("apps/headless/agent/") ||
@@ -36,14 +36,14 @@ export function Client_IsBundleInput(path) {
 }
 
 /** Whether a path emitted by Vite is allowed in dist/. */
-export function Client_IsViteAsset(path) {
+export function Client_IsViteAsset(path: string): boolean {
   if (Client_DenyReason(path) !== null) return false;
   return path === "index.html" || VITE_ASSET.test(path);
 }
 
 /** Arguments for `deno run` of the Vite production build. The version is
  * deno.json's `vite` import. */
-export function Client_ViteArgs() {
+export function Client_ViteArgs(): string[] {
   return [
     "run",
     "-A",
@@ -58,6 +58,11 @@ export function Client_ViteArgs() {
 export const BUNDLED_PACKAGES = ["three", "lean-qr", "fflate"];
 const DENO_STORE = "/node_modules/.deno/";
 
+/** What the build reads of a source map; the rest passes through. */
+export interface SourceMap {
+  sources: string[];
+}
+
 /**
  * map with each source named by its repository path: the bundler writes paths
  * relative to mapURL, which name the build machine's folders when that is
@@ -65,7 +70,12 @@ const DENO_STORE = "/node_modules/.deno/";
  * empty browser external stub), so nothing git doesn't track gets into the
  * bundle.
  */
-export function Client_SourceMap(map, mapURL, rootURL, inputs) {
+export function Client_SourceMap<T extends SourceMap>(
+  map: T,
+  mapURL: URL | string,
+  rootURL: URL,
+  inputs: string[],
+): T {
   const paths = new Map(
     inputs.map((path) => [new URL(path, rootURL).href, path]),
   );
@@ -135,9 +145,11 @@ export const CLIENT_WORKER_ASSETS = Object.freeze([
  * The emitted files of CLIENT_WORKER_ASSETS among viteFiles (paths in dist/):
  * { assets, missing }, missing the names Vite emitted nothing for.
  */
-export function Client_WorkerAssets(viteFiles) {
-  const assets = [];
-  const missing = [];
+export function Client_WorkerAssets(
+  viteFiles: string[],
+): { assets: string[]; missing: string[] } {
+  const assets: string[] = [];
+  const missing: string[] = [];
   for (const name of CLIENT_WORKER_ASSETS) {
     const prefix = "assets/" + name + "-";
     const found = viteFiles.filter((path) =>
@@ -154,12 +166,12 @@ export function Client_WorkerAssets(viteFiles) {
  * Paths under assets/ that a built index.html loads on startup (module scripts
  * and modulepreload links). Throws if none are found.
  */
-export function Client_IndexAssets(indexHtml) {
-  const assets = [];
+export function Client_IndexAssets(indexHtml: string): string[] {
+  const assets: string[] = [];
   for (const m of indexHtml.matchAll(/<(script|link)\b([^>]*)>/gi)) {
     const tag = m[1].toLowerCase();
     const attrs = m[2];
-    let match = null;
+    let match: RegExpExecArray | null = null;
     if (tag === "script") {
       match = /\bsrc="(?:\.\/)?(assets\/[^"]+)"/i.exec(attrs);
     } else if (/\brel="modulepreload"/i.test(attrs)) {
@@ -176,7 +188,12 @@ export function Client_IndexAssets(indexHtml) {
 }
 
 /** text with its one occurrence of find replaced. */
-export function Client_ReplaceOnce(text, find, replacement, what) {
+export function Client_ReplaceOnce(
+  text: string,
+  find: string,
+  replacement: string,
+  what: string,
+): string {
   const parts = text.split(find);
   if (parts.length !== 2) throw new Error(what);
   return parts.join(replacement);
@@ -187,12 +204,16 @@ export function Client_ReplaceOnce(text, find, replacement, what) {
  * content-hashed entry/preload assets, and appends buildId to CACHE_NAME so
  * stale deploy caches are purged automatically on activate.
  */
-export function Client_ServiceWorker(sw, assets, buildId) {
-  if (Array.isArray(assets) === false || assets.length === 0) {
+export function Client_ServiceWorker(
+  sw: string,
+  assets: string[],
+  buildId: string,
+): string {
+  if (assets.length === 0) {
     throw new Error("sw.js needs at least one built asset to precache");
   }
-  if (typeof buildId !== "string" || /^[a-z0-9_-]+$/i.test(buildId) === false) {
-    throw new Error("invalid buildId: " + String(buildId));
+  if (/^[a-z0-9_-]+$/i.test(buildId) === false) {
+    throw new Error("invalid buildId: " + buildId);
   }
   const replacement = "\n" +
     assets.map((url) => '  "' + url + '",').join("\n") +
@@ -213,7 +234,10 @@ export function Client_ServiceWorker(sw, assets, buildId) {
  * The id in CACHE_NAME: a hash of the built page and the names of the files
  * Vite emitted (paths in dist/, in any order).
  */
-export async function Client_BuildId(page, viteFiles) {
+export async function Client_BuildId(
+  page: string,
+  viteFiles: string[],
+): Promise<string> {
   const text = page + "\n" + viteFiles.toSorted().join("\n");
   return (await Client_Sha256(new TextEncoder().encode(text))).slice(0, 12);
 }
@@ -231,8 +255,8 @@ const CSP_SCRIPT_HOSTS = ["https://challenges.cloudflare.com"];
 const CSP_FRAME_HOSTS = ["https://challenges.cloudflare.com"];
 
 /** The inline <script> bodies in an HTML page, as written. */
-export function Client_InlineScripts(html) {
-  const scripts = [];
+export function Client_InlineScripts(html: string): string[] {
+  const scripts: string[] = [];
   for (
     const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)
   ) {
@@ -243,7 +267,7 @@ export function Client_InlineScripts(html) {
 }
 
 /** CSP source for a script body: 'sha256-<base64>'. */
-export async function Client_ScriptHash(text) {
+export async function Client_ScriptHash(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(text),
@@ -252,7 +276,7 @@ export async function Client_ScriptHash(text) {
 }
 
 /** The _headers rules that give paks (paths in dist/) CLIENT_PAK_TYPE. */
-export function Client_PakHeaders(paks) {
+export function Client_PakHeaders(paks: string[]): string {
   return paks.flatMap((path) => [
     "/" + path,
     "  Content-Type: " + CLIENT_PAK_TYPE,
@@ -267,8 +291,8 @@ export function Client_PakHeaders(paks) {
  * content-hashed Vite bundles under /assets/*, and a compressible
  * Content-Type for Icaro's two paks.
  */
-export async function Client_Headers(indexHtml) {
-  const hashes = [];
+export async function Client_Headers(indexHtml: string): Promise<string> {
+  const hashes: string[] = [];
   for (const script of Client_InlineScripts(indexHtml)) {
     hashes.push(await Client_ScriptHash(script));
   }
@@ -289,7 +313,7 @@ export async function Client_Headers(indexHtml) {
     "frame-ancestors 'none'",
   ].join("; ");
   return [
-    "# Generated by build.js: edit it there, not here",
+    "# Generated by build.ts: edit it there, not here",
     "/*",
     "  Content-Security-Policy: " + csp,
     "  X-Content-Type-Options: nosniff",

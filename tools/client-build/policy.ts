@@ -1,4 +1,4 @@
-// What the client build may deploy (build.js). Only files git tracks are
+// What the client build may deploy (build.ts). Only files git tracks are
 // copied or allowed into the bundle's source maps, so gitignored data (paks,
 // CD rips, certs) can't get in, and every file that lands in dist/ goes
 // through a deny check as a second guard.
@@ -41,7 +41,7 @@ export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
 export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];
 
 /** The listing of loose files beside a pak (a path in dist/). */
-export function Client_ListingPath(pak) {
+export function Client_ListingPath(pak: string): string {
   return pak.slice(0, pak.lastIndexOf("/") + 1) + LOOSE_LISTING_FILE;
 }
 
@@ -55,14 +55,19 @@ export const CLIENT_PAK_DIRS = ["content/base/", "tools/formats/"];
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-/** The per-file limit of the host a build is for: { bytes, host }. */
-export const CLIENT_CLOUDFLARE_LIMIT = Object.freeze({
+/** The per-file limit of the host a build is for. */
+export interface FileLimit {
+  readonly bytes: number;
+  readonly host: string;
+}
+
+export const CLIENT_CLOUDFLARE_LIMIT: FileLimit = Object.freeze({
   bytes: CLIENT_MAX_FILE_BYTES,
   host: "Cloudflare Workers",
 });
 
 /** "25 MiB Cloudflare Workers file limit", for an error message. */
-export function Client_LimitText(limit) {
+export function Client_LimitText(limit: FileLimit): string {
   const { bytes } = limit;
   const size = bytes % 1048576 === 0 ?
     bytes / 1048576 + " MiB" :
@@ -99,12 +104,12 @@ const SECRET_FILE = /\.(pem|key|crt)$/i;
 const ENV_FILE = /^(\.env(\..*)?|\.dev\.vars)$/;
 
 /** The path in dist/ (and on the site) of a selected repository file. */
-export function Client_DistPath(path) {
+export function Client_DistPath(path: string): string {
   return path.startsWith(CLIENT_WEB) ? path.slice(CLIENT_WEB.length) : path;
 }
 
 /** Whether a repository path is on the allowlist (before the deny check). */
-export function Client_Allowed(path) {
+export function Client_Allowed(path: string): boolean {
   if (CLIENT_FILES.includes(path)) return true;
   return CLIENT_DIRS.some((dir) => path.startsWith(dir));
 }
@@ -113,7 +118,7 @@ export function Client_Allowed(path) {
  * Why a path must never be deployed, or null if it may be. The allowlist
  * decides what is copied; this catches what should never have got onto it.
  */
-export function Client_DenyReason(path) {
+export function Client_DenyReason(path: string): string | null {
   if (path.length === 0 || path.startsWith("/") || path.includes("\\")) {
     return "not a relative repository path";
   }
@@ -121,7 +126,7 @@ export function Client_DenyReason(path) {
   if (parts.some((part) => part === "" || part === "." || part === "..")) {
     return "not a normalised path";
   }
-  const name = parts.at(-1);
+  const name = parts[parts.length - 1];
   if (/\.pak$/i.test(name)) return "a pak (no game data is deployed)";
   for (const dir of parts.slice(0, -1)) {
     if (DENIED_DIRS.has(dir.toLowerCase())) {
@@ -135,15 +140,20 @@ export function Client_DenyReason(path) {
   return null;
 }
 
-/**
- * The files to deploy from git's list of tracked paths: { files, denied,
- * missing }. denied lists allowlisted paths that failed the deny check, with
- * the reason; missing lists CLIENT_FILES that git doesn't track. The build
- * goes ahead only when both are empty.
- */
-export function Client_SelectFiles(tracked) {
-  const files = [];
-  const denied = [];
+/** The build goes ahead only when denied and missing are empty. */
+export interface SelectedFiles {
+  /** the files to deploy */
+  files: string[];
+  /** allowlisted paths that failed the deny check */
+  denied: { path: string; reason: string }[];
+  /** the CLIENT_FILES that git doesn't track */
+  missing: string[];
+}
+
+/** The files to deploy from git's list of tracked paths. */
+export function Client_SelectFiles(tracked: string[]): SelectedFiles {
+  const files: string[] = [];
+  const denied: SelectedFiles["denied"] = [];
   for (const path of tracked) {
     if (Client_Allowed(path) === false) continue;
     const reason = Client_DenyReason(path);
@@ -162,7 +172,11 @@ export function Client_SelectFiles(tracked) {
  * mismatch with no stray means a selected file is missing, which the caller
  * reports.
  */
-export function Client_CheckDist(landed, files, paks = CLIENT_PAKS) {
+export function Client_CheckDist(
+  landed: string[],
+  files: string[],
+  paks = CLIENT_PAKS,
+): string[] {
   const selected = new Set(files);
   return landed.filter((path) =>
     selected.has(path) === false ||

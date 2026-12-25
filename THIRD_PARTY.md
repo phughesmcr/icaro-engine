@@ -11,7 +11,7 @@ marks what couldn't be checked.
 
 - **Shipped** means a file or code in this repository, so also in the deployed
   client if its file list includes it
-  ([tools/client-build/build.js](tools/client-build/build.js)).
+  ([tools/client-build/build.ts](tools/client-build/build.ts)).
 - **Loaded** means fetched or installed to run the game, a server or a tool, but
   not kept in this repository.
 - Not listed: developers' own tools (the Deno CLI on their machine, git, Docker,
