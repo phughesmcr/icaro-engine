@@ -50,12 +50,17 @@ so that old recordings still play.
 | --------- | ------ | ------------------------------- | ------------------------------- |
 | 0 to 95   | Game   | QuakeC by hand, and the engine  | The game profile                |
 | 96 to 127 | Engine | The engine only                 | The revision                    |
-| 128 to 255 | none  | Fast updates, in old demos only | NetQuake and FitzQuake, read only |
+| 128 to 255 | Game | QuakeC by hand, and old demos   | NetQuake's and FitzQuake's fast updates, read only |
 
 The game layer's numbers and payloads follow NetQuake, with the rerelease's 52
 and 56 and FitzQuake's 37, 40 and 41, and Icaro's wider coordinates and model
 and sound numbers. Engine messages 96 to 126 have no length, so a client must know
 every one its revision sends. Clients' `clc` numbers split the same way.
+
+The engine never sends a fast update, but Hipnotic's ending writes them by hand
+as it moves each player to its camera: an entity's number and origin. The client
+reads that form, with Icaro's coordinates, and refuses any other (`U_QC_CAMERA`,
+`clParseQcCamera`).
 
 ### The hello
 
@@ -285,6 +290,7 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
   `svc_icaro_stopsound` (105, what `stopsound()` sends) is a short entity and a byte channel, as `svc_sound` can start them; `svc_stopsound` keeps NetQuake's packed short for the progs that write it.
 - Revision 25 sends a player's box exactly, as `PF_SIZE`, so the client can predict a player of any size; `PS_FIELDS` is 31 (`PS_COLORMOD` is slot 24, the box takes slots 25 to 30) and `_movevars` has a 17th argument, `programmove`.
 - Revision 26 raises the player limit to 24: `svc_playerinfo` slots go up to 23, which a client built for 16 can't predict itself in.
+- Revision 27 reads the fast update Hipnotic's ending writes, which an older client refuses.
 - Revision 21's deltas keep velocity in `svc_clientdata`, keep the `from` byte of
   `svc_deltapacketentities`, send `PF_*`'s extension byte while a rare value bit
   is set, and keep float origins (owner, 21 December 2026).

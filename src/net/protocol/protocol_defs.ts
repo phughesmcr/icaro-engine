@@ -117,6 +117,8 @@ export const PROTOCOL_ICARO = 1015;
 // by (docs/wiki/netplay.md).
 // Revision 26 raises MAX_CLIENTS to 24: svc_playerinfo slots go up to 23, so
 // a client of revision 25 (16 slots) can't predict itself in a slot above 15.
+// Revision 27 reads U_QC_CAMERA, the one fast update QuakeC writes by hand, in
+// protocol 15's layout with Icaro's coordinates (clParseQcCamera).
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -159,10 +161,16 @@ export const U_COLORMAP = 1 << 11;
 export const U_SKIN = 1 << 12;
 export const U_EFFECTS = 1 << 13;
 export const U_LONGENTITY = 1 << 14;
+/**
+ * The fast update Hipnotic's ending writes (its QuakeC's UpdateCamera): an
+ * entity's number as a short and its origin.
+ */
+export const U_QC_CAMERA = U_SIGNAL | U_MOREBITS | U_ORIGIN1 | U_ORIGIN2 |
+  U_ORIGIN3 | U_LONGENTITY;
 // Nehahra's, read only under protocol 15; 666 and 999 call the bit U_EXTEND1
 export const U_TRANS = 1 << 15;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new bits (Ironwail protocol.h). Read only
-// under 666 and 999; Icaro's server sends no fast updates.
+// under 666 and 999; the engine sends no fast updates on Icaro's protocol.
 export const U_EXTEND1 = 1 << 15;
 export const U_ALPHA = 1 << 16; // 1 byte, uses ENTALPHA_ENCODE, not sent if equal to baseline
 export const U_FRAME2 = 1 << 17; // 1 byte, this is .frame & 0xFF00 (second byte)
