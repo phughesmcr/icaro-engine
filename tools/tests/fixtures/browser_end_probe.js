@@ -72,7 +72,7 @@ if (child === null) {
   console.log(JSON.stringify({ open: await opening, left: null }));
   Deno.exit(0);
 }
-const folder = /browser_backend\.js\s+(\S+)/.exec(child.command)[1];
+const folder = /browser_backend\.ts\s+(\S+)/.exec(child.command)[1];
 
 if (mode === "abort") abort.abort();
 else Deno.kill(child.pid, "SIGKILL");
