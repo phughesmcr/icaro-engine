@@ -17,7 +17,7 @@ Nothing the game or the servers run may import this folder.
 
 ## Browser-hosted room
 
-`browser.ts` (Phase 9 step 9.6) plays a room hosted in a browser: a host page
+`browser.ts` plays a room hosted in a browser: a host page
 (`?listen=4`) and a guest page, each in a headless Chromium of its own, over
 WebRTC, with Vite and a lobby on `127.0.0.1` and LibreQuake's `lqdm1`. That
 lobby is named by `?server=`, so each page first asks about it, and the tool
@@ -39,7 +39,7 @@ the guest as its only client, and:
 
 - `hostShown`, `hostHidden.snapshots`: what the guest received: snapshots per
   second, the longest gap between two, and how far the server's time moved.
-- `hostHidden`: the second window (audit finding S2), with another tab in front
+- `hostHidden`: the second window, with another tab in front
   of the host page. `client` is the guest again; `host` says the page stayed
   hidden, how many animation frames it ran, and the host player's health.
 - `candidatePair`: the kind of ICE candidates the connection used.
@@ -56,7 +56,7 @@ without DTLS, SCTP or the lobby's socket; the guest walks a small square
 `remoteSteps` are zero.
 
 Hiding covers desktop headless Chromium only: another browser, a minimised or
-covered window of a real one, and any phone are not covered (9.15). The host's
+covered window of a real one, and any phone are not covered. The host's
 Chromium is started by the script and attached with `noDefaults`, because
 Playwright otherwise makes every page act focused and it never reports hidden.
 Playwright 1.66.0 turns focus emulation on even so, so the script carries the
@@ -255,7 +255,7 @@ and medians over several `runs`, and give the seed, profile and run count with
 every number. These ranges are this script's on this machine: a longer window, a
 busier map or a slower machine needs its own.
 
-## For the baseline (step 9.5)
+## More script fields
 
 More that a script can ask for. All are off unless asked.
 
@@ -278,9 +278,9 @@ WebSocket would stall rather than lose a frame: its `loss` stands for the
 datagram transports'. The two are close, not equal: at 20 Hz, 4 clients and
 `lag: 100` or `200`, error p95 was 5.5 and 5.4 units with the cvars against
 5.0 and 4.8 with the socket, and ping about 16 to 20 ms higher, so use
-`"socket"` where that matters. The prediction and ping numbers taken with the cvars in
-the Phase 9 baseline (#611) predate that recording (#614) and are
-too high and too low respectively.
+`"socket"` where that matters. Prediction and ping numbers
+taken with the cvars before the client recorded that sequence are too high and too
+low respectively.
 
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
@@ -304,7 +304,7 @@ and per client:
 | `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts`. Each also has `ratioP5` and `ratioP95`: each frame's step over that frame's ideal one (the player's speed times the frame's time), 1 for both when motion is even. The speed is the player's along the snapshots the client saw, at the server time it is drawn at (`drawnTime`, `clLerpTime` or `cl.time`); it is sampled once a frame, so below the tick rate it averages over the snapshots in between and a player changing speed fast spreads the ratios |
 | `inputs` | with a `probe`: `impulse`, `tap`, `hold` as `sent` and `arrived` (seen in the server's state), and `effects`, seconds to each, -1 if never             |
 
-`scenarios/baseline.js` is the Phase 9 baseline's matrix; its header says how to
+`scenarios/baseline.js` is the netplay baseline's matrix; its header says how to
 run it and print its tables. `scenarios/movers.js` measures prediction on a lift
 and at a pair of sliding doors; its header says how to run it.
 `scenarios/slow_client.js` runs a 72 and a 30 frames a second client, both
