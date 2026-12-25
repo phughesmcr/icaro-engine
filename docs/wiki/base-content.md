@@ -118,6 +118,6 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
   is the pak's size or hash. The pak writer sorts its entries and writes no
   timestamps, so the same sources give the same bytes.
 - Icaro's two paks may be deployed publicly, unlike id's or any commercial pak;
-  `tools/client-build/build.js` allows exactly their paths (and a fork's own game
+  `tools/client-build/build.ts` allows exactly their paths (and a fork's own game
   directory's).
 - Art is generated for now, and no third-party font is used.

@@ -1,34 +1,44 @@
 // The licence texts the site serves as one file, which the launcher links: the
-// engine's GPL, then those of every library the build bundles. build.js writes
+// engine's GPL, then those of every library the build bundles. build.ts writes
 // it into dist/, and the dev server makes it on request (tools/vite/plugins.ts).
 
 import { ICARO_SOURCE_URL } from "../../src/platform/source_url.ts";
-import { BUNDLED_PACKAGES } from "./bundle.js";
+import { BUNDLED_PACKAGES } from "./bundle.ts";
 
 /** The file's path in dist/ (apps/web/src/intro.ts links it). */
 export const CLIENT_LICENCES_FILE = "static/licences.txt";
 
 const RULE = "=".repeat(72);
 
+export interface Licence {
+  title: string;
+  text: string;
+}
+
 /**
- * The licence texts as a list of { title, text }: one for each LICENSE file in
+ * The licence texts: one for each LICENSE file in
  * a library's folder under vendor/ (paths, repository paths that may hold
  * others), and one for each npm package the page bundles. Client_SourceMap
  * lets the bundle hold nothing else. read(path) resolves to a repository
  * file's text. Throws if a library has no licence.
  */
-export async function Client_LibraryLicences(paths, read) {
-  const vendored = new Map();
+export async function Client_LibraryLicences(
+  paths: string[],
+  read: (path: string) => Promise<string>,
+): Promise<Licence[]> {
+  const vendored = new Map<string, string[]>();
   for (const path of paths.toSorted()) {
     const parts = path.split("/");
     if (parts[0] !== "vendor" || parts.length < 3) continue;
     const texts = vendored.getOrInsertComputed(parts[1], () => []);
     if (parts.length === 3 && parts[2].startsWith("LICENSE")) texts.push(path);
   }
-  const licences = [];
+  const licences: Licence[] = [];
   for (const name of BUNDLED_PACKAGES) {
     const dir = "node_modules/" + name + "/";
-    const { version } = JSON.parse(await read(dir + "package.json"));
+    const { version }: { version: string } = JSON.parse(
+      await read(dir + "package.json"),
+    );
     licences.push({
       title: name + " " + version,
       text: await read(dir + "LICENSE"),
@@ -53,11 +63,15 @@ export async function Client_LibraryLicences(paths, read) {
  * list, and commit the one the build was made from, whose source the file
  * links, or null when the build isn't exactly what a commit holds.
  */
-export function Client_LicencesText(gpl, licences, commit) {
+export function Client_LicencesText(
+  gpl: string,
+  licences: Licence[],
+  commit: string | null,
+): string {
   const source = commit === null ?
     ICARO_SOURCE_URL + "\n(this build has changes that no commit there holds)" :
     ICARO_SOURCE_URL + "/tree/" + commit;
-  const section = (title, text) =>
+  const section = (title: string, text: string) =>
     RULE + "\n" + title + "\n" + RULE + "\n\n" +
     text.replaceAll("\r\n", "\n").trim() + "\n";
   // a byte order mark, as a plain server may name no charset

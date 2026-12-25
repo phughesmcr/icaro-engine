@@ -1104,7 +1104,7 @@ function addFooter(page: Launcher): void {
     addNewTabLink(page, foot, text, href, (t) => status!.textContent = t);
   // index.html by name: not every host has a directory index
   link("Privacy", "privacy/index.html");
-  // written by tools/client-build/licences.js
+  // written by tools/client-build/licences.ts
   link("Licences", "static/licences.txt");
   link("Source code", ICARO_SOURCE_URL);
   status = uiStatus(doc, foot, "intro-foot-status");
