@@ -802,9 +802,15 @@ function weaponToView(): void {
     o[k] = rRefdef.vieworg[k] + vmForward[k] * weaponOffset[0] +
       vmRight[k] * weaponOffset[1] + vmUp[k] * weaponOffset[2];
   }
-  a[0] -= rRefdef.viewangles[0] - weaponViewAngles[0]; // pitch is backward
-  a[1] += rRefdef.viewangles[1] - weaponViewAngles[1];
-  a[2] += rRefdef.viewangles[2] - weaponViewAngles[2];
+  // angles the program set are the weapon's too. In a view it left alone the
+  // weapon keeps id's difference from the view: the roll and the kick
+  const v = rRefdef.viewangles;
+  const w = weaponViewAngles;
+  if (v[0] !== w[0] || v[1] !== w[1] || v[2] !== w[2]) {
+    a[0] = -v[0]; // pitch is backward
+    a[1] = v[1];
+    a[2] = v[2];
+  }
 }
 
 const VIEWMODEL_MAX = 16;

@@ -94,6 +94,7 @@ import {
 } from "../../../src/client/csqc/skin.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
 import { rRefdef } from "../../../src/render/frontend/refdef.ts";
+import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
 import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
@@ -2241,6 +2242,7 @@ const drawnView = (frame: RenderFrame) => ({
   /** the scene's first entity */
   entity: Array.from(frame.visedicts[0]?.origin ?? []),
   eye: Array.from(rRefdef.vieworg),
+  eyeAngles: Array.from(rRefdef.viewangles),
   n: frame.numvisedicts,
   before: frame.viewsdrawn,
   spin: Array.from(frame.skyspin).join(),
@@ -2438,6 +2440,124 @@ Deno.test("csqc view: the weapon is held in front of the program's view, not the
       );
       csqcTargetClear();
     }));
+});
+
+/** What each view of `frames` runs of a program drew, looking along +x */
+function weaponViews(calls: Call[], frames = 1, before?: (n: number) => void) {
+  return withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      load({ CSQC_Init: [], CSQC_UpdateView: calls });
+      const saved = [cl.viewangles, cl.velocity, cl.punchangle] as const;
+      const values = saved.map((v) => new Float32Array(v));
+      const paused = cl.paused;
+      try {
+        for (const v of saved) v.fill(0);
+        cl.viewent.origin.fill(0);
+        for (let n = 0; n < frames; n++) {
+          before?.(n);
+          clUpdateCSQCView();
+        }
+        return log.filter((e) => typeof e === "object");
+      } finally {
+        saved.forEach((v, i) => v.set(values[i]));
+        cl.paused = paused;
+      }
+    }));
+}
+
+function nearAll(actual: number[], want: number[], what: string): void {
+  assertEqual(actual.length, want.length, what);
+  want.forEach((x, i) =>
+    assert(
+      Math.abs(actual[i] - x) < 1e-3,
+      what + ": " + actual + ", not " + want,
+    )
+  );
+}
+
+Deno.test("csqc view: the weapon has the pitch, yaw and roll of the angles the program set", () => {
+  const [own, tilted] = weaponViews([
+    ["clearscene"],
+    ["addentities", { f: 2 }],
+    ["renderscene"],
+    ["setproperty", { f: VF_ANGLES }, { v: [30, 90, 20] }],
+    ["renderscene"],
+  ]);
+  nearAll(tilted.weaponAngles, [-30, 90, 20], "a pitch is backward");
+  // at the same place in the view: ahead, right and up of the eye
+  const axes = [0, 1, 2].map(() => new Float32Array(3));
+  const inView = (view: typeof own) => {
+    angleVectors(view.eyeAngles, axes[0], axes[1], axes[2]);
+    return axes.map((axis) =>
+      axis.reduce((sum, x, i) => sum + x * (view.weapon[i] - view.eye[i]), 0)
+    );
+  };
+  nearAll(inView(tilted), inView(own), "the weapon in the view");
+});
+
+Deno.test("csqc view: plain angles in place of a rolled and kicked view don't tilt the weapon", () => {
+  const kick = cvarVariableString("v_gunkick");
+  cvarSet("v_gunkick", "1");
+  try {
+    const [own, plain] = weaponViews(
+      [
+        ["clearscene"],
+        ["addentities", { f: 2 }],
+        ["renderscene"],
+        ["setproperty", { f: VF_ANGLES }, { v: [0, 0, 0] }],
+        ["renderscene"],
+      ],
+      1,
+      () => {
+        cl.velocity.set([0, -400, 0]);
+        cl.punchangle.set([-4, 0, 0]);
+      },
+    );
+    nearAll(own.eyeAngles, [-4, 0, own.eyeAngles[2]], "kicked");
+    assert(Math.abs(own.eyeAngles[2]) > 1, "rolled: " + own.eyeAngles);
+    nearAll(own.weaponAngles, [0, 0, 0], "id's weapon doesn't tilt");
+    nearAll(plain.weaponAngles, [0, 0, 0], "nor does it in a plain view");
+  } finally {
+    cvarSet("v_gunkick", kick);
+  }
+});
+
+Deno.test("csqc view: a moved view drawn twice while paused holds the weapon in the same place", () => {
+  const views = weaponViews(
+    [
+      ["clearscene"],
+      ["addentities", { f: 2 }],
+      ["setproperty", { f: VF_ORIGIN }, { v: [100, 200, 300] }],
+      ["setproperty", { f: VF_ANGLES }, { v: [0, 90, 0] }],
+      ["renderscene"],
+    ],
+    3,
+    (n) => cl.paused = n > 0 ? 1 : 0,
+  );
+  assertEqual(views.length, 3);
+  for (const view of views.slice(1)) {
+    nearAll(view.weapon, views[0].weapon, "the weapon's place");
+    nearAll(view.weaponAngles, views[0].weaponAngles, "its angles");
+  }
+});
+
+Deno.test("csqc view: the weapon's mask draws none for a dead player or the chase camera", () => {
+  const calls: Call[] = [
+    ["clearscene"],
+    ["addentities", { f: 2 }],
+    ["renderscene"],
+  ];
+  const shown = (before: () => void) =>
+    weaponViews(calls, 1, before).map((v) => v.viewmodel).join();
+  assertEqual(shown(() => {}), "true", "alive");
+  assertEqual(shown(() => cl.stats[STAT_HEALTH] = 0), "false", "dead");
+  const chase = cvarVariableString("chase_active");
+  cvarSet("chase_active", "1");
+  try {
+    assertEqual(shown(() => {}), "false", "chase_active 1");
+  } finally {
+    cvarSet("chase_active", chase);
+  }
 });
 
 Deno.test("csqc view: a view into a render target places RF_VIEWMODEL entities by the view", () => {
