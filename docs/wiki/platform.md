@@ -18,8 +18,9 @@ nothing.
 
 ## In the code
 
-- `src/platform/`: `sys.ts`, `ports/`, `browser/` (`video.ts`, `web_input.ts` and
-  touch) and `deno/`.
+- `src/platform/`: `sys.ts`, `ports/`, `browser/` (`video.ts`, `web_input.ts`,
+  the keyboard, mouse, gamepad and XR controllers in `input/`, and `touch/`) and
+  `deno/`.
 - The page's address (`sysPageParam`, `sysPageURL`, `sysPageReplaceURL`,
   `sysPageOpenURL`) goes through hooks in `sys.ts` that only a page fills
   (`browser/page.ts`, installed by `apps/web/src/main.ts`); on a server or a

@@ -38,8 +38,8 @@ import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
-import { arg, median, mulberry32 } from "./args.js";
-import { bench_mount } from "./mount.js";
+import { arg, median, mulberry32 } from "./args.ts";
+import { bench_mount } from "./mount.ts";
 
 const args = Deno.args;
 const FRAMES = Number(arg("-frames", "2000"));

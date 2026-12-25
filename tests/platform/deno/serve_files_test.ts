@@ -1,8 +1,7 @@
 // The dev server's request-path policy and loose-file listing
 // (src/platform/deno/serve_files.ts), moved out of the archived Electron host.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertJson } from "../../support/assert.ts";
+import { assert, assertExists, assertJson } from "../../support/assert.ts";
 import { LOOSE_LISTING_FILE } from "../../../src/fs/pak_format.ts";
 import { cdAudioDetectMusicExtensions } from "../../../src/platform/browser/audio/cd_audio.ts";
 import {
@@ -88,13 +87,17 @@ Deno.test("serve files: a listing skips dot files, nested paks and the listing i
     await Deno.writeTextFile(dir + "/maps/e1m1.bsp", "bsp");
     await Deno.writeTextFile(dir + "/maps/nested.pak", "no");
     const body = await Serve_ListLooseFiles(dir);
-    assert(body !== null, "a directory lists");
-    const listed = JSON.parse(body).files.map((row) => row[0]).sort();
+    assertExists(body, "a directory lists");
+    const { allPaks, files }: {
+      allPaks: boolean;
+      files: [name: string, ...rest: unknown[]][];
+    } = JSON.parse(body);
+    const listed = files.map(([name]) => name).sort();
     assertJson(listed, ["a.pak", "maps/e1m1.bsp", "note.txt"], "names");
-    assert(JSON.parse(body).allPaks === true, "names every pak");
+    assert(allPaks === true, "names every pak");
     await Deno.symlink(dir + "/a.pak", dir + "/pak0.pak");
     const linked = await Serve_ListLooseFiles(dir);
-    assert(linked !== null, "lists with a link");
+    assertExists(linked, "lists with a link");
     assert(JSON.parse(linked).allPaks === false, "a linked pak isn't named");
     assert(await Serve_ListLooseFiles(dir + "/note.txt") === null, "a file");
   } finally {
