@@ -1,8 +1,8 @@
 // The base's menu, screen and intermission pictures (web-only tooling): the
 // loose gfx/*.lmp files menu.ts, screen/ and status_bar.ts draw, other than the
-// help pages (help.js). All drawn by code in palette indices of Quake's
-// palette (see raster.js); the text in them is the console font set large
-// (bigfont.js). Transparent pixels are index 255, so the pictures draw with
+// help pages (help.ts). All drawn by code in palette indices of Quake's
+// palette (see raster.ts); the text in them is the console font set large
+// (bigfont.ts). Transparent pixels are index 255, so the pictures draw with
 // Draw_TransPic as well as Draw_Pic.
 //
 // Sizes follow the engine's layout (menu.ts assumes a 320x200 screen):
@@ -18,8 +18,10 @@
 //                at y = 64, 104 and 144
 //   pause, loading, ranking, finale: whatever the text needs
 
-import { Text_Pic, Text_Width } from "./bigfont.js";
-import { inSigilSun, inSigilWings } from "./gfx2d.js";
+import type { Glyphs } from "./glyphs.ts";
+import type { PakFile } from "./lump.ts";
+import { Text_Pic, Text_Width } from "./bigfont.ts";
+import { inSigilSun, inSigilWings } from "./gfx2d.ts";
 import {
   Dither,
   Hash2,
@@ -28,14 +30,14 @@ import {
   inPolygon,
   Qpic_Make,
   TRANSPARENT,
-} from "./raster.js";
+} from "./raster.ts";
 
 const TITLE_RAMP = [192, 193, 194, 195, 196, 197, 198, 199];
 const ROW_RAMP = [253, 252, 239, 238, 237, 236, 235, 234];
 const OUTLINE = 206;
 
 /** A title: 28 high, scale 3 text centred, in a picture as wide as it needs */
-function title(glyphs, text, width) {
+function title(glyphs: Glyphs, text: string, width?: number): Uint8Array {
   const w = width === undefined ? Text_Width(glyphs, text, 3) + 4 : width;
   return Qpic_Make(
     Text_Pic(glyphs, [text], w, 28, 28, {
@@ -49,7 +51,7 @@ function title(glyphs, text, width) {
 }
 
 /** Menu rows: scale 2 text, 20 pixels apart, in one picture */
-function rows(glyphs, lines) {
+function rows(glyphs: Glyphs, lines: readonly string[]): Uint8Array {
   let widest = 0;
   for (const line of lines) {
     const w = Text_Width(glyphs, line, 2);
@@ -68,10 +70,10 @@ function rows(glyphs, lines) {
 }
 
 /** The menu cursor: a gold coin turning, six frames, 16x20 */
-function menudot(frame) {
+function menudot(frame: number): Uint8Array {
   const image = new Image(16, 20, TRANSPARENT);
   const half = [6.5, 5.5, 3.5, 1.5, 3.5, 5.5][frame];
-  const inside = (x, y) => {
+  const inside = (x: number, y: number) => {
     const ex = (x - 8) / half;
     const ey = (y - 10) / 6.6;
     return ex * ex + ey * ey <= 1;
@@ -89,7 +91,7 @@ function menudot(frame) {
 }
 
 /** Outlines everything drawn, in one colour, around it */
-function outlined(image, colour) {
+function outlined(image: Image, colour: number): void {
   const marks = [];
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
@@ -116,7 +118,7 @@ function outlined(image, colour) {
 }
 
 /** The Icaro mark (a sun above two raised wings) into an image, at x, y */
-function mark(image, x, y, s) {
+function mark(image: Image, x: number, y: number, s: number): void {
   image.shape(
     (px, py) => {
       const sx = (px - x) / s;
@@ -142,9 +144,9 @@ function mark(image, x, y, s) {
 }
 
 /** qplaque: the banner at the menus' left, 32x144 */
-function qplaque(glyphs) {
+function qplaque(glyphs: Glyphs): Uint8Array {
   const image = new Image(32, 144, TRANSPARENT);
-  const inside = (x, y) => {
+  const inside = (x: number, y: number) => {
     // a rounded rectangle
     const cx = x < 3 ? 3 : x > 29 ? 29 : x;
     const cy = y < 3 ? 3 : y > 141 ? 141 : y;
@@ -185,7 +187,7 @@ function qplaque(glyphs) {
 }
 
 /** A framed dark box as one picture (the text box and bigbox are tiles of it) */
-function boxCanvas(w, h, variant) {
+function boxCanvas(w: number, h: number, variant: number): Image {
   const image = new Image(w, h, TRANSPARENT);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -208,7 +210,13 @@ function boxCanvas(w, h, variant) {
   return image;
 }
 
-function slice(image, x, y, w, h) {
+function slice(
+  image: Image,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Uint8Array {
   const out = new Image(w, h, TRANSPARENT);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) out.set(i, j, image.get(x + i, y + j));
@@ -217,7 +225,7 @@ function slice(image, x, y, w, h) {
 }
 
 /** The ten tiles of M_DrawTextBox, from a 32x24 box */
-function boxTiles() {
+function boxTiles(): PakFile[] {
   const a = boxCanvas(32, 24, 0);
   const b = boxCanvas(32, 24, 1);
   return [
@@ -240,11 +248,11 @@ function boxTiles() {
  * 16-31 to the shirt colour and 96-111 to the pants colour, so those two ramps
  * are used for the shirt and the pants and nowhere else in this picture.
  */
-function menuplyr() {
+function menuplyr(): Uint8Array {
   const image = new Image(48, 56, TRANSPARENT);
   // wings behind the shoulders
   const wingL = [14, 17, 2, 7, 3.5, 13, 1, 17, 4, 21, 14, 24];
-  const wingR = [];
+  const wingR: number[] = [];
   for (let i = 0; i < wingL.length; i += 2) {
     wingR.push(48 - wingL[i], wingL[i + 1]);
   }
@@ -253,7 +261,7 @@ function menuplyr() {
     (_x, y) => 14 - Math.floor((y - 7) * 7 / 17),
   );
   // legs (the pants range, 96-111, dark to light), then boots
-  const pants = (x, y) => {
+  const pants = (x: number, y: number) => {
     const s = Math.floor((x < 24 ? 24 - x : x - 24) * 6 / 10);
     return 111 - (s > 9 ? 9 : s) - (y > 46 ? 2 : 0);
   };
@@ -264,7 +272,7 @@ function menuplyr() {
   image.fill(12, 51, 11, 1, 9);
   image.fill(25, 51, 11, 1, 9);
   // the torso and arms (the shirt range, 16-31)
-  const shirt = (x, y) => {
+  const shirt = (x: number, y: number) => {
     const s = Math.floor((x - 9) * 11 / 30);
     return 30 - (s < 0 ? 0 : s > 11 ? 11 : s) - (y > 30 ? 1 : 0);
   };
@@ -308,7 +316,7 @@ function menuplyr() {
 }
 
 /** The Time, Secrets and Monsters labels of the intermission, 160x144 */
-function inter(glyphs) {
+function inter(glyphs: Glyphs): Uint8Array {
   const image = new Image(160, 144, TRANSPARENT);
   const labels = ["Time", "Secrets", "Monsters"];
   for (let i = 0; i < 3; i++) {
@@ -334,9 +342,10 @@ function inter(glyphs) {
  * Every loose menu, screen and intermission lump: an array of
  * { name, data } named by path in the pak ("gfx/ttl_main.lmp").
  */
-export function Menus_Build(glyphs) {
-  const out = [];
-  const add = (name, data) => out.push({ name: "gfx/" + name + ".lmp", data });
+export function Menus_Build(glyphs: Glyphs): PakFile[] {
+  const out: PakFile[] = [];
+  const add = (name: string, data: Uint8Array) =>
+    out.push({ name: "gfx/" + name + ".lmp", data });
 
   add("qplaque", qplaque(glyphs));
   add("ttl_main", title(glyphs, "Main Menu"));

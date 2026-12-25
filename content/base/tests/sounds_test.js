@@ -10,7 +10,7 @@ import { comLoadPackFile } from "../../../src/fs/game_files.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
 import { Render_Sounds } from "../gen/render.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 import { Synth_Render, Synth_Sine } from "../gen/synth.js";
 import { Wav_Write } from "../../../tools/formats/wav.js";
 

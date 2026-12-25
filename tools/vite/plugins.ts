@@ -27,7 +27,7 @@ import {
   LauncherArt_Build,
   LauncherArt_Paths,
 } from "../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../content/base/gen/sources.js";
+import { Base_ReadSources } from "../../content/base/gen/sources.ts";
 import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,

@@ -4,7 +4,7 @@
 // transparent.
 //
 // The first half (0-127) is Icaro's own printable ASCII, drawn as text bitmaps
-// (content/base/fonts/small.glyphs, parsed by glyphs.js), plus the glyphs Quake's
+// (content/base/fonts/small.glyphs, parsed by glyphs.ts), plus the glyphs Quake's
 // code draws by number, which are drawn here:
 //   10, 11   the text cursor's two blink states (blank, block)
 //   12, 13   the menu cursor's two animation states (arrows)
@@ -18,6 +18,8 @@
 // Ink indices: Draw_ConbackVersion stamps the version text into the console
 // background as 0x60 + index, so the plain ink must stay within 1-15 (grey
 // ramp). The palette is Quake's, pinned by the base build's tests.
+
+import { type Glyphs, Glyphs_Get } from "./glyphs.ts";
 
 /** Plain text: white ink and a grey shadow (palette indices, grey ramp) */
 export const INK = 15;
@@ -39,12 +41,12 @@ const CELL = 8;
 const SIDE = 128;
 
 /** Throws unless the source holds exactly the printable ASCII glyphs */
-function checkGlyphs(glyphs) {
+function checkGlyphs(glyphs: Glyphs): void {
   for (const code of glyphs.keys()) {
     if (code < GLYPH_FIRST || code > GLYPH_LAST) {
       throw new Error(
         "Conchars_Build: glyph " + code +
-          " is not printable ASCII (the other codes are drawn by conchars.js)",
+          " is not printable ASCII (the other codes are drawn by conchars.ts)",
       );
     }
   }
@@ -56,7 +58,7 @@ function checkGlyphs(glyphs) {
 }
 
 /** A cell: 64 values, 0 transparent, 1 ink, 2 shadow */
-function inked(bits) {
+function inked(bits: Uint8Array): Uint8Array {
   const cell = new Uint8Array(CELL * CELL);
   for (let y = 0; y < CELL; y++) {
     for (let x = 0; x < CELL; x++) {
@@ -78,7 +80,7 @@ function inked(bits) {
 }
 
 /** Builds a cell from rows of text ('#' ink) */
-function drawn(rows) {
+function drawn(rows: readonly string[]): Uint8Array {
   const bits = new Uint8Array(CELL * CELL);
   for (let y = 0; y < CELL; y++) {
     for (let x = 0; x < CELL; x++) {
@@ -89,8 +91,8 @@ function drawn(rows) {
 }
 
 /** The glyphs Quake's code draws by number, as bit grids (no shadow) */
-function specials() {
-  const out = new Map();
+function specials(): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
   out.set(
     11,
     drawn([
@@ -173,8 +175,8 @@ function specials() {
 }
 
 /** The menu slider's four pieces, 128-131 */
-function slider() {
-  const out = new Map();
+function slider(): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
   out.set(
     128,
     drawn([
@@ -235,20 +237,20 @@ function slider() {
  * (Glyphs_Parse): exactly the printable ASCII codes 0x20-0x7e. Throws on a
  * missing or extra code.
  */
-export function Conchars_Build(glyphs) {
+export function Conchars_Build(glyphs: Glyphs): Uint8Array {
   checkGlyphs(glyphs);
 
   // bit grids of the first half
-  const first = new Map(glyphs);
+  const first = new Map<number, Uint8Array>(glyphs);
   const drawnSpecials = specials();
   for (const [code, bits] of drawnSpecials) first.set(code, bits);
   first.set(10, new Uint8Array(CELL * CELL)); // the cursor's off state
-  first.set(16, glyphs.get(0x5b)); // brackets
-  first.set(17, glyphs.get(0x5d));
-  for (let d = 0; d < 10; d++) first.set(18 + d, glyphs.get(0x30 + d));
+  first.set(16, Glyphs_Get(glyphs, 0x5b)); // brackets
+  first.set(17, Glyphs_Get(glyphs, 0x5d));
+  for (let d = 0; d < 10; d++) first.set(18 + d, Glyphs_Get(glyphs, 0x30 + d));
 
   const out = new Uint8Array(SIDE * SIDE);
-  const put = (code, cell, ink, shadow) => {
+  const put = (code: number, cell: Uint8Array, ink: number, shadow: number) => {
     const ox = (code & 15) * CELL;
     const oy = (code >> 4) * CELL;
     for (let y = 0; y < CELL; y++) {

@@ -7,11 +7,11 @@
 // the bytes are the same on every platform.
 
 import { Bsp_Parse, Bsp_View } from "./bsp_view.js";
-import { Colormap_Build } from "./colormap.js";
-import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
+import { Colormap_Build } from "./colormap.ts";
+import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.ts";
 import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
-import { inCircle, inPolygon } from "./raster.js";
-import { WebFont_Build } from "./webfont.js";
+import { inCircle, inPolygon } from "./raster.ts";
+import { WebFont_Build } from "./webfont.ts";
 
 /** The font of the launcher and the Game data page (apps/web/src/page_ui.ts) */
 export const WEB_FONT = "static/icaro.woff";

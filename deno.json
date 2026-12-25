@@ -232,7 +232,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet src apps tools tests vite.config.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js content/portal/gen/main.js"
+      "command": "deno check --quiet src apps tools tests vite.config.ts content/base/gen content/portal/gen"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",

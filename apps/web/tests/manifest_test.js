@@ -6,7 +6,7 @@ import {
   LauncherArt_Paths,
   LauncherArt_Splashes,
 } from "../../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../../content/base/gen/sources.js";
+import { Base_ReadSources } from "../../../content/base/gen/sources.ts";
 import { assert } from "../../../tests/support/assert.ts";
 const root = new URL("../../../", import.meta.url);
 // what the site serves at its root: manifest and page paths are relative to it

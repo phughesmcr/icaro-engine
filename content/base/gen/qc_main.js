@@ -16,7 +16,7 @@ import {
   Qc_ProgramHash,
   QC_PROGRAMS,
 } from "./qc.js";
-import { Base_ReadSources } from "./sources.js";
+import { Base_ReadSources } from "./sources.ts";
 
 const compiler = Qc_FindCompiler(Deno.env.get("FTEQCC"), DataDir_Get());
 if (compiler === null) {

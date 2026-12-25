@@ -1,6 +1,6 @@
 // Icaro's glyph source format (docs/wiki/base-content.md;
 // web-only tooling): 8x8 bitmaps as text, one '#'/'.' grid per glyph, so
-// a glyph is drawn, reviewed and diffed as text. Plain JavaScript with no Deno
+// a glyph is drawn, reviewed and diffed as text. Plain TypeScript with no Deno
 // or Node API.
 //
 //   ; a comment line (only at the start of a line: '#' is a pixel)
@@ -15,20 +15,31 @@
 /** A glyph is 8x8 */
 export const GLYPH_SIZE = 8;
 
+/** Each character code's 64 bytes of 0 (off) and 1 (on), row by row */
+export type Glyphs = ReadonlyMap<number, Uint8Array>;
+
+/** A character's 64 bytes; throws when the font doesn't have it */
+export function Glyphs_Get(glyphs: Glyphs, code: number): Uint8Array {
+  const bits = glyphs.get(code);
+  if (bits === undefined) {
+    throw new Error("Glyphs_Get: no glyph for character code " + code);
+  }
+  return bits;
+}
+
 /**
- * Parses glyph source text. Returns a Map from character code to a
- * Uint8Array(64) of 0 (off) and 1 (on), row by row. Throws an Error naming the
- * line for a bad header, a bad or short grid, a duplicate code or a stray line.
+ * Parses glyph source text. Throws an Error naming the line for a bad header, a
+ * bad or short grid, a duplicate code or a stray line.
  */
-export function Glyphs_Parse(text) {
-  const glyphs = new Map();
+export function Glyphs_Parse(text: string): Glyphs {
+  const glyphs = new Map<number, Uint8Array>();
   const lines = text.split("\n");
   let code = -1;
   let rows = 0;
-  let bits = null;
+  let bits: Uint8Array | null = null;
   let headerLine = 0;
 
-  const fail = (n, message) => {
+  const fail: (n: number, message: string) => never = (n, message) => {
     throw new Error("Glyphs_Parse: line " + n + ": " + message);
   };
   const finish = () => {

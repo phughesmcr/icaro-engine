@@ -15,9 +15,9 @@ import {
   BASE_PAK_BUDGET,
   BASE_PAK_PATH,
 } from "../gen/build.js";
-import { Colormap_Build } from "../gen/colormap.js";
+import { Colormap_Build } from "../gen/colormap.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
