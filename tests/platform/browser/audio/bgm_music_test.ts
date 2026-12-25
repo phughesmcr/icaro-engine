@@ -3,6 +3,8 @@
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
 import { assertEqual, assertExists } from "../../../support/assert.ts";
+import { FakeGain } from "../../../support/fake_audio.ts";
+import { element, FakeAudio } from "../../../support/fake_audio_element.ts";
 import {
   type FakeLibopenmpt,
   fakeLibopenmpt,
@@ -204,12 +206,6 @@ class FakeSource {
   }
 }
 
-class FakeGain {
-  readonly gain = { value: 1 };
-  connect() {}
-  disconnect() {}
-}
-
 class FakeContext {
   state: AudioContextState = "running";
   readonly sampleRate = 48000;
@@ -355,38 +351,6 @@ Deno.test("an unreadable module gives no player", () => {
   assertEqual(player, null, "refused");
 });
 
-// A stand-in for HTMLAudioElement; play() always succeeds
-class FakeAudio {
-  /** the last one made */
-  static last: FakeAudio | null = null;
-  src = "";
-  loop = false;
-  volume = 1;
-  currentTime = 0;
-  onerror: (() => void) | null = null;
-  onended: (() => void) | null = null;
-  error: { code: number } | null = null;
-  readonly plays: string[] = [];
-  pauses = 0;
-
-  constructor() {
-    FakeAudio.last = this;
-  }
-  play() {
-    this.plays.push(this.src);
-    return Promise.resolve();
-  }
-  pause() {
-    this.pauses++;
-  }
-}
-
-/** The element the music plays in */
-function element(): FakeAudio {
-  assertExists(FakeAudio.last, "an element was made");
-  return FakeAudio.last;
-}
-
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** What withMusic gives its test */
@@ -466,8 +430,7 @@ async function withMusic(
 /** Fails the element's current candidate as a missing file */
 function failElement(el: FakeAudio): void {
   el.error = { code: 4 };
-  assertExists(el.onerror, "listens for errors");
-  el.onerror();
+  el.fail();
 }
 
 Deno.test("a CD track falls through streamed formats to a tracker module", async () => {

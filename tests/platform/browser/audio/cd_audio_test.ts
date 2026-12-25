@@ -7,6 +7,8 @@ import {
   assertExists,
   assertInstanceOf,
 } from "../../../support/assert.ts";
+import { FakeGain } from "../../../support/fake_audio.ts";
+import { element, FakeAudio } from "../../../support/fake_audio_element.ts";
 import { stubGlobal } from "../../../support/stub_global.ts";
 import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 import { soundState } from "../../../../src/audio/output.ts";
@@ -29,61 +31,6 @@ const { COM_LAZY_PAK_SIZE } = await import(
 const sound = await import("../../../../src/audio/channels.ts");
 cmd.cbufInit();
 cmd.cmdInit();
-
-// a stand-in for HTMLAudioElement
-class FakeAudio {
-  /** the last one made */
-  static last: FakeAudio | null = null;
-  src = "";
-  loop = false;
-  volume = 1;
-  currentTime = 0;
-  onerror: (() => void) | null = null;
-  onended: (() => void) | null = null;
-  error: { code: number } | null = null;
-  readonly plays: string[] = [];
-  pauses = 0;
-  /** what the next play() does */
-  next: "ok" | "blocked" | "missing" = "ok";
-
-  constructor() {
-    FakeAudio.last = this;
-  }
-
-  play() {
-    this.plays.push(this.src);
-    const outcome = this.next;
-    if (outcome === "blocked") {
-      const e = new Error("autoplay");
-      e.name = "NotAllowedError";
-      return Promise.reject(e);
-    }
-
-    if (outcome === "missing") {
-      const e = new Error("no source");
-      e.name = "NotSupportedError";
-      return Promise.reject(e);
-    }
-
-    return Promise.resolve();
-  }
-
-  pause() {
-    this.pauses++;
-  }
-
-  /** The current source fails to load, as the browser reports it */
-  fail() {
-    assertExists(this.onerror, "listens for errors");
-    this.onerror();
-  }
-}
-
-/** The element the music plays in */
-function element(): FakeAudio {
-  assertExists(FakeAudio.last, "an element was made");
-  return FakeAudio.last;
-}
 
 // two candidates per track, so a load error falls through to the second
 function trackURLs(track: number): string[] {
@@ -245,12 +192,6 @@ Deno.test("Shutdown while paused forgets the paused track", async () => {
     );
   });
 });
-
-class FakeGain {
-  readonly gain = { value: 1 };
-  connect() {}
-  disconnect() {}
-}
 
 // Runs fn with a stub AudioContext and the sound system started.
 // mode: 'ok' routes the element, 'nocontext' has no AudioContext at all,
