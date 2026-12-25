@@ -645,7 +645,9 @@ function agentOpensText(rec: NavOpenable): string {
     case "shoot":
       return " (shoot it)";
     case "touch":
-      return " (walk into it; it may be opening)";
+      return rec.classname === "func_plat" ?
+        agentLiftText(rec) :
+        " (walk into it; it may be opening)";
     case "trigger":
     case "trigger_or_shoot": {
       const parts = [];
@@ -662,6 +664,15 @@ function agentOpensText(rec: NavOpenable): string {
       return s + (rec.opens === "trigger_or_shoot" ? ", or shoot it)" : ")");
     }
   }
+}
+
+// How to ride a lift that starts when it is stood on. One that is up stays up
+// while the player is on it (plats.qc plat_center_touch).
+function agentLiftText(rec: NavOpenable): string {
+  const ed = agentEdict(agentGraphEntEdict(rec));
+  return ed !== null && ed.v.absmax[2] >= rec.maxs[2] ? // the map has it up
+    " (step off the lift and wait for it to go down)" :
+    " (stand on the lift and wait)";
 }
 
 /**

@@ -409,6 +409,52 @@ const moved = (ed: AgentServerEdict, from: Float32Array) =>
   ed.v.origin.some((v, i) => v !== from[i]);
 
 Deno.test({
+  name: "agent goto: blocked by a lift that is down, it says to ride it",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e3m2");
+    // from a ledge by lift #7, across where its top is when it is up
+    await stand([-3072, 572, 441]);
+    const fell = first(
+      await call("goto", {
+        pos: [-3040, 740, 441],
+        ents: 0,
+        stop_on_enemy: false,
+      }),
+    );
+    assert(
+      /: blocked by #7 lift at \S+ \(stand on the lift and wait\) /.test(fell),
+      fell,
+    );
+  },
+});
+
+Deno.test({
+  name: "agent goto: blocked by a lift that is up, it says to step off it",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e1m1");
+    const DOWN = { pos: [-608, -384, 120], ents: 0, stop_on_enemy: false };
+    // from beside lift #39 onto it, which takes the player up
+    await stand([-672, -384, 217]);
+    await call("goto", { ...DOWN, pos: [-576, -384, 216] });
+    await agentStep({}, 100, { ents: 0 });
+    // it stays up while the player stands on it
+    const up = first(await call("goto", DOWN));
+    assert(
+      /: blocked by #39 lift at \S+ \(step off the lift and wait for it to go down\) /
+        .test(up),
+      up,
+    );
+    // what it says works
+    await call("goto", { ...DOWN, pos: [-672, -384, 217] });
+    await agentStep({}, 300, { ents: 0 });
+    const down = first(await call("goto", DOWN));
+    assert(/: arrived /.test(down), down);
+  },
+});
+
+Deno.test({
   name: "agent use: walks into a button, which fires and works its door",
   ...ENGINE_TEST,
   fn: async () => {
