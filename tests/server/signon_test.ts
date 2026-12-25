@@ -1,10 +1,12 @@
 // signon.ts: the movevars.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
 import { svc_stufftext } from "../../src/games/shared/protocol.ts";
 import { sv } from "../../src/server/state.ts";
+import type { Cvar } from "../../src/console/cvar_registry.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
+import { makeClient } from "../support/sv_client_fixtures.ts";
 
 import {
   sv_gameplayfix_maxvelocitylength,
@@ -22,7 +24,7 @@ await import("../support/server_calls.ts");
 // _movevars carries sv_waterfriction as arg 9 and edgefriction, sv_maxvelocity
 // and sv_altnoclip as args 11 to 13, and svCheckMovevars re-sends it when any
 // of them changes.
-function stufftextOf(msg) {
+function stufftextOf(msg: SizeBuf) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
     "expected a stufftext",
@@ -35,7 +37,7 @@ const MOVEVARS_ARGS = [
   [sv_edgefriction, 11, 3],
   [sv_maxvelocity, 12, 1500],
   [sv_altnoclip, 13, 1],
-];
+] satisfies [cvar: Cvar, index: number, value: number][];
 
 Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option changes", () => {
   const msg = sv.reliableDatagram;
@@ -103,7 +105,7 @@ Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheck
   const { svPmoveLevel } = await import("../../src/server/pmove_driver.ts");
   const msg = sv.reliableDatagram;
   const oldData = msg.data, oldMax = msg.maxsize;
-  const old = [sv_predict_waterdrag.value, svPmoveLevel.waterdrag];
+  const old = [sv_predict_waterdrag.value, svPmoveLevel.waterdrag] as const;
   const sent = () => {
     const args = stufftextOf(msg).trim().split(" ");
     szClear(msg);
@@ -148,15 +150,12 @@ Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity,
   const { svCheckEntGravity } = await import("../../src/server/signon.ts");
   const { prExtfields } = await import("../../src/vm/edict.ts");
   const field = prExtfields.gravity;
-  let gravity = 0;
   const message = new SizeBuf();
   message.data = new Uint8Array(512);
   message.maxsize = 512;
-  const client = {
-    message,
-    pmove: { entgravitySent: 1 },
-    edict: { _fieldAccessor: { getFloat: () => gravity } },
-  };
+  const edict = prAllocEdicts(1, 105)[0];
+  const fields = edict._floatView; // .gravity is field 0 below
+  const client = makeClient({ message, edict });
   const sent = () => {
     if (message.cursize === 0) return null;
     const args = stufftextOf(message).trim().split(" ");
@@ -167,18 +166,18 @@ Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity,
     prExtfields.gravity = 0; // a progs with .gravity
     svCheckEntGravity(client, false);
     assertEqual(sent(), null, ".gravity 0 is 1: nothing to send");
-    gravity = 0.5;
+    fields[0] = 0.5;
     svCheckEntGravity(client, false);
     assertEqual(sent(), "0.5", "low gravity sent");
     svCheckEntGravity(client, false);
     assertEqual(sent(), null, "sent once");
     svCheckEntGravity(client, true);
     assertEqual(sent(), "0.5", "again after a broadcast's entgravity 1");
-    gravity = 0;
+    fields[0] = 0;
     svCheckEntGravity(client, false);
     assertEqual(sent(), "1", "back to 1");
     prExtfields.gravity = -1;
-    gravity = 0.5;
+    fields[0] = 0.5;
     svCheckEntGravity(client, false);
     assertEqual(sent(), null, "no .gravity field: 1");
   } finally {

@@ -5,8 +5,11 @@
 // gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals
 // and SCR_SetExternals; they now set that state (cl, cls, sv, hostTiming)
 // directly, with TC_Set.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type {
+  ClientServices,
+  GameClient,
+} from "../../src/game-api/game_module.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
 import {
   createQuakeClient,
@@ -19,40 +22,40 @@ import { cl, cls } from "../../src/client/session.ts";
 import { sv } from "../../src/server/state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { clState } from "../../src/client/client_state.ts";
+import { setFields } from "./set_fields.ts";
 
 const defaults = { ...qcServices };
-const engine = { cl, cls, sv, hostTiming };
 
 /**
  * Installs Quake's GameClient made with `services` over the no-op defaults
  * (services a previous call gave are dropped), and returns it.
  */
-export function TC_BindClient(services = {}) {
+export function TC_BindClient(
+  services: Partial<ClientServices> = {},
+): GameClient {
   Object.assign(qcServices, defaults);
-  gameClientState.client = createQuakeClient(services);
+  const client = createQuakeClient(services);
+  gameClientState.client = client;
   gameClientState.tempEntities = quakeTempEntities;
   gameClientState.protocolId = quakeClientGame.protocol.id;
   gameClientState.svcs = quakeClientGame.protocol.svcs;
   gameClientState.assets = quakeClientGame.assets;
   gameClientState.agent = quakeAgent;
-  return gameClientState.client;
+  return client;
 }
 
-/**
- * Sets `fields` on `obj` and returns a function that puts the old values
- * back (call it in `finally`).
- */
-export function TC_Set(obj, fields) {
-  const old = {};
-  for (const key of Object.keys(fields)) {
-    old[key] = obj[key];
-    obj[key] = fields[key];
-  }
-  return () => Object.assign(obj, old);
+export { setFields as TC_Set } from "./set_fields.ts";
+
+/** The fields TC_SetState sets, by the object they are on */
+interface EngineState {
+  cl?: Partial<typeof cl>;
+  cls?: Partial<typeof cls>;
+  sv?: Partial<typeof sv>;
+  hostTiming?: Partial<typeof hostTiming>;
 }
 
-// The first value of each field TC_SetState changed: [object, key, value]
-const saved = [];
+// What puts back each TC_SetState's fields, oldest first
+const restores: (() => void)[] = [];
 
 /**
  * Sets fields of client.ts's cl and cls, server/state.ts's sv and hostTiming
@@ -60,34 +63,25 @@ const saved = [];
  * removed setters' cl, cls, sv and realtime_get members did, until
  * TC_RestoreState.
  */
-export function TC_SetState(state) {
-  for (const name of Object.keys(state)) {
-    const obj = engine[name];
-    if (obj === undefined) throw new Error("TC_SetState: no " + name);
-    const fields = state[name];
-    for (const key of Object.keys(fields)) {
-      if (!saved.some(([o, k]) => o === obj && k === key)) {
-        saved.push([obj, key, obj[key]]);
-      }
-      obj[key] = fields[key];
-    }
-  }
+export function TC_SetState(state: EngineState): void {
+  restores.push(
+    setFields(cl, state.cl ?? {}),
+    setFields(cls, state.cls ?? {}),
+    setFields(sv, state.sv ?? {}),
+    setFields(hostTiming, state.hostTiming ?? {}),
+  );
 }
 
 /** Puts back every field TC_SetState changed. */
-export function TC_RestoreState() {
-  for (let i = saved.length - 1; i >= 0; i--) {
-    const [obj, key, value] = saved[i];
-    obj[key] = value;
-  }
-  saved.length = 0;
+export function TC_RestoreState(): void {
+  for (const restore of restores.splice(0).reverse()) restore();
 }
 
 /**
  * Loads connection.ts (it registers the input port) and gives clState the
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
-export async function TC_InitClMain() {
+export async function TC_InitClMain(): Promise<void> {
   const m = await import("../../src/client/connection.ts");
   clState.clDisconnect = m.clDisconnect;
   clState.clClearState = m.clClearState;
@@ -98,7 +92,11 @@ export async function TC_InitClMain() {
  * Deno.test for a file whose tests share one client state: sets `state`
  * with TC_SetState before `fn` and puts it back in `finally`.
  */
-export function TC_StateTest(name, state, fn) {
+export function TC_StateTest(
+  name: string,
+  state: EngineState,
+  fn: () => void | Promise<void>,
+): void {
   Deno.test(name, async () => {
     TC_SetState(state);
     try {

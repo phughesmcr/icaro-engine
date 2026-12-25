@@ -1,6 +1,6 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
+import type { CvarDesc } from "../../../src/platform/cvar_desc.ts";
 // vid_quality presets (web-only), the dlight bucket cap and the particle limit.
 
 await import("../../../src/render/world_surfaces.ts"); // load the renderer graph first (import cycle)
@@ -51,14 +51,13 @@ for (
   ]
 ) {
   if (cvarFindVar(name) === null) {
-    const real = {
+    const reals: Record<string, CvarDesc | undefined> = {
       vid_viewlimit,
       vid_quality: quality.vid_quality,
       r_particlecap: quality.r_particlecap,
       gl_dlightcap: gl_dlightcap,
-    }[name];
-    const cvar = real !== undefined ?
-      real :
+    };
+    const cvar = reals[name] ??
       { name, string: "0", value: 0, archive: false };
     cvar.archive = false; // keep the test out of localStorage
     cvarRegisterVariable(cvar);
@@ -74,8 +73,14 @@ const names = [
   "gl_texture_anisotropy",
 ];
 
-function withSavedCvars(fn) {
-  const saved = names.map((n) => [n, cvarFindVar(n).string]);
+function findCvar(name: string) {
+  const cvar = cvarFindVar(name);
+  assertExists(cvar, name);
+  return cvar;
+}
+
+function withSavedCvars(fn: () => void) {
+  const saved = names.map((n): [string, string] => [n, findCvar(n).string]);
   try {
     fn();
   } finally {
@@ -87,65 +92,59 @@ function withSavedCvars(fn) {
 Deno.test("vid_quality presets write the underlying cvars", () => {
   withSavedCvars(() => {
     quality.qualityApply(0);
-    assertEqual(cvarFindVar("vid_viewlimit").value, 400, "battery pixels");
-    assertEqual(cvarFindVar("host_maxfps").value, 30, "battery maxfps");
-    assertEqual(cvarFindVar("gl_dlightcap").value, 4, "battery dlights");
-    assertEqual(cvarFindVar("r_particlecap").value, 2048, "battery particles");
+    assertEqual(findCvar("vid_viewlimit").value, 400, "battery pixels");
+    assertEqual(findCvar("host_maxfps").value, 30, "battery maxfps");
+    assertEqual(findCvar("gl_dlightcap").value, 4, "battery dlights");
+    assertEqual(findCvar("r_particlecap").value, 2048, "battery particles");
     assertEqual(
-      cvarFindVar("gl_texture_anisotropy").value,
+      findCvar("gl_texture_anisotropy").value,
       1,
       "battery anisotropy",
     );
 
     quality.qualityApply(1);
-    assertEqual(cvarFindVar("host_maxfps").value, 60, "balanced maxfps");
-    assertEqual(cvarFindVar("vid_viewlimit").value, 600, "balanced pixels");
+    assertEqual(findCvar("host_maxfps").value, 60, "balanced maxfps");
+    assertEqual(findCvar("vid_viewlimit").value, 600, "balanced pixels");
 
     quality.qualityApply(2);
-    assertEqual(cvarFindVar("host_maxfps").value, 250, "high maxfps");
-    assertEqual(cvarFindVar("vid_viewlimit").value, 0, "high pixels");
-    assertEqual(cvarFindVar("gl_dlightcap").value, 64, "high dlights");
-    assertEqual(cvarFindVar("r_particlecap").value, 0, "high particles");
+    assertEqual(findCvar("host_maxfps").value, 250, "high maxfps");
+    assertEqual(findCvar("vid_viewlimit").value, 0, "high pixels");
+    assertEqual(findCvar("gl_dlightcap").value, 64, "high dlights");
+    assertEqual(findCvar("r_particlecap").value, 0, "high particles");
     assertEqual(
-      cvarFindVar("gl_texture_anisotropy").value,
+      findCvar("gl_texture_anisotropy").value,
       8,
       "high anisotropy: the default, not below it",
     );
 
     cvarSet("host_maxfps", "45");
     quality.qualityApply(3);
-    assertEqual(cvarFindVar("host_maxfps").value, 45, "custom writes nothing");
+    assertEqual(findCvar("host_maxfps").value, 45, "custom writes nothing");
   });
 });
 
 Deno.test("R_CheckQuality applies a change once and leaves later hand edits alone", () => {
   withSavedCvars(() => {
-    const oldWindow = globalThis.window;
-    globalThis.window = { dispatchEvent: () => true };
-    try {
-      cvarSet("vid_quality", "1"); // medium: host_maxfps 60
-      cvarSet("host_maxfps", "72");
-      quality.qualityReset();
-      quality.qualityCheck(); // first frame: records, applies nothing
-      assertEqual(
-        cvarFindVar("host_maxfps").value,
-        72,
-        "first check applies nothing",
-      );
+    using _window = stubGlobal("window", { dispatchEvent: () => true });
+    cvarSet("vid_quality", "1"); // medium: host_maxfps 60
+    cvarSet("host_maxfps", "72");
+    quality.qualityReset();
+    quality.qualityCheck(); // first frame: records, applies nothing
+    assertEqual(
+      findCvar("host_maxfps").value,
+      72,
+      "first check applies nothing",
+    );
 
-      cvarSet("vid_quality", "0");
-      quality.qualityCheck();
-      assertEqual(cvarFindVar("host_maxfps").value, 30, "preset applied");
+    cvarSet("vid_quality", "0");
+    quality.qualityCheck();
+    assertEqual(findCvar("host_maxfps").value, 30, "preset applied");
 
-      cvarSet("host_maxfps", "60");
-      quality.qualityCheck();
-      quality.qualityCheck();
-      assertEqual(cvarFindVar("host_maxfps").value, 60, "hand edit kept");
-      // the startup case is "a saved vid_quality is adopted at the first check"
-    } finally {
-      if (oldWindow === undefined) delete globalThis.window;
-      else globalThis.window = oldWindow;
-    }
+    cvarSet("host_maxfps", "60");
+    quality.qualityCheck();
+    quality.qualityCheck();
+    assertEqual(findCvar("host_maxfps").value, 60, "hand edit kept");
+    // the startup case is "a saved vid_quality is adopted at the first check"
   });
 });
 
@@ -174,8 +173,7 @@ Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
 
 Deno.test("a saved vid_quality is adopted at the first check without writing its cvars", () => {
   withSavedCvars(() => {
-    const oldWindow = globalThis.window;
-    globalThis.window = { dispatchEvent: () => true };
+    using _window = stubGlobal("window", { dispatchEvent: () => true });
     try {
       // config.cfg has run: a saved preset and hand-tuned values
       cvarSet("vid_quality", "0");
@@ -185,10 +183,10 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
       quality.qualityReset();
 
       quality.qualityCheck(); // first frame
-      assertEqual(cvarFindVar("host_maxfps").value, 72, "maxfps kept");
-      assertEqual(cvarFindVar("gl_dlightcap").value, 32, "dlightcap kept");
+      assertEqual(findCvar("host_maxfps").value, 72, "maxfps kept");
+      assertEqual(findCvar("gl_dlightcap").value, 32, "dlightcap kept");
       assertEqual(
-        cvarFindVar("r_particlecap").value,
+        findCvar("r_particlecap").value,
         4096,
         "particlecap kept",
       );
@@ -199,19 +197,17 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
       );
 
       quality.qualityCheck();
-      assertEqual(cvarFindVar("host_maxfps").value, 72, "still kept");
+      assertEqual(findCvar("host_maxfps").value, 72, "still kept");
 
       cvarSet("vid_quality", "1");
       quality.qualityCheck();
       assertEqual(
-        cvarFindVar("host_maxfps").value,
+        findCvar("host_maxfps").value,
         60,
         "a later change applies",
       );
     } finally {
       rSetParticleLimit(0);
-      if (oldWindow === undefined) delete globalThis.window;
-      else globalThis.window = oldWindow;
     }
   });
 });
@@ -224,7 +220,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
   const org = new Float32Array(3);
 
   // Each explosion asks for 1024 particles; returns how many are drawn
-  function explodeAndDraw(explosions, time) {
+  function explodeAndDraw(explosions: number, time: number) {
     cl.time = time;
     cl.oldtime = time;
     for (let i = 0; i < explosions; i++) r_part.rParticleExplosion(org);

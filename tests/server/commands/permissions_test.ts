@@ -1,9 +1,8 @@
 // server/commands/permissions.ts. Icaro rooms are public links, so a guest can't
 // act as the host: no cheats unless sv_guestcheats is 1, whatever deathmatch
 // is. The player on the loopback connection keeps id's powers.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { qcvm } from "../../../src/vm/progs.ts";
 import { FL_GODMODE, MOVETYPE_WALK } from "../../../src/sim/edict_constants.ts";
 import {
@@ -60,6 +59,8 @@ const CONSOLE_SWEEP = [
 Deno.test("Host_ClientIsGuest: the loopback player isn't a guest, a network client is", async () => {
   await setup();
   reset();
+  assertExists(hostClient);
+  assertExists(guestClient);
   assertEqual(hostClientIsGuest(hostClient), false, "host");
   assertEqual(hostClientIsGuest(guestClient), true, "guest");
   guestClient.privileged = true;
@@ -68,6 +69,7 @@ Deno.test("Host_ClientIsGuest: the loopback player isn't a guest, a network clie
 
 Deno.test("no console command reads a command client", async () => {
   await setup();
+  assertExists(guestClient);
   if (cvar.cvarFindVar("teamplay") === null) {
     cvar.cvarRegisterVariable(new cvar_registry.Cvar("teamplay", "0"));
   }
@@ -107,7 +109,10 @@ Deno.test("no console command reads a command client", async () => {
 
 Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () => {
   await setup();
+  assertExists(hostClient?.edict);
+  assertExists(guestClient?.edict);
   const pr = qcvm.prGlobalStruct;
+  assertExists(pr);
   const oldDeathmatch = pr.deathmatch;
   const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {
@@ -159,6 +164,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
 
 Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", async () => {
   await setup();
+  assertExists(guestClient);
   reset();
   const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {

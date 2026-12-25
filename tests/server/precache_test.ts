@@ -1,6 +1,5 @@
 // precache.ts: models and sounds precached after loading, for the clients and
 // the savegames.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { sv } from "../../src/server/state.ts";
@@ -27,7 +26,7 @@ import {
 await import("../support/model_bind.ts");
 serverState.sv = sv;
 
-function buffer(size) {
+function buffer(size: number) {
   const sb = new SizeBuf();
   szAlloc(sb, size);
   return sb;
@@ -42,7 +41,7 @@ function level() {
 }
 
 // What a client reads from the bytes in a buffer
-function read(sb) {
+function read(sb: SizeBuf) {
   msgState.netMessage = sb;
   msgState.msgReadCount = 0;
   msgState.msgBadRead = false;

@@ -2,9 +2,8 @@
 // string buffers, hash tables (table 0 too) and waiting threads. A
 // server-only realm (support/server_realm.ts) with the page's level and save
 // commands, as the server Worker has them. The realm boots once per process.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import { serverRealm, step } from "../../support/server_realm.ts";
 import { serverPeer } from "../../support/net_driver.ts";
 import { sv } from "../../../src/server/state.ts";
@@ -12,7 +11,7 @@ import { cbufAddText } from "../../../src/console/cmd.ts";
 import { setLocalClient } from "../../../src/host/local_player.ts";
 import { hostAutoSaveServer } from "../../../src/server/commands/save.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../../src/vm/opcodes.ts";
-import { qcvm } from "../../../src/vm/progs.ts";
+import { type Builtin, qcvm } from "../../../src/vm/progs.ts";
 import { prGetString, prZoneString } from "../../../src/vm/progs_strings.ts";
 import {
   pfBufCreate,
@@ -52,7 +51,7 @@ function waitSignon() {
   step(1);
 }
 
-function cbufRun(text) {
+function cbufRun(text: string) {
   cbufAddText(text + "\n");
   step(1);
 }
@@ -73,7 +72,7 @@ function clearProgramState() {
 }
 
 // builtins, called as the VM would
-function call(fn, ...args) {
+function call(fn: Builtin, ...args: (string | number)[]) {
   args.forEach((arg, i) => {
     const ofs = OFS_PARM0 + i * 3;
     if (typeof arg === "string") qcvm.prGlobalsInt[ofs] = prZoneString(arg);
@@ -83,18 +82,19 @@ function call(fn, ...args) {
   fn();
 }
 const num = (
-  fn,
-  ...args
+  fn: Builtin,
+  ...args: (string | number)[]
 ) => (call(fn, ...args), qcvm.prGlobalsFloat[OFS_RETURN]);
-const text = (fn, ...args) => {
+const text = (fn: Builtin, ...args: (string | number)[]) => {
   call(fn, ...args);
   const ofs = qcvm.prGlobalsInt[OFS_RETURN];
   return ofs === 0 ? null : prGetString(ofs);
 };
 
 /** A thread of the program's first QuakeC function, waiting until time */
-function parkThread(time) {
+function parkThread(time: number) {
   const f = qcvm.prFunctions.find((fn) => fn.firstStatement > 0);
+  assertExists(f);
   qcvm.prThreads.push({
     resumeTime: time,
     frames: [{ f, s: f.firstStatement, locals: new Int32Array(f.locals) }],
@@ -104,7 +104,7 @@ function parkThread(time) {
 }
 
 // the program's data: a buffer, a table, table 0, and a thread
-function fill(tag) {
+function fill(tag: string) {
   const buf = num(pfBufCreate);
   call(pfBufstrAdd, buf, "first " + tag, 1);
   call(pfBufstrAdd, buf, 'quote " and */ and\nnewline', 1);
@@ -115,7 +115,7 @@ function fill(tag) {
   return { buf, tab };
 }
 
-function check(h, tag, what) {
+function check(h: ReturnType<typeof fill>, tag: string, what: string) {
   assertEqual(num(pfBufGetsize, h.buf), 2, what + ": the buffer");
   assertEqual(
     text(pfBufstrGet, h.buf, 0),
@@ -224,7 +224,11 @@ Deno.test("a damaged save loads the game and leaves out what it can't read", () 
   call(pfBufstrAdd, 2, "second", 1);
   cbufRun("save dmg");
   const key = "quake_save_dmg";
-  const lines = saveDecode(localStorage.getItem(key)).split("\n");
+  const stored = localStorage.getItem(key);
+  assertExists(stored);
+  const decoded = saveDecode(stored);
+  assertExists(decoded);
+  const lines = decoded.split("\n");
   const at = lines.findIndex((l) => l.startsWith("qc.bufstr 2 0"));
   assert(at > 0, "the save has the second buffer");
   lines[at] = 'qc.bufstr 2 0 "never closed';
@@ -238,7 +242,7 @@ Deno.test("a damaged save loads the game and leaves out what it can't read", () 
   localStorage.setItem(key, saveEncode(lines.join("\n")));
 
   clearProgramState();
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
@@ -282,9 +286,9 @@ Deno.test("a save that does not fit fails with the usual message", () => {
   for (let i = 0; i < 8000; i++) {
     call(pfBufstrAdd, buf, chunk(), 1);
   }
-  const size = (data) => data.length;
+  const size = (data: string) => data.length;
   const setItem = localStorage.setItem;
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
