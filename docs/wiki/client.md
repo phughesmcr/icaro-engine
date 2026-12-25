@@ -81,8 +81,8 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 
 ## Open issues
 
-- `ctfscores`, which CTF maps send, is an unknown command. FTEQW has it and
-  Ironwail doesn't. Whether to ignore it or show a scoreboard is undecided.
+- `ctfscores`, which the rerelease's ctf sends, is an unknown command
+  ([games](games.md#the-2021-rerelease)).
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
 - Drawing entities:

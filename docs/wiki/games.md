@@ -146,15 +146,16 @@ LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
 
 ### The 2021 rerelease
 
-The rerelease runs on id's closed KEX engine. Its QuakeC is public and Ironwail
-runs its content, so Ironwail is the reference.
+The rerelease runs on id's closed KEX engine, though its QuakeC is public. FTEQW is
+the reference, [as for everything](README.md#the-reference-and-010); much of what
+Icaro has was ported from Ironwail, which also runs this content.
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Monsters that path along a map's `.nav` graph | partial | the graph loads at spawn (`sv.nav`), but nothing uses it: `ex_walkpathtogoal` returns `PATH_ERROR`, as in Ironwail ([design](../design/rerelease-bots-nav.md)) |
+| Monsters that path along a map's `.nav` graph | partial | the graph loads at spawn (`sv.nav`), but nothing uses it: `ex_walkpathtogoal` returns `PATH_ERROR`, as in FTEQW and Ironwail ([design](../design/rerelease-bots-nav.md)) |
 | Bots | missing | the design waits for a decision on the parts it had to guess |
 | ctf's team prompt (`ex_prompt`) | missing | ctf asks `checkextension` first, then falls back to a message and impulses 1 and 2 or jump |
-| ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW has it, and Ironwail doesn't. It is the only way a client hears the team captures, so players see a capture only as frags. Whether to ignore it or draw a scoreboard is undecided |
+| ctf's score display (`ctfscores`) | missing | ctf sends the command, and Icaro doesn't know it. FTEQW, the reference, draws both teams' scores and flags by the status bar; Ironwail lacks it. It is the only way a client hears the team captures, so players see a capture only as frags |
 | ctf's team pick and grapple switch in a room | missing | they are `teamplay` bits 1024 (team pick) and 2048 (no grapple), and the menu and the game server offer only the ordinary values. A browser host can type `teamplay 1025` in the console, and a guest then picks a team (desktop Chromium, 21 December 2026) |
 | `mg3`'s Laser Cannon and Mjolnir on the status bar | missing | as in Ironwail's classic bar |
 | `mg3` over original id1 data turns `scr_usekfont` on | missing | Ironwail does; the rerelease's own config does it already |
