@@ -1,5 +1,7 @@
+// @ts-check
 // Icaro Engine service worker: offline play and instant repeat launches.
 // Web-only addition with no Quake equivalent. apps/web/src/main.ts registers it.
+// JavaScript, not TypeScript: the build copies this file and edits exact lines of it (tools/client-build/).
 //
 // What it caches, and how:
 // - Music in static/music/ (a player's own static/music/trackNN.<ext>, in any
@@ -81,6 +83,71 @@
 // open since then is left. Music, the two paks and a game's GAME_PAKS survive
 // that bump.
 
+/** @typedef {{ waitUntil(work: Promise<unknown>): void }} ExtendableEvent */
+/**
+ * @typedef {ExtendableEvent & {
+ *   readonly request: Request;
+ *   readonly clientId: string;
+ *   respondWith(response: Promise<Response>): void;
+ * }} FetchEvent
+ */
+/** @typedef {ExtendableEvent & { readonly data: unknown }} WorkerMessageEvent */
+/**
+ * @typedef {{
+ *   install: ExtendableEvent;
+ *   activate: ExtendableEvent;
+ *   fetch: FetchEvent;
+ *   message: WorkerMessageEvent;
+ * }} WorkerEvents
+ */
+/**
+ * What this worker uses of a ServiceWorkerGlobalScope, which isn't
+ * in the types that `deno task check` uses for the page and the tools.
+ * @typedef {{
+ *   readonly registration: {
+ *     readonly scope: string;
+ *     unregister(): Promise<boolean>;
+ *   };
+ *   readonly clients: {
+ *     claim(): Promise<void>;
+ *     matchAll(
+ *       options?: { includeUncontrolled?: boolean },
+ *     ): Promise<readonly { readonly id: string }[]>;
+ *   };
+ *   readonly navigator: {
+ *     readonly storage?: {
+ *       estimate?(): Promise<{ quota?: number; usage?: number }>;
+ *     };
+ *   };
+ *   skipWaiting(): Promise<void>;
+ *   addEventListener<T extends keyof WorkerEvents>(
+ *     type: T,
+ *     listener: (event: WorkerEvents[T]) => void,
+ *   ): void;
+ * }} ServiceWorkerScope
+ */
+/**
+ * What the tests read.
+ * @typedef {{
+ *   SW_Route: typeof SW_Route;
+ *   SW_CACHE_NAME: string;
+ *   SW_MUSIC_CACHE_NAME: string;
+ *   SW_MUSIC_EXTENSIONS: readonly string[];
+ *   SW_BASE_CACHE_NAME: string;
+ *   SW_BASE_PAK: string;
+ *   SW_ENGINE_PAK: string;
+ *   SW_GAME_PAKS: readonly string[];
+ *   SW_SetNetworkTimeout: (ms: number) => void;
+ * }} TestExports
+ */
+/**
+ * How a GET is answered: a key of `handlers`.
+ * @typedef {"icaropak" | "immutable" | "music" | "network" | "passthrough"} Route
+ */
+
+const worker =
+  /** @type {ServiceWorkerScope & TestExports & Window & typeof globalThis} */ (self);
+
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
 const MUSIC_CACHE_NAME = "icaro-music-v1";
@@ -97,6 +164,7 @@ const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them
 // (tools/client-build/join.js Client_GameServiceWorker), kept with Icaro's. A pak
 // the build didn't name (the engine's probe for the next one) isn't kept.
+/** @type {string[]} */
 const GAME_PAKS = [];
 
 // A built client (tools/client-build/build.js) replaces "apps/web/src/main.ts" here with
@@ -156,17 +224,19 @@ const IMMUTABLE_ASSET = /^assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css|wasm)$/;
 
 function scopeURL() {
   return new URL(
-    self.registration !== undefined ?
-      self.registration.scope :
-      self.location.href,
+    worker.registration !== undefined ?
+      worker.registration.scope :
+      worker.location.href,
   );
 }
 
+/** @param {URL} url */
 function sameOrigin(url) {
-  return url.origin === self.location.origin;
+  return url.origin === worker.location.origin;
 }
 
 // Whether a URL's path is one of Icaro's own two paks or a built game's
+/** @param {URL} url */
 function isIcaroPak(url) {
   const scope = scopeURL();
   return url.pathname === new URL(BASE_PAK, scope).pathname ||
@@ -175,12 +245,17 @@ function isIcaroPak(url) {
 }
 
 // The one cache key of an Icaro pak, whatever query it was asked with
+/** @param {string} url */
 function icaroPakKey(url) {
   return new URL(new URL(url).pathname, scopeURL()).href;
 }
 
 // How to answer a GET: 'icaropak', 'immutable', 'music', 'network',
-// 'passthrough' or null (let the browser handle it). Exported for tests through self.
+// 'passthrough' or null (let the browser handle it). Exported for tests through worker.
+/**
+ * @param {Request} request
+ * @returns {Route | null}
+ */
 function SW_Route(request) {
   if (request.method !== "GET") return null;
 
@@ -218,6 +293,7 @@ function offlineResponse() {
 
 // Cache key for a request: navigations drop the query (?room=, ?map= and
 // the rest all load the same index.html)
+/** @param {Request} request */
 function cacheKey(request) {
   if (request.mode !== "navigate") return request.url;
   const url = new URL(request.url);
@@ -226,6 +302,11 @@ function cacheKey(request) {
   return url.href;
 }
 
+/**
+ * @param {Cache} cache
+ * @param {string} key
+ * @param {Response} response
+ */
 async function putIfOk(cache, key, response) {
   // never cache opaque or partial responses
   if (
@@ -247,10 +328,12 @@ async function putIfOk(cache, key, response) {
   }
 }
 
+/** @type {RequestInit} */
 const REVALIDATE = { cache: "no-cache" };
 
 // fetch() options for this origin's own code: revalidate with the server (see
 // the header), unless the request already skips the HTTP cache
+/** @param {Request} request */
 function revalidating(request) {
   return request.cache === "reload" || request.cache === "no-store" ?
     undefined :
@@ -265,6 +348,7 @@ function revalidating(request) {
 // versions; the next launch is consistent again.
 let networkTimeoutMs = 5000;
 
+/** @param {Request} request */
 async function SW_Network(request) {
   const cache = await caches.open(CACHE_NAME);
   const key = cacheKey(request);
@@ -277,6 +361,7 @@ async function SW_Network(request) {
   );
 
   let timer;
+  /** @type {Promise<null>} */
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), networkTimeoutMs);
   });
@@ -308,6 +393,10 @@ async function SW_Network(request) {
 
 // An Icaro pak (see the header): network first, always whole. The page gets
 // the response while a copy of it is stored.
+/**
+ * @param {Request} request
+ * @param {FetchEvent} event
+ */
 async function SW_IcaroPak(request, event) {
   const key = icaroPakKey(request.url);
   const stored = async () => {
@@ -336,6 +425,7 @@ async function SW_IcaroPak(request, event) {
   });
 
   let timer;
+  /** @type {Promise<null>} */
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), networkTimeoutMs);
   });
@@ -358,6 +448,7 @@ async function SW_IcaroPak(request, event) {
   }
 }
 
+/** @param {Request} request */
 async function SW_Passthrough(request) {
   try {
     return await fetch(request);
@@ -369,6 +460,10 @@ async function SW_Passthrough(request) {
 // The answer to a request from a whole cached track: the cached 200, or for
 // a single byte range a 206 (416 if it starts past the end). A Range header
 // we don't understand, several ranges included, is ignored, as HTTP allows.
+/**
+ * @param {Response} cached
+ * @param {string | null} range
+ */
 async function SW_RangeResponse(cached, range) {
   const match = range === null ? null : /^bytes=(\d*)-(\d*)$/.exec(range);
   if (match === null || (match[1] === "" && match[2] === "")) return cached;
@@ -413,16 +508,18 @@ async function SW_RangeResponse(cached, range) {
 }
 
 // Whether a track of this many bytes may be stored
+/** @param {number} size */
 async function SW_MusicFits(size) {
   if (size > MUSIC_MAX_BYTES) return false;
 
-  const storage = self.navigator?.storage;
+  const storage = worker.navigator?.storage;
   if (storage?.estimate === undefined) return true; // cache.put enforces quota
   const { quota, usage } = await storage.estimate();
   if (quota === undefined || usage === undefined) return true;
   return quota - usage - size >= MUSIC_RESERVE_BYTES;
 }
 
+/** @param {string} url */
 async function SW_FetchTrack(url) {
   const cache = await caches.open(MUSIC_CACHE_NAME);
   if (await cache.match(url) !== undefined) return;
@@ -461,13 +558,19 @@ async function SW_FetchTrack(url) {
 
 // url -> the fetch in progress: a media element sends several requests for
 // one track
+/** @type {Map<string, Promise<void>>} */
 const trackFetches = new Map();
 // Tracks that didn't fit, not fetched again until the worker restarts: without
 // a Content-Length, finding that out downloads the whole file
+/** @type {Set<string>} */
 const unfitTracks = new Set();
 
 // Store a whole track. Never rejects: a track that can't be stored (offline,
 // over quota) is tried again the next time it is requested.
+/**
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
 function SW_CacheTrack(url) {
   if (unfitTracks.has(url)) return Promise.resolve();
 
@@ -486,8 +589,10 @@ function SW_CacheTrack(url) {
 // list of client ids. Kept in the music cache: the browser stops idle workers,
 // and a CACHE_NAME bump must not forget it.
 const CLAIMED_KEY = "sw-claimed-pages";
-let claimedPages = null; // Promise<Set<string>>
+/** @type {Promise<Set<string>> | null} */
+let claimedPages = null;
 
+/** @returns {Promise<Set<string>>} */
 async function SW_ReadClaimedPages() {
   const cache = await caches.open(MUSIC_CACHE_NAME);
   const saved = await cache.match(new URL(CLAIMED_KEY, scopeURL()).href);
@@ -503,9 +608,9 @@ function SW_ClaimedPages() {
 // while they are open; pages without a worker now are added.
 async function SW_NoteClaimedPages() {
   const controlled = new Set(
-    (await self.clients.matchAll()).map((client) => client.id),
+    (await worker.clients.matchAll()).map((client) => client.id),
   );
-  const open = await self.clients.matchAll({ includeUncontrolled: true });
+  const open = await worker.clients.matchAll({ includeUncontrolled: true });
   const before = await SW_ReadClaimedPages();
   const pages = new Set(
     open.map((client) => client.id).filter((id) =>
@@ -521,6 +626,7 @@ async function SW_NoteClaimedPages() {
   );
 }
 
+/** @param {Request} request */
 async function SW_CachedTrack(request) {
   try {
     const cache = await caches.open(MUSIC_CACHE_NAME);
@@ -543,6 +649,10 @@ async function SW_CachedTrack(request) {
 // - a claimed page, whose media element may have started before this worker
 //   did, gets the network's response itself, and the cache only if the
 //   network fails.
+/**
+ * @param {Request} request
+ * @param {FetchEvent} event
+ */
 async function SW_Music(request, event) {
   const claimed = (await SW_ClaimedPages()).has(event.clientId);
   if (!claimed) {
@@ -590,7 +700,7 @@ async function SW_NoteOldPages() {
   if (old.length === 0) return;
 
   try {
-    const open = await self.clients.matchAll({ includeUncontrolled: true });
+    const open = await worker.clients.matchAll({ includeUncontrolled: true });
     const cache = await caches.open(CACHE_NAME);
     await cache.put(
       new URL(OLD_PAGES_KEY, scopeURL()).href,
@@ -612,8 +722,9 @@ async function SW_DropOldCaches() {
   const saved = await cache.match(key);
   if (saved === undefined) return;
 
+  /** @type {string[]} */
   const noted = await saved.json();
-  const open = await self.clients.matchAll({ includeUncontrolled: true });
+  const open = await worker.clients.matchAll({ includeUncontrolled: true });
   if (open.some((client) => noted.includes(client.id))) return;
 
   for (const name of await SW_OldCaches()) await caches.delete(name);
@@ -622,6 +733,7 @@ async function SW_DropOldCaches() {
 
 // A build asset from an earlier deploy's cache: the hash in its name makes it
 // the right one, whichever deploy stored it
+/** @param {string} url */
 async function SW_OldAsset(url) {
   for (const name of await SW_OldCaches()) {
     const cached = await (await caches.open(name)).match(url);
@@ -632,6 +744,7 @@ async function SW_OldAsset(url) {
 
 // Content-hashed build assets (assets/*-<hash>.{js,css,wasm}) are immutable:
 // serve cache-first without hitting the network, and populate on first fetch.
+/** @param {Request} request */
 async function SW_Immutable(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request.url);
@@ -654,6 +767,7 @@ async function SW_Immutable(request) {
 }
 
 // Store an Icaro pak, if the page loaded it before this worker controlled it
+/** @param {string} url */
 async function SW_CacheIcaroPak(url) {
   try {
     const cache = await caches.open(BASE_CACHE_NAME);
@@ -664,6 +778,12 @@ async function SW_CacheIcaroPak(url) {
   }
 }
 
+/**
+ * @type {Record<
+ *   Route,
+ *   (request: Request, event: FetchEvent) => Promise<Response>
+ * >}
+ */
 const handlers = {
   icaropak: SW_IcaroPak,
   immutable: SW_Immutable,
@@ -674,6 +794,7 @@ const handlers = {
 
 // Cache the URLs a page reports it loaded (see the header). Each URL is
 // fetched on its own, so one failure doesn't drop the rest.
+/** @param {readonly unknown[]} urls */
 async function SW_CacheURLs(urls) {
   const cache = await caches.open(CACHE_NAME);
   const tracks = [];
@@ -716,7 +837,7 @@ async function SW_CacheURLs(urls) {
   for (const url of tracks) await SW_CacheTrack(url);
 }
 
-self.addEventListener("install", (event) => {
+worker.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const scope = scopeURL();
@@ -729,11 +850,11 @@ self.addEventListener("install", (event) => {
       }
     }
 
-    await self.skipWaiting();
+    await worker.skipWaiting();
   })());
 });
 
-self.addEventListener("activate", (event) => {
+worker.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     await SW_NoteOldPages();
     // a game's pak this deploy no longer ships (a dropped pak2.pak, or
@@ -755,7 +876,7 @@ self.addEventListener("activate", (event) => {
       // storage refused: claim anyway
     }
 
-    await self.clients.claim();
+    await worker.clients.claim();
   })());
 });
 
@@ -767,7 +888,7 @@ self.addEventListener("activate", (event) => {
 // registration.
 let swOff = false;
 
-self.addEventListener("fetch", (event) => {
+worker.addEventListener("fetch", (event) => {
   if (swOff === true) return;
   const request = event.request;
   if (
@@ -775,7 +896,7 @@ self.addEventListener("fetch", (event) => {
     new URL(request.url).searchParams.get("sw") === "off"
   ) {
     swOff = true;
-    event.waitUntil(self.registration.unregister());
+    event.waitUntil(worker.registration.unregister());
     return;
   }
   const route = SW_Route(request);
@@ -783,29 +904,32 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(handlers[route](request, event));
 });
 
-self.addEventListener("message", (event) => {
+worker.addEventListener("message", (event) => {
   const data = event.data;
   if (
-    data === null || typeof data !== "object" || data.type !== "cache-urls" ||
-    !Array.isArray(data.urls)
+    data === null || typeof data !== "object" ||
+    !("type" in data) || data.type !== "cache-urls" ||
+    !("urls" in data) || !Array.isArray(data.urls)
   ) {
     return;
   }
+  const { urls } = data;
   // a page has loaded: the ones from before this worker may have closed
   event.waitUntil(
-    SW_DropOldCaches().catch(() => {}).then(() => SW_CacheURLs(data.urls)),
+    SW_DropOldCaches().catch(() => {}).then(() => SW_CacheURLs(urls)),
   );
 });
 
 // For tests (apps/web/tests/sw_test.js)
-self.SW_Route = SW_Route;
-self.SW_CACHE_NAME = CACHE_NAME;
-self.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;
-self.SW_MUSIC_EXTENSIONS = MUSIC_EXTENSIONS;
-self.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
-self.SW_BASE_PAK = BASE_PAK;
-self.SW_ENGINE_PAK = ENGINE_PAK;
-self.SW_GAME_PAKS = GAME_PAKS;
-self.SW_SetNetworkTimeout = (ms) => {
+worker.SW_Route = SW_Route;
+worker.SW_CACHE_NAME = CACHE_NAME;
+worker.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;
+worker.SW_MUSIC_EXTENSIONS = MUSIC_EXTENSIONS;
+worker.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
+worker.SW_BASE_PAK = BASE_PAK;
+worker.SW_ENGINE_PAK = ENGINE_PAK;
+worker.SW_GAME_PAKS = GAME_PAKS;
+/** @param {number} ms */
+worker.SW_SetNetworkTimeout = (ms) => {
   networkTimeoutMs = ms;
 };
