@@ -15,7 +15,12 @@
 
 import { hostAskLoadLastSave } from "./ask_load.ts";
 import { conPrintf } from "../console/print.ts";
-import { cbufAddText } from "../console/cmd.ts";
+import {
+  cbufAddServerText,
+  cbufAddText,
+  cbufDropLocalcmd,
+} from "../console/cmd.ts";
+import { LOCALCMD_SOURCE } from "../console/cmd_state.ts";
 import {
   cvarCreate,
   cvarFindVar,
@@ -395,6 +400,10 @@ function createServerWorker(worker: Worker): ServerWorker {
         done(false);
         return;
       }
+      // The last game's lines that came in behind the command starting this
+      // one. Not in shutdown, which a "disconnect" among them calls: the lines
+      // after it still run
+      cbufDropLocalcmd();
       const id = ++requestId;
       spawnDone = { id, done };
       // `load` carries on from its save; `map` starts a game with none
@@ -505,6 +514,16 @@ function createServerWorker(worker: Worker): ServerWorker {
         return;
       case "print":
         conPrintf("%s", message.text);
+        return;
+      case "command":
+        // From a game the page has left since, a "disconnect" would end the
+        // next one. Held to the SERVER_OK list, which has disconnect and
+        // reconnect: a mod may build the line from text a joiner chose, such
+        // as a name. What the page doesn't run is reported here, never sent
+        // back
+        if (message.id === requestId) {
+          cbufAddServerText(message.text + "\n", LOCALCMD_SOURCE);
+        }
         return;
       case "cvar":
         setCvar(message.name, message.value, message.def);
