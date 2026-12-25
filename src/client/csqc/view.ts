@@ -882,10 +882,11 @@ function weaponToView(): void {
   }
 }
 
-const VIEWMODEL_MAX = 16;
-const vmEntities: (Entity | null)[] = new Array(VIEWMODEL_MAX).fill(null);
-const vmOrigins = new Float32Array(VIEWMODEL_MAX * 3);
-const vmAngles = new Float32Array(VIEWMODEL_MAX * 3);
+// The view model entities of one scene. FTEQW has no limit on them, so the
+// arrays double when a program adds more than they hold.
+const vmEntities: (Entity | null)[] = new Array(16).fill(null);
+let vmOrigins = new Float32Array(16 * 3);
+let vmAngles = new Float32Array(16 * 3);
 const vmForward = new Float32Array(3);
 const vmRight = new Float32Array(3);
 const vmUp = new Float32Array(3);
@@ -897,9 +898,9 @@ const vmUp = new Float32Array(3);
  * the one scene the origin goes to the world by the view's axes, and the
  * angles add to the view's, with the pitch the other way as a weapon model's
  * (`view->angles[PITCH] = -r_refdef.viewangles[PITCH]`). An entity a program
- * adds more than once (a power-up's shell) is moved once. Up to VIEWMODEL_MAX
- * of them; `csqcViewmodelsRestore` puts them back. They can be anywhere in the
- * scene: a program adds the engine's entities after its own, or not at all.
+ * adds more than once (a power-up's shell) is moved once.
+ * `csqcViewmodelsRestore` puts them back. They can be anywhere in the scene:
+ * a program adds the engine's entities after its own, or not at all.
  * @returns how many were moved
  * @see Quakespasm-Spiked Quake/r_alias.c R_DrawAliasModel_Real
  * @see WinQuake/view.c V_CalcRefdef
@@ -908,13 +909,21 @@ export function csqcViewmodelsToWorld(): number {
   let n = 0;
   const end = clState.clNumvisedicts;
   angleVectors(rRefdef.viewangles, vmForward, vmRight, vmUp);
-  next: for (let i = 0; i < end && n < VIEWMODEL_MAX; i++) {
+  next: for (let i = 0; i < end; i++) {
     const e = clVisedicts[i];
     if (e === null || (e.eflags & EFLAGS_VIEWMODEL) === 0) continue;
     for (let j = 0; j < n; j++) if (vmEntities[j] === e) continue next;
     const o = e.origin;
     const a = e.angles;
     const at = n * 3;
+    if (at === vmOrigins.length) {
+      const origins = vmOrigins;
+      const angles = vmAngles;
+      vmOrigins = new Float32Array(at * 2);
+      vmOrigins.set(origins);
+      vmAngles = new Float32Array(at * 2);
+      vmAngles.set(angles);
+    }
     vmEntities[n] = e;
     vmOrigins.set(o, at);
     vmAngles.set(a, at);
