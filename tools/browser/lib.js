@@ -134,7 +134,7 @@ export const SERVER = {
 
 /**
  * What `vite build` leaves out of outDir: apps/web/'s static/, manifest and sw.js
- * as links, and Icaro's two paks built from content/base/ (tools/client-build/build.js copies
+ * as links, and Icaro's two paks built from content/base/ (tools/client-build/build.ts copies
  * and writes the same). static/ is a folder of links, so that the paks aren't
  * written into the checkout.
  */
