@@ -1,5 +1,4 @@
 // client_data.ts: svc_clientdata.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import {
@@ -49,10 +48,11 @@ import {
   QUAKE_CLIENTDATA_FIELDS,
 } from "../../src/net/protocol/snapshot_state.ts";
 import { serverState } from "../support/server_state.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 await import("../support/server_calls.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 
-function writeAndReadItems(ent) {
+function writeAndReadItems(ent: Edict) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
   svUser.svPlayer = ent;
@@ -78,7 +78,9 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
 
   try {
     prExtfields.items2 = items2Offset;
-    qcvm.prGlobalStruct = { serverflags: 5 };
+    qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), {
+      serverflags: 5,
+    });
 
     ent._fieldAccessor.setFloat(items2Offset, 3);
     assertEqual(writeAndReadItems(ent), 0x01923456, "items2 packed items");
@@ -106,7 +108,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldSV = serverState.sv;
   const oldHostError = progsDeps.hostError;
   const oldPlayer = svUser.svPlayer;
-  const errors = [];
+  const errors: string[] = [];
   try {
     sv.edicts = prAllocEdicts(2, 105);
     sv.numEdicts = 2;
@@ -159,10 +161,30 @@ Deno.test("SV_WriteClientdataToMessage writes the game module's svc_clientdata",
   }
 });
 
+/** What a field reads as with no base */
+const CLIENTDATA_DEFAULTS = {
+  viewheight: DEFAULT_VIEWHEIGHT,
+  idealpitch: 0,
+  punch: [0, 0, 0],
+  velocity: [0, 0, 0],
+  health: 0,
+  items: 0,
+  weaponframe: 0,
+  armor: 0,
+  weaponmodel: 0,
+  ammo: 0,
+  shells: 0,
+  nails: 0,
+  rockets: 0,
+  cells: 0,
+  weapon: 0,
+  alpha: 0,
+};
+
 // Reads an svc_clientdata in the quake profile's revision 21 layout as the
-// client does, each field from `from` (the defaults: null) where its bit is
-// clear, and the end of the message
-function decodeClientdata(msg, from = null) {
+// client does, each field from `from` where its bit is clear, and the end of
+// the message
+function decodeClientdata(msg: SizeBuf, from = CLIENTDATA_DEFAULTS) {
   const old = msgState.netMessage;
   msgState.netMessage = msg;
   try {
@@ -172,49 +194,34 @@ function decodeClientdata(msg, from = null) {
     if (bits & SU_EXTEND1) bits |= msgReadByte() << 16;
     if (bits & SU_EXTEND2) bits |= msgReadByte() << 24;
     assertEqual(bits & ~SU_ICARO_KNOWN, 0, "only known bits");
-    const f = from ?? {
-      viewheight: DEFAULT_VIEWHEIGHT,
-      idealpitch: 0,
-      punch: [0, 0, 0],
-      velocity: [0, 0, 0],
-      health: 0,
-      items: 0,
-      weaponframe: 0,
-      armor: 0,
-      weaponmodel: 0,
-      ammo: 0,
-      shells: 0,
-      nails: 0,
-      rockets: 0,
-      cells: 0,
-      weapon: 0,
-      alpha: 0,
-    };
     const char = () => (msgReadByte() << 24) >> 24;
     const short = () => msgReadShort() & 0xFFFF;
-    const d = { bits };
-    d.viewheight = bits & SU_VIEWHEIGHT ? char() : f.viewheight;
-    d.idealpitch = bits & SU_IDEALPITCH ? char() : f.idealpitch;
-    d.punch = [0, 1, 2].map((i) =>
-      bits & (SU_PUNCH1 << i) ? char() : f.punch[i]
-    );
-    d.velocity = [0, 1, 2].map((i) =>
-      bits & (SU_VELOCITY1 << i) ? char() : f.velocity[i]
-    );
-    d.health = bits & SU_HEALTH ? msgReadShort() : f.health;
-    d.items = bits & SU_ITEMS ? msgReadLong() : f.items;
-    d.onground = (bits & SU_ONGROUND) !== 0;
-    d.inwater = (bits & SU_INWATER) !== 0;
-    d.weaponframe = bits & SU_WEAPONFRAME ? short() : f.weaponframe;
-    d.armor = bits & SU_ARMOR ? short() : f.armor;
-    d.weaponmodel = bits & SU_WEAPON ? short() : f.weaponmodel;
-    d.ammo = bits & SU_AMMO ? short() : f.ammo;
-    d.shells = bits & SU_SHELLS ? short() : f.shells;
-    d.nails = bits & SU_NAILS ? short() : f.nails;
-    d.rockets = bits & SU_ROCKETS ? short() : f.rockets;
-    d.cells = bits & SU_CELLS ? short() : f.cells;
-    d.weapon = bits & SU_ACTIVEWEAPON ? msgReadLong() : f.weapon;
-    d.alpha = bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : f.alpha;
+    // in the order they are sent
+    const d = {
+      bits,
+      viewheight: bits & SU_VIEWHEIGHT ? char() : from.viewheight,
+      idealpitch: bits & SU_IDEALPITCH ? char() : from.idealpitch,
+      punch: [0, 1, 2].map((i) =>
+        bits & (SU_PUNCH1 << i) ? char() : from.punch[i]
+      ),
+      velocity: [0, 1, 2].map((i) =>
+        bits & (SU_VELOCITY1 << i) ? char() : from.velocity[i]
+      ),
+      health: bits & SU_HEALTH ? msgReadShort() : from.health,
+      items: bits & SU_ITEMS ? msgReadLong() : from.items,
+      onground: (bits & SU_ONGROUND) !== 0,
+      inwater: (bits & SU_INWATER) !== 0,
+      weaponframe: bits & SU_WEAPONFRAME ? short() : from.weaponframe,
+      armor: bits & SU_ARMOR ? short() : from.armor,
+      weaponmodel: bits & SU_WEAPON ? short() : from.weaponmodel,
+      ammo: bits & SU_AMMO ? short() : from.ammo,
+      shells: bits & SU_SHELLS ? short() : from.shells,
+      nails: bits & SU_NAILS ? short() : from.nails,
+      rockets: bits & SU_ROCKETS ? short() : from.rockets,
+      cells: bits & SU_CELLS ? short() : from.cells,
+      weapon: bits & SU_ACTIVEWEAPON ? msgReadLong() : from.weapon,
+      alpha: bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : from.alpha,
+    };
     assertEqual(msgState.msgBadRead, false, "no read past the end");
     assertEqual(
       msg.cursize,
@@ -228,7 +235,7 @@ function decodeClientdata(msg, from = null) {
 }
 
 // Writes an entity's svc_clientdata from no base and reads it back
-function readClientdata(ent) {
+function readClientdata(ent: Edict) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
   svUser.svPlayer = ent;

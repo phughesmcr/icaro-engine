@@ -1,5 +1,4 @@
 // pvs.ts: the fat PVS and the skyroom.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
 import { sv } from "../../src/server/state.ts";
@@ -12,6 +11,7 @@ import {
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { SOLID_PORTAL } from "../../src/sim/limits.ts";
 import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { serverState } from "../support/server_state.ts";
 import { withSavedServer } from "../support/sv_client_fixtures.ts";
@@ -94,7 +94,7 @@ Deno.test("a portal in the PVS adds what its partner faces", () => {
     serverState.sv = sv;
     svClearWorld(sv.world);
     // the viewer at the origin sees leaf 1, x > 50, which sees leaf 2
-    const portal = (ent, x, yaw, skin) => {
+    const portal = (ent: Edict, x: number, yaw: number, skin: number) => {
       ent.v.origin.set([x, 0, 0]);
       ent.v.angles.set([0, yaw, 0]);
       ent.v.mins.set([-1, -32, -32]);
