@@ -1,14 +1,24 @@
 // A saved and restored server, strings and message buffers for the tests of
 // what the server sends a client.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { serverState } from "./server_state.ts";
 
-export function makeMsg(size) {
+/** A client whose player is in the world */
+export interface PlayerClient extends Client {
+  edict: Edict;
+}
+
+/** A new client with these fields set */
+export function makeClient(fields: Partial<Client> = {}): Client {
+  return Object.assign(new Client(), fields);
+}
+
+export function makeMsg(size: number): SizeBuf {
   const msg = new SizeBuf();
   msg.data = new Uint8Array(size);
   msg.maxsize = size;
@@ -17,7 +27,7 @@ export function makeMsg(size) {
 
 // Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
-export function withSavedServer(fn) {
+export function withSavedServer<T>(fn: () => T): T {
   const saved = Object.assign({}, sv);
   const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
@@ -35,7 +45,7 @@ export function withSavedServer(fn) {
 
 // prGetString reads prStringsData: give offset 0 a one-letter string, so
 // v.model = 0 is a non-empty model name
-export function withStrings(fn) {
+export function withStrings<T>(fn: () => T): T {
   const oldData = qcvm.prStringsData;
   try {
     prSetStringsData(new Uint8Array([0x61, 0]));

@@ -1,5 +1,4 @@
 // client_data.ts: svc_clientdata.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import {
@@ -37,8 +36,9 @@ import {
   SU_WEAPON,
   SU_WEAPONFRAME,
   svc_clientdata,
+  svc_damage,
 } from "../../src/games/shared/protocol.ts";
-import { sv, svUser } from "../../src/server/state.ts";
+import { type Client, sv, svUser } from "../../src/server/state.ts";
 import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
@@ -48,11 +48,16 @@ import {
   CD_SHELLS,
   QUAKE_CLIENTDATA_FIELDS,
 } from "../../src/net/protocol/snapshot_state.ts";
-import { serverState } from "../support/server_state.ts";
+import { newServer, serverState } from "../support/server_state.ts";
+import { makeClient, withSavedServer } from "../support/sv_client_fixtures.ts";
+import { SV_TestState } from "../support/sv_test_state.ts";
+import type { SvWorldHooks } from "../../src/sim/world.ts";
+import { FL_ONGROUND } from "../../src/sim/edict_constants.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 await import("../support/server_calls.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 
-function writeAndReadItems(ent) {
+function writeAndReadItems(ent: Edict) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
   svUser.svPlayer = ent;
@@ -78,7 +83,9 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
 
   try {
     prExtfields.items2 = items2Offset;
-    qcvm.prGlobalStruct = { serverflags: 5 };
+    qcvm.prGlobalStruct = Object.assign(zeroedGlobals(), {
+      serverflags: 5,
+    });
 
     ent._fieldAccessor.setFloat(items2Offset, 3);
     assertEqual(writeAndReadItems(ent), 0x01923456, "items2 packed items");
@@ -106,7 +113,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldSV = serverState.sv;
   const oldHostError = progsDeps.hostError;
   const oldPlayer = svUser.svPlayer;
-  const errors = [];
+  const errors: string[] = [];
   try {
     sv.edicts = prAllocEdicts(2, 105);
     sv.numEdicts = 2;
@@ -159,10 +166,30 @@ Deno.test("SV_WriteClientdataToMessage writes the game module's svc_clientdata",
   }
 });
 
+/** What a field reads as with no base */
+const CLIENTDATA_DEFAULTS = {
+  viewheight: DEFAULT_VIEWHEIGHT,
+  idealpitch: 0,
+  punch: [0, 0, 0],
+  velocity: [0, 0, 0],
+  health: 0,
+  items: 0,
+  weaponframe: 0,
+  armor: 0,
+  weaponmodel: 0,
+  ammo: 0,
+  shells: 0,
+  nails: 0,
+  rockets: 0,
+  cells: 0,
+  weapon: 0,
+  alpha: 0,
+};
+
 // Reads an svc_clientdata in the quake profile's revision 21 layout as the
-// client does, each field from `from` (the defaults: null) where its bit is
-// clear, and the end of the message
-function decodeClientdata(msg, from = null) {
+// client does, each field from `from` where its bit is clear, and the end of
+// the message
+function decodeClientdata(msg: SizeBuf, from = CLIENTDATA_DEFAULTS) {
   const old = msgState.netMessage;
   msgState.netMessage = msg;
   try {
@@ -172,49 +199,34 @@ function decodeClientdata(msg, from = null) {
     if (bits & SU_EXTEND1) bits |= msgReadByte() << 16;
     if (bits & SU_EXTEND2) bits |= msgReadByte() << 24;
     assertEqual(bits & ~SU_ICARO_KNOWN, 0, "only known bits");
-    const f = from ?? {
-      viewheight: DEFAULT_VIEWHEIGHT,
-      idealpitch: 0,
-      punch: [0, 0, 0],
-      velocity: [0, 0, 0],
-      health: 0,
-      items: 0,
-      weaponframe: 0,
-      armor: 0,
-      weaponmodel: 0,
-      ammo: 0,
-      shells: 0,
-      nails: 0,
-      rockets: 0,
-      cells: 0,
-      weapon: 0,
-      alpha: 0,
-    };
     const char = () => (msgReadByte() << 24) >> 24;
     const short = () => msgReadShort() & 0xFFFF;
-    const d = { bits };
-    d.viewheight = bits & SU_VIEWHEIGHT ? char() : f.viewheight;
-    d.idealpitch = bits & SU_IDEALPITCH ? char() : f.idealpitch;
-    d.punch = [0, 1, 2].map((i) =>
-      bits & (SU_PUNCH1 << i) ? char() : f.punch[i]
-    );
-    d.velocity = [0, 1, 2].map((i) =>
-      bits & (SU_VELOCITY1 << i) ? char() : f.velocity[i]
-    );
-    d.health = bits & SU_HEALTH ? msgReadShort() : f.health;
-    d.items = bits & SU_ITEMS ? msgReadLong() : f.items;
-    d.onground = (bits & SU_ONGROUND) !== 0;
-    d.inwater = (bits & SU_INWATER) !== 0;
-    d.weaponframe = bits & SU_WEAPONFRAME ? short() : f.weaponframe;
-    d.armor = bits & SU_ARMOR ? short() : f.armor;
-    d.weaponmodel = bits & SU_WEAPON ? short() : f.weaponmodel;
-    d.ammo = bits & SU_AMMO ? short() : f.ammo;
-    d.shells = bits & SU_SHELLS ? short() : f.shells;
-    d.nails = bits & SU_NAILS ? short() : f.nails;
-    d.rockets = bits & SU_ROCKETS ? short() : f.rockets;
-    d.cells = bits & SU_CELLS ? short() : f.cells;
-    d.weapon = bits & SU_ACTIVEWEAPON ? msgReadLong() : f.weapon;
-    d.alpha = bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : f.alpha;
+    // in the order they are sent
+    const d = {
+      bits,
+      viewheight: bits & SU_VIEWHEIGHT ? char() : from.viewheight,
+      idealpitch: bits & SU_IDEALPITCH ? char() : from.idealpitch,
+      punch: [0, 1, 2].map((i) =>
+        bits & (SU_PUNCH1 << i) ? char() : from.punch[i]
+      ),
+      velocity: [0, 1, 2].map((i) =>
+        bits & (SU_VELOCITY1 << i) ? char() : from.velocity[i]
+      ),
+      health: bits & SU_HEALTH ? msgReadShort() : from.health,
+      items: bits & SU_ITEMS ? msgReadLong() : from.items,
+      onground: (bits & SU_ONGROUND) !== 0,
+      inwater: (bits & SU_INWATER) !== 0,
+      weaponframe: bits & SU_WEAPONFRAME ? short() : from.weaponframe,
+      armor: bits & SU_ARMOR ? short() : from.armor,
+      weaponmodel: bits & SU_WEAPON ? short() : from.weaponmodel,
+      ammo: bits & SU_AMMO ? short() : from.ammo,
+      shells: bits & SU_SHELLS ? short() : from.shells,
+      nails: bits & SU_NAILS ? short() : from.nails,
+      rockets: bits & SU_ROCKETS ? short() : from.rockets,
+      cells: bits & SU_CELLS ? short() : from.cells,
+      weapon: bits & SU_ACTIVEWEAPON ? msgReadLong() : from.weapon,
+      alpha: bits & SU_ICARO_WEAPONALPHA ? msgReadByte() : from.alpha,
+    };
     assertEqual(msgState.msgBadRead, false, "no read past the end");
     assertEqual(
       msg.cursize,
@@ -228,7 +240,7 @@ function decodeClientdata(msg, from = null) {
 }
 
 // Writes an entity's svc_clientdata from no base and reads it back
-function readClientdata(ent) {
+function readClientdata(ent: Edict) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
   svUser.svPlayer = ent;
@@ -346,4 +358,68 @@ Deno.test("svc_clientdata is a delta from the base's client data, and its record
     comArgsState.missionPack = oldMission;
     svUser.svPlayer = oldPlayer;
   }
+});
+
+/** Runs fn with the one player of a server, and its client */
+function withPlayer(
+  fn: (ent: Edict, client: Client) => void,
+  phys: SvWorldHooks = {},
+) {
+  withSavedServer(() => {
+    const edicts = prAllocEdicts(2, 105);
+    const [, ent] = edicts;
+    serverState.sv = newServer({ maxEdicts: 2, numEdicts: 2, edicts });
+    const client = makeClient({ edict: ent });
+    const restore = SV_TestState({
+      svs: { maxclients: 1, clients: [client] },
+      globals: zeroedGlobals(),
+      player: ent,
+      phys,
+    });
+    try {
+      fn(ent, client);
+    } finally {
+      restore();
+    }
+  });
+}
+
+/** The first byte of ent's client data message */
+function firstByte(ent: Edict) {
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
+  svWriteClientdataToMessage(ent, msg);
+  return msg.data[0];
+}
+
+// WinQuake sv_main.c SV_WriteClientdataToMessage
+Deno.test("damage is sent once", () => {
+  withPlayer((ent) => {
+    ent.v.dmg_take = 10;
+    ent.v.dmg_save = 5;
+    assertEqual(firstByte(ent), svc_damage, "the hit");
+    assertEqual(firstByte(ent), svc_clientdata, "then none");
+  });
+});
+
+Deno.test("a fixangle is numbered as a turn of its client", () => {
+  withPlayer((ent, client) => {
+    ent.v.fixangle = 1;
+    ent.v.angles[1] = 90;
+    firstByte(ent);
+    assertEqual(client.teleport.count, 1, "turns");
+  });
+});
+
+// WinQuake sv_user.c SV_SetIdealPitch, which SV_WriteClientdataToMessage calls
+Deno.test("client data sets the ideal pitch, 0 on a level floor", () => {
+  withPlayer((ent) => {
+    ent.v.flags = FL_ONGROUND;
+    ent.v.idealpitch = 5;
+    firstByte(ent);
+    assertEqual(ent.v.idealpitch, 0, "ideal pitch");
+  }, {
+    svMoveInto: (_world, _start, _mins, _maxs, _end, _type, _ent, trace) =>
+      Object.assign(trace, { allsolid: false, fraction: 0.5 }),
+  });
 });

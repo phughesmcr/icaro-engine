@@ -1,7 +1,14 @@
 // The server side of a net driver test: net_main's real sockets, free
 // client slots and the driver under test in slot 1. Each driver's own setup
 // and teardown stay with its tests.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import type {
+  NetDriver,
+  NetReceived,
+  SizeBufLike,
+} from "../../src/net/framing.ts";
+import type { NetSocket } from "../../src/net/socket.ts";
+import type { Client as ServerClient } from "../../src/server/state.ts";
 
 export const netMain = await import("../../src/net/driver.ts");
 export const net = await import("../../src/net/socket.ts");
@@ -13,21 +20,22 @@ export const netQsocket = await import("../../src/net/socket_pool.ts");
 export const { netState } = await import("../../src/net/globals.ts");
 export const { Client, svs } = await import("../../src/server/state.ts");
 const { useSockets } = await import("./net_sockets.ts");
+const { fakeNetDriver } = await import("./fake_net_driver.ts");
 
 export const { netMessage } = await import(
   "../../src/net/framing.ts"
 );
 
-export function delay(ms) {
+export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 // Poll until predicate() is true or timeoutMs passes.
 export async function waitFor(
-  predicate,
+  predicate: () => boolean,
   timeoutMs = 2000,
   label = "condition",
-) {
+): Promise<void> {
   const start = performance.now();
   while (predicate() !== true) {
     if (performance.now() - start > timeoutMs) {
@@ -37,16 +45,24 @@ export async function waitFor(
   }
 }
 
-export function message(bytes) {
-  return { data: new Uint8Array(bytes), cursize: bytes.length };
+export function message(bytes: ArrayLike<number>): SizeBufLike {
+  return {
+    allowoverflow: false,
+    overflowed: false,
+    data: new Uint8Array(bytes),
+    maxsize: bytes.length,
+    cursize: bytes.length,
+  };
 }
 
 /**
  * Captures console output (conPrintf, sysPrintf) while `fn` runs, with
  * conPrintf's %s and %d filled in as the console formats them.
  */
-export async function captureOutput(fn) {
-  const lines = [];
+export async function captureOutput<T>(
+  fn: () => T | Promise<T>,
+): Promise<{ result: T; output: string }> {
+  const lines: string[] = [];
   const original = console.log;
   console.log = (fmt, ...args) => {
     let i = 0;
@@ -68,14 +84,14 @@ export async function captureOutput(fn) {
  * The lines fn logs about joins ("Join refused", "Join dropped") with the room
  * server's quiet log filter on, as game_server.ts sets it.
  */
-export async function captureJoinLog(fn) {
-  const previous = globalThis.__ICARO_QUIET_LOGS;
-  globalThis.__ICARO_QUIET_LOGS = true;
+export async function captureJoinLog(fn: () => unknown): Promise<string[]> {
+  const previous: unknown = Reflect.get(globalThis, "__ICARO_QUIET_LOGS");
+  Reflect.set(globalThis, "__ICARO_QUIET_LOGS", true);
   try {
     const { output } = await captureOutput(fn);
     return output.split("\n").filter((line) => line.startsWith("Join "));
   } finally {
-    globalThis.__ICARO_QUIET_LOGS = previous;
+    Reflect.set(globalThis, "__ICARO_QUIET_LOGS", previous);
   }
 }
 
@@ -85,8 +101,12 @@ export async function captureJoinLog(fn) {
  * puts the previous state back; call it after shutting the driver down.
  */
 export function setupNetServer(
-  { checkNewConnections, maxclients = 2, sockets = 8 },
-) {
+  { checkNewConnections, maxclients = 2, sockets = 8 }: {
+    checkNewConnections?: NetDriver["checkNewConnections"];
+    maxclients?: number;
+    sockets?: number;
+  },
+): () => void {
   const saved = {
     maxclients: svs.maxclients,
     clients: svs.clients,
@@ -112,11 +132,10 @@ export function setupNetServer(
   netMessage.cursize = 0;
 
   netState.netNumDrivers = 2;
-  net.netDrivers[0] = { initialized: false };
-  net.netDrivers[1] = {
-    initialized: true,
-    checkNewConnections,
-  };
+  net.netDrivers[0] = fakeNetDriver({ initialized: false });
+  net.netDrivers[1] = fakeNetDriver(
+    checkNewConnections === undefined ? {} : { checkNewConnections },
+  );
   netState.listening = true;
 
   return function restore() {
@@ -138,8 +157,8 @@ export function setupNetServer(
  * What svCheckForNewClients does, minus svConnectClient. Throws where the
  * real one would call sysError.
  */
-export function svCheckForNewClients() {
-  const accepted = [];
+export function svCheckForNewClients(): NetSocket[] {
+  const accepted: NetSocket[] = [];
   while (true) {
     const ret = netMain.netCheckNewConnections();
     if (ret === null) break;
@@ -168,7 +187,7 @@ const { svExecuteUserCommand } = await import(
 );
 
 /** Signs a connected client on as its player would: prespawn, spawn, begin */
-function signOn(client) {
+function signOn(client: ServerClient): void {
   // as svRunClients reads a client's messages
   const player = svUser.svPlayer;
   svUser.svPlayer = client.edict;
@@ -203,26 +222,26 @@ export async function serverPeer(
   const { clc_move } = await import("../../src/games/shared/protocol.ts");
   const { openSocket } = await import("./net_sockets.ts");
 
-  const queue = [];
-  const waiting = [];
-  const reliable = [];
-  const unreliable = [];
+  const queue: Uint8Array[] = [];
+  const waiting: NetSocket[] = [];
+  const reliable: Uint8Array[] = [];
+  const unreliable: Uint8Array[] = [];
   const driver = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driver];
-  const keep = (list) => (sock, data) => {
-    if (sock === client.netconnection) {
-      list.push(data.data.slice(0, data.cursize));
-    }
-    return 1;
-  };
+  const keep =
+    (list: Uint8Array[]): NetDriver["qSendMessage"] => (sock, data) => {
+      if (sock === client.netconnection) {
+        list.push(data.data.slice(0, data.cursize));
+      }
+      return 1;
+    };
   let lost = false;
   let canSend = true;
-  net.netDrivers[driver] = {
-    initialized: true,
+  net.netDrivers[driver] = fakeNetDriver({
     qGetMessage() {
       if (lost) return -1;
-      if (queue.length === 0) return 0;
       const bytes = queue.shift();
+      if (bytes === undefined) return 0;
       szClear(netMessage);
       szWrite(netMessage, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
@@ -237,7 +256,7 @@ export async function serverPeer(
     listen() {},
     shutdown() {},
     close() {},
-  };
+  });
 
   const client = svs.clients[slot];
   const connection = client.netconnection;
@@ -247,7 +266,7 @@ export async function serverPeer(
     queue,
     waiting,
     /** whether the connection takes a reliable message now */
-    setCanSend(can) {
+    setCanSend(can: boolean) {
       canSend = can;
     },
     client,
@@ -277,7 +296,7 @@ export async function serverPeer(
       // netCheckNewConnections looks at the drivers below netNumDrivers, and
       // at the others only while listening
       for (let i = 0; i < net.MAX_NET_DRIVERS; i++) {
-        net.netDrivers[i] ??= { initialized: false };
+        net.netDrivers[i] ??= fakeNetDriver({ initialized: false });
       }
       netState.netNumDrivers = net.MAX_NET_DRIVERS;
       netState.listening = true;
@@ -339,7 +358,7 @@ export async function loopbackPeer(slot = 0) {
     server,
     end,
     read() {
-      const got = [];
+      const got: [kind: NetReceived, bytes: Uint8Array][] = [];
       for (let kind; (kind = loop.loopGetMessage(end)) !== 0;) {
         got.push([kind, netMessage.data.slice(0, netMessage.cursize)]);
       }
