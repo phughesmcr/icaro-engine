@@ -101,8 +101,11 @@ export function edict(n: number): Edict {
   return edicts[n];
 }
 
+/** spawn's number, for every program */
+const SPAWN = 14;
+
 /** A new edict of the program's */
-export const spawnEdict = (): Edict => edict(callBuiltin(14).i);
+export const spawnEdict = (): Edict => edict(callBuiltin(SPAWN).i);
 
 /** The parameter that names `ed` */
 export const ref = (ed: Edict): Parm => ({ i: ed.index });

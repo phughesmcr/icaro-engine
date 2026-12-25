@@ -214,11 +214,12 @@ Deno.test("csqc models: the server's list first, then the program's own, negated
     assertEqual(e.v.modelindex, i);
     // the server's setmodel box: +/-16 for an alias model, real bounds only
     // under sv_gameplayfix_setmodelrealbox
-    const mod = inVM(() => csqcModel(i));
-    if (mod?.type === mod_alias) {
-      assertEqual(Array.from(e.v.mins).join(), "-16,-16,-16", "alias box");
-      assertEqual(Array.from(e.v.maxs).join(), "16,16,16", "alias box");
-    }
+    const alias = cl.modelPrecache.findIndex((m) => m?.type === mod_alias);
+    assert(alias > 0, "the map has an alias model");
+    bi(N.setmodelindex, ref(e), alias);
+    assertEqual(Array.from(e.v.mins).join(), "-16,-16,-16", "alias box");
+    assertEqual(Array.from(e.v.maxs).join(), "16,16,16", "alias box");
+    bi(N.setmodelindex, ref(e), i);
     assertEqual(bi(N.modelnameforindex, i).s, name);
     assertEqual(inVM(() => prGetString(e.v.model)), name);
     bi(N.setmodelindex, ref(e), 99999);
@@ -589,7 +590,7 @@ Deno.test("csqc scene: addentities offers the engine's entities, then the edicts
       inVM(() => csqcAddEntities(1));
       assertEqual(clState.clNumvisedicts, 4, "only the mask's edict");
       const ent = required(clVisedicts[3]);
-      assertEqual(ent.model?.name, cl.modelPrecache[i]?.name);
+      assertEqual(ent.model, required(cl.modelPrecache[i]));
       assertEqual(ent.origin[0] + ent.origin[1] + ent.origin[2], 6);
       assertEqual(ent.origin[2], 3);
       assertEqual(ent.angles[1], 90);
