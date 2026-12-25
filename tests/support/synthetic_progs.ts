@@ -1,7 +1,6 @@
 // Builds small progs.dat files from a description, as
 // tools/formats/synthetic_bsp.js writes maps: CI has no QuakeC compiler, and no
 // .dat is committed. Not a test; no test-only imports.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   MAX_PARMS,
@@ -15,27 +14,66 @@ import {
 /** The first global slot past the system globals (progdefs.h globalvars_t) */
 const FIRST_FREE_GLOBAL = 128;
 
+/** A statement; an operand left out is 0 */
+export type Statement = readonly [
+  op: number,
+  a?: number,
+  b?: number,
+  c?: number,
+];
+
+/** A globaldef or fielddef; `name` is an offset in the string table */
+interface Def {
+  type: number;
+  ofs: number;
+  name: number;
+}
+
+/** A global slot's initial value */
+type GlobalValue = { ofs: number; float: number } | {
+  ofs: number;
+  int: number;
+};
+
+interface FunctionRecord {
+  /** its first statement, or minus a builtin's number */
+  first: number;
+  parmStart: number;
+  locals: number;
+  /** an offset in the string table */
+  name: number;
+  /** each parm's size in slots */
+  parms: number[];
+}
+
+interface BuildOptions {
+  crc: number;
+  version?: number;
+  entityfields?: number;
+  bits?: 0 | 16 | 32;
+  secondary?: number;
+  compressed?: number;
+}
+
 export class ProgsWriter {
-  constructor() {
-    this.strings = "\0";
-    this.stringOffsets = new Map([["", 0]]);
-    this.globals = [];
-    this.numglobals = FIRST_FREE_GLOBAL;
-    this.globaldefs = [{ type: 0, ofs: 0, name: 0 }];
-    this.fielddefs = [{ type: 0, ofs: 0, name: 0 }];
-    // statement 0 and function 0 are empty
-    this.statements = [[0, 0, 0, 0]];
-    this.functions = [{
-      first: 0,
-      parmStart: 0,
-      locals: 0,
-      name: 0,
-      parms: [],
-    }];
-  }
+  strings = "\0";
+  readonly stringOffsets = new Map([["", 0]]);
+  readonly globals: GlobalValue[] = [];
+  numglobals = FIRST_FREE_GLOBAL;
+  readonly globaldefs: Def[] = [{ type: 0, ofs: 0, name: 0 }];
+  readonly fielddefs: Def[] = [{ type: 0, ofs: 0, name: 0 }];
+  // statement 0 and function 0 are empty
+  readonly statements: Required<Statement>[] = [[0, 0, 0, 0]];
+  readonly functions: FunctionRecord[] = [{
+    first: 0,
+    parmStart: 0,
+    locals: 0,
+    name: 0,
+    parms: [],
+  }];
 
   /** The offset of s in the string table */
-  string(s) {
+  string(s: string): number {
     let ofs = this.stringOffsets.get(s);
     if (ofs === undefined) {
       ofs = this.strings.length;
@@ -49,7 +87,7 @@ export class ProgsWriter {
    * Reserves size global slots, named by a globaldef if name is not null, and
    * returns the first one's offset
    */
-  global(name = null, type = 0, size = 1) {
+  global(name: string | null = null, type = 0, size = 1): number {
     const ofs = this.numglobals;
     this.numglobals += size;
     if (name !== null) {
@@ -59,30 +97,30 @@ export class ProgsWriter {
   }
 
   /** A global holding the float v */
-  float(v) {
+  float(v: number): number {
     const ofs = this.global();
     this.globals.push({ ofs, float: v });
     return ofs;
   }
 
   /** A global holding the int v */
-  int(v) {
+  int(v: number): number {
     const ofs = this.global();
     this.globals.push({ ofs, int: v });
     return ofs;
   }
 
   /** A string constant: a global holding s's offset */
-  stringConstant(s) {
+  stringConstant(s: string): number {
     return this.int(this.string(s));
   }
 
-  field(name, type, ofs) {
+  field(name: string, type: number, ofs: number): void {
     this.fielddefs.push({ type, ofs, name: this.string(name) });
   }
 
   /** A builtin function; returns a global holding its function number */
-  builtin(name, number) {
+  builtin(name: string, number: number): number {
     this.functions.push({
       first: -number,
       parmStart: 0,
@@ -99,7 +137,11 @@ export class ProgsWriter {
    * as [ op, a, b, c ]; end it with OP_DONE or OP_RETURN. Returns a global
    * holding the function number, and the number.
    */
-  function(name, { parms = 0, locals = parms } = {}, body) {
+  function(
+    name: string,
+    { parms = 0, locals = parms }: { parms?: number; locals?: number },
+    body: (slots: number[]) => readonly Statement[],
+  ): { global: number; number: number } {
     if (parms > MAX_PARMS || parms > locals) {
       throw new Error("ProgsWriter: bad parms");
     }
@@ -133,7 +175,7 @@ export class ProgsWriter {
     bits = 0,
     secondary = bits === 32 ? PROG_SECONDARYVERSION32 : PROG_SECONDARYVERSION16,
     compressed = 0,
-  }) {
+  }: BuildOptions): ArrayBuffer {
     if (bits !== 0) version = PROG_EXTENDEDVERSION;
     const strings = Uint8Array.from(this.strings, (c) => c.charCodeAt(0));
     const statementSize = bits === 32 ? 16 : 8;
@@ -147,7 +189,7 @@ export class ProgsWriter {
       [this.numglobals, 4],
     ];
     const header = (bits !== 0 ? 23 : 15) * 4;
-    const offsets = [];
+    const offsets: number[] = [];
     let size = header;
     for (const [count, bytes] of lumps) {
       offsets.push(size);
@@ -187,7 +229,7 @@ export class ProgsWriter {
       const [defs, start] of [
         [this.globaldefs, offsets[1]],
         [this.fielddefs, offsets[2]],
-      ]
+      ] as const
     ) {
       defs.forEach((def, i) => {
         const o = start + i * defSize;
@@ -217,7 +259,7 @@ export class ProgsWriter {
 
     for (const g of this.globals) {
       const o = offsets[5] + g.ofs * 4;
-      if (g.float !== undefined) view.setFloat32(o, g.float, true);
+      if ("float" in g) view.setFloat32(o, g.float, true);
       else view.setInt32(o, g.int, true);
     }
 
@@ -226,12 +268,15 @@ export class ProgsWriter {
 }
 
 /** The global slot of a function call's parm i */
-export function parm(i) {
+export function parm(i: number): number {
   return OFS_PARM0 + i * 3;
 }
 
 /** qcvm.prCode for a test's statements, after those of `before` */
-export function statementCode(statements, before = []) {
+export function statementCode(
+  statements: readonly { op: number; a: number; b: number; c: number }[],
+  before: ArrayLike<number> = [],
+): Int32Array<ArrayBuffer> {
   const added = statements.flatMap(({ op, a, b, c }) => [op, a, b, c]);
   const code = new Int32Array(before.length + added.length);
   code.set(before);

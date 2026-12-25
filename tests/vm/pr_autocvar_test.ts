@@ -1,9 +1,8 @@
 // The server's SV_ParseClientCommand hook (client_messages.ts, after Ironwail) and the
 // autocvar_ globals of both VMs (progs_init.ts). The progs are built by
 // synthetic_progs.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as msgIo from "../../src/net/msg_write.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
@@ -49,7 +48,7 @@ import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
 import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import { msgState } from "../../src/net/msg_read.ts";
-import { ClientRate } from "../../src/server/state.ts";
+import { Client, ClientRate, Server } from "../../src/server/state.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
 import * as net_loop from "../../src/net/loopback.ts";
@@ -66,7 +65,7 @@ const TIME = 31;
 print.conSetPrintFunctions(() => {}, () => {});
 
 /** Loads a server progs for body, with four edicts, and puts back the rest */
-function withServerProgs(data, body) {
+function withServerProgs(data: ArrayBuffer, body: () => void): void {
   const saved = {
     sv: serverState.sv,
     crc: prProfile.headerCrc,
@@ -74,12 +73,15 @@ function withServerProgs(data, body) {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(data);
-    serverState.sv = {
-      edicts: prAllocEdicts(4, ENTITYFIELDS),
-      numEdicts: 4,
-      maxEdicts: 4,
-      state: 1,
-    };
+    serverState.sv = Object.assign(
+      new Server(),
+      {
+        edicts: prAllocEdicts(4, ENTITYFIELDS),
+        numEdicts: 4,
+        maxEdicts: 4,
+        state: 1,
+      } satisfies Partial<Server>,
+    );
     body();
   } finally {
     prSwitchQCVM(null);
@@ -110,7 +112,7 @@ function hookProgs() {
 }
 
 /** svReadClientMessage over one clc_stringcmd from a loopback client */
-function sendCommand(command) {
+function sendCommand(command: string): void {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -118,13 +120,8 @@ function sendCommand(command) {
     common: msgState.netMessage,
     driver: net.netDrivers[0],
   };
-  const sock = {
-    driver: 0,
-    disconnected: false,
-    driverdata: null,
-    receiveMessage: new Uint8Array(net_loop.LOOP_QUEUE_BYTES),
-    receiveMessageLength: 0,
-  };
+  const sock = new net.NetSocket();
+  sock.receiveMessage = new Uint8Array(net_loop.LOOP_QUEUE_BYTES);
   const outgoing = {
     data: new Uint8Array(net_framing.NET_MAXMESSAGE),
     maxsize: net_framing.NET_MAXMESSAGE,
@@ -134,18 +131,37 @@ function sendCommand(command) {
   };
   msgIo.msgWriteByte(outgoing, clc_stringcmd);
   msgIo.msgWriteString(outgoing, command);
-  net_loop.loopSendMessage({ driverdata: sock }, outgoing);
-  const client = {
-    active: true,
-    netconnection: sock,
-    privileged: false,
-    message: { overflowed: false },
-    rate: new ClientRate(),
-    edict: prEdictNum(1),
-  };
+  const peer = new net.NetSocket();
+  peer.driverdata = sock;
+  net_loop.loopSendMessage(peer, outgoing);
+  const client = Object.assign(
+    new Client(),
+    {
+      active: true,
+      netconnection: sock,
+      privileged: false,
+      message: new sizebuf.SizeBuf(),
+      rate: new ClientRate(),
+      edict: prEdictNum(1),
+    } satisfies Partial<Client>,
+  );
   const restoreServer = SV_TestState({ sv: { time: 12.5 } });
   try {
-    net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
+    net.netDrivers[0] = {
+      name: "Loopback",
+      initialized: true,
+      init: net_loop.loopInit,
+      listen: net_loop.loopListen,
+      connect: net_loop.loopConnect,
+      checkNewConnections: net_loop.loopCheckNewConnections,
+      qGetMessage: net_loop.loopGetMessage,
+      qSendMessage: net_loop.loopSendMessage,
+      sendUnreliableMessage: net_loop.loopSendUnreliableMessage,
+      canSendMessage: net_loop.loopCanSendMessage,
+      canSendUnreliableMessage: net_loop.loopCanSendUnreliableMessage,
+      close: net_loop.loopClose,
+      shutdown: net_loop.loopShutdown,
+    };
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
@@ -213,7 +229,10 @@ Deno.test("without pr_checkextension there is no hook", () => {
 });
 
 /** A progs with autocvar_ globals named after the given cvars */
-function autocvarProgs({ made, read, text }, value) {
+function autocvarProgs(
+  { made, read, text }: { made: string; read: string; text: string },
+  value: number,
+) {
   const p = new ProgsWriter();
   const out = {
     made: p.float(value),
@@ -239,9 +258,10 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
   const client = autocvarProgs(names, 99);
 
   withServerProgs(server.data, () => {
-    const float = (name) => qcvm.prGlobalsFloat[server.out[name]];
+    const float = (name: "made" | "read") =>
+      qcvm.prGlobalsFloat[server.out[name]];
     const text = () => prGetString(qcvm.prGlobalsInt[server.out.text]);
-    const inClient = (fn) => {
+    const inClient = (fn: () => void) => {
       prSwitchQCVM(clQcvm);
       try {
         return fn();
@@ -251,6 +271,7 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     };
 
     const made = cvarFindVar(names.made);
+    assertExists(made, "a missing cvar is made");
     assertEqual(
       made.string,
       "3.000000",
@@ -324,6 +345,7 @@ Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
   const name = "test_setvalue";
   cvarRegisterVariable(new Cvar(name, "0"));
   const variable = cvarFindVar(name);
+  assertExists(variable, "registered");
   for (
     const [value, string] of [
       [1, "1"],
@@ -332,7 +354,7 @@ Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
       [1.25, "1.25"],
       [1 + 1e-12, "1"], // a float's 1
       [1.0000001, "1.0"],
-    ]
+    ] as const
   ) {
     cvarSetValue(name, value);
     assertEqual(variable.string, string, `${value}`);
@@ -349,7 +371,7 @@ Deno.test("an autocvar_ function or field global with a bad value loads in both 
   const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
 
   withServerProgs(data, () => {
-    const made = (name) => cvarFindVar("test_autocvar_" + name).string;
+    const made = (name: string) => cvarFindVar("test_autocvar_" + name)?.string;
     assertEqual(made("badfn"), "bad function 99", "function");
     assertEqual(made("badfld"), "bad field 12345", "field");
     assertEqual(qcvm.prGlobalsInt[fn], 99, "function global kept");
@@ -377,10 +399,18 @@ Deno.test("an autocvar_ entity global loads before the map's edicts exist", () =
   const saved = serverState.sv;
   try {
     // svSpawnServer: prLoadProgs runs before sv.edicts is set
-    serverState.sv = { edicts: null, numEdicts: 0, maxEdicts: 0, state: 0 };
+    serverState.sv = Object.assign(
+      new Server(),
+      {
+        edicts: null,
+        numEdicts: 0,
+        maxEdicts: 0,
+        state: 0,
+      } satisfies Partial<Server>,
+    );
     withServerProgs(data, () => {
       assertEqual(
-        cvarFindVar("test_autocvar_ent").string,
+        cvarFindVar("test_autocvar_ent")?.string,
         "3",
         "the cvar takes the global's value",
       );
