@@ -829,7 +829,8 @@ const vmUp = new Float32Array(3);
  * angles add to the view's, with the pitch the other way as a weapon model's
  * (`view->angles[PITCH] = -r_refdef.viewangles[PITCH]`). An entity a program
  * adds more than once (a power-up's shell) is moved once. Up to VIEWMODEL_MAX
- * of them; `csqcViewmodelsRestore` puts them back.
+ * of them; `csqcViewmodelsRestore` puts them back. They can be anywhere in the
+ * scene: a program adds the engine's entities after its own, or not at all.
  * @returns how many were moved
  * @see Quakespasm-Spiked Quake/r_alias.c R_DrawAliasModel_Real
  * @see WinQuake/view.c V_CalcRefdef
@@ -838,7 +839,7 @@ export function csqcViewmodelsToWorld(): number {
   let n = 0;
   const end = clState.clNumvisedicts;
   angleVectors(rRefdef.viewangles, vmForward, vmRight, vmUp);
-  next: for (let i = csqcView.engineCount; i < end && n < VIEWMODEL_MAX; i++) {
+  next: for (let i = 0; i < end && n < VIEWMODEL_MAX; i++) {
     const e = clVisedicts[i];
     if (e === null || (e.eflags & EFLAGS_VIEWMODEL) === 0) continue;
     for (let j = 0; j < n; j++) if (vmEntities[j] === e) continue next;
