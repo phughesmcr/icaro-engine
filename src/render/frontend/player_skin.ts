@@ -1,12 +1,10 @@
 // Origin: WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_rmisc.c; FTEQW engine/gl/gl_alias.c
 // R_TranslatePlayerSkin, and a CSQC program's coloured skins, in the core
-// front-end:
-// the skin's pixels are rebuilt in a player's colours here and written to a
-// texture handle through SceneResources, which the instance fill puts in the
-// alias row's `skin` column (instances.ts). The backend draws the handle's
-// texture in place of the model's skin; a program's replacement image stays
-// in the backend (render/csqc_skin.ts). Moved from render/player_skin.ts and
-// render/csqc_skin.ts, which built three.js textures.
+// front-end: the skin's pixels are rebuilt in a player's colours here and
+// written to a texture handle through SceneResources, which the instance fill
+// puts in the alias row's `skin` column (instances.ts). The backend draws the
+// handle's texture in place of the model's skin; a program's replacement image
+// stays in the backend (render/csqc_skin.ts).
 //
 // A player's skins are kept per model header and skin, as many as
 // MAX_SKINS_PER_PLAYER, not one handle per player: a player's .mdl, its MD5
@@ -66,7 +64,7 @@ export function playerSkinsRefilter(): void {
 // ---------------------------------------------------------------------------
 // The pixels
 
-// Scratch for skinDesc (Golden Rule #4)
+// Reused by skinDesc
 const _translate = new Uint8Array(256);
 const _translate32 = new Uint32Array(256);
 

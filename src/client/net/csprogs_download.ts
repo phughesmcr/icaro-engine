@@ -41,8 +41,8 @@ import { cls } from "../session.ts";
 import { clIcaro } from "./parse/state.ts";
 
 /**
- * FTEQW's name and default (1; Decision 6 of the design). A user setting: not
- * URL_SAFE, and no flag that lets a server's stuffcmd set it.
+ * FTEQW's name and default (1). A user setting: not URL_SAFE, and no flag that
+ * lets a server's stuffcmd set it.
  * @see FTEQW engine/client/cl_main.c cl_download_csprogs
  */
 export const cl_download_csprogs = new Cvar("cl_download_csprogs", "1", true);

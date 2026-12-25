@@ -136,10 +136,10 @@ export function clParseLocalSound(): void {
 const _soundPos = new Float32Array(3);
 const _staticSoundOrg = new Float32Array(3);
 
-// r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
-// client reads the message and hands the effect to the renderer. Every read
-// runs with no renderer too, so the message stays in step. Module scratch
-// replaces the two Float32Arrays that were allocated per call (Golden Rule #4).
+// r_part.c R_ParseParticleEffect. It is client-side: the client reads the
+// message and hands the effect to the renderer. Every read runs with no
+// renderer too, so the message stays in step. The vectors are reused, so a
+// burst of effects allocates nothing.
 const _ppeOrg = new Float32Array(3);
 const _ppeDir = new Float32Array(3);
 

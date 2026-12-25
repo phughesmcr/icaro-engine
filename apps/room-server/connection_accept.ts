@@ -39,7 +39,7 @@ export interface ServerConnection {
  * netNewQSocket for a driver (game_server.ts injects it, with the driver's
  * index in netDrivers): given the sockets the driver has handed out but the
  * server hasn't accepted, so it never hands out more than there are free client
- * slots (NET-1).
+ * slots.
  */
 export type SocketAllocator = (
   pendingConnections: number,

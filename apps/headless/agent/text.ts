@@ -291,7 +291,7 @@ export function agentStatusText(truth = true): string {
   return s;
 }
 
-// Scratch for the line-of-sight trace (Golden Rule #4)
+// Reused by every line-of-sight trace
 const losTrace = new Trace();
 export const losStart = new Float32Array(3);
 const losEnd = new Float32Array(3);

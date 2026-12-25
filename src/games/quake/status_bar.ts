@@ -693,8 +693,8 @@ function sbarSanitizeMapDescription(src: string) {
   return dst;
 }
 
-// sbarSoloScoreboard strings, rebuilt only when what they show changes
-// (Golden Rule #4: the scoreboard is drawn every frame while it is up)
+// sbarSoloScoreboard strings, rebuilt only when what they show changes (the
+// scoreboard is drawn every frame while it is up)
 let soloMonsters = -1;
 let soloTotalmonsters = -1;
 let soloKills = "";
@@ -1232,7 +1232,7 @@ export function sbarDeathmatchOverlay() {
   }
 }
 
-// the string is rebuilt only when the figure changes (Golden Rule #4)
+// the string is rebuilt only when the figure changes, not every frame
 let sbarLoss = -1;
 let sbarLossstring = "";
 

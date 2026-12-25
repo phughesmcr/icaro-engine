@@ -46,7 +46,7 @@ import { nudgePosition } from "./pmove_position.ts";
 import { checkVelocity } from "./pmove_slide.ts";
 import { nqTraceMove } from "./pmove_trace.ts";
 
-// Cached buffers to avoid per-call allocations (Golden Rule #4)
+// Reused by every move
 const _nqLadderAhead = new Float32Array(3);
 
 // NETQUAKE PHYSICS MODE
