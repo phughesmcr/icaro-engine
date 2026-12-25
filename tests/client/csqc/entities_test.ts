@@ -35,12 +35,17 @@ import {
   csqcAddEntities,
   csqcModel,
   csqcPrecacheModel,
+  RF_EXTERNALMODEL,
   RF_VIEWMODEL,
 } from "../../../src/client/csqc/entities.ts";
 import {
+  csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
+  csqcViewClearScene,
   csqcViewEndFrame,
+  csqcViewSet,
+  VF_VIEWENTITY,
 } from "../../../src/client/csqc/view.ts";
 import { cl, clEntities, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
@@ -49,6 +54,7 @@ import {
   PS_BSP,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import {
+  EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
   entAlphaEncode,
   LERP_EXPLICIT,
@@ -64,6 +70,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
 } from "../../../src/sim/model/bspfile.ts";
+import { cvarSet, cvarVariableString } from "../../../src/console/cvar.ts";
 import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
 import { edBlock, type Edict } from "../../../src/vm/edict_mem.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
@@ -108,6 +115,7 @@ const N = {
   copyentity: 400,
   findchain: 402,
   findchainfloat: 403,
+  addentity: 302,
   setattachment: 443,
   findflags: 449,
   findchainflags: 450,
@@ -134,6 +142,8 @@ const F = {
   frame3: 119,
   lerpfrac3: 120,
   colormod: 121, // a vector: 121 to 123
+  entnum: 124,
+  camera_transform: 125,
 };
 
 /** Loads a program with the fields of F, `touched` and `predraw_skip` */
@@ -160,6 +170,8 @@ function load() {
   w.field("tag", ev_string, F.tag);
   w.field("colormod", 3, F.colormod);
   w.field("num", ev_float, F.num);
+  w.field("entnum", ev_float, F.entnum);
+  w.field("camera_transform", ev_function, F.camera_transform);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   const skip = w.function("predraw_skip", {}, () => [[OP_RETURN, w.float(1)]]);
   const touched = w.function(
@@ -646,6 +658,130 @@ Deno.test("csqc scene: a third frame's weight is blended with the heaviest of th
       assertEqual(plain.frame2, 2);
     })
   ));
+
+/** A scene as withScene's, of entities 40, 41 attached to it, and 42 */
+function withViewScene<T>(fn: (engine: Entity[], body: Entity) => T): T {
+  const body = clEntities[cl.viewentity];
+  const { model } = body;
+  body.model = required(cl.modelPrecache.find((m, n) => n > 1 && m !== null));
+  try {
+    return withProgram(() =>
+      withScene((engine) => {
+        engine.forEach((e, i) => e._entityIndex = 40 + i);
+        engine[1].tagEntity = 40;
+        csqcViewClearScene(320, 200);
+        return fn(engine, body);
+      })
+    );
+  } finally {
+    body.model = model;
+    csqcView.viewmodel = false;
+    csqcView.engine = false;
+  }
+}
+
+/** An edict in the scene, as addentity adds it */
+function addEdict(fields: Partial<Record<keyof typeof F, number>>): Entity {
+  const ed = spawn();
+  const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+  bi(N.setmodelindex, ref(ed), i);
+  ed._floatView[F.renderflags] = fields.renderflags ?? 0;
+  ed._floatView[F.entnum] = fields.entnum ?? 0;
+  ed._intView[F.camera_transform] = fields.camera_transform ?? 0;
+  bi(N.addentity, ref(ed));
+  return required(clVisedicts[clState.clNumvisedicts - 1]);
+}
+
+const viewFrom = (num: number) =>
+  csqcViewSet(VF_VIEWENTITY, new Float32Array([num, 0, 0]));
+const scene = () => clVisedicts.slice(0, clState.clNumvisedicts);
+const hidden = (e: Entity) => (e.eflags & EFLAGS_EXTERIORMODEL) !== 0;
+
+Deno.test("csqc scene: VF_VIEWENTITY hides its entity and what it carries, and shows the player", () =>
+  withViewScene((engine, body) => {
+    csqcViewAddEntities(1);
+    assertEqual(scene().includes(body), false, "the engine leaves it out");
+    viewFrom(40);
+    assertEqual(engine.map(hidden).join(), "true,true,false");
+    assertEqual(scene().length, 4);
+    assert(scene()[3] === body, "the player's own body is drawn");
+    assertEqual(hidden(body), false);
+
+    viewFrom(0);
+    assertEqual(engine.map(hidden).join(), "false,false,false", "none");
+    assertEqual(scene().length, 4, "the body is there once");
+
+    viewFrom(cl.viewentity);
+    assertEqual(engine.map(hidden).join(), "false,false,false");
+    assertEqual(hidden(body), true, "from the player's eye again");
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY adds no body to a scene without the engine's entities, or from the player", () =>
+  withViewScene((engine, body) => {
+    viewFrom(40);
+    assertEqual(scene().length, 0);
+    csqcViewAddEntities(1);
+    assertEqual(engine.map(hidden).join(), "false,false,false", "added later");
+    viewFrom(cl.viewentity);
+    assertEqual(scene().includes(body), false);
+    body.model = null;
+    viewFrom(40);
+    assertEqual(scene().length, 3, "a body with no model isn't added");
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY takes the weapon models out, until they are added again", () =>
+  withViewScene((engine) => {
+    csqcViewAddEntities(3);
+    addEdict({ renderflags: RF_VIEWMODEL });
+    const other = addEdict({});
+    viewFrom(cl.viewentity);
+    assertEqual(csqcView.viewmodel, false, "cl.viewent");
+    assert(scene().length === 4 && scene()[3] === other, "RF_VIEWMODEL");
+    assert(engine.every((e, i) => scene()[i] === e), "the rest in order");
+    assertEqual(clVisedicts[4], null, "nothing is left past the end");
+    csqcViewAddEntities(2);
+    assertEqual(csqcView.viewmodel, true, "added again");
+  }));
+
+Deno.test("csqc scene: VF_VIEWENTITY goes by an edict's entnum, but not a portal's", () =>
+  withViewScene(() => {
+    const plain = addEdict({ renderflags: RF_EXTERNALMODEL });
+    const stand = addEdict({ entnum: 42 });
+    const portal = addEdict({ entnum: 42, camera_transform: 1 });
+    assertEqual(hidden(plain), true);
+    viewFrom(42);
+    assertEqual([plain, stand, portal].map(hidden).join(), "false,true,false");
+  }));
+
+Deno.test("csqc scene: with chase_active VF_VIEWENTITY leaves no entity out", () => {
+  const chase = cvarVariableString("chase_active");
+  cvarSet("chase_active", "1");
+  try {
+    withViewScene((engine) => {
+      csqcViewAddEntities(1);
+      viewFrom(40);
+      assertEqual(engine.map(hidden).join(), "false,false,false");
+    });
+  } finally {
+    cvarSet("chase_active", chase);
+  }
+});
+
+Deno.test("csqc scene: what VF_VIEWENTITY hid is back in the next scene and the next frame", () =>
+  withViewScene((engine, body) => {
+    engine[2].eflags = EFLAGS_EXTERIORMODEL; // the relink's, under the player
+    clState.clNumvisedicts = 3;
+    csqcViewBeginFrame();
+    const drawn = () => [...engine, body].map(hidden).join();
+    for (const next of [() => csqcViewClearScene(320, 200), csqcViewEndFrame]) {
+      csqcViewAddEntities(1);
+      viewFrom(0);
+      viewFrom(cl.viewentity);
+      assertEqual(drawn(), "false,false,false,true");
+      next();
+      assertEqual(drawn(), "false,false,true,false", "as the relink left them");
+    }
+  }));
 
 Deno.test("csqc scene: the engine's list is back at the frame's end", () =>
   withProgram(() => {
