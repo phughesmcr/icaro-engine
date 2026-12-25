@@ -45,7 +45,7 @@ apps/web/static/ctf
 apps/web/static/music
 # LibreQuake (?base=librequake): a developer's unpacked copy and the release
 # zips. Players download it into browser storage; it is never committed or
-# deployed with the client (tools/client-build/build.js denies the folder).
+# deployed with the client (tools/client-build/build.ts denies the folder).
 apps/web/static/librequake
 # Icaro's own base pak (deno task base-build writes it to the data folder;
 # docs/wiki/base-content.md). Built from content/base/, never committed.

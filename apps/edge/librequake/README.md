@@ -47,7 +47,7 @@ hostname (Cloudflare's
 [Custom Domains page](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
 "Interaction with Routes"). So `/static/librequake/*` reaches this Worker, and
 every other path still reaches the client Worker (`../client/`), whose static
-assets never hold `static/librequake/` (`build.js` denies it). The lobby's
+assets never hold `static/librequake/` (`build.ts` denies it). The lobby's
 `/mp/lobby*` route (`../../lobby/worker/`) works the same way.
 
 ## Deploy

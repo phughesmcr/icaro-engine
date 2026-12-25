@@ -1,15 +1,15 @@
 // Whether a fork's own game directory may ship with the client build
-// (build.js --game <game>), and its paks if so: the paks of
+// (build.ts --game <game>), and its paks if so: the paks of
 // <data>/icaro/<game>/, the one thing ever copied from the data folder, to
 // static/icaro/<game>/pakN.pak (Client_GamePakPath), and the game named in
-// dist/index.html so the page plays it by default (join.js Client_GamePage).
+// dist/index.html so the page plays it by default (join.ts Client_GamePage).
 // Client_GameDenyReason refuses the names of id's, commercial and
 // LibreQuake's folders and the reserved ones; Client_GamePaks takes only
 // pak0.pak, pak1.pak, ... in order, never a symlink; and
 // Client_CommercialMatches refuses a pak holding a file of id's or commercial
 // data found in the same data folder (CLIENT_COMMERCIAL_DIRS). Loose files in
 // the game directory don't ship, but for what its icaro.json asks of the page
-// (game_settings.js): the pictures and font it names.
+// (game_settings.ts): the pictures and font it names.
 //
 // The pak reader here is the build's own, a pure function: src/fs/game_files.ts
 // COM_LoadPackDirectory writes comModified, prints and records the pack.
@@ -17,10 +17,13 @@
 import {
   Client_CheckIcon,
   Client_CheckStyleFile,
+  Client_ErrorMessage,
   Client_GameSettings,
   Client_PngSize,
   CLIENT_SETTINGS_FILE,
-} from "./game_settings.js";
+  type ClientGameSettings,
+  type StyleFiles,
+} from "./game_settings.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { MAX_FILES_IN_PACK } from "../../src/fs/pak_format.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
@@ -28,13 +31,14 @@ import {
   CLIENT_CLOUDFLARE_LIMIT,
   CLIENT_DATA_DIRS,
   Client_LimitText,
-} from "./policy.js";
+  type FileLimit,
+} from "./policy.ts";
 
 /**
  * The game named by --game <game> in args (the build's command line), or null
  * without --game. Throws if --game isn't followed by a name.
  */
-export function Client_GameArg(args) {
+export function Client_GameArg(args: string[]): string | null {
   const at = args.indexOf("--game");
   if (at === -1) return null;
   const game = args[at + 1];
@@ -48,7 +52,7 @@ export function Client_GameArg(args) {
 export const CLIENT_GAME_ROOT = "static/icaro/";
 
 /** The path in dist/ (and on the site) of a game's pak number index. */
-export function Client_GamePakPath(game, index) {
+export function Client_GamePakPath(game: string, index: number): string {
   return CLIENT_GAME_ROOT + game + "/pak" + index + ".pak";
 }
 
@@ -58,7 +62,7 @@ export function Client_GamePakPath(game, index) {
  * refuses the reserved ones), and none of CLIENT_DATA_DIRS or the mission packs'
  * ?game= reads as a flag (quakeProducts.missionPacks), in any case.
  */
-export function Client_GameDenyReason(game) {
+export function Client_GameDenyReason(game: string): string | null {
   if (comGameDirIsValid(game) === false) {
     return "not a game directory name (1 to 32 letters, digits, _, - and ., " +
       "not a reserved one)";
@@ -73,17 +77,22 @@ export function Client_GameDenyReason(game) {
   return null;
 }
 
-/**
- * The paks to ship from a game directory's listing, entries as Deno.readDir
- * gives them ({ name, isFile, isDirectory, isSymlink }): { paks, skipped,
- * error }. paks are the names of pak0.pak, pak1.pak, ... in order (in any
- * case, as comAddPakSequence tries both), skipped what else is there, which
- * doesn't ship. error is set for a symlink, a missing pak0.pak, or a pak that
- * would never load because one before it is missing.
- */
-export function Client_GamePaks(entries) {
-  const byIndex = new Map();
-  const skipped = [];
+/** What a game directory's listing holds. */
+export interface GamePakListing {
+  /** pak0.pak, pak1.pak, ... in order (in any case, as comAddPakSequence
+   * tries both) */
+  paks: string[];
+  /** what else is there, which doesn't ship */
+  skipped: string[];
+  /** set for a symlink, a missing pak0.pak, or a pak that would never load
+   * because one before it is missing */
+  error: string | null;
+}
+
+/** The paks to ship from a game directory's listing. */
+export function Client_GamePaks(entries: Deno.DirEntry[]): GamePakListing {
+  const byIndex = new Map<number, string>();
+  const skipped: string[] = [];
   for (const entry of entries) {
     if (entry.isSymlink === true) {
       return { paks: [], skipped, error: entry.name + " is a symlink" };
@@ -104,8 +113,12 @@ export function Client_GamePaks(entries) {
     }
     byIndex.set(index, entry.name);
   }
-  const paks = [];
-  while (byIndex.has(paks.length)) paks.push(byIndex.get(paks.length));
+  const paks: string[] = [];
+  for (let i = 0;; i++) {
+    const name = byIndex.get(i);
+    if (name === undefined) break;
+    paks.push(name);
+  }
   if (paks.length === 0) {
     return { paks, skipped, error: "no pak0.pak" };
   }
@@ -129,18 +142,33 @@ const PAK_ENTRY_BYTES = 64;
 const PAK_NAME_BYTES = 56;
 
 /** Whether header (a pak's first 12 bytes, or more) starts with "PACK". */
-export function Client_IsPak(header) {
+export function Client_IsPak(header: Uint8Array): boolean {
   return header.byteLength >= PAK_HEADER_BYTES &&
     String.fromCharCode(header[0], header[1], header[2], header[3]) === "PACK";
 }
 
+export interface PakEntry {
+  name: string;
+  offset: number;
+  size: number;
+}
+
+export interface PakDirectory {
+  dirofs: number;
+  dirlen: number;
+  entries: PakEntry[];
+}
+
 /**
  * A pak's directory from its 12-byte header, the directory's bytes (null to
- * get only where it is) and the file's size: { dirofs, dirlen, entries }, each
- * entry { name, offset, size }. Throws on anything that isn't a pak whose
- * entries all lie inside the file.
+ * get only where it is) and the file's size. Throws on anything that isn't a
+ * pak whose entries all lie inside the file.
  */
-export function Client_PakDirectory(header, dir, fileSize) {
+export function Client_PakDirectory(
+  header: Uint8Array,
+  dir: Uint8Array | null,
+  fileSize: number,
+): PakDirectory {
   if (Client_IsPak(header) === false) throw new Error("not a pak");
   const view = new DataView(header.buffer, header.byteOffset, 12);
   const dirofs = view.getInt32(4, true);
@@ -153,7 +181,7 @@ export function Client_PakDirectory(header, dir, fileSize) {
   }
   if (dir === null) return { dirofs, dirlen, entries: [] };
   const dv = new DataView(dir.buffer, dir.byteOffset, dir.byteLength);
-  const entries = [];
+  const entries: PakEntry[] = [];
   for (let pos = 0; pos + PAK_ENTRY_BYTES <= dirlen; pos += PAK_ENTRY_BYTES) {
     let name = "";
     for (let i = 0; i < PAK_NAME_BYTES && dir[pos + i] !== 0; i++) {
@@ -170,7 +198,7 @@ export function Client_PakDirectory(header, dir, fileSize) {
 }
 
 /** The directory of a pak held whole in bytes (Client_PakDirectory). */
-export function Client_PakEntries(bytes) {
+export function Client_PakEntries(bytes: Uint8Array): PakEntry[] {
   const { dirofs, dirlen } = Client_PakDirectory(bytes, null, bytes.byteLength);
   return Client_PakDirectory(
     bytes,
@@ -183,14 +211,18 @@ export function Client_PakEntries(bytes) {
  * The pak bytes with data added as name, in place of any file of that name.
  * The files keep their bytes and order: only the directory is written anew.
  */
-export function Client_PakAdd(bytes, name, data) {
+export function Client_PakAdd(
+  bytes: Uint8Array,
+  name: string,
+  data: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   const { dirofs, dirlen } = Client_PakDirectory(bytes, null, bytes.byteLength);
   const entries = Client_PakDirectory(
     bytes,
     bytes.subarray(dirofs, dirofs + dirlen),
     bytes.byteLength,
   ).entries;
-  const kept = [];
+  const kept: Uint8Array[] = [];
   for (let i = 0; i < entries.length; i++) {
     if (entries[i].name.toLowerCase() === name.toLowerCase()) continue;
     const at = dirofs + i * PAK_ENTRY_BYTES;
@@ -234,16 +266,26 @@ export const CLIENT_COMMERCIAL_DIRS = Object.freeze(
  */
 export const CLIENT_MATCH_MIN_BYTES = 1024;
 
+/** A pak found under CLIENT_COMMERCIAL_DIRS. */
+export interface CommercialPak {
+  path: string;
+  entries: PakEntry[];
+  /** an entry's bytes */
+  read(entry: PakEntry): Promise<Uint8Array<ArrayBuffer>>;
+}
+
 /**
  * Where a game's paks repeat a file of id's or commercial data: a list of
- * "<game pak>: <entry> is <commercial pak>: <entry>". game is [{ path, bytes
- * }]; commercial is [{ path, entries, read(entry) }] with read resolving to an
- * entry's bytes (the paks found under CLIENT_COMMERCIAL_DIRS); own holds the
- * bytes of Icaro's own paks, whose files a game may repeat. Files are matched
- * by size, then SHA-256, whatever their names.
+ * "<game pak>: <entry> is <commercial pak>: <entry>". own holds the bytes of
+ * Icaro's own paks, whose files a game may repeat. Files are matched by size,
+ * then SHA-256, whatever their names.
  */
-export async function Client_CommercialMatches(game, commercial, own) {
-  const bySize = new Map();
+export async function Client_CommercialMatches(
+  game: { path: string; bytes: Uint8Array<ArrayBuffer> }[],
+  commercial: CommercialPak[],
+  own: Uint8Array<ArrayBuffer>[],
+): Promise<string[]> {
+  const bySize = new Map<number, { pak: CommercialPak; entry: PakEntry }[]>();
   for (const pak of commercial) {
     for (const entry of pak.entries) {
       if (entry.size < CLIENT_MATCH_MIN_BYTES) continue;
@@ -252,7 +294,7 @@ export async function Client_CommercialMatches(game, commercial, own) {
       else list.push({ pak, entry });
     }
   }
-  const owned = new Set();
+  const owned = new Set<string>();
   for (const bytes of own) {
     for (const entry of Client_PakEntries(bytes)) {
       if (bySize.has(entry.size) === false) continue;
@@ -263,8 +305,8 @@ export async function Client_CommercialMatches(game, commercial, own) {
       );
     }
   }
-  const hashes = new Map();
-  const matches = [];
+  const hashes = new Map<string, string>();
+  const matches: string[] = [];
   for (const { path, bytes } of game) {
     for (const entry of Client_PakEntries(bytes)) {
       const candidates = bySize.get(entry.size);
@@ -294,13 +336,19 @@ export async function Client_CommercialMatches(game, commercial, own) {
 }
 
 /** Hex SHA-256 of bytes. */
-export async function Client_Sha256(bytes) {
+export async function Client_Sha256(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return new Uint8Array(digest).toHex();
 }
 
 // length bytes of file from offset
-async function readAt(file, offset, length) {
+async function readAt(
+  file: Deno.FsFile,
+  offset: number,
+  length: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   const out = new Uint8Array(length);
   await file.seek(offset, Deno.SeekMode.Start);
   let pos = 0;
@@ -314,8 +362,12 @@ async function readAt(file, offset, length) {
 
 // The .pak files under dir, two folders deep (rerelease/<add-on>/). Symlinks
 // are followed: id's data linked into the data folder is still id's data.
-async function findPaks(dir, depth, out) {
-  let entries;
+async function findPaks(
+  dir: string,
+  depth: number,
+  out: string[],
+): Promise<string[]> {
+  let entries: Deno.DirEntry[];
   try {
     entries = await Array.fromAsync(Deno.readDir(dir));
   } catch (e) {
@@ -324,7 +376,7 @@ async function findPaks(dir, depth, out) {
   }
   for (const entry of entries) {
     const path = dir + "/" + entry.name;
-    let info = entry;
+    let info: Pick<Deno.DirEntry, "isFile" | "isDirectory"> = entry;
     if (entry.isSymlink) {
       try {
         info = await Deno.stat(path);
@@ -341,10 +393,13 @@ async function findPaks(dir, depth, out) {
 // The paks of id's and commercial data in the data folder, for
 // Client_CommercialMatches: only their directories are read, and an entry's
 // bytes when a game's file has its size. files, a DisposableStack, closes them.
-async function commercialPaks(dataDir, files) {
-  const paths = [];
+async function commercialPaks(
+  dataDir: string,
+  files: DisposableStack,
+): Promise<CommercialPak[]> {
+  const paths: string[] = [];
   // the folders in any case (ID1/ on a case-sensitive disk)
-  let names = [];
+  let names: string[] = [];
   try {
     names = await Array.fromAsync(Deno.readDir(dataDir), (e) => e.name);
   } catch (e) {
@@ -358,7 +413,7 @@ async function commercialPaks(dataDir, files) {
   // Only a file without a pak's magic is passed over. Any other failure (a
   // short read, a bad directory, a permissions error) stops the build: a pak
   // that isn't read can't be compared, so the check would pass it
-  const paks = [];
+  const paks: CommercialPak[] = [];
   for (const path of paths) {
     const pak = await commercialPak(path, files);
     if (pak !== null) paks.push(pak);
@@ -369,7 +424,10 @@ async function commercialPaks(dataDir, files) {
 // One commercial pak opened for Client_CommercialMatches, or null for a file
 // that isn't a pak at all (no "PACK" magic). Throws, naming path, on anything
 // else that stops it being read.
-async function commercialPak(path, files) {
+async function commercialPak(
+  path: string,
+  files: DisposableStack,
+): Promise<CommercialPak | null> {
   try {
     const file = files.use(await Deno.open(path));
     const { size } = await file.stat();
@@ -390,7 +448,7 @@ async function commercialPak(path, files) {
   } catch (e) {
     throw new Error(
       "can't read " + path + " to compare a game's paks with it: " +
-        (e instanceof Error ? e.message : String(e)),
+        Client_ErrorMessage(e),
       { cause: e },
     );
   }
@@ -398,9 +456,12 @@ async function commercialPak(path, files) {
 
 // The bytes of the file called name in dir, or null if there is none. Throws
 // on anything but a plain file under the asset limit
-async function readPlainFile(dir, name) {
+async function readPlainFile(
+  dir: string,
+  name: string,
+): Promise<Uint8Array<ArrayBuffer> | null> {
   const path = dir + "/" + name;
-  let info;
+  let info: Deno.FileInfo;
   try {
     info = await Deno.lstat(path);
   } catch (e) {
@@ -417,65 +478,100 @@ async function readPlainFile(dir, name) {
   return await Deno.readFile(path);
 }
 
-// What gameDir's icaro.json asks of the page: { settings, icon, shareImage,
-// style }, the last three the files' bytes or null. Null without an icaro.json
-async function readSettings(gameDir, game) {
+/** What a game's icaro.json asks of the page. */
+export interface GamePage {
+  settings: ClientGameSettings;
+  /** the files' bytes, null for one that isn't named */
+  icon: Uint8Array<ArrayBuffer> | null;
+  shareImage: Uint8Array<ArrayBuffer> | null;
+  style: StyleFiles | null;
+}
+
+// What gameDir's icaro.json asks of the page, and file, its own bytes. Null
+// without an icaro.json
+async function readSettings(
+  gameDir: string,
+  game: string,
+): Promise<GamePage & { file: Uint8Array<ArrayBuffer> } | null> {
   const bytes = await readPlainFile(gameDir, CLIENT_SETTINGS_FILE);
   if (bytes === null) return null;
   const path = gameDir + "/" + CLIENT_SETTINGS_FILE;
-  let settings;
+  let settings: ClientGameSettings;
   try {
     settings = Client_GameSettings(new TextDecoder().decode(bytes), game);
   } catch (e) {
-    throw new Error(path + ": " + e.message, { cause: e });
+    throw new Error(path + ": " + Client_ErrorMessage(e), { cause: e });
   }
-  const image = async (name, check) => {
+  const image = async (
+    name: string | undefined,
+    check: (bytes: Uint8Array, name: string) => void,
+  ) => {
     if (name === undefined) return null;
     const file = await readPlainFile(gameDir, name);
     if (file === null) {
       throw new Error(path + " names " + name + ", which isn't there");
     }
     try {
-      check(file);
+      check(file, name);
     } catch (e) {
-      throw new Error(gameDir + "/" + name + ": " + e.message, { cause: e });
+      throw new Error(gameDir + "/" + name + ": " + Client_ErrorMessage(e), {
+        cause: e,
+      });
     }
     return file;
   };
-  const styled = (name) => (bytes) => Client_CheckStyleFile(name, bytes);
-  const style = settings.style ?? {};
+  const styled = (bytes: Uint8Array, name: string) =>
+    Client_CheckStyleFile(name, bytes);
+  const { style } = settings;
   return {
     settings,
     file: bytes,
     icon: await image(settings.icon, Client_CheckIcon),
     shareImage: await image(settings.shareImage, Client_PngSize),
-    // the bytes of the files the style names, by the setting that names each
-    style: settings.style === undefined ? null : {
-      backdropWide: await image(style.backdropWide, styled(style.backdropWide)),
-      backdropTall: await image(style.backdropTall, styled(style.backdropTall)),
-      font: await image(style.font, styled(style.font)),
+    style: style === undefined ? null : {
+      backdropWide: await image(style.backdropWide, styled),
+      backdropTall: await image(style.backdropTall, styled),
+      font: await image(style.font, styled),
     },
   };
+}
+
+/** A pak of a game's to ship. */
+export interface GamePak {
+  /** in dist/ */
+  path: string;
+  /** the file it was read from */
+  from: string;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** A game directory, read and checked. */
+export interface ReadGame {
+  paks: GamePak[];
+  /** the names left out */
+  skipped: string[];
+  /** how many commercial paks were read */
+  compared: number;
+  /** null without an icaro.json */
+  page: GamePage | null;
 }
 
 /**
  * A game directory's paks from <dataDir>/icaro/<game>/ (dataDir ending in
  * "/"), checked: the name (Client_GameDenyReason), the listing
- * (Client_GamePaks), no symlink on the way, each a pak under limit ({ bytes,
- * host }; Cloudflare's unless given; icaro.json and the images it names keep
+ * (Client_GamePaks), no symlink on the way, each a pak under limit
+ * (Cloudflare's unless given; icaro.json and the images it names keep
  * Cloudflare's), and none repeating a file of id's or commercial data in the same data folder
  * (Client_CommercialMatches; own are Icaro's own paks). Its icaro.json, if it
- * has one, is checked with the files it names (game_settings.js). Resolves to
- * { paks, skipped, compared, page }: paks [{ path, from, bytes }] with path in
- * dist/, skipped the names left out, compared how many commercial paks were
- * read, page { settings, icon, shareImage } or null. Throws on a problem. Needs --allow-read for the data folder.
+ * has one, is checked with the files it names (game_settings.ts). Throws on a
+ * problem. Needs --allow-read for the data folder.
  */
 export async function Client_ReadGame(
-  dataDir,
-  game,
-  own,
-  limit = CLIENT_CLOUDFLARE_LIMIT,
-) {
+  dataDir: string,
+  game: string,
+  own: Uint8Array<ArrayBuffer>[],
+  limit: FileLimit = CLIENT_CLOUDFLARE_LIMIT,
+): Promise<ReadGame> {
   const reason = Client_GameDenyReason(game);
   if (reason !== null) {
     throw new Error(
@@ -485,7 +581,7 @@ export async function Client_ReadGame(
   const icaroDir = dataDir + "icaro";
   const gameDir = icaroDir + "/" + game;
   for (const dir of [icaroDir, gameDir]) {
-    let info;
+    let info: Deno.FileInfo;
     try {
       info = await Deno.lstat(dir);
     } catch (e) {
@@ -508,7 +604,7 @@ export async function Client_ReadGame(
   if (error !== null) throw new Error(gameDir + "/: " + error);
 
   const page = await readSettings(gameDir, game);
-  const used = page === null ? [] : [
+  const used: (string | undefined)[] = page === null ? [] : [
     CLIENT_SETTINGS_FILE,
     page.settings.icon,
     page.settings.shareImage,
@@ -517,7 +613,7 @@ export async function Client_ReadGame(
     page.settings.style?.font,
   ];
 
-  const paks = [];
+  const paks: GamePak[] = [];
   for (let i = 0; i < names.length; i++) {
     const from = gameDir + "/" + names[i];
     const info = await Deno.lstat(from);
@@ -532,7 +628,7 @@ export async function Client_ReadGame(
     try {
       Client_PakEntries(bytes);
     } catch (e) {
-      throw new Error(from + ": " + e.message, { cause: e });
+      throw new Error(from + ": " + Client_ErrorMessage(e), { cause: e });
     }
     paks.push({ path: Client_GamePakPath(game, i), from, bytes });
   }
@@ -572,7 +668,7 @@ export async function Client_ReadGame(
     try {
       last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
     } catch (e) {
-      throw new Error(last.from + ": " + e.message, { cause: e });
+      throw new Error(last.from + ": " + Client_ErrorMessage(e), { cause: e });
     }
     if (last.bytes.byteLength > limit.bytes) {
       throw new Error(
