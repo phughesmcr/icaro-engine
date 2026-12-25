@@ -33,7 +33,7 @@
 // below lists the deliberate copies. A private camelCase name (a module's
 // scratch buffer) may repeat.
 //
-// Usage, from the repository root (tools/tests/layer_graph_test.js checks the
+// Usage, from the repository root (tools/tests/layer_graph_test.ts checks the
 // same in CI):
 //   deno task layers    print each problem and exit 1, or "layers ok"
 

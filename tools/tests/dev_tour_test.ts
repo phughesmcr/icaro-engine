@@ -12,16 +12,18 @@ import {
   dev_tour_args,
   dev_tour_failed,
   dev_tour_judge,
+  type DevTourResult,
 } from "../dev/tour.ts";
+import type { DevLogEntry } from "../../apps/headless/mcp/sessions.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-const failed = (results) =>
+const failed = (results: DevTourResult[]) =>
   results.filter((r) => r.errors.length > 0).map((r) => r.map);
 
 Deno.test("dev-tour: errors fail a tour, warnings don't", () => {
-  const judge = (kind, text, strict = true) =>
+  const judge = (kind: DevLogEntry["kind"], text: string, strict = true) =>
     dev_tour_judge({ kind, text }, strict);
 
   assertJson(judge("error", "boom"), "error", "console.error");
@@ -87,7 +89,7 @@ Deno.test("dev-tour: every map of the base tours cleanly", async () => {
 
   assert(maps.includes(GD_BASE_MAPS.hub), "the hub is listed: " + maps);
   assert(maps.includes(GD_BASE_MAPS.next), "and the next map: " + maps);
-  assert(results.at(-1).map.includes(" -> "), "then a level change: " + maps);
+  assert(results.at(-1)?.map?.includes(" -> "), "then a level change: " + maps);
   assertJson(failed(results), [], "no errors: " + JSON.stringify(results));
   assertJson(dev_tour_failed(results), false, "so it passes");
 });

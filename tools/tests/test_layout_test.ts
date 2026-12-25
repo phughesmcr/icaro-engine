@@ -91,7 +91,7 @@ const UNMATCHED = new Set([
 ]);
 
 /** Every *_test.ts or *_test.js under dir, as a path from the root. */
-function* testFiles(dir) {
+function* testFiles(dir: string): Generator<string> {
   for (const entry of Deno.readDirSync(new URL(dir, ROOT))) {
     if (SKIP.has(entry.name)) continue;
     const path = dir + entry.name;
@@ -101,7 +101,7 @@ function* testFiles(dir) {
 }
 
 /** True if path exists under the repository root. */
-function exists(path) {
+function exists(path: string): boolean {
   try {
     Deno.statSync(new URL(path, ROOT));
     return true;
@@ -111,8 +111,8 @@ function exists(path) {
 }
 
 Deno.test("each test file under tests/ is named for a src/ module", () => {
-  const unnamed = [];
-  const fixed = [];
+  const unnamed: string[] = [];
+  const fixed: string[] = [];
   for (const file of testFiles("tests/")) {
     const module = "src/" + file.slice(6).replace(/_test\.[jt]s$/, "");
     const named = exists(module + ".ts") || exists(module + ".js") ||

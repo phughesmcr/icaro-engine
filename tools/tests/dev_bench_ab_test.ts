@@ -12,26 +12,26 @@ import {
   bench_ab_format,
   bench_ab_parse,
   bench_ab_stat,
+  type BenchAbSide,
 } from "../dev/bench_ab.ts";
 
-const output = (ms, checksum, extra = {}) =>
-  JSON.stringify({ start: { load_ms: ms, checksum, ...extra } }, null, "\t");
+const output = (ms: number, checksum: number): string =>
+  JSON.stringify({ start: { load_ms: ms, checksum } }, null, "\t");
 
-/** A runner that takes each side's outputs in turn and records the order */
-function scripted(base, tree) {
-  const order = [];
+/** A runner that takes each side's outputs in turn */
+function scripted(base: string[], tree: string[]) {
   const left = { base: [...base], tree: [...tree] };
-  const run = (side) => {
-    order.push(side);
-    return Promise.resolve(left[side].shift());
+  return (side: BenchAbSide): Promise<string> => {
+    const output = left[side].shift();
+    if (output === undefined) throw new Error("no run left for the " + side);
+    return Promise.resolve(output);
   };
-  return { order, run };
 }
 
 Deno.test("bench-ab: runs the two trees alternately, one at a time", async () => {
-  const order = [];
+  const order: BenchAbSide[] = [];
   let running = 0;
-  const progress = [];
+  const progress: number[] = [];
   await bench_ab("server", async (side) => {
     assert(++running === 1, "two runs at once");
     order.push(side);
@@ -54,8 +54,8 @@ Deno.test("bench-ab: runs the two trees alternately, one at a time", async () =>
 });
 
 Deno.test("bench-ab: reports each side's median and spread without the warm-up", async () => {
-  const runs = (...times) => times.map((ms) => output(ms, 7));
-  const { run } = scripted(runs(900, 10, 30, 20), runs(900, 33, 11, 22));
+  const runs = (...times: number[]) => times.map((ms) => output(ms, 7));
+  const run = scripted(runs(900, 10, 30, 20), runs(900, 33, 11, 22));
   const result = await bench_ab("server", run, { rounds: 3 });
 
   assertJson(result.timings, [{
@@ -72,7 +72,7 @@ Deno.test("bench-ab: reports each side's median and spread without the warm-up",
 });
 
 Deno.test("bench-ab: a checksum that differs between the trees fails", async () => {
-  const { run } = scripted(
+  const run = scripted(
     [output(1, 7), output(1, 7)],
     [output(1, 8), output(1, 8)],
   );
@@ -94,7 +94,7 @@ Deno.test("bench-ab: a checksum that changes within a tree or is missing fails",
     [output(1, 9), output(1, 7)], // only the warm-up differs
   );
   assertJson(
-    (await bench_ab("server", unsteady.run, { rounds: 1 })).mismatches,
+    (await bench_ab("server", unsteady, { rounds: 1 })).mismatches,
     ["start checksum: base 7, working tree 9 and 7"],
     "within a tree",
   );
@@ -108,7 +108,7 @@ Deno.test("bench-ab: a checksum that changes within a tree or is missing fails",
         JSON.stringify({ start: { load_ms: 1, hash: "ab" } }),
     ),
   );
-  const result = await bench_ab("build", skipped.run, { rounds: 1 });
+  const result = await bench_ab("build", skipped, { rounds: 1 });
   assertJson(
     result.mismatches,
     ["e1 hash: base cd, working tree none"],
@@ -149,7 +149,7 @@ Deno.test("bench-ab: tells times from checksums and counts", () => {
 });
 
 Deno.test("bench-ab: a bench without checksums is not reported as matching", async () => {
-  const { run } = scripted(
+  const run = scripted(
     Array(2).fill('{"start":{"walk_us":3,"views":8}}'),
     Array(2).fill('{"start":{"walk_us":3,"views":9}}'),
   );
@@ -175,16 +175,15 @@ Deno.test("bench-ab: reads its command line", () => {
     { bench: "server", ref: "HEAD~1", rounds: 5, flags: ["-maps", "start"] },
     "flags after --",
   );
-  for (
-    const [argv, refusal] of [
-      [["--ref", "HEAD"], /bench/],
-      [["../server", "--ref", "HEAD"], /bench/],
-      [["server"], /--ref/],
-      [["server", "net", "--ref", "HEAD"], /bench/],
-      [["server", "--ref", "HEAD", "--rounds", "0"], /--rounds/],
-      [["server", "--ref", "HEAD", "-maps", "start"], /'-m'/],
-    ]
-  ) {
+  const refused: [string[], RegExp][] = [
+    [["--ref", "HEAD"], /bench/],
+    [["../server", "--ref", "HEAD"], /bench/],
+    [["server"], /--ref/],
+    [["server", "net", "--ref", "HEAD"], /bench/],
+    [["server", "--ref", "HEAD", "--rounds", "0"], /--rounds/],
+    [["server", "--ref", "HEAD", "-maps", "start"], /'-m'/],
+  ];
+  for (const [argv, refusal] of refused) {
     assertThrows(
       () => bench_ab_args(argv, known),
       refusal,

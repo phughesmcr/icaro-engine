@@ -7,8 +7,13 @@ import {
   check,
   deriveSrcLayer,
   DUPLICATE_GLOBALS,
+  LAYERS,
   violationKey,
 } from "../layer_graph.ts";
+
+type Layers = typeof LAYERS;
+/** The text of each file of a tree, by path */
+type Files = Record<string, string>;
 
 Deno.test("the repository keeps the layer rules", () => {
   const problems = check(analyse());
@@ -19,8 +24,8 @@ Deno.test("the repository keeps the layer rules", () => {
   }
 });
 
-/** Writes files (path -> text) into a new temporary tree; returns its root. */
-function makeTree(files) {
+/** Writes files into a new temporary tree; returns its root. */
+function makeTree(files: Files): string {
   const root = Deno.makeTempDirSync({ prefix: "layer_graph_test_" });
   for (const [path, text] of Object.entries(files)) {
     const dir = path.split("/").slice(0, -1).join("/");
@@ -44,7 +49,7 @@ const TREE = {
   "server/drv.ts": 'import type { g } from "../src/game.js";\n',
 };
 
-const TREE_LAYERS = {
+const TREE_LAYERS: Layers = {
   "server/entry.js": "app",
   "src/sys.js": "platform",
   "src/core.js": "core",
@@ -101,8 +106,8 @@ Deno.test("layer check fails on a bad import, an unassigned file and a stale row
     }
 
     // A file with no layer, and a layer row with no file
-    const layers = { ...TREE_LAYERS, "src/removed.js": "core" };
-    delete layers["src/late.js"];
+    const { "src/late.js": _late, ...known } = TREE_LAYERS;
+    const layers: Layers = { ...known, "src/removed.js": "core" };
     const msgs = check(analyse(root, layers));
     if (!msgs.some((m) => m.startsWith("src/late.js has no layer"))) {
       throw new Error(`unassigned: ${msgs.join("\n")}`);
@@ -116,7 +121,7 @@ Deno.test("layer check fails on a bad import, an unassigned file and a stale row
 });
 
 Deno.test("layer graph derives src/ layers from directory paths for .js and .ts", () => {
-  const cases = [
+  const cases: [string, Layers[string] | null][] = [
     ["src/platform/sys.ts", "platform"],
     ["src/platform/browser/video.ts", "browser"],
     ["src/platform/deno/sys_server.ts", "deno"],
@@ -206,7 +211,7 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
 });
 
 /** The Quake names in a tree of files, as "file: name" lines. */
-function quakeNamesIn(files) {
+function quakeNamesIn(files: Files): string[] {
   const root = makeTree({ "server/entry.js": "", ...files });
   try {
     return analyse(root, { "server/entry.js": "app" }).quakeNames
@@ -316,7 +321,7 @@ Deno.test("layer check passes Quake names in comments, games and the engine's ow
 
 Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/games/", () => {
   const r = analyse();
-  const adj = new Map();
+  const adj = new Map<string, string[]>();
   for (const e of r.edges) {
     if (!e.static) continue;
     let list = adj.get(e.from);
@@ -328,8 +333,7 @@ Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/
   }
   const seen = new Set(["apps/web/src/main.ts"]);
   const queue = ["apps/web/src/main.ts"];
-  while (queue.length > 0) {
-    const cur = queue.pop();
+  for (let cur = queue.pop(); cur !== undefined; cur = queue.pop()) {
     for (const next of adj.get(cur) ?? []) {
       if (seen.has(next)) continue;
       seen.add(next);
@@ -348,7 +352,10 @@ Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/
 });
 
 /** check()'s problems for a tree of src/ files, with an allowlist. */
-function duplicateProblems(files, allowed) {
+function duplicateProblems(
+  files: Files,
+  allowed: typeof DUPLICATE_GLOBALS,
+): string[] {
   const root = makeTree({ "server/entry.js": "", ...files });
   try {
     const result = analyse(
@@ -374,7 +381,7 @@ const COPIES = {
 
 Deno.test("layer check fails on a global exported or SCREAMING_CASE and declared twice", () => {
   const names = duplicateProblems(COPIES, [])
-    .map((p) => p.match(/^Duplicated module global (\w+):/)[1]);
+    .map((p) => p.match(/^Duplicated module global (\w+):/)?.[1]);
   assertEqual(names.join(" "), "count LIMIT moved SIZE");
 });
 
@@ -410,7 +417,7 @@ Deno.test("layer graph refuses a value import to a sub-layer above", () => {
     "src/client/f.ts": 'import "../server/e.ts";\n',
   });
   try {
-    const layers = {
+    const layers: Layers = {
       "server/entry.js": "app",
       "src/sim/a.ts": "core",
       "src/sim/d.ts": "core",
@@ -473,8 +480,8 @@ Deno.test("only server/, wire/ and the roots import server/, and host/ no types"
 });
 
 Deno.test("the renderer's halves keep apart, for type imports too", () => {
-  const value = (to) => `import "${to}";\n`;
-  const type = (to) => `import type { T } from "${to}";\n`;
+  const value = (to: string) => `import "${to}";\n`;
+  const type = (to: string) => `import type { T } from "${to}";\n`;
   const root = makeTree({
     "src/sim/model/m.ts": "export type T = number;\n",
     "src/sim/limits.ts": "export type T = number;\n",
