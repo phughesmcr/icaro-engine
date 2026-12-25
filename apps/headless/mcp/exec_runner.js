@@ -2,8 +2,11 @@
 //
 // What exec's JS runs in (apps/headless/mcp/exec.ts starts it): a Deno process
 // with no permissions, whose only way out is its stdout, answered on its stdin.
-// Plain JavaScript with no imports, so that it loads with the import map and
-// flags exec.ts gives it. Web-only addition: no C counterpart.
+// No imports, so that it loads with the import map and flags exec.ts gives it.
+// JavaScript, as each call starts a new process with no cache folder
+// (exec.ts NO_DENO_DIR): Deno would compile TypeScript every time, which takes
+// 0.17 s where the whole start takes 0.03 s. Web-only addition: no C
+// counterpart.
 //
 // Lines, one JSON object each:
 //

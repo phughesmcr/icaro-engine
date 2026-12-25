@@ -3,7 +3,7 @@
 // reports each reply as its return value.
 
 const encoder = new TextEncoder();
-const send = (m) =>
+const send = (m: unknown) =>
   Deno.stdout.writeSync(encoder.encode(JSON.stringify(m) + "\n"));
 
 const reader = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
