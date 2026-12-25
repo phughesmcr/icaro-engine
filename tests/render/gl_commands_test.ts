@@ -1,8 +1,8 @@
 // pointfile (r_part.c R_ReadPointFile_f) and focus-loss sound blocking
 // (snd_win.c S_BlockSound / S_UnblockSound, gl_vidnt.c AppActivate).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import { stubWindow } from "../support/stub_window.ts";
 import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
@@ -44,15 +44,13 @@ Deno.test("R_LoadPointFile stops at the particle limit and counts like C", () =>
 });
 
 Deno.test("S_BlockSound suspends on the first block and resumes on the last unblock", () => {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
-  const calls = [];
+  const calls: string[] = [];
   class FakeAudioContext {
-    constructor() {
-      this.state = "running";
-      this.sampleRate = 44100;
-      this.destination = {};
-    }
+    /** suspend() leaves the state as it is, as before its promise settles */
+    static lazy = false;
+    state: AudioContextState = "running";
+    sampleRate = 44100;
+    destination = {};
 
     createGain() {
       return { gain: { value: 1 }, connect() {} };
@@ -72,7 +70,7 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
     }
   }
 
-  globalThis.window = { AudioContext: FakeAudioContext };
+  const restoreWindow = stubWindow({ AudioContext: FakeAudioContext });
   cmd.cmdInit();
 
   try {
@@ -122,7 +120,6 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
 
     snd_dma.sShutdown();
     soundState.sndBlocked = 0;
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
+    restoreWindow();
   }
 });

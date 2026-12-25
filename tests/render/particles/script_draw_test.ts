@@ -1,7 +1,7 @@
 // script_draw.ts: drawing the scripted particles.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import * as THREE from "three";
 import {
   particles,
   pscriptClearParticles,
@@ -11,7 +11,6 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
-const THREE = await import("three");
 const { cl } = await import("../../../src/client/session.ts");
 const { glCreateScriptParticleMaterial } = await import(
   "../../../src/render/materials.ts"
@@ -24,10 +23,24 @@ const { rOrigin, vpn, vright, vup } = await import(
 );
 TR_BindClient();
 
+/** The values of the first mesh in the scene with an attribute of that name */
+function attributeArray(
+  scene: THREE.Scene,
+  name: string,
+): THREE.TypedArray | null {
+  let array: THREE.TypedArray | null = null;
+  scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      array ??= o.geometry.getAttribute(name)?.array ?? null;
+    }
+  });
+  return array;
+}
+
 Deno.test("particles move with the client's time, not with each draw", () => {
   const { time, oldtime } = cl;
   const scene = new THREE.Scene();
-  const spawn = (count) =>
+  const spawn = (count: number) =>
     pscriptRunEffect(null, "test.drift", new Float32Array(3), null, count, 10);
   try {
     // the first call loads the configs for this map, dropping any types
@@ -61,7 +74,7 @@ Deno.test("particles move with the client's time, not with each draw", () => {
 Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", () => {
   const { time, oldtime } = cl;
   const scene = new THREE.Scene();
-  const spawn = (count) =>
+  const spawn = (count: number) =>
     pscriptRunEffect(null, "test.dim", new Float32Array(3), null, count, 10);
   try {
     spawn(0);
@@ -73,11 +86,8 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     spawn(1);
     particles.rgba.set([-0.5, 2, 0.5, 1]);
     TR_DrawScriptParticles(scene);
-    let tint = null;
-    scene.traverse((o) => {
-      tint ??= o.geometry?.getAttribute("tint")?.array ?? null;
-    });
-    assertEqual(tint !== null, true, "drawn");
+    const tint = attributeArray(scene, "tint");
+    assertExists(tint, "drawn");
     assertEqual(tint[0], 0, "below 0");
     assertEqual(tint[1], 1, "above 1");
   } finally {
@@ -88,7 +98,7 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
 });
 
 Deno.test("scripted particles are not fogged, in any blend mode", () => {
-  for (const blend of ["blend", "adda", "invmodc", "premul"]) {
+  for (const blend of ["blend", "adda", "invmodc", "premul"] as const) {
     const material = glCreateScriptParticleMaterial("ball", blend, false);
     assertEqual(material.fog, false, blend);
     material.dispose();
@@ -98,7 +108,7 @@ Deno.test("scripted particles are not fogged, in any blend mode", () => {
 Deno.test("particles draw after what joined the scene since the last frame", () => {
   const { time, oldtime } = cl;
   const scene = new THREE.Scene();
-  const spawn = (count) =>
+  const spawn = (count: number) =>
     pscriptRunEffect(null, "test.over", new Float32Array(3), null, count, 10);
   try {
     spawn(0);
@@ -129,7 +139,7 @@ Deno.test("particles draw after what joined the scene since the last frame", () 
 Deno.test("a textured particle faces the view and grows with its distance", () => {
   const { time, oldtime } = cl;
   const scene = new THREE.Scene();
-  const spawn = (count) =>
+  const spawn = (count: number) =>
     pscriptRunEffect(null, "test.face", new Float32Array(3), null, count, 10);
   const saved = [rOrigin, vpn, vright, vup].map((v) => Array.from(v));
   try {
@@ -149,10 +159,8 @@ Deno.test("a textured particle faces the view and grows with its distance", () =
     vright.set([0, -1, 0]);
     vup.set([0, 0, 1]);
     TR_DrawScriptParticles(scene);
-    let position = null;
-    scene.traverse((o) => {
-      position ??= o.geometry?.getAttribute("position")?.array ?? null;
-    });
+    const position = attributeArray(scene, "position");
+    assertExists(position, "drawn");
     // 1.5 * (0.25 + 100 units * scale 5 * 0.001)
     const r = 1.125;
     assertEqual(

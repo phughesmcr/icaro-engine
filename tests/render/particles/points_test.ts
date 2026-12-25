@@ -1,12 +1,11 @@
 // points.ts and fx/particles.ts: particles and their limit.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
+import * as THREE from "three";
 import { comArgsState } from "../../../src/console/args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
-const THREE = await import("three");
 const { cl } = await import("../../../src/client/session.ts");
 const glquake = await import("../../../src/render/definitions.ts");
 const { sv_gravity } = await import("../../../src/sim/phys_cvars.ts");
@@ -147,29 +146,24 @@ Deno.test("particles read live gravity from the registered cvar", () => {
 const { rParticleExplosion, rMarkParticleUpload } = r_part;
 
 Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
-  const ranges = [];
-  const attribute = {
-    itemSize: 3,
-    needsUpdate: false,
-    clearUpdateRanges() {
-      ranges.length = 0;
-    },
-    addUpdateRange(start, count) {
-      ranges.push([start, count]);
-    },
-  };
+  const attribute = new THREE.InstancedBufferAttribute(
+    new Float32Array(30 * 3),
+    3,
+  );
 
   rMarkParticleUpload(attribute, 10);
   rMarkParticleUpload(attribute, 25);
+  const ranges = attribute.updateRanges;
   assertEqual(ranges.length, 1, "one range");
-  assertEqual(ranges[0][0], 0, "range start");
-  assertEqual(ranges[0][1], 75, "range length in floats");
-  assertEqual(attribute.needsUpdate, true, "needsUpdate");
+  assertEqual(ranges[0].start, 0, "range start");
+  assertEqual(ranges[0].count, 75, "range length in floats");
+  // needsUpdate is write-only: setting it raises the version
+  assertEqual(attribute.version, 2, "needsUpdate");
 });
 
 // Fills the pool with explosions (1024 particles each), draws once and
 // returns the points mesh, or null if nothing was drawn
-function fillAndDraw(scene) {
+function fillAndDraw(scene: THREE.Scene): THREE.Object3D | null {
   rSetParticleScene(scene);
   cl.time = 10;
   cl.oldtime = 10;
@@ -191,6 +185,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     rInitParticles();
     const small = fillAndDraw(new THREE.Scene());
     assertEqual(partState.numParticles, 16384, "default size");
+    assertExists(small, "default pool drawn");
     assertEqual(
       small.count,
       16384,
@@ -204,6 +199,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     assertEqual(small.parent, null, "the old mesh left the scene");
     const scene512 = new THREE.Scene();
     const mesh512 = fillAndDraw(scene512);
+    assertExists(mesh512, "512 drawn");
     assertEqual(mesh512 !== small, true, "a new mesh for the new buffers");
     assertEqual(mesh512.count, 512, "pool fills at 512");
     assertEqual(
@@ -215,7 +211,9 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     // No upper cap; the upload buffers follow the pool
     common.comInitArgv(["quake", "-particles", "20000"]);
     rInitParticles();
-    const big = fillAndDraw(new THREE.Scene());
+    const bigScene = new THREE.Scene();
+    const big = fillAndDraw(bigScene);
+    assertExists(big, "20000 drawn");
     assertEqual(partState.numParticles, 20000, "no maximum");
     assertEqual(big.count, 20000, "pool fills at 20000");
     assertEqual(
@@ -238,7 +236,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     rInitParticles();
     rClearParticles();
     assertEqual(
-      fillAndDraw(big.parent) === big,
+      fillAndDraw(bigScene) === big,
       true,
       "same size keeps the mesh",
     );
@@ -270,7 +268,7 @@ Deno.test("blob particles live 1 or 1.4 seconds, as (rand()&8)*0.05", () => {
 
   // draws one blob explosion's particles `age` seconds after it, returns how
   // many are left
-  function left(roll, age) {
+  function left(roll: number, age: number): number {
     rClearParticles();
     cl.time = 10;
     cl.oldtime = 10;
