@@ -1,5 +1,4 @@
 // metrics.ts: the netcode metric rings and the figures netstats prints.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertJson } from "../../support/assert.ts";
 import {

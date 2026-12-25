@@ -1,5 +1,4 @@
 // prediction.ts: client prediction, ping and msec timing.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assert,
@@ -7,13 +6,15 @@ import {
   assertJson,
   assertNear,
 } from "../../support/assert.ts";
+import { required } from "../../support/required.ts";
+import { makeSocket } from "../../support/make_socket.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LADDER,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
-import { cl, clEntities, cls } from "../../../src/client/session.ts";
+import { cl, clEntities, cls, Usercmd } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   playerMove,
@@ -120,7 +121,7 @@ import {
   clPublishEntityExt,
   clResetEntityExt,
 } from "../../../src/client/net/parse/entity_ext.ts";
-import { makeHull, portalWorld } from "../../support/hull.ts";
+import { hullModel, makeHull, portalWorld } from "../../support/hull.ts";
 import { clTeleportNote } from "../../../src/client/predict/prediction.ts";
 import { clAddPortals } from "../../../src/client/predict/portals.ts";
 import {
@@ -130,15 +131,19 @@ import {
   turnView,
   viewTurn,
 } from "../../../src/sim/teleport_turn.ts";
-import { mod_sprite } from "../../../src/sim/model/types.ts";
-import { SPR_ORIENTED } from "../../../src/sim/model/types_sprite.ts";
+import { mod_sprite, type Model } from "../../../src/sim/model/types.ts";
+import { MSprite, SPR_ORIENTED } from "../../../src/sim/model/types_sprite.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
+import type { Vec3Read } from "../../../src/sim/mathlib.ts";
+import type { Cvar } from "../../../src/console/cvar_registry.ts";
+
+type Netplay = ReturnType<typeof readNetplay>;
 
 await import("../../support/client_calls.ts");
 
 // clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
-function floorHull(z) {
+function floorHull(z: number) {
   return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
@@ -150,15 +155,13 @@ function floorHull(z) {
       type: 2,
       dist: z,
       normal: new Float32Array([0, 0, 1]),
-      signbits: 0,
     }],
   });
 }
 
-const worldmodel = {
+const worldmodel = hullModel([floorHull(0), floorHull(24)], {
   name: "maps/test.bsp",
-  hulls: [floorHull(0), floorHull(24)],
-};
+});
 
 function idleCmd() {
   return {
@@ -172,7 +175,7 @@ function idleCmd() {
   };
 }
 
-function withClient(fn) {
+function withClient(fn: () => void) {
   const oldWorld = cl.worldmodel;
   const oldPrecache = cl.modelPrecache.slice();
   const oldTime = cl.time;
@@ -198,6 +201,10 @@ function withClient(fn) {
   }
 }
 
+/** Player `playernum` as predicted, who must be one */
+const predictedPlayer = (playernum: number) =>
+  required(clGetPredictedPlayer(playernum), "a predicted player");
+
 let initialised = false;
 
 function init() {
@@ -214,7 +221,7 @@ function init() {
 }
 
 /** Runs fn with cl_predict_players at value */
-function withPredictPlayers(value, fn) {
+function withPredictPlayers(value: number, fn: () => void) {
   const saved = cl_predict_players.value;
   try {
     cl_predict_players.value = value;
@@ -228,7 +235,12 @@ function withPredictPlayers(value, fn) {
  * Player 2's svc_playerinfo in a message of server time `time`, after the one
  * of time `previous`
  */
-function snapshot(previous, time, origin, yaw = 0) {
+function snapshot(
+  previous: number,
+  time: number,
+  origin: Vec3Read,
+  yaw = 0,
+) {
   const cmd = idleCmd();
   cmd.angles[1] = yaw;
   cl.mtime[1] = previous;
@@ -240,9 +252,9 @@ Deno.test("other players are drawn between the last two snapshots by default", (
   assertEqual(cl_predict_players.string, "0", "default");
   withClient(() => {
     const oldMtime = cl.mtime.slice();
-    const draw = (frac) => {
+    const draw = (frac: number) => {
       clSetUpPlayerPrediction(true, frac);
-      return clGetPredictedPlayer(1);
+      return predictedPlayer(1);
     };
     try {
       snapshot(0.95, 1, [0, 0, 500], 350);
@@ -254,15 +266,15 @@ Deno.test("other players are drawn between the last two snapshots by default", (
       assertNear(draw(0.25).angles[1], 355, 1e-5, "yaw, the short way");
       assertNear(draw(1).origin[0], 20, 0, "the newest snapshot");
       assertEqual(
-        clGetPredictedPlayer(1).stateOrigin[0],
+        predictedPlayer(1).stateOrigin[0],
         20,
         "state_origin stays the server's",
       );
 
       // demo playback passes dopred false: not extrapolated, but still lerped
       clSetUpPlayerPrediction(false, 0.25);
-      assertNear(clGetPredictedPlayer(1).origin[0], 5, 1e-5, "in demos");
-      assertNear(clGetPredictedPlayer(1).angles[1], 355, 1e-5, "demo yaw");
+      assertNear(predictedPlayer(1).origin[0], 5, 1e-5, "in demos");
+      assertNear(predictedPlayer(1).angles[1], 355, 1e-5, "demo yaw");
 
       // the same server time again (paused) keeps what it lerps from
       snapshot(1.05, 1.05, [20, 0, 500], 10);
@@ -305,7 +317,7 @@ Deno.test("a snapshot is stamped with the acknowledged command's send time", () 
         0,
       );
       assertNear(
-        clGetPredictedPlayer(1).msgtime,
+        predictedPlayer(1).msgtime,
         9.87,
         1e-9,
         "send time less msec",
@@ -314,7 +326,7 @@ Deno.test("a snapshot is stamped with the acknowledged command's send time", () 
         clSetUpPlayerPrediction(true);
         // half of the 50 ms since then, less latency, plus QW's 20 ms
         assert(
-          clGetPredictedPlayer(1).origin[0] > 0,
+          predictedPlayer(1).origin[0] > 0,
           "extrapolated at latency",
         );
       });
@@ -343,13 +355,14 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
         100,
         cmd,
         1,
+        0,
       );
 
       clSetUpPlayerPrediction(true);
-      const first = clGetPredictedPlayer(1).origin.slice();
+      const first = predictedPlayer(1).origin.slice();
       clSetUpPlayerPrediction(true);
       clSetUpPlayerPrediction(true);
-      const third = clGetPredictedPlayer(1).origin;
+      const third = predictedPlayer(1).origin;
 
       if (first[0] <= 0) {
         throw new Error(`expected forward extrapolation, got x ${first[0]}`);
@@ -360,7 +373,7 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
 
       // dopred = false gives back the server position
       clSetUpPlayerPrediction(false);
-      assertNear(clGetPredictedPlayer(1).origin[0], 0, 0, "unpredicted x");
+      assertNear(predictedPlayer(1).origin[0], 0, 0, "unpredicted x");
     })
   );
 });
@@ -369,7 +382,9 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
   init();
   withClient(() => {
     // solid brush entities: more than clientMove.physents can hold
-    const brush = { name: "*1", hulls: [floorHull(-1000), floorHull(-1000)] };
+    const brush = hullModel([floorHull(-1000), floorHull(-1000)], {
+      name: "*1",
+    });
     cl.modelPrecache[1] = brush;
     clSetValidSequence(1);
     const pak = clGetEntityFrame(1).packetEntities;
@@ -397,6 +412,7 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
         0,
         null,
         1,
+        0,
       );
     }
 
@@ -446,16 +462,16 @@ Deno.test("CL_ResetPrediction clears carried player state", () => {
       0,
       null,
       1,
+      0,
     );
 
     clResetPrediction();
 
-    if (
-      ps.oldbuttons !== 0 || ps.onground !== false || ps.waterjumptime !== 0 ||
-      ps.waterlevel !== -1
-    ) {
-      throw new Error("frame player state survived the reset");
-    }
+    assertJson(
+      [ps.oldbuttons, ps.onground, ps.waterjumptime, ps.waterlevel],
+      [0, false, 0, -1],
+      "frame player state survived the reset",
+    );
 
     // serverSequence is 0 again; the old player must not match it
     clSetUpPlayerPrediction(false);
@@ -476,8 +492,8 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
       clipnodes: [node, node],
       planes: [{ type: 2, dist: -1000, normal: [0, 0, 1] }],
     });
-    const door = { name: "*1", hulls: [floorHull(-1000), doorHull] };
-    const monster = { name: "progs/ogre.mdl" }; // alias model: no hulls
+    const door = hullModel([floorHull(-1000), doorHull], { name: "*1" });
+    const monster = hullModel([], { name: "progs/ogre.mdl" }); // alias model: no hulls
     cl.modelPrecache[1] = monster;
     cl.modelPrecache[2] = door;
     clSetValidSequence(1);
@@ -486,7 +502,7 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     // a corpse, then more live monsters than physents, then a door last
     const monsters = clientMove.physents.length + 5;
     pak.numEntities = 0;
-    const add = (number, modelindex, solid) => {
+    const add = (number: number, modelindex: number, solid: number) => {
       const s = new EntityState();
       s.number = number;
       s.modelindex = modelindex;
@@ -539,7 +555,11 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
 
 Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", () => {
   init();
-  const predictFrom = (origin, flags, move) => {
+  const predictFrom = (
+    origin: Vec3Read,
+    flags: number,
+    move: Vec3Read,
+  ) => {
     clResetPrediction();
     cl.worldmodel = worldmodel;
     cl.stats[0] = 100; // STAT_HEALTH
@@ -556,6 +576,7 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
       0,
       null,
       1,
+      0,
     );
     const cmd = idleCmd();
     cmd.msec = 50;
@@ -599,7 +620,7 @@ Deno.test("PF_NOPREDICT, from the extension byte, gives the view player the serv
   // svc_playerinfo's flags with PF_EXTEND's byte, which clParsePlayerInfo adds
   const flag = PF_NOPREDICT;
   assert(flag > 0xFFFF, "a bit of the extension byte");
-  const viewFrom = (flags, health = 100) => {
+  const viewFrom = (flags: number, health = 100) => {
     clResetPrediction();
     cl.worldmodel = worldmodel;
     cl.stats[0] = health; // STAT_HEALTH
@@ -615,6 +636,7 @@ Deno.test("PF_NOPREDICT, from the extension byte, gives the view player the serv
       0,
       null,
       1,
+      0,
     );
     const cmd = idleCmd();
     cmd.msec = 50;
@@ -635,7 +657,7 @@ Deno.test("PF_NOPREDICT, from the extension byte, gives the view player the serv
     assert(viewFrom(PF_FLY, 0)[2] === 500, "dead and flying: unpredicted");
 
     withPredictPlayers(1, () => {
-      const other = (flags) => {
+      const other = (flags: number) => {
         const cmd = idleCmd();
         clSetPlayerInfo(
           1,
@@ -649,9 +671,10 @@ Deno.test("PF_NOPREDICT, from the extension byte, gives the view player the serv
           100,
           cmd,
           1,
+          0,
         );
         clSetUpPlayerPrediction(true);
-        return clGetPredictedPlayer(1).origin[0];
+        return predictedPlayer(1).origin[0];
       };
       assert(other(0) > 0, "another player extrapolated");
       assertEqual(other(flag), 0, "PF_NOPREDICT: where the server put it");
@@ -667,7 +690,13 @@ Deno.test("a program's #347 runs pmove's own arm for walk and fly, and QW's spec
     const to = new PlayerState();
     const cmd = idleCmd();
     cmd.msec = 20;
-    for (const [movetype, spectator] of [[3, false], [5, false], [8, true]]) {
+    for (
+      const [movetype, spectator] of [
+        [3, false],
+        [5, false],
+        [8, true],
+      ] as const
+    ) {
       clRunPlayerPhysics(from, to, cmd, movetype, false, null);
       assertEqual(clientMove.nqphysics, false, "movetype " + movetype);
       assertEqual(clientMove.spectator, spectator, "movetype " + movetype);
@@ -677,7 +706,7 @@ Deno.test("a program's #347 runs pmove's own arm for walk and fly, and QW's spec
 
 Deno.test("a camera set by svc_setview leaves the player predicted and the view on the camera", () => {
   init();
-  const setPlayer = (origin) =>
+  const setPlayer = (origin: Vec3Read) =>
     clSetPlayerInfo(
       0,
       new Float32Array(origin),
@@ -690,6 +719,7 @@ Deno.test("a camera set by svc_setview leaves the player predicted and the view 
       0,
       null,
       1,
+      0,
     );
   withClient(() => {
     clResetPrediction();
@@ -719,7 +749,7 @@ Deno.test("a camera set by svc_setview leaves the player predicted and the view 
       assert(clSimorg[2] < 500, "player still predicted: " + clSimorg[2]);
       assertNear(clSimorg[2], before[2], 0.01, "same prediction");
       assertEqual(vUsePrediction(), false, "view on a camera");
-      assertEqual(clGetPredictedPlayer(0).serverSequence >= 0, true, "player");
+      assertEqual(predictedPlayer(0).serverSequence >= 0, true, "player");
 
       // back on the player
       cl.viewentity = 1;
@@ -845,17 +875,18 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
     };
 
     // Packets sent, one move each, as [ move, arrival at the server ]
-    const sent = [];
+    const sent: [move: number, arrival: number][] = [];
     let nextSend = 0;
     let nextTick = 0.0123; // server tick phase is arbitrary
-    const replies = []; // [ move ack, arrival at the client ]
+    const replies: [ack: number, arrival: number][] = []; // at the client
     let acked = -1;
     const shown = [];
 
     for (let now = 0; now < 20; now += readInterval) {
       // client reads replies that have arrived (once per frame)
       while (replies.length > 0 && replies[0][1] <= now) {
-        clAcknowledgeMove(replies.shift()[0], now);
+        clAcknowledgeMove(replies[0][0], now);
+        replies.shift();
       }
 
       if (now > 4) {
@@ -914,13 +945,13 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
 // clSendMove stores the tick's full length for prediction, past QW's
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
-function setCvar(v, value) {
+function setCvar(v: Cvar, value: number) {
   v.string = String(value);
   v.value = value;
 }
 
 // Runs one network frame of dt real seconds and returns the stored msec
-function sendFrame(dt) {
+function sendFrame(dt: number) {
   _hostFilterTime(dt);
   cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
   const before = clGetOutgoingSequence();
@@ -931,7 +962,7 @@ function sendFrame(dt) {
   return clGetFrame(clGetOutgoingSequence() - 1).cmd.msec;
 }
 
-function withConnected(fn) {
+function withConnected(fn: () => void) {
   const old = {
     state: cls.state,
     signon: cls.signon,
@@ -982,7 +1013,11 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
 Deno.test("the predicted command holds the move shorts the server reads", () => {
   withConnected(() => {
     cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
-    clSendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
+    clSendMove(Object.assign(new Usercmd(), {
+      forwardmove: 200.7,
+      sidemove: -100.6,
+      upmove: 40000.5,
+    }));
     const cmd = clGetFrame(clGetOutgoingSequence() - 1).cmd;
     // msgWriteShort truncates toward zero and keeps 16 bits
     assertJson(
@@ -999,7 +1034,7 @@ Deno.test("a command keeps the time its frame drew the others at, or -1", () => 
     try {
       clLerpReset();
       cl.movemessages = 0;
-      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      clSendMove(new Usercmd());
       const none = clGetFrame(clGetOutgoingSequence() - 1).viewtime;
       assertEqual(none, -1, "not drawn at a render time");
 
@@ -1011,7 +1046,7 @@ Deno.test("a command keeps the time its frame drew the others at, or -1", () => 
       const drawn = clLerpTime();
       assert(drawn > 10 && drawn < 10 + 8 / 60, "render time " + drawn);
       cl.movemessages = 0;
-      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      clSendMove(new Usercmd());
       const frame = clGetFrame(clGetOutgoingSequence() - 1);
       assertEqual(frame.viewtime, drawn, "the frame's render time");
     } finally {
@@ -1030,7 +1065,7 @@ Deno.test("unscaled ticks still cap at 100 ms", () => {
 // Netcode metrics (Phase 9 step 9.3)
 
 /** A svc_playerinfo, as clParsePlayerInfo hands it over */
-function playerInfo(playernum, origin) {
+function playerInfo(playernum: number, origin: Vec3Read) {
   const zero = [0, 0, 0];
   clSetPlayerInfo(playernum, origin, zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
 }
@@ -1040,13 +1075,13 @@ function playerInfo(playernum, origin) {
  * clientdata (the ack, then clSetServerState with the previous origin), then
  * the view player's playerinfo.
  */
-function serverAck(sequence, previous, origin) {
+function serverAck(sequence: number, previous: Vec3Read, origin: Vec3Read) {
   clAcknowledgeCommand(sequence);
   clSetServerState(previous, [0, 0, 0], true);
   playerInfo(0, origin);
 }
 
-function forwardCommand(senttime) {
+function forwardCommand(senttime: number) {
   const cmd = idleCmd();
   cmd.msec = 14;
   cmd.forwardmove = 200;
@@ -1122,7 +1157,7 @@ Deno.test("a move that was never predicted records no error", () => {
 Deno.test("a snapshot records how far each other player moved", () => {
   withClient(() => {
     const since = readNetplay().next;
-    const snapshot = (sequence, x, y) => {
+    const snapshot = (sequence: number, x: number, y: number) => {
       clSetServerSequence(sequence);
       playerInfo(0, [x, y, 24]); // the view player: not a remote move
       playerInfo(2, [x, y, 24]);
@@ -1158,7 +1193,7 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
     assertEqual(moves.length, clPlayermoves.capacity);
     assertEqual(dropped.moves, 5);
     assertEqual(moves[0].serverSequence, 7);
-    assertEqual(moves.at(-1).serverSequence, count + 1);
+    assertEqual(moves.at(-1)?.serverSequence, count + 1);
     assertEqual(next.moves, since.moves + count);
     assertEqual(readNetplay(next).moves.length, 0);
     assert(clPrederrors.data === buffers[0], "no new error buffer");
@@ -1168,7 +1203,7 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
 
 /** What the netstats command prints */
 function runNetStats() {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(args.length === 0 ? fmt : sprintf(fmt, ...args)),
@@ -1204,13 +1239,14 @@ Deno.test("netstats adds loss and choke on a remote connection only", () => {
     const netcon = cls.netcon;
     try {
       cls.state = ca_connected;
-      cls.netcon = { driver: 0 }; // loopback
+      cls.netcon = makeSocket({ driver: 0 }); // loopback
       assert(!runNetStats().includes("loss"), "nothing on loopback");
 
-      cls.netcon = { driver: 1, connecttime: 1 };
+      const sock = makeSocket({ driver: 1, connecttime: 1 });
+      cls.netcon = sock;
       for (const sequence of [1, 2, 4]) { // 3 never arrives
-        cls.netcon.unreliableReceiveSequence = sequence;
-        netDiagIncoming(cls.netcon, 2, 8);
+        sock.unreliableReceiveSequence = sequence;
+        netDiagIncoming(sock, 2, 8);
       }
       assert(
         runNetStats().endsWith("loss 25%, choked 0%\n"),
@@ -1229,7 +1265,7 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
     try {
       fillRings([], [], []);
       let sequence = 10;
-      const move = (x) => {
+      const move = (x: number) => {
         clSetServerSequence(sequence++);
         playerInfo(2, [x, 0, 24]);
       };
@@ -1262,7 +1298,7 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
 const START = [0, 0, 24];
 
 /** Runs fn with the acknowledged state at START, from a server snapshot */
-function withSnapshot(fn) {
+function withSnapshot(fn: () => void) {
   withClient(() => {
     const oldRealtime = hostTiming.realtime;
     const oldAccum = hostTiming.hostNetaccum;
@@ -1291,7 +1327,7 @@ function runMove(msec = 1000 / 72, buttons = 0) {
 }
 
 /** The state after moving forward through moves of these lengths */
-function moved(...lengths) {
+function moved(...lengths: number[]) {
   let state = new PlayerState();
   state.origin.set(START);
   state.onground = true;
@@ -1308,7 +1344,7 @@ function moved(...lengths) {
 }
 
 /** One clPredictUsercmd of msec, forward from START, and the end origin */
-function predictOnce(msec, spectator) {
+function predictOnce(msec: number, spectator: boolean) {
   const from = new PlayerState();
   from.origin.set(START);
   from.onground = true;
@@ -1343,7 +1379,7 @@ Deno.test("a move longer than a second is predicted as one second, not halved fo
  * The end origin of moves of the given lengths, each one clPredictUsercmd,
  * forward from START
  */
-function predictChain(lengths, spectator) {
+function predictChain(lengths: readonly number[], spectator: boolean) {
   // the world to walk on, as clPredictMove sets it: clPredictUsercmd doesn't,
   // so run alone the player fell, and 60 ms matched two of 30 in the air
   clientMove.physents[0].model = cl.worldmodel;
@@ -1433,7 +1469,7 @@ Deno.test("QW prediction carries the teleporter lock it counted down", () => {
   });
 });
 
-function originOf(sequence) {
+function originOf(sequence: number) {
   return Array.from(clGetFrame(sequence).playerstate.origin);
 }
 
@@ -1447,7 +1483,8 @@ Deno.test("each move replays for its own length", () => {
     const t = 1000 / 72;
     // the replay starts from the server's origin as it came, exact (nothing
     // unrounds it), as moved() does
-    const expected = (...lengths) => Array.from(moved(...lengths).origin);
+    const expected = (...lengths: number[]) =>
+      Array.from(moved(...lengths).origin);
     assertJson(originOf(1), expected(t));
     assertJson(originOf(4), expected(t, t, t, t));
     assertJson(originOf(5), expected(t, t, t, t, 150));
@@ -1473,7 +1510,10 @@ Deno.test("a move acknowledgement names the move by its low 16 bits", () => {
 });
 
 /** Predicts three moves, then hands back a state off to the side by y */
-function corrected(y, fn) {
+function corrected(
+  y: number,
+  fn: (records: () => Netplay["corrections"]) => void,
+) {
   withSnapshot(() => {
     for (let i = 0; i < 3; i++) {
       runMove();
@@ -1523,8 +1563,8 @@ Deno.test("a reset or a dead player leaves no view offset", () => {
 
 // A brush entity solid on the low side of a plane across axis: a lift's floor
 // (axis 2) or a door's face (axis 0), at its origin (hull 1: reach further)
-function brushModel(axis, reach) {
-  const hull = (dist) => {
+function brushModel(axis: number, reach: number) {
+  const hull = (dist: number) => {
     const normal = new Float32Array(3);
     normal[axis] = 1;
     return makeHull({
@@ -1532,14 +1572,22 @@ function brushModel(axis, reach) {
       planes: [{ type: axis, dist, normal }],
     });
   };
-  return { name: "*1", clipbox: true, hulls: [hull(0), hull(reach)] };
+  return hullModel([hull(0), hull(reach)], { name: "*1", clipbox: true });
 }
+
+type Box = readonly [mins: number[], maxs: number[]];
 
 /**
  * One server message in parse/message.ts's order: its time, the view player's
  * state, then the packet entities holding brush entity 2 at brush
  */
-function brushMessage(seq, time, player, brush, box = null) {
+function brushMessage(
+  seq: number,
+  time: number,
+  player: Vec3Read,
+  brush: Vec3Read,
+  box: Box | null = null,
+) {
   cl.mtime[1] = cl.mtime[0];
   cl.mtime[0] = time;
   clSetServerState(player, [0, 0, 0], true);
@@ -1590,7 +1638,7 @@ function idleThree() {
 }
 
 /** A client standing on, or beside, a brush entity of model */
-function withBrush(model, world, fn) {
+function withBrush(model: Model, world: Model, fn: () => void) {
   init();
   withClient(() => {
     cl.worldmodel = world;
@@ -1601,15 +1649,16 @@ function withBrush(model, world, fn) {
 }
 
 // nothing but the brush underfoot
-const pit = {
+const pit = hullModel([floorHull(-1000), floorHull(-1000)], {
   name: "maps/pit.bsp",
-  hulls: [floorHull(-1000), floorHull(-1000)],
-};
+});
 
 // a lift whose top is at its origin; the player rests 24 above it
-const onLift = (z) => [0, 0, z + 24.03125];
+const onLift = (z: number) => [0, 0, z + 24.03125];
 
-for (const [name, speed] of [["rising", 100], ["descending", -400]]) {
+for (
+  const [name, speed] of [["rising", 100], ["descending", -400]] as const
+) {
   Deno.test(`a rider is predicted where a ${name} lift will be`, () => {
     withBrush(brushModel(2, 24), pit, () => {
       const z = speed * 0.05;
@@ -1676,13 +1725,17 @@ Deno.test("a correction beside a moving brush is smoothed up to 128 units", () =
   }
 });
 
+type PushStop = [entnum: number, stop: number];
+
 /**
  * Runs fn with a PROTOCOL_ICARO server, and stops(time, entries) making the
  * pusher stops the datagram at `time` carries (PE_PUSHSTOP): [entnum, stop]
  * pairs, where stop is the msec left, PUSHSTOP_STILL, PUSHSTOP_UNCAPPED or
  * PUSHSTOP_NONE
  */
-function withPushStop(fn) {
+function withPushStop(
+  fn: (stops: (time: number, entries: PushStop[]) => void) => void,
+) {
   const protocol = cl.protocol;
   cl.protocol = PROTOCOL_ICARO;
   try {
@@ -1721,7 +1774,8 @@ Deno.test("a rider isn't predicted past where the server stops the lift", () => 
 
 Deno.test("a lift the server lists as still isn't moved on", () => {
   // the snapshot in which it has just stopped, which still shows it moving
-  for (const entries of [[[2, PUSHSTOP_STILL]]]) {
+  const still: PushStop[][] = [[[2, PUSHSTOP_STILL]]];
+  for (const entries of still) {
     withBrush(brushModel(2, 24), pit, () => {
       withPushStop((stops) => {
         stops(1, [[2, 70]]);
@@ -1737,13 +1791,12 @@ Deno.test("a lift the server lists as still isn't moved on", () => {
 Deno.test("a brush never listed, and a pusher whose think doesn't stop it, are moved on as before", () => {
   // a brush moved by setorigin (hipnotic's func_movewall), which the server
   // never lists, and a func_bob that thinks every 50 ms (PUSHSTOP_UNCAPPED)
-  for (
-    const [first, second] of [
-      [[], []],
-      [[[2, 70]], [[2, PUSHSTOP_UNCAPPED]]],
-      [[[2, PUSHSTOP_NONE]], [[2, PUSHSTOP_NONE]]],
-    ]
-  ) {
+  const listings: [first: PushStop[], second: PushStop[]][] = [
+    [[], []],
+    [[[2, 70]], [[2, PUSHSTOP_UNCAPPED]]],
+    [[[2, PUSHSTOP_NONE]], [[2, PUSHSTOP_NONE]]],
+  ];
+  for (const [first, second] of listings) {
     withBrush(brushModel(2, 24), pit, () => {
       withPushStop((stops) => {
         stops(1, first);
@@ -1796,8 +1849,8 @@ function doorModel() {
 }
 
 Deno.test("a closing door pushes a player in the hull that fits their box", () => {
-  const closing = (box, x) => {
-    let moved = null;
+  const closing = (box: Box | null, x: number) => {
+    let moved = NaN;
     withBrush(doorModel(), worldmodel, () => {
       const player = [x, 0, 24.03125];
       brushMessage(1, 1, player, [-10, 0, 0], box);
@@ -1806,8 +1859,8 @@ Deno.test("a closing door pushes a player in the hull that fits their box", () =
     });
     return moved;
   };
-  const small = [[-8, -8, -24], [8, 8, 32]];
-  const large = [[-32, -32, -24], [32, 32, 32]];
+  const small: Box = [[-8, -8, -24], [8, 8, 32]];
+  const large: Box = [[-32, -32, -24], [32, 32, 32]];
   // the door's face goes 0 to 8.4 in the 42 ms predicted. A 16 wide box
   // has its edge at x - 8: 10 units clear of the face at 0, so no push
   assertNear(closing(small, 18.03125), 0, 0.1, "small, clear of the face");
@@ -1983,7 +2036,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump on pmove's arm
 
 Deno.test("single player and a Worker room's host predict their own move; a lockstep step doesn't", () => {
   init();
-  const server = (maxClients) => ({
+  const server = (maxClients: number) => ({
     active: true,
     name: "test",
     maxClients,
@@ -1996,7 +2049,7 @@ Deno.test("single player and a Worker room's host predict their own move; a lock
         [1, false, true],
         [4, false, true],
         [1, true, false],
-      ]
+      ] as const
     ) {
       withClient(() => {
         setLocalServer(server(maxClients));
@@ -2029,7 +2082,7 @@ Deno.test("single player and a Worker room's host predict their own move; a lock
 
 Deno.test("a single-player console or menu stands the prediction still, as it does its server", () => {
   init();
-  const server = (maxClients, active) => ({
+  const server = (maxClients: number, active: boolean) => ({
     active,
     name: "test",
     maxClients,
@@ -2045,7 +2098,7 @@ Deno.test("a single-player console or menu stands the prediction still, as it do
         [1, true, key_game, false],
         [4, true, key_menu, false], // a room's host: its server runs on
         [1, false, key_menu, false], // a remote server runs on
-      ]
+      ] as const
     ) {
       withClient(() => {
         setLocalServer(server(maxClients, active));
@@ -2116,7 +2169,7 @@ Deno.test("the snapshots read since the last move are each acknowledged, once, n
 Deno.test("clRotateMoves turns the commands the server has not answered, and is undone by the opposite turn", () => {
   clResetPrediction();
   const first = [10, 30, 5];
-  const cmd = (angles) => ({
+  const cmd = (angles: number[]) => ({
     msec: 16,
     angles: new Float32Array(angles),
     forwardmove: 0,
@@ -2157,7 +2210,7 @@ Deno.test("clRotateMoves turns the commands the server has not answered, and is 
 // retired: the server moves walking players by pmove
 
 /** An angle read back the way svReadClientMove does */
-function netAngle(f) {
+function netAngle(f: number) {
   const buf = {
     maxsize: 4,
     cursize: 0,
@@ -2177,7 +2230,7 @@ function netAngle(f) {
 }
 
 /** A still command of msec */
-function stillCmd(msec) {
+function stillCmd(msec: number) {
   return {
     msec,
     angles: new Float32Array(3),
@@ -2245,18 +2298,22 @@ const LOOK_DOWN = [80, 180, 0];
 const LOOK_OUT = [-10, 0, 0];
 
 /** Runs fn( pak ) in portalWorld with the pair in the packet, falling into it */
-function withPortals(fn) {
+function withPortals(fn: (pak: PacketEntities) => void) {
   init();
   withClient(() => {
     const oldWorld = cl.worldmodel;
     const viewangles = Float32Array.from(cl.viewangles);
     try {
       cl.worldmodel = portalWorld();
-      cl.modelPrecache[1] = {
+      const sprite = Object.assign(new MSprite(), {
+        type: SPR_ORIENTED,
+        maxwidth: 128,
+      });
+      cl.modelPrecache[1] = hullModel([], {
         name: "progs/portal.spr",
         type: mod_sprite,
-        cache: { data: { type: SPR_ORIENTED, maxwidth: 128 } },
-      };
+        cache: { data: sprite },
+      });
       clSetValidSequence(1);
       const pak = clGetEntityFrame(1).packetEntities;
       pak.numEntities = 2;
@@ -2308,7 +2365,7 @@ function fallThrough() {
 }
 
 /** angles a and b look the same way, the turn between them aside */
-function assertLooks(a, b, message) {
+function assertLooks(a: Vec3Read, b: Vec3Read, message: string) {
   for (let i = 0; i < 2; i++) {
     const d = ((a[i] - b[i]) % 360 + 540) % 360 - 180;
     assertNear(d, 0, 0.05, `${message}: ${Array.from(a)} for ${b}`);
@@ -2619,8 +2676,8 @@ Deno.test("a crossing in a long command's first step turns the steps after it", 
 });
 
 Deno.test("a program's #347 moves a player in the box it is given", () => {
-  const settle = (mins, maxs) => {
-    let result = null;
+  const settle = (mins: Vec3Read, maxs: Vec3Read) => {
+    let result = NaN;
     withClient(() => {
       let from = new PlayerState();
       from.origin.set([START[0], START[1], START[2] + 16]);
@@ -2670,7 +2727,7 @@ Deno.test("clSetPlayerInfo keeps the box the server sent, and a player is boxed 
     box,
     0,
   );
-  const p = clGetPredictedPlayer(3);
+  const p = predictedPlayer(3);
   assertEqual(Array.from(p.maxs).join(), "16,16,12", "maxs");
   clSetPlayerInfo(3, [0, 0, 0], [0, 0, 0], 0, 0, 0, 0, 0, 0, null, 1, 0);
   assertEqual(Array.from(p.maxs).join(), "16,16,32", "none: standard");

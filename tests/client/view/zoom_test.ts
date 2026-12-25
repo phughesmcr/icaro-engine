@@ -1,10 +1,10 @@
 // Zoom (Ironwail gl_screen.c SCR_UpdateZoom: +zoom, -zoom, togglezoom,
 // zoom_fov, zoom_speed) and freelook (Ironwail cl_input.c, in_sdl.c
 // IN_MouseMove, view.c V_DriftPitch).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import { withInputDom } from "../../support/fake_input_dom.ts";
+import { stubGlobal } from "../../support/stub_global.ts";
 import { fingers } from "../../support/touch_input.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -56,19 +56,19 @@ vidXRInstall(webxrDriver);
 
 const { cl, cls } = client;
 
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts reads it
+stubGlobal("window", { devicePixelRatio: 1 }); // canvas.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();
 scrInit();
 
-function exec(text) {
+function exec(text: string) {
   cmd.cbufAddText(text + "\n");
   cmd.cbufExecute();
 }
 
 // Restores the cvars, zoom, view and look state a test changes
-function withState(fn) {
+function withState(fn: () => void) {
   const names = [
     "fov",
     "zoom_fov",
@@ -125,7 +125,7 @@ function withState(fn) {
 }
 
 // One client frame's worth of zoom, then the refdef
-function step(dt) {
+function step(dt: number) {
   cl.oldtime = cl.time;
   cl.time += dt;
   scrUpdateZoom();
@@ -240,8 +240,20 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
 });
 
 // A desktop with a mouse, pointer locked; fn( body ) with the game focused
-function withPointerLock(fn) {
-  withInputDom(input, ({ document, body }) => {
+/** What the tests use of the fake page (fake_input_dom.ts) */
+type FakeElement = HTMLElement & {
+  fire(type: string, event: object): void;
+};
+interface FakePage {
+  document: {
+    pointerLockElement: Element | null;
+    fire(type: string, event: object): void;
+  };
+  body: FakeElement;
+}
+
+function withPointerLock(fn: (body: FakeElement) => void) {
+  withInputDom(input, ({ document, body }: FakePage) => {
     try {
       keyState.keyDest = keyCodes.key_game;
       document.pointerLockElement = body;
@@ -255,7 +267,7 @@ function withPointerLock(fn) {
 }
 
 // Moves the mouse by 10, 10 and runs inMove from level, facing yaw 90
-function moveMouse(body) {
+function moveMouse(body: FakeElement) {
   body.fire("mousemove", { movementX: 10, movementY: 10, preventDefault() {} });
   cl.viewangles[PITCH] = 0;
   cl.viewangles[YAW] = 90;
@@ -373,7 +385,7 @@ Deno.test("releasing +mlook springs the view only without freelook", () => {
   withState(() => {
     cvar.cvarSet("lookspring", "1");
     cl.time = 5;
-    for (const [freelook, drifting] of [["1", false], ["0", true]]) {
+    for (const [freelook, drifting] of [["1", false], ["0", true]] as const) {
       cvar.cvarSet("freelook", freelook);
       cl.nodrift = true;
       cl.laststop = 0;
@@ -391,7 +403,9 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
     const refangles = Float32Array.from(rRefdef.viewangles);
     try {
       cl.viewentity = 1;
-      for (const [lookspring, drifting] of [["0", false], ["1", true]]) {
+      for (
+        const [lookspring, drifting] of [["0", false], ["1", true]] as const
+      ) {
         cvar.cvarSet("lookspring", lookspring);
         cl.onground = true;
         cl.nodrift = true;
@@ -441,7 +455,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
     });
   } finally {
     if (had) Object.defineProperty(navigator, "getGamepads", had);
-    else delete navigator.getGamepads;
+    else Reflect.deleteProperty(navigator, "getGamepads");
   }
 });
 
