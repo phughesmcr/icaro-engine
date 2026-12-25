@@ -1,7 +1,7 @@
 // The `icaro/unhandled-async` lint rule: which promises it reports.
 
 import { assertEquals } from "@std/assert";
-import plugin from "../lint/unhandled_async.js";
+import plugin from "../lint/unhandled_async.ts";
 
 /** The source line of each report, trimmed to its first line. */
 function reported(source, filename = "sample.ts") {

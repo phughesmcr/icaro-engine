@@ -1,7 +1,7 @@
 // The `icaro-src/origin-header` and `icaro-src/see-cite` lint rules.
 
 import { assertEquals } from "@std/assert";
-import plugin from "../lint/source_header.js";
+import plugin from "../lint/source_header.ts";
 
 /** The message of each report on source, linted as a file at filename. */
 function reported(source, filename = repoPath("src/sim/sample.ts")) {

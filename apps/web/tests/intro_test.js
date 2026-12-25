@@ -1582,7 +1582,7 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
   assert(asked === false, "not asked");
 });
 
-// The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
+// The page loads the vendored copy, Deno (tests, tools/fetch_data.ts) the CDN
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const html = await Deno.readTextFile(

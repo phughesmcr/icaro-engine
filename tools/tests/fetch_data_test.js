@@ -1,10 +1,10 @@
-// tools/fetch_data.js (deno task fetch-data): the hash check, the unpacked
+// tools/fetch_data.ts (deno task fetch-data): the hash check, the unpacked
 // layout and the marker that makes a second run a no-op. The release zip is
 // a small one built here, served by a fake fetch, so nothing goes online.
 
 import { assert } from "../../tests/support/assert.ts";
 import * as zip from "@zip.js/zip.js";
-import { FD_MARKER, FetchData_Run } from "../fetch_data.js";
+import { FD_MARKER, FetchData_Run } from "../fetch_data.ts";
 import { LQ_RELEASES } from "../../src/platform/librequake_release.ts";
 
 async function sha256(bytes) {

@@ -3,7 +3,7 @@
 // reads, from apps/room-server/game_server.ts. The host reaches the client only
 // through the ClientHost port (src/host/client_port.ts), which game_server.ts
 // leaves unset. The agent (apps/headless/agent/) is the same: the dedicated
-// server doesn't load it. The lobby server and tools/fetch_data.js (the
+// server doesn't load it. The lobby server and tools/fetch_data.ts (the
 // fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
@@ -206,7 +206,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   for (
     const entry of [
       "apps/lobby/local_lobby.ts",
-      "tools/fetch_data.js",
+      "tools/fetch_data.ts",
     ]
   ) {
     const seen = reachable(result.edges, entry);
