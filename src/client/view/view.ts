@@ -250,8 +250,9 @@ export function vCalcBob(): number {
   // QuakeWorld returns 0 here for spectators. NetQuake has no client-side
   // spectator state (cl.spectator was never written), so the check is gone.
 
-  // QuakeWorld: when in air, keep returning old bob value
-  if (clState.clSimonground === -1) {
+  // QuakeWorld: when in air, keep returning old bob value; FTEQW does so
+  // while paused too
+  if (clState.clSimonground === -1 || cl.paused !== 0) {
     return _bob;
   }
 
