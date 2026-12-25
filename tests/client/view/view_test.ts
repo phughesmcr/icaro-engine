@@ -102,7 +102,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     cl.velocity[1] = 0;
 
     cvarSet("cl_bobcycle", "0.6");
-    const bob = view.vCalcBob();
+    const bob = view.vCalcBob(0.05);
     assertEqual(
       Number.isFinite(bob) && bob !== 0,
       true,
@@ -110,7 +110,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     );
 
     cvarSet("cl_bobcycle", "0");
-    assertEqual(view.vCalcBob(), 0, "bob with cl_bobcycle 0");
+    assertEqual(view.vCalcBob(0.05), 0, "bob with cl_bobcycle 0");
   } finally {
     cvarSet("cl_bobcycle", saved.cycle);
     hostTiming.hostStepped = false;
@@ -621,6 +621,17 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
   }
 });
 
+/** The next frame, 0.05 seconds on, with `views` views of the player */
+function playerViews(views: number): { eye: number; pitch: number }[] {
+  hostTiming.hostFramecount++;
+  cl.oldtime = cl.time;
+  cl.time += 0.05;
+  return Array.from({ length: views }, () => {
+    view.vCalcViewRefdef(false);
+    return { eye: rRefdef.vieworg[2], pitch: rRefdef.viewangles[0] };
+  });
+}
+
 /**
  * Runs fn as the predicted player of a remote server, standing at the origin
  * on the ground in a running game, 0.05 seconds a frame
@@ -636,16 +647,31 @@ function predicted(fn: () => void): void {
       viewheight: 22,
       time: 2,
       oldtime: 1.95,
+      onground: false,
+      nodrift: false,
+      idealpitch: 0,
+      pitchvel: 0,
     }),
     TC_Set(cls, { demoplayback: false }),
-    TC_Set(hostTiming, { hostStepped: false, hostFrametime: 0.05 }),
+    TC_Set(hostTiming, {
+      hostStepped: false,
+      hostFrametime: 0.05,
+      hostFramecount: hostTiming.hostFramecount,
+    }),
     TC_Set(clState, { clPredictionActive: true, clSimonground: 0 }),
   ];
-  const vectors = [clSimorg, clSimvel, rRefdef.vieworg, rRefdef.viewangles];
+  const vectors = [
+    clSimorg,
+    clSimvel,
+    cl.viewangles,
+    rRefdef.vieworg,
+    rRefdef.viewangles,
+  ];
   const values = vectors.map((v) => Float32Array.from(v));
   try {
     clSimorg.fill(0);
     clSimvel.fill(0);
+    cl.viewangles.fill(0);
     fn();
   } finally {
     vectors.forEach((v, i) => v.set(values[i]));
@@ -657,6 +683,7 @@ Deno.test("a predicted player's bob stands still while paused", () => {
   predicted(() => {
     clSimvel[0] = 300;
     const eye = () => {
+      hostTiming.hostFramecount++;
       view.vCalcViewRefdef(false);
       return rRefdef.vieworg[2];
     };
@@ -667,6 +694,41 @@ Deno.test("a predicted player's bob stands still while paused", () => {
     for (let i = 0; i < 3; i++) {
       assertEqual(eye(), running, "paused frame " + i);
     }
+  });
+});
+
+Deno.test("a frame's second view of a running player bobs no further", () => {
+  predicted(() => {
+    clSimvel[0] = 100; // slow enough for no limit on the bob
+    const [one, two] = playerViews(2);
+    assertEqual(two.eye, one.eye, "the same eye");
+    assertEqual(playerViews(1)[0].eye !== one.eye, true, "the next frame's");
+  });
+});
+
+Deno.test("a frame's second view climbs a stair no further", () => {
+  predicted(() => {
+    playerViews(1); // settles the smoothing at z 0
+    const start = rRefdef.vieworg[2];
+    clSimorg[2] = 10;
+    // 80 units a second
+    for (const climbed of [4, 8]) {
+      for (const { eye } of playerViews(2)) {
+        assertNear(eye - start, climbed, 1e-3, "climbed");
+      }
+    }
+  });
+});
+
+Deno.test("a frame's second view drifts the pitch no further", () => {
+  predicted(() => {
+    cl.onground = true;
+    cl.idealpitch = -20;
+    cl.pitchvel = 100;
+    const [one, two] = playerViews(2);
+    assertNear(one.pitch, -5, 1e-3, "one frame's drift");
+    assertEqual(two.pitch, one.pitch, "the same pitch");
+    assertEqual(playerViews(1)[0].pitch < one.pitch, true, "the next frame's");
   });
 });
 

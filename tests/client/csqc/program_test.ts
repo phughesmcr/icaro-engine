@@ -2455,6 +2455,7 @@ function weaponViews(calls: Call[], frames = 1, before?: (n: number) => void) {
         for (const v of saved) v.fill(0);
         cl.viewent.origin.fill(0);
         for (let n = 0; n < frames; n++) {
+          hostTiming.hostFramecount++;
           before?.(n);
           clUpdateCSQCView();
         }
