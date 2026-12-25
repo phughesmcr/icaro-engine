@@ -382,8 +382,7 @@ async function Host_Init_Server(choice: GameChoice) {
   );
   // -condebug: <the game directory>/qconsole.log (C's com_gamedir, the last
   // one added; the base's own, id1 or Icaro's icaro, when no other is named)
-  const logDir = gameDirs.length > 0 ?
-    gameDirs[gameDirs.length - 1] :
+  const logDir = gameDirs.at(-1) ??
     (GD_GameBaseDirectory(CONFIG.pakPath) !== GD_PakDirectory(CONFIG.pakPath) ?
       GD_PakDirectory(CONFIG.pakPath) :
       GD_GameBaseDirectory(CONFIG.pakPath) + "/id1");

@@ -318,7 +318,7 @@ async function measure(
   collect();
 
   const summary = (values: number[], lost: number) => {
-    const sorted = values.slice().sort((a, b) => a - b);
+    const sorted = values.toSorted((a, b) => a - b);
     const rank = (q: number) =>
       sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
     const sum = sorted.reduce((a, b) => a + b, 0);

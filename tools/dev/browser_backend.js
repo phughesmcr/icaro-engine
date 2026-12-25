@@ -717,7 +717,7 @@ async function screenshot(a) {
   image = png.toString("base64");
   return JSON.stringify({
     ...(path !== undefined ?
-      { path: relative(ROOT, path).split(sep).join("/") } :
+      { path: relative(ROOT, path).replaceAll(sep, "/") } :
       {}),
     ...await png_stats(png),
   });

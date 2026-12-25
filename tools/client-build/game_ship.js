@@ -295,8 +295,8 @@ export async function Client_CommercialMatches(game, commercial, own) {
 
 /** Hex SHA-256 of bytes. */
 export async function Client_Sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return new Uint8Array(digest).toHex();
 }
 
 // length bytes of file from offset
@@ -346,7 +346,7 @@ async function commercialPaks(dataDir) {
   // the folders in any case (ID1/ on a case-sensitive disk)
   let names = [];
   try {
-    names = (await Array.fromAsync(Deno.readDir(dataDir))).map((e) => e.name);
+    names = await Array.fromAsync(Deno.readDir(dataDir), (e) => e.name);
   } catch (e) {
     if ((e instanceof Deno.errors.NotFound) === false) throw e;
   }
@@ -440,7 +440,7 @@ async function readSettings(gameDir, game) {
   try {
     settings = Client_GameSettings(new TextDecoder().decode(bytes), game);
   } catch (e) {
-    throw new Error(path + ": " + e.message);
+    throw new Error(path + ": " + e.message, { cause: e });
   }
   const image = async (name, check) => {
     if (name === undefined) return null;
@@ -451,7 +451,7 @@ async function readSettings(gameDir, game) {
     try {
       check(file);
     } catch (e) {
-      throw new Error(gameDir + "/" + name + ": " + e.message);
+      throw new Error(gameDir + "/" + name + ": " + e.message, { cause: e });
     }
     return file;
   };
@@ -545,7 +545,7 @@ export async function Client_ReadGame(
     try {
       Client_PakEntries(bytes);
     } catch (e) {
-      throw new Error(from + ": " + e.message);
+      throw new Error(from + ": " + e.message, { cause: e });
     }
     paks.push({ path: Client_GamePakPath(game, i), from, bytes });
   }
@@ -588,7 +588,7 @@ export async function Client_ReadGame(
     try {
       last.bytes = Client_PakAdd(last.bytes, CLIENT_SETTINGS_FILE, page.file);
     } catch (e) {
-      throw new Error(last.from + ": " + e.message);
+      throw new Error(last.from + ": " + e.message, { cause: e });
     }
     if (last.bytes.byteLength > limit.bytes) {
       throw new Error(

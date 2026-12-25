@@ -121,7 +121,7 @@ export function Client_DenyReason(path) {
   if (parts.some((part) => part === "" || part === "." || part === "..")) {
     return "not a normalised path";
   }
-  const name = parts[parts.length - 1];
+  const name = parts.at(-1);
   if (/\.pak$/i.test(name)) return "a pak (no game data is deployed)";
   for (const dir of parts.slice(0, -1)) {
     if (DENIED_DIRS.has(dir.toLowerCase())) {

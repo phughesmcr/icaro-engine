@@ -214,7 +214,7 @@ export function Client_ServiceWorker(sw, assets, buildId) {
  * Vite emitted (paths in dist/, in any order).
  */
 export async function Client_BuildId(page, viteFiles) {
-  const text = page + "\n" + [...viteFiles].sort().join("\n");
+  const text = page + "\n" + viteFiles.toSorted().join("\n");
   return (await Client_Sha256(new TextEncoder().encode(text))).slice(0, 12);
 }
 
@@ -244,10 +244,11 @@ export function Client_InlineScripts(html) {
 
 /** CSP source for a script body: 'sha256-<base64>'. */
 export async function Client_ScriptHash(text) {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
   );
-  return "'sha256-" + btoa(String.fromCharCode(...digest)) + "'";
+  return "'sha256-" + new Uint8Array(digest).toBase64() + "'";
 }
 
 /** The _headers rules that give paks (paths in dist/) CLIENT_PAK_TYPE. */

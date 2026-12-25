@@ -738,6 +738,7 @@ function spawn(
         "open: this server may not start " + command +
           ": it needs --allow-run=" + command + ", and " + command +
           " on PATH",
+        { cause: err },
       );
     }
     throw err;

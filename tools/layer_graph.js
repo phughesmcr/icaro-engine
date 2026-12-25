@@ -690,8 +690,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       f.startsWith("apps/headless/")
     ) {
       for (const g of readGlobals(ast)) {
-        if (!globals.has(g.name)) globals.set(g.name, []);
-        globals.get(g.name).push({ file: f, ...g });
+        globals.getOrInsertComputed(g.name, () => []).push({ file: f, ...g });
       }
     }
     for (const imp of readImports(ast)) {
@@ -834,8 +833,8 @@ function checkDuplicates(result, allowed) {
   const okFiles = new Map();
   for (const { names, files } of allowed) {
     for (const name of names) {
-      if (!okFiles.has(name)) okFiles.set(name, new Set());
-      for (const f of files) okFiles.get(name).add(f);
+      const ok = okFiles.getOrInsertComputed(name, () => new Set());
+      for (const f of files) ok.add(f);
     }
   }
   const found = new Map(result.duplicates.map((d) => [d.name, d.files]));
