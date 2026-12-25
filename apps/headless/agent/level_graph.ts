@@ -6,7 +6,8 @@
 import { cl } from "../../../src/client/session.ts";
 import { MAX_EDICTS } from "../../../src/sim/limits.ts";
 import { deathmatch, skill } from "../../../src/sim/rules_cvars.ts";
-import { navBuild, type NavGraph } from "./walk_grid.ts";
+import type { NavGraph } from "./walk_graph.ts";
+import { navBuild } from "./walk_grid.ts";
 import { agentPushEvent, agentStore } from "./types.ts";
 
 let navStale = false; // a level began since the graph was built (or tried)
@@ -57,7 +58,7 @@ export function agentNav(): NavGraph | null {
   return agentStore.navGraph;
 }
 
-// The current level's walk graph (apps/headless/agent/walk_grid.ts), or null
+// The current level's walk graph (apps/headless/agent/walk_graph.ts), or null
 export function agentNavGraph(): NavGraph | null {
   return agentNav();
 }
