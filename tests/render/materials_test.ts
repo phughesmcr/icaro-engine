@@ -202,6 +202,27 @@ Deno.test("coronas and additive polygons add colour but not alpha", () => {
   }
 });
 
+// Without it three draws a transparent, two-sided mesh twice, back faces first
+// (Renderer.js renderObject)
+Deno.test("flat and batched two-sided materials are drawn in one pass", () => {
+  const materials = {
+    "2D": glCreateDraw2DMaterial(
+      makeTex(),
+      uniform(new THREE.Vector2(1, 1)),
+    ),
+    sprite: glCreateSpriteMaterial(makeTex()),
+    "sprite decal": glCreateSpriteMaterial(makeTex(), true),
+    "alias shadow": glCreateShadowMaterial(),
+    "scene polygons": glCreateScenePolyMaterial(makeTex(), 0, true),
+    "scripted particles": glCreateScriptParticleMaterial("ball", "adda", false),
+  };
+  for (const [name, material] of Object.entries(materials)) {
+    assertEqual(material.transparent, true, `${name}: transparent`);
+    assertEqual(material.side, THREE.DoubleSide, `${name}: two-sided`);
+    assertEqual(material.forceSinglePass, true, `${name}: one pass`);
+  }
+});
+
 Deno.test("gl_materials: lightstyle values, full light and dlight uniforms", () => {
   const values = new Int32Array(256).fill(264);
   values[1] = 128;
@@ -762,45 +783,57 @@ Deno.test({
 
 Deno.test({
   name:
-    "the 2D pass draws a batch in the list's order, whichever way each part winds",
+    "2D, scene polygons and scripted particles draw in their list's order, whichever way each part winds",
   ignore: adapter === null,
   fn: () =>
     withWebGPU(async (renderer, errors) => {
+      const white = colour(255, 255, 255);
+      const materials = {
+        "2D": () =>
+          glCreateDraw2DMaterial(white, uniform(new THREE.Vector2(1, 1))),
+        "scene polygons": () => glCreateScenePolyMaterial(white, 0, true),
+        "scripted particles": () =>
+          glCreateScriptParticleMaterial(white, "blend", false),
+      };
       // two rectangles over the whole target, red then green
       const clockwise = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1];
       const other = [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1];
-      for (const [below, above] of [[clockwise, other], [other, clockwise]]) {
-        const geometry = new THREE.BufferGeometry();
-        geometry.boundingSphere = new THREE.Sphere(); // 2D positions give none
-        const positions = new Float32Array([...below, ...above]);
-        geometry.setAttribute(
-          "position",
-          new THREE.BufferAttribute(positions, 2),
-        );
-        geometry.setAttribute(
-          "uv",
-          new THREE.BufferAttribute(new Float32Array(positions.length), 2),
-        );
-        const colours = new Uint8Array(12 * 4);
-        for (let v = 0; v < 12; v++) {
-          colours.set(v < 6 ? [255, 0, 0, 255] : [0, 255, 0, 255], v * 4);
+      const colours = new Uint8Array(12 * 4);
+      for (let v = 0; v < 12; v++) {
+        colours.set(v < 6 ? [255, 0, 0, 255] : [0, 255, 0, 255], v * 4);
+      }
+      for (const [name, create] of Object.entries(materials)) {
+        for (const [below, above] of [[clockwise, other], [other, clockwise]]) {
+          const corners = new Float32Array([...below, ...above]);
+          const size = name === "2D" ? 2 : 3; // floats a position
+          const positions = new Float32Array(12 * size);
+          for (let v = 0; v < 12; v++) {
+            positions.set(corners.subarray(v * 2, v * 2 + 2), v * size);
+          }
+          const geometry = new THREE.BufferGeometry();
+          geometry.boundingSphere = new THREE.Sphere(); // 2D positions give none
+          geometry.setAttribute(
+            "position",
+            new THREE.BufferAttribute(positions, size),
+          );
+          geometry.setAttribute("uv", new THREE.BufferAttribute(corners, 2));
+          geometry.setAttribute(
+            name === "scripted particles" ? "tint" : "color",
+            new THREE.BufferAttribute(colours, 4, true),
+          );
+          const builds = { count: 0 };
+          const pixel = await drawRow(
+            renderer,
+            [new THREE.Mesh(geometry, create())],
+            builds,
+          );
+          assertEqual(
+            pixel.slice(0, 3).join(),
+            "0,255,0",
+            `${name}: the later one shows`,
+          );
+          assertEqual(builds.count, 1, `${name}: one pass, so one build`);
         }
-        geometry.setAttribute(
-          "color",
-          new THREE.BufferAttribute(colours, 4, true),
-        );
-        const material = glCreateDraw2DMaterial(
-          colour(255, 255, 255),
-          uniform(new THREE.Vector2(1, 1)),
-        );
-        const builds = { count: 0 };
-        const pixel = await drawRow(
-          renderer,
-          [new THREE.Mesh(geometry, material)],
-          builds,
-        );
-        assertEqual(pixel.slice(0, 3).join(), "0,255,0", "the later one shows");
-        assertEqual(builds.count, 1, "one pass, so one build");
       }
       assertEqual(errors.join("\n"), "", "console");
     }),
