@@ -28,6 +28,7 @@
     "@modelcontextprotocol/server/ext/tasks": "npm:@modelcontextprotocol/server@2.6.0/ext/tasks",
     "zod": "npm:zod@4.6.7",
     "@babel/parser": "npm:@babel/parser@8.1.7",
+    "@babel/types": "npm:@babel/types@8.1.6",
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.1/dist/zip-core-external.min.js",
     "libopenmpt": "./vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "lean-qr": "npm:lean-qr@2.7.4",
@@ -74,7 +75,7 @@
       "tools/dev/",
       "tools/netplay/",
       "tools/tests/",
-      "tools/layer_graph.js",
+      "tools/layer_graph.ts",
       "apps/headless/",
       "apps/web/",
       "tools/fetch_data.js",
@@ -280,7 +281,7 @@
     },
     "layers": {
       "description": "Fail on imports that break the layer rule, Quake names in src/platform/, src/ and src/render/, and module globals duplicated across src/.",
-      "command": "deno run --quiet --allow-read=. tools/layer_graph.js"
+      "command": "deno run --quiet --allow-read=. tools/layer_graph.ts"
     },
     "client-build": {
       "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. With unchanged inputs and no new commit, puts the last build back instead.",

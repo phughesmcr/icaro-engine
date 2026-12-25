@@ -70,7 +70,7 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 ## Where things are
 
 - `src/`: the engine, one folder per job, each in a layer
-  (`tools/layer_graph.js`, `deno task layers`).
+  (`tools/layer_graph.ts`, `deno task layers`).
 - `apps/web/`: the browser client. `src/main.ts` there is the page's entry.
 - `apps/room-server/`: the game server without a browser
   ([README](apps/room-server/README.md)).
