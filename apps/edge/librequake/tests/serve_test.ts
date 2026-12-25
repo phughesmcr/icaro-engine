@@ -1,14 +1,17 @@
-// The LibreQuake zip Worker (apps/edge/librequake/src/serve.js) against a
+// The LibreQuake zip Worker (apps/edge/librequake/src/serve.ts) against a
 // fake R2 bucket: the allowlist, methods, byte ranges and conditional
 // requests the client's resumed download relies on.
 
-import { assertEqual } from "../../../../tests/support/assert.ts";
+import { assertEqual, assertExists } from "../../../../tests/support/assert.ts";
 import {
   LQ_R2_NoneMatch,
   LQ_R2_OBJECTS,
   LQ_R2_ParseRange,
   LQ_R2_Serve,
-} from "../src/serve.js";
+  type LqBucket,
+  type LqObject,
+  type LqRange,
+} from "../src/serve.ts";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
@@ -18,12 +21,17 @@ const FULL = "/static/librequake/v0.09-beta/full.zip";
 const ORIGIN = "https://quake.anglezarke.games";
 const UPLOADED = new Date("2026-11-26T12:00:00.500Z");
 
-// A bucket with R2's head() and get() as serve.js uses them: get() takes
+type GetOptions = Parameters<LqBucket["get"]>[1];
+type BucketCall =
+  | [method: "head", key: string]
+  | [method: "get", key: string, options: GetOptions];
+
+// A bucket with R2's head() and get() as serve.ts uses them: get() takes
 // only { range: { offset, length }, onlyIf: { etagMatches } }, and any
 // other shape fails the test. No list(), so a listing can't happen.
-function FakeBucket(objects) {
-  const calls = [];
-  const meta = (key, data) => ({
+function FakeBucket(objects: Record<string, Uint8Array<ArrayBuffer>>) {
+  const calls: BucketCall[] = [];
+  const meta = (key: string, data: Uint8Array): LqObject & { key: string } => ({
     key,
     size: data.length,
     etag: "e-" + key,
@@ -33,12 +41,12 @@ function FakeBucket(objects) {
   return {
     calls,
     replaced: false,
-    head(key) {
+    head(key: string) {
       calls.push(["head", key]);
       const data = objects[key];
       return Promise.resolve(data === undefined ? null : meta(key, data));
     },
-    get(key, options) {
+    get(key: string, options: GetOptions) {
       calls.push(["get", key, options]);
       const keys = Object.keys(options).sort().join(",");
       if (keys !== "onlyIf,range") throw new Error("get options: " + keys);
@@ -60,7 +68,7 @@ function FakeBucket(objects) {
   };
 }
 
-function zip(size) {
+function zip(size: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) data[i] = i & 0xff;
   return data;
@@ -70,11 +78,11 @@ function bucket(size = 1000) {
   return FakeBucket({ "v0.09-beta/full.zip": zip(size) });
 }
 
-function request(path, init = {}) {
+function request(path: string, init: RequestInit = {}): Request {
   return new Request(ORIGIN + path, init);
 }
 
-async function bytes(response) {
+async function bytes(response: Response): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
@@ -114,6 +122,7 @@ Deno.test("librequake r2: GET without a range is the whole zip", async () => {
   assertEqual(body.length, 1000, "body length");
   assertEqual(body[999], 999 & 0xff, "last byte");
   const get = b.calls.find((c) => c[0] === "get");
+  assertExists(get, "a get");
   assertEqual(JSON.stringify(get[2].range), '{"offset":0,"length":1000}', "r");
   assertEqual(get[2].onlyIf.etagMatches, "e-v0.09-beta/full.zip", "onlyIf");
 });
@@ -136,28 +145,29 @@ Deno.test("librequake r2: bytes=N- resumes with 206", async () => {
 });
 
 Deno.test("librequake r2: range forms", () => {
-  const cases = [
-    ["bytes=0-99", { offset: 0, length: 100 }],
-    ["bytes=990-5000", { offset: 990, length: 10 }],
-    ["bytes=999-", { offset: 999, length: 1 }],
-    ["bytes=-10", { offset: 990, length: 10 }],
-    ["bytes=-5000", { offset: 0, length: 1000 }],
-    ["bytes=0-99999999999999999999999", { offset: 0, length: 1000 }],
-    ["bytes=-99999999999999999999999", { offset: 0, length: 1000 }],
-    [" bytes=5-9 ", { offset: 5, length: 5 }],
-    ["bytes=1000-", "unsatisfiable"],
-    ["bytes=1000-2000", "unsatisfiable"],
-    ["bytes=99999999999999999999999-", "unsatisfiable"],
-    ["bytes=-0", "unsatisfiable"],
-    // Ignored: whole object
-    ["bytes=0-1,5-9", null],
-    ["items=0-9", null],
-    ["bytes=9-5", null],
-    ["bytes=-", null],
-    ["bytes=a-9", null],
-    ["bytes=1.5-9", null],
-    ["", null],
-  ];
+  const cases: [header: string, expected: LqRange | "unsatisfiable" | null][] =
+    [
+      ["bytes=0-99", { offset: 0, length: 100 }],
+      ["bytes=990-5000", { offset: 990, length: 10 }],
+      ["bytes=999-", { offset: 999, length: 1 }],
+      ["bytes=-10", { offset: 990, length: 10 }],
+      ["bytes=-5000", { offset: 0, length: 1000 }],
+      ["bytes=0-99999999999999999999999", { offset: 0, length: 1000 }],
+      ["bytes=-99999999999999999999999", { offset: 0, length: 1000 }],
+      [" bytes=5-9 ", { offset: 5, length: 5 }],
+      ["bytes=1000-", "unsatisfiable"],
+      ["bytes=1000-2000", "unsatisfiable"],
+      ["bytes=99999999999999999999999-", "unsatisfiable"],
+      ["bytes=-0", "unsatisfiable"],
+      // Ignored: whole object
+      ["bytes=0-1,5-9", null],
+      ["items=0-9", null],
+      ["bytes=9-5", null],
+      ["bytes=-", null],
+      ["bytes=a-9", null],
+      ["bytes=1.5-9", null],
+      ["", null],
+    ];
   for (const [header, expected] of cases) {
     assertEqual(
       JSON.stringify(LQ_R2_ParseRange(header, 1000)),
@@ -335,7 +345,7 @@ Deno.test("librequake r2: If-Modified-Since", async () => {
 
 Deno.test("librequake r2: If-Range", async () => {
   const etag = '"e-v0.09-beta/full.zip"';
-  const cases = [
+  const cases: [header: string, status: number][] = [
     [etag, 206],
     ['"other"', 200],
     // A weak ETag never matches If-Range

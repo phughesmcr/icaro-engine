@@ -1,18 +1,18 @@
-// The client Worker's per-request CSP nonce (apps/edge/client/src/nonce.js):
+// The client Worker's per-request CSP nonce (apps/edge/client/src/nonce.ts):
 // where the nonce goes in the policy, and which responses get one.
 
-import { assertEqual } from "../../../tests/support/assert.ts";
+import { assertEqual, assertExists } from "../../../tests/support/assert.ts";
 import {
   Client_AddScriptNonce,
   Client_NewNonce,
   Client_WithNonce,
-} from "../../edge/client/src/nonce.js";
+} from "../../edge/client/src/nonce.ts";
 import { Client_Headers } from "../../../tools/client-build/bundle.ts";
 
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; " +
   "object-src 'none'";
 
-function page(headers) {
+function page(headers: Record<string, string>): Response {
   return new Response("<!doctype html>", { status: 200, headers });
 }
 
@@ -44,9 +44,11 @@ Deno.test("client nonce: the build's policy takes one", async () => {
   const headers = await Client_Headers(
     "<script>console.log(1)</script>",
   );
-  const csp = headers.split("\n").find((line) =>
+  const line = headers.split("\n").find((line) =>
     line.trim().startsWith("Content-Security-Policy:")
-  ).split(": ").slice(1).join(": ");
+  );
+  assertExists(line, "the build's policy");
+  const csp = line.split(": ").slice(1).join(": ");
   const policy = Client_AddScriptNonce(csp, "x");
   if (policy === null || policy.includes("'nonce-x'") === false) {
     throw new Error("build policy got no nonce: " + policy);
@@ -69,7 +71,7 @@ Deno.test("client nonce: only HTML with a policy is changed", async () => {
     "n",
   );
   assertEqual(
-    html.headers.get("Content-Security-Policy").includes("'nonce-n'"),
+    html.headers.get("Content-Security-Policy")?.includes("'nonce-n'"),
     true,
     "HTML gets the nonce",
   );

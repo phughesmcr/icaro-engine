@@ -14,8 +14,8 @@ from GitHub.
 - `wrangler.jsonc`: the Worker, its R2 binding (`LQ_BUCKET`, bucket
   `icaro-librequake`) and the `quake.anglezarke.games/static/librequake/*`
   route. No assets, no `workers.dev` URL.
-- `src/worker.js`: hands each request to `serve.js` with the bucket.
-- `src/serve.js`: the request handling. `apps/edge/librequake/tests/serve_test.js`
+- `src/worker.ts`: hands each request to `serve.ts` with the bucket.
+- `src/serve.ts`: the request handling. `apps/edge/librequake/tests/serve_test.ts`
   runs it under Deno against a fake bucket, and checks that its allowlist is the
   client's URLs.
 
@@ -123,7 +123,7 @@ data in `static/` included.
    the intro page.
 
 A new release goes under a new version folder: new keys and a new
-`LQ_R2_OBJECTS` in `src/serve.js`, matching the new `LQ_RELEASES` and
+`LQ_R2_OBJECTS` in `src/serve.ts`, matching the new `LQ_RELEASES` and
 `LQ_DOWNLOAD_BASE`. The old objects can be deleted once no deployed page names
 them.
 
