@@ -1,5 +1,4 @@
 // args.ts: the command line parameters the engine reads.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 

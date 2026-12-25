@@ -3,7 +3,6 @@
 // so hostInit loads the loose *.cfg files first (game_files.ts
 // comPreloadLooseConfigs), and the file's commands still run before the rest
 // of the command buffer, as in cmd.c.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the client graph in its established safe import order.
 import { assertEqual } from "../support/assert.ts";
@@ -20,7 +19,7 @@ const {
 } = await import("../../src/fs/game_files.ts");
 const { GD_ID1_DIR } = await import("../../src/platform/deno/game_data.ts");
 
-const printed = [];
+const printed: string[] = [];
 function capture() {
   common.conSetPrintFunctions(
     (fmt, ...args) =>
@@ -34,18 +33,18 @@ function capture() {
 cmd.cbufInit();
 cmd.cmdInit();
 
-function exec(text) {
+function exec(text: string): string {
   printed.length = 0;
   cmd.cbufAddText(text);
   cmd.cbufExecute();
   return printed.join("");
 }
 
-function text(s) {
+function text(s: string): Blob {
   return new Blob([s]);
 }
 
-function fileText(name) {
+function fileText(name: string): string | null {
   const found = comFindFile(name);
   return found === null ? null : new TextDecoder().decode(found.data);
 }
@@ -53,7 +52,7 @@ function fileText(name) {
 // Runs first, while the console's print functions are unset
 Deno.test("Con_Printf before the console starts formats its arguments", () => {
   const log = console.log;
-  const lines = [];
+  const lines: unknown[][] = [];
   console.log = (...args) => lines.push(args);
   try {
     common.conPrintf("LibreQuake in %s\n", "OPFS");

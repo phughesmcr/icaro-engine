@@ -1,5 +1,6 @@
 import "../../support/page_hooks.ts";
 import { assertEqual } from "../../support/assert.ts";
+import { fakeLocalServerLink } from "../../support/host_fakes.ts";
 import { menuRows, pagedRows } from "../../support/menu_pages.ts";
 import { stubGlobal } from "../../support/stub_global.ts";
 import type { ClientServices } from "../../../src/game-api/game_module.ts";
@@ -218,21 +219,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ROOM_URL =
   "https://example.test/play/?room=ABCD2345&server=wss%3A%2F%2Flobby.example%2Fmp";
 
-const unused = () => {
-  throw new Error("these menus don't call it");
-};
 /** A Worker's link: the menus only ask whether there is one */
-const LINK: LocalServerLink = {
-  command: unused,
-  ran: unused,
-  spawn: unused,
-  spawning: false,
-  shutdown: unused,
-  autosave: unused,
-  invalidateSave: unused,
-  lastSave: null,
-  viewthing: unused,
-};
+const LINK = fakeLocalServerLink();
 
 interface StartGame {
   /** the page's query string */

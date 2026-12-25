@@ -1,14 +1,18 @@
 // localClient() (src/host/local_player.ts): what the server and the save
 // code read of the player at this machine.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type { ClientHost } from "../../src/host/client_port.ts";
 import { assertEqual } from "../support/assert.ts";
+import { TC_ClientHost } from "../support/client_host_bind.ts";
 
 const { localClient, setLocalClient } = await import(
   "../../src/host/local_player.ts"
 );
 const { clientHostState } = await import(
   "../../src/host/client_port.ts"
+);
+const { ClientState, ClientStatic } = await import(
+  "../../src/client/session.ts"
 );
 const { keyState } = await import("../../src/console/keys/key_state.ts");
 const { key_game, key_console } = await import(
@@ -18,7 +22,7 @@ const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
   "../../src/sim/limits.ts"
 );
 
-function withClient(host, fn) {
+function withClient(host: ClientHost | null, fn: () => void): void {
   const savedHost = clientHostState.host;
   const savedDest = keyState.keyDest;
   clientHostState.host = host;
@@ -49,10 +53,14 @@ Deno.test("the default view reads the client on this thread", () => {
   const stats = new Int32Array(32);
   stats[STAT_MONSTERS] = 5;
   stats[STAT_TOTALMONSTERS] = 12;
-  const host = {
-    cls: { signon: 4 },
-    cl: { intermission: 1, levelname: "the Slipgate Complex", stats },
-  };
+  const host = TC_ClientHost({
+    cls: Object.assign(new ClientStatic(), { signon: 4 }),
+    cl: Object.assign(new ClientState(), {
+      intermission: 1,
+      levelname: "the Slipgate Complex",
+      stats,
+    }),
+  });
   withClient(host, () => {
     keyState.keyDest = key_console;
     const local = localClient();

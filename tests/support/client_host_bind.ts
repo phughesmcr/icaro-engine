@@ -5,19 +5,22 @@
 // `overrides`, as connection.ts and demo.ts registered them at load before
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { clientHostState } from "../../src/host/client_port.ts";
+import {
+  type ClientHost,
+  clientHostState,
+} from "../../src/host/client_port.ts";
 import { cl, cls } from "../../src/client/session.ts";
 
 function noop() {}
 
 /** A ClientHost over the engine client, with `overrides` on top. */
-export function TC_ClientHost(overrides = {}) {
+export function TC_ClientHost(overrides: Partial<ClientHost> = {}): ClientHost {
   return {
     cls,
     cl,
     cl_name: { string: "player" },
+    cl_rate: { value: 0 },
     cl_topcolor: { string: "" },
     cl_bottomcolor: { string: "" },
     sendColors: noop,
@@ -51,7 +54,9 @@ export function TC_ClientHost(overrides = {}) {
  * Installs TC_ClientHost(overrides) where hostInit would, and returns a
  * function that puts the previous one back (call it in `finally`).
  */
-export function TC_BindClientHost(overrides = {}) {
+export function TC_BindClientHost(
+  overrides: Partial<ClientHost> = {},
+): () => void {
   const old = clientHostState.host;
   clientHostState.host = TC_ClientHost(overrides);
   return () => {

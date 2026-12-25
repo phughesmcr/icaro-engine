@@ -1,6 +1,5 @@
 // host_commands.ts, with the engine client's connection and demo calls bound,
 // for the command tests that run against a client.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import "./host_commands.ts";
 

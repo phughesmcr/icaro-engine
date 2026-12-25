@@ -1,8 +1,8 @@
 // localServer() (src/host/local_server.ts): what the client, the menus,
 // the input modules and the WebRTC lobby read of this tab's server.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import { fakeLocalServerLink } from "../support/host_fakes.ts";
 
 const { sv, svs, Client } = await import("../../src/server/state.ts");
 const {
@@ -29,7 +29,7 @@ wireServerPorts(noClientPorts);
 const { wireInput } = await import("../../src/wire/client.ts");
 wireInput(null);
 
-function withServer(fn) {
+function withServer(fn: () => void): void {
   const saved = {
     active: sv.active,
     name: sv.name,
@@ -85,27 +85,20 @@ Deno.test("an installed view replaces the in-thread server everywhere", () => {
     };
     setLocalServer(worker);
     assertEqual(localServer(), worker);
-    assertEqual(inWebPort.server.active, true);
-    assertEqual(inWebPort.server.maxClients, 4);
+    assertEqual(inWebPort.server?.active, true);
+    assertEqual(inWebPort.server?.maxClients, 4);
     assertEqual(netPort.getServer(), worker);
 
     setLocalServer(null);
     assertEqual(localServer().active, false);
-    assertEqual(inWebPort.server.active, false);
-    assertEqual(inWebPort.server.maxClients, 1);
+    assertEqual(inWebPort.server?.active, false);
+    assertEqual(inWebPort.server?.maxClients, 1);
   });
 });
 
 Deno.test("a link forwards the command being run, each argument quoted", () => {
-  const sent = [];
-  const link = {
-    rooms: false,
-    command: (text) => sent.push(text),
-    spawn() {},
-    shutdown() {},
-    autosave() {},
-    lastSave: null,
-  };
+  const sent: string[] = [];
+  const link = fakeLocalServerLink({ command: (text) => sent.push(text) });
   let ran = 0;
   const command = localServerCommand(() => ran++);
   cmdTokenizeString('changelevel "e1m2;quit" extra');
@@ -132,20 +125,14 @@ Deno.test("listen and maxplayers go to a server in a Worker, and the page listen
   const { netListenF, maxPlayersF } = await import("../../src/net/commands.ts");
   const { netState } = await import("../../src/net/globals.ts");
   const { cbufInit, cbufExecute } = await import("../../src/console/cmd.ts");
-  const sent = [];
-  const link = {
-    command: (text) => sent.push(text),
-    spawn() {},
-    shutdown() {},
-    autosave() {},
-    lastSave: null,
-  };
+  const sent: string[] = [];
+  const link = fakeLocalServerLink({ command: (text) => sent.push(text) });
   const queued = () => {
-    const lines = [];
+    const lines: string[] = [];
     cbufExecute((line) => lines.push(line.trim()));
     return lines.join("|");
   };
-  const view = (active) => ({
+  const view = (active: boolean) => ({
     active,
     name: "start",
     maxClients: 4,

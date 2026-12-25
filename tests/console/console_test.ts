@@ -1,5 +1,6 @@
 // console.ts: the notify lines' top row.
-// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { stubGlobal } from "../support/stub_global.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -7,7 +8,11 @@ const cmd = await import("../../src/console/cmd.ts");
 const con = await import("../../src/console/console.ts");
 const { conState } = await import("../../src/console/console_state.ts");
 const { drawGetVirtualHeight } = await import("../../src/ui/canvas.ts");
-globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
+stubGlobal("window", {
+  devicePixelRatio: 1,
+  innerWidth: 412,
+  innerHeight: 891,
+});
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();

@@ -1,10 +1,13 @@
 // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { cmdState } from "../../src/console/cmd_state.ts";
+import { stubGlobal } from "../support/stub_global.ts";
+import {
+  type CmdExecutionContext,
+  cmdState,
+} from "../../src/console/cmd_state.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
 
 const common = await import("../../src/console/print.ts");
@@ -18,9 +21,10 @@ const { cvarStorageKey } = await import(
   "../../src/console/cvar_registry.ts"
 );
 const sprintf_ns = await import("../../src/console/sprintf.ts");
+const { Client } = await import("../../src/server/state.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
-const printed = [];
+const printed: string[] = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -29,7 +33,7 @@ common.conSetPrintFunctions(
   () => {},
 );
 
-function run(text) {
+function run(text: string): string {
   printed.length = 0;
   cmd.cmdExecuteString(text, cmd_state.srcCommand);
   return printed.join("");
@@ -70,26 +74,16 @@ Deno.test("a cvar query prints its default", () => {
 });
 
 Deno.test("the default is the registered value, not a saved one", () => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: (k) => (k === "quake_cvar_test_cac_saved" ? "9" : null),
-      setItem: () => {},
-    },
+  using _storage = stubGlobal("localStorage", {
+    getItem: (k: string) => (k === "quake_cvar_test_cac_saved" ? "9" : null),
+    setItem: () => {},
   });
-  try {
-    const v = new cvar_registry.Cvar("test_cac_saved", "3", true);
-    cvar.cvarRegisterVariable(v);
-    assertEqual(v.string, "9", "saved value loaded");
-    assertEqual(v.defaultString, "3", "default kept");
-    run("reset test_cac_saved");
-    assertEqual(v.string, "3", "reset");
-  } finally {
-    if (saved !== undefined) {
-      Object.defineProperty(globalThis, "localStorage", saved);
-    } else delete globalThis.localStorage;
-  }
+  const v = new cvar_registry.Cvar("test_cac_saved", "3", true);
+  cvar.cvarRegisterVariable(v);
+  assertEqual(v.string, "9", "saved value loaded");
+  assertEqual(v.defaultString, "3", "default kept");
+  run("reset test_cac_saved");
+  assertEqual(v.string, "3", "reset");
 });
 
 Deno.test("toggle flips between 0 and 1", () => {
@@ -319,7 +313,7 @@ Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
 Deno.test("Cvar_SetChangeListener hears every change of value, and only changes", () => {
   const plain = new cvar_registry.Cvar("test_cac_change", "0");
   cvar.cvarRegisterVariable(plain);
-  const heard = [];
+  const heard: string[] = [];
   try {
     cvar.cvarSetChangeListener((v) => heard.push(v.name + "=" + v.string));
     cvar.cvarSet("test_cac_change", "1");
@@ -396,44 +390,29 @@ Deno.test("Cvar_SetFromServer lasts until the server's changes are undone, and m
 });
 
 Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
-  const snapshots = [];
-  const outerClient = { name: "outer" };
-  const innerClient = { name: "inner" };
+  const snapshot = (where: string, ctx: CmdExecutionContext) => ({
+    where,
+    source: ctx.source,
+    client: ctx.client,
+    textSource: ctx.textSource,
+    fromServer: ctx.fromServer,
+    cmdFromServer: cmd.cmdFromServer(),
+    cmdTextSource: cmd.cmdTextSource(),
+  });
+  const snapshots: ReturnType<typeof snapshot>[] = [];
+  const outerClient = Object.assign(new Client(), { name: "outer" });
+  const innerClient = Object.assign(new Client(), { name: "inner" });
   cmd.cmdAddCommand("zz_outer_ctx", (ctx) => {
-    snapshots.push({
-      where: "outer-before",
-      source: ctx.source,
-      client: ctx.client,
-      textSource: ctx.textSource,
-      fromServer: ctx.fromServer,
-      cmdFromServer: cmd.cmdFromServer(),
-      cmdTextSource: cmd.cmdTextSource(),
-    });
+    snapshots.push(snapshot("outer-before", ctx));
     cmd.cmdExecuteString("zz_inner_ctx", cmd_state.srcClient, {
       client: innerClient,
       textSource: "inner.cfg",
       fromServer: true,
     });
-    snapshots.push({
-      where: "outer-after",
-      source: ctx.source,
-      client: ctx.client,
-      textSource: ctx.textSource,
-      fromServer: ctx.fromServer,
-      cmdFromServer: cmd.cmdFromServer(),
-      cmdTextSource: cmd.cmdTextSource(),
-    });
+    snapshots.push(snapshot("outer-after", ctx));
   });
   cmd.cmdAddCommand("zz_inner_ctx", (ctx) => {
-    snapshots.push({
-      where: "inner",
-      source: ctx.source,
-      client: ctx.client,
-      textSource: ctx.textSource,
-      fromServer: ctx.fromServer,
-      cmdFromServer: cmd.cmdFromServer(),
-      cmdTextSource: cmd.cmdTextSource(),
-    });
+    snapshots.push(snapshot("inner", ctx));
   }, SERVER_OK);
 
   try {
@@ -658,7 +637,7 @@ Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked 
 
     // 5) A blocked command or cvar prints its name once per connection, and
     // never the rest of the line
-    const serverLines = (text) => {
+    const serverLines = (text: string) => {
       printed.length = 0;
       cmd.cbufAddServerText(text);
       cmd.cbufExecute();

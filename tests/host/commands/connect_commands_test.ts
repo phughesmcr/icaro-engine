@@ -1,7 +1,7 @@
 // host/commands/connect_commands.ts: reconnect.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
+import { fakeLocalServerLink } from "../../support/host_fakes.ts";
 import "../../support/host_commands_client.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
@@ -19,9 +19,10 @@ const { hostServerCmds } = await import(
  * Runs body with the calls a reconnect makes recorded in order: "signon" (it
  * waits for a level), "connect" (clReconnect) and "server" (svReconnect).
  */
-function recordCalls(body) {
-  const calls = [];
+function recordCalls(body: (calls: string[]) => void): void {
+  const calls: string[] = [];
   const host = clientHostState.host;
+  assertExists(host);
   const { reconnect } = hostServerCmds;
   clientHostState.host = {
     ...host,
@@ -87,7 +88,10 @@ Deno.test("reconnect: a local game isn't left, nor one a Worker is loading", () 
     assertEqual(calls.join(), "signon,server", "a running game");
 
     calls.length = 0;
-    const link = { spawning: true, command: () => calls.push("forward") };
+    const link = {
+      ...fakeLocalServerLink({ command: () => calls.push("forward") }),
+      spawning: true,
+    };
     view.active = false;
     setLocalServerLink(view, link);
     cmd.cmdExecuteString("reconnect", cmd_state.srcCommand);

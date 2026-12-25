@@ -1,6 +1,5 @@
 // Synthetic game data for the command tests that list and switch game
 // directories: <dir>/id1, two mod directories and one without a pak0.pak.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { output } from "./host_commands.ts";
 
@@ -15,7 +14,7 @@ const { comArgsState } = await import(
 );
 
 // A pak of [name, length] entries, all zeros
-function makePak(entries) {
+function makePak(entries: [name: string, length: number][]) {
   const dirofs = 12 + entries.reduce((sum, [, len]) => sum + len, 0);
   const bytes = new Uint8Array(dirofs + 64 * entries.length);
   const view = new DataView(bytes.buffer);
@@ -61,5 +60,5 @@ pak.comSetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
 comArgsState.comModified = modified; // test paks are not id's pak0
 
 /** What running `text` from the console prints. */
-export const run = (text) =>
+export const run = (text: string): string =>
   output(() => cmd.cmdExecuteString(text, cmd_state.srcCommand));
