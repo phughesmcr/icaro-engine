@@ -3,11 +3,13 @@
 // the client's entity limits.
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
+import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import type { Efrag } from "../../../src/sim/entity_types.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
 import { hullModel, makeHull } from "../../support/hull.ts";
+import { NamedPic, picName } from "../../support/hud_fakes.ts";
 import { required } from "../../support/required.ts";
 import { stubGlobal } from "../../support/stub_global.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
@@ -376,8 +378,8 @@ Deno.test("sky contents give no colour shift", () => {
 
 Deno.test("intermission screen is centred and the status bar is hidden", () => {
   const pics: { x?: number; y?: number; name: string }[] = [];
-  const record = (x: number, y: number, pic: { name: string }) =>
-    pics.push({ x, y, name: pic.name });
+  const record = (x: number, y: number, pic: ClientPic) =>
+    pics.push({ x, y, name: picName(pic) });
   const fakeCl = {
     stats: new Int32Array(32),
     items: 0,
@@ -404,7 +406,7 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
       drawTransPic: record,
       drawCharacter: () => pics.push({ name: "char" }),
       drawFill: () => pics.push({ name: "fill" }),
-      drawCachePic: (name: string) => ({ name, width: 0, height: 0 }),
+      drawCachePic: (name: string) => new NamedPic(name),
     });
 
     sbar.sbarIntermissionOverlay();
