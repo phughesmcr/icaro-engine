@@ -1,11 +1,18 @@
 // Check_Gamma (gl_vidnt.c) bakes pow( ( c + 1 ) / 256, vid_gamma ) into the
 // palette. The gamma and contrast cvars are QuakeSpasm's post-process
 // (gamma.ts): pow( colour * contrast, gamma ) on the finished view.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 // video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ);
 // load the renderer graph in its safe order first.
-import { assertEqual } from "../../support/assert.ts";
+import * as THREE from "three/webgpu";
+import type { RendererLike } from "../../../src/platform/vid_state.ts";
+import type { GammaUniforms } from "../../../src/render/materials.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../support/assert.ts";
+import { fakeRenderer, meshOf } from "../../support/render_fakes.ts";
 await import("../../../src/render/world_surfaces.ts");
 
 const { checkGamma, checkGammaPalette } = await import(
@@ -41,7 +48,7 @@ const { TR_BindClient, TR_FillView, clFrame } = await import(
 TR_BindClient();
 
 // Straight transcription of the C loop, float maths and (unsigned char) cast.
-function cCheckGamma(c, gamma) {
+function cCheckGamma(c: number, gamma: number) {
   const f = Math.pow((c + 1) / 256.0, gamma);
   let inf = f * 255 + 0.5;
   if (inf < 0) inf = 0;
@@ -97,39 +104,47 @@ Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palett
  * A renderer that records what rGammaCorrect asks of it, and the render
  * target bound when it draws.
  */
-function gammaRenderer() {
-  return {
-    autoClear: true,
-    target: null,
-    renders: [],
-    getRenderTarget() {
-      return this.target;
-    },
-    setRenderTarget(target) {
-      this.target = target;
-    },
-    render(scene, camera) {
-      const mesh = scene.children[0];
-      const u = mesh.material.userData.uniforms;
-      // r_softemu's palette table bake is a render too, not a gamma pass
-      if (u === undefined) return;
-      this.renders.push({
-        autoClear: this.autoClear,
-        target: this.target,
-        texture: u.gammaTexNode.value,
-        gamma: u.uGammaValue.value,
-        contrast: u.uContrastValue.value,
-        time: u.uWarpTime.value,
-        blend: u.uBlendColor.value.toArray(),
-        kind: mesh.material.userData.kind,
-        camera,
-      });
-    },
-  };
+class GammaRenderer {
+  autoClear = true;
+  target: THREE.RenderTarget | null = null;
+  readonly renders: {
+    autoClear: boolean;
+    target: THREE.RenderTarget | null;
+    texture: THREE.Texture;
+    gamma: number;
+    contrast: number;
+    time: number;
+    blend: number[];
+    kind: string;
+  }[] = [];
+
+  getRenderTarget() {
+    return this.target;
+  }
+  setRenderTarget(target: THREE.RenderTarget | null) {
+    this.target = target;
+  }
+  render(scene: THREE.Scene) {
+    const { material } = meshOf(scene.children[0]);
+    assertInstanceOf(material, THREE.Material);
+    const u: GammaUniforms | undefined = material.userData.uniforms;
+    // r_softemu's palette table bake is a render too, not a gamma pass
+    if (u === undefined) return;
+    this.renders.push({
+      autoClear: this.autoClear,
+      target: this.target,
+      texture: u.gammaTexNode.value,
+      gamma: u.uGammaValue.value,
+      contrast: u.uContrastValue.value,
+      time: u.uWarpTime.value,
+      blend: u.uBlendColor.value.toArray(),
+      kind: material.userData.kind,
+    });
+  }
 }
 
 /** What the view pass does around the view: bind the target, then unbind. */
-function renderView(r, width, height) {
+function renderView(r: RendererLike, width: number, height: number) {
   rPostprocessBeginView(r, true, width, height);
   rPostprocessEndView(r);
 }
@@ -138,7 +153,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
-  const r = gammaRenderer();
+  const r = fakeRenderer(new GammaRenderer());
   try {
     vidSetTestRenderer(r, 1);
     r_waterwarp.value = 0;
@@ -148,7 +163,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     TR_FillView();
     rPostprocessBeginView(r, true, 150, 85);
     const view = r.target;
-    assertEqual(view !== null, true, "the view draws into a target");
+    assertExists(view, "the view draws into a target");
     assertEqual(view.width, 150, "width");
     assertEqual(view.height, 85, "height");
     rPostprocessEndView(r);
@@ -181,8 +196,8 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     rGammaCorrect(0);
     const resized = r.renders[2].texture;
     assertEqual(resized !== view.texture, true, "resized target");
-    assertEqual(resized.image.width, 160, "resized width");
-    const freed = [];
+    assertEqual(resized.width, 160, "resized width");
+    const freed: string[] = [];
     view.addEventListener("dispose", () => freed.push("first"));
     rPostprocessEndFrame();
     assertEqual(freed.length, 0, "both drawn this frame");
@@ -217,8 +232,8 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
 Deno.test("gamma pass: warps the view in a liquid with r_waterwarp 1, with gamma and the blend", () => {
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldLiquid = threeTables.view.inLiquid;
-  const r = gammaRenderer();
-  const kind = (inLiquid, waterwarp) => {
+  const r = fakeRenderer(new GammaRenderer());
+  const kind = (inLiquid: boolean, waterwarp: number) => {
     r_waterwarp.value = waterwarp;
     threeTables.view.inLiquid = inLiquid;
     rGammaBeginView(threeTables.view);
@@ -226,7 +241,7 @@ Deno.test("gamma pass: warps the view in a liquid with r_waterwarp 1, with gamma
     // the next view's record is filled before this one is presented
     threeTables.view.inLiquid = !inLiquid;
     rGammaCorrect(7);
-    return r.renders.at(-1).kind;
+    return r.renders.at(-1)?.kind;
   };
   try {
     vidSetTestRenderer(r, 1);
@@ -252,7 +267,7 @@ Deno.test("gamma pass: warps the view in a liquid with r_waterwarp 1, with gamma
 
 Deno.test("gamma pass: an empty view draws nothing", () => {
   const oldGamma = clFrame.v_gamma;
-  const r = gammaRenderer();
+  const r = fakeRenderer(new GammaRenderer());
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 0.7;
@@ -273,7 +288,7 @@ Deno.test("a view without the world is blended over the canvas, with no blend or
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
   const oldLiquid = view.inLiquid;
-  const r = gammaRenderer();
+  const r = fakeRenderer(new GammaRenderer());
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
@@ -316,7 +331,7 @@ Deno.test("gl_polyblend 1 applies the view blend in the gamma pass, 0 does not",
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
   const oldBlend = Array.from(clFrame.vBlend);
-  const r = gammaRenderer();
+  const r = fakeRenderer(new GammaRenderer());
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
@@ -360,7 +375,7 @@ Deno.test("r_softemu applies the view blend in the palette pass only with gl_pol
   const oldPolyblend = gl_polyblend.value;
   const oldSoftemu = r_softemu.value;
   const oldBlend = Array.from(clFrame.vBlend);
-  const r = gammaRenderer();
+  const r = fakeRenderer(new GammaRenderer());
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
