@@ -1,7 +1,6 @@
 // src/net/socket_pool.ts: netNewQSocket and netFreeQSocket.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import { useSockets } from "../support/net_sockets.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -36,7 +35,7 @@ Deno.test("netSecretRefused matches a kicked secret and nothing else", () => {
     svs.maxclients = 4;
     try {
       const sock = net_qsocket.netNewQSocket(1, 0, secret);
-      assertEqual(sock !== null, true, "netNewQSocket doesn't check it");
+      assertExists(sock, "netNewQSocket doesn't check it");
       net_qsocket.netFreeQSocket(sock);
     } finally {
       svs.maxclients = maxclients;
@@ -54,7 +53,7 @@ Deno.test("a full room asks the server's holdsPlace, and lets in the guest it na
   const holdsPlace = netState.holdsPlace;
   const active = netState.netActiveConnections;
   const secret = new Uint8Array(16).fill(4);
-  const asked = [];
+  const asked: (Uint8Array | null)[] = [];
   svs.maxclients = 1;
   netState.netActiveConnections = 1;
   netState.holdsPlace = (s) => {
@@ -63,7 +62,7 @@ Deno.test("a full room asks the server's holdsPlace, and lets in the guest it na
   };
   try {
     const guest = net_qsocket.netNewQSocket(1, 0, secret);
-    assertEqual(guest !== null, true, "its guest");
+    assertExists(guest, "its guest");
     assertEqual(guest.resumeAdmitted, true, "admitted to resume");
     assertEqual(netState.netResumeQueued, 1, "counted");
     assertEqual(
@@ -89,7 +88,8 @@ Deno.test("a socket is refused once every one is open, until one is freed", () =
   try {
     const first = net_qsocket.netNewQSocket(1);
     const second = net_qsocket.netNewQSocket(1);
-    assertEqual(first !== null && second !== null, true, "two sockets");
+    assertExists(first, "one socket");
+    assertExists(second, "two sockets");
     assertEqual(net_qsocket.netNewQSocket(1), null, "a third");
     net_qsocket.netFreeQSocket(first);
     assertEqual(first.disconnected, true, "freed");

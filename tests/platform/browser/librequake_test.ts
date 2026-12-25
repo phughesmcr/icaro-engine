@@ -3,10 +3,9 @@
 // the browser's store. The store is an in-memory
 // stand-in for userdata.ts's OPFS and IndexedDB stores, and the zips are
 // built here with zip.js's own writer.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEquals } from "@std/assert";
-import { assert } from "../../support/assert.ts";
+import { assert, assertEquals, assertExists } from "../../support/assert.ts";
+// @ts-types="../../support/zipjs_writer.d.ts"
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_PART_BYTES,
@@ -27,10 +26,13 @@ import {
   UD_LQ_MANIFEST,
   UD_LQ_PARTS,
 } from "../../../src/platform/browser/userdata.ts";
+import type { StorageStore } from "../../../src/platform/ports/storage_port.ts";
 
 // The store interface of src/platform/ports/storage_port.ts (list, get, put, remove)
-function memoryStore(quotaBytes = Infinity) {
-  const files = new Map();
+function memoryStore(
+  quotaBytes = Infinity,
+): StorageStore & { files: Map<string, Blob> } {
+  const files = new Map<string, Blob>();
   const used = () => [...files.values()].reduce((n, b) => n + b.size, 0);
   return {
     kind: "memory",
@@ -56,7 +58,7 @@ function memoryStore(quotaBytes = Infinity) {
   };
 }
 
-async function sha256(bytes) {
+async function sha256(bytes: Uint8Array<ArrayBuffer>) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -79,7 +81,7 @@ const PAK = (() => {
 
 // A zip laid out like LibreQuake's release (full/id1/...), and a release
 // record for it
-async function makeRelease(extra = {}) {
+async function makeRelease(extra: Record<string, Uint8Array> = {}) {
   const writer = new zip.ZipWriter(new zip.Uint8ArrayWriter());
   const pak = PAK;
   const entries = {
@@ -110,17 +112,22 @@ async function makeRelease(extra = {}) {
 // fetch for one file that honours a simple Range: bytes=N- and records each
 // request. opts.ignoreRange answers 200 every time; opts.cutAt ends the
 // first response's body with an error after that many bytes.
-function fakeServer(bytes, opts = {}) {
-  const requests = [];
+function fakeServer(
+  bytes: Uint8Array<ArrayBuffer>,
+  opts: { ignoreRange?: boolean; cutAt?: number } = {},
+) {
+  const requests: { range: string | null }[] = [];
   let first = true;
-  const fetch = (url, init = {}) => {
-    const range = init.headers?.Range ?? null;
-    requests.push({ url, range });
+  const fetch = (_url: RequestInfo | URL, init: RequestInit = {}) => {
+    const range = new Headers(init.headers).get("Range");
+    requests.push({ range });
     let start = 0;
     let status = 200;
     const headers = new Headers();
     if (range !== null && opts.ignoreRange !== true) {
-      start = Number(/^bytes=(\d+)-$/.exec(range)[1]);
+      const match = /^bytes=(\d+)-$/.exec(range);
+      assertExists(match, "an open range: " + range);
+      start = Number(match[1]);
       status = 206;
       headers.set(
         "Content-Range",
@@ -153,7 +160,7 @@ function fakeServer(bytes, opts = {}) {
 
 Deno.test("LQ_EntryPath keeps id1's files as plain lower-case paths", () => {
   const r = LQ_RELEASES.full;
-  const cases = [
+  const cases: [name: string, path: string | null][] = [
     ["full/id1/pak0.pak", "pak0.pak"],
     ["full/id1/PAK1.PAK", "pak1.pak"],
     ["full/id1/maps/lqdm1.bsp", "maps/lqdm1.bsp"],
@@ -187,7 +194,7 @@ Deno.test("LQ_Sha256 matches Web Crypto on the whole file", async () => {
 Deno.test("LQ_Extract stores id1's files from a zip.js archive", async () => {
   const { bytes, release } = await makeRelease();
   const store = memoryStore();
-  const progress = [];
+  const progress: [done: number, total: number][] = [];
   const keys = await lqExtract(
     new Blob([bytes]),
     release,
@@ -205,9 +212,9 @@ Deno.test("LQ_Extract stores id1's files from a zip.js archive", async () => {
     JSON.stringify(keys.sort()) === JSON.stringify(expected.sort()),
     "stored keys " + keys.join(", "),
   );
-  const pak = new Uint8Array(
-    await (await store.get(UD_LQ_PREFIX + "pak0.pak")).arrayBuffer(),
-  );
+  const stored = await store.get(UD_LQ_PREFIX + "pak0.pak");
+  assertExists(stored, "pak stored");
+  const pak = new Uint8Array(await stored.arrayBuffer());
   assert(pak.length === PAK_BYTES, "pak size");
   assert(await sha256(pak) === await sha256(PAK), "pak bytes");
   const last = progress[progress.length - 1];
@@ -300,7 +307,7 @@ Deno.test("LQ_Install checks the hash, unpacks, then writes the manifest", async
     onProgress: (phase) => phases.add(phase),
   });
   assert(manifest.variant === "full", "variant");
-  assert((await lqInstalled(store)).files === 4, "manifest stored");
+  assert((await lqInstalled(store))?.files === 4, "manifest stored");
   assert(store.files.has(UD_LQ_PREFIX + "pak0.pak"), "pak stored");
   assert(
     [...store.files.keys()].every((k) => !k.startsWith(UD_LQ_PARTS)),
@@ -314,7 +321,7 @@ Deno.test("LQ_Install checks the hash, unpacks, then writes the manifest", async
 
 Deno.test("lqInstalled takes only a whole manifest", async () => {
   const whole = { version: "v1", variant: "full", sha256: "00", files: 4 };
-  const read = (manifest) => {
+  const read = (manifest: unknown) => {
     const store = memoryStore();
     store.files.set(UD_LQ_MANIFEST, new Blob([JSON.stringify(manifest)]));
     return lqInstalled(store);
@@ -422,7 +429,7 @@ Deno.test("LQ_Install reports storage refused part way as quota", async () => {
   assert(!store.files.has(UD_LQ_MANIFEST), "no manifest");
 
   const stuck = memoryStore(bytes.length + 1024 * 1024);
-  const tried = [];
+  const tried: string[] = [];
   stuck.remove = (key) => {
     tried.push(key);
     return key === UD_LQ_MANIFEST ?

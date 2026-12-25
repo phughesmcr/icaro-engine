@@ -7,7 +7,7 @@
 // nothing done while both are 1. checkGamma's palette curve stays under it,
 // so Icaro at gamma g is GLQuake's look with QuakeSpasm's curve on top.
 //
-// Uses TSL NodeMaterials (materials.ts) so the pass runs natively on both
+// Uses TSL NodeMaterials (materials/passes.ts) so the pass runs natively on both
 // WebGPU (WGSL) and WebGL2 (GLSL) via WebGPURenderer. The view comes from
 // post_process.ts's target, and this pass is the one that draws it to the
 // canvas, warped when r_waterwarp 1 asks for it (screen_warp.ts).
@@ -25,7 +25,7 @@ import {
   type GammaUniforms,
   glCreateGammaMaterial,
   glCreateGammaUniforms,
-} from "./materials.ts";
+} from "./materials/passes.ts";
 import {
   rSoftEmuActive,
   rSoftEmuContextRestored,

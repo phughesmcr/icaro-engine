@@ -156,7 +156,7 @@ export function glLoadTexture(
         (fence === true || keepBase === false) && !(alpha && palIdx === 255)
       ) {
         // A world layer is opaque black elsewhere: its alpha 1 tells the
-        // shader the base was blacked out (materials.ts _worldTexel). A
+        // shader the base was blacked out (materials/surfaces.ts _worldTexel). A
         // fence's is Ironwail's d_8to24table_fbright_fence, which
         // texmgrAlphaEdgeFix averages in. A skin's alpha is its mask.
         fbRgba[i * 4 + 3] = 255;

@@ -2,13 +2,20 @@
 // clients on Icaro's base, each in a child process. Network test: run by
 // `deno task test-net`. Deno's sanitizers fail a test that leaves a child
 // process running. The tolerances between two runs are the README's.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
+import type {
+  netplay_client_result_t,
+  netplay_move_command_t,
+} from "../../tools/netplay/client_child.ts";
 import { netplay_run } from "../../tools/netplay/run.ts";
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 
-const tap = (from, to, cmd) => [
+const tap = (
+  from: number,
+  to: number,
+  cmd: string,
+): netplay_move_command_t[] => [
   { at: from, cmd: "+" + cmd },
   { at: to, cmd: "-" + cmd },
 ];
@@ -36,7 +43,7 @@ const SCRIPT = {
 };
 
 /** Throws unless a and b differ by no more than tolerance */
-function within(a, b, tolerance, what) {
+function within(a: number, b: number, tolerance: number, what: string) {
   assert(
     Math.abs(a - b) <= tolerance,
     what + ": " + a + " against " + b + ", more than " + tolerance + " apart",
@@ -44,7 +51,7 @@ function within(a, b, tolerance, what) {
 }
 
 Deno.test("three clients, one lagged and lossy, sign on and measure, and a rerun agrees", async () => {
-  await TD_WithBasePak(async (pak) => {
+  await TD_WithBasePak(async (pak: string) => {
     const result = await netplay_run(SCRIPT, { pak });
     assertEqual(result.seed, 3);
     assertEqual(result.results.length, 2, "runs");
@@ -73,8 +80,11 @@ Deno.test("three clients, one lagged and lossy, sign on and measure, and a rerun
     const [first, second] = result.results;
     for (const [i, a] of first.clients.entries()) {
       const b = second.clients[i];
-      const near = (pick, tolerance, what) =>
-        within(pick(a), pick(b), tolerance, "client " + i + " " + what);
+      const near = (
+        pick: (client: netplay_client_result_t) => number,
+        tolerance: number,
+        what: string,
+      ) => within(pick(a), pick(b), tolerance, "client " + i + " " + what);
       near((c) => c.predictionError.mean, 2, "mean prediction error");
       near((c) => c.remoteSteps.mean, 2, "mean remote step");
       near((c) => c.travelled, 150, "travelled");
@@ -87,7 +97,7 @@ Deno.test("three clients, one lagged and lossy, sign on and measure, and a rerun
 });
 
 Deno.test("a client that fails stops the room and every client", async () => {
-  await TD_WithBasePak(async (pak) => {
+  await TD_WithBasePak(async (pak: string) => {
     const error = await netplay_run({
       seconds: 1,
       settle: 0,
@@ -117,6 +127,7 @@ Deno.test("a 72 Hz room reports its frames, a socket-lagged client its true ping
   for (const { health, ping, inputs, errors, frames, loss } of clients) {
     assert(health > 0, "alive on a spawn of its own: " + health);
     assert(ping >= 200 && ping < 300, "the round trip it measures: " + ping);
+    assertExists(inputs, "the probe's inputs");
     assertEqual(inputs.impulse.arrived, inputs.impulse.sent, "impulses");
     assertEqual(inputs.tap.arrived + inputs.hold.arrived, 2, "jumps");
     assert(errors.length > 100 && frames > 200, "samples");

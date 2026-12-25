@@ -563,8 +563,8 @@ export const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
 /** The most lightmap pages a map may have. */
 export const MAX_SANITY_LIGHTMAPS = 1 << 20;
 /**
- * The dynamic lights' plane of a page (materials.ts), after the style planes
- * 0 to 2, of which a map has lightmapPlanes.
+ * The dynamic lights' plane of a page (materials/lightmap_nodes.ts), after the
+ * style planes 0 to 2, of which a map has lightmapPlanes.
  */
 export const LM_DLIGHT = 3;
 

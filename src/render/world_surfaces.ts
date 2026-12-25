@@ -7,7 +7,8 @@
 // web-only (warmup.ts).
 
 import * as THREE from "three";
-import { glCreateAliasMaterial, glSetWaterWarpTime } from "./materials.ts";
+import { glCreateAliasMaterial } from "./materials/alias.ts";
+import { glSetWaterWarpTime } from "./materials/surfaces.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
