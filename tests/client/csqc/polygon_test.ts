@@ -2,9 +2,8 @@
 // are called through the client VM's table, as the interpreter does, from a
 // synthetic program; the engine runs headless and the 2D list and the scene's
 // polygons are read back.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -13,26 +12,20 @@ import {
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
-  clLoadCSProgsFrom,
-  clShutdownCSProgs,
-} from "../../../src/client/csqc/program.ts";
+  builtinNumber as byName,
+  callBuiltin,
+  callWithParms,
+  loadFullProgram,
+  type Parm,
+} from "../../support/csqc_vm.ts";
+import { clShutdownCSProgs } from "../../../src/client/csqc/program.ts";
 import { csqcView } from "../../../src/client/csqc/view.ts";
-import { cl, cls } from "../../../src/client/session.ts";
-import { clIcaro } from "../../../src/client/net/parse/state.ts";
-import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { OFS_PARM0, OFS_RETURN, OP_DONE } from "../../../src/vm/opcodes.ts";
-import {
-  clQcvm,
-  prGlobalFloat,
-  prGlobalVector,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
-} from "../../../src/vm/progs.ts";
-import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
+import { OP_DONE } from "../../../src/vm/opcodes.ts";
+import { clQcvm } from "../../../src/vm/progs.ts";
 import {
   D2D_B_BLEND,
   D2D_BATCH_INTS,
@@ -65,18 +58,18 @@ const { drawFill } = await import("../../../src/ui/primitives.ts");
 const { drawInit } = await import("../../../src/ui/draw_init.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 
-await TD_WithBasePak((pak0) =>
+await TD_WithBasePak((pak0: string) =>
   headlessInit(contentGame, { pak: pak0, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
-globalThis.window ??= { devicePixelRatio: 1 };
+stubWindow({ devicePixelRatio: 1 });
 drawInit();
 
 /** A .lmp of w x h in the loose files */
-function addPic(name, w, h) {
+function addPic(name: string, w: number, h: number) {
   const data = new Uint8Array(8 + w * h);
   const view = new DataView(data.buffer);
   view.setInt32(0, w, true);
@@ -105,55 +98,14 @@ function load() {
   for (const name of BY_NAME) w.builtin(name, 0);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
-  cls.demoplayback = true;
-  cl.protocol = PROTOCOL_VERSION;
-  try {
-    assert(
-      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
-      "the program didn't load",
-    );
-  } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
-    cl.protocol = protocol;
-  }
+  loadFullProgram(data);
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
+/** Calls builtin num, which returns a float */
+const bi = (num: number, ...parms: Parm[]): number =>
+  callBuiltin(num, ...parms).f;
 
-/** The number a by-name builtin (`= #0`) was bound to */
-function byName(name) {
-  const f = inVM(() =>
-    clQcvm.prFunctions.find((f) => prGetString(f.sName) === name)
-  );
-  assert(f !== undefined && f.firstStatement < 0, name + " is bound");
-  return -f.firstStatement;
-}
-
-/** Calls builtin num with parms: a number, { v } (vector) or { s } (string) */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("v" in p) prGlobalVector(ofs).set(p.v);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    return prGlobalFloat(OFS_RETURN);
-  });
-}
-
-function withProgram(fn) {
+function withProgram<T>(fn: () => T): T {
   load();
   scenePolyClear();
   try {
@@ -164,11 +116,12 @@ function withProgram(fn) {
   }
 }
 
-const quad = (q) => Array.from(d2dList.pos.subarray(q * 8, q * 8 + 8));
-const blendOf = (b) => d2dList.batches[b * D2D_BATCH_INTS + D2D_B_BLEND];
+const quad = (q: number) => Array.from(d2dList.pos.subarray(q * 8, q * 8 + 8));
+const blendOf = (b: number) =>
+  d2dList.batches[b * D2D_BATCH_INTS + D2D_B_BLEND];
 
 /** One polygon of three vertices, the first at (x, y, z) */
-function triangle(x, y, z, rgb = [1, 1, 1], alpha = 1) {
+function triangle(x: number, y: number, z: number, rgb = [1, 1, 1], alpha = 1) {
   bi(N.R_PolygonVertex, { v: [x, y, z] }, { v: [0, 0, 0] }, { v: rgb }, alpha);
   bi(
     N.R_PolygonVertex,
@@ -302,19 +255,9 @@ Deno.test("drawcolorcodedstring draws with its flag", () =>
   withProgram(() => {
     const { pfClDrawcolorcodedstring } = pfDraw;
     drawBeginFrame();
-    const call = (...parms) =>
-      inVM(() => {
-        parms.forEach((p, k) => {
-          const ofs = OFS_PARM0 + k * 3;
-          if (typeof p === "number") prSetGlobalFloat(ofs, p);
-          else if ("v" in p) prGlobalVector(ofs).set(p.v);
-          else prSetGlobalInt(ofs, prAppendString(p.s));
-        });
-        clQcvm.prArgc = parms.length;
-        pfClDrawcolorcodedstring();
-        return prGlobalFloat(OFS_RETURN);
-      });
-    const args = (flag) => [
+    const call = (...parms: Parm[]) =>
+      callWithParms(pfClDrawcolorcodedstring, ...parms).f;
+    const args = (flag: number): Parm[] => [
       { v: [10, 10, 0] },
       { s: "A^1B" },
       { v: [8, 8, 0] },
@@ -337,9 +280,9 @@ Deno.test("drawcolorcodedstring draws with its flag", () =>
 
 Deno.test("drawcolorcodedstring in a font skips a leading prefix as stringwidth does", async () => {
   load();
-  let finish = null;
+  const loaded = Promise.withResolvers<boolean>();
   csqcFontSetBackend({
-    load: () => new Promise((resolve) => (finish = () => resolve(true))),
+    load: () => loaded.promise,
     glyph: (_family, px) => ({
       width: 4,
       height: 4,
@@ -354,7 +297,7 @@ Deno.test("drawcolorcodedstring in a font skips a leading prefix as stringwidth 
   try {
     pak.comAddVirtualFile("fonts/poly.ttf", new Uint8Array([1, 2, 3]));
     const slot = csqcFontLoad("poly", "fonts/poly", "16", -1);
-    finish();
+    loaded.resolve(true);
     await Promise.resolve();
     await Promise.resolve();
     const off = 3 * 40;

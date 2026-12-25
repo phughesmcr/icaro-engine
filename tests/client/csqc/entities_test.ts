@@ -3,9 +3,13 @@
 // The programs are built by synthetic_progs.ts and the builtins are called
 // through the client VM's table, as the interpreter does; the engine runs
 // headless.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -16,10 +20,17 @@ import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { keptAfterGc } from "../../support/force_gc.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import { required } from "../../support/required.ts";
 import {
-  clLoadCSProgsFrom,
-  clShutdownCSProgs,
-} from "../../../src/client/csqc/program.ts";
+  callBuiltin as bi,
+  edict,
+  inVM,
+  loadFullProgram,
+  ref,
+  spawnEdict as spawn,
+} from "../../support/csqc_vm.ts";
+import { clShutdownCSProgs } from "../../../src/client/csqc/program.ts";
 import {
   csqcAddEntities,
   csqcModel,
@@ -31,17 +42,10 @@ import {
   csqcViewBeginFrame,
   csqcViewEndFrame,
 } from "../../../src/client/csqc/view.ts";
-import {
-  cl,
-  clEntities,
-  cls,
-  clVisedicts,
-} from "../../../src/client/session.ts";
+import { cl, clEntities, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import {
   PE_UPDATE_BACKUP,
-  PROTOCOL_VERSION,
   PS_BSP,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import {
@@ -61,35 +65,24 @@ import {
   CONTENTS_SOLID,
 } from "../../../src/sim/model/bspfile.ts";
 import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
+import { edBlock, type Edict } from "../../../src/vm/edict_mem.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,
   ev_function,
   ev_string,
-  OFS_PARM0,
-  OFS_RETURN,
   OP_ADD_F,
   OP_DONE,
   OP_RETURN,
 } from "../../../src/vm/opcodes.ts";
-import {
-  clQcvm,
-  prGlobalFloat,
-  prGlobalInt,
-  prGlobalStruct,
-  prGlobalVector,
-  progsDeps,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
-} from "../../../src/vm/progs.ts";
+import { clQcvm, prGlobalStruct, progsDeps } from "../../../src/vm/progs.ts";
 import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
@@ -157,7 +150,7 @@ function load() {
       "lerpfrac",
       "frame3",
       "lerpfrac3",
-    ]
+    ] as const
   ) {
     w.field(name, ev_float, F[name]);
   }
@@ -175,20 +168,7 @@ function load() {
     () => [[OP_ADD_F, touches, one, touches], [OP_DONE]],
   );
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
-  // a demo's program is full
-  cls.demoplayback = true;
-  cl.protocol = PROTOCOL_VERSION;
-  try {
-    assert(
-      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
-      "the program didn't load",
-    );
-  } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
-    cl.protocol = protocol;
-  }
+  loadFullProgram(data);
   return {
     touches: () => clQcvm.prGlobalsFloat[touches],
     networkEntity: () => clQcvm.prGlobalsFloat[networkEntity],
@@ -197,43 +177,7 @@ function load() {
   };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
-
-/**
- * Calls builtin num with parms: a number (float), { i } (int or edict), { v }
- * (vector) or { s } (string). Returns the return value, read three ways.
- */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("i" in p) prSetGlobalInt(ofs, p.i);
-      else if ("v" in p) prGlobalVector(ofs).set(p.v);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    return {
-      f: prGlobalFloat(OFS_RETURN),
-      i: prGlobalInt(OFS_RETURN),
-      s: prGetString(prGlobalInt(OFS_RETURN)),
-    };
-  });
-}
-
-const edict = (n) => clQcvm.edictTable.edicts[n];
-const spawn = () => edict(bi(N.spawn).i);
-const ref = (ed) => ({ i: ed.index });
-
-function withProgram(fn) {
+function withProgram<T>(fn: (program: ReturnType<typeof load>) => T): T {
   const program = load();
   try {
     return fn(program);
@@ -246,7 +190,7 @@ Deno.test("csqc models: the server's list first, then the program's own, negated
   withProgram(() => {
     const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
     assert(i > 1, "the map has a model");
-    const name = cl.modelPrecache[i].name;
+    const { name } = required(cl.modelPrecache[i]);
     inVM(() => {
       assertEqual(csqcPrecacheModel(name), i, "a server's model is its index");
       assertEqual(csqcPrecacheModel(""), 0);
@@ -255,7 +199,7 @@ Deno.test("csqc models: the server's list first, then the program's own, negated
       try {
         const own = csqcPrecacheModel(name);
         assert(own < 0, "the program's own model is negative");
-        assertEqual(csqcModel(own).name, name);
+        assertEqual(csqcModel(own)?.name, name);
         assertEqual(csqcPrecacheModel(name), own, "once");
       } finally {
         cl.modelPrecache[i] = saved;
@@ -271,7 +215,7 @@ Deno.test("csqc models: the server's list first, then the program's own, negated
     // the server's setmodel box: +/-16 for an alias model, real bounds only
     // under sv_gameplayfix_setmodelrealbox
     const mod = inVM(() => csqcModel(i));
-    if (mod.type === mod_alias) {
+    if (mod?.type === mod_alias) {
       assertEqual(Array.from(e.v.mins).join(), "-16,-16,-16", "alias box");
       assertEqual(Array.from(e.v.maxs).join(), "16,16,16", "alias box");
     }
@@ -377,13 +321,13 @@ Deno.test("csqc edicts: the searches take any start, and chain through .chain or
     assertEqual(bi(N.findfloat, world, { i: past.i + 1 }, 8).i, 0);
     assertEqual(bi(N.findflags, world, { i: past.i + 1 }, 8).i, 0);
 
-    const chain = (head, next) => {
-      const list = [];
+    const chain = (head: number, next: (e: Edict) => number) => {
+      const list: number[] = [];
       for (let e = head; e !== 0; e = next(edict(e))) list.push(e);
       return list.join();
     };
-    const viaChain = (e) => e.v.chain;
-    const viaField = (e) => e._intView[F.tag_entity];
+    const viaChain = (e: Edict) => e.v.chain;
+    const viaField = (e: Edict) => e._intView[F.tag_entity];
     const field = { i: F.tag_entity };
     // the world is never in a chain, so its own link stays
     edict(0)._intView[F.tag] = red;
@@ -413,7 +357,7 @@ Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .
     const a = spawn();
     const b = spawn();
     const far = spawn();
-    for (const [e, x] of [[a, 0], [b, 20], [far, 500]]) {
+    for (const [e, x] of [[a, 0], [b, 20], [far, 500]] as const) {
       bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });
       bi(N.setorigin, ref(e), { v: [x, 0, 0] });
       e.v.solid = 2;
@@ -436,7 +380,7 @@ Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .
 Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the program's edicts", () =>
   withProgram(() => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
-    const at = (x) => ({ v: [start[0] + x, start[1], start[2]] });
+    const at = (x: number) => ({ v: [start[0] + x, start[1], start[2]] });
     assertEqual(bi(N.pointcontents, at(0)).f, -1, "the map is open here");
 
     // an entity's owner is 0, the world, so the world as `ignore` skips them all
@@ -486,7 +430,7 @@ Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the prog
 Deno.test("csqc world: traces stop at the server's brush entities, naming the world", () =>
   withProgram((program) => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
-    const at = (x) => ({ v: [start[0] + x, start[1], start[2]] });
+    const at = (x: number) => ({ v: [start[0] + x, start[1], start[2]] });
     // solid from 8 units either side of the entity's origin
     const slab = makeHull({
       firstclipnode: 0,
@@ -497,13 +441,13 @@ Deno.test("csqc world: traces stop at the server's brush entities, naming the wo
         { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
       ],
     });
-    const wall = {
+    const wall = makeModel({
       name: "*99",
       type: mod_brush,
       hulls: [slab, slab, slab],
       mins: Float32Array.of(-8, -8, -8),
       maxs: Float32Array.of(8, 8, 8),
-    };
+    });
     // the snapshot the client deltas from next is put back as it was. Its
     // sequence may be 0, which the client takes for none: the same slot's
     // next is set meanwhile.
@@ -600,7 +544,7 @@ Deno.test("csqc world: touchtriggers runs the touch of the trigger the entity is
   }));
 
 // a scene, over three engine entities
-function withScene(fn) {
+function withScene<T>(fn: (engine: Entity[]) => T): T {
   const engine = [new Entity(), new Entity(), new Entity()];
   const saved = clVisedicts.slice(0, 3);
   const count = clState.clNumvisedicts;
@@ -644,8 +588,8 @@ Deno.test("csqc scene: addentities offers the engine's entities, then the edicts
       assert(clVisedicts[1] === engine[1]);
       inVM(() => csqcAddEntities(1));
       assertEqual(clState.clNumvisedicts, 4, "only the mask's edict");
-      const ent = clVisedicts[3];
-      assertEqual(ent.model.name, cl.modelPrecache[i].name);
+      const ent = required(clVisedicts[3]);
+      assertEqual(ent.model?.name, cl.modelPrecache[i]?.name);
       assertEqual(ent.origin[0] + ent.origin[1] + ent.origin[2], 6);
       assertEqual(ent.origin[2], 3);
       assertEqual(ent.angles[1], 90);
@@ -688,7 +632,7 @@ Deno.test("csqc scene: a third frame's weight is blended with the heaviest of th
       e._floatView[F.lerpfrac3] = 0.6;
       csqcViewAddEntities(1);
       inVM(() => csqcAddEntities(1));
-      const ent = clVisedicts[clState.clNumvisedicts - 1];
+      const ent = required(clVisedicts[clState.clNumvisedicts - 1]);
       // weights 0.3, 0.1 and 0.6: the third and the first are blended
       assertEqual(ent.frame, 3);
       assertEqual(ent.frame2, 1);
@@ -696,7 +640,7 @@ Deno.test("csqc scene: a third frame's weight is blended with the heaviest of th
       // with no third weight nothing changes
       e._floatView[F.lerpfrac3] = 0;
       inVM(() => csqcAddEntities(1));
-      const plain = clVisedicts[clState.clNumvisedicts - 1];
+      const plain = required(clVisedicts[clState.clNumvisedicts - 1]);
       assertEqual(plain.frame, 1);
       assertEqual(plain.frame2, 2);
     })
@@ -704,9 +648,7 @@ Deno.test("csqc scene: a third frame's weight is blended with the heaviest of th
 
 Deno.test("csqc scene: the engine's list is back at the frame's end", () =>
   withProgram(() => {
-    let engine;
-    withScene((e) => {
-      engine = e;
+    withScene((engine) => {
       const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
       const ed = spawn();
       bi(N.setmodelindex, ref(ed), i);
@@ -735,7 +677,7 @@ Deno.test("csqc scene: an attached entity is offset in its parent's axes", () =>
       bi(N.setattachment, ref(child), ref(parent), { s: "" });
       assertEqual(child._intView[F.tag_entity], parent.index);
       inVM(() => csqcAddEntities(1));
-      const ent = clVisedicts[0];
+      const ent = required(clVisedicts[0]);
       // the parent faces +y: the child's forward offset is along it
       assert(Math.abs(ent.origin[0] - 100) < 1e-3, "x " + ent.origin[0]);
       assert(Math.abs(ent.origin[1] - 10) < 1e-3, "y " + ent.origin[1]);
@@ -774,7 +716,8 @@ Deno.test("csqc unload: the areanodes let go of the program's word block", async
       e.v.solid = k === 0 ? 1 : 2; // a SOLID_TRIGGER, then SOLID_BBOXes
       bi(N.setorigin, ref(e), { v: [start[0] + 8 * k, start[1], start[2]] });
     }
-    const buffer = clQcvm.edictTable.edicts.block.ints.buffer;
+    const { edicts } = clQcvm.edictTable;
+    const buffer = required(edBlock(required(edicts))).ints.buffer;
     clShutdownCSProgs();
     return new WeakRef(buffer);
   })();
