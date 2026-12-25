@@ -191,7 +191,7 @@ export const m_filter = {
   flags: URL_SAFE,
 };
 
-// STATE CLEARING (vid_win.c ClearAllStates / in_win.c IN_ClearStates)
+// STATE CLEARING (in_win.c IN_ClearStates)
 
 /** @see WinQuake/in_win.c IN_ClearStates */
 export function inClearStates(): void {
