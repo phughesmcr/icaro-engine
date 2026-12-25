@@ -188,6 +188,29 @@ function counting_renderer(count: FrameCount): Renderer {
 }
 
 Deno.test({
+  name: "agent screen: the 2D layer is drawn only when it is asked for",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
+    const renderer = counting_renderer({ frames: 0, reads: [] });
+    const skipped: boolean[] = [];
+    renderer.endFrame = () => {
+      skipped.push(d2dPassSkipped());
+    };
+    clState.clRenderer = renderer;
+    try {
+      agentScreenRGBA(gl, true, 64, 48);
+      agentScreenRGBA(gl, false, 64, 48);
+      agentScreenshot(gl, 64);
+      assert(skipped.join() === "false,true,false", "skipped: " + skipped);
+      assert(!d2dPassSkipped(), "left skipping");
+    } finally {
+      clState.clRenderer = null;
+    }
+  },
+});
+
+Deno.test({
   name: "agent screen: a step with render false draws nothing",
   ...ENGINE_TEST,
   fn: async () => {
