@@ -1,17 +1,21 @@
 // The base's six help pages, gfx/help0.lmp-help5.lmp (web-only tooling): what
 // F1 shows with Quake's game module (src/games/quake/menu.ts mHelpDraw draws
 // them at (0, 0), full screen); Icaro's has no help screen. Each is
-// 320x200, opaque: a slate panel, a title set large (bigfont.js) and lines of
+// 320x200, opaque: a slate panel, a title set large (bigfont.ts) and lines of
 // the console font (the conchars lump, 8x8 cells, 36 columns at most). The
 // text states the default key bindings of src/games/quake/default_cfg.ts.
 
-import { Text_Pic, Text_Width } from "./bigfont.js";
-import { Dither, Hash2, Image, Qpic_Make, TRANSPARENT } from "./raster.js";
+import type { Glyphs } from "./glyphs.ts";
+import type { PakFile } from "./lump.ts";
+import { Text_Pic, Text_Width } from "./bigfont.ts";
+import { Dither, Hash2, Image, Qpic_Make, TRANSPARENT } from "./raster.ts";
 
 const TITLE_RAMP = [192, 193, 194, 195, 196, 197, 198, 199];
 
-/** [title, lines]: a line may be "key|what it does" */
-const PAGES = [
+/** A line may be "key|what it does" */
+type HelpPage = readonly [title: string, lines: readonly string[]];
+
+const PAGES: readonly HelpPage[] = [
   [
     "Icaro",
     [
@@ -96,7 +100,14 @@ const PAGES = [
 ];
 
 /** Draws text with the conchars lump's own pixels (ink and shadow) */
-function drawChars(image, conchars, text, x, y, colourHalf) {
+function drawChars(
+  image: Image,
+  conchars: Uint8Array,
+  text: string,
+  x: number,
+  y: number,
+  colourHalf: boolean,
+): void {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i) + (colourHalf ? 128 : 0);
     const ox = (code & 15) * 8;
@@ -111,7 +122,7 @@ function drawChars(image, conchars, text, x, y, colourHalf) {
 }
 
 /** The page's slate background and its frame */
-function background(image) {
+function background(image: Image): void {
   const w = image.width;
   const h = image.height;
   for (let y = 0; y < h; y++) {
@@ -134,8 +145,8 @@ function background(image) {
 }
 
 /** The six pages: an array of { name, data } ("gfx/help0.lmp"...) */
-export function Help_Build(glyphs, conchars) {
-  const out = [];
+export function Help_Build(glyphs: Glyphs, conchars: Uint8Array): PakFile[] {
+  const out: PakFile[] = [];
   for (let n = 0; n < PAGES.length; n++) {
     const [heading, lines] = PAGES[n];
     const image = new Image(320, 200, 34);

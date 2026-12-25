@@ -4,36 +4,46 @@
 // between platforms and V8 versions, so the pak's SHA-256 holds
 // everywhere. Images are 8-bit palette indices.
 
+/** Whether a point is inside a shape */
+export type Inside = (x: number, y: number) => boolean;
+
+/** The palette index of a pixel */
+export type Shade = (x: number, y: number) => number;
+
 /** The index qpics treat as transparent (Quake's 255) */
 export const TRANSPARENT = 255;
 
 /** A width x height image of palette indices, filled with one index */
 export class Image {
-  constructor(width, height, fill) {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array;
+
+  constructor(width: number, height: number, fill: number) {
     this.width = width;
     this.height = height;
     this.data = new Uint8Array(width * height).fill(fill);
   }
 
   /** Sets a pixel; coordinates outside the image are ignored */
-  set(x, y, c) {
+  set(x: number, y: number, c: number): void {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
     this.data[y * this.width + x] = c;
   }
 
-  get(x, y) {
+  get(x: number, y: number): number {
     return this.data[y * this.width + x];
   }
 
   /** Fills x0 <= x < x1, y0 <= y < y1 */
-  rect(x0, y0, x1, y1, c) {
+  rect(x0: number, y0: number, x1: number, y1: number, c: number): void {
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) this.set(x, y, c);
     }
   }
 
   /** Fills the w x h rectangle whose top left pixel is (x, y) */
-  fill(x, y, w, h, c) {
+  fill(x: number, y: number, w: number, h: number, c: number): void {
     this.rect(x, y, x + w, y + h, c);
   }
 
@@ -42,7 +52,7 @@ export class Image {
    * inside(px, py) describes (px, py are the pixel centre); pick returns an
    * index, or -1 to leave the pixel alone.
    */
-  shape(inside, pick) {
+  shape(inside: Inside, pick: Shade): void {
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (inside(x + 0.5, y + 0.5) === false) continue;
@@ -57,7 +67,12 @@ export class Image {
  * Draws a mask (one byte per pixel of image, 0 empty): outlines it in 8
  * directions with outline, then colours its pixels shade(x, y).
  */
-export function paintMask(image, mask, outline, shade) {
+export function paintMask(
+  image: Image,
+  mask: Uint8Array,
+  outline: number,
+  shade: Shade,
+): void {
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
       if (mask[y * image.width + x] === 0) continue;
@@ -81,7 +96,13 @@ export function paintMask(image, mask, outline, shade) {
 }
 
 /** True when (x, y) is inside the circle at (cx, cy) of radius r */
-export function inCircle(x, y, cx, cy, r) {
+export function inCircle(
+  x: number,
+  y: number,
+  cx: number,
+  cy: number,
+  r: number,
+): boolean {
   const dx = x - cx;
   const dy = y - cy;
   return dx * dx + dy * dy <= r * r;
@@ -91,7 +112,11 @@ export function inCircle(x, y, cx, cy, r) {
  * Even-odd point in polygon; pts is [x0, y0, x1, y1, ...]. Uses only
  * comparisons, subtraction, multiplication and division.
  */
-export function inPolygon(x, y, pts) {
+export function inPolygon(
+  x: number,
+  y: number,
+  pts: readonly number[],
+): boolean {
   let inside = false;
   const n = pts.length / 2;
   for (let i = 0, j = n - 1; i < n; j = i++) {
@@ -105,7 +130,7 @@ export function inPolygon(x, y, pts) {
 }
 
 /** An integer hash of a position and a seed, 0 to 2^32 - 1 */
-export function Hash2(x, y, seed) {
+export function Hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^
     Math.imul(seed | 0, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
@@ -120,12 +145,18 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  * Picks between two palette indices lo and hi for a fraction t16 (0 to 16) of
  * hi, with ordered dithering at (x, y).
  */
-export function Dither(x, y, lo, hi, t16) {
+export function Dither(
+  x: number,
+  y: number,
+  lo: number,
+  hi: number,
+  t16: number,
+): number {
   return BAYER4[(y & 3) * 4 + (x & 3)] < t16 ? hi : lo;
 }
 
 /** A qpic lump: int32 width, int32 height (little-endian), then the indices */
-export function Qpic_Make(image) {
+export function Qpic_Make(image: Image): Uint8Array {
   const out = new Uint8Array(8 + image.data.length);
   const view = new DataView(out.buffer);
   view.setInt32(0, image.width, true);

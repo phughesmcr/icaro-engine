@@ -1,6 +1,6 @@
 // The base's status bar art (web-only tooling): every gfx.wad lump that
 // sbarInit (src/games/quake/status_bar.ts) loads for standard Quake. All of it is
-// drawn by code in palette indices of Quake's palette (see raster.js).
+// drawn by code in palette indices of Quake's palette (see raster.ts).
 //
 // Sizes follow status_bar.ts: the three bars are 320x24; the digits, faces, ammo and
 // armour pictures 24x24 (the digits are drawn 24 apart, right to left); the
@@ -13,7 +13,9 @@
 // the healthiest), each with a pain variant (face_p*, the head turned to the
 // side with the lenses flashing) and four powerup faces.
 
-import { Text_Draw } from "./bigfont.js";
+import type { Glyphs } from "./glyphs.ts";
+import type { PakFile, WadLump } from "./lump.ts";
+import { Text_Draw } from "./bigfont.ts";
 import {
   Armor_Draw,
   Cells_Draw,
@@ -27,20 +29,22 @@ import {
   Rocket_Draw,
   Shells_Draw,
   Suit_Draw,
+  type ToneKey,
   Weapon_Draw,
   WEAPON_NAMES,
-} from "./icons.js";
-import { inSigilSun, inSigilWings } from "./gfx2d.js";
+} from "./icons.ts";
+import { inSigilSun, inSigilWings } from "./gfx2d.ts";
 import {
   Dither,
   Hash2,
   Image,
   inCircle,
   inPolygon,
+  type Inside,
   paintMask,
   Qpic_Make,
   TRANSPARENT,
-} from "./raster.js";
+} from "./raster.ts";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 
 const DIGIT_RAMP = [192, 193, 194, 195, 196, 197, 198, 199];
@@ -52,7 +56,14 @@ const ALERT_OUTLINE = 65;
  * Fills the shape (inside(x, y) at pixel centres) with a ramp from y0 to y1
  * and outlines it in 8 directions.
  */
-function shapeFill(image, inside, ramp, y0, y1, outline) {
+function shapeFill(
+  image: Image,
+  inside: Inside,
+  ramp: readonly number[],
+  y0: number,
+  y1: number,
+  outline: number,
+): void {
   const mask = new Uint8Array(image.width * image.height);
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
@@ -74,7 +85,12 @@ function shapeFill(image, inside, ramp, y0, y1, outline) {
  * the engine draws them 2 and 12 pixels from the digits beside them
  * (Sbar_IntermissionPicture's layout).
  */
-function numberLumps(glyphs, prefix, ramp, outline) {
+function numberLumps(
+  glyphs: Glyphs,
+  prefix: string,
+  ramp: readonly number[],
+  outline: number,
+): PakFile[] {
   const out = [];
   for (let d = 0; d < 10; d++) {
     const image = new Image(24, 24, TRANSPARENT);
@@ -119,7 +135,7 @@ function numberLumps(glyphs, prefix, ramp, outline) {
 // the bars
 
 /** The bar's own background: a slate gradient lit from above */
-function barBackground(image) {
+function barBackground(image: Image): void {
   for (let y = 0; y < image.height; y++) {
     const v = Math.floor((image.height - 1 - y) * 48 / (image.height - 1));
     const base = 33 + (v >> 4);
@@ -135,7 +151,7 @@ function barBackground(image) {
 }
 
 /** A sunk panel: dark inside, dark top and left edges, a lit bottom and right */
-function sunk(image, x, y, w, h) {
+function sunk(image: Image, x: number, y: number, w: number, h: number): void {
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       image.set(x + i, y + j, Dither(i + x, j + y, 32, 33, 6));
@@ -148,7 +164,7 @@ function sunk(image, x, y, w, h) {
 }
 
 /** A small gold diamond */
-function diamond(image, cx, cy) {
+function diamond(image: Image, cx: number, cy: number): void {
   image.shape(
     (x, y) => {
       const dx = x - cx;
@@ -160,7 +176,7 @@ function diamond(image, cx, cy) {
 }
 
 /** sbar: armour, face, health and ammo, in sunk panels (320x24) */
-function sbarLump() {
+function sbarLump(): Uint8Array {
   const image = new Image(320, 24, 34);
   barBackground(image);
   sunk(image, 0, 1, 98, 23); // armour: icon at 0, number at 24
@@ -176,7 +192,7 @@ function sbarLump() {
 }
 
 /** ammo cell i of the inventory bar: a small picture beside the count */
-function miniAmmo(image, i, x) {
+function miniAmmo(image: Image, i: number, x: number): void {
   switch (i) {
     case 0: // shells
       image.fill(x, 2, 3, 4, 231);
@@ -208,7 +224,7 @@ function miniAmmo(image, i, x) {
  * weapon slots (24 wide, the lightning gun's two slots one 48-wide slot), the
  * six items (16 wide from 192) and the four sigil pieces (8 wide from 288).
  */
-function ibarLump() {
+function ibarLump(): Uint8Array {
   const image = new Image(320, 24, 34);
   barBackground(image);
   for (let i = 0; i < 4; i++) {
@@ -224,7 +240,7 @@ function ibarLump() {
 }
 
 /** scorebar: the deathmatch and co-op scores bar (320x24), text goes on it */
-function scorebarLump() {
+function scorebarLump(): Uint8Array {
   const image = new Image(320, 24, 34);
   barBackground(image);
   sunk(image, 3, 3, 314, 19);
@@ -236,7 +252,7 @@ function scorebarLump() {
 // the faces
 
 /** Brightness 0-15 of every palette entry */
-function brightness(palette) {
+function brightness(palette: Uint8Array): Uint8Array {
   const out = new Uint8Array(256);
   for (let i = 0; i < 256; i++) {
     const lum = (palette[i * 3] * 3 + palette[i * 3 + 1] * 6 +
@@ -256,7 +272,7 @@ const SKIN = [
  * Draws one face into a 24x24 image. level 0-4 (0 healthy, 4 nearly dead),
  * pain turns the head and flashes the lenses.
  */
-function faceImage(level, pain) {
+function faceImage(level: number, pain: boolean): Image {
   const image = new Image(24, 24, 34);
   for (let y = 0; y < 24; y++) {
     for (let x = 0; x < 24; x++) {
@@ -266,17 +282,17 @@ function faceImage(level, pain) {
   const dx = pain ? -2 : 0;
   const skin = SKIN[level < 2 ? 0 : level < 4 ? 1 : 2];
   const cx = 12 + dx;
-  const inHead = (px, py) => {
+  const inHead = (px: number, py: number) => {
     const ex = (px - cx) / 7.6;
     const ey = (py - 13) / 8.6;
     return ex * ex + ey * ey <= 1;
   };
 
   // the wings: two fans of feathers at the cap's sides
-  const wing = (mirror) => {
-    const mx = (v) => mirror ? 24 - v + dx : v + dx;
+  const wing = (mirror: boolean) => {
+    const mx = (v: number) => mirror ? 24 - v + dx : v + dx;
     const pts = [4.6, 8.5, 0.3, 4.2, 1.2, 8, 0, 10.2, 1.6, 12, 4.6, 12.6];
-    const out = [];
+    const out: number[] = [];
     for (let i = 0; i < pts.length; i += 2) out.push(mx(pts[i]), pts[i + 1]);
     image.shape(
       (x, y) => inPolygon(x, y, out),
@@ -317,7 +333,7 @@ function faceImage(level, pain) {
   image.set(cx, 7, 109);
 
   // the goggles: two lenses with dark rims
-  const lens = (lx) => {
+  const lens = (lx: number) => {
     image.shape(
       (x, y) => inCircle(x, y, lx + dx, 12.6, 3.3),
       () => 4,
@@ -381,9 +397,9 @@ function faceImage(level, pain) {
 }
 
 /** The face, as a hologram: scanlines of the figure with bright edges */
-function ghost(image) {
+function ghost(image: Image): Image {
   const out = new Image(24, 24, 0);
-  const inFace = (x, y) => {
+  const inFace = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= 24 || y >= 24) return false;
     return image.get(x, y) !== Dither(x, y, 33, 34, 5 + (y >> 2));
   };
@@ -402,14 +418,18 @@ function ghost(image) {
 }
 
 /** Recolours an image by brightness through a 16-entry ramp (dark first) */
-function tint(image, bright, ramp) {
+function tint(
+  image: Image,
+  bright: Uint8Array,
+  ramp: readonly number[],
+): Image {
   for (let i = 0; i < image.data.length; i++) {
     image.data[i] = ramp[bright[image.data[i]]];
   }
   return image;
 }
 
-function faceLumps(palette) {
+function faceLumps(palette: Uint8Array): PakFile[] {
   const bright = brightness(palette);
   const gold = [];
   const violet = [];
@@ -445,7 +465,7 @@ function faceLumps(palette) {
  * Tone-to-index keys of the weapon sets: inv (plain), inv2 (selected, gold)
  * and inva1-5 (the pick-up flash: bright, then back to plain).
  */
-const WEAPON_KEYS = {
+const WEAPON_KEYS: Record<string, ToneKey> = {
   inv: [3, 5, 8, 11, 13, 94],
   inv2: KEYS.gold,
   inva1: [8, 12, 14, 254, 254, 254],
@@ -455,7 +475,7 @@ const WEAPON_KEYS = {
   inva5: [4, 9, 12, 14, 15, 109],
 };
 
-function weaponLumps() {
+function weaponLumps(): PakFile[] {
   const out = [];
   for (const weapon of WEAPON_NAMES) {
     const tones = Weapon_Draw(weapon);
@@ -466,9 +486,9 @@ function weaponLumps() {
   return out;
 }
 
-function itemLumps() {
-  const out = [];
-  const add = (name, tones, key) =>
+function itemLumps(): PakFile[] {
+  const out: PakFile[] = [];
+  const add = (name: string, tones: Image, key: ToneKey) =>
     out.push({ name: name, data: Icon_Pic(tones, key) });
   add("sb_key1", Key_Draw(), KEYS.silver);
   add("sb_key2", Key_Draw(), KEYS.gold);
@@ -491,7 +511,7 @@ function itemLumps() {
  * The four sigil pieces, 8x16: slices of one 32x16 emblem, the Icaro mark
  * (a sun above two raised wings), so the four collected runes make the picture.
  */
-function sigilLumps() {
+function sigilLumps(): PakFile[] {
   const emblem = new Image(32, 16, TRANSPARENT);
   shapeFill(
     emblem,
@@ -529,8 +549,8 @@ function sigilLumps() {
  * parsed console font; palette: the 768-byte palette (for the powerup faces'
  * tints).
  */
-export function Hud_Build(glyphs, palette) {
-  const lumps = [
+export function Hud_Build(glyphs: Glyphs, palette: Uint8Array): WadLump[] {
+  const lumps: PakFile[] = [
     ...numberLumps(glyphs, "num_", DIGIT_RAMP, DIGIT_OUTLINE),
     ...numberLumps(glyphs, "anum_", ALERT_RAMP, ALERT_OUTLINE),
     { name: "sbar", data: sbarLump() },
@@ -541,6 +561,5 @@ export function Hud_Build(glyphs, palette) {
     ...itemLumps(),
     ...sigilLumps(),
   ];
-  for (const lump of lumps) lump.type = WAD_TYP_QPIC;
-  return lumps;
+  return lumps.map((lump) => ({ ...lump, type: WAD_TYP_QPIC }));
 }

@@ -8,7 +8,7 @@ import {
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
 import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
-import { Base_ReadSources } from "../../content/base/gen/sources.js";
+import { Base_ReadSources } from "../../content/base/gen/sources.ts";
 
 /**
  * Icaro's base pak, built from content/base/ in memory, so it needs no data folder and

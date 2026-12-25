@@ -87,7 +87,7 @@ Software's art.
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start map through the base's palette,
   `content/base/gfx/palette.lmp`, which is Quake's (above). The font is the
-  base's own small lettering (`content/base/gen/webfont.js`), drawn for Icaro.
+  base's own small lettering (`content/base/gen/webfont.ts`), drawn for Icaro.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row
   under LibreQuake, which Icaro adds above the game's rows while in a game, in plain
   block letters drawn for Icaro as a text bitmap and built into the engine pak

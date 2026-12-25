@@ -3,19 +3,42 @@
 // font's own glyphs (content/base/fonts/small.glyphs) scaled by an integer, with a
 // proportional advance, a one-pixel outline and a top-to-bottom colour ramp.
 // There is no large-font lump: the engine draws these as pics, so the text is
-// baked into them here. Plain JavaScript with no Deno or Node API; integer
+// baked into them here. Plain TypeScript with no Deno or Node API; integer
 // arithmetic only, so the pak's SHA-256 holds on every platform.
 
-import { Image, paintMask, TRANSPARENT } from "./raster.js";
+import { type Glyphs, Glyphs_Get } from "./glyphs.ts";
+import { Image, paintMask, TRANSPARENT } from "./raster.ts";
+
+/** How Text_Pic sets its lines */
+type TextStyle =
+  & {
+    scale: number;
+    ramp: readonly number[];
+    outline: number;
+    /** How far down the first line's ink starts */
+    y0: number;
+    /** Widens the ink by one pixel to the right */
+    bold?: boolean;
+  }
+  & (
+    | { center: true }
+    | {
+      center: false;
+      /** Where each line starts, from the left */
+      x0: number;
+    }
+  );
 
 /** The space's width, in glyph columns, and the gap between glyphs */
 const SPACE_COLUMNS = 3;
 const GAP_COLUMNS = 1;
 
-const boundsCache = new WeakMap();
+/** A glyph's first and last inked columns; null when it has no ink */
+type Bounds = readonly [first: number, last: number] | null;
 
-/** [first, last] columns that hold ink, or null for a blank glyph */
-function glyphBounds(glyphs, code) {
+const boundsCache = new WeakMap<Glyphs, Map<number, Bounds>>();
+
+function glyphBounds(glyphs: Glyphs, code: number): Bounds {
   let cache = boundsCache.get(glyphs);
   if (cache === undefined) {
     cache = new Map();
@@ -23,10 +46,7 @@ function glyphBounds(glyphs, code) {
   }
   let bounds = cache.get(code);
   if (bounds !== undefined) return bounds;
-  const bits = glyphs.get(code);
-  if (bits === undefined) {
-    throw new Error("bigfont: no glyph for character code " + code);
-  }
+  const bits = Glyphs_Get(glyphs, code);
   let first = 8;
   let last = -1;
   for (let y = 0; y < 8; y++) {
@@ -42,7 +62,11 @@ function glyphBounds(glyphs, code) {
 }
 
 /** The width in pixels of text at a scale, without the outline */
-export function Text_Width(glyphs, text, scale) {
+export function Text_Width(
+  glyphs: Glyphs,
+  text: string,
+  scale: number,
+): number {
   let w = 0;
   for (let i = 0; i < text.length; i++) {
     const b = glyphBounds(glyphs, text.charCodeAt(i));
@@ -59,18 +83,18 @@ export function Text_Width(glyphs, text, scale) {
  * ink by one pixel to the right. Returns the width drawn.
  */
 export function Text_Draw(
-  image,
-  glyphs,
-  text,
-  x,
-  y,
-  scale,
-  ramp,
-  outline,
-  bold,
-) {
+  image: Image,
+  glyphs: Glyphs,
+  text: string,
+  x: number,
+  y: number,
+  scale: number,
+  ramp: readonly number[],
+  outline: number,
+  bold = false,
+): number {
   const mask = new Uint8Array(image.width * image.height);
-  const mark = (px, py) => {
+  const mark = (px: number, py: number) => {
     if (px < 0 || py < 0 || px >= image.width || py >= image.height) return;
     mask[py * image.width + px] = 1;
   };
@@ -82,7 +106,7 @@ export function Text_Draw(
       cx += (SPACE_COLUMNS + GAP_COLUMNS) * scale;
       continue;
     }
-    const bits = glyphs.get(code);
+    const bits = Glyphs_Get(glyphs, code);
     for (let gy = 0; gy < 8; gy++) {
       for (let gx = b[0]; gx <= b[1]; gx++) {
         if (bits[gy * 8 + gx] === 0) continue;
@@ -91,7 +115,7 @@ export function Text_Draw(
             const px = cx + (gx - b[0]) * scale + sx;
             const py = y + gy * scale + sy;
             mark(px, py);
-            if (bold === true) mark(px + 1, py);
+            if (bold) mark(px + 1, py);
           }
         }
       }
@@ -110,15 +134,20 @@ export function Text_Draw(
 
 /**
  * A transparent width x height picture of lines of text, one per pitch pixels
- * down from the top (the first line's ink starts y0 down). o: { scale, ramp,
- * outline, center (true to centre each line, else x0 from the left), x0, y0,
- * bold }.
+ * down from the top.
  */
-export function Text_Pic(glyphs, lines, width, height, pitch, o) {
+export function Text_Pic(
+  glyphs: Glyphs,
+  lines: readonly string[],
+  width: number,
+  height: number,
+  pitch: number,
+  o: TextStyle,
+): Image {
   const image = new Image(width, height, TRANSPARENT);
   for (let i = 0; i < lines.length; i++) {
     const w = Text_Width(glyphs, lines[i], o.scale);
-    const x = o.center === true ? Math.floor((width - w) / 2) : o.x0;
+    const x = o.center ? Math.floor((width - w) / 2) : o.x0;
     Text_Draw(
       image,
       glyphs,

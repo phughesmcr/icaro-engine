@@ -14,8 +14,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Base_ReadSources } from "./sources.js";
-import { Gfx_Build } from "./gfx.js";
+import { Base_ReadSources } from "./sources.ts";
+import { Gfx_Build } from "./gfx.ts";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
 import { BASE_ROOM_NAMES, Map_Describe } from "./map.js";

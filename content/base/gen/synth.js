@@ -3,7 +3,7 @@
 // clip is a plain object (content/base/sound/*.json), so the sounds are small text
 // descriptions and every number in them is readable.
 //
-// Like raster.js it uses only + - * / and comparisons (and floor, round, abs,
+// Like raster.ts it uses only + - * / and comparisons (and floor, round, abs,
 // min, max, which are exact): no sin, cos, pow, exp or sqrt, whose results may
 // differ between platforms and V8 versions, so the pak's SHA-256 holds
 // everywhere. The sine is a polynomial and the noise is an integer hash.
@@ -31,7 +31,7 @@
 //     vibrato   { rate, depth }: the frequency swings by depth Hz
 //     seed      the noise's seed (default: the layer's number)
 
-import { Hash2 } from "./raster.js";
+import { Hash2 } from "./raster.ts";
 import { WAV_RATE } from "../../../tools/formats/wav.js";
 
 const TWO_PI = 6.283185307179586;

@@ -90,7 +90,7 @@ import {
   Map_Describe,
 } from "../gen/map.js";
 import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
 import { handPack } from "../../../tests/support/hand_pack.ts";
 await import("../../../tests/support/model_bind.ts");

@@ -19,7 +19,7 @@ const PORTAL_PAK_FILES = [
 ];
 
 /**
- * sources: the Map content/base/gen/sources.js's Base_ReadSources returns for
+ * sources: the Map content/base/gen/sources.ts's Base_ReadSources returns for
  * content/portal/. Returns the pak's bytes; throws when a file is missing.
  */
 export function Portal_Build(sources) {
