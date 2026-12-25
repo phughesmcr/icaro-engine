@@ -19,7 +19,8 @@ export const netFraming = await import(
 export const netQsocket = await import("../../src/net/socket_pool.ts");
 export const { netState } = await import("../../src/net/globals.ts");
 export const { Client, svs } = await import("../../src/server/state.ts");
-const { fakeNetDriver, useSockets } = await import("./net_sockets.ts");
+const { useSockets } = await import("./net_sockets.ts");
+const { fakeNetDriver } = await import("./fake_net_driver.ts");
 
 export const { netMessage } = await import(
   "../../src/net/framing.ts"

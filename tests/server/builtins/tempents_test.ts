@@ -1,7 +1,6 @@
 // The te_* builtins: what each sends, the client reads whole.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -22,6 +21,7 @@ const { qcvm } = await import("../../../src/vm/progs.ts");
 const { OFS_PARM0 } = await import("../../../src/vm/opcodes.ts");
 const { sv, svs } = await import("../../../src/server/state.ts");
 const { serverState } = await import("../../support/server_state.ts");
+const { makeClient } = await import("../../support/sv_client_fixtures.ts");
 const { prExtbuiltins } = await import(
   "../../../src/server/builtins/server_builtins.ts"
 );
@@ -38,7 +38,7 @@ const NOT_TEMP_ENTITIES = new Set([
 ]);
 
 // the temp entity each builtin names
-const CODES = {
+const CODES: Record<string, number> = {
   te_spike: 0,
   te_superspike: 1,
   te_gunshot: 2,
@@ -89,12 +89,11 @@ Deno.test("the client reads each te_ builtin's temp entity whole", () => {
     qcvm.prGlobalsFloat = new Float32Array(globals);
     qcvm.prGlobalsInt = new Int32Array(globals);
     serverState.sv = sv;
-    sv.protocolflags = 0;
     sv.worldmodel = null;
     sv.edicts = prAllocEdicts(1, 105);
     sv.numEdicts = sv.maxEdicts = 1;
     // one player, whose datagram the PVS sends go to
-    const player = { active: true, edict: { v: {} } };
+    const player = makeClient({ active: true, edict: sv.edicts[0] });
     svs.clients = [player];
     svs.maxclients = 1;
     let checked = 0;
@@ -169,18 +168,20 @@ Deno.test("the te_ builtins clamp, skip no particles, and send boxes by their mi
     },
     visdata: new Uint8Array([0b01, 0b10]),
   });
-  const at = (x) => ({
-    active: true,
-    edict: { v: { origin: new Float32Array([x, 0, 0]) } },
-    datagram: buf(),
-  });
+  const at = (x: number) => {
+    const edict = prAllocEdicts(1, 105)[0];
+    edict.v.origin[0] = x;
+    return makeClient({ active: true, edict, datagram: buf() });
+  };
   const [front, back] = [at(5), at(-5)];
-  const call = (name, ...parms) => {
+  const call = (name: string, ...parms: (number | number[])[]) => {
     qcvm.prGlobalsFloat.fill(0);
     parms.forEach((p, n) => qcvm.prGlobalsFloat.set([p].flat(), 4 + n * 3));
     szClear(front.datagram);
     szClear(back.datagram);
-    prExtbuiltins.find(([n]) => n === name)[1]();
+    const row = prExtbuiltins.find(([n]) => n === name);
+    assertExists(row, name);
+    row[1]();
     const b = front.datagram;
     return Array.from(b.data.subarray(0, b.cursize));
   };
@@ -189,14 +190,13 @@ Deno.test("the te_ builtins clamp, skip no particles, and send boxes by their mi
     qcvm.prGlobalsFloat = new Float32Array(globals);
     qcvm.prGlobalsInt = new Int32Array(globals);
     serverState.sv = sv;
-    sv.protocolflags = 0;
     sv.worldmodel = worldmodel;
     sv.datagram = buf();
     svs.clients = [front, back];
     svs.maxclients = 2;
 
     // coords are 4 bytes each: the radius follows the origin
-    const flash = (radius) =>
+    const flash = (radius: number) =>
       call("te_customflash", [5, 0, 0], radius, 1, [1, 1, 1])[14];
     assertEqual(flash(8), 1, "the least radius");
     assertEqual(flash(1e10), 255, "a huge radius");

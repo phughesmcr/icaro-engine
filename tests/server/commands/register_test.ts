@@ -1,9 +1,12 @@
 // server/commands/register.ts: a realm with the server's registrar and not the
 // page's (svInitClientCommands) has the page registrar's client commands, and
 // each makes its page half's checks.
-// @ts-nocheck: the commands' state is set up by hand
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
+import type {
+  CmdExecutionContext,
+  CmdSource,
+} from "../../../src/console/cmd_state.ts";
 
 // Load the renderer's module cycle in its safe order (tests/support/host_commands.ts).
 await import("../../../src/render/world_surfaces.ts");
@@ -26,8 +29,9 @@ const { Client, sv, svs, svUser } = await import(
 const { qcvm } = await import("../../../src/vm/progs.ts");
 const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const { FL_GODMODE } = await import("../../../src/sim/edict_constants.ts");
+const { zeroedGlobals } = await import("../../support/vm_words.ts");
 
-const printed = [];
+const printed: string[] = [];
 print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(args.length === 0 ? String(fmt) : sprintf(fmt, ...args)),
@@ -37,7 +41,7 @@ print.conSetPrintFunctions(
 const FORWARDED = "Cmd_ForwardToServer: client not initialized";
 
 /** Registers a realm's commands on a cleared command system. */
-function realm(register) {
+function realm(register: () => void) {
   resetConsole();
   cmd.cbufInit();
   cmd.cmdInit();
@@ -61,25 +65,28 @@ function serverRealm(game = quakeGame) {
 }
 
 /** What running text from source prints. */
-function run(text, source, client = null) {
+function run(
+  text: string,
+  source: CmdSource,
+  client: CmdExecutionContext["client"] = null,
+) {
   printed.length = 0;
   cmd.cmdExecuteString(text, source, { client });
   return printed.join("");
 }
 
 /** A client with a message buffer and a player edict. */
-function player(name) {
+function player(name: string) {
   const client = new Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   client.name = name;
-  client.edict = new Edict(1, 106);
-  return client;
+  return Object.assign(client, { edict: new Edict(1, 106) });
 }
 
 /** Runs fn with sv.active and svs.maxclients set (no clients to list). */
-function withServer(active, fn) {
-  const saved = [sv.active, svs.maxclients];
+function withServer(active: boolean, fn: () => void) {
+  const saved = [sv.active, svs.maxclients] as const;
   sv.active = active;
   svs.maxclients = 0;
   try {
@@ -143,7 +150,7 @@ Deno.test("status and kick run from the console while a server runs, and say is 
     assert(!run("kick someone", srcCommand).includes(FORWARDED), "kick");
   });
   const log = console.log;
-  const said = [];
+  const said: string[] = [];
   console.log = (s) => said.push(String(s));
   try {
     assert(!run("say hello", srcCommand).includes(FORWARDED), "say");
@@ -170,7 +177,7 @@ Deno.test("a client's command runs its server half", () => {
   client.privileged = true; // not a guest: cheats are allowed
   svUser.svPlayer = client.edict;
   const saved = qcvm.prGlobalStruct;
-  qcvm.prGlobalStruct = { deathmatch: 0 };
+  qcvm.prGlobalStruct = zeroedGlobals(); // deathmatch 0
   try {
     run("god", srcClient, client);
     assert((client.edict.v.flags & FL_GODMODE) !== 0, "god");
@@ -190,11 +197,13 @@ Deno.test("the console kicks under the host player's name, the client on the loc
   const host = player("Ranger");
   const guest = player("Guest");
   host.active = guest.active = true;
-  const saved = [svs.maxclients, svs.clients, sv.active];
+  const saved = [svs.maxclients, svs.clients, sv.active] as const;
   svs.maxclients = 2; // the net counts players
   loop.loopConnect("local");
-  host.netconnection = loop.loopCheckNewConnections();
-  assert(loop.loopIsServerSocket(host.netconnection), "on loopback");
+  const connection = loop.loopCheckNewConnections();
+  assertExists(connection);
+  host.netconnection = connection;
+  assert(loop.loopIsServerSocket(connection), "on loopback");
   svs.clients = [host, guest];
   sv.active = true;
   try {
@@ -206,7 +215,7 @@ Deno.test("the console kicks under the host player's name, the client on the loc
     assertEqual(guest.active, false, "dropped");
   } finally {
     [svs.maxclients, svs.clients, sv.active] = saved;
-    loop.loopClose(host.netconnection);
+    loop.loopClose(connection);
     restoreSockets();
   }
 });
