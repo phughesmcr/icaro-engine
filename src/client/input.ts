@@ -46,7 +46,7 @@ import { clLerpFromSequence, clLerpTime } from "./lerp.ts";
 import { clrCanReconnect } from "./net/reconnect.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 
-// Cached buffers for clSendMove (Golden Rule #4)
+// Reused by every clSendMove
 const _sendmoveData = new Uint8Array(128);
 const _sendmoveBuf = {
   maxsize: 128,

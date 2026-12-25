@@ -205,7 +205,7 @@ let menuplyrPixels: Uint8Array | null = null;
 let menuplyrWidth = 0;
 let menuplyrHeight = 0;
 
-// Cached pixels and 2D page for drawTransPicTranslate (Golden Rule #4)
+// Pixels and 2D page reused by drawTransPicTranslate
 const _transPixels = new Uint8Array(64 * 64 * 4);
 let _transImage: D2DImage | null = null;
 

@@ -6,7 +6,7 @@
 // Lit water and brush liquids: QuakeSpasm Quake/r_world.c
 // R_DrawTextureChains_Water, Ironwail Quake/r_brush.c R_DrawBrushModels_Water
 //
-// Split out of world_surfaces.ts: liquid materials, the world's water batches
+// This module has the liquid materials, the world's water batches
 // (rBuildWaterBatches, rUpdateWaterBatches, rClearWaterBatches) and brush
 // entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
 //

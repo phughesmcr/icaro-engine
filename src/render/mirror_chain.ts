@@ -2,9 +2,8 @@
 // R_MirrorChain (gl_rsurf.c) and the mirror texture's name from R_NewMap
 // (gl_rmisc.c).
 //
-// Split out of world_surfaces.ts: the world's mirror surfaces, collected by
-// rBuildWorldMeshes (world_meshes.ts), disposed by rClearMirrors and
-// drawn by mirror.ts.
+// The world's mirror surfaces, collected by rBuildWorldMeshes
+// (world_meshes.ts), disposed by rClearMirrors and drawn by mirror.ts.
 
 import * as THREE from "three";
 import type { SurfaceList } from "../platform/ports/scene_port.ts";

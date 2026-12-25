@@ -25,8 +25,8 @@ interface DevCvar {
   /** made by set or seta, not by the engine's or a game's code */
   userDefined?: boolean;
   /**
-   * who set the value last (cvar.ts cvar_t.source, step 8.8): "code",
-   * "stored", "console", "stuffcmd", "url", or the exec'd file's name
+   * who set the value last (cvar.ts cvar_t.source): "code", "stored",
+   * "console", "stuffcmd", "url", or the exec'd file's name
    */
   source?: string;
   /** platform/trust.ts: "SERVER_OK", "URL_SAFE" */

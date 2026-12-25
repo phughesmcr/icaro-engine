@@ -1,7 +1,7 @@
 // Origin: Icaro
 /**
- * The HTTP requests of the client program's `uri_get` and `uri_post` (PR 24 of
- * the full CSQC): a core hook for uri.ts, and the driver that fills it
+ * The HTTP requests of the client program's `uri_get` and `uri_post`: a core
+ * hook for uri.ts, and the driver that fills it
  * (platform/browser/uri_fetch.ts). Nothing here touches window, document or
  * location at import time.
  * @module

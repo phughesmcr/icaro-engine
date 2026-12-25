@@ -53,7 +53,7 @@ export const EXEC_MAX_CODE = 20_000; // characters of code
 export const EXEC_DEFAULT_TICS = 72 * 100;
 export const EXEC_MAX_TICS = 72 * 600;
 export const EXEC_DEFAULT_MS = 30_000;
-// A call stays under 60 s, Codex's default timeout (design doc, Long actions)
+// A call stays under 60 s, Codex's default timeout
 export const EXEC_MAX_MS = 55_000;
 export const EXEC_VALUE_CHARS = 8000; // of the returned value's JSON
 export const EXEC_MAX_CALLS = 200; // calls listed in a result

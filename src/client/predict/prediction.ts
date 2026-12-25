@@ -729,7 +729,7 @@ function clSetPredictBox(mins: Vec3Read, maxs: Vec3Read): void {
 const _predFrom = new PlayerState();
 const _predTo = new PlayerState();
 
-// Cached buffers for clPredictUsercmd split-command path (Golden Rule #4)
+// Reused by clPredictUsercmd when it splits a long command
 const _splitTemp = [new PlayerState(), new PlayerState()];
 // The longest move CL_PredictUsercmd runs, in msec (FTEQW cl_pred.c's cap)
 const MAX_PRED_MSEC = 1000;
@@ -918,8 +918,8 @@ const MOVER_MAX_SPEED = 2000;
 const MOVER_MAX_MSEC = 500;
 const MOVER_MAX_TRAVEL = 48;
 
-// The brush entities of the last two snapshots, in entity number order, and
-// the newer one's velocities (Golden Rule #4)
+// The brush entities of the last two snapshots, in entity number order, and the
+// newer one's velocities; the arrays are reused
 const _brushNum = [
   new Int32Array(MAX_PHYSENTS),
   new Int32Array(MAX_PHYSENTS),
@@ -1839,7 +1839,7 @@ let _viewMode = VIEW_NONE;
 let _viewSeq = 0;
 let _viewParam = 0;
 const _viewOrigin = new Float32Array(3);
-// The command VIEW_PARTIAL ran past the stored ones (Golden Rule #4)
+// The command VIEW_PARTIAL ran past the stored ones, reused every frame
 const _viewCmd = {
   msec: 0,
   angles: new Float32Array(3),

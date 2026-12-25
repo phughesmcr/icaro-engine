@@ -458,9 +458,9 @@ async function runRenderer(context, renderer, name) {
   };
   try {
     // The page a player sees first. Its map loads with fog (the first demo's
-    // map, lq_e1m4, sets fog in worldspawn), which is where #346's WebGPU
-    // validation error showed: the warm-up compiled the scene without fog
-    // and the first frame rebuilt it mid-render.
+    // map, lq_e1m4, sets fog in worldspawn). A warm-up that compiles the scene
+    // without that fog makes the first frame rebuild it mid-render, which is a
+    // WebGPU validation error.
     await step(`${name}: attract demo`, problems, page, async () => {
       // named: a first visit's plain Play starts Icaro's base
       const query = `base=librequake&renderer=${renderer}`;
@@ -476,10 +476,11 @@ async function runRenderer(context, renderer, name) {
       () => expect("lqdm2"),
     );
 
-    // Fog on and off must not rebuild the scene's pipelines: since #346 the
-    // scene keeps one fog node, so only its uniforms change. A fog node
-    // coming and going changes every render object's cache key, and three.js
-    // rebuilding them mid-render is what freed a buffer still in use.
+    // Fog on and off must not rebuild the scene's pipelines: the scene keeps
+    // one fog node, so only its uniforms change. A fog node coming and going
+    // changes every render object's cache key, and three.js rebuilding them
+    // mid-render frees a buffer still in use.
+    //
     // First, let the pipelines of everything the map draws for the first time
     // a few frames in (particles, sprites) be made: how long they take
     // depends on the machine, and they are not the fog's

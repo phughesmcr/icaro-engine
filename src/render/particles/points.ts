@@ -195,8 +195,8 @@ export function rMarkParticleUpload(
 }
 
 /**
- * Web-only: lazy creation of the instanced Sprite billboard mesh, moved out
- * of rDrawParticles so warmup.ts can reach the material before frame 1.
+ * Web-only: makes the instanced Sprite billboard mesh on first use, apart from
+ * rDrawParticles so warmup.ts can reach the material before frame 1.
  */
 function rEnsureParticleMesh(): void {
   if (pointsMesh === null) {

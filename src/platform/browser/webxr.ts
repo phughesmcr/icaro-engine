@@ -32,8 +32,7 @@ const XR_FLOOR_TO_EYE = 46;
 const XR_HUD_DISTANCE = 1.5;
 const XR_HUD_WIDTH = 1.6;
 
-// Pre-allocated temp objects (Golden Rule #4)
-
+// Reused every frame
 const _controllerWorldQuat = new THREE.Quaternion();
 const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
