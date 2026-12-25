@@ -1,10 +1,18 @@
 // Tests for off-thread AudioWorklet tracker decoding (bgm_tracker_worklet.ts
 // + bgm_tracker.ts).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../../support/assert.ts";
+import { fakeLibopenmpt } from "../../../support/fake_libopenmpt.ts";
+import { openAudioContext } from "../../../support/open_audio_context.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import {
   bgmCreateTrackerPlayer,
+  type BGMOpenMPT,
   bgmSetTrackerLoader,
   bgmSetWorkletEnabled,
   BGMTrackerPlayer,
@@ -13,102 +21,55 @@ import {
 } from "../../../../src/platform/browser/audio/bgm_tracker.ts";
 import { bgmCreateTrackerProcessorClass } from "../../../../src/platform/browser/audio/bgm_tracker_worklet.ts";
 
-function makeFakeLib(lengthFrames) {
-  const memory = new ArrayBuffer(1 << 18);
-  let top = 16;
-  const lib = {
-    HEAPU8: new Uint8Array(memory),
-    HEAPF32: new Float32Array(memory),
-    modules: 0,
-    destroyed: 0,
-    freed: 0,
-    repeat: null,
-    played: 0,
-    jumps: [],
-    _malloc(n) {
-      const p = top;
-      top += (n + 7) & ~7;
-      return p;
-    },
-    _free() {
-      lib.freed++;
-    },
-    _openmpt_module_create_from_memory2(ptr) {
-      if (lib.HEAPU8[ptr] === 0) return 0;
-      lib.modules++;
-      return 42;
-    },
-    _openmpt_module_destroy() {
-      lib.destroyed++;
-    },
-    _openmpt_module_set_repeat_count(_mod, n) {
-      lib.repeat = n;
-    },
-    _openmpt_module_get_position_seconds() {
-      return lib.played / 48000;
-    },
-    _openmpt_module_set_position_seconds(_mod, s) {
-      lib.played = Math.round(s * 48000);
-    },
-    _openmpt_module_set_position_order_row(_mod, order, row) {
-      lib.jumps.push([order, row]);
-      lib.played = 0;
-    },
-    _openmpt_module_read_float_stereo(_mod, _rate, count, leftPtr, rightPtr) {
-      const n = lib.repeat === -1 ?
-        count :
-        Math.max(0, Math.min(count, lengthFrames - lib.played));
-      const l = lib.HEAPF32.subarray(leftPtr >> 2, (leftPtr >> 2) + n);
-      const r = lib.HEAPF32.subarray(rightPtr >> 2, (rightPtr >> 2) + n);
-      for (let i = 0; i < n; i++) {
-        l[i] = 0.25;
-        r[i] = -0.5;
-      }
-      lib.played += n;
-      return n;
-    },
-  };
-  return lib;
+/** One end of a MessageChannel, delivering in a microtask */
+class FakePort {
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  peer: FakePort | null = null;
+
+  postMessage(data: unknown) {
+    const target = this.peer;
+    queueMicrotask(() => {
+      target?.onmessage?.({ data });
+    });
+  }
 }
 
-function makePortPair() {
-  const mk = () => ({
-    onmessage: null,
-    peer: null,
-    postMessage(data) {
-      const target = this.peer;
-      queueMicrotask(() => {
-        target?.onmessage?.({ data });
-      });
-    },
-  });
-  const a = mk();
-  const b = mk();
+function makePortPair(): [FakePort, FakePort] {
+  const a = new FakePort();
+  const b = new FakePort();
   a.peer = b;
   b.peer = a;
   return [a, b];
 }
 
+/** A tracker processor on `port`, as the audio thread would make it */
+function makeProcessor(port: FakePort, loadLib: () => Promise<BGMOpenMPT>) {
+  const Processor = bgmCreateTrackerProcessorClass(
+    class {
+      readonly port = port;
+    },
+    loadLib,
+    () => 48000,
+  );
+  return new Processor();
+}
+
+/** What the processor posts back */
+interface ProcessorReply {
+  type: string;
+  ok?: boolean;
+}
+
 const flush = () => new Promise((r) => setTimeout(r, 10));
 
 Deno.test("AudioWorklet tracker processor decodes PCM off-thread, pauses, jumps, ends, and frees memory", async () => {
-  const lib = makeFakeLib(200);
+  const lib = fakeLibopenmpt(200);
   const [mainPort, workletPort] = makePortPair();
-  const received = [];
-  mainPort.onmessage = (e) => received.push(e.data);
+  const received: ProcessorReply[] = [];
+  // a message's data is unknown until its receiver says what it expects
+  mainPort.onmessage = (e) => received.push(e.data as ProcessorReply);
 
-  class MockBase {
-    constructor() {
-      this.port = workletPort;
-    }
-  }
-
-  const Processor = bgmCreateTrackerProcessorClass(
-    MockBase,
-    () => Promise.resolve(lib),
-    () => 48000,
-  );
-  const proc = new Processor({});
+  const proc = makeProcessor(workletPort, () => Promise.resolve(lib));
 
   // Load module
   mainPort.postMessage({
@@ -165,55 +126,52 @@ Deno.test("AudioWorklet tracker processor decodes PCM off-thread, pauses, jumps,
 });
 
 Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls back cleanly when unavailable or failing", async () => {
-  const lib = makeFakeLib(48000);
-  const savedWorkletNode = globalThis.AudioWorkletNode;
-  const Processor = bgmCreateTrackerProcessorClass(
-    class {
-      constructor(opts) {
-        this.port = opts._port;
-      }
-    },
-    () => Promise.resolve(lib),
-    () => 48000,
-  );
+  const lib = fakeLibopenmpt(48000);
 
-  const addedUrls = [];
-  let connectedTo = null;
+  const addedUrls: string[] = [];
+  let connectedTo: unknown = null;
   let disconnected = false;
-  let activeProcessor = null;
+  let activeProcessor: unknown = null;
 
   class FakeAudioWorkletNode {
-    constructor(_ctx, name) {
+    readonly name: string;
+    readonly port: FakePort;
+
+    constructor(_ctx: unknown, name: string) {
       const [nodePort, procPort] = makePortPair();
       this.name = name;
       this.port = nodePort;
-      activeProcessor = new Processor({ _port: procPort });
+      activeProcessor = makeProcessor(procPort, () => Promise.resolve(lib));
     }
-    connect(target) {
+    connect(target: unknown) {
       connectedTo = target;
     }
     disconnect() {
       disconnected = true;
     }
   }
+  const noError = () => {
+    throw new Error("the player reported a failure");
+  };
 
+  using _node = stubGlobal("AudioWorkletNode", FakeAudioWorkletNode);
   try {
-    globalThis.AudioWorkletNode = FakeAudioWorkletNode;
     bgmSetWorkletEnabled(true);
     bgmSetTrackerLoader(() => Promise.resolve(lib));
 
     // 1) AudioWorklet available: loads worklet module & creates AudioWorkletNode
-    const ctxWithWorklet = {
+    const fakeOutput = { kind: "gain" };
+    const ctxWithWorklet = openAudioContext({
       sampleRate: 48000,
       currentTime: 0,
+      destination: fakeOutput,
       audioWorklet: {
-        addModule(url) {
+        addModule(url: string) {
           addedUrls.push(url);
           return Promise.resolve();
         },
       },
-    };
-    const fakeOutput = { kind: "gain" };
+    });
     assertEqual(
       bgmWorkletSupported(ctxWithWorklet),
       true,
@@ -222,12 +180,13 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
 
     const player = await bgmCreateTrackerPlayer(
       ctxWithWorklet,
-      fakeOutput,
+      ctxWithWorklet.destination,
       new Uint8Array([1, 2, 3]),
       true,
       null,
+      noError,
     );
-    assert(player instanceof BGMWorkletTrackerPlayer, "used worklet player");
+    assertInstanceOf(player, BGMWorkletTrackerPlayer, "used worklet player");
     assertEqual(addedUrls.length, 1, "addModule called once");
     assert(
       addedUrls[0].includes("bgm_tracker_worklet.ts"),
@@ -250,16 +209,21 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
     assertEqual(disconnected, true, "worklet node disconnected on destroy");
 
     // 2) Fallback when audioWorklet.addModule rejects (e.g. CSP / non-secure)
-    const fallbackSources = [];
-    const ctxFailingWorklet = {
+    const fallbackSources: object[] = [];
+    const ctxFailingWorklet = openAudioContext({
       sampleRate: 48000,
       currentTime: 0,
+      destination: fakeOutput,
       audioWorklet: {
         addModule() {
           return Promise.reject(new Error("blocked"));
         },
       },
-      createBuffer: (ch, len) => ({ ch, len, copyToChannel() {} }),
+      createBuffer: (ch: number, len: number) => ({
+        ch,
+        len,
+        copyToChannel() {},
+      }),
       createBufferSource: () => {
         const s = {
           connect() {},
@@ -270,16 +234,18 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
         fallbackSources.push(s);
         return s;
       },
-    };
+    });
     const fallbackPlayer = await bgmCreateTrackerPlayer(
       ctxFailingWorklet,
-      fakeOutput,
+      ctxFailingWorklet.destination,
       new Uint8Array([1, 2, 3]),
       true,
       null,
+      noError,
     );
-    assert(
-      fallbackPlayer instanceof BGMTrackerPlayer,
+    assertInstanceOf(
+      fallbackPlayer,
+      BGMTrackerPlayer,
       "fell back to main-thread BGM_TrackerPlayer when addModule failed",
     );
     fallbackPlayer.resume();
@@ -287,95 +253,99 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
     fallbackPlayer.destroy();
 
     // 3) Fallback when ctx has no audioWorklet at all
-    const ctxNoWorklet = {
+    const ctxNoWorklet = openAudioContext({
       sampleRate: 48000,
       currentTime: 0,
-      createBuffer: (ch, len) => ({ ch, len, copyToChannel() {} }),
+      destination: fakeOutput,
+      createBuffer: (ch: number, len: number) => ({
+        ch,
+        len,
+        copyToChannel() {},
+      }),
       createBufferSource: () => ({
         connect() {},
         disconnect() {},
         start() {},
         stop() {},
       }),
-    };
+    });
     assertEqual(bgmWorkletSupported(ctxNoWorklet), false, "no worklet");
     const plainPlayer = await bgmCreateTrackerPlayer(
       ctxNoWorklet,
-      fakeOutput,
+      ctxNoWorklet.destination,
       new Uint8Array([1, 2, 3]),
       false,
       null,
+      noError,
     );
-    assert(
-      plainPlayer instanceof BGMTrackerPlayer,
+    assertInstanceOf(
+      plainPlayer,
+      BGMTrackerPlayer,
       "used main-thread fallback when audioWorklet absent",
     );
     plainPlayer.destroy();
   } finally {
     bgmSetTrackerLoader(null);
     bgmSetWorkletEnabled(true);
-    if (savedWorkletNode === undefined) delete globalThis.AudioWorkletNode;
-    else globalThis.AudioWorkletNode = savedWorkletNode;
   }
 });
 
 Deno.test("a tracker worklet that fails falls back while loading, and reports it after", async () => {
-  const savedWorkletNode = globalThis.AudioWorkletNode;
-  const lib = makeFakeLib(48000);
-  let node = null;
-  // what the processor does with the module: "open", "reject" or "crash"
-  let outcome = "open";
+  const lib = fakeLibopenmpt(48000);
+  // what the processor does with the module
+  let outcome: "open" | "reject" | "crash" = "open";
+  const loadLib = () =>
+    Promise.resolve(
+      outcome === "reject" ?
+        {
+          ...lib,
+          _openmpt_module_create_from_memory2() {
+            throw new Error("out of memory");
+          },
+        } :
+        lib,
+    );
 
-  const Processor = bgmCreateTrackerProcessorClass(
-    class {
-      constructor(opts) {
-        this.port = opts._port;
-      }
-    },
-    () =>
-      Promise.resolve(
-        outcome === "reject" ?
-          {
-            ...lib,
-            _openmpt_module_create_from_memory2() {
-              throw new Error("out of memory");
-            },
-          } :
-          lib,
-      ),
-    () => 48000,
-  );
+  class FailingNode {
+    static last: FailingNode | null = null;
+    readonly port: FakePort;
+    onprocessorerror: (() => void) | null = null;
+    disconnected = false;
 
-  globalThis.AudioWorkletNode = class {
     constructor() {
       const [nodePort, procPort] = makePortPair();
       this.port = nodePort;
-      this.onprocessorerror = null;
-      this.disconnected = false;
-      node = this;
+      FailingNode.last = this;
       if (outcome === "crash") {
         // the processor's constructor threw: nothing answers the port
-        setTimeout(() => this.onprocessorerror(), 0);
+        setTimeout(() => this.crash(), 0);
       } else {
-        new Processor({ _port: procPort });
+        makeProcessor(procPort, loadLib);
       }
     }
     connect() {}
     disconnect() {
       this.disconnected = true;
     }
-  };
-  const ctx = {
+    /** The processor threw, as the browser reports it */
+    crash() {
+      assertExists(this.onprocessorerror, "listens for a failure");
+      this.onprocessorerror();
+    }
+  }
+  using _node = stubGlobal("AudioWorkletNode", FailingNode);
+  const ctx = openAudioContext({
     sampleRate: 48000,
     currentTime: 0,
+    destination: {},
     audioWorklet: { addModule: () => Promise.resolve() },
     createBuffer: () => ({ copyToChannel() {} }),
-  };
+  });
   let errors = 0;
   const create = () =>
     bgmCreateTrackerPlayer(
       ctx,
-      {},
+      ctx.destination,
       new Uint8Array([1, 2, 3]),
       true,
       null,
@@ -385,27 +355,32 @@ Deno.test("a tracker worklet that fails falls back while loading, and reports it
   try {
     bgmSetTrackerLoader(() => Promise.resolve(lib));
 
-    for (outcome of ["crash", "reject"]) {
+    for (outcome of ["crash", "reject"] as const) {
       const player = await create();
-      assert(
-        player instanceof BGMTrackerPlayer,
+      assertInstanceOf(
+        player,
+        BGMTrackerPlayer,
         outcome + ": the main thread plays it",
       );
-      assertEqual(node.disconnected, true, outcome + ": node disconnected");
+      assertEqual(
+        FailingNode.last?.disconnected,
+        true,
+        outcome + ": node disconnected",
+      );
       player.destroy();
     }
     assertEqual(errors, 0, "a failed load is not a failed player");
 
     outcome = "open";
     const player = await create();
-    assert(player instanceof BGMWorkletTrackerPlayer, "worklet player");
-    node.onprocessorerror();
+    assertInstanceOf(player, BGMWorkletTrackerPlayer, "worklet player");
+    const node = FailingNode.last;
+    assertExists(node);
+    node.crash();
     assertEqual(errors, 1, "a failure while playing is reported");
     player.destroy();
     assertEqual(node.onprocessorerror, null, "and not after destroy");
   } finally {
     bgmSetTrackerLoader(null);
-    if (savedWorkletNode === undefined) delete globalThis.AudioWorkletNode;
-    else globalThis.AudioWorkletNode = savedWorkletNode;
   }
 });

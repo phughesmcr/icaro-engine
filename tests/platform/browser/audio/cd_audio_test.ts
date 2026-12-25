@@ -1,9 +1,15 @@
 // Tests for CD tracks (track numbers played from music files), against
 // WinQuake/cd_win.c, and for music tracks inside paks, against QuakeSpasm
 // bgmusic.c BGM_PlayCDtrack and BGM_Play.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../../support/assert.ts";
+import { FakeGain } from "../../../support/fake_audio.ts";
+import { element, FakeAudio } from "../../../support/fake_audio_element.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
 import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 import { soundState } from "../../../../src/audio/output.ts";
 
@@ -26,57 +32,15 @@ const sound = await import("../../../../src/audio/channels.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 
-// a stand-in for HTMLAudioElement
-class FakeAudio {
-  constructor() {
-    this.src = "";
-    this.loop = false;
-    this.volume = 1;
-    this.currentTime = 0;
-    this.onerror = null;
-    this.onended = null;
-    this.error = null;
-    this.plays = [];
-    this.pauses = 0;
-    // what the next play() does: 'ok', 'blocked' or 'missing'
-    this.next = "ok";
-    FakeAudio.last = this;
-  }
-
-  play() {
-    this.plays.push(this.src);
-    const outcome = this.next;
-    if (outcome === "blocked") {
-      const e = new Error("autoplay");
-      e.name = "NotAllowedError";
-      return Promise.reject(e);
-    }
-
-    if (outcome === "missing") {
-      const e = new Error("no source");
-      e.name = "NotSupportedError";
-      return Promise.reject(e);
-    }
-
-    return Promise.resolve();
-  }
-
-  pause() {
-    this.pauses++;
-  }
-}
-
 // two candidates per track, so a load error falls through to the second
-function trackURLs(track) {
+function trackURLs(track: number): string[] {
   const name = "track" + String(track).padStart(2, "0");
   return ["a/" + name + ".ogg", "b/" + name + ".ogg"];
 }
 
 // Runs fn with Audio stubbed and the CD system initialized, then shuts it down
-async function withCD(fn) {
-  const hadAudio = "Audio" in globalThis;
-  const oldAudio = globalThis.Audio;
-  globalThis.Audio = FakeAudio;
+async function withCD(fn: () => void | Promise<void>): Promise<void> {
+  using _audio = stubGlobal("Audio", FakeAudio);
   FakeAudio.last = null;
 
   try {
@@ -86,8 +50,6 @@ async function withCD(fn) {
   } finally {
     cd_audio.cdAudioShutdown();
     cd_audio.cdAudioSetTrackURLProvider(null);
-    if (hadAudio) globalThis.Audio = oldAudio;
-    else delete globalThis.Audio;
   }
 }
 
@@ -98,7 +60,7 @@ function stopMusic() {
 Deno.test("a stopped track does not come back on unpause", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const plays = el.plays.length;
     stopMusic();
     cd_audio.cdAudioPause();
@@ -110,10 +72,10 @@ Deno.test("a stopped track does not come back on unpause", async () => {
 Deno.test("a load falling through its candidates while paused waits for Resume", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     cd_audio.cdAudioPause();
     const plays = el.plays.length;
-    el.onerror();
+    el.fail();
     assertEqual(el.src, "b/track02.ogg", "next candidate loaded");
     assertEqual(el.plays.length, plays, "not played while paused");
     cd_audio.cdAudioResume();
@@ -128,11 +90,12 @@ Deno.test("a load falling through its candidates while paused waits for Resume",
 Deno.test("a track that ended without looping does not come back on unpause", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, false);
-    const el = FakeAudio.last;
+    const el = element();
     // an earlier pause must not leave the ended track to be resumed
     cd_audio.cdAudioPause();
     cd_audio.cdAudioResume();
     const plays = el.plays.length;
+    assertExists(el.onended, "listens for the end");
     el.onended();
     cd_audio.cdAudioPause();
     cd_audio.cdAudioResume();
@@ -141,7 +104,7 @@ Deno.test("a track that ended without looping does not come back on unpause", as
 });
 
 /** Pause then resume: a play() only if music was playing. */
-function resumes(el) {
+function resumes(el: FakeAudio): boolean {
   const plays = el.plays.length;
   cd_audio.cdAudioPause();
   cd_audio.cdAudioResume();
@@ -151,7 +114,7 @@ function resumes(el) {
 Deno.test("a bad track stops the current music", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     assertEqual(resumes(el), true, "playing");
 
     // a map with sounds 0 sends svc_cdtrack 0: silence, as in QuakeSpasm
@@ -160,14 +123,14 @@ Deno.test("a bad track stops the current music", async () => {
 
     // the next map's track starts afresh
     cd_audio.cdAudioPlay(2, true);
-    assertEqual(FakeAudio.last.src, "a/track02.ogg", "plays again");
+    assertEqual(element().src, "a/track02.ogg", "plays again");
   });
 });
 
 Deno.test("a track with no URL stops the current music", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     cd_audio.cdAudioSetTrackURLProvider((track) =>
       track === 2 ? trackURLs(track) : []
     );
@@ -187,7 +150,7 @@ Deno.test("a track with no URL stops the current music", async () => {
 Deno.test("the same track already playing continues", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const plays = el.plays.length;
     cd_audio.cdAudioPlay(2, true);
     assertEqual(FakeAudio.last, el, "same element");
@@ -198,15 +161,15 @@ Deno.test("the same track already playing continues", async () => {
 Deno.test("the track number wraps to a byte, as in C", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(258, true);
-    assertEqual(FakeAudio.last.src, "a/track02.ogg", "258 plays track 2");
+    assertEqual(element().src, "a/track02.ogg", "258 plays track 2");
 
     // 256 wraps to 0: a bad track, which stops the music
     cd_audio.cdAudioPlay(256, true);
-    assertEqual(resumes(FakeAudio.last), false, "256 is track 0");
+    assertEqual(resumes(element()), false, "256 is track 0");
 
     // -1 wraps to 255, a track like any other: bgmusic.c looks for its file
     cd_audio.cdAudioPlay(-1, true);
-    assertEqual(FakeAudio.last.src, "a/track255.ogg", "-1 plays track 255");
+    assertEqual(element().src, "a/track255.ogg", "-1 plays track 255");
   });
 });
 
@@ -233,21 +196,20 @@ Deno.test("Shutdown while paused forgets the paused track", async () => {
 // Runs fn with a stub AudioContext and the sound system started.
 // mode: 'ok' routes the element, 'nocontext' has no AudioContext at all,
 // 'throws' makes createMediaElementSource throw.
-async function withSound(mode, fn) {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
+async function withSound(
+  mode: "ok" | "nocontext" | "throws",
+  fn: (gains: FakeGain[]) => void,
+): Promise<void> {
   const oldVolume = sound.bgmvolume.value;
-  const gains = [];
+  const gains: FakeGain[] = [];
 
   class FakeAudioContext {
-    constructor() {
-      this.state = "running";
-      this.sampleRate = 44100;
-      this.destination = {};
-    }
+    state: AudioContextState = "running";
+    readonly sampleRate = 44100;
+    readonly destination = {};
 
     createGain() {
-      const g = { gain: { value: 1 }, connect() {}, disconnect() {} };
+      const g = new FakeGain();
       gains.push(g);
       return g;
     }
@@ -270,9 +232,10 @@ async function withSound(mode, fn) {
     }
   }
 
-  globalThis.window = mode === "nocontext" ?
-    {} :
-    { AudioContext: FakeAudioContext };
+  using _window = stubGlobal(
+    "window",
+    mode === "nocontext" ? {} : { AudioContext: FakeAudioContext },
+  );
 
   try {
     snd_dma.sSetOutput(webAudioOutput);
@@ -282,8 +245,6 @@ async function withSound(mode, fn) {
     snd_dma.sShutdown();
     soundState.sndBlocked = 0;
     sound.bgmvolume.value = oldVolume;
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
   }
 }
 
@@ -291,7 +252,7 @@ Deno.test("routed through the gain node, the node alone sets the level", async (
   await withSound("ok", (gains) => {
     sound.bgmvolume.value = 0.5;
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const gain = gains[gains.length - 1];
     assertEqual(el.volume, 1, "element stays at 1.0");
     assertEqual(gain.gain.value, 0.5, "gain node follows bgmvolume at play");
@@ -321,7 +282,7 @@ Deno.test("bgmvolume is kept between 0 and 1", async () => {
 Deno.test("the track that is playing carries on when it is asked for again", async () => {
   await withCD(() => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const pauses = el.pauses;
     cd_audio.cdAudioPlay(2, true);
     assertEqual(el.plays.length, 1, "not started again");
@@ -330,11 +291,11 @@ Deno.test("the track that is playing carries on when it is asked for again", asy
 });
 
 Deno.test("unrouted (routing throws, or no AudioContext), the element volume follows bgmvolume", async () => {
-  for (const mode of ["throws", "nocontext"]) {
+  for (const mode of ["throws", "nocontext"] as const) {
     await withSound(mode, () => {
       sound.bgmvolume.value = 0.5;
       cd_audio.cdAudioPlay(2, true);
-      const el = FakeAudio.last;
+      const el = element();
       assertEqual(el.volume, 0.5, mode + ": element volume at play");
 
       sound.bgmvolume.value = 0.25;
@@ -347,7 +308,7 @@ Deno.test("unrouted (routing throws, or no AudioContext), the element volume fol
 Deno.test("an unrouted element pauses with the hidden tab and resumes with it", async () => {
   await withSound("throws", () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const plays = el.plays.length;
     const pauses = el.pauses;
 
@@ -366,7 +327,7 @@ Deno.test("an unrouted element pauses with the hidden tab and resumes with it", 
 Deno.test("a hidden tab leaves a routed element and a paused track alone", async () => {
   await withSound("ok", () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     const pauses = el.pauses;
     const plays = el.plays.length;
     snd_dma.sBlockSound();
@@ -381,7 +342,7 @@ Deno.test("a hidden tab leaves a routed element and a paused track alone", async
 
   await withSound("throws", () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     cd_audio.cdAudioPause();
     const pauses = el.pauses;
     const plays = el.plays.length;
@@ -395,7 +356,7 @@ Deno.test("a hidden tab leaves a routed element and a paused track alone", async
 Deno.test("a track started or resumed while hidden waits for the tab to return", async () => {
   await withSound("throws", () => {
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     snd_dma.sBlockSound();
     const plays = el.plays.length;
 
@@ -421,7 +382,8 @@ Deno.test("a track started or resumed while hidden waits for the tab to return",
   });
 });
 
-function makePak(entries) {
+/** A pak file holding entries: names to text */
+function makePak(entries: Record<string, string>): Uint8Array<ArrayBuffer> {
   let dirofs = 12;
   for (const body of Object.values(entries)) dirofs += body.length;
   const count = Object.keys(entries).length;
@@ -445,8 +407,10 @@ function makePak(entries) {
 
 // Search paths can't be removed, so each test mounts directories of its own.
 // Each pak is the player's own (comSetUserPaks), so nothing is on disk.
-async function mountPaks(dirs) {
-  const paks = new Map();
+async function mountPaks(
+  dirs: Record<string, Record<string, string>>,
+): Promise<void> {
+  const paks = new Map<string, Blob>();
   for (const [dir, entries] of Object.entries(dirs)) {
     paks.set(dir + "/pak0.pak", new Blob([makePak(entries)]));
   }
@@ -460,16 +424,28 @@ async function mountPaks(dirs) {
   }
 }
 
+/** What withPakMusic gives its test */
+interface PakMusic {
+  /** the blob: URLs revoked */
+  readonly revoked: string[];
+  /** what the element has: a URL, or a blob's type and text */
+  loaded(): Promise<string>;
+}
+
 // Runs fn with the CD system looking for tracks in dirs (highest priority
 // first) and blob: URLs recorded
-async function withPakMusic(dirs, fn) {
+async function withPakMusic(
+  dirs: string[],
+  fn: (t: PakMusic) => Promise<void>,
+): Promise<void> {
   const createObjectURL = URL.createObjectURL;
   const revokeObjectURL = URL.revokeObjectURL;
-  const blobs = new Map();
-  const revoked = [];
+  const blobs = new Map<string, Blob>();
+  const revoked: string[] = [];
   let count = 0;
   URL.createObjectURL = (blob) => {
     const url = "blob:test/" + (++count);
+    assertInstanceOf(blob, Blob);
     blobs.set(url, blob);
     return url;
   };
@@ -483,10 +459,9 @@ async function withPakMusic(dirs, fn) {
       );
       await fn({
         revoked,
-        // what the element has: a URL, or a blob's type and text
         async loaded() {
           await new Promise((resolve) => setTimeout(resolve, 0));
-          const src = FakeAudio.last.src;
+          const src = element().src;
           const blob = blobs.get(src);
           return blob === undefined ?
             src :
@@ -501,9 +476,10 @@ async function withPakMusic(dirs, fn) {
   }
 }
 
-function failElement() {
-  FakeAudio.last.error = { code: 4 };
-  FakeAudio.last.onerror();
+function failElement(): void {
+  const el = element();
+  el.error = { code: 4 };
+  el.fail();
 }
 
 Deno.test("a track in a pak is searched for game directory first, then extension, pak before an unlisted loose file", async () => {
@@ -539,7 +515,7 @@ Deno.test("a pak track plays from a blob URL, falling through as loose files do"
   await withPakMusic(["play/mod", "play/id1"], async (t) => {
     // past a CD's 99 tracks, as Arcane Dimensions' is
     cd_audio.cdAudioPlay(180, true);
-    const el = FakeAudio.last;
+    const el = element();
     assertEqual(el.src, "play/mod/music/track180.ogg", "mod's loose ogg");
     failElement();
     assertEqual(await t.loaded(), "audio/mpeg mod mp3", "mod's pak");
@@ -568,9 +544,9 @@ Deno.test("a track in no pak is only looked for as loose files", async () => {
     assertEqual(await t.loaded(), "none/id1/music/track03.mp3", "loose mp3");
     failElement();
     cd_audio.cdAudioPause();
-    const plays = FakeAudio.last.plays.length;
+    const plays = element().plays.length;
     cd_audio.cdAudioResume();
-    assertEqual(FakeAudio.last.plays.length, plays, "nothing to resume");
+    assertEqual(element().plays.length, plays, "nothing to resume");
   });
 });
 
@@ -598,20 +574,18 @@ Deno.test("a loose track the directory is known to have comes before its pak's, 
 
 Deno.test("a directory the web server listed isn't asked for a track it doesn't name, unless it is stored", async () => {
   const dir = "http://test/static/listed";
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (url) =>
-    Promise.resolve(
-      String(url) === dir + "/icaro-files.json" ?
-        new Response('{"files":[["music/Track02.OGG",5]]}') :
-        new Response(null, { status: 404 }),
-    );
-  try {
+  {
+    using _fetch = stubGlobal("fetch", (url: string | URL) =>
+      Promise.resolve(
+        String(url) === dir + "/icaro-files.json" ?
+          new Response('{"files":[["music/Track02.OGG",5]]}') :
+          new Response(null, { status: 404 }),
+      ));
     await mountPaks({ [dir]: { "music/track03.ogg": "pak" } });
-  } finally {
-    globalThis.fetch = realFetch;
   }
 
-  const urls = (track) => cd_audio.cdAudioTrackURLs(track, [dir]).join(" ");
+  const urls = (track: number) =>
+    cd_audio.cdAudioTrackURLs(track, [dir]).join(" ");
   cd_audio.cdAudioSetMusicExtensions(["ogg", "mp3"]);
   try {
     assertEqual(urls(2), dir + "/music/track02.ogg", "the listed file alone");
@@ -698,7 +672,7 @@ Deno.test("music stopped while its pak entry is read does not start", async () =
     cd_audio.cdAudioPlay(2, true);
     stopMusic();
     assertEqual(await t.loaded(), "", "no source");
-    assertEqual(FakeAudio.last.plays.length, 0, "no play()");
+    assertEqual(element().plays.length, 0, "no play()");
   });
 });
 
@@ -706,9 +680,7 @@ Deno.test("music stopped while its pak entry is read does not start", async () =
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 Deno.test("CD tracks fall through missing files and retry autoplay on a user gesture", async () => {
-  const hadAudio = "Audio" in globalThis;
-  const oldAudio = globalThis.Audio;
-  globalThis.Audio = FakeAudio;
+  using _audio = stubGlobal("Audio", FakeAudio);
 
   try {
     // two candidates per directory
@@ -720,9 +692,9 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
 
     // the rogue ogg is missing: the mp3 next to it plays
     cd_audio.cdAudioPlay(2, true);
-    const el = FakeAudio.last;
+    const el = element();
     assertEqual(el.src, "static/rogue/music/track02.ogg", "first candidate");
-    el.onerror();
+    el.fail();
     assertEqual(el.src, "static/rogue/music/track02.mp3", "second candidate");
     assertEqual(el.plays.length, 2, "play per candidate");
     await settle();
@@ -752,6 +724,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     cd_audio.cdAudioPlay(4, true);
     const stale = el.onerror;
     cd_audio.cdAudioPlay(5, true);
+    assertExists(stale);
     stale();
     assertEqual(
       el.src,
@@ -762,7 +735,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     // every candidate missing: the track stops counting as playing
     el.next = "missing";
     for (let i = 0; i < 4; i++) {
-      el.onerror();
+      el.fail();
     }
     await settle();
     const pauses = el.pauses;
@@ -780,7 +753,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     cd_audio.cdAudioPause();
     const plays = el.plays.length;
     for (let i = 0; i < 4; i++) {
-      el.onerror();
+      el.fail();
     }
     assertEqual(el.plays.length, plays, "no play() while paused");
     cd_audio.cdAudioResume();
@@ -805,7 +778,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     // a network error isn't remembered as a missing file
     cd_audio.cdAudioPlay(10, true);
     el.error = { code: 2 };
-    el.onerror();
+    el.fail();
     el.error = null;
     stopMusic();
     cd_audio.cdAudioPlay(10, true);
@@ -817,7 +790,5 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
   } finally {
     cd_audio.cdAudioSetMusicExtensions(null);
     cd_audio.cdAudioShutdown();
-    if (hadAudio) globalThis.Audio = oldAudio;
-    else delete globalThis.Audio;
   }
 });

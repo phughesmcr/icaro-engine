@@ -11,9 +11,13 @@ import {
   rtcConnection,
   type Signal,
 } from "../../../support/rtc_connection.ts";
+import {
+  drain as drainWith,
+  type Received,
+} from "../../../support/net_received.ts";
 import { stubGlobal } from "../../../support/stub_global.ts";
 import { stubWindow } from "../../../support/stub_window.ts";
-import type { NetReceived, QSocket } from "../../../../src/net/framing.ts";
+import type { QSocket } from "../../../../src/net/framing.ts";
 import type { RTCSignaller } from "../../../../src/platform/browser/net/webrtc.ts";
 // WebRTC driver tests (src/platform/browser/net/webrtc.ts): a joiner and a
 // host, both roles of
@@ -168,28 +172,7 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
   };
 }
 
-/** A result of rtcQGetMessage, and the message's bytes when there is one */
-interface Received {
-  ret: NetReceived;
-  payload: number[];
-}
-
-/** The messages waiting on `sock`, then the result that ended them */
-function drain(sock: QSocket): Received[] {
-  const results: Received[] = [];
-  while (true) {
-    const ret = rtc.rtcQGetMessage(sock);
-    if (ret <= 0) {
-      results.push({ ret, payload: [] });
-      return results;
-    }
-
-    results.push({
-      ret,
-      payload: Array.from(netMessage.data.slice(0, netMessage.cursize)),
-    });
-  }
-}
+const drain = (sock: QSocket) => drainWith(sock, rtc.rtcQGetMessage);
 
 async function connect(lobby = makeLobby()) {
   rtc.rtcSetSignaller(lobby);
