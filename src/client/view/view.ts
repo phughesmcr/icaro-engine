@@ -808,9 +808,10 @@ function vAddIdle() {
 
 /**
  * Roll is induced by movement and damage
+ * @param entangles the view entity's angles, with the view's whole pitch
  * @see WinQuake/view.c V_CalcViewRoll
  */
-function vCalcViewRoll(): void {
+function vCalcViewRoll(entangles: Vec3Read): void {
   // In WebXR the headset owns the view orientation: rolling or kicking the
   // rig is a comfort problem, so skip strafe roll, damage kick and the dead
   // roll (the kick timer still runs down).
@@ -821,7 +822,7 @@ function vCalcViewRoll(): void {
   if (xr === false) {
     const side = vUsePrediction() ?
       vCalcRoll(clSimangles, clSimvel) :
-      vCalcRoll(clEntities[cl.viewentity].angles, cl.velocity);
+      vCalcRoll(entangles, cl.velocity);
     rRefdef.viewangles[ROLL] += side;
     // a portal crossing's roll, easing back to level (prediction.ts)
     rRefdef.viewangles[ROLL] += clPortalRoll(hostTiming.hostFrametime);
@@ -910,10 +911,18 @@ export function vCalcRefdef(): void {
   }
   const xr = isXRActive();
 
-  // transform the view offset by the model's matrix to get the offset from
-  // model origin for the view
-  ent.angles[YAW] = cl.viewangles[YAW]; // the model should face the view dir
-  ent.angles[PITCH] = -cl.viewangles[PITCH]; // the model should face the view dir
+  // The model faces the view dir, with a third of its pitch, as every other
+  // player's. Deliberate deviation, from FTEQW (cl_pred.c CL_PredictMovePNum,
+  // cl_ents.c CL_LinkPlayers): id gives it the whole pitch, which leans the
+  // body over in the chase camera and in mirrors.
+  ent.angles[YAW] = cl.viewangles[YAW];
+  ent.angles[PITCH] = -cl.viewangles[PITCH] / 3;
+
+  // the view's own angles with the model's roll, as id has them in the model
+  const angles = _calcrefdefAngles;
+  angles[PITCH] = -cl.viewangles[PITCH]; // because entity pitches are actually backward
+  angles[YAW] = ent.angles[YAW];
+  angles[ROLL] = ent.angles[ROLL];
 
   // no view bob in WebXR (comfort)
   const bob = xr ? 0 : vCalcBob();
@@ -930,7 +939,7 @@ export function vCalcRefdef(): void {
   rRefdef.vieworg[2] += 1.0 / 32;
 
   vectorCopy(cl.viewangles, rRefdef.viewangles);
-  vCalcViewRoll();
+  vCalcViewRoll(angles);
   if (xr === false) {
     vAddIdle();
   }
@@ -943,10 +952,7 @@ export function vCalcRefdef(): void {
     angleVectors(clSimangles, forward, right, up);
   } else {
     // Use entity angles like WinQuake for local play
-    const angles = _calcrefdefAngles;
-    angles[PITCH] = -ent.angles[PITCH]; // because entity pitches are actually backward
-    angles[YAW] = ent.angles[YAW];
-    angles[ROLL] = ent.angles[ROLL];
+    angles[PITCH] = cl.viewangles[PITCH];
     angleVectors(angles, forward, right, up);
   }
 
