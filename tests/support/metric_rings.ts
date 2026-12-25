@@ -1,15 +1,31 @@
 // Fills the netcode metric rings (src/client/predict/metrics.ts) for tests.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   clPlayermoves,
   clPrederrors,
   clViewcorrections,
+  type NetMetricRing,
 } from "../../src/client/predict/metrics.ts";
 
+type Sample = readonly [time: number, value: number];
+type WriteRecord = (
+  data: Float64Array,
+  at: number,
+  time: number,
+  value: number,
+) => void;
+
 /** Empties the three rings, then fills each from [time, value] pairs */
-export function fillRings(errors, corrections, moves) {
-  const fill = (ring, records, write) => {
+export function fillRings(
+  errors: readonly Sample[],
+  corrections: readonly Sample[],
+  moves: readonly Sample[],
+): void {
+  const fill = (
+    ring: NetMetricRing,
+    records: readonly Sample[],
+    write: WriteRecord,
+  ) => {
     ring.total = 0;
     for (const [time, value] of records) {
       write(ring.data, ring.next(), time, value);
@@ -28,6 +44,6 @@ export function fillRings(errors, corrections, moves) {
 }
 
 /** The pairs [i, i] for i from 1 to count, newest first */
-export function ramp(count) {
+export function ramp(count: number): Sample[] {
   return Array.from({ length: count }, (_, i) => [count - i, count - i]);
 }

@@ -1,12 +1,12 @@
 // Origin: WinQuake/host.c; WinQuake/host_cmd.c
-// Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
-// Makes the ClientHost (client_port.ts): the client init, frame, shutdown and
-// command calls host.ts, host/commands/ and cmd.ts make, which the entry point
-// passes to hostInit, so dedicated servers (apps/room-server/game_server.ts) do not
-// pull in the client, renderer, or Three.js. Browser-only platform modules are
-// passed in by the entry point (apps/web/src/main.ts) via clHostRegister(), with the
-// game's client half (platform.game: its GameClient and temp entities), which
-// this module never imports.
+// Client half of WinQuake/host.c and host_cmd.c. Makes the ClientHost
+// (client_port.ts): the client init, frame, shutdown and command calls host.ts,
+// host/commands/ and cmd.ts make, which the entry point passes to hostInit, so
+// dedicated servers (apps/room-server/game_server.ts) do not pull in the
+// client, renderer, or Three.js. Browser-only platform modules are passed in by
+// the entry point (apps/web/src/main.ts) via clHostRegister(), with the game's
+// client half (platform.game: its GameClient and temp entities), which this
+// module never imports.
 
 import { csqcListener } from "../client/csqc/effects.ts";
 import { comCheckParm } from "../console/args.ts";
@@ -194,14 +194,13 @@ function browserDownloadTextFile(filename: string, text: string): void {
 /**
  * Binds the client to the renderer, sound and the game's client half, and
  * returns the ClientHost (client_port.ts) the entry point passes to hostInit.
- * `platform` carries the browser-only modules supplied by apps/web/src/main.ts (or defaults
- * to no-ops when omitted). `platform.renderer` is the Renderer port,
- * or null for a host that draws nothing
- * (the headless host, decision 4). `platform.game` is the game's client half
- * (a ClientGame, game_module.ts): its createClient makes the GameClient the
- * engine calls for menus and the HUD, and protocol.tempEntities parses the
- * game's temp entities. Without one there are no menus, HUD or temp
- * entities.
+ * `platform` carries the browser-only modules supplied by apps/web/src/main.ts
+ * (or defaults to no-ops when omitted). `platform.renderer` is the Renderer
+ * port, or null for a host that draws nothing (the headless host).
+ * `platform.game` is the game's client half (a ClientGame, game_module.ts): its
+ * createClient makes the GameClient the engine calls for menus and the HUD, and
+ * protocol.tempEntities parses the game's temp entities. Without one there are
+ * no menus, HUD or temp entities.
  */
 export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
@@ -342,8 +341,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       drawInit();
 
       scrInit();
-      // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
-      // since the Renderer port, kept by hosts with no renderer too.
+      // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state, kept
+      // by hosts with no renderer too.
       fogInit(clFrame);
       // Scene.init and frontInit, which registers the model uploader
       if (renderer !== null) await renderer.init();

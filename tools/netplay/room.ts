@@ -1,6 +1,6 @@
 // Web-only developer tool, no Quake equivalent: the netplay harness's room
-// (Phase 9 step 9.4, tools/netplay/README.md): apps/room-server/game_server.ts in a
-// child process, WebSocket only, bound to 127.0.0.1.
+// (tools/netplay/README.md): apps/room-server/game_server.ts in a child
+// process, WebSocket only, bound to 127.0.0.1.
 
 import { fileURLToPath } from "node:url";
 import { type netplay_room_stats_t, ROOM_PREFIX } from "./room_preload.ts";
@@ -43,10 +43,8 @@ export interface netplay_room_t {
 
 /** A port that was free a moment ago: other sessions share this machine */
 function freePort(): number {
-  const listener = Deno.listen({ hostname: HOST, port: 0 });
-  const { port } = listener.addr as Deno.NetAddr;
-  listener.close();
-  return port;
+  using listener = Deno.listen({ hostname: HOST, port: 0 });
+  return listener.addr.port;
 }
 
 /** Starts a room and resolves once it has spawned the map */

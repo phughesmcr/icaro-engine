@@ -4,11 +4,10 @@
 // behind a full queue of datagrams, and a serverinfo over 8000 bytes (an
 // Arcane Dimensions map's precache lists) reaches the player, who signs on.
 // A demo message of MAX_MSGLEN bytes is the client's: demo_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 import { serverRealm, step } from "../support/server_realm.ts";
-import { loopbackPeer } from "../support/net_driver.ts";
+import { loopbackPeer, message } from "../support/net_driver.ts";
 import { sv } from "../../src/server/state.ts";
 import { svSendServerinfo } from "../../src/server/signon.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../../src/games/quake/constants.ts";
@@ -30,10 +29,6 @@ peer.signon();
 step(5);
 peer.read();
 
-function message(n, fill) {
-  return { data: new Uint8Array(n).fill(fill), cursize: n };
-}
-
 Deno.test("loopback: a MAX_MSGLEN reliable message fits behind a full queue of datagrams", () => {
   assert(MAX_MSGLEN === 64000, "MAX_MSGLEN " + MAX_MSGLEN);
   assert(NET_MAXMESSAGE === 64000, "NET_MAXMESSAGE " + NET_MAXMESSAGE);
@@ -43,15 +38,17 @@ Deno.test("loopback: a MAX_MSGLEN reliable message fits behind a full queue of d
   assert(clientSock.receiveMessageLength === 0, "queue starts empty");
 
   // Datagrams stop at NET_MAXMESSAGE, as in C
+  const datagram = message(new Uint8Array(4096).fill(2));
   let datagrams = 0;
-  while (loopSendUnreliableMessage(serverSock, message(4096, 2)) === 1) {
+  while (loopSendUnreliableMessage(serverSock, datagram) === 1) {
     datagrams++;
   }
   assert(datagrams === 15, datagrams + " datagrams queued");
 
   // C would Sys_Error here (Loop_SendMessage: overflow)
   assert(
-    loopSendMessage(serverSock, message(MAX_MSGLEN, 1)) === 1,
+    loopSendMessage(serverSock, message(new Uint8Array(MAX_MSGLEN).fill(1))) ===
+      1,
     "reliable send",
   );
 
@@ -107,7 +104,8 @@ Deno.test("a serverinfo over 8000 bytes reaches a loopback player, who signs on"
     );
 
     peer.signon();
-    assert(client.active === true && client.spawned === true, "client kept");
+    assert(client.active === true, "client kept");
+    assertEqual(client.spawned, true, "client kept");
     step(10);
     peer.read();
     assert(client.active === true, "client still connected");

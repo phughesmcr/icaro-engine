@@ -19,7 +19,7 @@ import {
   glCreateAliasMaterial,
   glCreateShadowMaterial,
   glSetOverbrightModels,
-} from "./materials.ts";
+} from "./materials/alias.ts";
 import { rAvertexNormals } from "./shared/tables.ts";
 import {
   cl_gun_fovscale,
@@ -291,7 +291,7 @@ export function rGetAliasLerpMaterial(
   return material;
 }
 
-// Reusable matrix/vector objects for rDrawAliasModel (Golden Rule #4)
+// Reused by rDrawAliasModel, which runs for every model drawn
 const _aliasMat = new THREE.Matrix4();
 const _aliasRZ = new THREE.Matrix4();
 const _aliasRY = new THREE.Matrix4();
@@ -622,7 +622,7 @@ export function rDrawAliasModel(
 // Projects alias model vertices onto the ground plane to create a shadow.
 // Ported from WinQuake/gl_rmain.c:347-405
 
-// Shared shadow material (lazy-allocated once, Golden Rule #4)
+// Shared shadow material (made once, on first use)
 type ShadowMaterial = ReturnType<typeof glCreateShadowMaterial>;
 let _shadowMaterial: ShadowMaterial | null = null;
 function _getShadowMaterial(): ShadowMaterial {
@@ -632,7 +632,7 @@ function _getShadowMaterial(): ShadowMaterial {
   return _shadowMaterial;
 }
 
-// Cached matrix objects for shadow transform (Golden Rule #4)
+// Reused for every shadow's transform
 const _shadowMat = new THREE.Matrix4();
 const _shadowRZ = new THREE.Matrix4();
 const _shadowRY = new THREE.Matrix4();

@@ -1,8 +1,8 @@
 // Origin: Icaro
-// Web-only: depth and entity-label buffers of the 3D view for
-// agents and programs (Phase 8 step 8.13, docs/wiki/agent.md). The Renderer
-// port's readViewBuffers. Everything here runs, and is first made, only when
-// asked: a frame that nobody reads pays nothing.
+// Web-only: depth and entity-label buffers of the 3D view for agents and
+// programs (docs/wiki/agent.md). The Renderer port's readViewBuffers.
+// Everything here runs, and is first made, only when asked: a frame that nobody
+// reads pays nothing.
 //
 // The scene the last view left is drawn once more into a float target, each
 // mesh with a stand-in material that writes (view depth, entity number). The
@@ -23,7 +23,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { glBorrowMaterialState } from "./materials.ts";
+import { glBorrowMaterialState } from "./materials/nodes.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";

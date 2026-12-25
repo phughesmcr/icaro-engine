@@ -26,7 +26,7 @@ const gl_mesh = await import("../../../src/render/mesh.ts");
 const { DrawCache } = await import("../../../src/render/draw_cache.ts");
 // no player skin: the record isn't read
 const _noCache = new DrawCache();
-const gl_materials = await import("../../../src/render/materials.ts");
+const gl_materials = await import("../../../src/render/materials/alias.ts");
 const { Entity } = await import("../../../src/sim/entity_types.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import(

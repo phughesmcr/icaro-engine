@@ -1,9 +1,8 @@
 // crosshair_target.ts: what it reports of the nearest enemy, for those who
 // read more than whether to fire.
-// @ts-nocheck: a fake world, model and snapshot
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
-import { makeHull } from "../../support/hull.ts";
+import { hullModel, makeHull } from "../../support/hull.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/server_calls.ts");
@@ -25,15 +24,12 @@ const rules = {
 };
 
 /** A world with nothing in it */
-const emptyWorld = {
-  type: mod_brush,
-  hulls: [makeHull({
-    firstclipnode: CONTENTS_EMPTY,
-    lastclipnode: 0,
-    planes: [],
-    clipnodes: [],
-  })],
-};
+const emptyWorld = hullModel([makeHull({
+  firstclipnode: CONTENTS_EMPTY,
+  lastclipnode: 0,
+  planes: [],
+  clipnodes: [],
+})], { type: mod_brush });
 
 Deno.test("the crosshair target says how far and how many degrees off", () => {
   const old = {
@@ -44,7 +40,10 @@ Deno.test("the crosshair target says how far and how many degrees off", () => {
   };
   try {
     cl.worldmodel = emptyWorld;
-    cl.modelPrecache[1] = { name: "progs/ogre.mdl", type: mod_brush };
+    cl.modelPrecache[1] = hullModel([], {
+      name: "progs/ogre.mdl",
+      type: mod_brush,
+    });
     cl.maxclients = 1;
     clSetValidSequence(1);
     const frame = clGetEntityFrame(1);

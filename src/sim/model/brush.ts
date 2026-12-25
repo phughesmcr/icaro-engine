@@ -90,8 +90,8 @@ const BSP_HEADER_SIZE = 4 + HEADER_LUMPS * 8;
 const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
   SURF_DRAWLAVA;
 
-// Pre-allocated float32 scratch for RadiusFromBounds (Golden Rule #4); preserves
-// exact float32 rounding without allocating per submodel.
+// Pre-allocated float32 scratch for RadiusFromBounds; preserves exact float32
+// rounding without allocating per submodel.
 const radiusCorner = new Float32Array(3);
 
 /**

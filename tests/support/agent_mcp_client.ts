@@ -3,13 +3,18 @@
 // framing and replies. Sessions are child processes (the test needs
 // --allow-run=deno), or with local_open the engine of the test's own process,
 // for a test that reads engine state.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { PassThrough } from "node:stream";
-import { agent_mcp_serve } from "../../apps/headless/agent_mcp.ts";
+import {
+  agent_mcp_serve,
+  type AgentMcpServeOptions,
+  type AgentMcpSession,
+} from "../../apps/headless/agent_mcp.ts";
+import type { AgentMcpContent } from "../../apps/headless/mcp/content.ts";
 import {
   session_child_open,
   session_child_run,
+  type SessionEngine,
 } from "../../apps/headless/mcp/session_child.ts";
 
 export const MODERN_VERSION = "2026-07-28";
@@ -21,28 +26,46 @@ export const MODERN_META = {
   "io.modelcontextprotocol/clientInfo": { name: "icaro-test", version: "1" },
 };
 
+/** A JSON-RPC message from the server: a response, or a notification */
+interface RpcMessage {
+  id?: number | string;
+  method?: string;
+  params?: unknown;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
+
+/** A tools/call result */
+interface ToolResult {
+  content: { type: string; text: string }[];
+  isError?: boolean;
+  structuredContent?: { schema?: string };
+}
+
+type ToolArguments = Record<string, unknown>;
+
 // The process's one engine, for local_open: the host runs once a process
-let local_engine_p = null;
-let local_content = null;
-let local_queue = Promise.resolve();
+let local_engine_p: Promise<SessionEngine> | null = null;
+let local_content: string | null = null;
+let local_queue: Promise<unknown> = Promise.resolve();
 
 /**
  * An agent_mcp_serve opener that runs every session on this process's engine,
  * one call at a time, as the server ran before it had a child per session.
  * Its sessions share one game, and the first open's content.
  */
-export function local_open(content) {
+export function local_open(content: AgentMcpContent): Promise<AgentMcpSession> {
   const key = JSON.stringify(content);
   if (local_content !== null && local_content !== key) {
     throw new Error("local_open: the engine has other content");
   }
   local_content = key;
-  local_engine_p ??= session_child_open({ content });
+  const engine = local_engine_p ??= session_child_open({ content });
   return Promise.resolve({
     ended: null,
     request(op, args) {
       const run = local_queue.then(async () =>
-        session_child_run(await local_engine_p, op, args)
+        session_child_run(await engine, op, args)
       );
       local_queue = run.catch(() => {});
       return run;
@@ -54,27 +77,27 @@ export function local_open(content) {
 }
 
 /** The process's engine, as local_open starts it (on the repository's data) */
-export function local_engine() {
+export function local_engine(): Promise<SessionEngine> {
   local_content ??= JSON.stringify({ base: null, argv: [], gamedirs: [] });
   local_engine_p ??= session_child_open({ content: JSON.parse(local_content) });
   return local_engine_p;
 }
 
 // options: agent_mcp_serve's (open)
-export function mcp_connect(options = {}) {
+export function mcp_connect(options: AgentMcpServeOptions = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
   const handle = agent_mcp_serve(input, output, options);
-  const waiting = new Map();
-  const unmatched = [];
+  const waiting = new Map<RpcMessage["id"], (msg: RpcMessage) => void>();
+  const unmatched: RpcMessage[] = [];
   let buf = "";
   let next_id = 1;
   output.setEncoding("utf8");
-  output.on("data", (chunk) => {
+  output.on("data", (chunk: string) => {
     buf += chunk;
-    let nl;
+    let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
-      const msg = JSON.parse(buf.slice(0, nl));
+      const msg: RpcMessage = JSON.parse(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
       const resolve = waiting.get(msg.id);
       if (resolve !== undefined) {
@@ -89,14 +112,18 @@ export function mcp_connect(options = {}) {
   return {
     unmatched,
     sessions: handle.sessions,
-    write(text) {
+    write(text: string) {
       input.write(text);
     },
-    notify(method, params) {
+    notify(method: string, params?: unknown) {
       input.write(JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
     },
     // Resolves with the whole response (result or error)
-    request(method, params, id = next_id++) {
+    request(
+      method: string,
+      params?: unknown,
+      id: number | string = next_id++,
+    ): Promise<RpcMessage> {
       return new Promise((resolve) => {
         waiting.set(id, resolve);
         input.write(
@@ -113,7 +140,7 @@ export function mcp_connect(options = {}) {
 }
 
 // A connection opened with the initialize handshake, and tool call helpers
-export async function mcp_client(options = {}) {
+export async function mcp_client(options: AgentMcpServeOptions = {}) {
   const c = mcp_connect(options);
   const init = await c.request("initialize", {
     protocolVersion: "2025-06-18",
@@ -125,24 +152,31 @@ export async function mcp_client(options = {}) {
   }
   c.notify("notifications/initialized");
 
-  // The tools/call result: { content, isError? }
-  async function raw(name, args = {}) {
+  // The tools/call result
+  async function raw(
+    name: string,
+    args: ToolArguments = {},
+  ): Promise<ToolResult> {
     const r = await c.request("tools/call", { name, arguments: args });
     if (r.result === undefined) {
       throw new Error(name + ": " + JSON.stringify(r));
     }
+    const result = r.result as ToolResult;
     // Every answer has structured output of a named version, as its tool says
     if (
-      r.result.isError !== true &&
-      !/^icaro\.\w+\/1$/.test(r.result.structuredContent?.schema)
+      result.isError !== true &&
+      !/^icaro\.\w+\/1$/.test(result.structuredContent?.schema ?? "")
     ) {
       throw new Error(name + " has no structured output: " + JSON.stringify(r));
     }
-    return r.result;
+    return result;
   }
 
   // The result's text; a tool error throws
-  async function call(name, args = {}) {
+  async function call(
+    name: string,
+    args: ToolArguments = {},
+  ): Promise<string> {
     const r = await raw(name, args);
     if (r.isError === true) {
       throw new Error(name + " failed: " + r.content[0].text);
@@ -151,7 +185,7 @@ export async function mcp_client(options = {}) {
   }
 
   // Opens a session and resolves with its id
-  async function open(args = {}) {
+  async function open(args: ToolArguments = {}): Promise<string> {
     const text = await call("open", args);
     const m = /^session (s[0-9]+): /.exec(text);
     if (m === null) throw new Error("open: " + text);
@@ -165,15 +199,20 @@ export async function mcp_client(options = {}) {
  * A client with one session open (options.content: open's arguments), whose
  * raw and call name it unless the arguments name a session
  */
-export async function mcp_session(options = {}) {
+export async function mcp_session(
+  options: AgentMcpServeOptions & { content?: ToolArguments } = {},
+) {
   const { content = {}, ...serve } = options;
   const c = await mcp_client(serve);
   const session = await c.open(content);
-  const named = (name, args) => name === "open" ? args : { session, ...args };
+  const named = (name: string, args: ToolArguments): ToolArguments =>
+    name === "open" ? args : { session, ...args };
   return {
     ...c,
     session,
-    raw: (name, args = {}) => c.raw(name, named(name, args)),
-    call: (name, args = {}) => c.call(name, named(name, args)),
+    raw: (name: string, args: ToolArguments = {}) =>
+      c.raw(name, named(name, args)),
+    call: (name: string, args: ToolArguments = {}) =>
+      c.call(name, named(name, args)),
   };
 }

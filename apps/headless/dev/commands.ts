@@ -74,20 +74,14 @@ export function find(
   pattern = "*",
 ): { commands: DevCommand[]; aliases: DevAlias[] } {
   const lower = pattern.toLowerCase();
-  const commands: DevCommand[] = [];
-  for (const c of cmdState.cmdFunctions.values()) {
-    if (devMatches(lower, c.name.toLowerCase())) {
-      commands.push({ name: c.name, trust: devTrustNames(c.flags) });
-    }
-  }
-  const aliases: DevAlias[] = [];
-  for (const a of cmdState.cmdAlias.values()) {
-    if (devMatches(lower, a.name.toLowerCase())) {
-      aliases.push({ name: a.name, value: a.value, trust: [] });
-    }
-  }
+  const matches = ({ name }: { name: string }) =>
+    devMatches(lower, name.toLowerCase());
   return {
-    commands: commands.sort(byName),
-    aliases: aliases.sort(byName),
+    commands: cmdState.cmdFunctions.values().filter(matches)
+      .map((c) => ({ name: c.name, trust: devTrustNames(c.flags) }))
+      .toArray().sort(byName),
+    aliases: cmdState.cmdAlias.values().filter(matches)
+      .map((a) => ({ name: a.name, value: a.value, trust: [] }))
+      .toArray().sort(byName),
   };
 }

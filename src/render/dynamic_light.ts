@@ -4,10 +4,8 @@
 // light around the eye, are the front-end's (frontend/coronas.ts).
 
 import * as THREE from "three";
-import {
-  glCreateDlightCoronaMaterial,
-  glSetDynamicLights,
-} from "./materials.ts";
+import { glSetDynamicLights } from "./materials/lightmap_nodes.ts";
+import { glCreateDlightCoronaMaterial } from "./materials/sprites.ts";
 import { XR_SCALE } from "../platform/vid_state.ts";
 import type { CoronaList, DlightList } from "../platform/ports/scene_port.ts";
 import {

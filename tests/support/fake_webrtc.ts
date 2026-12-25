@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // In-memory RTCPeerConnection and RTCDataChannel for driver tests
 // (src/platform/browser/net/webrtc.ts).
 //
@@ -17,7 +18,6 @@
 // pair with the same channels. fail() and disconnect() change one end's state
 // and leave the channels carrying; pathDown on a channel drops what it sends,
 // as a dead path does (SCTP would retransmit it; the fake does not).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 const DEFAULT_DELAY_MS = 1;
 
@@ -26,37 +26,78 @@ const DEFAULT_DELAY_MS = 1;
 export const MAX_MESSAGE_SIZE = 65536;
 
 let nextId = 1;
-const bySdp = new Map(); // offer or answer SDP -> FakeRTCPeerConnection
+// The connection of each offer or answer SDP
+const bySdp = new Map<string, FakeRTCPeerConnection>();
+
+interface FakeCertificate {
+  expires: number;
+  fingerprint: string;
+}
+
+interface FakeConfiguration extends Omit<RTCConfiguration, "certificates"> {
+  certificates?: FakeCertificate[];
+}
+
+interface FakeDescription {
+  type: RTCSdpType;
+  sdp: string;
+}
+
+/** The parts of an RTCIceCandidate the driver sends on */
+interface FakeCandidate extends RTCIceCandidateInit {
+  toJSON(): RTCIceCandidateInit;
+}
+
+/** A message on its way to the other end */
+interface Delivery {
+  timer: ReturnType<typeof setTimeout>;
+  run: () => void;
+}
 
 export class FakeRTCDataChannel {
-  constructor(label, options = {}, delayMs = DEFAULT_DELAY_MS) {
+  readonly label: string;
+  readonly ordered: boolean;
+  readonly maxRetransmits: number | null;
+  delayMs: number;
+  readyState: RTCDataChannelState = "connecting";
+  bufferedAmount = 0;
+  binaryType: BinaryType = "blob";
+  onopen: ((event: { type: string }) => void) | null = null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+  onclose: ((event: { type: string }) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  peer: FakeRTCDataChannel | null = null;
+  /** every message passed to send(), as copies */
+  readonly sent: (string | Uint8Array<ArrayBuffer>)[] = [];
+  /** drop this many of the next sends */
+  dropNext = 0;
+  /** drop every send while set */
+  pathDown = false;
+  /** added to each delivery while set */
+  extraDelayMs = 0;
+  /** thrown by send() while set */
+  sendError: Error | null = null;
+  /** deliveries not yet run, in send order */
+  private readonly inFlight = new Set<Delivery>();
+
+  constructor(
+    label: string,
+    options: { ordered?: boolean; maxRetransmits?: number | null } = {},
+    delayMs = DEFAULT_DELAY_MS,
+  ) {
     this.label = label;
     this.ordered = options.ordered !== false;
     this.maxRetransmits = options.maxRetransmits ?? null;
     this.delayMs = delayMs;
-    this.readyState = "connecting";
-    this.bufferedAmount = 0;
-    this.binaryType = "blob";
-    this.onopen = null;
-    this.onmessage = null;
-    this.onclose = null;
-    this.onerror = null;
-    this.peer = null;
-    this.sent = []; // every message passed to send(), as copies
-    this.dropNext = 0; // drop this many of the next sends
-    this.pathDown = false; // drop every send while set
-    this.extraDelayMs = 0; // added to each delivery while set
-    this.sendError = null; // thrown by send() while set
-    this.inFlight = new Set(); // deliveries not yet run, in send order
   }
 
-  send(data) {
+  send(data: string | ArrayBuffer | ArrayBufferView): void {
     if (this.readyState !== "open") {
       throw new Error("InvalidStateError: channel not open");
     }
     if (this.sendError !== null) throw this.sendError;
 
-    let copy;
+    let copy: string | ArrayBuffer;
     if (typeof data === "string") {
       copy = data;
       this.sent.push(data);
@@ -80,8 +121,7 @@ export class FakeRTCDataChannel {
 
     const peer = this.peer;
     if (peer === null) return;
-    const delivery = { timer: 0, run: null };
-    delivery.run = () => {
+    const run = () => {
       this.inFlight.delete(delivery);
       // Messages in flight still arrive while the remote end closes
       if (peer.readyState === "closed" || peer.readyState === "connecting") {
@@ -89,7 +129,10 @@ export class FakeRTCDataChannel {
       }
       if (peer.onmessage !== null) peer.onmessage({ data: copy });
     };
-    delivery.timer = setTimeout(delivery.run, this.delayMs + this.extraDelayMs);
+    const delivery: Delivery = {
+      timer: setTimeout(run, this.delayMs + this.extraDelayMs),
+      run,
+    };
     this.inFlight.add(delivery);
   }
 
@@ -127,27 +170,38 @@ export class FakeRTCDataChannel {
   }
 }
 
-function fakeFingerprint(n) {
-  return n.toString(16).padStart(64, "0").match(/../g).join(":").toUpperCase();
+function fakeFingerprint(n: number): string {
+  return n.toString(16).padStart(64, "0").replace(/..(?=.)/g, "$&:")
+    .toUpperCase();
 }
 
 export class FakeRTCPeerConnection {
-  constructor(config = {}) {
-    this.id = nextId++;
+  /** Every connection made, oldest first */
+  static readonly instances: FakeRTCPeerConnection[] = [];
+
+  readonly id = nextId++;
+  config: FakeConfiguration;
+  localDescription: FakeDescription | null = null;
+  remoteDescription: FakeDescription | null = null;
+  connectionState: RTCPeerConnectionState = "new";
+  readonly channels: FakeRTCDataChannel[] = [];
+  readonly candidatesAdded: RTCIceCandidateInit[] = [];
+  onicecandidate:
+    | ((event: { candidate: FakeCandidate | null }) => void)
+    | null = null;
+  ondatachannel: ((event: { channel: FakeRTCDataChannel }) => void) | null =
+    null;
+  onconnectionstatechange: (() => void) | null = null;
+  remote: FakeRTCPeerConnection | null = null;
+  closed = false;
+  delayMs = DEFAULT_DELAY_MS;
+  /** restartIce() calls */
+  restarts = 0;
+  /** setConfiguration() calls, in order */
+  readonly configurations: FakeConfiguration[] = [];
+
+  constructor(config: FakeConfiguration = {}) {
     this.config = config;
-    this.localDescription = null;
-    this.remoteDescription = null;
-    this.connectionState = "new";
-    this.channels = [];
-    this.candidatesAdded = [];
-    this.onicecandidate = null;
-    this.ondatachannel = null;
-    this.onconnectionstatechange = null;
-    this.remote = null;
-    this.closed = false;
-    this.delayMs = DEFAULT_DELAY_MS;
-    this.restarts = 0; // restartIce() calls
-    this.configurations = []; // setConfiguration() calls, in order
     FakeRTCPeerConnection.instances.push(this);
   }
 
@@ -156,19 +210,21 @@ export class FakeRTCPeerConnection {
   }
 
   // Its certificate's, else its own, as a browser makes one per connection
-  _fingerprint() {
+  _fingerprint(): string {
     return this.config.certificates?.[0]?.fingerprint ??
       fakeFingerprint(this.id);
   }
 
-  static generateCertificate({ expires = 30 * 24 * 60 * 60 * 1000 } = {}) {
+  static generateCertificate(
+    { expires = 30 * 24 * 60 * 60 * 1000 } = {},
+  ): Promise<FakeCertificate> {
     return Promise.resolve({
       expires: Date.now() + expires,
       fingerprint: fakeFingerprint(nextId++),
     });
   }
 
-  setConfiguration(config) {
+  setConfiguration(config: FakeConfiguration): void {
     // As a browser: the certificates may not change, or be left out
     if (
       this.config.certificates !== undefined &&
@@ -181,17 +237,20 @@ export class FakeRTCPeerConnection {
   }
 
   // A restarted pair's SDP differs, as its ICE credentials do
-  _generation() {
+  _generation(): string {
     return this.restarts === 0 ? "" : "-r" + this.restarts;
   }
 
-  createDataChannel(label, options = {}) {
+  createDataChannel(
+    label: string,
+    options: RTCDataChannelInit = {},
+  ): FakeRTCDataChannel {
     const channel = new FakeRTCDataChannel(label, options, this.delayMs);
     this.channels.push(channel);
     return channel;
   }
 
-  createOffer() {
+  createOffer(): Promise<FakeDescription> {
     return Promise.resolve({
       type: "offer",
       sdp: "v=0 fake-offer-" + this.id + this._generation() +
@@ -199,7 +258,7 @@ export class FakeRTCPeerConnection {
     });
   }
 
-  createAnswer() {
+  createAnswer(): Promise<FakeDescription> {
     if (this.remoteDescription === null) {
       return Promise.reject(
         new Error("InvalidStateError: no remote description"),
@@ -211,7 +270,7 @@ export class FakeRTCPeerConnection {
     });
   }
 
-  setLocalDescription(description) {
+  setLocalDescription(description: FakeDescription): Promise<void> {
     this.localDescription = { type: description.type, sdp: description.sdp };
     bySdp.set(description.sdp, this);
 
@@ -234,9 +293,9 @@ export class FakeRTCPeerConnection {
     return Promise.resolve();
   }
 
-  setRemoteDescription(description) {
+  setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
     if (
-      typeof description?.sdp !== "string" ||
+      typeof description.sdp !== "string" ||
       description.sdp.startsWith("v=0") === false
     ) {
       return Promise.reject(new Error("OperationError: bad SDP"));
@@ -254,7 +313,7 @@ export class FakeRTCPeerConnection {
     return Promise.resolve();
   }
 
-  addIceCandidate(candidate) {
+  addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
     if (this.remoteDescription === null) {
       return Promise.reject(
         new Error("InvalidStateError: no remote description"),
@@ -285,15 +344,16 @@ export class FakeRTCPeerConnection {
     this._setState("disconnected");
   }
 
-  _setState(state) {
+  _setState(state: RTCPeerConnectionState): void {
     this.connectionState = state;
     if (this.onconnectionstatechange !== null) this.onconnectionstatechange();
   }
 }
 
-FakeRTCPeerConnection.instances = [];
-
-function _link(offerer, answerer) {
+function _link(
+  offerer: FakeRTCPeerConnection,
+  answerer: FakeRTCPeerConnection,
+): void {
   if (offerer.closed === true || answerer.closed === true) return;
   // An ICE restart: the same channels carry on
   if (offerer.remote === answerer) {
@@ -323,17 +383,21 @@ function _link(offerer, answerer) {
 }
 
 // Game packet helpers: [magic][sequence:u32le][ack:u32le][payload]
-export function packetSequence(bytes) {
+export function packetSequence(bytes: Uint8Array): number {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     .getUint32(1, true) | 0;
 }
 
-export function packetAck(bytes) {
+export function packetAck(bytes: Uint8Array): number {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     .getUint32(5, true) | 0;
 }
 
-export function gamePacket(sequence, ack, payload) {
+export function gamePacket(
+  sequence: number,
+  ack: number,
+  payload: ArrayLike<number>,
+): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(9 + payload.length);
   const view = new DataView(bytes.buffer);
   bytes[0] = 0x71;

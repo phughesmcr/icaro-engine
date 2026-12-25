@@ -69,8 +69,8 @@ async function exists(path) {
 
 async function hashFile(path) {
   const data = await Deno.readFile(path);
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return new Uint8Array(digest).toHex();
 }
 
 async function readMarker(out) {

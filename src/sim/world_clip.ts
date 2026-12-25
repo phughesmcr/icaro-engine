@@ -119,8 +119,8 @@ export function svTestEntityPositionImpl(
 // Handles selection or creation of a clipping hull, and offseting (and
 // eventually rotation) of the end points
 //
-// C returns the trace_t by value. Here the caller passes the trace to fill
-// in, so no Trace is allocated per entity clipped (Golden Rule #4).
+// C returns the trace_t by value. Here the caller passes the trace to fill in,
+// so no Trace is allocated per entity clipped.
 const clipOffset = new Float32Array(3);
 const clipStartL = new Float32Array(3);
 const clipEndL = new Float32Array(3);

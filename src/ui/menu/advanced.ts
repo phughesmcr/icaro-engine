@@ -171,7 +171,7 @@ function mAdvancedKey(key: number) {
   }
 }
 
-// Opens page i with the rows whose cvars are registered (web_input.ts's are
+// Opens page i with the rows whose cvars are registered (browser input's are
 // only registered in the browser) and that apply now
 function mAdvPageOpen(i: number) {
   const items = advancedPages[i].items;

@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Dev_Checkout, Dev_ResolveRef } from "./checkout.js";
+import { dev_temp_dir } from "./temp_dir.ts";
 
 export type BenchAbSide = "base" | "tree";
 
@@ -60,7 +61,7 @@ const LABELS: Record<BenchAbSide, string> = {
 };
 
 /**
- * Reads what `<bench>_bench.js -json` printed. render_bench's fields are names
+ * Reads what `<bench>_bench -json` printed. render_bench's fields are names
  * of what it timed, all in microseconds; elsewhere a time says ms or us.
  */
 export function bench_ab_parse(bench: string, stdout: string): BenchAbOutput {
@@ -91,7 +92,7 @@ export function bench_ab_parse(bench: string, stdout: string): BenchAbOutput {
 
 /** The median, lowest and highest of one or more values */
 export function bench_ab_stat(values: number[]): BenchAbStat {
-  const s = [...values].sort((a, b) => a - b);
+  const s = values.toSorted((a, b) => a - b);
   const mid = s.length >> 1;
   return {
     median: s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2,
@@ -222,10 +223,19 @@ const decoder = new TextDecoder();
 function benches(): string[] {
   const found: string[] = [];
   for (const entry of Deno.readDirSync(join(ROOT, "tools", "bench"))) {
-    const m = /^(\w+)_bench\.js$/.exec(entry.name);
+    const m = /^(\w+)_bench\.[jt]s$/.exec(entry.name);
     if (m !== null) found.push(m[1]);
   }
   return found.sort();
+}
+
+/** A tree's script for a bench: TypeScript, or JavaScript if it has none */
+async function benchScript(dir: string, bench: string): Promise<string> {
+  const name = `${bench}_bench`;
+  for await (const entry of Deno.readDir(join(dir, "tools", "bench"))) {
+    if (entry.name === name + ".ts") return `tools/bench/${name}.ts`;
+  }
+  return `tools/bench/${name}.js`;
 }
 
 async function benchRun(
@@ -297,16 +307,20 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const { bench, ref, rounds, flags } = args;
-  const script = `tools/bench/${bench}_bench.js`;
-  const temp = await Deno.makeTempDir({ prefix: "icaro-bench-ab-" });
+  await using temp = await dev_temp_dir("icaro-bench-ab-");
   try {
     const dirs: Record<BenchAbSide, string> = {
-      base: join(temp, "base"),
+      base: join(temp.path, "base"),
       tree: ROOT,
     };
     await Dev_Checkout(sha, dirs.base);
+    // a commit may hold a bench in the other language
+    const scripts: Record<BenchAbSide, string> = {
+      base: await benchScript(dirs.base, bench),
+      tree: await benchScript(dirs.tree, bench),
+    };
     const [before, after] = await Promise.all(
-      SIDES.map((side) => Deno.readTextFile(join(dirs[side], script))),
+      SIDES.map((side) => Deno.readTextFile(join(dirs[side], scripts[side]))),
     );
 
     console.log(
@@ -314,11 +328,11 @@ async function main(argv: string[]): Promise<number> {
         `tree, ${rounds} rounds`,
     );
     if (before !== after) {
-      console.log(`note: ${script} differs between the two trees`);
+      console.log(`note: ${scripts.tree} differs between the two trees`);
     }
     const result = await bench_ab(
       bench,
-      (side) => benchRun(dirs[side], script, flags),
+      (side) => benchRun(dirs[side], scripts[side], flags),
       {
         rounds,
         progress: (side, round) =>
@@ -333,8 +347,6 @@ async function main(argv: string[]): Promise<number> {
   } catch (error) {
     console.error((error as Error).message);
     return 1;
-  } finally {
-    await Deno.remove(temp, { recursive: true });
   }
 }
 

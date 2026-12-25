@@ -38,15 +38,15 @@ import type { Client } from "./state.ts";
 
 // svMarkDatagram
 //
-// Not in C (PROTO-1, a deliberate deviation). id copies sv.datagram into a
-// client's datagram whole or not at all (sv_main.c:738-739). Here sv.datagram
-// holds up to MAX_DATAGRAM bytes, more than a network client's datagram
+// Not in C (a deliberate deviation). id copies sv.datagram into a client's
+// datagram whole or not at all (sv_main.c:738-739). Here sv.datagram holds up
+// to MAX_DATAGRAM bytes, more than a network client's datagram
 // (svClientDatagramSize), so on a busy frame a remote player would lose every
-// sound and particle of that frame. svStartParticle and svStartSound mark
-// where each of their messages starts and ends, and svCopyServerDatagram
-// copies whole chunks between marks while they fit. QuakeC's MSG_BROADCAST
-// writes (pfWriteByte and the rest) have no boundaries the engine can see, so
-// the bytes between two marks are one chunk, copied whole or not at all.
+// sound and particle of that frame. svStartParticle and svStartSound mark where
+// each of their messages starts and ends, and svCopyServerDatagram copies whole
+// chunks between marks while they fit. QuakeC's MSG_BROADCAST writes
+// (pfWriteByte and the rest) have no boundaries the engine can see, so the
+// bytes between two marks are one chunk, copied whole or not at all.
 const SV_MAX_DATAGRAM_MARKS = 512; // two per message; the smallest is 17 bytes
 const svDatagramMarks = new Uint16Array(SV_MAX_DATAGRAM_MARKS);
 let svDatagramNummarks = 0;
@@ -94,10 +94,10 @@ export function svCopyClientDatagram(
 }
 
 /**
- * Not in C: sv_main.c:738-739 inline, plus the PROTO-1 partial copy (see
- * svMarkDatagram). If sv.datagram fits in msg it is copied whole, as in id.
- * Otherwise the longest run of whole chunks from its start that fits is
- * copied, so the frame's first sounds and particles still reach the client.
+ * Not in C: sv_main.c:738-739 inline, plus a partial copy (see svMarkDatagram).
+ * If sv.datagram fits in msg it is copied whole, as in id. Otherwise the
+ * longest run of whole chunks from its start that fits is copied, so the
+ * frame's first sounds and particles still reach the client.
  */
 export function svCopyServerDatagram(msg: SizeBufLike) {
   const datagram = sv.datagram;
@@ -146,7 +146,7 @@ export function svStartParticle(
   if (sv.datagram.cursize > MAX_DATAGRAM - 18) {
     return;
   }
-  svMarkDatagram(); // PROTO-1: message boundary, not in C
+  svMarkDatagram(); // a message boundary, not in C
   msgWriteByte(sv.datagram, svc_particle);
   msgWriteCoord(sv.datagram, org[0]);
   msgWriteCoord(sv.datagram, org[1]);
@@ -163,7 +163,7 @@ export function svStartParticle(
 
   msgWriteByte(sv.datagram, count);
   msgWriteByte(sv.datagram, color);
-  svMarkDatagram(); // PROTO-1
+  svMarkDatagram();
 }
 
 /**
@@ -252,7 +252,7 @@ export function svStartSound(
   //johnfitz
 
   // directed messages go only to the entity they are targeted on
-  svMarkDatagram(); // PROTO-1: message boundary, not in C
+  svMarkDatagram(); // a message boundary, not in C
   msgWriteByte(sv.datagram, svc_sound);
   msgWriteByte(sv.datagram, fieldMask);
   if (fieldMask & SND_VOLUME) {
@@ -281,7 +281,7 @@ export function svStartSound(
       entity.v.origin[i] + 0.5 * (entity.v.mins[i] + entity.v.maxs[i]),
     );
   }
-  svMarkDatagram(); // PROTO-1
+  svMarkDatagram();
 }
 
 // svLocalSound - for 2021 rerelease

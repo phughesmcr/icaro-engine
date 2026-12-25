@@ -1,11 +1,11 @@
 // Ironwail's hudstyle cvar (LibreQuake's style_ironwail_modern.cfg sets
 // hudstyle 2): its registration and values, the view under the modern HUD,
 // and the modern HUD's canvas scale (status_bar_alt.ts sbar2CanvasScale).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
+import { stubWindow } from "../../support/stub_window.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
+stubWindow({ devicePixelRatio: 1 }); // canvas.ts sizes the virtual screen from it
 
 const { scrCalcRefdef } = await import("../../../src/ui/screen/view_size.ts");
 
@@ -39,7 +39,7 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   assertEqual(cvar.defaultString, "0.75", "scr_sbaralpha default");
   const restoreCl = TC_Set(cl, {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
   });
@@ -83,7 +83,7 @@ Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
         ["9", sbar_common.HUD_QUAKEWORLD, false],
         ["-1", sbar_common.HUD_CLASSIC, false],
         ["junk", sbar_common.HUD_CLASSIC, false],
-      ]
+      ] as const
     ) {
       cvarSet("hudstyle", value);
       assertEqual(sbar_common.scrHudStyle(), style, "hudstyle " + value);
@@ -98,7 +98,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   scrInit();
   cmd.cbufInit();
   cmd.cmdInit();
-  const printed = [];
+  const printed: string[] = [];
   common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
@@ -122,7 +122,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
 Deno.test("the modern HUD takes no lines from the view", () => {
   const restoreCl = TC_Set(cl, {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
   });
@@ -141,7 +141,7 @@ Deno.test("the modern HUD takes no lines from the view", () => {
         ["1", 240],
         ["2", 240],
         ["3", 240 - 48], // QuakeWorld isn't ported: drawn classic
-      ]
+      ] as const
     ) {
       cvarSet("hudstyle", value);
       scrCalcRefdef();
@@ -184,14 +184,15 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     intermission: 0,
     gametype: 0,
     items: 0,
-    stats: new Array(32).fill(0),
+    stats: new Int32Array(32),
   });
   cl.stats[0] = 100; // STAT_HEALTH
   const restoreVid = TC_Set(vid, { width: 640, height: 480 });
   const old = sbar_common.scr_hudstyle.string;
   const oldScale = hud_cvars.scr_sbarscale.value;
   const oldLines = sbarState.sbLines;
-  const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);
+  const used = (rects: ReturnType<typeof sbar.sbarGetFootprint>) =>
+    rects.filter((r) => r.w > 0 && r.h > 0);
   try {
     hud_cvars.scr_sbarscale.value = 0;
 
@@ -217,7 +218,7 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     rects = sbar.sbarGetFootprint();
     r = used(rects);
     assertEqual(r.length, 3, "modern rectangles");
-    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     // left: x 16, y 300 - 10 - 48, 104 x 48 canvas pixels
     if (
       !near(r[0].x, 16 * 1.6) || !near(r[0].y, 242 * 1.6) ||

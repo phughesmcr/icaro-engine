@@ -53,7 +53,7 @@ export const EXEC_MAX_CODE = 20_000; // characters of code
 export const EXEC_DEFAULT_TICS = 72 * 100;
 export const EXEC_MAX_TICS = 72 * 600;
 export const EXEC_DEFAULT_MS = 30_000;
-// A call stays under 60 s, Codex's default timeout (design doc, Long actions)
+// A call stays under 60 s, Codex's default timeout
 export const EXEC_MAX_MS = 55_000;
 export const EXEC_VALUE_CHARS = 8000; // of the returned value's JSON
 export const EXEC_MAX_CALLS = 200; // calls listed in a result
@@ -291,7 +291,7 @@ function scrub_text(text: string, paths: string[]): string {
     FILE_URLS,
     (url) => url === "file:///exec" ? url : "<a local file>",
   );
-  for (const p of paths) out = out.split(p).join("<a local path>");
+  for (const p of paths) out = out.replaceAll(p, "<a local path>");
   return out;
 }
 
@@ -357,6 +357,7 @@ export async function session_exec(
     ) {
       throw new Error(
         "exec can't start deno: it needs deno on PATH and a server started with --allow-run=deno",
+        { cause: err },
       );
     }
     throw err;

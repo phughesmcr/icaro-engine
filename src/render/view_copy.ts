@@ -1,6 +1,6 @@
 // Origin: Icaro
 // A copy of what the view has drawn so far, for a material that bends the
-// light behind it (refractive water, water.ts and materials.ts).
+// light behind it (refractive water, water.ts and materials/surfaces.ts).
 //
 // Three.js's viewportSharedTexture() copies the colour once a render, when an
 // object that uses it is drawn, so a frame with no such object pays nothing.

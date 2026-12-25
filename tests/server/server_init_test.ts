@@ -1,5 +1,4 @@
 // server_init.ts: the cvars and commands svInit registers.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { hullNode } from "../support/hull.ts";
@@ -15,8 +14,8 @@ Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () =>
   const { cmdTokenizeString } = await import(
     "../../src/console/cmd.ts"
   );
-  const run = (line) => {
-    const printed = [];
+  const run = (line: string) => {
+    const printed: string[] = [];
     conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     try {
       cmdTokenizeString(line);

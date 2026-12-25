@@ -6,7 +6,7 @@
 // Lit water and brush liquids: QuakeSpasm Quake/r_world.c
 // R_DrawTextureChains_Water, Ironwail Quake/r_brush.c R_DrawBrushModels_Water
 //
-// Split out of world_surfaces.ts: liquid materials, the world's water batches
+// This module has the liquid materials, the world's water batches
 // (rBuildWaterBatches, rUpdateWaterBatches, rClearWaterBatches) and brush
 // entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
 //
@@ -19,7 +19,7 @@
 import * as THREE from "three";
 import { type BrushLiquid, glRegisterCullMaterial } from "./definitions.ts";
 import { WorldBatch } from "./world_batch.ts";
-import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
+import { glCreateTurbMaterial, glSetTurbTime } from "./materials/surfaces.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import { rState } from "./render_state.ts";
 import { viewCopyRelease } from "./view_copy.ts";

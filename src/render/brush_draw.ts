@@ -5,11 +5,11 @@
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail
 // Quake/r_brush.c R_InitBModelInstance
 //
-// Split out of world_surfaces.ts: brush entities' cached groups, materials, animated
-// surfaces and sky faces. rDrawBrushModel builds and updates them in the
-// entity's render key record (draw_cache.ts), rRemoveBrushEntityGroups takes
-// them out of the scene each frame, and rReleaseBrushCache and
-// rDisposeBrushEntities dispose them. Their liquids are in water.ts.
+// Brush entities' cached groups, materials, animated surfaces and sky faces.
+// rDrawBrushModel builds and updates them in the entity's render key record
+// (draw_cache.ts), rRemoveBrushEntityGroups takes them out of the scene each
+// frame, and rReleaseBrushCache and rDisposeBrushEntities dispose them. Their
+// liquids are in water.ts.
 
 import * as THREE from "three";
 import {
@@ -25,7 +25,7 @@ import {
   glCreateWorldMaterial,
   glWorldMaterialDiffuse,
   type WorldNodeMaterial,
-} from "./materials.ts";
+} from "./materials/surfaces.ts";
 import type { InstanceTable } from "../platform/ports/scene_port.ts";
 import { rState } from "./render_state.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
@@ -65,7 +65,8 @@ const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to
 
 // Material cache for brush entities, by diffuse texture, then lightmap texture.
 // Materials are reused across frames, and a new one costs a node graph's
-// worth of nothing: they share their shape's graph (materials.ts WorldShape).
+// worth of nothing: they share their shape's graph (materials/surfaces.ts
+// WorldShape).
 const _brushMaterialCache = new Map<
   THREE.Texture | null,
   Map<THREE.Texture | null, WorldNodeMaterial>

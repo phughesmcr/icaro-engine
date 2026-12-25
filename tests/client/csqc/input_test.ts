@@ -4,9 +4,13 @@
 // events. The programs are built by synthetic_progs.ts and the builtins are
 // called through the client VM's table, as the interpreter does; the engine
 // runs headless.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -16,6 +20,15 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
+import { fakeNetDriver } from "../../support/fake_net_driver.ts";
+import { makeSocket } from "../../support/make_socket.ts";
+import { required } from "../../support/required.ts";
+import {
+  callBuiltin as bi,
+  inVM,
+  ref,
+  spawnEdict as spawn,
+} from "../../support/csqc_vm.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
@@ -43,16 +56,10 @@ import { PS_BOX } from "../../../src/net/protocol/protocol_defs.ts";
 import { CONTENTS_LADDER } from "../../../src/sim/model/bspfile.ts";
 import {
   clQcvm,
-  prGlobalFloat,
-  prGlobalInt,
   prGlobalStruct,
   prGlobalVector,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
-import { prAppendString } from "../../../src/vm/progs_strings.ts";
-import { cl, clEntities, cls } from "../../../src/client/session.ts";
+import { cl, clEntities, cls, Usercmd } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/canvas.ts";
@@ -61,6 +68,7 @@ import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { key_game, key_menu } from "../../../src/platform/key_codes.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
@@ -73,7 +81,6 @@ import {
   ev_float,
   ev_vector,
   OFS_PARM0,
-  OFS_RETURN,
   OP_DONE,
   OP_RETURN,
   OP_STORE_F,
@@ -81,11 +88,11 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
@@ -111,7 +118,7 @@ const PMOVE_FLAGS = 119; // the program's field, past the stock entvars
 function load({ full = true } = {}) {
   const w = new ProgsWriter();
   w.field("pmove_flags", ev_float, PMOVE_FLAGS);
-  const vec = (a, b, c) => {
+  const vec = (a: number, b: number, c: number) => {
     const ofs = w.global(null, 0, 3);
     w.globals.push({ ofs, float: a }, { ofs: ofs + 1, float: b }, {
       ofs: ofs + 2,
@@ -155,8 +162,9 @@ function load({ full = true } = {}) {
     [OP_RETURN, one],
   ]);
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
+  const { csprogsHash, csprogsSize } = clIcaro;
+  const { demoplayback } = cls;
+  const { protocol } = cl;
   // a demo's program is full; otherwise the server named another file
   cls.demoplayback = full;
   cl.protocol = PROTOCOL_VERSION;
@@ -170,10 +178,12 @@ function load({ full = true } = {}) {
       "the program didn't load",
     );
   } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
+    clIcaro.csprogsHash = csprogsHash;
+    clIcaro.csprogsSize = csprogsSize;
+    cls.demoplayback = demoplayback;
     cl.protocol = protocol;
   }
-  const g = (ofs) => clQcvm.prGlobalsFloat[ofs];
+  const g = (ofs: number) => clQcvm.prGlobalsFloat[ofs];
   return {
     seenFrame: () => g(seen),
     seenView: () => inVM(() => Array.from(prGlobalVector(seenView))),
@@ -185,7 +195,12 @@ function load({ full = true } = {}) {
     movevalues: () => g(movevalues),
     angles: () => inVM(() => Array.from(prGlobalVector(angles))),
     /** the move runstandardplayerphysics runs */
-    setInput: (move, buttonBits, view, seconds) =>
+    setInput: (
+      move: number[],
+      buttonBits: number,
+      view: number[],
+      seconds: number,
+    ) =>
       inVM(() => {
         prGlobalVector(movevalues).set(move);
         clQcvm.prGlobalsFloat[buttons] = buttonBits;
@@ -195,35 +210,12 @@ function load({ full = true } = {}) {
   };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
+type Program = ReturnType<typeof load>;
 
-/**
- * Calls builtin num with parms: a number (float), { i } (int or edict) or
- * { v } (vector). Returns the float and int return values.
- */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("i" in p) prSetGlobalInt(ofs, p.i);
-      else if ("v" in p) prGlobalVector(ofs).set(p.v);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    return { f: prGlobalFloat(OFS_RETURN), i: prGlobalInt(OFS_RETURN) };
-  });
-}
-
-function withProgram(fn, options = {}) {
+function withProgram<T>(
+  fn: (program: Program) => T,
+  options: { full?: boolean } = {},
+): T {
   const program = load(options);
   try {
     return fn(program);
@@ -232,16 +224,16 @@ function withProgram(fn, options = {}) {
   }
 }
 
-/** Runs fn(sent) with clSendMove's message caught and no server to receive it */
-function withSendMove(fn) {
+/** Runs fn with clSendMove's message caught and no server to receive it */
+function withSendMove<T>(fn: () => T): T {
   const DRIVER = MAX_NET_DRIVERS - 1;
   const oldDriver = netDrivers[DRIVER];
   const oldNetcon = cls.netcon;
   const oldDemo = cls.demoplayback;
   const oldMoves = cl.movemessages;
   try {
-    netDrivers[DRIVER] = { sendUnreliableMessage: () => 1 };
-    cls.netcon = { driver: DRIVER, disconnected: false, sendSequence: 0 };
+    netDrivers[DRIVER] = fakeNetDriver({ sendUnreliableMessage: () => 1 });
+    cls.netcon = makeSocket({ driver: DRIVER });
     cls.demoplayback = false;
     cl.movemessages = 10;
     return fn();
@@ -257,7 +249,9 @@ Deno.test("CSQC_Input_Frame changes the move that is sent and kept for predictio
   withProgram((program) =>
     withSendMove(() => {
       const seq = clGetOutgoingSequence();
-      clSendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
+      clSendMove(
+        Object.assign(new Usercmd(), { forwardmove: 200, sidemove: -100 }),
+      );
       const frame = clGetFrame(seq);
       assertEqual(frame.sequence, seq);
       assertEqual(frame.cmd.forwardmove, 100, "the program's move");
@@ -275,7 +269,7 @@ Deno.test("view_angles is the client's view angles, pitch down positive, wheneve
       const saved = Float32Array.from(cl.viewangles);
       try {
         cl.viewangles.set([12.5, 80, -3]);
-        clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+        clSendMove(new Usercmd());
         assertEqual(
           program.seenView().join(" "),
           "12.5 80 -3",
@@ -292,7 +286,7 @@ Deno.test("getinputstate gives a move that was sent, the one in the making, and 
   withProgram((program) =>
     withSendMove(() => {
       const seq = clGetOutgoingSequence();
-      clSendMove({ forwardmove: 200, sidemove: 0, upmove: 0 });
+      clSendMove(Object.assign(new Usercmd(), { forwardmove: 200 }));
       assertEqual(bi(N.getinputstate, seq).f, 1, "a move that was sent");
       assertEqual(program.buttons(), 5);
       assertEqual(program.movevalues(), 100);
@@ -310,12 +304,12 @@ Deno.test("getinputstate gives a HUD-only program no input_* globals: not the pl
   const saved = Float32Array.from(cl.viewangles);
   // the move sent, then the one in the making, after the view has turned
   // (angles the wire's 16 bits carry exactly)
-  const read = (program) => {
+  const read = (program: Program) => {
     const seq = clGetOutgoingSequence();
     cl.viewangles.set([22.5, 90, 0]);
-    clSendMove({ forwardmove: 200, sidemove: 0, upmove: 0 });
+    clSendMove(Object.assign(new Usercmd(), { forwardmove: 200 }));
     cl.viewangles.set([-45, 135, 0]);
-    const seen = [];
+    const seen: number[][] = [];
     for (const s of [seq, clGetOutgoingSequence()]) {
       program.setInput([1, 2, 3], 9, [7, 7, 7], 0);
       assertEqual(bi(N.getinputstate, s).f, 1, `move ${s} is there`);
@@ -411,17 +405,13 @@ Deno.test("runstandardplayerphysics runs the client's physics on the entity and 
   withProgram((program) => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
     start[2] += 120; // in the air
-    const spawned = bi(N.spawn).i;
-    const ed = inVM(() => {
-      const e = clQcvm.edictTable.edicts[spawned];
-      e.v.mins.set([-16, -16, -24]);
-      e.v.maxs.set([16, 16, 32]);
-      e.v.movetype = MOVETYPE_WALK;
-      e.v.origin.set(start);
-      e.v.velocity.fill(0);
-      e.v.flags = 0;
-      return e;
-    });
+    const ed = spawn();
+    ed.v.mins.set([-16, -16, -24]);
+    ed.v.maxs.set([16, 16, 32]);
+    ed.v.movetype = MOVETYPE_WALK;
+    ed.v.origin.set(start);
+    ed.v.velocity.fill(0);
+    ed.v.flags = 0;
     program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
     for (let i = 0; i < 4; i++) bi(N.runstandardplayerphysics, { i: ed.index });
     assert(ed.v.velocity[2] < 0, "falls: " + ed.v.velocity[2]);
@@ -453,17 +443,14 @@ Deno.test("runstandardplayerphysics runs the client's physics on the entity and 
 Deno.test("runstandardplayerphysics keeps a held jump in .pmove_flags", () =>
   withProgram((program) => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
-    const spawned = bi(N.spawn).i;
-    const ed = inVM(() => {
-      const e = clQcvm.edictTable.edicts[spawned];
-      e.v.mins.set([-16, -16, -24]);
-      e.v.maxs.set([16, 16, 32]);
-      e.v.movetype = MOVETYPE_WALK;
-      e.v.origin.set(start);
-      e.v.velocity.fill(0);
-      e.v.flags = FL_ONGROUND;
-      return e;
-    });
+    const ed = spawn();
+    ed.v.mins.set([-16, -16, -24]);
+    ed.v.maxs.set([16, 16, 32]);
+    ed.v.movetype = MOVETYPE_WALK;
+    ed.v.origin.set(start);
+    ed.v.velocity.fill(0);
+    ed.v.flags = FL_ONGROUND;
+
     const flags = () => ed._floatView[PMOVE_FLAGS] | 0;
     program.setInput([0, 0, 0], 2, [0, 0, 0], 0.05);
     bi(N.runstandardplayerphysics, { i: ed.index });
@@ -479,18 +466,15 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
   withProgram((program) => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
     start[2] += 120; // in the air
-    const spawned = bi(N.spawn).i;
-    const ed = inVM(() => {
-      const e = clQcvm.edictTable.edicts[spawned];
-      e.v.mins.set([-16, -16, -24]);
-      e.v.maxs.set([16, 16, 32]);
-      e.v.movetype = MOVETYPE_WALK;
-      e.v.origin.set(start);
-      e.v.velocity.fill(0);
-      e.v.flags = 0;
-      e.v.groundentity = spawned;
-      return e;
-    });
+    const ed = spawn();
+    ed.v.mins.set([-16, -16, -24]);
+    ed.v.maxs.set([16, 16, 32]);
+    ed.v.movetype = MOVETYPE_WALK;
+    ed.v.origin.set(start);
+    ed.v.velocity.fill(0);
+    ed.v.flags = 0;
+    ed.v.groundentity = ed.index;
+
     const time = () => inVM(() => prGlobalStruct().time);
     const flags = () => ed._floatView[PMOVE_FLAGS] | 0;
     const run = () => bi(N.runstandardplayerphysics, { i: ed.index });
@@ -499,7 +483,7 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     // in the air: the ground is left as it was, and a water jump goes on
     ed.v.teleport_time = time() + 0.5;
     run();
-    assertEqual(ed.v.groundentity, spawned, "the air keeps the ground");
+    assertEqual(ed.v.groundentity, ed.index, "the air keeps the ground");
     const left = ed.v.teleport_time - time();
     // the time is a float32: 0.5 later can round to a little more
     assert(left > 0 && left < 0.5001, "the water jump goes on: " + left);
@@ -565,27 +549,24 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
 Deno.test("runstandardplayerphysics moves against the program's own solids and stands on them", () =>
   withProgram((program) => {
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
-    const spawned = bi(N.spawn).i;
-    const ed = inVM(() => {
-      const e = clQcvm.edictTable.edicts[spawned];
-      e.v.mins.set([-16, -16, -24]);
-      e.v.maxs.set([16, 16, 32]);
-      e.v.movetype = MOVETYPE_WALK;
-      e.v.origin.set(start);
-      e.v.velocity.fill(0);
-      e.v.flags = 0;
-      return e;
-    });
+    const ed = spawn();
+    ed.v.mins.set([-16, -16, -24]);
+    ed.v.maxs.set([16, 16, 32]);
+    ed.v.movetype = MOVETYPE_WALK;
+    ed.v.origin.set(start);
+    ed.v.velocity.fill(0);
+    ed.v.flags = 0;
+
     const run = () => bi(N.runstandardplayerphysics, { i: ed.index });
     // a box of the program's, linked into its world
-    const box = (origin, mins, maxs) => {
-      const i = bi(N.spawn).i;
-      inVM(() => clQcvm.edictTable.edicts[i].v.solid = SOLID_BBOX);
-      bi(N.setsize, { i }, { v: mins }, { v: maxs });
-      bi(N.setorigin, { i }, { v: origin });
-      return inVM(() => clQcvm.edictTable.edicts[i]);
+    const box = (origin: number[], mins: number[], maxs: number[]) => {
+      const e = spawn();
+      inVM(() => e.v.solid = SOLID_BBOX);
+      bi(N.setsize, ref(e), { v: mins }, { v: maxs });
+      bi(N.setorigin, ref(e), { v: origin });
+      return e;
     };
-    const unlink = (e) => {
+    const unlink = (e: Edict) => {
       inVM(() => e.v.solid = SOLID_NOT);
       bi(N.setorigin, { i: e.index }, { v: e.v.origin });
     };
@@ -631,19 +612,19 @@ Deno.test("impulse with several numbers sends the first listed weapon that is ow
   const client = gameClientState.client;
   const items = cl.items;
   const stats = Array.from(cl.stats);
-  const sent = (line) => {
+  const sent = (line: string) => {
     let impulse = -1;
     withSendMove(() => {
       cmdExecuteString(line);
       const seq = clGetOutgoingSequence();
-      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      clSendMove(new Usercmd());
       impulse = clGetFrame(seq).impulse;
     });
     return impulse;
   };
   try {
     gameClientState.client = {
-      ...client,
+      ...required(client),
       weaponImpulseUsable: quakeWeaponImpulseUsable,
     };
     // a shotgun with shells, a nailgun with no nails, a rocket launcher with rockets

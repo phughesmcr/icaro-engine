@@ -162,9 +162,9 @@ export function dynresExpected(maxfps: number, vsync: number): number {
 
 /**
  * One rendered frame at time now (seconds, the frame loop's clock). Returns the
- * new level (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
- * shorter than minRefresh is expected (0 = no limit). floor is the lowest
- * level, for a controller with steps of its own (cap.ts).
+ * new level (an index into DYNRES_STEPS) when it changes, else -1. No refresh
+ * interval shorter than minRefresh is expected (0 = no limit). floor is the
+ * lowest level, for a controller with steps of its own (fx/particle_cap.ts).
  */
 export function dynresSample(
   st: DynResStateLike,

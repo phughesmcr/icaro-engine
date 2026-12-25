@@ -20,12 +20,11 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
+import { glDlightGrid, glSetDlightGrid } from "./materials/lightmap_nodes.ts";
 import {
   glCreateMirrorMaterial,
-  glDlightGrid,
-  glSetDlightGrid,
   type MirrorNodeMaterial,
-} from "./materials.ts";
+} from "./materials/passes.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { MirrorItem } from "./mirror_chain.ts";
 import type { PvsBatch } from "./surface_state.ts";
@@ -196,12 +195,12 @@ export function rObliqueProjection(
   return proj;
 }
 
-// Render pass (TSL NodeMaterial from materials.ts)
+// Render pass (TSL NodeMaterial from materials/passes.ts)
 
-// Everything the pass needs per frame is allocated once here or on first use
-// (Golden Rule #4): rMirrorPass and rMirrorCleanup allocate nothing after
-// the first frame, except when a map has more visible mirror surfaces than
-// any frame before it, which grows the pools below.
+// Everything the pass needs per frame is allocated once here or on first use:
+// rMirrorPass and rMirrorCleanup allocate nothing after the first frame, except
+// when a map has more visible mirror surfaces than any frame before it, which
+// grows the pools below.
 let _target: RenderTarget | null = null;
 let _material: MirrorNodeMaterial | null = null;
 let _group: THREE.Group | null = null;

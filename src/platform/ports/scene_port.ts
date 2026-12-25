@@ -1,9 +1,8 @@
 // Origin: Icaro
-// The scene port: what the
-// three.js backend draws, as numbers, typed arrays and records, with no Quake
-// structs. The backend implements Scene and allocates its tables; the
-// front-end and fx/ write them. Types, and the instance kinds and flags. Each stage 6 renderer PR adds its
-// tables; until the last, the backend still reads old state for the rest.
+// The scene port: what the three.js backend draws, as numbers, typed arrays and
+// records, with no Quake structs. The backend implements Scene and allocates
+// its tables; the front-end and fx/ write them. Types, and the instance kinds
+// and flags.
 
 /** Legacy particles. Allocated once, at the particle limit. */
 export interface ParticlePools {
@@ -224,10 +223,9 @@ export interface MaterialFrames {
 /**
  * The view being drawn: one record, reused, which the front-end
  * (render/frontend/view_record.ts) fills from the client's frame before each
- * view and the backend only reads. Stage 6 PR 5, first part: the client's
- * per-view scalars, the clock and the fog; second part: the refdef and the
- * fov; third part: the skyroom and the mirror; seventh part: the blend and
- * the wireframe.
+ * view and the backend only reads: the client's per-view scalars, the clock,
+ * the fog, the refdef and the fov, the skyroom, the mirror, the blend and the
+ * wireframe.
  */
 export interface ViewRecord {
   /** The view's rectangle in virtual 2D coordinates: x, y, width, height. */
@@ -565,8 +563,8 @@ export const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
 /** The most lightmap pages a map may have. */
 export const MAX_SANITY_LIGHTMAPS = 1 << 20;
 /**
- * The dynamic lights' plane of a page (materials.ts), after the style planes
- * 0 to 2, of which a map has lightmapPlanes.
+ * The dynamic lights' plane of a page (materials/lightmap_nodes.ts), after the
+ * style planes 0 to 2, of which a map has lightmapPlanes.
  */
 export const LM_DLIGHT = 3;
 
@@ -656,8 +654,6 @@ export interface MaterialRows {
  * the backend builds its world batches and brush models. Row k is the world
  * model's surface k, so the indices match surfaceVisible; the external brush
  * models' surfaces (an ammo box's `.bsp`) follow, a file after another.
- * Stage 6 PR 3c; the materials, the lightmap pages and the planes come in
- * later parts.
  */
 export interface WorldDesc extends SurfaceRows, MaterialRows {
   /**
@@ -711,10 +707,9 @@ export interface BrushModelDesc extends SurfaceRows, MaterialRows {
 }
 
 /**
- * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
- * may allocate; drawing doesn't. An alias model's mesh is made from the
- * front-end's streams (createAliasMesh), the world's batches from a WorldDesc
- * (loadWorld).
+ * Textures and alias meshes by handle. Creating and disposing may allocate;
+ * drawing doesn't. An alias model's mesh is made from the front-end's streams
+ * (createAliasMesh), the world's batches from a WorldDesc (loadWorld).
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
