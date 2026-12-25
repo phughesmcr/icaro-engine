@@ -2,7 +2,6 @@
 
 import { assertEqual } from "../../../support/assert.ts";
 import { required } from "../../../support/required.ts";
-import type { SizeBufLike } from "../../../../src/net/framing.ts";
 import { msgState } from "../../../../src/net/msg_read.ts";
 import { withServerMessage } from "../../../support/server_messages.ts";
 
@@ -173,7 +172,7 @@ Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
   try {
     cl.onground = true;
     withServerMessage(
-      (m: SizeBufLike) => msgWriteByte(m, 1), // svc_nop
+      (m) => msgWriteByte(m, 1), // svc_nop
       () => clParseServerMessage(),
     );
     assertEqual(cl.onground, true, "onground");
