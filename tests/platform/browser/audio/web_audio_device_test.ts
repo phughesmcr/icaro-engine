@@ -1,31 +1,43 @@
 // web_audio_device.ts: the AudioDevice on Web Audio, driven directly through
 // the port with a fake context.
-// @ts-nocheck: fakes of the DOM's audio types
 
-import { assert, assertEqual } from "../../../support/assert.ts";
-import { FakeAudioContext } from "../../../support/fake_audio.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../../support/assert.ts";
+import { FakeAudioContext, FakeGain } from "../../../support/fake_audio.ts";
+import { stubGlobal } from "../../../support/stub_global.ts";
+import type { AudioDevice } from "../../../../src/platform/ports/audio_device.ts";
 import {
   webAudioNodes,
   webAudioOutput,
 } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 
-function withDevice(fn) {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
+function withDevice(
+  fn: (device: AudioDevice, ctx: FakeAudioContext) => void,
+): void {
   const ctx = new FakeAudioContext();
-  globalThis.window = {
+  using _window = stubGlobal("window", {
     AudioContext: function () {
       return ctx;
     },
-  };
+  });
   const device = webAudioOutput.open(4, 0.5);
+  assertExists(device, "opened");
   try {
-    return fn(device, ctx);
+    fn(device, ctx);
   } finally {
     device.dispose();
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
   }
+}
+
+/** The open device's master gain, a node of the fake context */
+function masterGain(): FakeGain {
+  const node = webAudioNodes()?.masterGain;
+  assertInstanceOf(node, FakeGain);
+  return node;
 }
 
 const clip = { samples: new Float32Array(100), rate: 11025, loopStart: -1 };
@@ -33,7 +45,7 @@ const clip = { samples: new Float32Array(100), rate: 11025, loopStart: -1 };
 Deno.test("a voice plays a clip at its gains and is ended when the clip runs out", () => {
   withDevice((device, ctx) => {
     assertEqual(device.voices.length, 4, "a voice each");
-    assertEqual(webAudioNodes().context, ctx, "the nodes are shared");
+    assertEqual(webAudioNodes()?.context, ctx, "the nodes are shared");
     const voice = device.voices[2];
     assert(voice.ended, "nothing plays yet");
     voice.setGain(0.25, 0.75);
@@ -67,18 +79,22 @@ Deno.test("a voice starts nothing until the context runs, and a release drops th
     assert(device.voices[0].ended, "no start while suspended");
     ctx.state = "running";
     device.voices[0].play(clip, 0);
-    const first = ctx.sources.at(-1).buffer;
+    const first = ctx.sources[ctx.sources.length - 1].buffer;
     device.release(clip);
     device.voices[1].play(clip, 0);
-    assert(ctx.sources.at(-1).buffer !== first, "made again after release");
+    assert(
+      ctx.sources[ctx.sources.length - 1].buffer !== first,
+      "made again after release",
+    );
   });
 });
 
 Deno.test("setMasterGain ramps the master gain node from now", () => {
   withDevice((device, ctx) => {
-    const param = webAudioNodes().masterGain.gain;
+    const param = webAudioNodes()?.masterGain.gain;
+    assertExists(param);
     assertEqual(param.value, 0.5, "opened at its gain");
-    const ramps = [];
+    const ramps: [value: number, start: number, constant: number][] = [];
     const set = param.setTargetAtTime;
     param.setTargetAtTime = function (value, start, constant) {
       ramps.push([value, start, constant]);
@@ -95,47 +111,44 @@ Deno.test("setMasterGain ramps the master gain node from now", () => {
 });
 
 Deno.test("the output decodes only where OfflineAudioContext exists", () => {
-  const old = globalThis.OfflineAudioContext;
-  try {
-    delete globalThis.OfflineAudioContext;
+  {
+    using _none = stubGlobal("OfflineAudioContext", undefined);
     assertEqual(webAudioOutput.decodes, false, "none: old Safari");
-    globalThis.OfflineAudioContext = class {};
+  }
+  {
+    using _there = stubGlobal("OfflineAudioContext", class {});
     assertEqual(webAudioOutput.decodes, true, "there");
-  } finally {
-    globalThis.OfflineAudioContext = old;
   }
 });
 
 Deno.test("decode reads every channel at the asked rate", async () => {
-  const old = globalThis.OfflineAudioContext;
-  const made = [];
-  globalThis.OfflineAudioContext = class {
-    constructor(_channels, _length, rate) {
-      made.push(rate);
-    }
-    decodeAudioData(buffer) {
-      assertEqual(buffer.byteLength, 3, "a copy of the file");
-      return Promise.resolve({
-        numberOfChannels: 2,
-        getChannelData: (c) => new Float32Array([c, c]),
-      });
-    }
-  };
-  try {
-    const file = new Uint8Array([1, 2, 3]);
-    const out = await webAudioOutput.decode(file, 11025);
-    assertEqual(made.join(), "11025", "an offline context at the rate");
-    assertEqual(out.length, 2, "both channels");
-    assertEqual(out[1][0], 1, "in order");
-    assertEqual(file.byteLength, 3, "the file is not detached");
-  } finally {
-    globalThis.OfflineAudioContext = old;
-  }
+  const made: number[] = [];
+  using _offline = stubGlobal(
+    "OfflineAudioContext",
+    class {
+      constructor(_channels: number, _length: number, rate: number) {
+        made.push(rate);
+      }
+      decodeAudioData(buffer: ArrayBuffer) {
+        assertEqual(buffer.byteLength, 3, "a copy of the file");
+        return Promise.resolve({
+          numberOfChannels: 2,
+          getChannelData: (c: number) => new Float32Array([c, c]),
+        });
+      }
+    },
+  );
+  const file = new Uint8Array([1, 2, 3]);
+  const out = await webAudioOutput.decode(file, 11025);
+  assertEqual(made.join(), "11025", "an offline context at the rate");
+  assertEqual(out.length, 2, "both channels");
+  assertEqual(out[1][0], 1, "in order");
+  assertEqual(file.byteLength, 3, "the file is not detached");
 });
 
 Deno.test("gains are written only when they change while the context runs", () => {
   withDevice((device, ctx) => {
-    const master = webAudioNodes().masterGain.gain;
+    const master = masterGain().gain;
     const voice = device.voices[0];
     voice.setGain(0.5, 0.5);
     voice.play(clip, 0);
@@ -147,12 +160,16 @@ Deno.test("gains are written only when they change while the context runs", () =
     assertEqual(writes().join(), "0,0,0", "unchanged");
 
     // iOS has 'interrupted' besides 'suspended'
-    for (const state of ["suspended", "interrupted"]) {
+    for (const state of ["suspended", "interrupted"] as const) {
       ctx.state = state;
       device.setMasterGain(0.25);
       voice.setGain(0.25, 0.5);
       assertEqual(writes().join(), "0,0,0", `nothing while ${state}`);
-      assertEqual(device.gain, 0.25, "the device's gain is current");
+      assertEqual(
+        "gain" in device && device.gain,
+        0.25,
+        "the device's gain is current",
+      );
     }
 
     ctx.state = "running";
