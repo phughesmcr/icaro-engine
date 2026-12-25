@@ -12,8 +12,8 @@ import {
   glSetParticleMaterialSize,
   glSetParticleMaterialTexture,
   glSetParticleUnits,
-} from "../materials.ts";
-import type { ParticleNodeMaterial } from "../materials.ts";
+  type ParticleNodeMaterial,
+} from "../materials/sprites.ts";
 import { partInitParticles, partState } from "../../fx/particles.ts";
 import { srgbToLinearValue } from "../../sim/mathlib.ts";
 import { rSceneSizeParticles, threeTables } from "../scene_tables.ts";
@@ -82,7 +82,7 @@ export const r_particles = {
  * Each particle is a triangle with 1.5 * scale legs, textured so the 4x4 dot in
  * the 8x8 texture covers half of each leg. A point sprite of world size
  * 1.5 * scale shows the same dot; glCreateParticleMaterial computes the
- * Quake depth-scaled size in TSL (materials.ts).
+ * Quake depth-scaled size in TSL (materials/sprites.ts).
  */
 const PARTICLE_SIZE = 1.5;
 

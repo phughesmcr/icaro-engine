@@ -6,7 +6,7 @@
 // wobbles instead (frontend/view_setup.ts; QuakeSpasm's only mode).
 //
 // The warp is Ironwail's R_WarpScaleView, one pass with gamma, contrast and
-// the palette: gamma.ts draws it (materials.ts glCreateGammaMaterial "warp").
+// the palette: gamma.ts draws it (materials/passes.ts glCreateGammaMaterial "warp").
 
 import { r_waterwarp } from "./shared/cvars.ts";
 

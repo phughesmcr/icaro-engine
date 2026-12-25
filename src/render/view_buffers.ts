@@ -23,7 +23,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { glBorrowMaterialState } from "./materials.ts";
+import { glBorrowMaterialState } from "./materials/nodes.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";

@@ -23,7 +23,7 @@ import {
   SPR_TWOSIDED,
 } from "../platform/ports/scene_port.ts";
 import { rDraw2DPageTexture } from "./draw2d_pass.ts";
-import { glCreateScenePolyMaterial } from "./materials.ts";
+import { glCreateScenePolyMaterial } from "./materials/sprites.ts";
 
 interface PolyPass {
   pos: THREE.BufferAttribute;
