@@ -39,7 +39,7 @@ const { drawInit } = await import("../../src/ui/draw_init.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
-import { median } from "./args.js";
+import { median } from "./args.ts";
 
 const args = Deno.args;
 const RUNS = Number(
