@@ -1,4 +1,4 @@
-// materials.ts: the node materials' settings, uniforms and texture swaps;
+// materials/: the node materials' settings, uniforms and texture swaps;
 // with them, ?renderer= and the WebGPU device loss, and their shaders compiled
 // on a GPU where there is one.
 
@@ -19,31 +19,14 @@ import {
   glTexFilter,
 } from "../../src/render/shared/texture_filter.ts";
 import {
-  glBindWorldMaterial,
   glCreateAliasMaterial,
-  glCreateDlightCoronaMaterial,
-  glCreateDraw2DMaterial,
-  glCreateGammaMaterial,
-  glCreateGammaUniforms,
   glCreateMD5Material,
-  glCreateMirrorMaterial,
-  glCreateParticleMaterial,
-  glCreatePolyBlendMaterial,
-  glCreateScenePolyMaterial,
-  glCreateScriptParticleMaterial,
   glCreateShadowMaterial,
-  glCreateShowTrisMaterial,
-  glCreateSkyBoxMaterial,
-  glCreateSkyMaterial,
-  glCreateSoftEmuLutMaterial,
-  glCreateSpriteMaterial,
-  glCreateTurbMaterial,
-  glCreateWorldArrayMaterial,
-  glCreateWorldMaterial,
+} from "../../src/render/materials/alias.ts";
+import {
   glDlightGrid,
   glGetDynamicLightMode,
   glGetLightstyle,
-  glGetSceneFogNode,
   glSetDlightGrid,
   glSetDynamicLightmaps,
   glSetDynamicLightMode,
@@ -51,9 +34,34 @@ import {
   glSetFullLight,
   glSetLightmapScale,
   glSetLightstyles,
+} from "../../src/render/materials/lightmap_nodes.ts";
+import { glGetSceneFogNode } from "../../src/render/materials/nodes.ts";
+import {
+  glCreateDraw2DMaterial,
+  glCreateGammaMaterial,
+  glCreateGammaUniforms,
+  glCreateMirrorMaterial,
+  glCreatePolyBlendMaterial,
+  glCreateShowTrisMaterial,
+  glCreateSoftEmuLutMaterial,
+} from "../../src/render/materials/passes.ts";
+import {
+  glCreateDlightCoronaMaterial,
+  glCreateParticleMaterial,
+  glCreateScenePolyMaterial,
+  glCreateScriptParticleMaterial,
+  glCreateSpriteMaterial,
+} from "../../src/render/materials/sprites.ts";
+import {
+  glBindWorldMaterial,
+  glCreateSkyBoxMaterial,
+  glCreateSkyMaterial,
+  glCreateTurbMaterial,
+  glCreateWorldArrayMaterial,
+  glCreateWorldMaterial,
   glUpdateWorldMaterialTextures,
   glWorldMaterialDiffuse,
-} from "../../src/render/materials.ts";
+} from "../../src/render/materials/surfaces.ts";
 import {
   glContextLossInit,
   glContextLossReset,

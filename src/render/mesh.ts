@@ -19,7 +19,7 @@ import {
   glCreateAliasMaterial,
   glCreateShadowMaterial,
   glSetOverbrightModels,
-} from "./materials.ts";
+} from "./materials/alias.ts";
 import { rAvertexNormals } from "./shared/tables.ts";
 import {
   cl_gun_fovscale,

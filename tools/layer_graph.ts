@@ -278,8 +278,8 @@ const ABOVE: Readonly<Record<string, readonly string[]>> = {
 const ABOVE_TYPES = new Set(["host", "render"]);
 
 /**
- * The fx/ modules that src/render/particles/ and materials.ts may import, the
- * backend's one edge into the effects: a scripted particle's or a decal's look
+ * The fx/ modules that src/render/particles/ and src/render/materials/sprites.ts
+ * may import, the backend's one edge into the effects: a scripted particle's or a decal's look
  * is per-effect state, which a table would copy per particle per frame, and
  * the legacy pool sizes the draw's buffers.
  */
@@ -325,7 +325,7 @@ function renderBreak(from: string, to: string): string | null {
   }
   if (!to.startsWith("src/fx/")) return null;
   const draws = from.startsWith("src/render/particles/") ||
-    from === "src/render/materials.ts";
+    from === "src/render/materials/sprites.ts";
   if (!draws || !BACKEND_FX.has(to)) {
     return "the render backend may import src/fx/ only as BACKEND_FX allows";
   }
