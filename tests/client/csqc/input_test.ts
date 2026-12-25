@@ -134,6 +134,7 @@ function load({ full = true } = {}) {
   const seen = w.global("seen_sequence", ev_float, 1);
   const viewAngles = w.global("view_angles", ev_vector, 3);
   const seenView = w.global("seen_view", ev_vector, 3);
+  const seenMove = w.global("seen_move", ev_vector, 3);
   w.global("input_sequence", ev_float, 1);
   const seenBy = w.global("input_servertime", ev_float, 1);
   const clientframe = w.global("clientcommandframe", ev_float, 1);
@@ -146,6 +147,7 @@ function load({ full = true } = {}) {
   const one = w.float(1);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   w.function("CSQC_Input_Frame", {}, () => [
+    [OP_STORE_V, movevalues, seenMove],
     [OP_STORE_V, move, movevalues],
     [OP_STORE_F, five, buttons],
     [OP_STORE_F, seven, impulse],
@@ -187,6 +189,7 @@ function load({ full = true } = {}) {
   return {
     seenFrame: () => g(seen),
     seenView: () => inVM(() => Array.from(prGlobalVector(seenView))),
+    seenMove: () => inVM(() => Array.from(prGlobalVector(seenMove))),
     viewAngles: () => inVM(() => Array.from(prGlobalVector(viewAngles))),
     eventType: () => g(eventType),
     eventPos: () => [g(eventPos), g(eventPos + 1)],
@@ -260,6 +263,20 @@ Deno.test("CSQC_Input_Frame changes the move that is sent and kept for predictio
       assertEqual(frame.impulse, 7);
       assertEqual(frame.servertime, cl.time, "when it was made");
       assertEqual(program.seenFrame(), seq, "clientcommandframe is its own");
+    })
+  ));
+
+Deno.test("CSQC_Input_Frame is given the move: forward, side and up", () =>
+  withProgram((program) =>
+    withSendMove(() => {
+      clSendMove(
+        Object.assign(new Usercmd(), {
+          forwardmove: 200,
+          sidemove: -100,
+          upmove: 50,
+        }),
+      );
+      assertJson(program.seenMove(), [200, -100, 50]);
     })
   ));
 

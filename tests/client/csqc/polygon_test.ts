@@ -3,7 +3,7 @@
 // synthetic program; the engine runs headless and the 2D list and the scene's
 // polygons are read back.
 
-import { assertEqual, assertExists } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -13,6 +13,7 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { stubWindow } from "../../support/stub_window.ts";
+import { required } from "../../support/required.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
   builtinNumber as byName,
@@ -56,6 +57,7 @@ const { drawBeginFrame, drawGetUIScale } = await import(
 );
 const { drawFill } = await import("../../../src/ui/primitives.ts");
 const { drawInit } = await import("../../../src/ui/draw_init.ts");
+const { drawCachePicQC } = await import("../../../src/ui/pics.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 
 await TD_WithBasePak((pak0: string) =>
@@ -180,6 +182,31 @@ Deno.test("a 2D polygon is drawn at once, in 2D when its flags say so or the thi
     triangle(0, 0, 0);
     bi(N.R_EndPolygon);
     assertEqual(d2dList.quads, 0);
+  }));
+
+Deno.test("a 2D polygon's vertices take their texture coordinates, in fractions of the picture", () =>
+  withProgram(() => {
+    drawBeginFrame();
+    const texcoords = [[0.25, 0.75], [1, 0.5], [0, 1]];
+    bi(N.R_BeginPolygon, { s: "gfx/poly.lmp" }, 4); // DRAWFLAG_2D
+    texcoords.forEach(([s, t], i) =>
+      bi(
+        N.R_PolygonVertex,
+        { v: [i * 10, i * i * 10, 0] },
+        { v: [s, t, 0] },
+        { v: [1, 1, 1] },
+        1,
+      )
+    );
+    bi(N.R_EndPolygon);
+    // the picture is a rectangle of its page
+    const image = required(drawCachePicQC("gfx/poly.lmp")?.image);
+    texcoords.forEach(([s, t], i) => {
+      const [u, v] = d2dList.uv.subarray(i * 2, i * 2 + 2);
+      const { x, y, width, height, tex } = image;
+      assertNear(u * tex.width, x + s * width, 1e-3, `s of vertex ${i}`);
+      assertNear(v * tex.height, y + t * height, 1e-3, `t of vertex ${i}`);
+    });
   }));
 
 Deno.test("flags pick additive or modulate blending, and a 3D polygon waits in the scene for renderscene", () =>

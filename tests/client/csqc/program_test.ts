@@ -2346,6 +2346,19 @@ Deno.test("csqc view: only the masks asked for are added", () => {
     }));
 });
 
+Deno.test("csqc view: a scene without the weapon's mask has none, after one that had it", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [...SCENE, ["clearscene"], ["renderscene"]],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.map((v) => v.viewmodel).join(), "true,false");
+    }));
+});
+
 Deno.test("csqc view: each renderscene draws a view, told how many came before, up to four a frame", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
