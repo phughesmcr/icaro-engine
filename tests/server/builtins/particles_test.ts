@@ -1,6 +1,5 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import type { SizeBufLike } from "../../../src/net/framing.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { clParseServerMessage } = await import(
@@ -55,7 +54,7 @@ const { svcdp_precache } = await import(
 
 const { SizeBuf, szAlloc, szClear, szWrite } = common;
 
-const buffer = (size) => {
+const buffer = (size: number) => {
   const sb = new SizeBuf();
   szAlloc(sb, size);
   return sb;
@@ -79,19 +78,24 @@ serverState.sv = sv;
 sv.datagram = buffer(1024);
 
 /** A new level's table, with nothing sent */
-function level(state) {
+function level(state: number) {
   sv.state = state;
   sv.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);
   szClear(sv.datagram);
 }
 
-function effectnum(name) {
+function effectnum(name: string) {
   qcvm.prGlobalsInt[OFS_PARM0] = strings.indexOf(name);
   pfParticleeffectnum();
   return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
-function pointparticles(effect, org, vel, count) {
+function pointparticles(
+  effect: number,
+  org: number[],
+  vel?: number[],
+  count?: number,
+) {
   const f = qcvm.prGlobalsFloat;
   f[OFS_PARM0] = effect;
   f.set(org, OFS_PARM1);
@@ -102,7 +106,7 @@ function pointparticles(effect, org, vel, count) {
 }
 
 /** The client reads what the server wrote */
-function parse(message) {
+function parse(message: SizeBufLike) {
   net_framing.netMessage.data = new Uint8Array(1024);
   net_framing.netMessage.maxsize = 1024;
   szClear(net_framing.netMessage);
@@ -120,7 +124,7 @@ const PUFF = `r_part puff
 
 Deno.test("an effect the server numbers and sends is drawn by the client", () => {
   // load for this r_particledesc first, which drops the types
-  pscriptRunEffect(null, "none", [0, 0, 0], null, 1, 0);
+  pscriptRunEffect(null, "none", new Float32Array(3), null, 1, 0);
   pscriptParseParticleEffectFile("spark", PUFF);
   level(ss_loading);
   const puff = effectnum("spark.puff");
@@ -200,7 +204,7 @@ Deno.test("a dotted effect name loads the config it names", async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
   assert(pscriptFindParticleType("late.te_drop") !== null, "loaded");
 
-  const reload = async (desc) => {
+  const reload = async (desc: string) => {
     r_particledesc.string = desc;
     pscriptEnsureConfigs(null);
     for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -254,7 +258,7 @@ Deno.test("savegames keep the effect numbers", () => {
 });
 
 Deno.test("trailparticles draws along the line, in either argument order", () => {
-  pscriptRunEffect(null, "none", [0, 0, 0], null, 1, 0);
+  pscriptRunEffect(null, "none", new Float32Array(3), null, 1, 0);
   pscriptParseParticleEffectFile(
     "spark",
     "r_part thread\n{\n step 10\n die 5\n}\n",

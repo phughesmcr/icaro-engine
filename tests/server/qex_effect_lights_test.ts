@@ -3,12 +3,15 @@
 // rerelease's quad and pent as EF_BLUE and EF_RED (Quakespasm-Spiked), masks
 // bits 16 and 32 for any other progs (Ironwail), and the client lights 64 blue
 // and 128 red.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert } from "../support/assert.ts";
-import { snapshotFields } from "../support/sv_client_fixtures.ts";
-import { EF_BLUE, EF_DIMLIGHT, EF_RED } from "../../src/sim/model/types.ts";
-import { SizeBuf } from "../../src/net/sizebuf.ts";
+import { assert, assertExists } from "../support/assert.ts";
+import { makeClient, makeMsg } from "../support/sv_client_fixtures.ts";
+import {
+  EF_BLUE,
+  EF_DIMLIGHT,
+  EF_RED,
+  Model,
+} from "../../src/sim/model/types.ts";
 import {
   DDef,
   DEF_SAVEGLOBAL,
@@ -32,7 +35,7 @@ import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
 } from "../../src/server/entity_send.ts";
-import { serverState } from "../support/server_state.ts";
+import { newServer, serverState } from "../support/server_state.ts";
 import { EntityState } from "../../src/sim/entity_types.ts";
 import "../support/client_calls.ts";
 
@@ -59,8 +62,15 @@ const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
 // what another progs loses: 64 is EF_BLUE there
 const STRIPPED_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT;
 
-// what the server does with a progs' bits: [ label, translate, mask, sent ]
-const WIRE_CASES = [
+/** What the server does with a progs' bits */
+type WireCase = [
+  label: string,
+  translate: boolean,
+  mask: number,
+  sent: [qc: number, wire: number][],
+];
+
+const WIRE_CASES: WireCase[] = [
   [
     "rerelease progs",
     true,
@@ -96,15 +106,10 @@ const WIRE_CASES = [
   ],
 ];
 
-function makeMsg(size) {
-  const msg = new SizeBuf();
-  msg.data = new Uint8Array(size);
-  msg.maxsize = size;
-  return msg;
-}
+type GlobalFixture = [name: string, type: number, value: number];
 
-// Fake a progs whose globals are `defs`: [ name, type, value ] each
-function withGlobals(defs, fn) {
+// Fake a progs whose globals are `defs`
+function withGlobals<T>(defs: GlobalFixture[], fn: () => T): T {
   const old = {
     defs: qcvm.prGlobaldefs,
     globals: qcvm.prGlobals,
@@ -112,7 +117,7 @@ function withGlobals(defs, fn) {
   };
   try {
     const bytes = [0];
-    const globaldefs = [];
+    const globaldefs: DDef[] = [];
     const buffer = new ArrayBuffer((defs.length + 1) * 4);
     const accessor = new EdictFieldAccessor(buffer, 0, defs.length + 1);
     defs.forEach(([name, type, value], i) => {
@@ -140,9 +145,9 @@ function withGlobals(defs, fn) {
 }
 
 Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs that defines them", () => {
-  const quad = ["EF_QUADLIGHT", ev_float, 16];
-  const penta = ["EF_PENTALIGHT", ev_float, 32];
-  const cases = [
+  const quad: GlobalFixture = ["EF_QUADLIGHT", ev_float, 16];
+  const penta: GlobalFixture = ["EF_PENTALIGHT", ev_float, 32];
+  const cases: [label: string, defs: GlobalFixture[], isqex: boolean][] = [
     [
       "rerelease defs.qc",
       [quad, penta, ["EF_CANDLELIGHT", ev_float, 64]],
@@ -169,7 +174,7 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
 });
 
 Deno.test("PR_FindSupportedEffects keeps bit 32 only for a progs that defines EF_ADDITIVE as 32", () => {
-  const additive = ["EF_ADDITIVE", ev_float, 32];
+  const additive: GlobalFixture = ["EF_ADDITIVE", ev_float, 32];
   const kept = -1 & ~STRIPPED_BITS | 32;
   assert(withGlobals([additive], prFindSupportedEffects) === kept, "defined");
   // a progs that doesn't define EF_ADDITIVE loses bit 32 (Arcane Dimensions
@@ -184,7 +189,7 @@ Deno.test("PR_FindSupportedEffects keeps bit 32 only for a progs that defines EF
     "another value",
   );
   // the rerelease's progs define EF_PENTLIGHT as 32 and keep it as theirs
-  const qex = [["EF_QUADLIGHT", ev_float, 16], [
+  const qex: GlobalFixture[] = [["EF_QUADLIGHT", ev_float, 16], [
     "EF_PENTLIGHT",
     ev_float,
     32,
@@ -193,7 +198,7 @@ Deno.test("PR_FindSupportedEffects keeps bit 32 only for a progs that defines EF
 });
 
 // Save and restore what the server tests change
-function withServer(mask, translate, fn) {
+function withServer(mask: number, translate: boolean, fn: () => void) {
   const saved = Object.assign({}, sv);
   const old = {
     progsSV: serverState.sv,
@@ -208,7 +213,7 @@ function withServer(mask, translate, fn) {
     qcvm.brokenEffects = translate;
     // v.model = 0 must name a model: give offset 0 a one-letter string
     prSetStringsData(new Uint8Array([0x61, 0]));
-    return fn();
+    fn();
   } finally {
     Object.assign(sv, saved);
     serverState.sv = old.progsSV;
@@ -225,7 +230,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
     for (const [qc, wire] of cases) {
       withServer(mask, translate, () => {
         const edicts = prAllocEdicts(8, 105);
-        serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+        serverState.sv = newServer({ maxEdicts: 8, numEdicts: 8, edicts });
         sv.numEdicts = 4;
         sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
         svs.maxclients = 1;
@@ -271,7 +276,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
 Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or masks them", () => {
   // The other player's effects byte is written only when a bit survives
   // (PF_EFFECTS): a full update, where the default has none.
-  const write = (effects) => {
+  const write = (effects: number) => {
     const edicts = prAllocEdicts(4, 105);
     sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
@@ -282,25 +287,9 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
       edicts[i + 1].v.health = 100;
       edicts[i + 1].numLeafs = 1;
       edicts[i + 1].leafnums[0] = 0;
-      svs.clients.push({
-        ...snapshotFields(),
-        csqc: {},
-        pmove: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: edicts[i + 1],
-        localtime: 0,
-        hold: {},
-        move: {
-          last: {
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            angles: [0, 0, 0],
-          },
-        },
-      });
+      svs.clients.push(
+        makeClient({ active: true, spawned: true, edict: edicts[i + 1] }),
+      );
     }
 
     edicts[2].v.effects = effects;
@@ -368,7 +357,7 @@ Deno.test("CL_ColorEffectLights lights 64 blue, 128 red, and both as one light",
       [5, EF_BLUE, [0, 0, 1]],
       [6, EF_RED, [1, 0, 0]],
       [7, EF_BLUE | EF_RED | EF_DIMLIGHT, [1, 0, 1]],
-    ];
+    ] as const;
     for (const [key, effects, color] of cases) {
       // the dim light that EF_DIMLIGHT took first
       if (effects & EF_DIMLIGHT) clAllocDlight(key).die = cl.time + 0.001;
@@ -411,9 +400,14 @@ Deno.test("CL_ColorEffectLights gives bits 16 and 32 Ironwail's quad and pent co
 
     const lights = clDlights.filter((dl) => dl.die >= cl.time);
     assert(lights.length === 2, `expected 2 dlights, got ${lights.length}`);
-    for (const [key, color] of [[5, [0.25, 0.25, 1]], [6, [1, 0.25, 0.25]]]) {
+    for (
+      const [key, color] of [
+        [5, [0.25, 0.25, 1]],
+        [6, [1, 0.25, 0.25]],
+      ] as const
+    ) {
       const dl = lights.find((l) => l.key === key);
-      assert(dl !== undefined, `no dlight for key ${key}`);
+      assertExists(dl, `no dlight for key ${key}`);
       assert(
         dl.origin[0] === 1 && dl.origin[1] === 2 && dl.origin[2] === 3,
         `key ${key}: origin ${dl.origin}`,
@@ -466,7 +460,9 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.numEntities = 3;
-    cl.modelPrecache[1] = { name: "progs/soldier.mdl", flags: 0, synctype: 0 };
+    cl.modelPrecache[1] = Object.assign(new Model(), {
+      name: "progs/soldier.mdl",
+    });
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
     cl.time = 1.0;
