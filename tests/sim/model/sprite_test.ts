@@ -1,9 +1,25 @@
 // Sprite model (.spr) loading: SPR_SINGLE, SPR_GROUP, dedicated mode, and
 // header/frame/group bounds validation.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear, assertThrows } from "../../support/assert.ts";
+import {
+  assertEqual,
+  assertExists,
+  assertNear,
+  assertThrows,
+} from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import {
+  groupFrame,
+  singleFrame,
+  spriteOf,
+  texelsOf,
+} from "../../support/model_parts.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import type {
+  MSprite,
+  SPR_GROUP,
+  SPR_SINGLE,
+} from "../../../src/sim/model/types_sprite.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -25,13 +41,34 @@ const { rTexture } = await import(
 await import("../../support/model_bind.ts");
 TR_BindClient();
 
-/**
- * Builds a Quake .spr binary buffer from a descriptor.
- * Each entry in `frames` is either:
- *   { type: SPR_SINGLE, origin: [x, y], width, height, pixels?: Uint8Array }
- * or:
- *   { type: SPR_GROUP, intervals: number[], frames: [{ origin, width, height, pixels? }] }
- */
+interface SpritePicture {
+  origin: number[];
+  width: number;
+  height: number;
+  pixels?: Uint8Array;
+}
+
+type SpriteFrame =
+  | SpritePicture & { type: typeof SPR_SINGLE }
+  | {
+    type: typeof SPR_GROUP;
+    intervals: number[];
+    frames: SpritePicture[];
+  };
+
+interface SpriteFixture {
+  version?: number;
+  type?: number;
+  boundingradius?: number;
+  maxwidth?: number;
+  maxheight?: number;
+  beamlength?: number;
+  synctype?: number;
+  frames?: SpriteFrame[];
+  numframesOverride?: number | null;
+}
+
+/** Builds a Quake .spr binary buffer from a descriptor. */
 function buildSpr({
   version = types_mod.SPRITE_VERSION,
   type = types_mod.SPR_VP_PARALLEL,
@@ -42,7 +79,7 @@ function buildSpr({
   synctype = types_mod.ST_SYNC,
   frames = [],
   numframesOverride = null,
-} = {}) {
+}: SpriteFixture = {}): Uint8Array<ArrayBuffer> {
   const texelBytes = version === types_mod.SPRITE32_VERSION ? 4 : 1;
   let totalSize = 36;
   for (const f of frames) {
@@ -74,7 +111,7 @@ function buildSpr({
   view.setInt32(32, synctype, true);
 
   let pos = 36;
-  const writeFrame = (sf) => {
+  const writeFrame = (sf: SpritePicture) => {
     view.setInt32(pos, sf.origin[0], true);
     view.setInt32(pos + 4, sf.origin[1], true);
     view.setInt32(pos + 8, sf.width, true);
@@ -112,14 +149,16 @@ function buildSpr({
 
 let serial = 0;
 
-function loadSprViaPack(bytes) {
+function loadSprViaPack(
+  bytes: Uint8Array,
+): { mod: Model; sprite: MSprite } {
   const name = "progs/__spr_" + (serial++) + ".spr";
   comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   }));
   const mod = model_mod.modForName(name, true);
-  return { mod, sprite: model_mod.modExtradata(mod) };
+  return { mod, sprite: spriteOf(model_mod.modExtradata(mod)) };
 }
 
 Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds, and textures", () => {
@@ -165,7 +204,7 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds,
 
   const desc = sprite.frames[0];
   assertEqual(desc.type, types_mod.SPR_SINGLE, "frame 0 type");
-  const frame = desc.frameptr;
+  const frame = singleFrame(sprite, 0);
   assertEqual(frame.width, 8, "frame width");
   assertEqual(frame.height, 4, "frame height");
   assertEqual(frame.left, -4, "frame left");
@@ -174,17 +213,17 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds,
   assertEqual(frame.down, -1, "frame down");
   assertEqual(frame.glTextureNum >= 0, true, "texture uploaded");
   assertEqual(
-    rTexture(frame.glTextureNum).name,
+    rTexture(frame.glTextureNum)?.name,
     mod.name + "_0",
     "texture name",
   );
   assertEqual(
-    rTexture(frame.glTextureNum).image.data[3],
+    texelsOf(rTexture(frame.glTextureNum))[3],
     0,
     "index 255 pixel is transparent",
   );
   assertEqual(
-    rTexture(frame.glTextureNum).image.data[7],
+    texelsOf(rTexture(frame.glTextureNum))[7],
     255,
     "non-255 pixel is opaque",
   );
@@ -225,8 +264,9 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_GROUP multi-frame intervals and mixed
   assertEqual(sprite.frames[0].type, types_mod.SPR_SINGLE, "frame 0 single");
   assertEqual(sprite.frames[1].type, types_mod.SPR_GROUP, "frame 1 group");
 
-  const group = sprite.frames[1].frameptr;
+  const group = groupFrame(sprite, 1);
   assertEqual(group.numframes, 3, "group numframes");
+  assertExists(group.intervals);
   assertNear(group.intervals[0], 0.1, 1e-6, "interval 0");
   assertNear(group.intervals[1], 0.25, 1e-6, "interval 1");
   assertNear(group.intervals[2], 0.5, 1e-6, "interval 2");
@@ -235,12 +275,12 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_GROUP multi-frame intervals and mixed
   assertEqual(group.frames[1].width, 6, "subframe 1 width");
   assertEqual(group.frames[2].width, 4, "subframe 2 width");
   assertEqual(
-    rTexture(group.frames[0].glTextureNum).name,
+    rTexture(group.frames[0].glTextureNum)?.name,
     mod.name + "_100",
     "subframe 0 texture name",
   );
   assertEqual(
-    rTexture(group.frames[2].glTextureNum).name,
+    rTexture(group.frames[2].glTextureNum)?.name,
     mod.name + "_102",
     "subframe 2 texture name",
   );
@@ -271,7 +311,7 @@ Deno.test("Mod_LoadSpriteModel loads metadata cleanly on dedicated servers witho
   assertEqual(mod.maxs[2], 5, "maxs[2]");
   assertEqual(sprite.type, types_mod.SPR_FACING_UPRIGHT, "sprite.type");
   assertEqual(sprite.frames[0].type, types_mod.SPR_GROUP, "group frame");
-  const group = sprite.frames[0].frameptr;
+  const group = groupFrame(sprite, 0);
   assertEqual(group.frames[0].glTextureNum, -1, "no texture in dedicated");
   assertEqual(group.frames[1].glTextureNum, -1, "no texture in dedicated");
   assertEqual(mod._textures.size, 0, "no GPU textures tracked");
@@ -301,9 +341,9 @@ Deno.test("Mod_LoadSpriteModel works when called directly and restores model_sta
       "loadmodel restored after direct load",
     );
     assertEqual(mod.type, types_mod.mod_sprite, "mod.type set");
-    const frame = mod.cache.data.frames[0].frameptr;
+    const frame = singleFrame(spriteOf(mod.cache.data), 0);
     assertEqual(
-      rTexture(frame.glTextureNum).name,
+      rTexture(frame.glTextureNum)?.name,
       "progs/direct_sprite.spr_0",
       "frame name uses passed mod.name",
     );
@@ -340,11 +380,11 @@ Deno.test("Mod_LoadSpriteModel loads a 32-bit sprite's RGBA frames, as Quakespas
   });
   const { sprite } = loadSprViaPack(bytes);
 
-  const red = rTexture(sprite.frames[0].frameptr.glTextureNum).image.data;
+  const red = texelsOf(rTexture(singleFrame(sprite, 0).glTextureNum));
   assertEqual([...red.slice(0, 4)].join(), "255,0,0,128", "alpha is kept");
   assertEqual(red[7], 0, "transparent texel");
   assertEqual(red[4], 255, "transparent texel takes its neighbour's colour");
-  const green = rTexture(sprite.frames[1].frameptr.glTextureNum).image.data;
+  const green = texelsOf(rTexture(singleFrame(sprite, 1).glTextureNum));
   assertEqual(green[1], 255, "the second frame starts after 4 bytes a texel");
 });
 
@@ -363,7 +403,7 @@ Deno.test("Mod_LoadSpriteModel warns about another version and loads no frames",
 });
 
 Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer bounds", () => {
-  const makeMod = (name) => {
+  const makeMod = (name: string) => {
     const m = new types_mod.Model();
     m.name = name;
     return m;
@@ -390,7 +430,11 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
       }],
     }).buffer,
   );
-  assertEqual(oddType.cache.data.type, 99, "unknown sprite type loads");
+  assertEqual(
+    spriteOf(oddType.cache.data).type,
+    99,
+    "unknown sprite type loads",
+  );
 
   assertThrows(
     () =>

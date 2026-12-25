@@ -1,7 +1,6 @@
 // shared_builtins.ts, string_buffer.ts and json.ts: the builtins both of
 // Quakespasm-Spiked's and FTEQW's VMs have and the server's table has not. Each
 // call sets the parm slots and prArgc as the VM would, on a VM of its own.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
   assert,
@@ -15,7 +14,8 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../src/vm/opcodes.ts";
-import { prClearProgs, qcvm } from "../../src/vm/progs.ts";
+import { type Builtin, prClearProgs, qcvm } from "../../src/vm/progs.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -94,7 +94,7 @@ function prepare() {
 }
 
 // Fresh globals, strings and tables for fn; the VM is put back after it
-function withVM(fn) {
+function withVM(fn: () => void): void {
   const saved = {
     float: qcvm.prGlobalsFloat,
     int: qcvm.prGlobalsInt,
@@ -120,13 +120,16 @@ function withVM(fn) {
   }
 }
 
-// Calls fn with args: a string, a number, or a vector as an array
-function call(fn, ...args) {
+/** A string, a float, an int or a vector */
+type Arg = string | number | { i: number } | number[];
+
+// Calls fn with args
+function call(fn: Builtin, ...args: Arg[]): void {
   args.forEach((arg, i) => {
     const ofs = OFS_PARM0 + i * 3;
     if (typeof arg === "string") {
       qcvm.prGlobalsInt[ofs] = prZoneString(arg);
-    } else if (arg !== null && typeof arg === "object" && "i" in arg) {
+    } else if (typeof arg === "object" && "i" in arg) {
       qcvm.prGlobalsInt[ofs] = arg.i;
     } else if (Array.isArray(arg)) {
       arg.forEach((x, k) => qcvm.prGlobalsFloat[ofs + k] = x);
@@ -140,9 +143,10 @@ function call(fn, ...args) {
 }
 
 // the JSON builtins take handles and indexes as ints
-const ints = (args) => args.map((a) => typeof a === "number" ? { i: a } : a);
+const ints = (args: Arg[]) =>
+  args.map((a) => typeof a === "number" ? { i: a } : a);
 
-const jcall = (fn, ...a) => call(fn, ...ints(a));
+const jcall = (fn: Builtin, ...a: Arg[]) => call(fn, ...ints(a));
 
 const num = () => qcvm.prGlobalsFloat[OFS_RETURN];
 const int = () => qcvm.prGlobalsInt[OFS_RETURN];
@@ -151,7 +155,7 @@ const str = () => {
   return ofs === 0 ? null : prGetString(ofs);
 };
 
-function run(fn, ...args) {
+function run(fn: Builtin, ...args: Arg[]): number {
   call(fn, ...args);
   return num();
 }
@@ -216,7 +220,7 @@ Deno.test("common builtins: crc16 is Quake's CRC, and digest_hex FTEQW's", () =>
     assertEqual(run(pfCrc16, 0, "123456789"), 0x29b1, "crc16");
     assertEqual(run(pfCrc16, 1, "ABC"), run(pfCrc16, 0, "abc"), "case");
     assertEqual(run(pfCrc16, 0, "1234", "56789"), 0x29b1, "joined");
-    const hex = (name, data) => {
+    const hex = (name: string, data: string) => {
       call(pfDigestHex, name, data);
       return str();
     };
@@ -261,11 +265,10 @@ Deno.test("common builtins: argv_start_index and argv_end_index are offsets into
 
 Deno.test("common builtins: rotatevectors turn v_forward, v_right and v_up", () =>
   withVM(() => {
-    const g = {
-      v_forward: new Float32Array([1, 0, 0]),
-      v_right: new Float32Array([0, -1, 0]),
-      v_up: new Float32Array([0, 0, 1]),
-    };
+    const g = zeroedGlobals();
+    g.v_forward = [1, 0, 0];
+    g.v_right = [0, -1, 0];
+    g.v_up = [0, 0, 1];
     qcvm.prGlobalStruct = g;
     call(pfRotatevectorsbyangle, [0, 90, 0]);
     assertNear(g.v_forward[0], 0, 1e-5, "forward x");
@@ -536,7 +539,7 @@ Deno.test("json: parse, read, and free", () =>
     jcall(pfJsonParse, text);
     const root = int();
     assert(root !== 0, "parsed");
-    const read = (fn, ...args) => {
+    const read = (fn: Builtin, ...args: Arg[]) => {
       jcall(fn, ...args);
       return fn === pfJsonGetString || fn === pfJsonGetName ? str() : int();
     };
@@ -635,7 +638,7 @@ const NASTY = [
 ];
 
 function savedLines() {
-  const lines = [];
+  const lines: string[] = [];
   prStrbufSave(lines);
   return lines;
 }

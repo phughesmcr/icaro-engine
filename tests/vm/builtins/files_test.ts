@@ -1,8 +1,7 @@
 // FRIK_FILE's file builtins: where QuakeC may read and write, and the lines
 // fgets gives back.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import {
   pfBufLoadfile,
   pfBufWritefile,
@@ -55,6 +54,7 @@ import {
 import { pfJsonGetLength, pfJsonParse } from "../../../src/vm/json.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
+  type Builtin,
   clQcvm,
   prClearProgs,
   prSwitchQCVM,
@@ -111,7 +111,7 @@ function setup() {
   };
 }
 
-function open(name, mode) {
+function open(name: string, mode: number): number {
   qcvm.prArgc = 2;
   qcvm.prGlobalsInt[OFS_PARM0] = prAppendString(name);
   qcvm.prGlobalsFloat[OFS_PARM1] = mode;
@@ -119,7 +119,7 @@ function open(name, mode) {
   return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
-function puts(handle, text) {
+function puts(handle: number, text: string): void {
   qcvm.prArgc = 2;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   qcvm.prGlobalsInt[OFS_PARM1] = prAppendString(text);
@@ -127,7 +127,7 @@ function puts(handle, text) {
 }
 
 // the next line, or null at the end
-function gets(handle) {
+function gets(handle: number): string | null {
   qcvm.prArgc = 1;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   pfFgets();
@@ -135,16 +135,16 @@ function gets(handle) {
   return ofs === 0 ? null : prGetString(ofs);
 }
 
-function close(handle) {
+function close(handle: number): void {
   qcvm.prArgc = 1;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   pfFclose();
 }
 
-function lines(name) {
+function lines(name: string): string[] | null {
   const handle = open(name, READ);
   if (handle < 0) return null;
-  const out = [];
+  const out: string[] = [];
   for (let line = gets(handle); line !== null; line = gets(handle)) {
     out.push(line);
   }
@@ -156,11 +156,11 @@ Deno.test("a QuakeC path stays under data/, and a config has no fallback", () =>
   for (const name of ["", "/etc/passwd", "../a", "a/../b", "c:x", "a\\b"]) {
     assertEqual(prFixFileName(name), null, "refused: " + name);
   }
-  assertEqual(prFixFileName("save.txt").path, "data/save.txt", "under data/");
-  assertEqual(prFixFileName("save.txt").fallback, "save.txt", "may be read");
-  assertEqual(prFixFileName("config.cfg").fallback, null, "a user's config");
+  assertEqual(prFixFileName("save.txt")?.path, "data/save.txt", "under data/");
+  assertEqual(prFixFileName("save.txt")?.fallback, "save.txt", "may be read");
+  assertEqual(prFixFileName("config.cfg")?.fallback, null, "a user's config");
   assertEqual(
-    prFixFileName("models/x.cfg").fallback,
+    prFixFileName("models/x.cfg")?.fallback,
     "models/x.cfg",
     "a model's cfg",
   );
@@ -183,19 +183,19 @@ Deno.test("fputs writes a file that fgets reads line by line after fclose", () =
       "one\r\n\nthree",
       "stored",
     );
-    assertEqual(lines("log.txt").join("|"), "one||three", "lines");
+    assertEqual(lines("log.txt")?.join("|"), "one||three", "lines");
 
     const more = open("LOG.txt", APPEND);
     puts(more, "!\nfour\n");
     close(more);
     assertEqual(
-      lines("log.txt").join("|"),
+      lines("log.txt")?.join("|"),
       "one||three!|four",
       "appended, names without case",
     );
 
     close(open("log.txt", WRITE));
-    assertEqual(lines("log.txt").length, 0, "truncated");
+    assertEqual(lines("log.txt")?.length, 0, "truncated");
   } finally {
     restore();
   }
@@ -211,7 +211,7 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
     puts(first, "kept");
     prClearProgs(qcvm);
     prepare();
-    assertEqual(lines("a.txt").join("|"), "kept", "saved");
+    assertEqual(lines("a.txt")?.join("|"), "kept", "saved");
     assertEqual(gets(second), null, "its handle is gone");
     assertEqual(open("x", 7), -1, "unsupported mode");
   } finally {
@@ -219,15 +219,18 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
   }
 });
 
-// Calls a builtin: a string is a string offset, a number a float, { i } an int
 // n bytes at a pointer, as text
-function heapText(p, n) {
+function heapText(p: number, n: number): string {
   let text = "";
   for (let i = 0; i < n; i++) text += String.fromCharCode(prPtrGetU8(p + i));
   return text;
 }
 
-function call(fn, ...args) {
+/** A builtin's argument: { i } is an int */
+type QcArg = string | number | { readonly i: number };
+
+// Calls a builtin: a string is a string offset, a number a float, { i } an int
+function call(fn: Builtin, ...args: QcArg[]): number {
   qcvm.prArgc = args.length;
   args.forEach((arg, i) => {
     const ofs = OFS_PARM0 + i * 3;
@@ -239,18 +242,28 @@ function call(fn, ...args) {
   return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
-const callInt = (fn, ...args) => {
+const callInt = (fn: Builtin, ...args: QcArg[]): number => {
   call(fn, ...args);
   return qcvm.prGlobalsInt[OFS_RETURN];
 };
 
-function storedKeys() {
-  const keys = [];
-  for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+function storedKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key !== null) keys.push(key);
+  }
   return keys;
 }
 
-function written(name, text) {
+/** The characters stored under a key */
+function storedLength(key: string): number {
+  const value = localStorage.getItem(key);
+  assertExists(value, key);
+  return value.length;
+}
+
+function written(name: string, text: string): void {
   const handle = open(name, WRITE);
   puts(handle, text);
   close(handle);
@@ -272,8 +285,8 @@ Deno.test("a path with a control character, a dot segment or an empty one is ref
     assertEqual(prFixFileName(name), null, "refused: " + JSON.stringify(name));
   }
   // percent signs and dots are only characters: the store never decodes them
-  assertEqual(prFixFileName("%2e%2e/x").path, "data/%2e%2e/x");
-  assertEqual(prFixFileName("a.b/c.d").path, "data/a.b/c.d");
+  assertEqual(prFixFileName("%2e%2e/x")?.path, "data/%2e%2e/x");
+  assertEqual(prFixFileName("a.b/c.d")?.path, "data/a.b/c.d");
 });
 
 Deno.test("fseek, fsize, fread and fwrite move through a file's bytes", () => {
@@ -527,10 +540,10 @@ Deno.test("fopen and search_fopen read a file's bytes as Latin-1, past one decod
 
 Deno.test("a file the page has yet to fetch opens with its size, and reads once it is here", async () => {
   const restore = setup();
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((_fmt, ...args) => printed.push(args.join(" ")), null);
   const told = () => printed.filter((m) => m.includes("latefile/")).length;
-  const text = (s) => new TextEncoder().encode(s);
+  const text = (s: string) => new TextEncoder().encode(s);
 
   try {
     await addStoredPak([
@@ -582,7 +595,7 @@ Deno.test("a file the page has yet to fetch opens with its size, and reads once 
     assertEqual(call(pfFcopy, d, "copy.txt"), -1, "fcopy");
     await comEnsureFile(d);
     assertEqual(call(pfFcopy, d, "copy.txt"), 0, "fcopy, once here");
-    assertEqual(lines("copy.txt").join(), "six", "the copy");
+    assertEqual(lines("copy.txt")?.join(), "six", "the copy");
     assertEqual(told(), 4, "each said so");
   } finally {
     conSetPrintFunctions(null, null);
@@ -617,13 +630,13 @@ Deno.test("fexists, fremove, frename, fcopy and rmtree work on written files onl
     assertEqual(call(pfFexists, "../x"), 0, "a refused path");
 
     assertEqual(call(pfFcopy, "save/a.txt", "copy.txt"), 0);
-    assertEqual(lines("copy.txt").join("|"), "one");
+    assertEqual(lines("copy.txt")?.join("|"), "one");
     assertEqual(call(pfFcopy, "nothing.txt", "copy2.txt"), -1, "no source");
     assertEqual(call(pfFcopy, "a.txt", "../copy.txt"), -1, "refused target");
 
     assertEqual(call(pfFrename, "copy.txt", "moved.txt"), 0);
     assertEqual(call(pfFexists, "copy.txt"), 0);
-    assertEqual(lines("moved.txt").join("|"), "one");
+    assertEqual(lines("moved.txt")?.join("|"), "one");
     assertEqual(call(pfFrename, "copy.txt", "moved2.txt"), -5, "gone");
     assertEqual(call(pfFrename, "moved.txt", "/abs"), -1, "refused target");
 
@@ -656,20 +669,20 @@ Deno.test("a program with a folder writes only under it, and reads what it wrote
       "mine",
     );
     assertEqual(localStorage.getItem(USER_FILE_PREFIX + "data/save.txt"), null);
-    assertEqual(lines("save.txt").join("|"), "mine");
+    assertEqual(lines("save.txt")?.join("|"), "mine");
     assertEqual(call(pfFexists, "save.txt"), 1);
 
     // a file the player or the game wrote is read, never changed
     localStorage.setItem(USER_FILE_PREFIX + "data/player.txt", "theirs");
-    assertEqual(lines("player.txt").join("|"), "theirs");
+    assertEqual(lines("player.txt")?.join("|"), "theirs");
     written("player.txt", "mine too");
     assertEqual(
       localStorage.getItem(USER_FILE_PREFIX + "data/player.txt"),
       "theirs",
     );
-    assertEqual(lines("player.txt").join("|"), "mine too", "its own first");
+    assertEqual(lines("player.txt")?.join("|"), "mine too", "its own first");
     assertEqual(call(pfFremove, "player.txt"), 0);
-    assertEqual(lines("player.txt").join("|"), "theirs", "the player's again");
+    assertEqual(lines("player.txt")?.join("|"), "theirs", "the player's again");
 
     // every way to leave the folder is refused
     for (
@@ -743,6 +756,7 @@ Deno.test("a program's folder is capped at 4 MB, and a rename or copy can't get 
     const stored = localStorage.getItem(
       USER_FILE_PREFIX + "data/csqc/quota/big.bin",
     );
+    assertExists(stored, "saved");
     assertEqual(stored.length <= PR_FILES_QUOTA, true, "capped");
     assertEqual(stored.length >= PR_FILES_QUOTA - 1024 * 1024, true, "filled");
 
@@ -767,7 +781,7 @@ Deno.test("a program's folder is capped at 4 MB, and a rename or copy can't get 
     // another VM's folder doesn't count against this one
     prFilesSetFolder(qcvm, "csqc/fresh");
     written("a.txt", "fits");
-    assertEqual(lines("a.txt").join("|"), "fits");
+    assertEqual(lines("a.txt")?.join("|"), "fits");
   } finally {
     prFilesSetFolder(qcvm, null);
     restore();
@@ -802,7 +816,7 @@ Deno.test("a VM's files are its own: another's handles are refused, and unloadin
 
     puts(handle, "!");
     close(handle);
-    assertEqual(lines("mine.txt").join("|"), "kept!");
+    assertEqual(lines("mine.txt")?.join("|"), "kept!");
 
     const again = open("mine.txt", APPEND);
     prClearProgs(qcvm);
@@ -918,7 +932,7 @@ Deno.test("the server's VM unloads the same way and keeps its builtin table", ()
     extfields.alpha = 12;
     const file = open("sv.txt", WRITE);
     puts(file, "server");
-    qcvm.prThreads.push({});
+    qcvm.prThreads.push({ resumeTime: 0, frames: [], self: 0, other: 0 });
     prHeapAlloc(16);
     qcvm.prDepth = 3;
 
@@ -1081,7 +1095,7 @@ Deno.test("files open together share a program's quota, however many there are",
     let total = 0;
     for (const key of storedKeys()) {
       if (key.includes("data/csqc/shared/")) {
-        total += localStorage.getItem(key).length;
+        total += storedLength(key);
       }
     }
     assertEqual(total <= PR_FILES_QUOTA, true, "stored " + total);
@@ -1099,7 +1113,7 @@ Deno.test("files open together share a program's quota, however many there are",
     total = 0;
     for (const key of storedKeys()) {
       if (key.includes("data/csqc/shared/")) {
-        total += localStorage.getItem(key).length;
+        total += storedLength(key);
       }
     }
     assertEqual(total <= PR_FILES_QUOTA, true, "still within: " + total);
@@ -1192,11 +1206,11 @@ Deno.test("fopen with every handle taken leaves a stored file as it was", () => 
 });
 
 // The bytes a program's folder takes in the settings store: each key and value
-function folderCost(part) {
+function folderCost(part: string): { cost: number; count: number } {
   let cost = 0, count = 0;
   for (const key of storedKeys()) {
     if (key.includes(part)) {
-      cost += key.length + localStorage.getItem(key).length;
+      cost += key.length + storedLength(key);
       count++;
     }
   }
@@ -1303,6 +1317,7 @@ Deno.test("buf_writefile reports a write the quota refused", () => {
     const stored = localStorage.getItem(
       USER_FILE_PREFIX + "data/csqc/bufw/out.txt",
     );
+    assertExists(stored, "saved");
     assertEqual(stored.length < 20 * 100, true, "not all written");
     assertEqual(folderCost("data/csqc/bufw/").cost <= PR_FILES_QUOTA, true);
 
@@ -1322,7 +1337,7 @@ Deno.test("removing, renaming and closing give a program's folder its room back"
   prFilesSetFolder(qcvm, "csqc/room");
 
   try {
-    const fill = (name) => {
+    const fill = (name: string) => {
       const handle = open(name, WRITE);
       for (let i = 0; i < 5; i++) puts(handle, "x".repeat(1024 * 1024));
       close(handle);

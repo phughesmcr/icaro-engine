@@ -1,6 +1,5 @@
 // common.ts: comParse, qAtof and qAtoi, szGetSpace overflow, and
 // msgWriteCoord.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { FZ_BoundReads } from "../support/fuzz.ts";
@@ -27,6 +26,8 @@ import {
 } from "../../src/fs/path.ts";
 import { comAdvanceLineWrapped, comWordWrap } from "../../src/ui/wordwrap.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
+import type { SizeBufLike } from "../../src/net/framing.ts";
+import type { GameContent } from "../../src/game-api/game_module.ts";
 import { resetComArgs } from "../support/console.ts";
 import {
   crcBlock,
@@ -66,7 +67,7 @@ TC_BindClientHost({
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 await import("../support/server_calls.ts");
 
-const printed = [];
+const printed: string[] = [];
 
 printModule.conSetPrintFunctions(
   (fmt, ...args) =>
@@ -76,7 +77,7 @@ printModule.conSetPrintFunctions(
   () => {},
 );
 
-function output(fn) {
+function output(fn: () => void): string {
   printed.length = 0;
   fn();
   return printed.join("");
@@ -92,7 +93,7 @@ hostInitCommands(quakeGame);
 
 Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is a comment (QuakeSpasm)", () => {
   const tokens = [];
-  let data =
+  let data: string | null =
     'connect wts://host:4433/x : a:b /* skip\nthis */ c // rest\n"d e"';
   while (true) {
     data = tokenize.comParse(data);
@@ -157,7 +158,7 @@ Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_E
 
 // MSG_WriteCoord rounds to the nearest 1/8 unit (Ironwail's
 // msgWriteCoord16 Q_rint) instead of truncating toward zero.
-function writeCoord(f) {
+function writeCoord(f: number): number {
   const sb = new sizebuf.SizeBuf();
   sizebuf.szAlloc(sb, 256);
   msgIo.msgWriteCoord16(sb, f); // the NetQuake short form
@@ -266,12 +267,15 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
     );
 
     // Plain JS SizeBufLike omitting allowoverflow must throw on overflow (origin/dev parity)
-    const plainNoAllow = {
+    const plainNoAllow: SizeBufLike = {
+      allowoverflow: false,
       overflowed: false,
       data: new Uint8Array(4),
       maxsize: 4,
       cursize: 3,
     };
+    // Reflect, as the type requires the member this case leaves out
+    Reflect.deleteProperty(plainNoAllow, "allowoverflow");
     output(() =>
       assertThrows(
         () => sizebuf.szGetSpace(plainNoAllow, 2),
@@ -635,7 +639,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   // comParse
   const state = createParseState();
   const comParsed = [];
-  let rest = input;
+  let rest: string | null = input;
   while (true) {
     rest = tokenize.comParse(rest, state);
     if (rest === null) {
@@ -867,9 +871,9 @@ Deno.test("FZ_BoundReads property traps on msgState observe MSG_Read*", () => {
 });
 
 Deno.test("comInitArgv parses argv into comArgsState; a fresh state is a complete reset", () => {
-  const recordedDirs = [];
-  const fakeContent = {
-    missionPacks: [{ dir: "pack1", label: "Pack 1" }],
+  const recordedDirs: string[][] = [];
+  const fakeContent: GameContent = {
+    missionPacks: [{ dir: "pack1", stockConfig: false }],
     registeredPic: null,
     setGameDirs(dirs) {
       recordedDirs.push(dirs.slice());
@@ -929,7 +933,7 @@ Deno.test("comInitArgv parses argv into comArgsState; a fresh state is a complet
 });
 
 Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full and sliced ranges", () => {
-  function byteByByte(data, start, end) {
+  function byteByByte(data: Uint8Array, start: number, end: number): number {
     let crc = crcInit();
     for (let i = start; i < end; i++) {
       crc = crcProcessByte(crc, data[i]);

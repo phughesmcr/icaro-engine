@@ -1,10 +1,11 @@
 // External entity and visibility files (QuakeSpasm gl_model.c
 // Mod_LoadEntities and Mod_LoadVisibilityExternal). Every file here is
 // synthetic.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { handPack } from "../../support/hand_pack.ts";
-import { assertEqual } from "../../support/assert.ts";
+import { assertBrush } from "../../support/model_parts.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { modForName, modInit } from "../../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
@@ -17,7 +18,7 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { comEntFileCRCName } from "../../../src/fs/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { serverState } from "../../support/server_state.ts";
+import { newServer, serverState } from "../../support/server_state.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 
 await import("../../support/server_calls.ts");
@@ -26,7 +27,7 @@ await import("../../support/model_bind.ts");
 modSetLoadClientAssets(false);
 modInit();
 
-const bytes = (text) => new TextEncoder().encode(text);
+const bytes = (text: string) => new TextEncoder().encode(text);
 
 const EMBEDDED = '{\n"classname" "worldspawn"\n}\n';
 const EXTERNAL = '{\n"classname" "worldspawn"\n"message" "external"\n}\n';
@@ -40,7 +41,11 @@ const newName = () => "__ext" + (serial++);
 const BASE_DIR = 1000;
 const MOD_DIR = 1001;
 
-function addFile(name, data, pathId = BASE_DIR) {
+function addFile(
+  name: string,
+  data: Uint8Array,
+  pathId = BASE_DIR,
+): void {
   comAddPack(
     handPack({
       files: [{ name: name, filepos: 0, filelen: data.length, data: null }],
@@ -50,24 +55,24 @@ function addFile(name, data, pathId = BASE_DIR) {
   );
 }
 
-function makeBsp(bsp2 = false) {
-  const map = smallMap();
-  map.entities = EMBEDDED;
-  return writeMap(bsp2, map);
+function makeBsp(bsp2 = false): Uint8Array<ArrayBuffer> {
+  return writeMap(bsp2, { ...smallMap(), entities: EMBEDDED });
 }
 
-function addMap(name, pathId = BASE_DIR, bsp2 = false) {
+function addMap(name: string, pathId = BASE_DIR, bsp2 = false) {
   addFile("maps/" + name + ".bsp", makeBsp(bsp2), pathId);
 }
 
-const load = (name) => modForName("maps/" + name + ".bsp", true);
+const load = (name: string) => modForName("maps/" + name + ".bsp", true);
 
 // The CRC-named file of makeBsp's entity lump
-const crcName = (name) =>
+const crcName = (name: string) =>
   comEntFileCRCName("maps/" + name, bytes(EMBEDDED + "\0"));
 
-function withCvar(name, value, fn) {
-  const old = cvarFindVar(name).string;
+function withCvar(name: string, value: string, fn: () => void): void {
+  const cvar = cvarFindVar(name);
+  assertExists(cvar, name);
+  const old = cvar.string;
   cvarSet(name, value);
   try {
     fn();
@@ -76,9 +81,12 @@ function withCvar(name, value, fn) {
   }
 }
 
-function withServerMap(name, fn) {
+function withServerMap<T>(name: string, fn: () => T): T {
   const old = serverState.sv;
-  serverState.sv = { name: name, modelname: "maps/" + name + ".bsp" };
+  serverState.sv = newServer({
+    name,
+    modelname: "maps/" + name + ".bsp",
+  });
   try {
     return fn();
   } finally {
@@ -160,7 +168,10 @@ function extLeafs(count = 3, firstmark = 0, extra = 0) {
 }
 
 // One vispatch_t entry for maps/<name>.bsp
-function visEntry(name, opts = {}) {
+function visEntry(
+  name: string,
+  opts: { vis?: Uint8Array; leafs?: Uint8Array; filelen?: number } = {},
+): Uint8Array<ArrayBuffer> {
   const vis = opts.vis !== undefined ? opts.vis : VIS;
   const leafs = opts.leafs !== undefined ? opts.leafs : extLeafs();
   const len = 8 + vis.length + leafs.length;
@@ -175,7 +186,7 @@ function visEntry(name, opts = {}) {
   return out;
 }
 
-function concat(...parts) {
+function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let ofs = 0;
   for (const part of parts) {
@@ -185,9 +196,10 @@ function concat(...parts) {
   return out;
 }
 
-function assertPatched(mod, message) {
-  assertEqual(mod.visdata.length, VIS.length, message + ": visdata");
-  assertEqual(mod.visdata[0], VIS[0], message + ": vis byte");
+function assertPatched(mod: Model, message: string): void {
+  assertBrush(mod);
+  assertEqual(mod.visdata?.length, VIS.length, message + ": visdata");
+  assertEqual(mod.visdata?.[0], VIS[0], message + ": vis byte");
   assertEqual(mod.leafs.length, 3, message + ": leafs");
   const { contents, ambientSoundLevel, visofs } = mod.leafs;
   assertEqual(contents[2], bspfile.CONTENTS_LAVA, message + ": contents");
@@ -196,7 +208,8 @@ function assertPatched(mod, message) {
   assertEqual(mod.nodes.children[2], ~2, message + ": node child");
 }
 
-function assertEmbedded(mod, message) {
+function assertEmbedded(mod: Model, message: string): void {
+  assertBrush(mod);
   assertEqual(mod.visdata, null, message + ": visdata");
   assertEqual(mod.leafs.contents[2], bspfile.CONTENTS_WATER, message);
   assertEqual(mod.leafs.ambientSoundLevel[2 * 4], 9, message + ": ambient");
@@ -248,7 +261,7 @@ Deno.test("a .vis is only for the server's BSP29 world with external_vis on", ()
 });
 
 Deno.test("a bad .vis falls back to the BSP's visibility and leafs", () => {
-  const cases = {
+  const cases: Record<string, (name: string) => Uint8Array> = {
     "bad entry length": (name) => visEntry(name, { filelen: 0 }),
     "no entry for the map": () => visEntry("other"),
     "short header": () => new Uint8Array(20),
@@ -274,15 +287,14 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
     ["maps/" + name + ".ent"]: bytes(OTHER),
     [crcName(name)]: bytes(EXTERNAL),
   };
-  const data = Object.values(entries);
   let filepos = 0;
-  const files = Object.entries(entries).map(([entry, value], i) => {
+  const files = Object.entries(entries).map(([entry, value]) => {
     const file = {
       name: entry,
       filepos: filepos,
       filelen: value.length,
       data: null,
-      index: i,
+      bytes: value,
     };
     filepos += value.length;
     return file;
@@ -294,8 +306,11 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
       data: null,
       filename: "lazy.pak",
       reader: {
-        read: (pos) =>
-          Promise.resolve(data[files.find((f) => f.filepos === pos).index]),
+        read: (pos) => {
+          const file = files.find((f) => f.filepos === pos);
+          assertExists(file);
+          return Promise.resolve(file.bytes);
+        },
         readSync: null,
       },
     }),
@@ -310,7 +325,7 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
 Deno.test("COM_EnsureFile fetches a loose map's loose .ent and .vis", async () => {
   const name = newName();
   const crc = newName();
-  const file = (data) => new Blob([data]);
+  const file = (data: Uint8Array<ArrayBuffer>) => new Blob([data]);
   comSetUserFiles(
     new Map([
       ["mem/maps/" + name + ".bsp", file(makeBsp())],

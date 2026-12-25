@@ -1,10 +1,10 @@
 // BSPX lump table and RGBLIGHTING (Quakespasm-Spiked Q1BSPX_Setup,
 // Q1BSPX_FindLump and Mod_LoadLighting). Every map here is synthetic:
 // commercial data must never be committed.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import { Model } from "../../../src/sim/model/types.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -30,7 +30,7 @@ function monoLighting() {
 }
 
 // RGB samples: r = 10, g = 20, b = sample number
-function rgbLighting(samples) {
+function rgbLighting(samples: number): Uint8Array {
   const out = new Uint8Array(samples * 3);
   for (let i = 0; i < samples; i++) {
     out[i * 3] = 10;
@@ -40,7 +40,7 @@ function rgbLighting(samples) {
   return out;
 }
 
-function addFile(name, bytes) {
+function addFile(name: string, bytes: Uint8Array): void {
   comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
@@ -49,35 +49,39 @@ function addFile(name, bytes) {
 
 let mapSerial = 0;
 
-function loadBytes(bytes, lit = null) {
+function loadBytes(bytes: Uint8Array, lit: Uint8Array | null = null): Model {
   const name = "maps/__bspx_" + (mapSerial++);
   addFile(name + ".bsp", bytes);
   if (lit !== null) addFile(name + ".lit", lit);
   return model_mod.modForName(name + ".bsp", true);
 }
 
-function mapWith(bspx, opts = {}) {
-  const map = smallMap();
-  if (opts.mono !== false) map.lighting = monoLighting();
-  map.bspx = bspx;
-  return writeMap(opts.bsp2 !== undefined ? opts.bsp2 : false, map);
+type BspxLump = [name: string, data: Uint8Array];
+
+function mapWith(
+  bspx: BspxLump[],
+  { mono = true, bsp2 = false }: { mono?: boolean; bsp2?: boolean | "2psb" } =
+    {},
+): Uint8Array {
+  const lighting = mono ? monoLighting() : undefined;
+  return writeMap(bsp2, { ...smallMap(), lighting, bspx });
 }
 
-function assertRgb(mod, message) {
+function assertRgb(mod: Model, message: string): void {
   assertEqual(mod.litfile, true, message + ": litfile");
-  assertEqual(mod.lightdata.length, LIGHT_LEN * 3, message + ": RGB length");
-  assertEqual(mod.lightdata[70 * 3], 10, message + ": red");
-  assertEqual(mod.lightdata[70 * 3 + 1], 20, message + ": green");
-  assertEqual(mod.lightdata[70 * 3 + 2], 70, message + ": blue");
-  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, message + ": lightofs*3");
+  assertEqual(mod.lightdata?.length, LIGHT_LEN * 3, message + ": RGB length");
+  assertEqual(mod.lightdata?.[70 * 3], 10, message + ": red");
+  assertEqual(mod.lightdata?.[70 * 3 + 1], 20, message + ": green");
+  assertEqual(mod.lightdata?.[70 * 3 + 2], 70, message + ": blue");
+  assertEqual(mod.surfaces?.sampleOffset[1], 64 * 3, message + ": lightofs*3");
 }
 
-function assertMono(mod, message, lightofs = [64]) {
+function assertMono(mod: Model, message: string, lightofs = [64]): void {
   assertEqual(mod.litfile, false, message + ": litfile");
-  assertEqual(mod.lightdata.length, LIGHT_LEN, message + ": mono length");
-  assertEqual(mod.lightdata[70], 70, message + ": mono sample");
+  assertEqual(mod.lightdata?.length, LIGHT_LEN, message + ": mono length");
+  assertEqual(mod.lightdata?.[70], 70, message + ": mono sample");
   assertEqual(
-    mod.surfaces.sampleOffset.slice(1, 2).join(),
+    mod.surfaces?.sampleOffset.slice(1, 2).join(),
     lightofs.join(),
     message + ": lightofs",
   );
@@ -112,7 +116,13 @@ Deno.test("RGBLIGHTING is found among unknown lumps, which are ignored", () => {
 });
 
 // E5BGR9 words: mantissas r, g, b and the shared exponent in the top 5 bits
-function e5bgr9(samples, r, g, b, e) {
+function e5bgr9(
+  samples: number,
+  r: number,
+  g: number,
+  b: number,
+  e: number,
+): Uint8Array {
   const out = new Uint8Array(samples * 4);
   const view = new DataView(out.buffer);
   for (let i = 0; i < samples; i++) {
@@ -121,7 +131,7 @@ function e5bgr9(samples, r, g, b, e) {
   return out;
 }
 
-function hdrLit(words) {
+function hdrLit(words: Uint8Array): Uint8Array {
   const lit = new Uint8Array(8 + words.length);
   lit.set(new TextEncoder().encode("QLIT"), 0);
   new DataView(lit.buffer).setInt32(4, 0x10001, true);
@@ -132,19 +142,19 @@ function hdrLit(words) {
 // exponent 16: a mantissa m is m * 2^-8, so byte m/2; 511 at exponent 17 clips
 const HDR = e5bgr9(LIGHT_LEN, 256, 128, 2, 16);
 
-function assertHdr(mod, message) {
+function assertHdr(mod: Model, message: string): void {
   assertEqual(mod.litfile, true, message + ": litfile");
-  assertEqual(mod.lightdata.length, LIGHT_LEN * 3, message + ": RGB length");
+  assertEqual(mod.lightdata?.length, LIGHT_LEN * 3, message + ": RGB length");
   assertEqual(
-    [...mod.lightdata.subarray(0, 3)].join(),
+    mod.lightdata?.subarray(0, 3).join(),
     "128,64,1",
     message + ": decoded",
   );
-  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, message + ": lightofs*3");
+  assertEqual(mod.surfaces?.sampleOffset[1], 64 * 3, message + ": lightofs*3");
 }
 
 Deno.test("LIGHTING_E5BGR9 is the lighting before RGBLIGHTING", () => {
-  const lumps = [
+  const lumps: BspxLump[] = [
     ["RGBLIGHTING", rgbLighting(LIGHT_LEN)],
     ["LIGHTING_E5BGR9", HDR],
   ];
@@ -154,7 +164,7 @@ Deno.test("LIGHTING_E5BGR9 is the lighting before RGBLIGHTING", () => {
   const bright = loadBytes(mapWith([
     ["LIGHTING_E5BGR9", e5bgr9(LIGHT_LEN, 511, 0, 0, 17)],
   ]));
-  assertEqual(bright.lightdata[0], 255, "over 255/128 clips");
+  assertEqual(bright.lightdata?.[0], 255, "over 255/128 clips");
 });
 
 Deno.test("an HDR .lit (version 0x10001) is the lighting", () => {
@@ -175,7 +185,7 @@ Deno.test("a good .lit wins over RGBLIGHTING (Quakespasm-Spiked order)", () => {
     lit,
   );
   assertEqual(mod.litfile, true, "litfile");
-  assertEqual(mod.lightdata[70 * 3], 99, ".lit red");
+  assertEqual(mod.lightdata?.[70 * 3], 99, ".lit red");
 });
 
 Deno.test("RGBLIGHTING of the wrong size is ignored for the mono lump", () => {
@@ -238,9 +248,7 @@ Deno.test("a bad BSPX table is ignored and the map still loads", () => {
 
 Deno.test("a BSP without a BSPX table, or with an empty one, loads as before", () => {
   assertMono(loadBytes(mapWith([])), "no table");
-  const map = smallMap();
-  map.lighting = monoLighting();
-  const plain = writeMap(false, map);
+  const plain = writeMap(false, { ...smallMap(), lighting: monoLighting() });
   // an empty table: "BSPX" and a zero count after the lumps
   const empty = new Uint8Array(plain.length + 8);
   empty.set(plain, 0);
@@ -269,8 +277,11 @@ Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt ta
     "../../../src/sim/model/bspfile.ts"
   );
 
+  /** `ofs` and `len` replace what the entry says of its data */
+  type Entry = [name: string, data: Uint8Array, ofs?: number, len?: number];
+
   // Build a minimal valid BSPX buffer with two entries, including duplicate name
-  function makeBspxBuffer(entries, lumpEnd = 128) {
+  function makeBspxBuffer(entries: Entry[], lumpEnd = 128) {
     const tableOfs = (lumpEnd + 3) & ~3;
     let payloadOfs = tableOfs + 8 + entries.length * 32;
     let total = payloadOfs;
@@ -310,7 +321,7 @@ Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt ta
   const table = parseBspxTable(ok.bytes, ok.view, ok.lumps);
   assertEqual(table !== null, true, "valid table parsed");
   const ctx = {
-    mod: null,
+    mod: new Model(),
     bytes: ok.bytes,
     view: ok.view,
     format: BSP_FORMAT_29,
@@ -318,11 +329,11 @@ Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt ta
     bspxLumps: table,
   };
   assertEqual(
-    findBspxLump(ctx, "RGBLIGHTING").filelen,
+    findBspxLump(ctx, "RGBLIGHTING")?.filelen,
     3,
     "first duplicate entry wins",
   );
-  assertEqual(findBspxLump(ctx, "LMSHIFT").filelen, 2, "second lump found");
+  assertEqual(findBspxLump(ctx, "LMSHIFT")?.filelen, 2, "second lump found");
   assertEqual(findBspxLump(ctx, "MISSING"), null, "missing lump returns null");
   assertEqual(
     findBspxLump({ ...ctx, bspxLumps: null }, "RGBLIGHTING"),
@@ -394,7 +405,7 @@ Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt ta
   );
 
   // Diagnostic callback reports misaligned non-entity standard lumps and BSPX lumps
-  const diags = [];
+  const diags: unknown[][] = [];
   const mis = makeBspxBuffer([["RGBLIGHTING", new Uint8Array(4), 129, 3]], 129);
   mis.lumps[LUMP_ENTITIES] = { fileofs: 125, filelen: 4 }; // entities exempt
   mis.lumps[1] = { fileofs: 125, filelen: 4 }; // misaligned standard lump

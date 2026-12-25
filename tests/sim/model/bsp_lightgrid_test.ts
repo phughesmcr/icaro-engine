@@ -1,9 +1,9 @@
 // The BSPX LIGHTGRID_OCTREE lump (Quakespasm-Spiked gl_rlight.c): parsing,
 // sampling, and entities lit from it.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { parseLightGrid, sampleLightGrid } = await import(
@@ -32,13 +32,24 @@ TR_BindClient();
 const LEAF = 0x80000000;
 const MISSING = 0x40000000;
 
-// A lump: grid step 32 from the origin, `nodes` ({ mid, children }) and
-// `leafs` ({ mins, size, samples }); a sample is null (occluded) or a list of
-// [style, r, g, b]
-function makeGrid({ nodes = [], leafs, root = LEAF, mins = [0, 0, 0] }) {
-  const bytes = [];
-  const int = (v) => bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
-  const float = (v) =>
+/** A lit sample, as [style, r, g, b] for each style; null is occluded */
+type GridSample = [style: number, r: number, g: number, b: number][] | null;
+
+interface GridFixture {
+  nodes?: { mid: number[]; children: number[] }[];
+  leafs: { mins: number[]; size: number[]; samples: GridSample[] }[];
+  root?: number;
+  mins?: number[];
+}
+
+// A lump: grid step 32 from the origin
+function makeGrid(
+  { nodes = [], leafs, root = LEAF, mins = [0, 0, 0] }: GridFixture,
+): Uint8Array<ArrayBuffer> {
+  const bytes: number[] = [];
+  const int = (v: number) =>
+    bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
+  const float = (v: number) =>
     bytes.push(...new Uint8Array(new Float32Array([v]).buffer));
   [32, 32, 32].forEach(float);
   [2, 2, 2].forEach(int);
@@ -67,9 +78,17 @@ function makeGrid({ nodes = [], leafs, root = LEAF, mins = [0, 0, 0] }) {
 
 const NORMAL = new Int32Array(256).fill(256);
 
-function sample(lump, x, y, z, styles = NORMAL) {
+function sample(
+  lump: Uint8Array,
+  x: number,
+  y: number,
+  z: number,
+  styles = NORMAL,
+): number[] {
   const out = new Float32Array(3);
-  sampleLightGrid(parseLightGrid(lump), x, y, z, styles, out);
+  const grid = parseLightGrid(lump);
+  assertExists(grid);
+  sampleLightGrid(grid, x, y, z, styles, out);
   return [...out];
 }
 
@@ -143,11 +162,13 @@ Deno.test("parseLightGrid rejects a truncated lump or one with bytes left over",
 
 let mapSerial = 0;
 
-function loadMap(lump) {
+function loadMap(lump: Uint8Array): Model {
   const name = "maps/__grid_" + (mapSerial++) + ".bsp";
-  const map = smallMap();
-  map.lighting = new Uint8Array(128).fill(30);
-  map.bspx = [["LIGHTGRID_OCTREE", lump]];
+  const map = {
+    ...smallMap(),
+    lighting: new Uint8Array(128).fill(30),
+    bspx: [["LIGHTGRID_OCTREE", lump]],
+  };
   const bytes = writeMap(false, map);
   comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],

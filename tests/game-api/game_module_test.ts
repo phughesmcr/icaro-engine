@@ -1,9 +1,14 @@
 // Phase 4A: the host takes Quake's parts from its GameModule (game.ts) and its
 // manifest (manifest.ts) instead of importing them, and gives each to the
 // engine code that uses it.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertThrows } from "../support/assert.ts";
+import type { CmdExecutionContext } from "../../src/console/cmd_state.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertThrows,
+} from "../support/assert.ts";
 import { analyse } from "../../tools/layer_graph.js";
 import { reachableFrom } from "../support/import_graph.ts";
 const common = await import("../../src/console/print.ts");
@@ -67,10 +72,17 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
   let calls = 0;
   const game = { ...quakeGame, commands: { give: () => calls++ } };
   hostInitCommands(game);
-  const give = cmdState.cmdFunctions.get("give").fn;
-  give({ source: srcCommand }); // the console's is forwarded
+  const give = cmdState.cmdFunctions.get("give")?.fn;
+  assertExists(give, "give is registered");
+  const line = {
+    client: null,
+    textSource: "test",
+    fromServer: false,
+    csqcUntrusted: false,
+  } satisfies Omit<CmdExecutionContext, "source">;
+  give({ ...line, source: srcCommand }); // the console's is forwarded
   assertEqual(calls, 0, "the console's give is forwarded, not run");
-  give({ source: srcClient });
+  give({ ...line, source: srcClient });
   assertEqual(calls, 1, "the server half runs for a client");
 
   // a command the manifest names needs its server half
@@ -119,7 +131,10 @@ Deno.test("PR_Init installs the game's progs profile", () => {
  * The server-only files in the graph of a test entry whose source is text:
  * src/server/ and the games' server halves, each with its import chain.
  */
-function serverChains(graph, text) {
+function serverChains(
+  graph: ReturnType<typeof analyse>,
+  text: string,
+): string[] {
   const seen = reachableFrom(graph, "tests/game-api/manifest_entry.ts", text);
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/server/") || /^src\/games\/[^/]+\/game\.ts$/.test(f) ||

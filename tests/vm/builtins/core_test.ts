@@ -1,7 +1,6 @@
 // builtins/strings.ts: ftos and vtos number formats (FTEQW's, or id's with
 // pr_brokenfloatconvert), and checkextension's record of
 // DP_SV_ROTATINGBMODEL.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import {
@@ -31,7 +30,7 @@ import { Cvar } from "../../../src/console/cvar_registry.ts";
 
 // Fresh globals and a temp string ring, plus extra strings; returns a
 // restore function and the offset of each extra string
-function setup(strings = []) {
+function setup(strings: string[] = []) {
   const saved = {
     float: qcvm.prGlobalsFloat,
     int: qcvm.prGlobalsInt,
@@ -66,36 +65,37 @@ function setup(strings = []) {
   return { restore, offsets };
 }
 
-function withBrokenFloatConvert(value, fn) {
-  const old = [pr_brokenfloatconvert.string, pr_brokenfloatconvert.value];
+function withBrokenFloatConvert(value: number, fn: () => void): void {
+  const { string: oldString, value: oldValue } = pr_brokenfloatconvert;
   pr_brokenfloatconvert.string = String(value);
   pr_brokenfloatconvert.value = value;
   try {
     return fn();
   } finally {
-    [pr_brokenfloatconvert.string, pr_brokenfloatconvert.value] = old;
+    pr_brokenfloatconvert.string = oldString;
+    pr_brokenfloatconvert.value = oldValue;
   }
 }
 
 // ftos of a float32 given by its bits (so NaN keeps its sign)
-function ftos(bits) {
+function ftos(bits: number): string {
   qcvm.prGlobalsInt[OFS_PARM0] = bits;
   pfFtos();
   return prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
 }
 
-function vtos(v) {
+function vtos(v: number[]): string {
   qcvm.prGlobalsFloat.set(v, OFS_PARM0);
   pfVtos();
   return prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
 }
 
-const bits = (f) => new Int32Array(new Float32Array([f]).buffer)[0];
+const bits = (f: number) => new Int32Array(new Float32Array([f]).buffer)[0];
 
 // Expected strings from the C formulas (glibc's printf: exact value,
 // ties to even)
 Deno.test("floatToString prints as FTEQW's Q_ftoa", () => {
-  const cases = [
+  const cases: [value: number, text: string][] = [
     [0.25, "0.25"],
     [0.1, "0.100000001"],
     [-2.5, "-2.5"],
@@ -212,7 +212,7 @@ Deno.test("checkextension offers DP_SV_PRECACHEANYTIME and records the question"
 
 // glibc's "%5.1f": ties to even, the sign of -0, and "inf"
 Deno.test("PF_Format5_1f prints as C's %5.1f", () => {
-  const cases = [
+  const cases: [value: number, text: string][] = [
     [0.25, "  0.2"],
     [0.75, "  0.8"],
     [-0, " -0.0"],
@@ -228,9 +228,11 @@ Deno.test("cvar_set of an unknown cvar is a developer message, a known one is se
     "pr_builtins_test_cvar",
     "7",
   ]);
-  const normal = [];
-  const developer = [];
-  const printer = (out) => (fmt, ...args) => out.push(sprintf(fmt, ...args));
+  const normal: string[] = [];
+  const developer: string[] = [];
+  const printer = (out: string[]) => (fmt: string, ...args: unknown[]) => {
+    out.push(sprintf(fmt, ...args));
+  };
   conSetPrintFunctions(printer(normal), printer(developer));
   const known = new Cvar("pr_builtins_test_cvar", "1");
   try {

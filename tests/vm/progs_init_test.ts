@@ -1,6 +1,5 @@
 // The extfields (progs.ts ExtFields) both loaders in progs_init.ts look up by
 // name. The progs are built by synthetic_progs.ts.
-// @ts-nocheck: the synthetic progs writer is not typed yet
 
 import { assertEqual, assertJson } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
@@ -8,6 +7,7 @@ import { ev_float } from "../../src/vm/opcodes.ts";
 import { prLoadClientProgs, prLoadProgs } from "../../src/vm/progs_init.ts";
 import {
   clQcvm,
+  type ExtFields,
   prClearProgs,
   prProfile,
   prSwitchQCVM,
@@ -21,7 +21,7 @@ const ENTITYFIELDS = 128;
 print.conSetPrintFunctions(() => {}, () => {});
 
 /** A progs whose entity fields are the named floats, at the given offsets */
-function progsWith(fields) {
+function progsWith(fields: Record<string, number>): ArrayBuffer {
   const p = new ProgsWriter();
   for (const [name, ofs] of Object.entries(fields)) {
     p.field(name, ev_float, ofs);
@@ -30,7 +30,10 @@ function progsWith(fields) {
 }
 
 /** Loads data into both VMs and gives body each one's extfields */
-function withLoaded(data, body) {
+function withLoaded(
+  data: ArrayBuffer,
+  body: (server: ExtFields, client: ExtFields) => void,
+): void {
   const crc = prProfile.headerCrc;
   try {
     prProfile.headerCrc = CRC;
@@ -51,7 +54,7 @@ Deno.test("a progs without the extfields leaves every one at -1, in both VMs", (
   withLoaded(progsWith({}), (server, client) => {
     for (const ext of [server, client]) {
       assertJson(Object.keys(ext), keys, "the same keys in the same order");
-      for (const key of keys) assertEqual(ext[key], -1, key);
+      for (const [key, ofs] of Object.entries(ext)) assertEqual(ofs, -1, key);
     }
   });
 });
@@ -70,7 +73,7 @@ Deno.test("the extfields a progs defines are found by name, the rest stay -1", (
     assertJson(Object.keys(client), keys, "client keys");
     // the server looks up .alpha, .colormod, .pmove_flags and .SendFlags; the
     // client .alpha, .pmove_flags, .colormod and .baselerpfrac
-    const found = (ext) =>
+    const found = (ext: ExtFields) =>
       Object.entries(ext).filter(([, ofs]) => ofs >= 0).sort();
     assertJson(found(server), [
       ["SendFlags", 102],
