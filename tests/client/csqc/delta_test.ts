@@ -74,7 +74,7 @@ globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 const N = { deltalisten: 371, getentity: 504 };
-const F = { drawmask: 110, entnum: 111 };
+const F = { drawmask: 110, entnum: 111, scale: 112 };
 
 /**
  * Loads a program with the fields the mirror sets, a listener that counts its
@@ -90,6 +90,7 @@ function load() {
   const one = w.float(1);
   w.field("drawmask", ev_float, F.drawmask);
   w.field("entnum", ev_float, F.entnum);
+  w.field("scale", ev_float, F.scale);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   // isnew is still in OFS_PARM0: a function with no parms keeps the caller's
   const listener = w.function("listener", {}, () => [
@@ -190,6 +191,7 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
     assertEqual(mirror.v.frame, 3);
     assertEqual(mirror.v.skin, 2);
     assertEqual(mirror.v.effects, 0x10);
+    assertEqual(mirror._floatView[F.scale], 2, "the byte's sixteenths");
 
     // the next frame: the same mirror, isnew 0
     frame(() => csqcDeltaUpdate(ent, 7));
