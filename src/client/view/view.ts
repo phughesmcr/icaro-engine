@@ -891,7 +891,7 @@ function vInNoclip() {
 
 /** @see WinQuake/view.c V_CalcRefdef */
 export function vCalcRefdef(): void {
-  vDriftPitch();
+  if (cl.paused === 0) vDriftPitch();
 
   // ent is the player model (visible when out of body)
   const ent = clEntities[cl.viewentity];
@@ -1056,15 +1056,18 @@ export function vDrawViewModel(): boolean {
 
 /**
  * The view's origin and angles for this frame: the intermission camera, or
- * the player's eye unless the game is paused. CSQC's clearscene runs it too.
+ * the player's eye.
+ * @param frozen leaves the player's view as it is in rRefdef: id's while the
+ * game is paused. CSQC's clearscene never does, since the last view drawn may
+ * be a program's own
  * @see WinQuake/view.c V_RenderView
  */
-export function vCalcViewRefdef(): void {
+export function vCalcViewRefdef(frozen: boolean): void {
   if (cl.intermission !== 0) {
     // intermission / finale rendering
     vCalcIntermissionRefdef();
   } else {
-    if (cl.paused === 0) {
+    if (frozen === false) {
       vCalcRefdef();
     }
   }
@@ -1087,7 +1090,7 @@ export function vRenderView(): void {
     cvarSet("scr_ofsz", "0");
   }
 
-  vCalcViewRefdef();
+  vCalcViewRefdef(cl.paused !== 0);
 
   clFrame.drawworld = true; // gl_screen.c SCR_UpdateScreen: r_refdef.drawworld
   vRenderScene(vDrawViewModel());

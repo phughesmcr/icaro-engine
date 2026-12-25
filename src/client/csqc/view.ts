@@ -638,14 +638,12 @@ export function csqcViewClearScene(width: number, height: number): void {
 
   clFrame.drawworld = true;
   clFrame.skycameraon = false;
-  vCalcViewRefdef();
+  // paused too, as FTEQW's PF_R_ClearScene: rRefdef has the last view drawn
+  vCalcViewRefdef(false);
   csqcView.origin.set(rRefdef.vieworg);
   csqcView.angles.set(rRefdef.viewangles);
-  // paused, neither the engine's view nor the weapon has moved
-  if (cl.paused === 0) {
-    weaponViewOrigin.set(rRefdef.vieworg);
-    weaponViewAngles.set(rRefdef.viewangles);
-  }
+  weaponViewOrigin.set(rRefdef.vieworg);
+  weaponViewAngles.set(rRefdef.viewangles);
 }
 
 /**
