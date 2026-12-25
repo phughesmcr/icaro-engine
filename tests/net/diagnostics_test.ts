@@ -1,9 +1,17 @@
 // diagnostics.ts: the counters behind showpackets, showdrop, r_netgraph and the
 // loss figure, alone and through netGetMessage with a fake remote transport
 // (registered before netInit).
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertJson,
+} from "../support/assert.ts";
+import { fakeNetDriver, fakeWsTransport } from "../support/fake_net_driver.ts";
+import type { NetSent, QSocket, SizeBufLike } from "../../src/net/framing.ts";
+import type { NetSocket } from "../../src/net/socket.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -19,6 +27,7 @@ const {
 } = await import("../../src/net/driver.ts");
 const { netSetBrowserTransports } = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
+const net = await import("../../src/net/socket.ts");
 const diag = await import("../../src/net/diagnostics.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
 const print = await import("../../src/console/print.ts");
@@ -26,16 +35,13 @@ const sprintf_ns = await import("../../src/console/sprintf.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
 
-/** What the fake transport has waiting: { reliable, sequence, ack } */
-const inbox = [];
+/** What the fake transport has waiting */
+const inbox: { reliable: boolean; sequence: number }[] = [];
 
-const driver = {
-  name: "Fake",
+const driver = fakeNetDriver({
   initialized: false,
   init: () => true,
-  listen: () => {},
   connect: () => net_qsocket.netNewQSocket(1),
-  checkNewConnections: () => null,
   // numbers the socket as NetChannelSequencer.parseIncoming does
   qGetMessage: (sock) => {
     const message = inbox.shift();
@@ -51,15 +57,14 @@ const driver = {
   canSendMessage: () => true,
   canSendUnreliableMessage: () => true,
   close: () => {},
-  shutdown: () => {},
-};
+});
 
-function number(sock) {
+function number(sock: QSocket): NetSent {
   sock.sendSequence = (sock.sendSequence + 1) | 0;
   return 1;
 }
 
-const printed = [];
+const printed: string[] = [];
 print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -69,19 +74,14 @@ print.conSetPrintFunctions(
 );
 
 /** Runs fn and returns what it printed */
-function capture(fn) {
+function capture(fn: () => void): string {
   printed.length = 0;
   fn();
   return printed.join("");
 }
 
 netSetBrowserTransports({
-  ws: {
-    driver,
-    available: () => true,
-    isWebSocketURL: () => true,
-    toWebSocketURL: (url) => url,
-  },
+  ws: fakeWsTransport({ driver }),
 });
 capture(() => {
   cmd.cbufInit();
@@ -90,8 +90,8 @@ capture(() => {
 });
 
 /** A bare remote socket, as a transport leaves a new one */
-function socket(over = {}) {
-  return {
+function socket(over: Partial<NetSocket> = {}): NetSocket {
+  return Object.assign(new net.NetSocket(), {
     driver: 1,
     address: "peer",
     receiveSequence: -1,
@@ -100,11 +100,18 @@ function socket(over = {}) {
     ackSequence: -1,
     unreliableSkipped: 0,
     ...over,
-  };
+  });
+}
+
+/** The counters of a socket that has some */
+function diagOf(sock: NetSocket) {
+  const counters = diag.netDiagGet(sock);
+  assertExists(counters);
+  return counters;
 }
 
 /** Hands the counters one packet */
-function arrive(sock, sequence, reliable = false) {
+function arrive(sock: NetSocket, sequence: number, reliable = false): void {
   if (reliable) sock.receiveSequence = sequence;
   else sock.unreliableReceiveSequence = sequence;
   diag.netDiagIncoming(sock, reliable ? 1 : 2, 8);
@@ -116,7 +123,7 @@ Deno.test("a gap in the peer's sequence counts as loss", () => {
   for (let i = 0; i < 20; i++) {
     if (i !== 7) arrive(sock, i);
   }
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.dropped, 1);
   assertEqual(d.lost, 1);
   assertEqual(d.filled, 20);
@@ -127,7 +134,7 @@ Deno.test("a gap in the peer's sequence counts as loss", () => {
 Deno.test("both lanes share one sequence, so a reliable leaves no gap", () => {
   const sock = socket();
   for (let i = 0; i < 20; i++) arrive(sock, i, i % 3 === 0);
-  assertEqual(diag.netDiagGet(sock).dropped, 0);
+  assertEqual(diagOf(sock).dropped, 0);
   assertEqual(diag.netDiagLoss(sock), 0);
 });
 
@@ -137,7 +144,7 @@ Deno.test("a packet the other lane overtook is not lost", () => {
   arrive(sock, 2);
   assertEqual(diag.netDiagLoss(sock), 33);
   arrive(sock, 1, true);
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.lost, 0);
   assertEqual(d.dropped, 0);
   assertEqual(d.outOfOrder, 1);
@@ -148,10 +155,10 @@ Deno.test("loss is over the last NET_TIMINGS packets", () => {
   arrive(sock, 0);
   arrive(sock, 11); // ten lost
   for (let i = 12; i < diag.NET_TIMINGS; i++) arrive(sock, i);
-  assertEqual(diag.netDiagGet(sock).lost, 10);
+  assertEqual(diagOf(sock).lost, 10);
   // slide them out of the window
   for (let i = 0; i < 11; i++) arrive(sock, diag.NET_TIMINGS + i);
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.lost, 0);
   assertEqual(d.filled, diag.NET_TIMINGS);
   assertEqual(d.dropped, 10, "the total stays");
@@ -164,7 +171,7 @@ Deno.test("sequences wrap", () => {
   const sock = socket();
   arrive(sock, 0x7ffffffe);
   arrive(sock, -0x80000000); // 0x7fffffff was lost
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.dropped, 1);
   assertEqual(d.filled, 3);
 });
@@ -187,7 +194,7 @@ Deno.test("columns carry the latest round trip, or are marked invalid", () => {
   arrive(sock, 1);
   arrive(sock, 2);
   diag.netDiagSetInvalid(sock);
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertJson(Array.from(d.latencies.slice(0, 3)), [0.25, 0.25, 0.25]);
   assertEqual(d.state[2], diag.NET_COLUMN_INVALID);
   diag.netDiagClearWindow(sock);
@@ -195,9 +202,10 @@ Deno.test("columns carry the latest round trip, or are marked invalid", () => {
 });
 
 /** Runs fn with a fresh connection through net_main */
-function withConnection(fn) {
+function withConnection(fn: (sock: NetSocket) => void): void {
   inbox.length = 0;
   const sock = netConnect("ws://example.test");
+  assertInstanceOf(sock, net.NetSocket);
   try {
     fn(sock);
   } finally {
@@ -208,13 +216,13 @@ function withConnection(fn) {
   }
 }
 
-function drain(sock) {
+function drain(sock: NetSocket): number {
   let got = 0;
   while (netGetMessage(sock) > 0) got++;
   return got;
 }
 
-function deliver(sock, count) {
+function deliver(sock: NetSocket, count: number): number {
   let got = 0;
   for (let i = 0; i < count; i++) {
     inbox.push({ reliable: false, sequence: i });
@@ -226,7 +234,7 @@ function deliver(sock, count) {
 Deno.test("NET_GetMessage counts what arrives", () => {
   withConnection((sock) => {
     assertEqual(deliver(sock, 200), 200);
-    assertEqual(diag.netDiagGet(sock).filled, 200);
+    assertEqual(diagOf(sock).filled, 200);
     assertEqual(diag.netDiagLoss(sock), 0);
   });
 });
@@ -235,7 +243,7 @@ Deno.test("what net_fakeloss takes counts as loss", () => {
   withConnection((sock) => {
     cvar.cvarSetValue("net_fakeloss", 20);
     const got = deliver(sock, 250);
-    const d = diag.netDiagGet(sock);
+    const d = diagOf(sock);
     assert(got < 230, "nothing was dropped");
     // the window ends at the last arrival and starts at the first
     assertEqual(d.filled - d.lost, got);
@@ -254,7 +262,13 @@ Deno.test("showdrop and showpackets print QW's lines", () => {
       drain(sock);
       inbox.push({ reliable: true, sequence: 2 });
       drain(sock);
-      const data = { data: new Uint8Array(8), cursize: 8 };
+      const data: SizeBufLike = {
+        allowoverflow: false,
+        overflowed: false,
+        data: new Uint8Array(8),
+        maxsize: 8,
+        cursize: 8,
+      };
       netSendUnreliableMessage(sock, data);
       netSendMessage(sock, data);
     });
@@ -273,14 +287,14 @@ Deno.test("held back snapshots are counted apart from loss and graphed", () => {
   arrive(sock, 0);
   arrive(sock, 2); // one lost
   cvar.cvarSet("showdrop", "1");
-  let said;
+  let said: string;
   try {
     said = capture(() => diag.netDiagChoked(sock, 2));
   } finally {
     cvar.cvarSet("showdrop", "0");
   }
   assertEqual(said, "peer:Choked 2 packets at 2\n");
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.choked, 2, "total");
   assertEqual(d.dropped, 1, "loss unchanged");
   assertEqual(diag.netDiagLoss(sock), 33, "loss over packets");
@@ -307,14 +321,14 @@ Deno.test("what our own queue dropped unread isn't loss", () => {
   arrive(sock, 0);
   sock.unreliableSkipped = 5;
   cvar.cvarSet("showdrop", "1");
-  let said;
+  let said: string;
   try {
     said = capture(() => arrive(sock, 6));
   } finally {
     cvar.cvarSet("showdrop", "0");
   }
   assertEqual(said, "peer:Skipped 5 packets at 6\n");
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.dropped, 0);
   assertEqual(diag.netDiagLoss(sock), 0);
   const states = new Uint8Array(4);
@@ -341,20 +355,20 @@ Deno.test("a skip the gap hasn't shown yet is held for it", () => {
   sock.unreliableSkipped = 2;
   arrive(sock, 1, true); // read before the gap
   arrive(sock, 4);
-  assertEqual(diag.netDiagGet(sock).dropped, 0);
+  assertEqual(diagOf(sock).dropped, 0);
 
   // a cleared window forgets it, so it can't hide a later loss
   sock.unreliableSkipped = 3;
   diag.netDiagClearWindow(sock);
   arrive(sock, 6);
   arrive(sock, 8);
-  assertEqual(diag.netDiagGet(sock).dropped, 1);
+  assertEqual(diagOf(sock).dropped, 1);
 });
 
 Deno.test("showdrop and showpackets print what the transport discards", () => {
   const sock = socket();
   const seq = net_channel.netClientSequencer({ maxPendingMessages: 8 });
-  const packet = (sequence) => {
+  const packet = (sequence: number) => {
     const data = new Uint8Array(net_framing.NET_PACKET_HEADER_BYTES + 8);
     const view = new DataView(data.buffer);
     data[0] = net_framing.NET_PACKET_MAGIC;
@@ -365,7 +379,7 @@ Deno.test("showdrop and showpackets print what the transport discards", () => {
   diag.netDiagIncoming(sock, 2, 8);
   cvar.cvarSet("showdrop", "1");
   cvar.cvarSet("showpackets", "1");
-  let said;
+  let said: string;
   try {
     said = capture(() =>
       assertEqual(seq.parseIncoming(sock, packet(3), false), null)
@@ -384,7 +398,7 @@ Deno.test("a client too slow for its queue reads no loss", () => {
     maxQueuedUnreliable: 3,
   });
   let next = 0;
-  const push = (count, lose = -1) => {
+  const push = (count: number, lose = -1) => {
     for (let i = 0; i < count; i++, next++) {
       if (next === lose) continue;
       const data = new Uint8Array(net_framing.NET_PACKET_HEADER_BYTES + 1);
@@ -402,7 +416,7 @@ Deno.test("a client too slow for its queue reads no loss", () => {
     push(10);
     read();
   }
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(seq.unreliableDropped, 140, "7 a frame");
   assertEqual(diag.netDiagLoss(sock), 0);
   assertEqual(d.dropped, 0);
@@ -419,7 +433,7 @@ Deno.test("a skip taken from a late packet's column moves to a lost one", () => 
   arrive(sock, 0);
   sock.unreliableSkipped = 2; // 2 and 3
   arrive(sock, 4);
-  const d = diag.netDiagGet(sock);
+  const d = diagOf(sock);
   assertEqual(d.dropped, 1, "1 is taken for the lost one");
   arrive(sock, 1, true);
   assertEqual(d.dropped, 0);

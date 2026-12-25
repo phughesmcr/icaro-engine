@@ -1,5 +1,4 @@
 // messages.ts: svStartSound, and copying datagrams without cutting a message.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { msgWriteByte } from "../../src/net/msg_write.ts";
@@ -39,8 +38,8 @@ const _dir = new Float32Array(3);
 
 // Runs body with sv.datagram, the sound precache and the edict count set up
 // for svStartSound and svStartParticle, then restores them.
-function withServer(body) {
-  const printed = [];
+function withServer(body: (entity: Edict, printed: string[]) => void) {
+  const printed: string[] = [];
   common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
@@ -84,7 +83,7 @@ function withServer(body) {
   }
 }
 
-function sound(entity) {
+function sound(entity: Edict) {
   svStartSound(entity, 1, "test/a.wav", 255, 1);
 }
 
@@ -93,14 +92,14 @@ function particle() {
 }
 
 // a QuakeC MSG_BROADCAST message, written a byte at a time
-function qcBytes(n) {
+function qcBytes(n: number) {
   for (let i = 0; i < n; i++) {
     msgWriteByte(sv.datagram, 200 + i);
   }
 }
 
 // a client datagram with `room` bytes free after `used` bytes of its own
-function clientMsg(used, room) {
+function clientMsg(used: number, room: number) {
   const msg = new SizeBuf();
   szAlloc(msg, used + room);
   msg.maxsize = used + room; // szAlloc rounds small sizes up to 256
@@ -109,7 +108,12 @@ function clientMsg(used, room) {
   return msg;
 }
 
-function assertPrefix(msg, used, length, label) {
+function assertPrefix(
+  msg: SizeBuf,
+  used: number,
+  length: number,
+  label: string,
+) {
   assertEqual(msg.cursize, used + length, label + ": bytes copied");
   for (let i = 0; i < length; i++) {
     assertEqual(msg.data[used + i], sv.datagram.data[i], label + ": byte " + i);
@@ -190,14 +194,14 @@ Deno.test("a server datagram that fits is copied whole, as in id", () => {
 });
 
 Deno.test("a client's private datagram is copied before the server's when it fits, and always emptied", () => {
-  const priv = (bytes, overflowed = false) => ({
+  const priv = (bytes: number[], overflowed = false) => ({
     data: Uint8Array.from(bytes),
     maxsize: 16,
     cursize: bytes.length,
     allowoverflow: true,
     overflowed,
   });
-  const out = (size) => ({
+  const out = (size: number) => ({
     data: new Uint8Array(size),
     maxsize: size,
     cursize: 0,

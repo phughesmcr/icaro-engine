@@ -4,7 +4,8 @@
 
 import { assertEqual, assertNear } from "../support/assert.ts";
 import { makeAliasHdr, makeModel } from "../support/render_fakes.ts";
-import { snapshotFields } from "../support/sv_client_fixtures.ts";
+import { makeClient } from "../support/sv_client_fixtures.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
 import type { CvarDesc } from "../../src/platform/cvar_desc.ts";
 import {
   Entity,
@@ -779,15 +780,11 @@ async function lerpFinishRoundTrip(
   };
   const old = saveClient();
   const edicts = prAllocEdicts(count, 105);
-  const gs = {
-    self: 0,
-    other: 0,
-    time: 0,
+  const gs = Object.assign(zeroedGlobals(), {
     StartFrame: 3,
     PlayerPreThink: 3,
     PlayerPostThink: 3,
-    force_retouch: 0,
-  };
+  });
   const restore = SV_TestState({
     sv: {
       edicts,
@@ -798,26 +795,9 @@ async function lerpFinishRoundTrip(
     },
     svs: {
       maxclients: 1,
-      clients: [{
-        ...snapshotFields(),
-        csqc: {},
-        teleport: {},
-        active: true,
-        spawned: true,
-        edict: edicts[1],
-        localtime: 0,
-        hold: {},
-        pmove: {},
-        move: {
-          last: {
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            buttons: 0,
-            impulse: 0,
-          },
-        },
-      }],
+      clients: [
+        makeClient({ active: true, spawned: true, edict: edicts[1] }),
+      ],
     },
     globals: gs,
     phys: { svLinkEdict: () => {}, svPointContents: () => -1 },

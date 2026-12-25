@@ -1,10 +1,11 @@
 // A touch player, a wall and things to aim at: the fake world shared by the
 // tests of client/view/auto_fire.ts and aim_slow.ts.
-// @ts-nocheck: a fake world, models and snapshot
 
 import { makeBrushModel } from "./brush_model.ts";
 import { makeHull } from "./hull.ts";
 import { EntityState } from "../../src/sim/entity_types.ts";
+import { Model } from "../../src/sim/model/types.ts";
+import { AliasHdr, MAliasFrameDesc } from "../../src/sim/model/types_alias.ts";
 
 await import("./server_calls.ts");
 await import("./client_calls.ts");
@@ -17,7 +18,9 @@ const { touchAimFrame } = await import("../../src/client/view/touch_aim.ts");
 const { quakeAutoFireRules } = await import(
   "../../src/games/quake/auto_fire_rules.ts"
 );
-const { cl, clEntities, cls } = await import("../../src/client/session.ts");
+const { cl, clEntities, cls, Scoreboard } = await import(
+  "../../src/client/session.ts"
+);
 const { clState } = await import("../../src/client/client_state.ts");
 const {
   clGetEntityFrame,
@@ -61,12 +64,12 @@ export function brushModel(wall: number, contents = CONTENTS_EMPTY) {
   });
 }
 
-export function aliasModel(name: string) {
-  return {
-    name,
-    type: mod_alias,
-    cache: { data: { frames: [{ name: "stand1" }, { name: "death3" }] } },
-  };
+export function aliasModel(name: string): Model {
+  const frames = ["stand1", "death3"].map((frame) =>
+    Object.assign(new MAliasFrameDesc(), { name: frame })
+  );
+  const data = Object.assign(new AliasHdr(), { frames });
+  return Object.assign(new Model(), { name, type: mod_alias, cache: { data } });
 }
 
 // cl.modelPrecache indices
@@ -176,7 +179,7 @@ export function aimScene(run: () => void) {
     cl.viewangles.fill(0);
     cl.gametype = GAME_COOP;
     cl.maxclients = 1;
-    cl.scores = [{ colors: 0 }, { colors: 0 }];
+    cl.scores = [new Scoreboard(), new Scoreboard()];
     cl.time = 10;
     cl.worldmodel = brushModel(2000);
     cl.modelPrecache[SOLDIER] = aliasModel("progs/soldier.mdl");

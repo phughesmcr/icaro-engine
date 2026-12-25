@@ -1,9 +1,11 @@
 // Signon buffers (johnfitz/Ironwail): SV_ReserveSignonSpace splits the
 // signon into buffers without splitting a message, and svSendClientMessages
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
+import { fakeNetDriver } from "../support/fake_net_driver.ts";
+import { zeroedGlobals } from "../support/vm_words.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { SizeBuf, szWrite } from "../../src/net/sizebuf.ts";
 import { MAX_MSGLEN } from "../../src/games/quake/constants.ts";
 import * as net from "../../src/net/socket.ts";
@@ -38,26 +40,25 @@ import {
 } from "../../src/vm/opcodes.ts";
 import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { qcvm } from "../../src/vm/progs.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 
 await import("../support/server_calls.ts");
 
-function makeBuffer(size) {
+function makeBuffer(size: number) {
   const sb = new SizeBuf();
   sb.data = new Uint8Array(size);
   sb.maxsize = size;
   return sb;
 }
 
-function filler(n, value) {
+function filler(n: number, value: number) {
   return new Uint8Array(n).fill(value);
 }
 
 // Swap in a fresh signon (one empty buffer, as svSpawnServer leaves it)
 // and restore the real one afterwards
-function withSignon(fn) {
+function withSignon(fn: () => void) {
   const saved = {
     signon: sv.signon,
     buffers: sv.signonBuffers,
@@ -83,6 +84,7 @@ Deno.test("SV_ReserveSignonSpace starts a new buffer rather than split a message
     const records = perBuffer * 2 + 10;
     for (let i = 0; i < records; i++) {
       svReserveSignonSpace(RECORD);
+      assertExists(sv.signon);
       szWrite(sv.signon, filler(RECORD, i & 0xff), RECORD);
     }
 
@@ -118,18 +120,16 @@ Deno.test("SV_ReserveSignonSpace starts a new buffer rather than split a message
 // svSendClientMessages over a fake net driver
 const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
 
-function withClient(fn) {
+function withClient(fn: (client: Client, sent: Uint8Array[]) => void) {
   const savedDriver = net.netDrivers[FAKE_DRIVER];
   const savedMaxclients = svs.maxclients;
   const savedClients = svs.clients;
-  const savedHostClient = hostState.hostClient;
   const rd = sv.reliableDatagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
   const savedEdicts = sv.edicts;
 
-  const sent = [];
-  net.netDrivers[FAKE_DRIVER] = {
-    initialized: true,
+  const sent: Uint8Array[] = [];
+  net.netDrivers[FAKE_DRIVER] = fakeNetDriver({
     canSendMessage() {
       return true;
     },
@@ -137,14 +137,16 @@ function withClient(fn) {
       sent.push(data.data.slice(0, data.cursize));
       return 1;
     },
-  };
+  });
 
   const client = new Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;
   client.active = true;
   client.spawned = false;
-  client.netconnection = { driver: FAKE_DRIVER, disconnected: false };
+  client.netconnection = Object.assign(new net.NetSocket(), {
+    driver: FAKE_DRIVER,
+  });
 
   try {
     svs.maxclients = 1;
@@ -161,7 +163,6 @@ function withClient(fn) {
     net.netDrivers[FAKE_DRIVER] = savedDriver;
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
-    hostState.hostClient = savedHostClient;
     rd.data = savedRd.data;
     rd.maxsize = savedRd.maxsize;
     rd.cursize = savedRd.cursize;
@@ -171,11 +172,12 @@ function withClient(fn) {
 
 // Fill the signon with buffers of the given sizes, each byte set to its
 // buffer's index + 10 so the sent messages can be told apart
-function fillSignon(sizes) {
+function fillSignon(sizes: number[]) {
   for (let i = 0; i < sizes.length; i++) {
     if (i > 0) {
       svReserveSignonSpace(SIGNON_SIZE); // force a new buffer
     }
+    assertExists(sv.signon);
     szWrite(sv.signon, filler(sizes[i], i + 10), sizes[i]);
   }
   assert(
@@ -184,7 +186,7 @@ function fillSignon(sizes) {
   );
 }
 
-function isBuffer(msg, index, size) {
+function isBuffer(msg: Uint8Array, index: number, size: number) {
   if (msg.length < size) {
     return false;
   }
@@ -334,7 +336,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.prGlobalStruct = {};
+    qcvm.prGlobalStruct = zeroedGlobals();
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     prInitBuiltins();
@@ -343,6 +345,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     sv.soundPrecache = ["", "ambience/wind2.wav"];
 
     withSignon(() => {
+      assertExists(sv.signon);
       szWrite(sv.signon, filler(SIGNON_SIZE - 16, 1), SIGNON_SIZE - 16);
       qcvm.prGlobalsFloat.set([64, 128, 32], OFS_PARM0);
       qcvm.prGlobalsInt[OFS_PARM1] = 1;
@@ -395,7 +398,8 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     client.message.maxsize = MAX_MSGLEN;
     svs.maxclients = 4;
     svs.clients = [client];
-    sv.edicts = [{ v: { message: -1, sounds: 0 } }];
+    sv.edicts = prAllocEdicts(1, 105);
+    sv.edicts[0].v.message = -1;
     sv.modelPrecache = [null, "maps/x.bsp"];
     sv.soundPrecache = [null];
     client.deltaSequence = 5;
@@ -411,7 +415,7 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
       [PROTOCOL_ICARO, 4, "PROTOCOL_ICARO"],
       [0, 1, "hello marker"],
       [ICARO_REVISION, 2, "revision"],
-    ];
+    ] satisfies [value: number, size: number, what: string][];
     for (const [value, size, what] of expected) {
       const got = size === 1 ?
         view.getUint8(o) :

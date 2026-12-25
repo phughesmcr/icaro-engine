@@ -4,12 +4,14 @@
 // B_SCALE in protocol.ts), written by the server and read
 // back by the real client parser. The 666/999 U_SCALE and B_SCALE reads are in
 // protocol_icaro_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
-import { serverState, serverTable } from "../support/server_state.ts";
+import { assert, assertEqual, assertExists } from "../support/assert.ts";
+import { newServer, serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs.ts";
 import { msgState } from "../../src/net/msg_read.ts";
+import type { SizeBufLike } from "../../src/net/framing.ts";
+import type { Edict } from "../../src/vm/edict_mem.ts";
+import type { PacketEntities } from "../../src/net/protocol/packet_entities.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
@@ -74,20 +76,26 @@ const { clEntityEmitEffect, clEntityTrailEffect } = await import(
   "../../src/client/slots.ts"
 );
 
-function makeMsg(size) {
+/** Puts a message's bytes in the buffer */
+type Write = (msg: SizeBufLike) => void;
+
+/** Has the client read what `write` puts in a message */
+type Feed = (write: Write) => void;
+
+function makeMsg(size: number) {
   const msg = new sizebuf.SizeBuf();
   sizebuf.szAlloc(msg, size);
   return msg;
 }
 
-function copyInto(dst, src) {
+function copyInto(dst: SizeBufLike, src: SizeBufLike) {
   sizebuf.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
 }
 
 // An edict field offset for "scale" inside prAllocEdicts(n, 105)
 const SCALE_OFS = 100;
 
-function withScaleField(ofs, fn) {
+function withScaleField<T>(ofs: number, fn: () => T): T {
   const saved = prExtfields.scale;
   try {
     prExtfields.scale = ofs;
@@ -98,7 +106,7 @@ function withScaleField(ofs, fn) {
 }
 
 // .traileffectnum and .emiteffectnum, after "scale"
-function withEffectFields(fn) {
+function withEffectFields<T>(fn: () => T): T {
   const saved = [prExtfields.traileffectnum, prExtfields.emiteffectnum];
   try {
     prExtfields.traileffectnum = SCALE_OFS + 1;
@@ -109,7 +117,7 @@ function withEffectFields(fn) {
   }
 }
 
-function setEffects(ed, trail, emit) {
+function setEffects(ed: Edict, trail: number, emit: number) {
   ed._fieldAccessor.setFloat(SCALE_OFS + 1, trail);
   ed._fieldAccessor.setFloat(SCALE_OFS + 2, emit);
 }
@@ -118,7 +126,7 @@ function setEffects(ed, trail, emit) {
 // restored after. fn calls feed(write) for each message the client reads
 // (svc_version, then whatever `write` puts in), so a sequence of datagrams
 // reaches one client, which keeps the frames the deltas are from.
-function withClient(fn) {
+function withClient(fn: (feed: Feed) => void) {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -128,7 +136,7 @@ function withClient(fn) {
     signon: cls.signon,
     numStatics: cl.numStatics,
   };
-  const feed = (write) => {
+  const feed: Feed = (write) => {
     msgState.netMessage = net_framing.netMessage;
     sizebuf.szClear(net_framing.netMessage);
     msgIo.msgWriteByte(net_framing.netMessage, svc_version);
@@ -161,7 +169,7 @@ function withClient(fn) {
 }
 
 // One message, checked after it
-function clientParse(write, check) {
+function clientParse(write: Write, check: () => void) {
   withClient((feed) => {
     feed(write);
     check();
@@ -169,7 +177,7 @@ function clientParse(write, check) {
 }
 
 // An empty full svc_packetentities for sequence `seq`
-function writeEmptyPacket(m, seq) {
+function writeEmptyPacket(m: SizeBufLike, seq: number) {
   msgIo.msgWriteByte(m, svc_serversequence);
   msgIo.msgWriteLong(m, seq);
   msgIo.msgWriteByte(m, 0); // no base
@@ -232,7 +240,7 @@ Deno.test("SV_EntScale reads the scale field only when the progs has one", () =>
 });
 
 // Save and restore the server state SV_Write*ToClient reads
-function withServer(fn) {
+function withServer(fn: () => void) {
   const saved = Object.assign({}, sv);
   const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
@@ -241,7 +249,7 @@ function withServer(fn) {
   try {
     // offset 0 is a one-letter string, so v.model = 0 names a model
     prSetStringsData(new Uint8Array([0x61, 0]));
-    return fn();
+    fn();
   } finally {
     Object.assign(sv, saved);
     serverState.sv = oldProgsSV;
@@ -252,7 +260,7 @@ function withServer(fn) {
 }
 
 // The progs fields the entity values are read from: scale, and the two effects
-function withFields(fn) {
+function withFields<T>(fn: () => T): T {
   return withEffectFields(() => withScaleField(SCALE_OFS, fn));
 }
 
@@ -260,9 +268,13 @@ function withFields(fn) {
 // the given scale field values, all visible, and a client of it: `send(seq)`
 // writes a datagram of sequence seq as a delta from the sequence the client
 // has acknowledged (`client.deltaSequence`, -1 for a full update)
-function makeWorld(scales, playerScale, setup) {
+function makeWorld(
+  scales: number[],
+  playerScale: number,
+  setup?: (edicts: Edict[]) => void,
+) {
   const edicts = prAllocEdicts(8, 105);
-  serverState.sv = serverTable({ maxEdicts: 8, numEdicts: 8, edicts });
+  serverState.sv = newServer({ maxEdicts: 8, numEdicts: 8, edicts });
   sv.numEdicts = 8;
   sv.time = 1;
   sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];
@@ -288,21 +300,24 @@ function makeWorld(scales, playerScale, setup) {
   }
   setup?.(edicts);
   const pvs = new Uint8Array([1]);
-  const send = (seq) => {
+  const send = (seq: number) => {
     c.outgoingSequence = seq;
     const msg = makeMsg(MAX_MSGLEN);
-    msg.age = svSnapshotBaseAge(c);
+    const age = svSnapshotBaseAge(c);
     svWritePlayersToClient(c, edicts[1], pvs, msg);
     const players = msg.cursize;
     svWriteEntitiesToClient(c, edicts[1], pvs, msg);
-    msg.players = players;
-    return msg;
+    return Object.assign(msg, { age, players });
   };
   return { edicts, client: c, send };
 }
 
 // What the client reads as a datagram of sequence `seq` made of `msg`
-const datagram = (seq, msg) => (m) => {
+const datagram = (
+  seq: number,
+  msg: SizeBufLike & { age: number },
+): Write =>
+(m) => {
   cls.signon = SIGNONS;
   cl.maxclients = 1;
   // the datagram's time, as svc_time gives it
@@ -341,7 +356,7 @@ Deno.test("scale, think moment and effects reach the client with an entity and a
       assertEqual(clEntityScale(3), ENTSCALE_DEFAULT, "scale 0 means 1");
       assertEqual(clEntityScale(4), 8, "scale 0.5");
       // a moment within a millisecond of the think
-      const near = (e, time) => {
+      const near = (e: number, time: number) => {
         const got = clEntityLerpFinish(e);
         if (Math.abs(got - time) > 0.0011) {
           throw new Error(`entity ${e} finishes at ${got}, not ${time}`);
@@ -371,7 +386,7 @@ Deno.test("scale, think moment and effects reach the client with an entity and a
 // .colormod: three floats at COLORMOD_OFS, below "scale"
 const COLORMOD_OFS = 90;
 
-function withColormodField(ofs, fn) {
+function withColormodField<T>(ofs: number, fn: () => T): T {
   const saved = prExtfields.colormod;
   try {
     prExtfields.colormod = ofs;
@@ -381,7 +396,7 @@ function withColormodField(ofs, fn) {
   }
 }
 
-function setColormod(ed, r, g, b) {
+function setColormod(ed: Edict, r: number, g: number, b: number) {
   for (const [k, v] of [r, g, b].entries()) {
     ed._fieldAccessor.setFloat(COLORMOD_OFS + k, v);
   }
@@ -403,7 +418,7 @@ Deno.test("colormod reaches the client with an entity, a player and a static, an
       withClient((feed) => {
         feed(datagram(5, msg));
         const packet = clGetEntityFrame(5).packetEntities;
-        const got = new Map();
+        const got = new Map<number, number>();
         for (let i = 0; i < packet.numEntities; i++) {
           got.set(packet.number[i], packet.colormod[i]);
         }
@@ -425,7 +440,7 @@ Deno.test("colormod reaches the client with an entity, a player and a static, an
         feed(datagram(6, same));
         feed(datagram(7, world.send(7)));
         const back = clGetEntityFrame(7).packetEntities;
-        const colormods = [];
+        const colormods: number[] = [];
         for (let i = 0; i < back.numEntities; i++) {
           colormods.push(back.colormod[i]);
         }
@@ -440,7 +455,7 @@ Deno.test("colormod reaches the client with an entity, a player and a static, an
 const TAG_ENTITY_OFS = 96;
 const TAG_INDEX_OFS = 97;
 
-function withTagFields(entity, index, fn) {
+function withTagFields<T>(entity: number, index: number, fn: () => T): T {
   const saved = [prExtfields.tag_entity, prExtfields.tag_index];
   try {
     prExtfields.tag_entity = entity;
@@ -451,13 +466,13 @@ function withTagFields(entity, index, fn) {
   }
 }
 
-function attach(child, parent, index = 0) {
+function attach(child: Edict, parent: number, index = 0) {
   child._fieldAccessor.setInt32(TAG_ENTITY_OFS, parent);
   child._fieldAccessor.setFloat(TAG_INDEX_OFS, index);
 }
 
-const numbersIn = (packet) => {
-  const out = new Map();
+const numbersIn = (packet: PacketEntities) => {
+  const out = new Map<number, number>();
   for (let i = 0; i < packet.numEntities; i++) out.set(packet.number[i], i);
   return out;
 };
@@ -492,9 +507,12 @@ Deno.test("an attachment reaches the client, is sent once, and the entity is in 
         feed(datagram(6, msg));
         const packet = clGetEntityFrame(6).packetEntities;
         const at = numbersIn(packet);
-        assertEqual(packet.tagEntity[at.get(3)], 2);
-        assertEqual(packet.tagIndex[at.get(3)], 4);
-        assertEqual(packet.tagEntity[at.get(2)], 0);
+        const child = at.get(3), parent = at.get(2);
+        assertExists(child);
+        assertExists(parent);
+        assertEqual(packet.tagEntity[child], 2);
+        assertEqual(packet.tagIndex[child], 4);
+        assertEqual(packet.tagEntity[parent], 0);
         world.client.deltaSequence = 6;
         const same = world.send(7);
         assertEqual(same.cursize - same.players, 2 + 2, "nothing resent");
@@ -534,7 +552,7 @@ Deno.test("a static carries its colormod", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(5, 105);
-    serverState.sv = serverTable({
+    serverState.sv = newServer({
       maxEdicts: 5,
       numEdicts: 5,
       edicts,
@@ -584,7 +602,8 @@ Deno.test("an unchanged value is not sent again, and a lost snapshot loses nothi
       const world = makeWorld([2, 0, 0.5], 0);
       const edicts = world.edicts;
       withClient((feed) => {
-        const parse = (seq, msg) => feed(datagram(seq, msg));
+        const parse = (seq: number, msg: ReturnType<typeof world.send>) =>
+          feed(datagram(seq, msg));
         parse(5, world.send(5));
         assertEqual(clEntityScale(2), 32, "full update");
         assertEqual(clEntityScale(4), 8, "full update");
@@ -635,7 +654,7 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
     };
     // the stop is where the server's sv.time + nextthink - ltime puts it, to
     // the 2 ms its hysteresis keeps and the millisecond of a moment
-    const assertStop = (want, label) => {
+    const assertStop = (want: number, label: string) => {
       const got = stopLeft();
       if (typeof got !== "number" || Math.abs(got - want) > 0.0031) {
         throw new Error(`${label}: stop ${got}, expected ${want}`);
@@ -789,7 +808,7 @@ Deno.test("a static carries its scale and emit effect", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(5, 105);
-    serverState.sv = serverTable({
+    serverState.sv = newServer({
       maxEdicts: 5,
       numEdicts: 5,
       edicts,
@@ -798,7 +817,7 @@ Deno.test("a static carries its scale and emit effect", () => {
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
-    const sizes = [];
+    const sizes: number[] = [];
     const globals = qcvm.prGlobalsInt;
     qcvm.prGlobalsInt = new Int32Array(64);
     withFields(() => {
@@ -842,7 +861,7 @@ Deno.test("a static carries its effects, and one with EF_ADDITIVE draws additive
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(4, 105);
-    serverState.sv = serverTable({
+    serverState.sv = newServer({
       maxEdicts: 4,
       numEdicts: 4,
       edicts,
@@ -852,12 +871,12 @@ Deno.test("a static carries its effects, and one with EF_ADDITIVE draws additive
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
     const globals = qcvm.prGlobalsInt;
-    const saved = [qcvm.brokenEffects, qcvm.prEffectsMask];
+    const saved = [qcvm.brokenEffects, qcvm.prEffectsMask] as const;
     qcvm.prGlobalsInt = new Int32Array(64);
     // a progs like Arcane Dimensions: bit 32 is its EF_ADDITIVE
     qcvm.brokenEffects = false;
     qcvm.prEffectsMask = -1 & ~16;
-    const sizes = [];
+    const sizes: number[] = [];
     const EF_FULLBRIGHT = 512;
     const cases = [0, EF_FULLBRIGHT | 32];
     try {

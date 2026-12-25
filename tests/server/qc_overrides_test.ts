@@ -1,11 +1,10 @@
 // The server progs' input_* globals (src/server/qc_overrides.ts), found in a
 // progs built by synthetic_progs.ts. The move path and #347 are tested on the
 // start map in player_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertJson } from "../support/assert.ts";
 import { ev_float, ev_string, ev_vector } from "../../src/vm/opcodes.ts";
-import { prLoadProgs } from "../../src/vm/progs_init.ts";
+import { prAllocEdicts, prLoadProgs } from "../../src/vm/progs_init.ts";
 import {
   clQcvm,
   prClearProgs,
@@ -21,6 +20,7 @@ import {
   svWriteInputs,
 } from "../../src/server/qc_overrides.ts";
 import { sv } from "../../src/server/state.ts";
+import { makeClient } from "../support/sv_client_fixtures.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 
 const CRC = 5927;
@@ -49,13 +49,15 @@ Deno.test("svOverridesNewLevel finds the progs' input_* globals of the right typ
 
     // a step's inputs land in them
     svInputStep(50, 3, 7, 42);
-    const client = {
-      edict: { v: { v_angle: Float32Array.of(10, 20, 30) } },
+    const edict = prAllocEdicts(1, 105)[0];
+    edict.v.v_angle.set([10, 20, 30]);
+    const client = makeClient({
+      edict,
       cmd: { forwardmove: 100, sidemove: -50, upmove: 25 },
-    };
+    });
     svWriteInputs(client);
     const f = qcvm.prGlobalsFloat;
-    const at = (o, n = 1) => Array.from(f.subarray(o, o + n));
+    const at = (o: number, n = 1) => Array.from(f.subarray(o, o + n));
     assertJson(
       {
         timelength: at(want.timelength),

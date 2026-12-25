@@ -1,7 +1,6 @@
 // The repository's game data (src/platform/deno/game_data.ts), and Icaro's own base, for
 // tests that set up the engine's modules themselves rather than through
 // headlessInit.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { fileURLToPath } from "node:url";
 import {
@@ -15,7 +14,7 @@ import { Base_ReadSources } from "../../content/base/gen/sources.js";
  * Icaro's base pak, built from content/base/ in memory, so it needs no data folder and
  * no task run first. It holds the committed progs.dat.
  */
-export function TD_BasePakBytes() {
+export function TD_BasePakBytes(): Uint8Array<ArrayBuffer> {
   const sources = Base_ReadSources(
     fileURLToPath(new URL("../../content/base", import.meta.url)),
   );
@@ -28,7 +27,9 @@ export function TD_BasePakBytes() {
  * (`TD_WithBasePak((pak) => headlessInit(contentGame, { pak, menuPorts: null }))`)
  * and reads one this small whole.
  */
-export async function TD_WithBasePak(fn) {
+export async function TD_WithBasePak<T>(
+  fn: (pak: string) => T | Promise<T>,
+): Promise<T> {
   const dir = await Deno.makeTempDir({ prefix: "icaro-base-test-" });
   try {
     await Deno.writeFile(dir + "/pak0.pak", TD_BasePakBytes());
@@ -56,7 +57,7 @@ export async function TD_MountBase() {
  * the pak isn't mounted, so it can't change what a test sees. Returns the
  * number of paks mounted; throws when there is none.
  */
-export async function TD_Mount() {
+export async function TD_Mount(): Promise<number> {
   const pak = await import("../../src/fs/game_files.ts");
   if (GD_PAK_SEQUENCE === true) {
     const count = await pak.comAddPakSequence(GD_PAK_PATH);

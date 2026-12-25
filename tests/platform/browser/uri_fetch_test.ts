@@ -2,9 +2,13 @@
 // fetch is a fake; what is checked is the request's options (no credentials,
 // no redirects, no referrer), the cut-off of a long reply and that a failure
 // is a status of -1 and never a throw.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+} from "../../support/assert.ts";
 
 const { uriPort } = await import("../../../src/platform/ports/uri_port.ts");
 await import("../../../src/platform/browser/uri_fetch.ts");
@@ -15,13 +19,21 @@ const { uriFetchDriver } = await import(
 );
 uriInstall(uriFetchDriver);
 
-/** Runs fn with fetch replaced; returns the calls it saw */
-async function withFetch(impl, fn) {
+interface FetchCall {
+  url: RequestInfo | URL;
+  init: RequestInit | undefined;
+}
+
+/** Runs fn with fetch replaced and the calls it saw */
+async function withFetch(
+  impl: () => Promise<Response>,
+  fn: (calls: FetchCall[]) => Promise<void>,
+) {
   const saved = globalThis.fetch;
-  const calls = [];
+  const calls: FetchCall[] = [];
   globalThis.fetch = (url, init) => {
     calls.push({ url, init });
-    return impl(url, init);
+    return impl();
   };
   try {
     await fn(calls);
@@ -42,14 +54,17 @@ Deno.test("uri fetch: a request has no credentials, redirects or referrer", asyn
         1024,
       );
       assertEqual(r.status, 200);
+      assertExists(r.body);
       assertEqual(new TextDecoder().decode(r.body), "ok");
-      const init = calls[0].init;
-      assertEqual(calls[0].url, "https://game.test/x");
+      const { url, init } = calls[0];
+      assertExists(init);
+      assertEqual(url, "https://game.test/x");
       assertEqual(init.method, "POST");
       assertEqual(init.credentials, "omit");
       assertEqual(init.redirect, "error");
       assertEqual(init.referrerPolicy, "no-referrer");
-      assertEqual(init.headers["Content-Type"], "text/plain");
+      assertEqual(new Headers(init.headers).get("Content-Type"), "text/plain");
+      assertInstanceOf(init.body, Uint8Array);
       assertEqual(Array.from(init.body).join(), "104,105");
     },
   );
@@ -67,8 +82,10 @@ Deno.test("uri fetch: a GET has no body and no content type", async () => {
         10,
       );
       assertEqual(r.status, 404);
-      assertEqual(calls[0].init.headers, undefined);
-      assertEqual(calls[0].init.body, null);
+      const { init } = calls[0];
+      assertExists(init);
+      assertEqual(init.headers, undefined);
+      assertEqual(init.body, null);
     },
   );
 });
@@ -85,7 +102,7 @@ Deno.test("uri fetch: a long reply is cut off at the limit", async () => {
         1000,
       );
       assertEqual(r.status, 200);
-      assertEqual(r.body.length, 1000);
+      assertEqual(r.body?.length, 1000);
     },
   );
 });

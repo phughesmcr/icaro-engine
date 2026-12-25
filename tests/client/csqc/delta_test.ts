@@ -2,9 +2,8 @@
 // to the program's listener, their mirror edicts, and the lerped state the
 // program reads back. The programs are built by synthetic_progs.ts and the
 // builtins are called through the client VM's table, as the interpreter does.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -14,10 +13,14 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import type { Entity } from "../../../src/sim/entity_types.ts";
 import {
-  clLoadCSProgsFrom,
-  clShutdownCSProgs,
-} from "../../../src/client/csqc/program.ts";
+  callBuiltin as bi,
+  inVM,
+  loadFullProgram,
+} from "../../support/csqc_vm.ts";
+import { clShutdownCSProgs } from "../../../src/client/csqc/program.ts";
 import {
   csqcDeltaEnd,
   csqcDeltaLoad,
@@ -50,38 +53,28 @@ import {
   clVisedicts,
 } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { clIcaro } from "../../../src/client/net/parse/state.ts";
-import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { entAlphaEncode, ENTSCALE_DEFAULT } from "../../../src/sim/limits.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { mod_alias } from "../../../src/sim/model/types.ts";
 import {
   ev_float,
   OFS_PARM0,
-  OFS_RETURN,
   OP_ADD_F,
   OP_DONE,
   OP_RETURN,
 } from "../../../src/vm/opcodes.ts";
-import {
-  clQcvm,
-  prGlobalFloat,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
-} from "../../../src/vm/progs.ts";
-import { prAppendString } from "../../../src/vm/progs_strings.ts";
+import { clQcvm } from "../../../src/vm/progs.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 const N = { deltalisten: 371, getentity: 504 };
-const F = { drawmask: 110, entnum: 111 };
+const F = { drawmask: 110, entnum: 111, scale: 112 };
 
 /**
  * Loads a program with the fields the mirror sets, a listener that counts its
@@ -97,6 +90,7 @@ function load() {
   const one = w.float(1);
   w.field("drawmask", ev_float, F.drawmask);
   w.field("entnum", ev_float, F.entnum);
+  w.field("scale", ev_float, F.scale);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
   // isnew is still in OFS_PARM0: a function with no parms keeps the caller's
   const listener = w.function("listener", {}, () => [
@@ -110,63 +104,22 @@ function load() {
     () => [[OP_ADD_F, removes, one, removes], [OP_DONE]],
   );
   const data = w.build({ crc: PROGHEADER_CRC });
-  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
-  const protocol = cl.protocol;
-  // a demo's program is full
-  cls.demoplayback = true;
-  cl.protocol = PROTOCOL_VERSION;
-  try {
-    assert(
-      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
-      "the program didn't load",
-    );
-  } finally {
-    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
-    cl.protocol = protocol;
-  }
+  loadFullProgram(data);
   return {
     listener: listener.number,
     calls: () => clQcvm.prGlobalsFloat[calls],
     news: () => clQcvm.prGlobalsFloat[news],
     removes: () => clQcvm.prGlobalsFloat[removes],
-    answer: (v) => {
+    answer: (v: number) => {
       clQcvm.prGlobalsFloat[answer] = v;
     },
   };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
-}
+const MODEL = makeModel({ name: "progs/ogre.mdl", type: mod_alias });
+const OTHER = makeModel({ name: "progs/zombie.mdl", type: mod_alias });
 
-/** Calls builtin num with parms (a number, { i } or { s }), reads the return */
-function bi(num, ...parms) {
-  return inVM(() => {
-    parms.forEach((p, k) => {
-      const ofs = OFS_PARM0 + k * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else if ("i" in p) prSetGlobalInt(ofs, p.i);
-      else prSetGlobalInt(ofs, prAppendString(p.s));
-    });
-    clQcvm.prArgc = parms.length;
-    clQcvm.prBuiltins[num]();
-    const f = clQcvm.prGlobalsFloat;
-    return {
-      f: prGlobalFloat(OFS_RETURN),
-      v: [f[OFS_RETURN], f[OFS_RETURN + 1], f[OFS_RETURN + 2]],
-    };
-  });
-}
-
-const MODEL = { name: "progs/ogre.mdl", type: mod_alias, flags: 0 };
-const OTHER = { name: "progs/zombie.mdl", type: mod_alias, flags: 0 };
-
-function withProgram(fn) {
+function withProgram<T>(fn: (program: ReturnType<typeof load>) => T): T {
   const program = load();
   const models = [cl.modelPrecache[5], cl.modelPrecache[6]];
   cl.modelPrecache[5] = MODEL;
@@ -180,7 +133,7 @@ function withProgram(fn) {
 }
 
 /** The engine's entity n as the relink leaves it */
-function engineEntity(n, model = MODEL) {
+function engineEntity(n: number, model = MODEL) {
   const ent = clEntities[n];
   ent.model = model;
   ent.origin.set([10, 20, 30]);
@@ -195,7 +148,13 @@ function engineEntity(n, model = MODEL) {
   return ent;
 }
 
-const frame = (fn) =>
+/** The edict that mirrors engine entity n; call it in the VM */
+const findMirror = (n: number) =>
+  clQcvm.edictTable.edicts?.find((e) =>
+    e.free === false && e._floatView[F.entnum] === n
+  );
+
+const frame = <T>(fn: () => T): T =>
   inVM(() => {
     csqcDeltaStart();
     try {
@@ -205,7 +164,7 @@ const frame = (fn) =>
     }
   });
 
-function mirrorOf(_program, ent, n) {
+function mirrorOf(ent: Entity, n: number) {
   return frame(() => csqcDeltaUpdate(ent, n));
 }
 
@@ -214,20 +173,17 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
     const ent = engineEntity(7);
     bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, 0);
     p.answer(1);
-    let mirror = null;
-    const took = inVM(() => {
+    const { took, mirror } = inVM(() => {
       csqcDeltaStart();
-      const r = csqcDeltaUpdate(ent, 7);
-      mirror = clQcvm.edictTable.edicts.find((e) =>
-        e.free === false && e._floatView[F.entnum] === 7
-      );
+      const took = csqcDeltaUpdate(ent, 7);
+      const mirror = findMirror(7);
       csqcDeltaEnd();
-      return r;
+      return { took, mirror };
     });
     assertEqual(took, 1, "a true return means the program draws it");
     assertEqual(p.calls(), 1);
     assertEqual(p.news(), 1, "isnew");
-    assert(mirror !== undefined && mirror !== null, "no mirror edict");
+    assertExists(mirror, "no mirror edict");
     assertEqual(mirror._floatView[F.drawmask], MASK_DELTA);
     assertEqual(mirror.v.origin[0], 10);
     assertEqual(mirror.v.angles[1], 90);
@@ -235,6 +191,7 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
     assertEqual(mirror.v.frame, 3);
     assertEqual(mirror.v.skin, 2);
     assertEqual(mirror.v.effects, 0x10);
+    assertEqual(mirror._floatView[F.scale], 2, "the byte's sixteenths");
 
     // the next frame: the same mirror, isnew 0
     frame(() => csqcDeltaUpdate(ent, 7));
@@ -244,7 +201,7 @@ Deno.test("deltalisten: the listener of a model runs on a mirror edict, isnew fi
 
     // a false return leaves the entity to the engine
     p.answer(0);
-    assertEqual(mirrorOf(p, ent, 7), 0);
+    assertEqual(mirrorOf(ent, 7), 0);
   }));
 
 Deno.test("deltalisten: an entity left out of a frame loses its mirror through CSQC_Ent_Remove", () =>
@@ -282,33 +239,31 @@ Deno.test("deltalisten: a model without a listener, and a flag of RSES_NOLERP", 
     bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOLERP);
     p.answer(1);
     const other = engineEntity(9, OTHER);
-    assertEqual(mirrorOf(p, other, 9), 0, "no listener for the zombie");
+    assertEqual(mirrorOf(other, 9), 0, "no listener for the zombie");
     assertEqual(p.calls(), 0);
 
     const ent = engineEntity(7);
-    let mirror = null;
-    inVM(() => {
+    const mirror = inVM(() => {
       csqcDeltaStart();
       csqcDeltaUpdate(ent, 7);
-      mirror = clQcvm.edictTable.edicts.find((e) =>
-        e.free === false && e._floatView[F.entnum] === 7
-      );
+      const mirror = findMirror(7);
       csqcDeltaEnd();
+      return mirror;
     });
-    assertEqual(mirror.v.origin[0], 12, "the server's origin, not the lerped");
-    assertEqual(mirror.v.angles[1], 100);
+    assertEqual(mirror?.v.origin[0], 12, "the server's origin, not the lerped");
+    assertEqual(mirror?.v.angles[1], 100);
   }));
 
 Deno.test("deltalisten: RSES_NOTRAILS is told with the entity taken, RSES_NOLIGHTS is ignored", () =>
   withProgram((p) => {
     bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOTRAILS);
     p.answer(1);
-    assertEqual(mirrorOf(p, engineEntity(7), 7), 1 | 2, "taken, no trails");
+    assertEqual(mirrorOf(engineEntity(7), 7), 1 | 2, "taken, no trails");
     p.answer(0);
-    assertEqual(mirrorOf(p, engineEntity(7), 7), 0, "not taken, no flags");
+    assertEqual(mirrorOf(engineEntity(7), 7), 0, "not taken, no flags");
     bi(N.deltalisten, { s: MODEL.name }, { i: p.listener }, RSES_NOLIGHTS);
     p.answer(1);
-    assertEqual(mirrorOf(p, engineEntity(7), 7), 1, "the lights flag is no-op");
+    assertEqual(mirrorOf(engineEntity(7), 7), 1, "the lights flag is no-op");
   }));
 
 Deno.test("deltalisten: a program that isn't a full one may not listen or read", () =>
@@ -317,7 +272,7 @@ Deno.test("deltalisten: a program that isn't a full one may not listen or read",
     bi(N.deltalisten, { s: "*" }, { i: p.listener }, 0);
     p.answer(1);
     const ent = engineEntity(7);
-    assertEqual(mirrorOf(p, ent, 7), 0);
+    assertEqual(mirrorOf(ent, 7), 0);
     assertEqual(p.calls(), 0);
     cl.numEntities = 10;
     assertEqual(bi(N.getentity, 7, GE_ACTIVE).f, 0);
@@ -329,7 +284,7 @@ Deno.test("deltalisten: a bad function number is refused", () =>
     bi(N.deltalisten, { s: "*" }, { i: 0 }, 0);
     bi(N.deltalisten, { s: "*" }, { i: 99999 }, 0);
     p.answer(1);
-    assertEqual(mirrorOf(p, engineEntity(7), 7), 0);
+    assertEqual(mirrorOf(engineEntity(7), 7), 0);
     assertEqual(p.calls(), 0);
   }));
 
@@ -364,7 +319,7 @@ Deno.test("deltalisten: the relink offers each entity, and the engine doesn't dr
       p.answer(1);
       clRelinkEntities();
       assertEqual(p.calls(), 1, "only the ogre has a listener");
-      const drawn = [];
+      const drawn: (Entity | null)[] = [];
       for (let i = 0; i < clState.clNumvisedicts; i++) {
         drawn.push(clVisedicts[i]);
       }
@@ -375,7 +330,7 @@ Deno.test("deltalisten: the relink offers each entity, and the engine doesn't dr
       p.answer(0);
       for (const n of [2, 3]) clEntities[n].msgtime = 1.0;
       clRelinkEntities();
-      const again = [];
+      const again: (Entity | null)[] = [];
       for (let i = 0; i < clState.clNumvisedicts; i++) {
         again.push(clVisedicts[i]);
       }
@@ -408,8 +363,8 @@ Deno.test("getentity: an engine entity's lerped state by GE_ number", () =>
     assertEqual(bi(N.getentity, 7, GE_SCALE).f, 2);
     assertEqual(bi(N.getentity, 7, GE_MODELINDEX).f, 5);
     // FTE's and DarkPlaces' boxes: the model's, scaled, and at the origin
-    ent.model.mins = new Float32Array([-1, -2, -3]);
-    ent.model.maxs = new Float32Array([4, 5, 6]);
+    MODEL.mins = new Float32Array([-1, -2, -3]);
+    MODEL.maxs = new Float32Array([4, 5, 6]);
     assertEqual(bi(N.getentity, 7, GE_MINS).v.join(), "-2,-4,-6");
     assertEqual(bi(N.getentity, 7, GE_MAXS).v.join(), "8,10,12");
     assertEqual(bi(N.getentity, 7, GE_ABSMIN).v.join(), "8,16,24");

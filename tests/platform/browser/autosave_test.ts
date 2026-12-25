@@ -3,10 +3,9 @@
 // Continue, and the save slot round trip on the headless host, whose server is
 // in its Worker. The server's autosave and autoload are
 // tests/server/autosave_test.ts.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { saveDecode } from "../../../src/platform/save_store.ts";
-import { assert } from "../../support/assert.ts";
+import { assert, assertExists } from "../../support/assert.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import {
   conDPrintf,
@@ -25,6 +24,7 @@ import {
   framesUntilSpawn,
 } from "../../support/worker_frames.ts";
 import {
+  type LocalServer,
   localServer,
   localServerLink,
   setLocalServerLink,
@@ -73,11 +73,11 @@ Deno.test("autosave: the offer is skipped for ?room=, ?connect=, ?map= and ?agen
 Deno.test("autosave: meta records expire, and bad ones are ignored", () => {
   const now = 1_000_000_000_000;
   assert(
-    autosaveParseMeta(autosaveEncodeMeta(now - 1000, "e1m1"), now).map ===
+    autosaveParseMeta(autosaveEncodeMeta(now - 1000, "e1m1"), now)?.map ===
       "e1m1",
     "fresh",
   );
-  const slotOf = (meta) =>
+  const slotOf = (meta: { slot?: unknown }) =>
     autosaveParseMeta(JSON.stringify({ t: now, map: "e1m1", ...meta }), now)
       ?.slot ?? null;
   assert(slotOf({ slot: "autosave/e1m1" }) === "autosave/e1m1", "slot");
@@ -118,7 +118,7 @@ Deno.test("autosave: each game directory has its own record", () => {
 
 Deno.test("autosave: offer decision", () => {
   const now = 1_000_000_000_000;
-  const base = {
+  const base: Parameters<typeof autosaveOfferDecision>[0] = {
     search: "",
     now,
     metaText: autosaveEncodeMeta(now - 1000, "e1m1"),
@@ -128,7 +128,8 @@ Deno.test("autosave: offer decision", () => {
     modalActive: false,
     ready: true,
   };
-  const decide = (over) => autosaveOfferDecision({ ...base, ...over });
+  const decide = (over: Partial<typeof base>) =>
+    autosaveOfferDecision({ ...base, ...over });
 
   assert(decide({}) === "offer", "offer");
   assert(decide({ ready: false }) === "wait", "not ready");
@@ -150,7 +151,7 @@ Deno.test("autosave: offer decision", () => {
 
 // --- the save slot on the headless host (shares one host, runs in order) ---
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, {
     pak,
     menuPorts: null,
@@ -162,25 +163,51 @@ await TD_WithBasePak((pak) =>
   })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 
-/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
-const onServer = (fn, arg = null) =>
-  serverWorker.probe("eval", [fn.toString(), arg]);
+/** The modules the evals below load, by path */
+interface ServerModules {
+  "src/console/cvar.ts": typeof import("../../../src/console/cvar.ts");
+  "src/platform/ports/storage_port.ts":
+    typeof import("../../../src/platform/ports/storage_port.ts");
+  "src/server/state.ts": typeof import("../../../src/server/state.ts");
+}
+type Load = <P extends keyof ServerModules>(
+  path: P,
+) => Promise<ServerModules[P]>;
+
+/**
+ * Runs fn(load, ...args) in the server's Worker (the dev entry's eval), which
+ * gets only its source: it can use nothing else from this file. The answer is
+ * a copy of what fn returns, hence the cast.
+ */
+const onServer = <R, A extends unknown[]>(
+  fn: (load: Load, ...args: A) => Promise<R>,
+  ...args: A
+) => serverWorker.probe("eval", [fn.toString(), ...args]) as Promise<R>;
+
+/** Kills the player on the server, which then won't save */
+const killPlayer = () =>
+  onServer(async (load) => {
+    const { svs } = await load("src/server/state.ts");
+    const { edict } = svs.clients[0];
+    if (edict === null) throw new Error("the player has no edict");
+    edict.v.health = 0;
+  });
 
 const SLOT_KEY = "quake_save_autosave";
 const MAP = GD_BASE_MAPS.hub;
 
-async function cbufRun(text) {
+async function cbufRun(text: string) {
   cbufAddText(text + "\n");
   await frames(1);
 }
 
 /** What fn and the server's answers to it printed */
-async function printing(fn) {
-  const printed = [];
-  const capture = (...args) => printed.push(args.join(" "));
+async function printing(fn: () => void): Promise<string> {
+  const printed: string[] = [];
+  const capture = (...args: unknown[]) => printed.push(args.join(" "));
   conSetPrintFunctions(capture, capture);
   try {
     fn();
@@ -256,7 +283,8 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
   );
   const stored = localStorage.getItem(SLOT_KEY);
   const text = stored === null ? null : saveDecode(stored);
-  assert(text !== null && text.split("\n").length > 100, "no save in the slot");
+  assertExists(text, "no save in the slot");
+  assert(text.split("\n").length > 100, "no save in the slot");
   assert(
     text.split("\n")[0] === "5",
     "save version line: " + text.split("\n")[0],
@@ -267,7 +295,7 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
   );
   assert(
     autosaveParseMeta(localStorage.getItem(AUTOSAVE_META_KEY), Date.now())
-      .map === MAP,
+      ?.map === MAP,
     "meta",
   );
 
@@ -341,7 +369,11 @@ Deno.test("autosave: a full localStorage writes nothing and leaves no meta", asy
 });
 
 /** Frames until probe(), which asks the server's Worker, answers true */
-async function serverUntil(probe, max, what) {
+async function serverUntil(
+  probe: () => Promise<boolean>,
+  max: number,
+  what: string,
+) {
   for (let i = 0; i < max; i++) {
     if (await probe()) return;
     await frames(1);
@@ -362,7 +394,10 @@ const serverSaves = () =>
   });
 
 /** Runs fn while setItem throws, as a full storage does, where full(key) */
-async function whileFull(full, fn) {
+async function whileFull(
+  full: (key: string) => boolean,
+  fn: () => Promise<void>,
+) {
   const setItem = localStorage.setItem;
   localStorage.setItem = (key, value) => {
     if (full(key)) throw new DOMException("full", "QuotaExceededError");
@@ -461,6 +496,7 @@ Deno.test("autosave: a page closed outright has recorded the game's newest save"
   await served();
   hostAutoSave();
   const record = localStorage.getItem(AUTOSAVE_META_KEY);
+  assertExists(record, "no record");
   await served();
   localStorage.removeItem(SLOT_KEY);
   localStorage.setItem(AUTOSAVE_META_KEY, record);
@@ -495,10 +531,18 @@ Deno.test("autosave: only this page's own single-player game records a save", as
   hostAutosaveVisible();
   localStorage.removeItem(AUTOSAVE_META_KEY);
   localStorage.setItem("quake_save_s0", "player save");
-  const own = [localServer(), localServerLink()];
-  const link = { ...own[1], lastSave: "s0", autosave() {} };
-  const view = { active: true, name: MAP, maxClients: 1 };
-  const recordedWith = (over) => {
+  const ownView = localServer();
+  const ownLink = localServerLink();
+  assertExists(ownLink, "the server's Worker has a link");
+  const link = { ...ownLink, lastSave: "s0", autosave() {} };
+  const view = {
+    active: true,
+    name: MAP,
+    maxClients: 1,
+    spawnCount: ownView.spawnCount,
+    activeClients: 1,
+  };
+  const recordedWith = (over: Partial<LocalServer>) => {
     setLocalServerLink({ ...view, ...over }, link);
     hostAutoSave();
     const slot = recorded();
@@ -510,7 +554,7 @@ Deno.test("autosave: only this page's own single-player game records a save", as
     assert(recordedWith({ maxClients: 4 }) === null, "a multiplayer game");
     assert(recordedWith({ active: false }) === null, "another host's game");
   } finally {
-    setLocalServerLink(...own);
+    setLocalServerLink(ownView, ownLink);
     hostAutosaveVisible();
     localStorage.removeItem("quake_save_s0");
   }
@@ -518,10 +562,11 @@ Deno.test("autosave: only this page's own single-player game records a save", as
 
 /** hostSaveForReload, with the frames that carry the Worker's answer */
 async function saveForReload() {
-  let saved;
-  hostSaveForReload().then((game) => saved = game);
-  await framesUntil(() => saved !== undefined, 500, "no answer");
-  return saved;
+  const saved = hostSaveForReload();
+  let answered = false;
+  saved.then(() => answered = true);
+  await framesUntil(() => answered, 500, "no answer");
+  return await saved;
 }
 
 Deno.test("autosave: a reload into another renderer saves the game, whatever web_autosave says", async () => {
@@ -530,6 +575,7 @@ Deno.test("autosave: a reload into another renderer saves the game, whatever web
   await cbufRun("web_autosave 0");
   try {
     const game = await saveForReload();
+    assertExists(game, "no game saved");
     assert(game.slot === "autosave", "slot: " + game.slot);
     assert(game.map === MAP, "map: " + game.map);
     assert(localStorage.getItem(SLOT_KEY) !== null, "nothing stored");
@@ -542,6 +588,7 @@ Deno.test("autosave: a reload into another renderer saves the game, whatever web
   cls.signon = 0;
   try {
     const loading = await saveForReload();
+    assertExists(loading, "no save while loading");
     assert(loading.map === MAP, "map while loading: " + loading.map);
     assert(loading.slot === "autosave", "slot while loading: " + loading.slot);
   } finally {
@@ -558,11 +605,10 @@ Deno.test("autosave: a reload into another renderer saves the game, whatever web
   }
 
   // a game the Worker won't save: the newest save stored, never a new one
-  await onServer(async (load) => {
-    (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
-  });
+  await killPlayer();
   const dead = await saveForReload();
-  const last = localServerLink().lastSave;
+  assertExists(dead, "no save for a dead player");
+  const last = localServerLink()?.lastSave;
   assert(dead.slot === last, "slot: " + dead.slot + ", last: " + last);
 
   await cbufRun("disconnect");
@@ -570,10 +616,16 @@ Deno.test("autosave: a reload into another renderer saves the game, whatever web
   assert(await saveForReload() === null, "no game, nothing to save");
 });
 
+type MaybePromise<T> = T | Promise<T>;
+
 Deno.test("autosave: refusals match save, without printing", async () => {
   // reached: null when setup changed the server's state itself, else a probe
   // of the Worker for what the page's next ticks tell it
-  const check = async (what, setup, reached = null) => {
+  const check = async (
+    what: string,
+    setup: () => MaybePromise<() => MaybePromise<void>>,
+    reached: (() => Promise<boolean>) | null = null,
+  ) => {
     await startMap();
     hostAutosaveVisible();
     localStorage.removeItem(SLOT_KEY);
@@ -628,9 +680,7 @@ Deno.test("autosave: refusals match save, without printing", async () => {
     return () => {};
   });
   await check("dead player", async () => {
-    await onServer(async (load) => {
-      (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
-    });
+    await killPlayer();
     return () => {};
   });
   await startMap();
@@ -652,13 +702,15 @@ Deno.test("autosave: the offer loads the autosave on yes, and its game consumes 
   await framesUntil(() => !localServer().active, 500, "server still active");
 
   // a game the Worker is still loading is the player's: no offer over it
-  const own = [localServer(), localServerLink()];
-  setLocalServerLink(own[0], { ...own[1], spawning: true });
+  const ownView = localServer();
+  const ownLink = localServerLink();
+  assertExists(ownLink, "the server's Worker has a link");
+  setLocalServerLink(ownView, { ...ownLink, spawning: true });
   try {
     while (hostMaybeOfferContinue() === false);
     assert(keyModalActive() === false, "a prompt over a starting game");
   } finally {
-    setLocalServerLink(...own);
+    setLocalServerLink(ownView, ownLink);
   }
 
   // the browser plays the title demo behind the main menu: not a game, so
@@ -684,8 +736,8 @@ Deno.test("autosave: the offer loads the autosave on yes, and its game consumes 
   // a Worker that fails before the game has spawned: a reload offers it again
   const spawnCount = localServer().spawnCount;
   let asked = "";
-  setLocalServerLink(own[0], {
-    ...own[1],
+  setLocalServerLink(ownView, {
+    ...ownLink,
     spawn(text, _mapfile, _save, done) {
       asked = text;
       done(false);
@@ -697,7 +749,7 @@ Deno.test("autosave: the offer loads the autosave on yes, and its game consumes 
     assert(keyModalActive() === false, "prompt still up");
     await frames(2);
   } finally {
-    setLocalServerLink(...own);
+    setLocalServerLink(ownView, ownLink);
   }
   assert(asked === '"load" "autosave"', "asked the Worker for: " + asked);
   assert(recorded() === "autosave", "consumed by a game that didn't start");
@@ -754,8 +806,8 @@ Deno.test("sv_autoload 1: the Worker asks on the page; yes loads, no restarts", 
       const { sv } = await load("src/server/state.ts");
       return { time: sv.time, lastsave: sv.lastsave };
     });
-  const autoload = (value) =>
-    onServer(async (load, v) => {
+  const autoload = (value: number) =>
+    onServer(async (load, v: number) => {
       (await load("src/console/cvar.ts")).cvarSetValue("sv_autoload", v);
     }, value);
   await autoload(1);
@@ -766,9 +818,7 @@ Deno.test("sv_autoload 1: the Worker asks on the page; yes loads, no restarts", 
       await served();
       const saved = (await server()).time;
       await frames(60);
-      await onServer(async (load) => {
-        (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
-      });
+      await killPlayer();
       const spawnCount = localServer().spawnCount;
       await cbufRun("restart");
       await framesUntil(() => keyModalActive(), 500, "no prompt");
@@ -802,7 +852,8 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(Date.now(), MAP),
   );
-  const own = [localServer(), localServerLink()];
+  const ownView = localServer();
+  const ownLink = localServerLink();
   setLocalServerLink(null, null);
   try {
     assert(hostMaybeOfferContinue() === true, "asks again next frame");
@@ -812,6 +863,6 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
       "record consumed",
     );
   } finally {
-    setLocalServerLink(...own);
+    setLocalServerLink(ownView, ownLink);
   }
 });

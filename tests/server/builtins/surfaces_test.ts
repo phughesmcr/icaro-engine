@@ -1,5 +1,4 @@
 // DP_QC_GETSURFACE's queries of a brush model's faces.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import {
@@ -12,7 +11,7 @@ import {
 } from "../../../src/server/builtins/surfaces.ts";
 import { mod_brush } from "../../../src/sim/model/types.ts";
 import { SURF_PLANEBACK } from "../../../src/sim/model/types_brush.ts";
-import { serverState } from "../../support/server_state.ts";
+import { newServer, serverState } from "../../support/server_state.ts";
 import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
 import {
   OFS_PARM0,
@@ -27,7 +26,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
-import { qcvm } from "../../../src/vm/progs.ts";
+import { type Builtin, qcvm } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the
@@ -44,7 +43,12 @@ function twoSquares() {
   ]);
   // clockwise seen from the side a face looks from, as in a BSP
   const surfedges = new Int32Array([1, 2, 3, 4, -8, -7, -6, -5]);
-  const face = (firstedge, dist, flags, name) => ({
+  const face = (
+    firstedge: number,
+    dist: number,
+    flags: number,
+    name: string,
+  ) => ({
     firstedge,
     numedges: 4,
     flags,
@@ -78,11 +82,11 @@ function setup() {
   qcvm.prStringTempOfs = 1;
   const edicts = prAllocEdicts(2, 105);
   edicts[1].v.modelindex = 1;
-  serverState.sv = {
+  serverState.sv = newServer({
     edicts,
     maxEdicts: 2,
     models: [null, twoSquares()],
-  };
+  });
   qcvm.prGlobalsInt[OFS_PARM0] = prEdictToProg(edicts[1]);
   return () => {
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
@@ -93,7 +97,7 @@ function setup() {
   };
 }
 
-const float = (builtin, surface, n = 0) => {
+const float = (builtin: Builtin, surface: number, n = 0) => {
   qcvm.prGlobalsFloat[OFS_PARM1] = surface;
   qcvm.prGlobalsFloat[OFS_PARM2] = n;
   builtin();
@@ -133,12 +137,12 @@ Deno.test("a surface's points, normal and texture", () => {
 
 Deno.test("the surface near a point, and a point clipped into one", () => {
   const restore = setup();
-  const near = (x, y, z) => {
+  const near = (x: number, y: number, z: number) => {
     qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM1);
     pfGetsurfacenearpoint();
     return qcvm.prGlobalsFloat[OFS_RETURN];
   };
-  const clip = (surface, x, y, z) => {
+  const clip = (surface: number, x: number, y: number, z: number) => {
     qcvm.prGlobalsFloat[OFS_PARM1] = surface;
     qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM2);
     pfGetsurfaceclippedpoint();

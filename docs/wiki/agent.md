@@ -9,9 +9,10 @@ on 16 December 2026, because nothing used it.
 ## In the code
 
 - `apps/headless/agent/`: the agent API (`api.ts`), its observations, its macros and
-  walk graph (`walk_grid.ts`). The first `goto`, `use` or `map` of a level
-  samples its floors; the links between them are traced as a plan first reaches
-  them, so floor out of the player's reach costs little.
+  walk graph (`walk_grid.ts` builds it, `walk_plan.ts` plans on it). The first
+  `goto`, `use` or `map` of a level samples its floors; the links between them
+  are traced as a plan first reaches them, so floor out of the player's reach
+  costs little.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
 - `apps/headless/agent_mcp.ts`: the MCP server. It runs no game: it holds the
   tools and the sessions, with a queue each, and of the engine imports only
