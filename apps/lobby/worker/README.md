@@ -13,18 +13,18 @@ any other page `wss://<its host>/mp/lobby`, unless `?server=` names another.
 - `wrangler.jsonc`: the Worker, its Durable Object binding (`LOBBY`) and the
   SQLite migration the Free plan needs, and the `/mp/lobby` route. No assets:
   the game page is the client Worker's (`../../edge/client/`).
-- `src/worker.js`: routes `<prefix>/lobby` to the Durable Object and upgrades
+- `src/worker.ts`: routes `<prefix>/lobby` to the Durable Object and upgrades
   the WebSocket. Workers-only code.
-- `src/turn_budget.js`: the TURN spending cutoff and usage alert (see TURN).
-- `src/gate.js`: the checks before the Durable Object (path, upgrade, Origin,
-  connection rate; see Abuse limits). `apps/lobby/tests/gate_test.js`
+- `src/turn_budget.ts`: the TURN spending cutoff and usage alert (see TURN).
+- `src/gate.ts`: the checks before the Durable Object (path, upgrade, Origin,
+  connection rate; see Abuse limits). `apps/lobby/tests/gate_test.ts`
   covers it.
-- `src/lobby_core.js`: the Durable Object's logic: hibernation-safe session
+- `src/lobby_core.ts`: the Durable Object's logic: hibernation-safe session
   state, the per-IP limits and renewal tickets in its storage, the alarm that
   closes silent hosts and other stale sockets, TURN credentials. A request can drop stale sessions too; the next alarm closes
   their sockets, and a `LOBBY_HOST` or `LOBBY_JOIN` from one before then gets an
   error and a close. On waking, a socket whose session can't be restored is
-  closed. `apps/lobby/tests/lobby_core_test.js` runs it under Deno with a fake
+  closed. `apps/lobby/tests/lobby_core_test.ts` runs it under Deno with a fake
   `ctx`.
 
 ## Deploy
@@ -84,7 +84,7 @@ TURN is billed past 1,000 GB a month, so the lobby mints credentials only while
 the account's TURN egress over the last 31 days (every key, whatever the billing
 period) is known to be under 500 GB (`TURN_CAP_GB` changes that; `0` turns TURN
 off). It reads it from Cloudflare's GraphQL Analytics API
-(`src/turn_budget.js`), at most every 5 minutes while the object stays in
+(`src/turn_budget.ts`), at most every 5 minutes while the object stays in
 memory. It needs the account id and an API token with only **Account
 Analytics: Read**:
 
@@ -135,7 +135,7 @@ budgets per IP and per session, kept in its storage so hibernation doesn't
 reset them. The `Origin` check and the rate-limit bindings in front are cheap
 filters. Three layers, from the edge in:
 
-1. **The Worker** (`src/gate.js`) turns a request away before it wakes the
+1. **The Worker** (`src/gate.ts`) turns a request away before it wakes the
    Durable Object, so it costs no Durable Object request:
    - The page's `Origin` must be in `LOBBY_ORIGINS` (a var in `wrangler.jsonc`,
      comma-separated). Other sites' pages can't use this lobby, or its TURN
