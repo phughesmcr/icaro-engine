@@ -7,6 +7,11 @@ import { qcvm } from "../../src/vm/progs.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { serverState } from "./server_state.ts";
 
+/** A new client with these fields set */
+export function makeClient(fields: Partial<Client> = {}): Client {
+  return Object.assign(new Client(), fields);
+}
+
 export function makeMsg(size: number): SizeBuf {
   const msg = new SizeBuf();
   msg.data = new Uint8Array(size);
