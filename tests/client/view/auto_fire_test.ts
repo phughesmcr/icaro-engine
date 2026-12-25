@@ -1,8 +1,9 @@
 // auto_fire.ts and games/quake/auto_fire_rules.ts: when touch_autofire holds
 // attack, with which weapons, and at whom.
-// @ts-nocheck: a fake world, models and snapshot
 
 import { assertEqual } from "../../support/assert.ts";
+import { fakeNetDriver } from "../../support/fake_net_driver.ts";
+import { makeSocket } from "../../support/make_socket.ts";
 
 const {
   aimScene,
@@ -23,7 +24,7 @@ const { touch_autofire } = await import(
 const { touchAimFrame } = await import(
   "../../../src/client/view/touch_aim.ts"
 );
-const { cl, cls } = await import("../../../src/client/session.ts");
+const { cl, cls, Usercmd } = await import("../../../src/client/session.ts");
 const { clState } = await import("../../../src/client/client_state.ts");
 const { clSendMove, inAttack } = await import("../../../src/client/input.ts");
 const { touchArea } = await import("../../../src/platform/ports/touch_port.ts");
@@ -193,12 +194,14 @@ Deno.test("auto-fire adds to the move's attack and leaves a held FIRE alone", ()
     };
     let buttons = 0;
     const sent = () => {
-      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      clSendMove(new Usercmd());
       return buttons & 1;
     };
     try {
-      netDrivers[driver] = { sendUnreliableMessage: () => 1 };
-      cls.netcon = { driver, disconnected: false, sendSequence: 0 };
+      netDrivers[driver] = fakeNetDriver({
+        sendUnreliableMessage: () => 1,
+      });
+      cls.netcon = makeSocket({ driver });
       clState.csqcInputFrame = (cmd) => buttons = cmd.buttons;
       inAttack.state = 0;
       clState.clAutoFire = true;

@@ -1,9 +1,9 @@
 // host_maxfps: renderer/network isolation timing (host.ts) and the partial
 // command prediction runs between ticks (prediction.ts)
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
+import { Model } from "../../src/sim/model/types.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import { clState } from "../../src/client/client_state.ts";
@@ -45,7 +45,7 @@ import { makeHull } from "../support/hull.ts";
 const I = HOST_NETINTERVAL;
 
 // Deterministic frame times: 1/hz, plus or minus up to jitter seconds
-function frameTimes(hz, jitter, seconds) {
+function frameTimes(hz: number, jitter: number, seconds: number) {
   let seed = 12345;
   const out = [];
   const frames = Math.round(hz * seconds);
@@ -58,7 +58,7 @@ function frameTimes(hz, jitter, seconds) {
 }
 
 // Runs the network tick the way host.ts _Host_NetFrame does
-function runTicks(times) {
+function runTicks(times: number[]) {
   let accum = 0;
   let total = 0;
   let ticked = 0;
@@ -117,7 +117,7 @@ Deno.test("Host_NetTickTime keeps a 72 Hz tick without drift at common display r
   }
 });
 
-function withMaxfps(value, fn) {
+function withMaxfps(value: number, fn: () => void) {
   const oldString = host_maxfps.string;
   const oldValue = host_maxfps.value;
   try {
@@ -289,7 +289,7 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
 });
 
 // Holds +right for one second of 144 Hz frames and returns the yaw turned
-function turnFor(mlook) {
+function turnFor(mlook: boolean) {
   const oldState = cls.state;
   const oldSignon = cls.signon;
   const oldMoves = cl.movemessages;
@@ -390,7 +390,7 @@ Deno.test("CL_AccumulateCmd turns the view only while the mouse turns it", () =>
 });
 
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
-function floorHull(z) {
+function floorHull(z: number) {
   return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
@@ -402,12 +402,11 @@ function floorHull(z) {
       type: 2,
       dist: z,
       normal: new Float32Array([0, 0, 1]),
-      signbits: 0,
     }],
   });
 }
 
-function forwardCmd(msec) {
+function forwardCmd(msec: number) {
   return {
     msec,
     angles: new Float32Array(3),
@@ -421,7 +420,7 @@ function forwardCmd(msec) {
 
 let initialised = false;
 
-function withIsolatedPrediction(fn) {
+function withIsolatedPrediction(fn: () => void) {
   if (initialised === false) {
     initialised = true;
     clInitPrediction();
@@ -433,10 +432,10 @@ function withIsolatedPrediction(fn) {
   const oldAngles = cl.viewangles.slice();
   try {
     clResetPrediction();
-    cl.worldmodel = {
+    cl.worldmodel = Object.assign(new Model(), {
       name: "maps/test.bsp",
       hulls: [floorHull(0), floorHull(24)],
-    };
+    });
     cl.viewentity = 1;
     cl.stats[0] = 100; // STAT_HEALTH
     cl.viewangles.fill(0);
@@ -454,7 +453,7 @@ function withIsolatedPrediction(fn) {
 }
 
 // Acknowledged state on the floor, then n commands moving forward
-function setupCommands(n) {
+function setupCommands(n: number) {
   clSetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
   clStoreCommand(forwardCmd(0), -2); // sequence 0, the acknowledged one
   for (let i = 0; i < n; i++) {
@@ -462,7 +461,7 @@ function setupCommands(n) {
   }
 }
 
-function predictAt(accum) {
+function predictAt(accum: number) {
   hostTiming.hostNetaccum = accum;
   clPredictMove();
   return clSimorg[0];
@@ -546,7 +545,7 @@ Deno.test("prediction ignores host_netaccum while isolation is off", () => {
 });
 
 Deno.test("a server Worker's page posts one tick per network tick, with its frame time", () => {
-  const ticks = [];
+  const ticks: number[] = [];
   hostSetWorkerTicker((frametime) => ticks.push(frametime));
   try {
     withMaxfps(0, () => {

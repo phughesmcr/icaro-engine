@@ -3,9 +3,13 @@
 // its default settings, started mid-game on LibreQuake's lq_e1m1: protocol 999
 // with replacement deltas. The expected values are what QSS held when it
 // played the same file.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertNear,
+} from "../../support/assert.ts";
 
 const { headlessInit, headlessFrame } = await import(
   "../../../apps/headless/host.ts"
@@ -31,7 +35,17 @@ Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", a
   clPlayDemoFromData(bytes.slice().buffer);
 
   // what the last frame of playback saw; stopping clears the client
-  let last = null;
+  let last: {
+    time: number;
+    health: number;
+    ammo: number;
+    items: number;
+    viewheight: number;
+    statics: number;
+    drawn: number;
+    origin: number[];
+    yaw: number;
+  } | null = null;
   for (let i = 0; i < 2000 && cls.demoplayback; i++) {
     headlessFrame();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -55,7 +69,7 @@ Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", a
   }
 
   assert(!cls.demoplayback, "the demo didn't end");
-  assert(last !== null, "never signed on");
+  assertExists(last, "never signed on");
   assertNear(last.time, 13.388, 0.001, "server time");
   assertEqual(last.health, 100, "health");
   assertEqual(last.ammo, 20, "ammo, after firing 5 shells");

@@ -1,7 +1,6 @@
 // Tests for cl_maxpitch / cl_minpitch (FitzQuake variable pitch clamping):
 // keyboard look (clAdjustAngles) and gamepad look (web_input.ts) both clamp
 // to them, and the defaults are 90 / -90 as in QuakeSpasm and Ironwail.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
@@ -25,7 +24,7 @@ cmd.cbufInit();
 cmd.cmdInit();
 cl_input.clInitInput();
 
-function withPitchLimits(max, min, fn) {
+function withPitchLimits(max: string, min: string, fn: () => void) {
   const oldMax = cl_input.cl_maxpitch.string;
   const oldMin = cl_input.cl_minpitch.string;
   const oldPitch = cl.viewangles[PITCH];
@@ -95,7 +94,7 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
     keyState.keyDest = oldDest;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);
-    } else delete navigator.getGamepads;
+    } else Reflect.deleteProperty(navigator, "getGamepads");
   }
 });
 
@@ -105,11 +104,12 @@ Deno.test("straight up and down is safe: 16-bit angles and the move vectors", as
     "../../src/net/msg_read.ts"
   );
   const { msgState } = await import("../../src/net/msg_read.ts");
+  const { SizeBuf } = await import("../../src/net/sizebuf.ts");
   const { angleVectors, vectorNormalize } = await import(
     "../../src/sim/mathlib.ts"
   );
   for (const pitch of [90, -90]) {
-    const buf = { data: new Uint8Array(4), cursize: 0, maxsize: 4 };
+    const buf = new SizeBuf({ size: 4 });
     msgWriteAngle16(buf, pitch);
     msgState.netMessage = buf;
     msgBeginReading();

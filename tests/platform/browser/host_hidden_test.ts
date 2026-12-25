@@ -3,7 +3,6 @@
 // runs, when its ticks run frames (a hidden tab, or a shown one whose
 // animation loop stalls), the wake lock it holds while hosting, the flush on
 // hide and the fallback to the page's timer.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
 import {
@@ -17,6 +16,7 @@ import {
   hostHiddenSetHidden,
   hostHiddenSetHosting,
   hostHiddenTellJoiners,
+  type HostStall,
   HOSTSTALL_IDLE_MS,
   HOSTSTALL_MIN_IDLE_MS,
   HOSTSTALL_RECOVER_FRAMES,
@@ -33,8 +33,9 @@ import {
 } from "../../../src/render/dynamic_resolution.ts";
 import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
+import { NetSocket } from "../../../src/net/socket.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
-import { svs } from "../../../src/server/state.ts";
+import { Client, svs } from "../../../src/server/state.ts";
 import {
   wakeLockIsHeldFor,
   wakeLockSetPlatform,
@@ -55,15 +56,20 @@ Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
 // it to end. Returns what ran, the game time hostFrame would have counted
 // (it clamps a frame to 100 ms) and the shortest idle time before a tick
 // frame.
-function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
+function simulate(st: HostStall, { rafMs, frameMs = 5, from = 0, ms = 10000 }: {
+  rafMs: number;
+  frameMs?: number;
+  from?: number;
+  ms?: number;
+}) {
   const end = from + ms;
   let raf = rafMs > 0 ? from + 1 : Infinity;
   let tick = from + HOSTHIDDEN_TICK_MS;
-  const extra = []; // when the extra ticks are due, soonest first
+  const extra: number[] = []; // when the extra ticks are due, soonest first
   let free = from;
   let last = from;
   const out = { loop: 0, ticks: 0, game: 0, real: 0, idle: Infinity, end };
-  const run = (start) => {
+  const run = (start: number) => {
     const gap = start - last;
     out.game += Math.min(gap, 100);
     out.real += gap;
@@ -209,15 +215,31 @@ Deno.test("HostStall: queued ticks, hidden pages and WebXR", () => {
   assertEqual(hostStallTickDue(st, 5000, true, true), false, "hidden, XR");
 });
 
+/** A client of the net driver numbered `driver`, or of none */
+function makeClient(active: boolean, spawned: boolean, driver: number | null) {
+  const message = new SizeBuf();
+  szAlloc(message, 64);
+  const netconnection = driver === null ?
+    null :
+    Object.assign(new NetSocket(), { driver });
+  return Object.assign(new Client(), {
+    active,
+    spawned,
+    netconnection,
+    message,
+  });
+}
+
 Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", async () => {
   wakeLockSetPlatform(null, null);
-  const frames = [];
+  const frames: number[] = [];
   const loopFrame = hostHiddenInit((t) => {
     frames.push(t);
     dynresState.last = t / 1000; // as a rendered frame samples
+    return true;
   });
   // an animation loop that keeps up, for ms
-  const animate = async (ms) => {
+  const animate = async (ms: number) => {
     const until = performance.now() + ms;
     let ran = 0;
     while (performance.now() < until) {
@@ -311,13 +333,7 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
 
     // a room listed while hidden starts the driver, and the return is told
     // to the joiners as for a hide while hosting
-    const joiner = {
-      active: true,
-      spawned: true,
-      netconnection: { driver: 2 },
-    };
-    joiner.message = new SizeBuf();
-    szAlloc(joiner.message, 64);
+    const joiner = makeClient(true, true, 2);
     const saved = { maxclients: svs.maxclients, clients: svs.clients };
     svs.maxclients = 1;
     svs.clients = [joiner];
@@ -344,21 +360,11 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
 });
 
 Deno.test("HostHidden_TellJoiners: spawned remote clients only", () => {
-  const make = (active, spawned, driver) => {
-    const message = new SizeBuf();
-    szAlloc(message, 64);
-    return {
-      active,
-      spawned,
-      netconnection: driver === null ? null : { driver },
-      message,
-    };
-  };
   const clients = [
-    make(true, true, 0), // the host's own player (loopback)
-    make(true, true, 2), // a joiner
-    make(true, false, 2), // still connecting
-    make(false, false, null),
+    makeClient(true, true, 0), // the host's own player (loopback)
+    makeClient(true, true, 2), // a joiner
+    makeClient(true, false, 2), // still connecting
+    makeClient(false, false, null),
   ];
   const saved = { maxclients: svs.maxclients, clients: svs.clients };
   svs.maxclients = clients.length;

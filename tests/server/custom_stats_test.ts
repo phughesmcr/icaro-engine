@@ -5,13 +5,12 @@
 // client reads the lines is in tests/client/net/parse/stufftext_test.ts.
 // The realm boots once per process, so this is its own file and its tests
 // run in order.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual, assertExists } from "../support/assert.ts";
 import { changeLevel, serverRealm, step } from "../support/server_realm.ts";
 import { serverPeer } from "../support/net_driver.ts";
 import { prAppendString } from "../../src/vm/progs_strings.ts";
-import { prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { prEdictNum, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { edFindField } from "../../src/vm/edict.ts";
 import {
   ev_entity,
@@ -30,20 +29,25 @@ await serverRealm({ map: "next" });
 const peer = await serverPeer("custom stats");
 peer.connect();
 
-const field = (name) => edFindField(name).ofs;
+/** The offset of a field the base's progs has */
+function field(name: string): number {
+  const def = edFindField(name);
+  assertExists(def, name);
+  return def.ofs;
+}
 
 /** Registers a stat read from a player field, as pfClientstat does */
-function register(idx, type, name) {
+function register(idx: number, type: number, name: string) {
   svCustomstats.push({ idx, type, fld: field(name) });
 }
 
 // The values go in fields the base's QuakeC leaves alone
 function setValues() {
-  const e = sv.edicts[1];
+  const e = prEdictNum(1);
   e._floatView[field("max_health")] = 12.5;
   e._floatView[field("ammo_shells")] = 7;
   e._intView[field("ideal_yaw")] = 123456789;
-  e._intView[field("enemy")] = prEdictToProg(sv.edicts[1]);
+  e._intView[field("enemy")] = prEdictToProg(e);
   e._floatView.set([1, -2.5, 3e6], field("avelocity"));
   e._intView[field("noise")] = prAppendString('say "hi"; stats_probe');
 }
@@ -62,7 +66,7 @@ function registerAll() {
 const UPDATESTAT_20 = String.fromCharCode(svc_updatestat, 20, 7, 0, 0, 0);
 
 /** setValues' stats in one message, as the server sends them */
-function checkValues(message, when) {
+function checkValues(message: string, when: string) {
   for (
     const [line, what] of [
       ["//st 32 12.5\n", "float, as %g"],
@@ -81,7 +85,7 @@ function checkValues(message, when) {
 }
 
 /** The reliable messages sent to the player over `frames` frames */
-function reliableMessages(frames) {
+function reliableMessages(frames: number) {
   peer.reliable.length = 0;
   step(frames);
   return peer.reliable.map((bytes) => String.fromCharCode(...bytes));
@@ -101,8 +105,9 @@ Deno.test("custom stats: a round trip of each type, sent only on change", () => 
   checkValues(first[0], "first map");
   assertEqual(reliableMessages(10).length, 0, "unchanged values");
 
-  sv.edicts[1]._floatView[field("max_health")] = 0;
-  sv.edicts[1]._intView[field("noise")] = 0;
+  const player = prEdictNum(1);
+  player._floatView[field("max_health")] = 0;
+  player._intView[field("noise")] = 0;
   const cleared = reliableMessages(5);
   assertEqual(cleared.length, 1, "one message");
   assertEqual(cleared[0].includes("//st 32 0\n"), true, "back to zero");
@@ -142,10 +147,10 @@ Deno.test("custom stats: a field outside the edict is skipped", () => {
 // Last: hostError ends the game
 Deno.test("custom stats: an entity stat that names no edict is a Host_Error", () => {
   const ofs = field("enemy");
-  const ints = sv.edicts[1]._intView;
+  const ints = prEdictNum(1)._intView;
   const oldEnemy = ints[ofs];
   const oldHostError = progsDeps.hostError;
-  const errors = [];
+  const errors: string[] = [];
   progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error(message);

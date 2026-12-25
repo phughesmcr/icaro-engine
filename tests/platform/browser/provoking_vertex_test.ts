@@ -1,22 +1,22 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import { assertEqual } from "../../support/assert.ts";
 import { glUseFirstVertexConvention } from "../../../src/platform/browser/provoking_vertex.ts";
 
 const FIRST = 0x8e4d;
 
-function fakeGl(hasExtension) {
-  const gl = { set: [] };
-  gl.getExtension = (name) =>
-    name === "WEBGL_provoking_vertex" && hasExtension ?
-      {
-        FIRST_VERTEX_CONVENTION_WEBGL: FIRST,
-        provokingVertexWEBGL(mode) {
-          gl.set.push(mode);
-        },
-      } :
-      null;
-  return gl;
+function fakeGl(hasExtension: boolean) {
+  const set: number[] = [];
+  return {
+    set,
+    getExtension: (name: string) =>
+      name === "WEBGL_provoking_vertex" && hasExtension ?
+        {
+          FIRST_VERTEX_CONVENTION_WEBGL: FIRST,
+          provokingVertexWEBGL(mode: number) {
+            set.push(mode);
+          },
+        } :
+        null,
+  };
 }
 
 Deno.test("a WebGL2 backend with WEBGL_provoking_vertex takes the first-vertex convention", () => {

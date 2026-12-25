@@ -1,8 +1,7 @@
 // csprogs_download.ts: getting the server's csprogs.dat (PR 21): the request, the
 // checks on what comes back, the cache and the cvar that turns it off.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -24,7 +23,7 @@ const { msgState } = await import("../../../src/net/msg_read.ts");
 const { comBlockChecksum } = await import(
   "../../../src/util/mdfour.ts"
 );
-const { szAlloc } = await import("../../../src/net/sizebuf.ts");
+const { SizeBuf, szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { cvarRegisterVariable, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );
@@ -40,18 +39,28 @@ const {
 } = await import("../../../src/net/protocol/protocol_defs.ts");
 
 /** A program of n bytes that is not all one value */
-function program(n) {
+function program(n: number): Uint8Array {
   const bytes = new Uint8Array(n);
   for (let i = 0; i < n; i++) bytes[i] = (i * 31 + 7) & 0xff;
   return bytes;
 }
 
+/** What was asked of the cache port */
+interface CountedCache {
+  gets: number;
+  puts: { hash: number; size: number; data: Uint8Array }[];
+}
+
 /**
  * Runs fn with the hello naming `bytes`, the client connected and signed on,
- * and a cache port that counts: fn gets { cache, loaded, sent }.
+ * and a cache port that counts, which fn gets.
  * Everything it touches is put back.
  */
-async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
+async function withServer(
+  bytes: Uint8Array,
+  fn: (cache: CountedCache) => void | Promise<void>,
+  cached: Uint8Array | null = null,
+) {
   const saved = {
     hash: clIcaro.csprogsHash,
     size: clIcaro.csprogsSize,
@@ -70,7 +79,7 @@ async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
       cursize: cls.message.cursize,
     },
   };
-  const cache = { gets: 0, puts: [] };
+  const cache: CountedCache = { gets: 0, puts: [] };
   csprogsCacheInstall({
     ...csprogsCachePort,
     get: () => {
@@ -86,7 +95,7 @@ async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
   clIcaro.csprogsHash = comBlockChecksum(bytes) >>> 0;
   clIcaro.csprogsSize = bytes.length;
   cls.state = ca_connected;
-  cls.signon = signon;
+  cls.signon = SIGNONS;
   cls.demoplayback = false;
   szAlloc(cls.message, 256);
   cvarSet("cl_download_csprogs", "1");
@@ -114,25 +123,23 @@ async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
 
 /** What the loader is given, and whether it takes it */
 function loader(take = true) {
-  const calls = [];
-  const load = (data) => {
+  const calls: Uint8Array[] = [];
+  const load = (data: Uint8Array): boolean => {
     calls.push(data);
     return take;
   };
-  load.calls = calls;
-  return load;
+  return Object.assign(load, { calls });
 }
 
 /** Reads one ICARO_EXT_CSPROGS payload: [long offset] and the bytes */
-function chunk(offset, data) {
+function chunk(offset: number, data: Uint8Array): number {
   const bytes = new Uint8Array(4 + data.length);
   new DataView(bytes.buffer).setUint32(0, offset, true);
   bytes.set(data, 4);
-  msgState.netMessage = {
-    data: bytes,
-    maxsize: bytes.length,
-    cursize: bytes.length,
-  };
+  const message = new SizeBuf();
+  message.data = bytes;
+  message.maxsize = message.cursize = bytes.length;
+  msgState.netMessage = message;
   msgState.msgReadCount = 0;
   csdlChunk(bytes.length);
   return msgState.msgReadCount;
@@ -167,6 +174,7 @@ Deno.test("csdownload: a program the cache lacks is asked for with its identity 
     assertEqual(csdlPhase(), "wait", "cache missed");
     csdlFrame(load);
     const req = request();
+    assertExists(req, "a request");
     assertEqual(req.length, 13, "the request's length");
     assertEqual(req.cmd, clc_icaro_ext, "an escape");
     assertEqual(req.id, ICARO_EXT_CSDOWNLOAD, "the download id");
@@ -253,8 +261,8 @@ Deno.test("csdownload: bytes that don't hash to the hello are dropped", async ()
 
 Deno.test("csdownload: out of order, too many and refused answers give it up", async () => {
   const bytes = program(5000);
-  const cases = [
-    ["a chunk that skips ahead", (b) => chunk(100, b.subarray(100))],
+  const cases: [name: string, answer: () => void][] = [
+    ["a chunk that skips ahead", () => chunk(100, bytes.subarray(100))],
     ["a first chunk past the end", () => chunk(0, new Uint8Array(5001))],
     ["a refusal", () => chunk(CSPROGS_REFUSED, new Uint8Array(0))],
   ];
@@ -264,7 +272,7 @@ Deno.test("csdownload: out of order, too many and refused answers give it up", a
       csdlStart();
       await settle();
       csdlFrame(load);
-      answer(bytes);
+      answer();
       assertEqual(csdlPhase(), "idle", name);
       csdlFrame(load);
       assertEqual(load.calls.length, 0, name + ": loaded");
@@ -309,7 +317,7 @@ Deno.test("csdownload: a cached program that matches loads without asking", asyn
     assertEqual(load.calls.length, 1, "loaded");
     assert(request() === null, "nothing sent to the server");
     assertEqual(cache.puts.length, 0, "not written back");
-  }, { cached: program(3000) });
+  }, program(3000));
 });
 
 Deno.test("csdownload: a cached program that doesn't match the hello is not trusted", async () => {
@@ -322,7 +330,7 @@ Deno.test("csdownload: a cached program that doesn't match the hello is not trus
     assertEqual(csdlPhase(), "wait", "a bad entry is a miss");
     csdlFrame(loader());
     assert(request() !== null, "asked the server");
-  }, { cached: wrong });
+  }, wrong);
 });
 
 Deno.test("csdownload: a program already fetched this session isn't read from the cache again", async () => {
@@ -398,7 +406,7 @@ Deno.test("csdownload: a cache read that finishes after a reset is dropped", asy
     csdlReset(); // before the read answers
     await settle();
     assertEqual(csdlPhase(), "idle", "it did not revive the download");
-  }, { cached: program(100) });
+  }, program(100));
 });
 
 Deno.test("csdownload: cl_download_csprogs is a plain user setting", () => {

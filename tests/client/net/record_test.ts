@@ -3,10 +3,13 @@
 // CL_ParseBaseline, CL_ParseClientdata and CL_ParseServerMessage, with the
 // command numbers written out, so it does not share a mistake with Icaro's
 // own reader.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
+import { makeModel } from "../../support/render_fakes.ts";
+import { required } from "../../support/required.ts";
 import { withServerBytes } from "../../support/server_messages.ts";
+import type { Entity } from "../../../src/sim/entity_types.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
 import { SV_SERVERINFO_SIZE } from "../../../src/sim/serverinfo.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -33,12 +36,13 @@ const { msgReadByte, msgReadCoord, msgReadShort } = await import(
   "../../../src/net/msg_read.ts"
 );
 
-const teLog = [];
+const teLog: string[] = [];
 
 // The game's temp entities read each one's bytes and draw nothing.
 gameClientState.tempEntities = {
   init() {},
   update() {},
+  spawn: () => false,
   parse() {
     const type = msgReadByte();
     const logged = [type];
@@ -155,7 +159,12 @@ const TE_BOTH_READ = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 // ---- a reader of 999 with INT32COORD and SHORTANGLE, after QuakeSpasm
 
 class Reader {
-  constructor(bytes, at) {
+  private readonly b: Uint8Array;
+  private readonly v: DataView;
+  /** Where the next read starts */
+  p: number;
+
+  constructor(bytes: Uint8Array, at: number) {
     this.b = bytes;
     this.p = at;
     this.v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -197,52 +206,67 @@ class Reader {
   }
 }
 
+/** An entity's fields, in a baseline or an update */
+interface EntityFields {
+  model: number;
+  frame: number;
+  colormap: number;
+  skin: number;
+  effects: number;
+  origin: number[];
+  angles: number[];
+  alpha: number;
+  scale: number;
+}
+
+/** CL_EntityNum's defaults, for an entity with no baseline */
+const blankEntity = (): EntityFields => ({
+  model: 0,
+  frame: 0,
+  colormap: 0,
+  skin: 0,
+  effects: 0,
+  origin: [0, 0, 0],
+  angles: [0, 0, 0],
+  alpha: 0,
+  scale: 16,
+});
+
 /** CL_ParseBaseline, version 1 or 2 */
-function readBaseline(r, version) {
+function readBaseline(r: Reader, version: 1 | 2): EntityFields {
   const bits = version === 2 ? r.byte() : 0;
-  const e = {};
+  const e = blankEntity();
   e.model = bits & 1 ? r.short() & 0xffff : r.byte();
   e.frame = bits & 2 ? r.short() & 0xffff : r.byte();
   e.colormap = r.byte();
   e.skin = r.byte();
-  e.origin = [0, 0, 0];
-  e.angles = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
     e.origin[i] = r.coord();
     e.angles[i] = r.angle();
   }
   e.alpha = bits & 4 ? r.byte() : 0;
   e.scale = bits & 8 ? r.byte() : 16;
-  e.effects = 0;
   return e;
 }
 
 /** One entity as CL_ParseUpdate leaves it */
-function readUpdate(r, cmd, baselines) {
+function readUpdate(
+  r: Reader,
+  cmd: number,
+  baselines: Map<number, EntityFields>,
+) {
   let bits = cmd & 127;
   if (bits & 1) bits |= r.byte() << 8; // U_MOREBITS
   if (bits & 0x8000) bits |= r.byte() << 16; // U_EXTEND1
   if (bits & 0x800000) bits |= r.byte() << 24; // U_EXTEND2
   const num = bits & 0x4000 ? r.short() : r.byte();
-  const base = baselines.get(num) ?? {
-    model: 0,
-    frame: 0,
-    colormap: 0,
-    skin: 0,
-    effects: 0,
-    origin: [0, 0, 0],
-    angles: [0, 0, 0],
-    alpha: 0,
-    scale: 16, // CL_EntityNum's default for an entity with no baseline
-  };
-  const e = { num };
+  const base = baselines.get(num) ?? blankEntity();
+  const e = { ...blankEntity(), num, step: false, lerpfinish: 0 };
   e.model = bits & 0x400 ? r.byte() : base.model;
   e.frame = bits & 0x40 ? r.byte() : base.frame;
   e.colormap = bits & 0x800 ? r.byte() : base.colormap;
   e.skin = bits & 0x1000 ? r.byte() : base.skin;
   e.effects = bits & 0x2000 ? r.byte() : base.effects;
-  e.origin = [0, 0, 0];
-  e.angles = [0, 0, 0];
   e.origin[0] = bits & 2 ? r.coord() : base.origin[0];
   e.angles[0] = bits & 0x100 ? r.angle() : base.angles[0];
   e.origin[1] = bits & 4 ? r.coord() : base.origin[1];
@@ -259,32 +283,40 @@ function readUpdate(r, cmd, baselines) {
 }
 
 /** CL_ParseClientdata */
-function readClientdata(r) {
+function readClientdata(r: Reader) {
   let bits = r.short() & 0xffff;
   if (bits & 0x8000) bits |= r.byte() << 16;
   if (bits & 0x800000) bits |= r.byte() << 24;
-  const d = { bits };
-  d.viewheight = bits & 1 ? r.char() : 22;
-  d.idealpitch = bits & 2 ? r.char() : 0;
-  d.punch = [0, 0, 0];
-  d.velocity = [0, 0, 0];
+  const viewheight = bits & 1 ? r.char() : 22;
+  const idealpitch = bits & 2 ? r.char() : 0;
+  const punch = [0, 0, 0];
+  const velocity = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
-    d.punch[i] = bits & (4 << i) ? r.char() : 0;
-    d.velocity[i] = bits & (32 << i) ? r.char() * 16 : 0;
+    punch[i] = bits & (4 << i) ? r.char() : 0;
+    velocity[i] = bits & (32 << i) ? r.char() * 16 : 0;
   }
-  d.items = r.long();
-  d.onground = (bits & 0x400) !== 0;
-  d.inwater = (bits & 0x800) !== 0;
-  d.weaponframe = bits & 0x1000 ? r.byte() : 0;
-  d.armor = bits & 0x2000 ? r.byte() : 0;
-  d.weapon = bits & 0x4000 ? r.byte() : 0;
-  d.health = r.short();
-  d.ammo = r.byte();
-  d.shells = r.byte();
-  d.nails = r.byte();
-  d.rockets = r.byte();
-  d.cells = r.byte();
-  d.activeweapon = r.byte();
+  // read in the order written here
+  const d = {
+    bits,
+    viewheight,
+    idealpitch,
+    punch,
+    velocity,
+    items: r.long(),
+    onground: (bits & 0x400) !== 0,
+    inwater: (bits & 0x800) !== 0,
+    weaponframe: bits & 0x1000 ? r.byte() : 0,
+    armor: bits & 0x2000 ? r.byte() : 0,
+    weapon: bits & 0x4000 ? r.byte() : 0,
+    health: r.short(),
+    ammo: r.byte(),
+    shells: r.byte(),
+    nails: r.byte(),
+    rockets: r.byte(),
+    cells: r.byte(),
+    activeweapon: r.byte(),
+    weaponalpha: 0,
+  };
   if (bits & 0x10000) d.weapon |= r.byte() << 8;
   if (bits & 0x20000) d.armor |= r.byte() << 8;
   if (bits & 0x40000) d.ammo |= r.byte() << 8;
@@ -298,7 +330,7 @@ function readClientdata(r) {
 }
 
 /** The length of a temporary entity, by CL_ParseTEnt's cases */
-function readTempEntity(r) {
+function readTempEntity(r: Reader): number {
   const type = r.byte();
   switch (type) {
     case 0:
@@ -330,15 +362,37 @@ function readTempEntity(r) {
   return type;
 }
 
+/** One message of a recording: its commands, and what some of them held */
+interface DemoMessage {
+  cmds: number[];
+  entities: Map<number, ReturnType<typeof readUpdate>>;
+  time: number | null;
+  tes: number[];
+  stat?: boolean;
+  setview?: number;
+  soundOrigin?: number[];
+  stuff?: string[];
+  setangle?: number[];
+  serverinfo?: { protocol: number; flags: number };
+  lightstyle?: number;
+  names?: string[];
+  frags?: number[];
+  clientdata?: ReturnType<typeof readClientdata>;
+  stopsounds?: number[];
+  staticScales?: number[];
+  statics?: number;
+  signon?: number;
+}
+
 /**
  * Reads a whole recording: the messages, each as its commands and the entities
  * its fast updates name. Throws at a command number not in BOTH_READ, as
  * both engines stop at one.
  */
-function readDemo(bytes) {
+function readDemo(bytes: Uint8Array): DemoMessage[] {
   let at = bytes.indexOf(10) + 1; // the track line
-  const messages = [];
-  const baselines = new Map();
+  const messages: DemoMessage[] = [];
+  const baselines = new Map<number, EntityFields>();
   while (at < bytes.length) {
     const size = new DataView(bytes.buffer, bytes.byteOffset + at).getInt32(
       0,
@@ -347,7 +401,12 @@ function readDemo(bytes) {
     assert(size > 0 && size <= 64000, "message size " + size);
     const end = at + 16 + size;
     const r = new Reader(bytes, at + 16);
-    const m = { cmds: [], entities: new Map(), time: null, tes: [] };
+    const m: DemoMessage = {
+      cmds: [],
+      entities: new Map(),
+      time: null,
+      tes: [],
+    };
     while (r.p < end) {
       const cmd = r.byte();
       if (cmd & 128) {
@@ -515,37 +574,67 @@ function readDemo(bytes) {
 // ---- Icaro's side: bytes of a server's message
 
 function writer() {
-  const b = [];
+  const b: number[] = [];
   return {
     b,
-    byte: (v) => b.push(v & 255),
-    short: (v) => b.push(v & 255, (v >> 8) & 255),
-    long: (v) => b.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24),
-    coord: (v) => {
+    byte: (v: number) => b.push(v & 255),
+    short: (v: number) => b.push(v & 255, (v >> 8) & 255),
+    long: (v: number) =>
+      b.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24),
+    coord: (v: number) => {
       const d = new DataView(new ArrayBuffer(4));
       d.setFloat32(0, v, true);
       for (let i = 0; i < 4; i++) b.push(d.getUint8(i));
     },
-    float: (v) => {
+    float: (v: number) => {
       const d = new DataView(new ArrayBuffer(4));
       d.setFloat32(0, v, true);
       for (let i = 0; i < 4; i++) b.push(d.getUint8(i));
     },
-    str: (s) => {
+    str: (s: string) => {
       for (const c of s) b.push(c.charCodeAt(0));
       b.push(0);
     },
   };
 }
 
-function parse(bytes) {
+type Writer = ReturnType<typeof writer>;
+type Write = (w: Writer) => void;
+
+function parse(bytes: number[]) {
   withServerBytes(PROTOCOL_ICARO, bytes, () => clParseServerMessage());
 }
 
 let sequence = 0;
 
+/** A player as svc_playerinfo sends it */
+interface PlayerInfo {
+  slot: number;
+  origin: number[];
+  frame: number;
+  cmdangles: number[];
+  model: number;
+  skin: number;
+  effects: number;
+  alpha: number;
+  scale?: number;
+  lerp?: number;
+}
+
+/** An entity of svc_packetentities: `write` writes what follows its number */
+interface PacketEntity {
+  num: number;
+  remove?: boolean;
+  write: Write;
+}
+
 /** One datagram: svc_time, the players' infos, then the packet entities */
-function snapshot(time, players, entities, before = () => {}) {
+function snapshot(
+  time: number,
+  players: PlayerInfo[],
+  entities: PacketEntity[],
+  before: Write = () => {},
+) {
   const w = writer();
   w.byte(protocol.svc_time);
   w.float(time);
@@ -587,8 +676,12 @@ function snapshot(time, players, entities, before = () => {}) {
   captureLive(time);
 }
 
+type Baseline =
+  & Omit<EntityFields, "alpha" | "effects" | "scale">
+  & Partial<Pick<EntityFields, "alpha" | "scale">>;
+
 /** The bytes of a baseline or a static, as the server writes them */
-function delta(e) {
+function delta(e: Baseline): Uint8Array {
   const state = new EntityState();
   state.modelindex = e.model;
   state.frame = e.frame;
@@ -607,7 +700,7 @@ function delta(e) {
 }
 
 /** A baseline as the server writes it (svc_icaro_baseline) */
-function baseline(num, e) {
+function baseline(num: number, e: Baseline) {
   const w = writer();
   w.byte(protocol.svc_icaro_baseline);
   w.short(num);
@@ -615,7 +708,13 @@ function baseline(num, e) {
   parse(w.b);
 }
 
-function withRecording(fn, pre = null) {
+type Recording = NonNullable<ReturnType<typeof rec.recEnd>>;
+
+/** Records what fn parses; pre, when given, is what came before it */
+function withRecording(
+  fn: () => void,
+  pre: (() => void) | null = null,
+): Recording {
   const saved = {
     signon: cls.signon,
     state: cls.state,
@@ -624,7 +723,7 @@ function withRecording(fn, pre = null) {
     view: cl.viewentity,
     angles: new Float32Array(cl.viewangles),
   };
-  let finished = null;
+  let finished: Recording | null = null;
   clResetPrediction();
   try {
     cls.signon = SIGNONS;
@@ -646,14 +745,15 @@ function withRecording(fn, pre = null) {
     cl.viewangles.set(saved.angles);
     clResetPrediction();
   }
+  assertExists(finished, "no recording");
   return finished;
 }
 
-const angle16 = (a) => Math.round(a * 65536 / 360) & 65535;
+const angle16 = (a: number) => Math.round(a * 65536 / 360) & 65535;
 // a signed short, as QuakeSpasm reads it, taken as an angle in [0, 360)
-const fromAngle16 = (a) =>
+const fromAngle16 = (a: number) =>
   (((angle16(a) << 16) >> 16) * (360 / 65536) + 360) % 360;
-const norm = (a) => (a + 360) % 360;
+const norm = (a: number) => (a + 360) % 360;
 
 Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of them", () => {
   const demo = withRecording(() => {
@@ -746,7 +846,6 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
       },
     }]);
   });
-  assert(demo !== null, "no recording");
   const msgs = readDemo(demo.data);
   const snaps = msgs.filter((m) => m.time !== null);
   assertEqual(snaps.length, 2, "a snapshot for each time, none repeated");
@@ -763,7 +862,7 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
     "1,2,5,300",
     "entities",
   );
-  const e5 = s.get(5);
+  const e5 = required(s.get(5));
   assertEqual(e5.model, 300, "model, with U_MODEL2");
   assertEqual(e5.frame, 0x12c, "frame, with U_FRAME2");
   assertEqual(e5.colormap, 2, "colormap");
@@ -776,7 +875,7 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(e5.alpha, 77, "alpha");
   assertEqual(e5.scale, 32, "scale");
   assertEqual(e5.lerpfinish, 128, "lerp finish");
-  const e300 = s.get(300);
+  const e300 = required(s.get(300));
   assertEqual(e300.model, 4, "an entity at its baseline: model");
   assertEqual(
     e300.origin.join(),
@@ -786,10 +885,10 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(e300.step, false, "no U_STEP");
   assertEqual(e300.scale, 16, "default scale");
   assertEqual(snaps[1].entities.has(5), false, "an entity the snapshot lacks");
-  assertEqual(snaps[1].entities.get(300).origin[2], 41, "moved entity");
+  assertEqual(snaps[1].entities.get(300)?.origin[2], 41, "moved entity");
 
   // players are entities 1 and 2, the local one with the view angles
-  const p1 = s.get(1);
+  const p1 = required(s.get(1));
   assertEqual(p1.origin.join(), "100,200,300.125", "local player origin");
   assertEqual(p1.model, 9, "player model");
   assertEqual(p1.frame, 7, "player frame");
@@ -805,7 +904,7 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
     "pitch is a third of the view's",
   );
   assertEqual(norm(p1.angles[1]), fromAngle16(90), "view yaw");
-  const p2 = s.get(2);
+  const p2 = required(s.get(2));
   assertEqual(p2.frame, 300, "player frame past a byte");
   assertEqual(norm(p2.angles[0]), fromAngle16(15), "pitch from the command");
   assertEqual(norm(p2.angles[1]), fromAngle16(270), "yaw from the command");
@@ -845,7 +944,6 @@ Deno.test("an attached entity is left out, as 999 has no attachment and its orig
       },
     }]);
   });
-  assert(demo !== null, "no recording");
   const snaps = readDemo(demo.data).filter((m) => m.time !== null);
   assertEqual(snaps[0].entities.has(300), true, "free");
   assertEqual(snaps[1].entities.has(300), false, "attached");
@@ -854,7 +952,7 @@ Deno.test("an attached entity is left out, as 999 has no attachment and its orig
 Deno.test("the view's player is recorded without a model, and at an intermission with the camera's angles", () => {
   const { intermission } = cl;
   const setangles = new Float32Array(cl.setangles);
-  let demo;
+  let demo: Recording;
   try {
     demo = withRecording(() => {
       const hidden = [player0({ model: 0 }), player1({ model: 0 })];
@@ -872,10 +970,10 @@ Deno.test("the view's player is recorded without a model, and at an intermission
   const [play, end] = readDemo(demo.data).filter((m) => m.time !== null);
   for (const m of [play, end]) {
     assertEqual([...m.entities.keys()].join(), "1", "only the view's player");
-    assertEqual(m.entities.get(1).model, 0, "model");
-    assertEqual(m.entities.get(1).origin.join(), "100,200,300.125", "origin");
+    assertEqual(m.entities.get(1)?.model, 0, "model");
+    assertEqual(m.entities.get(1)?.origin.join(), "100,200,300.125", "origin");
   }
-  const [pitch, yaw] = end.entities.get(1).angles;
+  const [pitch, yaw] = required(end.entities.get(1)).angles;
   assert(sameAngle(pitch, 20), "the camera's pitch, whole: " + pitch);
   assert(sameAngle(yaw, 135), "the camera's yaw: " + yaw);
 });
@@ -911,7 +1009,9 @@ Deno.test("svc_clientdata is recorded in FitzQuake's layout of what was parsed",
     w.short(0);
     parse(w.b);
   });
-  const d = readDemo(demo.data).find((m) => m.clientdata).clientdata;
+  const d = required(
+    readDemo(demo.data).find((m) => m.clientdata)?.clientdata,
+  );
   assertEqual(d.viewheight, 30, "view height");
   assertEqual(d.items, 0x12345, "items");
   assertEqual(d.weaponframe, 9, "weapon frame");
@@ -930,7 +1030,7 @@ Deno.test("svc_clientdata is recorded in FitzQuake's layout of what was parsed",
 
 Deno.test("svc_clientdata with 300 shells records as what 999 holds: its high byte, and 65535 at most", () => {
   const demo = withRecording(() => {
-    const send = (time, ...build) => {
+    const send = (time: number, ...build: Write[]) => {
       const w = writer();
       w.byte(protocol.svc_time);
       w.float(time);
@@ -943,7 +1043,7 @@ Deno.test("svc_clientdata with 300 shells records as what 999 holds: its high by
       parse(w.b);
     };
     const bits = SU_HEALTH | SU_ARMOR | SU_EXTEND1 | SU_SHELLS;
-    const clientdata = (w) => {
+    const clientdata: Write = (w) => {
       w.byte(protocol.svc_clientdata);
       w.short(bits & 0xffff);
       w.byte(bits >> 16);
@@ -959,11 +1059,10 @@ Deno.test("svc_clientdata with 300 shells records as what 999 holds: its high by
       w.long(70000);
     });
   });
-  const all = readDemo(demo.data).filter((m) => m.clientdata);
-  const d = all[all.length - 1].clientdata;
-  assertEqual(all[0].clientdata.shells, 300, "300 shells");
-  assertEqual(all[0].clientdata.armor, 250, "250 armor");
-  assertEqual(d.shells, 65535, "70000 shells stop at what 999 holds");
+  const all = readDemo(demo.data).flatMap((m) => m.clientdata ?? []);
+  assertEqual(all[0].shells, 300, "300 shells");
+  assertEqual(all[0].armor, 250, "250 armor");
+  assertEqual(all.at(-1)?.shells, 65535, "70000 shells stop at what 999 holds");
 });
 
 Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads in step", () => {
@@ -989,7 +1088,9 @@ Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads 
     parse(w.b);
   });
   // readDemo stops at a message that isn't read to its end
-  const d = readDemo(demo.data).find((m) => m.clientdata).clientdata;
+  const d = required(
+    readDemo(demo.data).find((m) => m.clientdata)?.clientdata,
+  );
   assertEqual(d.weaponframe, 0x12c, "weapon frame");
   assertEqual(d.weaponalpha, 77, "weapon alpha");
   assertEqual(d.health, 100, "health, after the bits");
@@ -998,7 +1099,7 @@ Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads 
 
 Deno.test("only what both engines read is written, with coordinates in sixteenths", () => {
   const demo = withRecording(() => {
-    const send = (...build) => {
+    const send = (...build: Write[]) => {
       const w = writer();
       for (const f of build) f(w);
       parse(w.b);
@@ -1099,14 +1200,14 @@ Deno.test("only what both engines read is written, with coordinates in sixteenth
     "stat 40 as a line, the comment and bf kept",
   );
   assertEqual(
-    msgs.find((m) => m.setangle).setangle.map(norm).join(),
+    msgs.find((m) => m.setangle)?.setangle?.map(norm).join(),
     [90, 180, 0].join(),
     "angles copied unchanged",
   );
   const sounds = msgs.filter((m) => m.cmds.includes(6)).length;
   assertEqual(sounds, 1, "the sound 999 has no flag for is left out");
   assertEqual(
-    msgs.find((m) => m.soundOrigin).soundOrigin.join(),
+    msgs.find((m) => m.soundOrigin)?.soundOrigin?.join(),
     "-2.5,-2.5,-2.5",
     "a sound's origin, in the 1/16 units 999 reads",
   );
@@ -1178,12 +1279,12 @@ Deno.test("sounds, local sounds and static entities past what the engines hold a
   const demo = withRecording(() => {
     rec.recServerInfo(2, 1, "t", ["m"], ["", "a.wav", "b.wav"]);
     rec.recEndMessage();
-    const send = (...build) => {
+    const send = (...build: Write[]) => {
       const w = writer();
       for (const f of build) f(w);
       parse(w.b);
     };
-    const sound = (mask, ent, sound) =>
+    const sound = (mask: number, ent: number, sound: number) =>
       send((w) => {
         w.byte(protocol.svc_sound);
         w.byte(mask);
@@ -1264,7 +1365,7 @@ Deno.test("svc_icaro_stopsound becomes 999's packed short, and a channel or enti
 
 Deno.test("a static entity carries the scale B_SCALE gave it", () => {
   const demo = withRecording(() => {
-    const send = (scale) => {
+    const send = (scale: number) => {
       const w = writer();
       w.byte(protocol.svc_icaro_static);
       w.b.push(...delta({
@@ -1307,8 +1408,8 @@ Deno.test("a mid-game recording starts with the state, and a level change stays 
     }]);
   }, () => {
     cl.scores = [
-      { name: "Ranger", frags: 12, colors: 0x12 },
-      { name: "Bot", frags: -3, colors: 0x34 },
+      { name: "Ranger", entertime: 0, frags: 12, colors: 0x12 },
+      { name: "Bot", entertime: 0, frags: -3, colors: 0x34 },
     ];
     cl.maxclients = 2;
     cls.signon = 0; // the signon, as a client connecting sees it
@@ -1320,9 +1421,9 @@ Deno.test("a mid-game recording starts with the state, and a level change stays 
   const msgs = readDemo(demo.data);
   const first = msgs[0];
   assertEqual(first.cmds[0], 11, "begins with svc_serverinfo");
-  assertEqual(first.serverinfo.protocol, 999, "protocol 999");
+  assertEqual(first.serverinfo?.protocol, 999, "protocol 999");
   assertEqual(
-    first.serverinfo.flags,
+    first.serverinfo?.flags,
     0x80 | 0x02, /* INT32COORD, SHORTANGLE */
     "flags",
   );
@@ -1338,10 +1439,10 @@ Deno.test("a mid-game recording starts with the state, and a level change stays 
   );
   assertEqual(msgs.flatMap((m) => m.frags ?? []).join(), "12,-3", "frags");
   assert(msgs.some((m) => m.signon === 3), "ends its state with signon 3");
-  const last = msgs.filter((m) => m.time !== null).pop();
+  const last = required(msgs.findLast((m) => m.time !== null));
   assertEqual(last.time, 5, "a snapshot after the level change");
-  assertEqual(last.entities.get(5).origin[0], 3, "its entity");
-  assertEqual(last.entities.get(5).model, 1, "its model");
+  assertEqual(last.entities.get(5)?.origin[0], 3, "its entity");
+  assertEqual(last.entities.get(5)?.model, 1, "its model");
   assertEqual(msgs[msgs.length - 1].cmds.join(), "2", "ends with a disconnect");
 });
 
@@ -1386,16 +1487,37 @@ const { SV_DELTA_MAX_BYTES, svWriteDeltaFromNull } = await import(
   "../../../src/server/entity_delta.ts"
 );
 
+/** An entity or a player, as the client draws it */
+interface Shown {
+  origin: number[];
+  angles: number[];
+  frame: number;
+  model: number;
+  skin: number;
+  effects: number;
+  alpha: number;
+}
+
+/** What the client holds of one snapshot */
+interface Capture {
+  time: number;
+  ents: Map<number, Shown & { scale: number }>;
+  /** By slot; null for a player the snapshot lacks */
+  players: (Shown & { colormap: number } | null)[];
+  stats: number[];
+  tes: number;
+}
+
 /** What the live client held after each snapshot (null: not capturing) */
-let liveCaps = null;
-let lastCapTime = null;
+let liveCaps: Capture[] | null = null;
+let lastCapTime: number | null = null;
 
 /** What the client holds of one snapshot, as Icaro's two readers differ in */
-function captureLive(time) {
+function captureLive(time: number) {
   if (liveCaps === null || time === lastCapTime) return;
   lastCapTime = time;
   const pak = clGetEntityFrame(clGetServerSequence()).packetEntities;
-  const ents = new Map();
+  const ents: Capture["ents"] = new Map();
   for (let i = 0; i < pak.numEntities; i++) {
     const n = pak.number[i];
     if (n <= cl.maxclients || pak.modelindex[i] === 0) continue;
@@ -1410,7 +1532,7 @@ function captureLive(time) {
       scale: clEntityScale(n),
     });
   }
-  const players = [];
+  const players: Capture["players"] = [];
   for (let slot = 0; slot < cl.maxclients; slot++) {
     const p = clGetPredictedPlayer(slot);
     // a player is in the snapshot only if this datagram named it (QuakeWorld's
@@ -1457,9 +1579,9 @@ function resetEntities() {
 }
 
 /** The same, from what the 999 reader left in the entities */
-function capturePlayed(models) {
-  const ents = new Map();
-  const at = (e) => e.msgtime === cl.mtime[0] && e.model !== null;
+function capturePlayed(models: (Model | null)[]): Capture {
+  const ents: Capture["ents"] = new Map();
+  const at = (e: Entity) => e.msgtime === cl.mtime[0] && e.model !== null;
   for (let n = cl.maxclients + 1; n < cl.numEntities; n++) {
     const e = clEntities[n];
     if (!at(e)) continue;
@@ -1474,7 +1596,7 @@ function capturePlayed(models) {
       scale: e.scale,
     });
   }
-  const players = [];
+  const players: Capture["players"] = [];
   for (let slot = 0; slot < cl.maxclients; slot++) {
     const e = clEntities[slot + 1];
     players.push(
@@ -1502,9 +1624,12 @@ function capturePlayed(models) {
 }
 
 /** Plays the recording's messages through the 999 reader, a snapshot at a time */
-function playRecording(demo, models) {
+function playRecording(
+  demo: Recording,
+  models: (Model | null)[],
+): Capture[] {
   const bytes = demo.data;
-  const caps = [];
+  const caps: Capture[] = [];
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -1526,7 +1651,7 @@ function playRecording(demo, models) {
     cl.viewentity = 1;
     cl.scores = Array.from(
       { length: 2 },
-      () => ({ name: "", frags: 0, colors: 0 }),
+      () => ({ name: "", entertime: 0, frags: 0, colors: 0 }),
     );
     cls.demoplayback = true;
     cls.signon = 0;
@@ -1585,11 +1710,12 @@ function playRecording(demo, models) {
   return caps;
 }
 
-const near = (a, b) => Math.abs(a - b) < 1e-3;
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
 // a short angle holds 360 / 65536 of a turn
-const sameAngle = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < 0.006;
+const sameAngle = (a: number, b: number) =>
+  Math.abs(((a - b) % 360 + 540) % 360 - 180) < 0.006;
 
-function compareCaps(live, played, label) {
+function compareCaps(live: Capture[], played: Capture[], label: string) {
   assertEqual(played.length, live.length, label + ": snapshots played");
   for (let k = 0; k < live.length; k++) {
     const l = live[k];
@@ -1601,8 +1727,8 @@ function compareCaps(live, played, label) {
       [...l.ents.keys()].join(),
       at + "entities present",
     );
-    const same = (a, b, what) => {
-      for (const f of ["frame", "model", "skin", "effects", "alpha"]) {
+    const same = (a: Shown, b: Shown, what: string) => {
+      for (const f of ["frame", "model", "skin", "effects", "alpha"] as const) {
         assertEqual(a[f], b[f], at + what + " " + f);
       }
       for (let i = 0; i < 3; i++) {
@@ -1617,28 +1743,31 @@ function compareCaps(live, played, label) {
       }
     };
     for (const [n, e] of l.ents) {
-      same(e, p.ents.get(n), "entity " + n);
-      assertEqual(p.ents.get(n).scale, e.scale, at + "entity " + n + " scale");
+      const shown = required(p.ents.get(n));
+      same(e, shown, "entity " + n);
+      assertEqual(shown.scale, e.scale, at + "entity " + n + " scale");
     }
     for (let i = 0; i < l.players.length; i++) {
-      assertEqual(p.players[i] === null, l.players[i] === null, at + "player");
-      if (l.players[i] === null) continue;
-      same(l.players[i], p.players[i], "player " + i);
-      assertEqual(p.players[i].colormap, i + 1, at + "player colour");
+      const was = l.players[i];
+      const shown = p.players[i];
+      assertEqual(shown === null, was === null, at + "player");
+      if (was === null || shown === null) continue;
+      same(was, shown, "player " + i);
+      assertEqual(shown.colormap, i + 1, at + "player colour");
     }
     assertEqual(p.stats.join(), l.stats.join(), at + "stats");
   }
 }
 
-function fakeModels() {
+function fakeModels(): (Model | null)[] {
   // model 0 is no model
   return Array.from(
     { length: 400 },
-    (_, i) => i === 0 ? null : { idx: i, synctype: 0 },
+    (_, i) => i === 0 ? null : makeModel(),
   );
 }
 
-function roundTrip(run, pre = null) {
+function roundTrip(run: () => void, pre: (() => void) | null = null) {
   const models = fakeModels();
   const savedModels = cl.modelPrecache;
   cl.modelPrecache = models;
@@ -1647,16 +1776,16 @@ function roundTrip(run, pre = null) {
   resetEntities();
   liveCaps = null;
   lastCapTime = null;
-  let demo;
+  const live: Capture[] = [];
+  let demo: Recording;
   try {
     demo = withRecording(() => {
-      liveCaps = [];
+      liveCaps = live;
       run();
-    }, pre === null ? null : () => pre());
+    }, pre);
   } finally {
     cl.modelPrecache = savedModels;
   }
-  const live = liveCaps;
   liveCaps = null;
   const liveTes = teLog.slice();
   teLog.length = 0;
@@ -1666,7 +1795,7 @@ function roundTrip(run, pre = null) {
   return { live, played, liveTes, playedTes };
 }
 
-const ent5 = (w) => {
+const ent5: Write = (w) => {
   w.byte(PE_FRAME | PE_ORIGIN1 | PE_MOREBITS);
   w.byte((PE_MODEL | PE_SKIN | PE_EFFECTS | PE_ALPHA) >> 8);
   w.short(300);
@@ -1677,7 +1806,7 @@ const ent5 = (w) => {
   w.byte(77);
 };
 
-const player0 = (extra = {}) => ({
+const player0 = (extra: Partial<PlayerInfo> = {}): PlayerInfo => ({
   slot: 0,
   origin: [100, 200, 300.125],
   frame: 7,
@@ -1688,7 +1817,7 @@ const player0 = (extra = {}) => ({
   alpha: 0,
   ...extra,
 });
-const player1 = (extra = {}) => ({
+const player1 = (extra: Partial<PlayerInfo> = {}): PlayerInfo => ({
   slot: 1,
   origin: [-50, 60, 70],
   frame: 300,
@@ -1700,7 +1829,7 @@ const player1 = (extra = {}) => ({
   ...extra,
 });
 
-function sendTe(type, coords = 3, extra = 0) {
+function sendTe(type: number, coords = 3, extra = false) {
   const w = writer();
   w.byte(protocol.svc_temp_entity);
   w.byte(type);
@@ -1713,7 +1842,7 @@ function sendTe(type, coords = 3, extra = 0) {
   parse(w.b);
 }
 
-function sendStat(index, value) {
+function sendStat(index: number, value: number) {
   const w = writer();
   w.byte(protocol.svc_updatestat);
   w.byte(index);
@@ -1721,7 +1850,7 @@ function sendStat(index, value) {
   parse(w.b);
 }
 
-const BASE5 = {
+const BASE5: Baseline = {
   model: 3,
   frame: 1,
   colormap: 0,
@@ -1765,7 +1894,7 @@ Deno.test("a recording played back in Icaro matches the live client, across a le
     ]);
     sendTe(3);
     sendTe(5, 6);
-    sendTe(12, 3, 1);
+    sendTe(12, 3, true);
     snapshot(1, [], []); // the same time: not recorded
     snapshot(2, [player0({ origin: [101, 200, 300], frame: 8 })], [
       { num: 5, write: ent5 },
@@ -1845,8 +1974,8 @@ Deno.test("a recording begun in the middle of a game plays back as the live clie
     baseline(5, BASE5);
     cls.signon = SIGNONS;
     cl.scores = [
-      { name: "Ranger", frags: 12, colors: 0x12 },
-      { name: "Bot", frags: -3, colors: 0x34 },
+      { name: "Ranger", entertime: 0, frags: 12, colors: 0x12 },
+      { name: "Bot", entertime: 0, frags: -3, colors: 0x34 },
     ];
     cl.stats[40] = cl.statsf[40] = 7;
     cl.stats[14] = 55;
@@ -1859,7 +1988,13 @@ Deno.test("a recording begun in the middle of a game plays back as the live clie
 Deno.test("a recording made over a lossy link, of deltas and a refused snapshot, plays to its end as the live client saw it", () => {
   // revision 21: a datagram whose players are deltas from the snapshot
   // `age` before it, with its packet entities unchanged from that one
-  const deltaSnapshot = (time, age, players, capture = true) => {
+  type Delta = [slot: number, flags: number, write: Write];
+  const deltaSnapshot = (
+    time: number,
+    age: number,
+    players: Delta[],
+    capture = true,
+  ) => {
     const w = writer();
     w.byte(protocol.svc_time);
     w.float(time);
@@ -1878,7 +2013,7 @@ Deno.test("a recording made over a lossy link, of deltas and a refused snapshot,
     parse(w.b);
     if (capture) captureLive(time);
   };
-  const same = (slot) => [slot, 0, () => {}];
+  const same = (slot: number): Delta => [slot, 0, () => {}];
   const { live, played } = roundTrip(() => {
     snapshot(1, [player0(), player1()], [{ num: 5, write: ent5 }]);
     deltaSnapshot(1.1, 1, [[0, PF_ORIGIN1, (w) => w.float(101)], same(1)]);
@@ -1898,8 +2033,8 @@ Deno.test("a recording made over a lossy link, of deltas and a refused snapshot,
     deltaSnapshot(1.5, 2, [same(0), [1, PF_FRAME, (w) => w.short(302)]]);
   });
   assertEqual(live.length, 5, "live snapshots, the refused one left out");
-  assertEqual(live[1].players[0].origin[0], 101, "the delta's origin");
-  assertEqual(live[2].players[0].origin[0], 102, "the refused one dropped");
-  assertEqual(live[4].players[1].frame, 302, "a delta from an older base");
+  assertEqual(live[1].players[0]?.origin[0], 101, "the delta's origin");
+  assertEqual(live[2].players[0]?.origin[0], 102, "the refused one dropped");
+  assertEqual(live[4].players[1]?.frame, 302, "a delta from an older base");
   compareCaps(live, played, "lossy link");
 });

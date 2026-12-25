@@ -3,9 +3,8 @@
 // is called with, and the replies dropped with the program. The port is a
 // fake; the program is built by synthetic_progs.ts and the builtin is called
 // through the client VM's table, as the interpreter does.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertExists } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -15,6 +14,8 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
+import { required } from "../../support/required.ts";
+import { callBuiltin, inVM } from "../../support/csqc_vm.ts";
 import {
   clCsqcUriFrame,
   clLoadCSProgsFrom,
@@ -32,33 +33,29 @@ import { cmdExists } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { uriPort } from "../../../src/platform/ports/uri_port.ts";
+import {
+  uriPort,
+  type UriReply,
+} from "../../../src/platform/ports/uri_port.ts";
 import {
   OFS_PARM0,
   OFS_RETURN,
   OP_DONE,
   OP_STORE_F,
 } from "../../../src/vm/opcodes.ts";
-import {
-  clQcvm,
-  prGlobalFloat,
-  prGlobalInt,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-  prSwitchQCVM,
-} from "../../../src/vm/progs.ts";
+import { clQcvm, prGlobalFloat, prGlobalInt } from "../../../src/vm/progs.ts";
 import {
   pfBufCreate,
   prStrbufOf,
   prStrbufPush,
 } from "../../../src/vm/string_buffer.ts";
-import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
 
-await TD_WithBasePak((pak) =>
+await TD_WithBasePak((pak: string) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
 const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+assertExists(serverWorker, "the server runs in its Worker");
 globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
@@ -100,35 +97,30 @@ function load({ downloaded = false, callback = true, tag = 0 } = {}) {
   };
 }
 
-function inVM(fn) {
-  prSwitchQCVM(clQcvm);
-  try {
-    return fn();
-  } finally {
-    prSwitchQCVM(null);
-  }
+/** Calls uri_get (or uri_post's name) with strings and a float id; returns what it returned */
+function call(
+  url: string,
+  id: number,
+  ...rest: (number | string)[]
+): number {
+  const parms = rest.map((p) => typeof p === "number" ? p : { s: p });
+  return callBuiltin(URI_GET, { s: url }, id, ...parms).f;
 }
 
-/** Calls uri_get (or uri_post's name) with strings and a float id; returns what it returned */
-function call(url, id, ...rest) {
-  return inVM(() => {
-    prSetGlobalInt(OFS_PARM0, prAppendString(url));
-    prSetGlobalFloat(OFS_PARM0 + 3, id);
-    rest.forEach((p, k) => {
-      const ofs = OFS_PARM0 + (k + 2) * 3;
-      if (typeof p === "number") prSetGlobalFloat(ofs, p);
-      else prSetGlobalInt(ofs, prAppendString(p));
-    });
-    clQcvm.prArgc = 2 + rest.length;
-    clQcvm.prBuiltins[URI_GET]();
-    return prGlobalFloat(OFS_RETURN);
-  });
+/** A request of the program's, which `resolve` answers */
+interface PortRequest {
+  method: "GET" | "POST";
+  url: string;
+  mimetype: string;
+  body: Uint8Array | null;
+  maxBytes: number;
+  resolve: (reply: UriReply) => void;
 }
 
 /** A port whose requests wait until the test answers them */
-async function withPort(fn) {
-  const saved = [uriPort.origin, uriPort.request];
-  const requests = [];
+async function withPort(fn: (requests: PortRequest[]) => void | Promise<void>) {
+  const saved = { ...uriPort };
+  const requests: PortRequest[] = [];
   uriPort.origin = () => ORIGIN;
   uriPort.request = (method, url, mimetype, body, maxBytes) =>
     new Promise((resolve) => {
@@ -139,7 +131,7 @@ async function withPort(fn) {
     csqcUriForget();
     return await fn(requests);
   } finally {
-    [uriPort.origin, uriPort.request] = saved;
+    Object.assign(uriPort, saved);
     pr_enable_uriget.string = savedUri;
     pr_enable_uriget.value = Number(savedUri);
     clShutdownCSProgs();
@@ -147,8 +139,8 @@ async function withPort(fn) {
   }
 }
 
-function captured(fn) {
-  const lines = [];
+function captured(fn: () => void): string {
+  const lines: string[] = [];
   conSetAgentHook((txt) => lines.push(txt));
   try {
     fn();
@@ -159,11 +151,18 @@ function captured(fn) {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const bytes = (s) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
+const bytes = (s: string) =>
+  Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
 
 /** Records what URI_Get_Callback is called with, instead of running it */
 function recording() {
-  const calls = [];
+  const calls: {
+    fnum: number;
+    id: number;
+    code: number;
+    body: string | null;
+    length: number;
+  }[] = [];
   const real = csqcUri.execute;
   csqcUri.execute = (fnum) => {
     calls.push({
@@ -176,7 +175,7 @@ function recording() {
       length: prGlobalFloat(OFS_PARM0 + 9),
     });
   };
-  return { calls, restore: () => csqcUri.execute = real };
+  return { calls, restore: () => (csqcUri.execute = real) };
 }
 
 Deno.test("uri_get asks the program's own origin without approval", async () => {
@@ -240,7 +239,10 @@ Deno.test("uri_post sends the type and the data, and uri_get's name does the sam
     assertEqual(call(ORIGIN + "/p", 1, "text/plain", "a=1&b=\xe9"), 1);
     assertEqual(requests[0].method, "POST");
     assertEqual(requests[0].mimetype, "text/plain");
-    assertEqual(Array.from(requests[0].body).join(), "97,61,49,38,98,61,233");
+    assertEqual(
+      Array.from(required(requests[0].body)).join(),
+      "97,61,49,38,98,61,233",
+    );
     requests[0].resolve({ status: 200, body: null });
     await tick();
   });
@@ -358,7 +360,7 @@ Deno.test("uri_post sends a string buffer's strings joined, and refuses a buffer
       clQcvm.prArgc = 0;
       pfBufCreate();
       const h = prGlobalFloat(OFS_RETURN);
-      const buf = prStrbufOf(h);
+      const buf = required(prStrbufOf(h));
       prStrbufPush(buf, "a=1");
       buf.push(null);
       prStrbufPush(buf, "b=2");
@@ -366,7 +368,10 @@ Deno.test("uri_post sends a string buffer's strings joined, and refuses a buffer
     });
     assertEqual(call(ORIGIN + "/", 1, "text/plain", "&", handle), 1);
     assertEqual(requests[0].method, "POST");
-    assertEqual(new TextDecoder().decode(requests[0].body), "a=1&b=2");
+    assertEqual(
+      new TextDecoder().decode(required(requests[0].body)),
+      "a=1&b=2",
+    );
     captured(() => {
       assertEqual(call(ORIGIN + "/", 2, "text/plain", "&", 99), 0);
     });
@@ -378,7 +383,7 @@ Deno.test("uri_post sends a string buffer's strings joined, and refuses a buffer
       clQcvm.prArgc = 0;
       pfBufCreate();
       const h = prGlobalFloat(OFS_RETURN);
-      const buf = prStrbufOf(h);
+      const buf = required(prStrbufOf(h));
       for (let i = 0; i < 65536; i++) prStrbufPush(buf, "ab");
       return h;
     });

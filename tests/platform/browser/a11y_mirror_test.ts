@@ -1,5 +1,3 @@
-// @ts-nocheck: converted from JavaScript, not typed yet
-
 import {
   A11Y_ANNOUNCE_MS,
   A11Y_MENU_POLL_MS,
@@ -7,6 +5,7 @@ import {
   A11Y_REPEAT_MS,
   a11yCenterPrint,
   a11yFrame,
+  type A11yGame,
   a11yInit,
   a11yPrompt,
   a11yRowText,
@@ -14,24 +13,51 @@ import {
   a11yShutdown,
 } from "../../../src/platform/browser/a11y_mirror.ts";
 import { agentCleanText } from "../../../apps/headless/agent/api.ts";
-import { assert, assertEqual, assertJson } from "../../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertJson,
+} from "../../support/assert.ts";
 
-const assertEquals = (a, b) =>
+type Sources = Parameters<typeof a11yInit>[0];
+type Row = Parameters<typeof a11yRowText>[0];
+/** grab is false when absent */
+type Menu = Omit<ReturnType<Sources["menu"]>, "grab"> & { grab?: boolean };
+
+const assertEquals = (a: unknown, b: unknown) =>
   typeof b === "object" ? assertJson(a, b) : assertEqual(a, b);
+
+interface FakeElement {
+  id: string;
+  textContent: string;
+  hidden: boolean;
+  tagName: string;
+  style: { cssText: string };
+  attributes: Record<string, string>;
+  children: FakeElement[];
+  parent: FakeElement | null;
+  /** every textContent written */
+  history: string[];
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  appendChild(child: FakeElement): void;
+  remove(): void;
+  focus(): void;
+  blur(): void;
+}
 
 // A document with the few things the mirror uses; writes counts every change
 function fakeDocument() {
-  const doc = { writes: 0, elements: [], activeElement: null };
-
-  function element(tag) {
+  function element(tag: string): FakeElement {
     let text = "", hidden = false, id = "";
-    const el = {
+    const el: FakeElement = {
       tagName: tag.toUpperCase(),
       style: { cssText: "" },
       attributes: {},
       children: [],
       parent: null,
-      history: [], // every textContent written
+      history: [],
       get id() {
         return id;
       },
@@ -68,6 +94,7 @@ function fakeDocument() {
         doc.writes++;
       },
       remove() {
+        assertExists(el.parent);
         const at = el.parent.children.indexOf(el);
         el.parent.children.splice(at, 1);
         doc.writes++;
@@ -79,23 +106,34 @@ function fakeDocument() {
         if (doc.activeElement === el) doc.activeElement = doc.body;
       },
     };
-    doc.elements.push(el);
     return el;
   }
 
-  doc.createElement = element;
-  doc.body = element("body");
-  doc.activeElement = doc.body;
-  doc.byId = (id) => {
-    const find = (el) =>
-      el.id === id ? el : el.children.map(find).find((c) => c !== undefined);
-    return find(doc.body);
+  const body = element("body");
+  const doc = {
+    writes: 0,
+    body,
+    activeElement: body,
+    createElement: element,
+    byId(id: string): FakeElement {
+      const find = (el: FakeElement): FakeElement | undefined =>
+        el.id === id ? el : el.children.map(find).find((c) => c !== undefined);
+      const found = find(body);
+      assertExists(found, id);
+      return found;
+    },
   };
   return doc;
 }
 
 // A row as the menu port has it (game_module.ts ClientMenuRow)
-const row = (id, label, value = null, kind = "button", extra = {}) => ({
+const row = (
+  id: string,
+  label: string,
+  value: string | null = null,
+  kind = "button",
+  extra: Partial<Row> = {},
+): Row => ({
   id,
   label,
   kind,
@@ -105,15 +143,28 @@ const row = (id, label, value = null, kind = "button", extra = {}) => ({
   caret: null,
   ...extra,
 });
-const slider = (id, label, value, min, max) =>
-  row(id, label, String(value), "slider", { min, max });
+const slider = (
+  id: string,
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+) => row(id, label, String(value), "slider", { min, max });
+
+interface State extends Omit<A11yGame, CountedInSetup> {
+  /** the open menu */
+  menu: Menu | null;
+  menuReads: number;
+  demo: boolean;
+}
+type CountedInSetup = "kills" | "monsters" | "secrets" | "totalSecrets";
 
 // The mirror over a fake page and a game the test changes
 function setup() {
   a11yShutdown();
   const doc = fakeDocument();
-  const state = {
-    menu: null, // { name, cursor, grab, rows } while a menu is open
+  const state: State = {
+    menu: null,
     menuReads: 0,
     demo: false,
     level: null,
@@ -126,6 +177,7 @@ function setup() {
     menuOpen: () => state.menu !== null,
     menu: () => {
       state.menuReads++;
+      assertExists(state.menu);
       return { grab: false, ...state.menu };
     },
     game: (out) => {
@@ -153,7 +205,7 @@ function setup() {
 }
 
 // Brightness runs from gamma 1 down to 0.5, as options.ts has it
-const options = (cursor, gamma = 0.75) => ({
+const options = (cursor: number, gamma = 0.75): Menu => ({
   name: "options",
   cursor,
   rows: [
@@ -421,7 +473,7 @@ Deno.test("a value changed under the cursor is announced, the latest only", () =
 
 Deno.test("waiting for a key binding is announced", () => {
   const { state, status } = setup();
-  const keys = (grab, value) => ({
+  const keys = (grab: boolean, value: string): Menu => ({
     name: "keys",
     cursor: 0,
     grab,
@@ -467,7 +519,7 @@ Deno.test("the quit menu has no active row; a menu without rows says so", () => 
 
 Deno.test("a menu with no cursor row is read out as it opens and changes", () => {
   const { state, status } = setup();
-  const credits = (version) => ({
+  const credits = (version: string): Menu => ({
     name: "credits",
     cursor: -1,
     rows: [
