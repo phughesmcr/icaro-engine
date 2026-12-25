@@ -21,10 +21,10 @@ export class FakeWebSocket {
   readyState = CONNECTING;
   bufferedAmount = 0;
   binaryType: BinaryType = "blob";
-  onopen: ((event: { type: "open" }) => void) | null = null;
+  onopen: ((event: { type: string }) => void) | null = null;
   onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
   onclose: ((event: { code: number; reason: string }) => void) | null = null;
-  onerror: ((event: { type: "error" }) => void) | null = null;
+  onerror: ((event: { type: string }) => void) | null = null;
   peer: FakeWebSocket | null = null;
   /** every message passed to send(), as copies */
   readonly sent: (string | Uint8Array<ArrayBuffer>)[] = [];

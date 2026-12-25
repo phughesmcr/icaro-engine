@@ -62,9 +62,9 @@ export class FakeRTCDataChannel {
   readyState: RTCDataChannelState = "connecting";
   bufferedAmount = 0;
   binaryType: BinaryType = "blob";
-  onopen: ((event: { type: "open" }) => void) | null = null;
+  onopen: ((event: { type: string }) => void) | null = null;
   onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
-  onclose: ((event: { type: "close" }) => void) | null = null;
+  onclose: ((event: { type: string }) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   peer: FakeRTCDataChannel | null = null;
   /** every message passed to send(), as copies */
