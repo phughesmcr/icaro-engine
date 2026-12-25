@@ -804,6 +804,59 @@ Deno.test("while the page has the pad the game gets nothing, nor what is held as
   }
 });
 
+Deno.test("a button held as the states are cleared sends its key up, then nothing until it is pressed again", () => {
+  const { keyEvent } = inWebPort;
+  const { mapping } = pad;
+  const sent = [];
+  const press = (index, isDown) =>
+    pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+  const frame = () => {
+    sent.length = 0;
+    input.inCommands();
+    return sent.join(" ");
+  };
+  // A to the right stick's click, the D-pad and the button after the standard 17
+  const indices = [...Array(16).keys(), 17];
+  try {
+    withPad({}, () => {
+      inWebPort.keyEvent = (key, down) => sent.push((down ? "+" : "-") + key);
+      pad.mapping = "standard";
+      for (const index of indices) {
+        keyState.keyDest = keyCodes.key_game;
+        press(index, true);
+        const down = frame();
+        assert(/^\+\d+$/.test(down), `button ${index} sends a key: ${down}`);
+
+        sent.length = 0;
+        input.inClearAllStates();
+        assert(sent.includes(down.replace("+", "-")), `${index}: key up`);
+
+        assertEqual(frame(), "", `${index}: still held`);
+        // Start opened the menu, which cleared the states
+        keyState.keyDest = keyCodes.key_menu;
+        assertEqual(frame(), "", `${index}: held in the menu`);
+        // cleared again while held off (blur, then the page is hidden)
+        input.inClearAllStates();
+        assertEqual(frame(), "", `${index}: after a second clear`);
+        keyState.keyDest = keyCodes.key_game;
+        press(index, false);
+        assertEqual(frame(), "", `${index}: let go`);
+
+        press(index, true);
+        assertEqual(frame(), down, `${index}: the next press`);
+        press(index, false);
+        assertEqual(frame(), down.replace("+", "-"), `${index}: its release`);
+      }
+    });
+  } finally {
+    inWebPort.keyEvent = keyEvent;
+    pad.mapping = mapping;
+    for (const index of indices) press(index, false);
+    delete pad.buttons[17];
+    input.inCommands();
+  }
+});
+
 Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the sticks", () => {
   const sens = cvar.cvarFindVar("joy_sensitivity_yaw");
   const swap = cvar.cvarFindVar("joy_swapmovelook");
