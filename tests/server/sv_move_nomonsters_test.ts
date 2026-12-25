@@ -29,6 +29,7 @@ import { monsterMoveDeps } from "../../src/server/monster_move.ts";
 import { makeHull } from "../support/hull.ts";
 import { makeClient } from "../support/sv_client_fixtures.ts";
 import { zeroedGlobals } from "../support/vm_words.ts";
+await import("../support/server_calls.ts");
 
 function axisPlane(type: number, dist: number) {
   const normal = new Float32Array(3);
@@ -208,6 +209,10 @@ Deno.test("SV_CheckBottom wants a floor under the middle, not only the corners",
   assert(
     checkBottomAt([0, 0, 24], false, splitFloorHull()) === false,
     "over a drop between two floors",
+  );
+  assert(
+    checkBottomAt([0, 0, 24], true, splitFloorHull()) === false,
+    "nor is a monster in the drop a floor",
   );
 });
 

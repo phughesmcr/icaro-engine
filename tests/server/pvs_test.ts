@@ -71,6 +71,7 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     assert(org[0] === 0, "the view origin is left alone");
 
     // its camera moves with the viewer, at paralax: x 60, then 40
+    // as Quakespasm-Spiked; FTEQW adds only the fixed point
     for (const [x, seen] of [[-80, 3], [-120, 1]]) {
       org[0] = x;
       pvs = svFatPVS(org);
