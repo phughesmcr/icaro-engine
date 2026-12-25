@@ -1,8 +1,9 @@
 // temp_entities.ts: beams and temporary entities.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertThrows } from "@std/assert";
-import { assertEqual } from "../../support/assert.ts";
+import type { SizeBuf } from "../../../src/net/sizebuf.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { makeHull } from "../../support/hull.ts";
@@ -25,6 +26,10 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../../src/sim/model/bspfile.ts"
 );
 await import("../../support/model_bind.ts");
+const { makeModel } = await import("../../support/render_fakes.ts");
+
+/** Writes part of a message */
+type Write = (m: SizeBuf) => void;
 
 Deno.test("beam roll is fixed for a given cl.time", () => {
   clTEntSRand(1234);
@@ -53,7 +58,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     viewentity: cl.viewentity,
   };
   try {
-    b.model = { name: "progs/bolt.mdl" };
+    b.model = makeModel({ name: "progs/bolt.mdl" });
     b.entity = 1;
     cl.viewentity = 2;
     cl.time = 10.5;
@@ -94,7 +99,7 @@ Deno.test("CL_UpdateTEnts starts the local player's beam at the origin it is giv
     origin: Array.from(client.clEntities[1].origin),
   };
   try {
-    b.model = { name: "progs/bolt.mdl" };
+    b.model = makeModel({ name: "progs/bolt.mdl" });
     b.entity = 1;
     cl.viewentity = 1;
     cl.time = 10.5;
@@ -122,15 +127,15 @@ Deno.test("CL_UpdateTEnts starts the local player's beam at the origin it is giv
 });
 
 Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () => {
-  const c = (n) => (m) => {
+  const c = (n: number): Write => (m) => {
     for (let i = 0; i < n; i++) msgIo.msgWriteCoord(m, 8);
   };
-  const b = (n) => (m) => {
+  const b = (n: number): Write => (m) => {
     for (let i = 0; i < n; i++) msgIo.msgWriteByte(m, 1);
   };
-  const short = (m) => msgIo.msgWriteShort(m, 1);
-  const name = (m) => msgIo.msgWriteString(m, "progs/none.mdl");
-  const layouts = [
+  const short: Write = (m) => msgIo.msgWriteShort(m, 1);
+  const name: Write = (m) => msgIo.msgWriteString(m, "progs/none.mdl");
+  const layouts: [type: number, ...fields: Write[]][] = [
     [te.TENEH_LIGHTNING4, name, short, c(6)],
     [te.TEFTE_GUNSHOT_COUNT, b(1), c(3)],
     [te.TEDP_PARTICLERAIN, c(9), short, b(1)],
@@ -170,7 +175,7 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
 Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
   const saved = msgState.netMessage;
   const run = clParticles.runParticleEffect;
-  const calls = [];
+  const calls: string[] = [];
   try {
     clParticles.runParticleEffect = (org, _dir, color, count) =>
       calls.push([...org, color, count].join());
@@ -195,7 +200,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
   const saved = msgState.netMessage;
   const sb = new sizebuf.SizeBuf();
   sizebuf.szAlloc(sb, 64);
-  const spawned = (type) => {
+  const spawned = (type: number) => {
     sizebuf.szClear(sb);
     msgIo.msgWriteByte(sb, type);
     for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(sb, 8);
@@ -230,7 +235,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
   const saved = msgState.netMessage;
   const sb = new sizebuf.SizeBuf();
   sizebuf.szAlloc(sb, 64);
-  const spawned = (type, rest) => {
+  const spawned = (type: number, rest: Write) => {
     script.particles.count = 0;
     sizebuf.szClear(sb);
     msgIo.msgWriteByte(sb, type);
@@ -240,7 +245,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
     clParseTEnt();
     return script.particles.count;
   };
-  const bytes = (...values) => (m) => {
+  const bytes = (...values: number[]): Write => (m) => {
     for (const v of values) msgIo.msgWriteByte(m, v);
   };
   try {
@@ -260,7 +265,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
     assertEqual(spawned(te.TEDP_BLOOD, bytes(0, 0, 1, 1)), 1);
     assertEqual(spawned(te.TEDP_SPARK, bytes(0, 0, 1, 1)), 2);
     assertEqual(spawned(te.TEDP_SMALLFLASH, bytes()), 3);
-    const jet = (m) => {
+    const jet: Write = (m) => {
       for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 0);
       msgIo.msgWriteByte(m, 1);
     };
@@ -274,24 +279,24 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
 });
 
 /** All that is below z 0 is solid */
-function floorWorld() {
+function floorWorld(): Model {
   const plane = {
     normal: new Float32Array([0, 0, 1]),
     dist: 0,
     type: 2,
     signbits: 0,
   };
-  return {
+  return makeModel({
     name: "maps/floor.bsp",
     hulls: [makeHull({
       clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
       planes: [plane],
       firstclipnode: 0,
       lastclipnode: 0,
-      clip_mins: new Float32Array(3),
-      clip_maxs: new Float32Array(3),
+      clipMins: new Float32Array(3),
+      clipMaxs: new Float32Array(3),
     })],
-  };
+  });
 }
 
 Deno.test("a lightning beam with particle effects marks its impact and is drawn with them, not bolts", async () => {
@@ -321,7 +326,7 @@ Deno.test("a lightning beam with particle effects marks its impact and is drawn 
   const names = () =>
     Array.from(
       { length: script.particles.count },
-      (_, n) => script.particles.type[n].name,
+      (_, n) => script.particles.type[n]?.name,
     );
   const update = () => {
     clState.clNumvisedicts = 0;
@@ -406,6 +411,7 @@ Deno.test("a temp entity spawned by name takes its arguments, and an unknown nam
     for (const b of client.clBeams) b.model = null;
     assertEqual(clSpawnTEnt("te_lightning4", args), true);
     const beam = client.clBeams.find((b) => b.model !== null);
+    assertExists(beam, "a beam");
     assertEqual(beam.entity, -7, "the program's own owner, never the view's");
     assertEqual(beam.start[2], 64);
     assertEqual(clSpawnTEnt("te_nothing", args), false);
@@ -427,10 +433,12 @@ Deno.test("a lightning beam's model from a stored pak is drawn from the next bea
   );
   await TD_MountBase();
   // player.mdl's bytes under a name nothing else has, in a pak that holds no model
+  const player = comFindFile("progs/player.mdl");
+  assertExists(player, "player.mdl");
   const name = "progs/stored_beam.mdl";
   const damaged = "maps/__damaged_beam.bsp";
   await addStoredPak([
-    [name, comFindFile("progs/player.mdl").data.slice()],
+    [name, player.data.slice()],
     [damaged, new Uint8Array(40000).fill(9)],
   ]);
   assertEqual(comFileUnfetched(name), true, "not read at mount");

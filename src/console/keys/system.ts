@@ -480,7 +480,7 @@ export function keyEvent(key: number, down: boolean, text?: number): void {
   // QuakeSpasm Key_Console and Key_Message: KP_ENTER is Enter. Here every
   // keypad key that reaches the console or chat is its plain key. The menus
   // get the keypad key, so the Keys menu can bind it; the browser driver
-  // sends menus the plain key otherwise (web_input.ts inKeypadKey).
+  // sends menus the plain key otherwise (input/keyboard.ts inKeypadKey).
   const plain = keyState.keyDest === key_menu ? 0 : keypadPlainKey(key);
   const translatedKey = plain !== 0 ? plain : typedChar(key, text);
   const dest = keyState.keyDest;
