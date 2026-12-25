@@ -290,7 +290,7 @@ const BACKEND_FX = new Set([
 ]);
 
 /** True for three.js itself or one of its add-ons. */
-function isThree(spec: string): boolean {
+export function isThree(spec: string): boolean {
   return spec === "three" || spec.startsWith("three/");
 }
 

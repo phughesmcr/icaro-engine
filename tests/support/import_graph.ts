@@ -3,10 +3,11 @@
 // and for the room server's (dedicated_server_graph_test.ts).
 
 import { parse } from "@babel/parser";
+import { isThree } from "../../tools/layer_graph.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
-/** What the walk reads of tools/layer_graph.js's analyse() */
+/** What the walk reads of tools/layer_graph.ts's analyse() */
 interface ImportGraph {
   files: string[];
   edges: { from: string; to: string }[];
@@ -15,8 +16,8 @@ interface ImportGraph {
 /** The files reached: path -> the file that first imported it, null: entry */
 type Reached = Map<string, string | null>;
 
-/** A file's relative imports: static, re-exports and string-literal import(). */
-export function relativeImports(path: string, text: string): string[] {
+/** What a file imports: static, re-exports and string-literal import(). */
+function importSpecifiers(path: string, text: string): string[] {
   const ast = parse(text, {
     sourceType: "module",
     plugins: path.endsWith(".ts") ? ["typescript"] : [],
@@ -53,8 +54,13 @@ export function relativeImports(path: string, text: string): string[] {
     }
   };
   visit(ast.program);
+  return specs;
+}
+
+/** The files a file imports by relative path. */
+export function relativeImports(path: string, text: string): string[] {
   const out: string[] = [];
-  for (const spec of specs) {
+  for (const spec of importSpecifiers(path, text)) {
     if (!spec.startsWith("./") && !spec.startsWith("../")) continue;
     const parts = path.split("/").slice(0, -1);
     for (const s of spec.split("/")) {
@@ -101,14 +107,39 @@ export function reachableFrom(
   return seen;
 }
 
+/** The import chain from the entry to `file`. */
+function chainTo(seen: Reached, file: string): string {
+  const chain: string[] = [];
+  for (let f: string | null = file; f !== null; f = seen.get(f) ?? null) {
+    chain.unshift(f);
+  }
+  return chain.join(" -> ");
+}
+
 /** The src/games/ files in `seen`, each with its import chain. */
 export function gameChains(seen: Reached): string[] {
   return [...seen.keys()].filter((f) => f.startsWith("src/games/")).sort()
-    .map((file) => {
-      const chain: string[] = [];
-      for (let f: string | null = file; f !== null; f = seen.get(f) ?? null) {
-        chain.unshift(f);
-      }
-      return chain.join(" -> ");
-    });
+    .map((file) => chainTo(seen, file));
+}
+
+/**
+ * The files reachable from `entry`, and the import chains of those that import
+ * three.js. It parses every file, as tools/layer_graph.ts leaves out tools/ and
+ * the lobby Worker, and any import of them. `sources` replaces files' text.
+ */
+export function threeImports(
+  entry: string,
+  sources: ReadonlyMap<string, string> = new Map(),
+): { seen: Reached; chains: string[] } {
+  const seen: Reached = new Map([[entry, null]]);
+  const chains: string[] = [];
+  // seen grows as it is walked
+  for (const f of seen.keys()) {
+    const text = sources.get(f) ?? Deno.readTextFileSync(ROOT + f);
+    if (importSpecifiers(f, text).some(isThree)) chains.push(chainTo(seen, f));
+    for (const to of relativeImports(f, text)) {
+      if (!seen.has(to)) seen.set(to, f);
+    }
+  }
+  return { seen, chains };
 }
