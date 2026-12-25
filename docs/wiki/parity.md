@@ -45,6 +45,11 @@ Where Icaro keeps another engine's behaviour on purpose:
   room's parallax. Icaro's server, like Quakespasm-Spiked's, sends what is seen from
   where the camera is; FTEQW's sends what is seen from the room's fixed point, so it
   can leave out things the moved camera sees.
+- **Bouncing missiles** (`MOVETYPE_BOUNCEMISSILE`, 11). In Icaro, as in
+  Quakespasm-Spiked, gravity pulls one down and it rests on the first floor it hits. In
+  FTEQW it does neither, except with the rerelease's programs, whose gibs use 11. id's
+  released engine stops at this movetype; its unused `QUAKE2` code has no gravity for it
+  and rests it only once it bounces slower than 60 units a second.
 
 ## Not compared yet
 
