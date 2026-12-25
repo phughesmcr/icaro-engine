@@ -1,6 +1,6 @@
 // What the world shader computes for a luxel, in JS, for headless tests: the
-// formula of materials.ts _quakeLightNode over the planes' data and the
-// current uniforms. rBlendLightmaps sets those, as in a frame.
+// formula of materials/lightmap_nodes.ts _quakeLightNode over the planes' data
+// and the current uniforms. rBlendLightmaps sets those, as in a frame.
 
 import { assertExists, assertInstanceOf } from "./assert.ts";
 import type { SurfaceTable } from "../../src/sim/model/types_brush.ts";
@@ -11,7 +11,7 @@ const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
-const mats = await import("../../src/render/materials.ts");
+const mats = await import("../../src/render/materials/lightmap_nodes.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../../src/render/world_arrays.ts"
 );

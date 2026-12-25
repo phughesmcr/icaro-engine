@@ -241,7 +241,7 @@ export interface ClientServices {
   readonly drawConsoleBackground: (lines: number) => void;
   /** sLocalSound */
   readonly sLocalSound: (name: string) => void;
-  /** Web-only: the platform's pointer lock (web_input.ts) */
+  /** Web-only: the platform's pointer lock (input/mouse.ts) */
   readonly inRequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net/rooms.ts), or null for a
   // host with no lobby

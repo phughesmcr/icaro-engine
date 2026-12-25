@@ -27,7 +27,12 @@ const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const cl_input = await import("../../../src/client/input.ts");
 const cl_shared = await import("../../../src/client/cvars.ts");
-const input = await import("../../../src/platform/browser/web_input.ts");
+const input = {
+  ...await import("../../../src/platform/browser/web_input.ts"),
+  ...await import("../../../src/platform/browser/input/keyboard.ts"),
+  ...await import("../../../src/platform/browser/input/mouse.ts"),
+  ...await import("../../../src/platform/browser/input/xr_controls.ts"),
+};
 const { keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );

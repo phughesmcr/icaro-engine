@@ -43,7 +43,7 @@ const { INSTANCE_DOUBLESIZE, INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
 );
 const glquake = await import("../../src/render/definitions.ts");
 const { glGetOverbrightModels } = await import(
-  "../../src/render/materials.ts"
+  "../../src/render/materials/alias.ts"
 );
 const { gl_overbright_models } = await import(
   "../../src/render/shared/cvars.ts"

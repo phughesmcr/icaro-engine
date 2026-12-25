@@ -1,8 +1,7 @@
 // src/platform/deno/console_log.ts: the qconsole.log behind -condebug on the dedicated
 // server.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual, assertExists } from "../../support/assert.ts";
 import {
   CONSOLE_LOG_FILE,
   consoleLogOpen,
@@ -13,6 +12,7 @@ Deno.test("consoleLogOpen empties an old qconsole.log and appends in order", asy
   try {
     await Deno.writeTextFile(dir + "/" + CONSOLE_LOG_FILE, "old run\n");
     const sink = consoleLogOpen(dir);
+    assertExists(sink);
     sink("one\n");
     sink("two\n");
     assertEqual(

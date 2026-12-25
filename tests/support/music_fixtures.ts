@@ -96,7 +96,7 @@ export function makeUMX(
   typeName: string,
   version = 61,
   claimedSize = payload.length,
-): { bytes: Uint8Array; offset: number } {
+): { bytes: Uint8Array<ArrayBuffer>; offset: number } {
   const names = ["None", "Music", typeName, "IcaroTune"];
   const nameBytes: number[] = [];
   for (const name of names) {
