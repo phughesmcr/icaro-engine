@@ -3,7 +3,6 @@
 // `deno task test-net`, not `deno task test`. The room is
 // granted only 127.0.0.1:<port>, so a listener on
 // any other address stops it from starting.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { fileURLToPath } from "node:url";
 import { assert, assertEqual } from "../support/assert.ts";
@@ -42,7 +41,7 @@ function freePort() {
  * Starts a room on the pak's start map and resolves once it has spawned it,
  * with { log(), conLog(), stop() }.
  */
-async function startRoom(pak, port) {
+async function startRoom(pak: string, port: number) {
   // -condebug's log goes to the id1/ beside the pak
   const logDir = pak.slice(0, pak.lastIndexOf("/")) + "/id1";
   await Deno.mkdir(logDir);
@@ -73,13 +72,13 @@ async function startRoom(pak, port) {
   }).spawn();
 
   let log = "";
-  const collect = async (stream) => {
+  const collect = async (stream: ReadableStream<Uint8Array<ArrayBuffer>>) => {
     for await (const text of stream.pipeThrough(new TextDecoderStream())) {
       log += text;
     }
   };
   const output = [collect(child.stdout), collect(child.stderr)];
-  let exited = false;
+  let exited = false as boolean; // set later, so not narrowed to false
   child.status.then(() => exited = true);
 
   const stop = async () => {
@@ -101,10 +100,10 @@ async function startRoom(pak, port) {
 }
 
 /** A way to the room on which every byte is ms late, each way, in order */
-function lagProxy(port, ms) {
+function lagProxy(port: number, ms: number) {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const conns = [];
-  const forward = async (from, to) => {
+  const conns: Deno.Conn[] = [];
+  const forward = async (from: Deno.Conn, to: Deno.Conn) => {
     const writer = to.writable.getWriter();
     let written = Promise.resolve();
     try {
@@ -151,15 +150,26 @@ function lagProxy(port, ms) {
  */
 function slowReliable() {
   const Real = globalThis.WebSocket;
-  const hold = { send: 0, receive: 0, swallow: "", lagRate: 0 };
-  // messages held back on receive arrive in the order they came, and by
-  // hold.release at the latest
-  hold.release = Infinity;
+  const hold = {
+    send: 0,
+    receive: 0,
+    swallow: "",
+    lagRate: 0,
+    // messages held back on receive arrive in the order they came, and by
+    // then at the latest
+    release: Infinity,
+    restore: () => {
+      globalThis.WebSocket = Real;
+    },
+  };
   let arrived = Promise.resolve();
   let waiting = 0;
-  const reliable = (data) => new Uint8Array(data)[0] === WS_CHANNEL_RELIABLE;
+  const reliable = (data: Uint8Array) => data[0] === WS_CHANNEL_RELIABLE;
   globalThis.WebSocket = class extends Real {
-    send(data) {
+    override send(data: Parameters<WebSocket["send"]>[0]) {
+      if (!(data instanceof Uint8Array)) {
+        throw new TypeError("the driver sends its messages as Uint8Arrays");
+      }
       if (!reliable(data)) return super.send(data);
       const text = new TextDecoder().decode(data);
       if (hold.swallow !== "" && text.includes(hold.swallow)) return;
@@ -171,10 +181,14 @@ function slowReliable() {
         if (this.readyState === Real.OPEN) super.send(copy);
       }, ms);
     }
-    set onmessage(handler) {
+    override set onmessage(handler: WebSocket["onmessage"]) {
       super.onmessage = handler === null ? null : (event) => {
-        if (!reliable(event.data)) return handler(event);
-        if (hold.receive === 0 && waiting === 0) return handler(event);
+        if (!reliable(new Uint8Array(event.data))) {
+          return handler.call(this, event);
+        }
+        if (hold.receive === 0 && waiting === 0) {
+          return handler.call(this, event);
+        }
         const due = performance.now() + hold.receive;
         waiting++;
         arrived = arrived.then(async () => {
@@ -183,25 +197,25 @@ function slowReliable() {
           }
 
           waiting--;
-          handler(event);
+          handler.call(this, event);
         });
       };
     }
   };
-  hold.restore = () => globalThis.WebSocket = Real;
   return hold;
 }
 
 const ackedOrigin = () =>
   clGetFrame(clGetIncomingSequence()).playerstate.origin;
 
-const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const distance = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 Deno.test("a headless client joins a room over WebSocket, moves and predicts", async () => {
-  await TD_WithBasePak(async (pak) => {
+  await TD_WithBasePak(async (pak: string) => {
     const port = freePort();
     const room = await startRoom(pak, port);
-    let lag = null;
+    let lag: ReturnType<typeof lagProxy> | null = null;
     const slow = slowReliable();
     try {
       assertEqual(

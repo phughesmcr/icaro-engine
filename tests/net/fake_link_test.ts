@@ -1,9 +1,17 @@
 // net/fake_link.ts's fake network cvars (net_fakelag, net_fakejitter, net_fakeloss,
 // net_fakeseed) and the message counters net_stats prints. Its own file because
 // netInit needs a fake remote transport registered before it runs.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+  assertInstanceOf,
+  assertJson,
+} from "../support/assert.ts";
+import { fakeNetDriver, fakeWsTransport } from "../support/fake_net_driver.ts";
+import type { NetSent, QSocket, SizeBufLike } from "../../src/net/framing.ts";
+import type { NetSocket } from "../../src/net/socket.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -41,16 +49,32 @@ const FAKE_CVARS = [
 ];
 
 let now = 100;
+/** 1 reliable, 2 unreliable */
+type MessageType = 1 | 2;
+
+/** What the engine has handed the fake transport: a message, or the close */
+interface Sent {
+  type: MessageType | "close";
+  id: number;
+  size: number;
+  time: number;
+}
+
+/** A message the client has read */
+interface Received {
+  type: MessageType;
+  id: number;
+  time: number;
+}
+
 /** What the fake transport has waiting for the client */
-const inbox = [];
-/** What the engine has handed the fake transport */
-const outbox = [];
+const inbox: { type: MessageType; data: Uint8Array }[] = [];
+const outbox: Sent[] = [];
 let remoteClosed = false;
 /** The socket the fake transport's server side hands out next */
-let incoming = null;
+let incoming: NetSocket | null = null;
 
-const driver = {
-  name: "Fake",
+const driver = fakeNetDriver({
   initialized: false,
   init: () => true,
   listen: () => {},
@@ -71,36 +95,35 @@ const driver = {
   sendUnreliableMessage: (sock, data) => record(sock, 2, data),
   canSendMessage: () => true,
   canSendUnreliableMessage: () => true,
-  close: () => outbox.push({ type: "close" }),
-  shutdown: () => {},
-};
+  close: () => {
+    outbox.push({ type: "close", id: -1, size: 0, time: now });
+  },
+});
 
-function record(sock, type, data) {
-  const sequence = sock.sendSequence;
-  sock.sendSequence = (sequence + 1) | 0;
-  outbox.push({
-    type,
-    id: id(data.data),
-    size: data.cursize,
-    time: now,
-    sequence,
-    bytes: data.data.slice(0, data.cursize),
-  });
+function record(sock: QSocket, type: MessageType, data: SizeBufLike): NetSent {
+  sock.sendSequence = (sock.sendSequence + 1) | 0;
+  outbox.push({ type, id: id(data.data), size: data.cursize, time: now });
   return 1;
 }
 
-const id = (bytes) => bytes[0] | (bytes[1] << 8);
+const id = (bytes: Uint8Array) => bytes[0] | (bytes[1] << 8);
 
-function message(n, size = 8) {
+function message(n: number, size = 8): SizeBufLike {
   const data = new Uint8Array(size);
   data[0] = n & 0xff;
   data[1] = n >> 8;
-  return { data, cursize: size };
+  return {
+    allowoverflow: false,
+    overflowed: false,
+    data,
+    maxsize: size,
+    cursize: size,
+  };
 }
 
-function quietly(fn) {
+function quietly(fn: () => void): string {
   const original = console.log;
-  const lines = [];
+  const lines: string[] = [];
   console.log = (...args) => lines.push(args.join(" "));
   try {
     fn();
@@ -118,12 +141,7 @@ if (serverState.svs !== null) {
 }
 sys.sysSetClockOverride(() => now);
 netSetBrowserTransports({
-  ws: {
-    driver,
-    available: () => true,
-    isWebSocketURL: () => true,
-    toWebSocketURL: (url) => url,
-  },
+  ws: fakeWsTransport({ driver }),
 });
 quietly(() => {
   cmd.cbufInit();
@@ -131,19 +149,26 @@ quietly(() => {
   netInit();
 });
 
-function setFake(lag, jitter, loss, seed = 7) {
+function setFake(lag: number, jitter: number, loss: number, seed = 7): void {
   cvar.cvarSetValue("net_fakelag", lag);
   cvar.cvarSetValue("net_fakejitter", jitter);
   cvar.cvarSetValue("net_fakeloss", loss);
   cvar.cvarSetValue("net_fakeseed", seed);
 }
 
+/** netConnect's socket, from a driver that connects at once */
+function connect(host: string): NetSocket {
+  const sock = netConnect(host);
+  assertInstanceOf(sock, net.NetSocket);
+  return sock;
+}
+
 /** Runs fn with a fresh remote connection, then closes it and resets */
-function withConnection(fn) {
+function withConnection(fn: (sock: NetSocket) => void): void {
   inbox.length = 0;
   outbox.length = 0;
   remoteClosed = false;
-  const sock = netConnect("ws://example.test");
+  const sock = connect("ws://example.test");
   try {
     fn(sock);
   } finally {
@@ -153,8 +178,8 @@ function withConnection(fn) {
 }
 
 /** Reads everything due now */
-function drain(sock) {
-  const got = [];
+function drain(sock: NetSocket): Received[] {
+  const got: Received[] = [];
   for (;;) {
     const type = netGetMessage(sock);
     if (type !== 1 && type !== 2) return got;
@@ -165,16 +190,29 @@ function drain(sock) {
 const STEPS = 400;
 const STEP = 0.005;
 
+/** A message, and how long after its own send it came */
+interface Timed {
+  type: Sent["type"];
+  id: number;
+  delay: number;
+}
+
+/** The messages that got through, each way */
+interface RunResult {
+  sent: Timed[];
+  received: Timed[];
+}
+
 /**
  * One message each way every 5 ms, every 20th reliable, then time for the
  * last ones to arrive. Times are from each message's own send.
  */
-function run(seed) {
-  const result = { sent: [], received: [] };
+function run(seed: number): RunResult {
+  const result: RunResult = { sent: [], received: [] };
   withConnection((sock) => {
     setFake(100, 30, 25, seed);
     const start = now;
-    const sentAt = [];
+    const sentAt: number[] = [];
     for (let i = 0; i < STEPS + 40; i++) {
       now = start + i * STEP;
       netPoll();
@@ -195,11 +233,12 @@ function run(seed) {
   return result;
 }
 
-const ids = (messages) => messages.map((m) => m.id);
+const ids = (messages: { id: number }[]) => messages.map((m) => m.id);
 
 Deno.test("a seeded profile delays and drops messages in both directions", () => {
   const result = run(7);
-  for (const [name, messages] of Object.entries(result)) {
+  for (const name of ["sent", "received"] as const) {
+    const messages = result[name];
     const delays = messages.map((m) => m.delay);
     // due between lag and lag + jitter, and seen at the next 5 ms step
     assert(Math.min(...delays) >= 0.1 - 1e-9, name + ": at least the lag");
@@ -220,7 +259,7 @@ Deno.test("a seeded profile delays and drops messages in both directions", () =>
 });
 
 Deno.test("the seed fixes which messages are lost and how late they are", () => {
-  const summary = (result) =>
+  const summary = (result: RunResult) =>
     JSON.stringify(
       [result.sent, result.received].map((list) =>
         list.map((m) => [m.id, Math.round(m.delay * 1000)])
@@ -285,7 +324,7 @@ Deno.test("a full delay queue keeps every reliable, in order", () => {
 Deno.test("delayed messages of any size arrive whole as the queue wraps", () => {
   withConnection((sock) => {
     setFake(50, 0, 0);
-    const sizes = [];
+    const sizes: number[] = [];
     // about 10 MB through the 1 MB queue, never more than 5 messages waiting
     for (let i = 0; i < 500; i++) {
       sizes[i] = 4 + (i * 7919) % 40000; // past the two id bytes
@@ -309,17 +348,18 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
 });
 
 Deno.test("a connection that completes later is faked too", async () => {
-  const connect = driver.connect;
+  const driverConnect = driver.connect;
   driver.connect = () => Promise.resolve(net_qsocket.netNewQSocket(1));
   setFake(50, 0, 0);
   outbox.length = 0;
-  let sock = null;
+  let sock: NetSocket | null = null;
   try {
     sock = await netConnect("ws://example.test");
+    assertExists(sock);
     netSendUnreliableMessage(sock, message(1));
     assertEqual(outbox.length, 0, "delayed");
   } finally {
-    driver.connect = connect;
+    driver.connect = driverConnect;
     quietly(() => netClose(sock));
     setFake(0, 0, 0, 1);
   }
@@ -327,8 +367,9 @@ Deno.test("a connection that completes later is faked too", async () => {
 
 Deno.test("loopback is untouched", () => {
   setFake(500, 0, 100);
-  const client = netConnect("local");
+  const client = connect("local");
   const server = netCheckNewConnections();
+  assertExists(server);
   try {
     const stats = { ...net.netCounts };
     assertEqual(netSendUnreliableMessage(client, message(5)), 1, "up");
@@ -350,9 +391,10 @@ Deno.test("a server's sockets are untouched", () => {
   incoming = net_qsocket.netNewQSocket(1);
   setFake(500, 0, 100);
   outbox.length = 0;
-  let guest = null;
+  let guest: NetSocket | null = null;
   try {
     guest = netCheckNewConnections();
+    assertExists(guest);
     netSendUnreliableMessage(guest, message(9));
     assertJson(ids(outbox), [9], "sent at once");
     inbox.push({ type: 2, data: message(10).data });
@@ -378,8 +420,9 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
     inbox.push({ type: 2, data: message(6).data });
     assertEqual(drain(sock).length, 0, "lost");
   });
+  const counters = Object.keys(before) as (keyof typeof before)[];
   const added = Object.fromEntries(
-    Object.entries(net.netCounts).map(([k, v]) => [k, v - before[k]]),
+    counters.map((k) => [k, net.netCounts[k] - before[k]]),
   );
   assertJson(added, {
     messagesSent: 1,
@@ -400,7 +443,7 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
       ["unreliable messages recv   = ", c.unreliableMessagesReceived],
       ["reliable messages sent     = ", c.messagesSent],
       ["reliable messages received = ", c.messagesReceived],
-    ]
+    ] as const
   ) {
     assert(value > 0 && text.includes(label + value), label + value);
   }
@@ -409,6 +452,7 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
 Deno.test("no link or remote server can set the fake network cvars", () => {
   for (const name of FAKE_CVARS) {
     const v = cvar.cvarFindVar(name);
+    assertExists(v, name);
     const value = v.string;
     assertEqual(v.flags & (URL_SAFE | SERVER_OK), 0, name + ": flags");
     assertEqual(v.archive, false, name + ": not saved");

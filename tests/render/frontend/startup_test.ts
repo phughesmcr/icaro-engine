@@ -26,7 +26,9 @@ const { instanceKey, instancesFillEntities } = await import(
 );
 const { threeScene } = await import("../../../src/render/three_scene.ts");
 const { frontState } = await import("../../../src/render/frontend/state.ts");
-const { AliasMaterial } = await import("../../../src/render/materials.ts");
+const { AliasMaterial } = await import(
+  "../../../src/render/materials/alias.ts"
+);
 const { rTextureAdd, rTextureDispose } = await import(
   "../../../src/render/texture_handles.ts"
 );

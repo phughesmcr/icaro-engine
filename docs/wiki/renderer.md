@@ -196,8 +196,8 @@ Icaro is on r188. Left from the upgrade:
 
 - r188 came out on 21 December 2026, so `deno.json` exempts `npm:three` from
   `minimumDependencyAge` (7 days). Drop the `exclude` entry after 28 December.
-- `@types/three` has no 0.188 yet. The `@ts-types` pragmas in `materials.ts` and
-  `view_buffers.ts` and the members in `vid_state.ts` stay on 0.187's, and
+- `@types/three` has no 0.188 yet. The `@ts-types` pragmas in
+  `src/render/materials/` and `view_buffers.ts` and the members in `vid_state.ts` stay on 0.187's, and
   `gpu_time.ts` declares `GPUTimer` itself. When the types are out, bump them
   and drop that declaration.
 - `r_gputime` uses r188's `GPUTimer`. On WebGPU it measures from the start of

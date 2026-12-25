@@ -300,8 +300,9 @@ export function rAddDynamicLights(
 
 // R_BuildLightMap
 //
-// The style half of id's is in the world shader (materials.ts) over the
-// samples rFillSurfaceLightmap lays out; the dynamic light half is here.
+// The style half of id's is in the world shader (materials/lightmap_nodes.ts)
+// over the samples rFillSurfaceLightmap lays out; the dynamic light half is
+// here.
 
 /**
  * r_dlightpixel: writes which dynamic lights may reach the surface into its
@@ -310,8 +311,8 @@ export function rAddDynamicLights(
  * n + 32 of that list share bit n, so with more than 32 lights one is kept out
  * of a surface only when neither of the pair is), or clears it when no dynamic
  * light is on it this frame. The light itself is the shader's, per pixel
- * (materials.ts, from Ironwail's clustered lights). Returns whether the plane
- * changed, which is when it needs uploading.
+ * (materials/lightmap_nodes.ts, from Ironwail's clustered lights). Returns
+ * whether the plane changed, which is when it needs uploading.
  *
  * Deviation: R_BuildLightMap stained the dynamic light on a stained surface;
  * the light is not in the lightmap now, so only the style light is stained.
@@ -451,7 +452,7 @@ export function rStyleCount(surfaces: SurfaceTable, surf: number): number {
 /**
  * Writes the surface's samples into the style planes of its block (`planes`,
  * whose first byte is byte `origin` of the whole planes'), in the
- * layouts materials.ts documents (Ironwail r_brush.c
+ * layouts materials/lightmap_nodes.ts documents (Ironwail r_brush.c
  * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
  * RGB samples adds a surface's mono samples to all three channels, as
  * QuakeSpasm's R_BuildLightMap does. A stain darkens them (rStain); a map
