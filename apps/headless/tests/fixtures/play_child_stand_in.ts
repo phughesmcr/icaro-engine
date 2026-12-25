@@ -1,5 +1,5 @@
 // A stand-in for apps/headless/mcp/session_child.ts, run with its flags
-// (sessions.ts PLAY_BACKENDS) by agent_mcp_test.js. Its argument picks what it
+// (sessions.ts PLAY_BACKENDS) by agent_mcp_test.ts. Its argument picks what it
 // does:
 //   probe: tries the network, a write and a spawn, and prints how each failed
 //   die-in-open: dies on its first request, with a stack trace on stderr
