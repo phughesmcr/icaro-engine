@@ -3,7 +3,6 @@
 // that has no icaro-module.txt. The search
 // path only grows, so the tests run in order; content/base/tests/wiring_test.js has the
 // same over Icaro's base.
-// @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import {
@@ -63,7 +62,7 @@ Deno.test("a registry gives each game once, and the default for no name", () => 
 });
 
 /** Mounts a pak whose icaro-module.txt holds text (null: it has none) */
-function mount(text, pathId) {
+function mount(text: string | null, pathId?: number): void {
   const files = [{ name: "a.txt", data: new Uint8Array(1) }];
   if (text !== null) {
     files.push({
@@ -106,7 +105,7 @@ Deno.test("a pak added beside id's pak0 doesn't make the base its own", () => {
 });
 
 Deno.test("the name is the file's first line, in any case, and must be in the table", () => {
-  const printed = [];
+  const printed: string[] = [];
   conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   for (
     const [text, game] of [

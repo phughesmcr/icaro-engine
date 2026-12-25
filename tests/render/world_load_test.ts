@@ -14,7 +14,7 @@ import {
   glGetFullLight,
   glSetDynamicLightmaps,
   glSetFullLight,
-} from "../../src/render/materials.ts";
+} from "../../src/render/materials/lightmap_nodes.ts";
 import { threeTables } from "../../src/render/scene_tables.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";

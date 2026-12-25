@@ -7,7 +7,7 @@
 // needs besides. Every control is reached by Tab, the arrow keys, or a gamepad's
 // D-pad and left stick; A or Start presses it and B pauses a download
 // (pad_nav.ts). The pad is polled only here, and the game's own input
-// (web_input.ts) takes it over once the page is gone. The look, the file picker
+// (input/gamepad.ts) takes it over once the page is gone. The look, the file picker
 // and the list of games are shared with the Game data page (page_ui.ts).
 
 import {

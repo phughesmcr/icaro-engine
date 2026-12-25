@@ -7,7 +7,7 @@
 // empties the array.
 
 import type * as THREE from "three";
-import type { AliasMaterial } from "./materials.ts";
+import type { AliasMaterial } from "./materials/alias.ts";
 import type {
   BrushAnimSurface,
   BrushLiquid,
