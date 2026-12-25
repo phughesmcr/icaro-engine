@@ -177,7 +177,9 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without listeners", () => {
   loss.glContextLossReset();
   loss.glContextLossInit(null);
-  loss.glContextLossInit(fakeRenderer({}));
+  loss.glContextLossInit(
+    Object.assign(fakeRenderer({}), { domElement: null }),
+  );
   loss.glContextLossInit(fakeRenderer({ domElement: {} }));
   assertEqual(loss.glContextLost(), false, "still not lost");
 });
@@ -316,11 +318,16 @@ function makeGpuRenderer(
     { reason: string; message: string }
   >();
   const lose = () => resolve({ reason: "destroyed", message: "test" });
+  /** the losses three's own handler was told of */
+  const told: string[] = [];
   return fakeRenderer({
     name,
+    told,
     domElement,
     backend: { isWebGPUBackend: true, device: { lost, lose } },
-    onDeviceLost() {},
+    onDeviceLost(info: { message: string }) {
+      told.push(info.message);
+    },
     getContext: () => null,
   });
 }
@@ -462,6 +469,7 @@ Deno.test("a real device loss, told to three first, is replaced once", async () 
       originalEvent: null,
     });
     assertEqual(loss.glContextLost(), true, "paused at once");
+    assertEqual(r0.told.join(), "gone", "three's own handler still runs");
     await rig.lose(r0);
     assertEqual(rig.calls.join(", "), "release r0, recreate r1");
     assertEqual(loss.glContextLost(), false, "drawing again");
