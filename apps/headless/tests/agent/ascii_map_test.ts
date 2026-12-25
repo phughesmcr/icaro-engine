@@ -3,20 +3,22 @@
 // the egocentric ASCII grid on LibreQuake maps. A seeded start makes each run
 // the same game.
 
-import { assert } from "../../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../../tests/support/assert.ts";
 import {
-  local_open,
-  mcp_session,
-} from "../../../../tests/support/agent_mcp_client.ts";
+  argument_schema,
+  call,
+  ENGINE_TEST,
+} from "../../../../tests/support/agent_session.ts";
 import {
   agentEntities,
   agentMap,
+  agentNavGraph,
   agentStateHashNow,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
 } from "../../agent/api.ts";
 import { cl, clEntities } from "../../../../src/client/session.ts";
-import { agentNavGraph } from "../../agent/api.ts";
+import type { AgentEntity, AgentMapView } from "../../agent/types.ts";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
@@ -25,36 +27,25 @@ import {
 import { YAW } from "../../../../src/games/quake/constants.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-// One host per process, kept across tests (local_open, in
-// tests/support/agent_mcp_client.ts)
-const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
-
-let session = null;
-async function raw(name, args) {
-  if (session === null) {
-    session = await mcp_session({ open: local_open });
-  }
-  return await session.raw(name, args);
-}
-
-async function call(name, args = {}) {
-  const r = await raw(name, args);
-  assert(r.isError !== true, name + " failed: " + r.content[0].text);
-  return r.content[0].text;
+// The map of a game that is up
+function map_now(size?: number, truth?: boolean): AgentMapView {
+  const m = agentMap(size, truth);
+  assertExists(m, "no map");
+  return m;
 }
 
 // The map at another yaw, without stepping the game
-function map_at(yaw, size, truth = true) {
+function map_at(yaw: number, size: number, truth = true): AgentMapView {
   const saved = cl.viewangles[YAW];
   try {
     cl.viewangles[YAW] = yaw;
-    return agentMap(size, truth);
+    return map_now(size, truth);
   } finally {
     cl.viewangles[YAW] = saved;
   }
 }
 
-const cell = (m, r, c) => m.rows[r][c] ?? " ";
+const cell = (m: AgentMapView, r: number, c: number) => m.rows[r][c] ?? " ";
 
 // lq_e1m1 starts the player in a train, behind secret doors that open from the
 // far side, so the agent can't walk it anywhere. The tests that walk to meet
@@ -80,20 +71,18 @@ Deno.test({
     assert(text.split("\n").some((l) => l.includes("^")), text);
     assert(text.includes("#") && text.includes("."), "walls and floor");
 
-    const m = agentMap();
-    assert(m !== null && m.size === MAP_DEFAULT_SIZE, "default size");
+    const m = map_now();
+    assert(m.size === MAP_DEFAULT_SIZE, "default size");
     assert(m.rows.length === m.size, "one row per cell");
     assert(m.rows.every((r) => r.length <= m.size), "rows fit the grid");
     const R = (m.size - 1) / 2;
     assert(cell(m, R, R) === "^", "you are at the centre");
 
-    assert(agentMap(4).size === 5, "sizes are odd and at least 5");
-    assert(agentMap(1000).size === MAP_MAX_SIZE, "capped");
+    assert(map_now(4).size === 5, "sizes are odd and at least 5");
+    assert(map_now(1000).size === MAP_MAX_SIZE, "capped");
 
-    const list = await session.request("tools/list", {});
     for (const name of ["step", "goto", "turn_to", "attack", "observe"]) {
-      const schema = list.result.tools.find((t) => t.name === name)
-        .inputSchema.properties.map;
+      const schema = await argument_schema(name, "map");
       assert(
         schema.maximum === MAP_MAX_SIZE,
         name + ": the map schema and MAP_MAX_SIZE disagree",
@@ -144,7 +133,7 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     // walk until a monster is near and in view
-    let monster = null;
+    let monster: AgentEntity | null = null;
     for (let i = 0; i < 4 && monster === null; i++) {
       await call("goto", { pos: HEALTH, ents: 0 });
       monster = agentEntities(64).find((e) =>
@@ -152,9 +141,9 @@ Deno.test({
         Math.abs(e.dz) < 100
       ) ?? null;
     }
-    assert(monster !== null, "no monster met on the way to the health");
+    assertExists(monster, "no monster met on the way to the health");
 
-    const m = agentMap(21);
+    const m = map_now(21);
     const R = (m.size - 1) / 2;
     const flat = Math.sqrt(
       monster.dist * monster.dist - monster.dz * monster.dz,
@@ -179,8 +168,9 @@ Deno.test({
 // Runs fn as if you stood at the nth walk graph node with this flag, without
 // moving the game (the client's copy of your origin is put back). The n-th
 // node, or null when there are fewer
-function at_node(flag, fn, nth = 0) {
+function at_node<T>(flag: number, fn: () => T, nth = 0): T | null {
   const g = agentNavGraph();
+  assertExists(g, "no walk graph");
   let k = -1;
   for (let i = 0, seen = 0; i < g.nodeCount && k === -1; i++) {
     if ((g.nodeFlags[i] & flag) !== 0 && seen++ === nth) k = i;
@@ -226,7 +216,7 @@ Deno.test({
         }
         return true;
       }, n);
-      assert(done !== null, "no button drawn at any button node");
+      assertExists(done, "no button drawn at any button node");
       checked = done;
     }
     assert(checked, "no button drawn at the first 200 button nodes");
@@ -239,18 +229,22 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     for (
-      const [flag, glyph] of [[NAV_NODE_EXIT, "E"], [NAV_NODE_TELEPORT, "T"]]
+      const [flag, glyph] of [[NAV_NODE_EXIT, "E"], [
+        NAV_NODE_TELEPORT,
+        "T",
+      ]] as const
     ) {
       // the cells follow the view's yaw, and a thin box lands between their
       // centres at some headings: look from each of eight
       let seen = false;
       for (let yaw = 0; yaw < 360; yaw += 45) {
         const truth = at_node(flag, () => map_at(yaw, 9, true).rows.join("\n"));
-        assert(truth !== null, "no node with flag " + flag);
+        assertExists(truth, "no node with flag " + flag);
         const blind = at_node(
           flag,
           () => map_at(yaw, 9, false).rows.join("\n"),
         );
+        assertExists(blind, "no node with flag " + flag);
         assert(
           !blind.includes(glyph),
           glyph + " without truth at yaw " + yaw + ":\n" + blind,
@@ -273,9 +267,9 @@ Deno.test({
     const kinds = agentEntities(200).map((e) => e.kind);
     assert(kinds.includes("door"), "no door in " + kinds);
     assert(kinds.includes("lift"), "no lift in " + kinds);
-    const truth = agentMap(MAP_MAX_SIZE).rows.join("\n");
+    const truth = map_now(MAP_MAX_SIZE).rows.join("\n");
     assert(truth.includes("D"), "D with truth:\n" + truth);
-    const blind = agentMap(MAP_MAX_SIZE, false).rows.join("\n");
+    const blind = map_now(MAP_MAX_SIZE, false).rows.join("\n");
     assert(!blind.includes("D"), "D without truth:\n" + blind);
   },
 });
@@ -292,7 +286,7 @@ Deno.test({
     const kinds = near.map((e) => e.kind);
     assert(kinds.filter((k) => k === "secret_door").length === 2, "" + kinds);
     assert(!kinds.includes("door"), "" + kinds);
-    const text = agentMap(MAP_MAX_SIZE).rows.join("\n");
+    const text = map_now(MAP_MAX_SIZE).rows.join("\n");
     assert(!text.includes("D"), "a secret door drawn:\n" + text);
   },
 });
