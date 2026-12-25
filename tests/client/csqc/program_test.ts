@@ -94,6 +94,7 @@ import {
 } from "../../../src/client/csqc/skin.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
 import { rRefdef } from "../../../src/render/frontend/refdef.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
 import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
@@ -2495,6 +2496,19 @@ Deno.test("csqc view: the weapon has the pitch, yaw and roll of the angles the p
   nearAll(inView(tilted), inView(own), "the weapon in the view");
 });
 
+Deno.test("csqc view: the weapon takes a pitch or a roll set alone", () => {
+  const [pitched, rolled] = weaponViews([
+    ["clearscene"],
+    ["addentities", { f: 2 }],
+    ["setproperty", { f: VF_ANGLES }, { v: [30, 0, 0] }],
+    ["renderscene"],
+    ["setproperty", { f: VF_ANGLES }, { v: [0, 0, 20] }],
+    ["renderscene"],
+  ]);
+  nearAll(pitched.weaponAngles, [-30, 0, 0], "pitch alone");
+  nearAll(rolled.weaponAngles, [0, 0, 20], "roll alone");
+});
+
 Deno.test("csqc view: plain angles in place of a rolled and kicked view don't tilt the weapon", () => {
   const kick = cvarVariableString("v_gunkick");
   cvarSet("v_gunkick", "1");
@@ -2538,6 +2552,54 @@ Deno.test("csqc view: a moved view drawn twice while paused holds the weapon in 
   for (const view of views.slice(1)) {
     nearAll(view.weapon, views[0].weapon, "the weapon's place");
     nearAll(view.weaponAngles, views[0].weaponAngles, "its angles");
+  }
+});
+
+Deno.test("csqc view: while paused clearscene gives the player's view, not the last view drawn", () => {
+  const views = weaponViews(
+    [
+      ["clearscene"],
+      ["setproperty", { f: VF_ORIGIN }, { v: [100, 200, 300] }],
+      ["setproperty", { f: VF_ANGLES }, { v: [0, 90, 0] }],
+      ["renderscene"],
+      ["clearscene"],
+      ["renderscene"],
+    ],
+    2,
+    (n) => cl.paused = n,
+  );
+  assertEqual(views.length, 4);
+  const [, player, camera, paused] = views;
+  nearAll(camera.eye, [100, 200, 300], "the program's camera");
+  nearAll(paused.eye, player.eye, "the player's eye");
+  nearAll(paused.eyeAngles, player.eyeAngles, "the player's angles");
+});
+
+Deno.test("csqc view: while paused clearscene follows the aim, and the pitch doesn't drift", () => {
+  const saved = [cl.onground, cl.nodrift, cl.idealpitch, cl.pitchvel] as const;
+  const { demoplayback } = cls;
+  const { hostFrametime } = hostTiming;
+  hostTiming.hostFrametime = 0.05;
+  try {
+    const [before, after] = weaponViews(
+      [["clearscene"], ["renderscene"]],
+      2,
+      (n) => {
+        cl.paused = 1;
+        cls.demoplayback = false; // a demo's view never drifts
+        cl.onground = true;
+        cl.nodrift = false;
+        cl.idealpitch = -20;
+        cl.pitchvel = 500;
+        cl.viewangles[1] = 45 * n;
+      },
+    );
+    nearAll(after.eyeAngles, [0, 45, 0], "the aim");
+    nearAll(before.eyeAngles, [0, 0, 0], "and the one before");
+  } finally {
+    [cl.onground, cl.nodrift, cl.idealpitch, cl.pitchvel] = saved;
+    cls.demoplayback = demoplayback;
+    hostTiming.hostFrametime = hostFrametime;
   }
 });
 
