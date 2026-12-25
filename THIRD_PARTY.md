@@ -298,7 +298,7 @@ package.
   [open-telemetry/opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js).
 - **`@babel/parser` 8.1.7,** with `@babel/types` 8.1.6,
   `@babel/helper-string-parser` 8.1.5 and `@babel/helper-validator-identifier`
-  8.1.5. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and
+  8.1.5. Loaded by `tools/layer_graph.ts`, `tests/support/import_graph.ts` and
   `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
