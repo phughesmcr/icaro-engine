@@ -65,8 +65,6 @@ export function glGetOverbrightModels(): boolean {
   return _uOverbrightModels.value === 2;
 }
 
-// Alias & MD5 Models (GPU Pose Lerp + GPU Directional Vertex Lighting)
-
 interface AliasMaterialOptions {
   map?: THREE.Texture | null;
   fullbrightMap?: THREE.Texture | null;

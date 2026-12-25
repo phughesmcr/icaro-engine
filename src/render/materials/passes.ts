@@ -66,8 +66,6 @@ import {
   type Vec4Uniform,
 } from "./nodes.ts";
 
-// Post-Process, SoftEmu LUT, Screen Warp, Mirror, Debug & Overlay Passes
-
 export interface GammaUniforms {
   gammaTexNode: TexNode;
   paletteLutTexNode: TexNode;

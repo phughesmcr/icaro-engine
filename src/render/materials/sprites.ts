@@ -49,8 +49,6 @@ export function glSetParticleUnits(value: number): void {
   _uParticleUnits.value = value;
 }
 
-// Sprites, Particles & Additive Dlight Coronas
-
 /** What a sprite material draws with: the texture its shared node samples. */
 interface SpriteState {
   map: THREE.Texture | null;

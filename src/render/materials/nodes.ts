@@ -223,9 +223,10 @@ export function _getNoFullbrightTexture(
   return _noFullbrightTex[i] ??= _worldPlaceholder(0, unfilterable);
 }
 
-// Shared engine-wide TSL uniforms (allocated once). Each is set before a
-// render() call, so all are in the render group: one buffer written once a
-// render(), not one rewritten for every object that reads it.
+// The uniforms the materials share, here and in the other modules of this
+// folder, are allocated once. Each is set before a render() call, so all are in
+// the render group: one buffer written once a render(), not one rewritten for
+// every object that reads it.
 export const _uFullbrights: FloatUniform = uniform(1).setGroup(renderGroup);
 /** gl_fullbrights, 0 or 1 */
 export function glSetFullbrights(value: number): void {
