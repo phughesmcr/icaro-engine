@@ -70,7 +70,7 @@ export type DevResult = {
 /** step's arguments: the play step tool's (session_child.ts), and format */
 export type DevStep = {
   tics?: number; // default 1
-  buttons?: string | string[];
+  buttons?: string | string[] | null; // "", [] or null releases them
   yaw?: number;
   pitch?: number;
   face?: number;

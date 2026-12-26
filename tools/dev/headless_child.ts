@@ -31,7 +31,7 @@ import type {
   SessionOpTable,
 } from "../../apps/headless/mcp/session_child.ts";
 import { dev_call_check } from "../../apps/headless/mcp/dev_calls.ts";
-import { Dev_SessionOps } from "./session_ops.ts";
+import { Dev_SessionOps, type SessionOps } from "./session_ops.ts";
 
 const log: DevLogEntry[] = [];
 const encoder = new TextEncoder();
@@ -85,7 +85,11 @@ globalThis.addEventListener("error", (e) => {
 const ROOT = new URL("../../", import.meta.url);
 
 // session_ops.ts's, once open has run Dev_SessionOps
-const ops = () => globalThis.__icaroDev;
+function ops(): SessionOps {
+  const made = globalThis.__icaroDev;
+  if (made === undefined) throw new Error("open the session first");
+  return made;
+}
 
 // Loaded by open, after the console is replaced
 type Child = typeof import("../../apps/headless/mcp/session_child.ts");

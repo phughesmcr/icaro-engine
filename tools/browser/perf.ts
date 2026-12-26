@@ -272,6 +272,7 @@ declare global {
 // a batch (a BatchedMesh or a WorldBatch) is "visible" when it is drawn.
 function census(): Census {
   const renderer = window.renderer;
+  if (renderer === undefined) throw new Error("no window.renderer");
   const scene = window.scene as SceneObject;
   const c: Census = {
     objects: 0,
@@ -357,10 +358,11 @@ function spin(
 ): Promise<PassResult> {
   const cl = window.cl;
   const renderer = window.renderer;
+  if (renderer === undefined) throw new Error("no window.renderer");
   const stamps = new Float64Array(frames + 1);
   const samples: Census[] = [];
   const gpuMs: number[] = [];
-  let gpuSamples = gpu ? window.gpu_time.samples : 0;
+  let gpuSamples = gpu ? window.gpu_time?.samples ?? 0 : 0;
   let drawCalls = 0;
   let triangles = 0;
   let firstEngineFrame = 0;
@@ -368,9 +370,10 @@ function spin(
   return new Promise((resolve) => {
     const tick = (timestamp: number) => {
       stamps[i] = timestamp;
-      if (gpu && window.gpu_time.samples !== gpuSamples) {
-        gpuSamples = window.gpu_time.samples;
-        gpuMs.push(window.gpu_time.last_ms);
+      const time = gpu ? window.gpu_time : undefined;
+      if (time !== undefined && time.samples !== gpuSamples) {
+        gpuSamples = time.samples;
+        gpuMs.push(time.last_ms);
       }
       if (i > 0) {
         drawCalls += renderer.info.render.drawCalls;
@@ -410,8 +413,9 @@ async function demo(
 ): Promise<PassResult> {
   const cls = window.cls;
   const renderer = window.renderer;
+  if (renderer === undefined) throw new Error("no window.renderer");
   const gpuMs: number[] = [];
-  let gpuSamples = gpu ? window.gpu_time.samples : 0;
+  let gpuSamples = gpu ? window.gpu_time?.samples ?? 0 : 0;
   await window.icaro.cmd("timedemo " + name);
   const stamps: number[] = [];
   const samples: Census[] = [];
@@ -458,9 +462,10 @@ async function demo(
             samples.push(window.__perfCensus());
           }
           stamps.push(timestamp);
-          if (gpu && window.gpu_time.samples !== gpuSamples) {
-            gpuSamples = window.gpu_time.samples;
-            gpuMs.push(window.gpu_time.last_ms);
+          const time = gpu ? window.gpu_time : undefined;
+          if (time !== undefined && time.samples !== gpuSamples) {
+            gpuSamples = time.samples;
+            gpuMs.push(time.last_ms);
           }
         }
       }
@@ -480,6 +485,7 @@ function describe(): {
   drawingBuffer: [width: number, height: number];
 } {
   const renderer = window.renderer;
+  if (renderer === undefined) throw new Error("no window.renderer");
   const backend = renderer.backend;
   let adapter: string | null = null;
   if (backend.isWebGPUBackend === true) {
@@ -1011,9 +1017,11 @@ async function runSustain(
       ...stats(run.stamps),
       engineFrameMs: uncapped ? round(elapsed / (await count() - f0), 3) : null,
       gpuMs: gpuStats({ ...run, passes: 1 })?.medianMs ?? null,
-      gpuTotalBytes: await page.evaluate(() =>
-        window.renderer.info.memory.total
-      ),
+      gpuTotalBytes: await page.evaluate(() => {
+        const renderer = window.renderer;
+        if (renderer === undefined) throw new Error("no window.renderer");
+        return renderer.info.memory.total;
+      }),
       thermals: thermals(),
     };
     buckets.push(bucket);

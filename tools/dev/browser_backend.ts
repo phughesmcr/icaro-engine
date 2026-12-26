@@ -594,11 +594,64 @@ async function open(
 /** An op's one argument, as it came down the pipe */
 type OpArgs = Record<string, unknown>;
 
+function number_arg(op: string, a: OpArgs, name: string): number | undefined {
+  const value = a[name];
+  if (value === undefined || typeof value === "number") return value;
+  throw new Error(op + ": " + name + " is a number");
+}
+
+const view_args = (op: string, a: OpArgs): Pick<DevStep, "ents" | "map"> => ({
+  ents: number_arg(op, a, "ents"),
+  map: number_arg(op, a, "map"),
+});
+
+/**
+ * step's arguments, with each field's type checked: the agent API leaves out a
+ * look or an impulse of another type without a word. The range of tics is
+ * session_ops.ts's to check, and the buttons' names the agent API's.
+ */
+export function Dev_StepArgs(a: OpArgs): DevStep {
+  const { buttons, hold, format } = a;
+  const named = Array.isArray(buttons) &&
+      buttons.every((name): name is string => typeof name === "string") ?
+    buttons :
+    null;
+  if (
+    buttons !== undefined && buttons !== null && typeof buttons !== "string" &&
+    named === null
+  ) {
+    throw new Error("step: buttons is a string or a list of them");
+  }
+  if (hold !== undefined && typeof hold !== "boolean") {
+    throw new Error("step: hold is true or false");
+  }
+  if (format !== undefined && format !== "text" && format !== "json") {
+    throw new Error("step: format is text or json");
+  }
+  return {
+    tics: number_arg("step", a, "tics"),
+    buttons: typeof buttons === "string" || buttons === undefined ?
+      buttons :
+      named,
+    yaw: number_arg("step", a, "yaw"),
+    pitch: number_arg("step", a, "pitch"),
+    face: number_arg("step", a, "face"),
+    impulse: number_arg("step", a, "impulse"),
+    hold,
+    format,
+    ...view_args("step", a),
+  };
+}
+
 async function map(name: unknown): Promise<void> {
   await flush();
   const from = log.length;
   const state = await session_page().evaluate(
-    (name) => globalThis.__icaroDev.map(name),
+    (name) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops.map(name);
+    },
     name,
   );
   if (state === "missing") throw new Error('map: no map "' + name + '"');
@@ -617,7 +670,11 @@ async function dev(
 ): Promise<string> {
   if (Array.isArray(args) === false) throw new Error("dev: args is a list");
   return await session_page().evaluate(
-    ({ module, fn, rest }) => globalThis.__icaroDev.dev(module, fn, rest),
+    ({ module, fn, rest }) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops.dev(module, fn, rest);
+    },
     { module, fn, rest: args },
   );
 }
@@ -627,7 +684,11 @@ async function evaluate(
   a: OpArgs,
 ): Promise<string> {
   return await session_page().evaluate(
-    ({ op, source, rest }) => globalThis.__icaroDev[op](source, rest),
+    ({ op, source, rest }) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops[op](source, rest);
+    },
     { op, source: a.source, rest: "arg" in a ? [a.arg] : [] },
   );
 }
@@ -646,7 +707,11 @@ async function step(
     ...(hold !== undefined ? { hold } : {}),
   };
   const result = await session_page().evaluate(
-    ({ action, tics, opts }) => globalThis.__icaroDev.step(action, tics, opts),
+    ({ action, tics, opts }) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops.step(action, tics, opts);
+    },
     { action, tics, opts: { format, ents, map } },
   );
   report = { ...result.data };
@@ -753,14 +818,18 @@ function no_truth(op: string, a: OpArgs): void {
 }
 
 // play's observe: no tic, and the events stay unread
-async function observe(
-  { ents, map, since }: Pick<DevStep, "ents" | "map"> & { since?: number },
-): Promise<string> {
+async function observe(a: OpArgs): Promise<string> {
+  const { ents, map } = view_args("observe", a);
+  const since = number_arg("observe", a, "since");
   if (since !== undefined && (Number.isInteger(since) === false || since < 0)) {
     throw new Error("observe: since is a whole number from 0");
   }
   const result = await session_page().evaluate(
-    (opts) => globalThis.__icaroDev.observe(opts),
+    (opts) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops.observe(opts);
+    },
     { ents, map, since },
   );
   report = { ...result.data };
@@ -782,7 +851,11 @@ async function start(a: OpArgs): Promise<string> {
     throw new Error("start: skill is 0, 1, 2 or 3");
   }
   await session_page().evaluate(
-    (text) => globalThis.__icaroDev.cmd(text),
+    (text) => {
+      const ops = globalThis.__icaroDev;
+      if (ops === undefined) throw new Error("the page has reloaded");
+      return ops.cmd(text);
+    },
     "skill " + skill,
   );
   await map(a.map ?? level);
@@ -851,17 +924,21 @@ async function op_text(op: string, a: OpArgs): Promise<string> {
       return "ok";
     case "cmd":
       return await session_page().evaluate(
-        (text) => globalThis.__icaroDev.cmd(text),
+        (text) => {
+          const ops = globalThis.__icaroDev;
+          if (ops === undefined) throw new Error("the page has reloaded");
+          return ops.cmd(text);
+        },
         a.text,
       );
     case "start":
       return await start(a);
     case "step":
       no_truth("step", a);
-      return await step(a as DevStep); // the agent API checks the fields
+      return await step(Dev_StepArgs(a));
     case "observe":
       no_truth("observe", a);
-      return await observe(a as Parameters<typeof observe>[0]);
+      return await observe(a);
     case "dev":
       written = true;
       return await dev(a);
@@ -938,9 +1015,10 @@ async function run(
     return { text: JSON.stringify(await stats(a.file)), tic: 0, hash: "" };
   }
   const alive = await session_page().evaluate(() => {
-    if (!("__icaroDev" in globalThis)) return false;
-    globalThis.__icaroDev.hook();
-    globalThis.__icaroDev.cancel(false);
+    const ops = globalThis.__icaroDev;
+    if (ops === undefined) return false;
+    ops.hook();
+    ops.cancel(false);
     return true;
   });
   if (alive === false) {
@@ -949,9 +1027,11 @@ async function run(
   report = null;
   image = null;
   const text = await op_text(op, a);
-  const stamp = await session_page().evaluate(() =>
-    globalThis.__icaroDev.stamp()
-  );
+  const stamp = await session_page().evaluate(() => {
+    const ops = globalThis.__icaroDev;
+    if (ops === undefined) throw new Error("the page has reloaded");
+    return ops.stamp();
+  });
   return {
     text,
     ...(report !== null ? { data: report } : {}),
@@ -1056,7 +1136,7 @@ function main(): void {
     if (op === "cancel") {
       if (page !== null && running !== null && args[0] === running) {
         page.evaluate(() => {
-          if ("__icaroDev" in globalThis) globalThis.__icaroDev.cancel();
+          globalThis.__icaroDev?.cancel();
         }).catch(() => {});
       }
       return;

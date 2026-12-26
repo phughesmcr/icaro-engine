@@ -21,6 +21,7 @@ import {
   Dev_OffLoopback,
   Dev_RequirePaks,
   Dev_ShotPath,
+  Dev_StepArgs,
 } from "../dev/browser_backend.ts";
 import { dev_args, dev_options } from "../dev/run.ts";
 import { required } from "../../tests/support/required.ts";
@@ -90,6 +91,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
     [{ renderer: "webgl2" }, /renderer is one of/],
     [{ size: [640] }, /size is/],
     [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
+    [{ ref: 5 }, /bad ref 5/],
     [{ checkout: "other" }, /absolute path/],
     [{ headed: "yes" }, /headed is true or false/],
   ];
@@ -99,6 +101,72 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       pattern,
       JSON.stringify(options),
     );
+  }
+});
+
+Deno.test("dev browser: open takes one object, not a list", async () => {
+  const root = new URL("../../", import.meta.url);
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
+  try {
+    const { command, args } = dev_backend("browser", dir, root);
+    await using child = new Deno.Command(command, {
+      args,
+      cwd: fileURLToPath(root),
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "null",
+    }).spawn();
+    const input = child.stdin.getWriter();
+    const requests = [
+      { id: 1, op: "open", args: [["icaro"]] },
+      { id: 2, op: "close", args: [] },
+    ];
+    for (const request of requests) {
+      await input.write(
+        new TextEncoder().encode(JSON.stringify(request) + "\n"),
+      );
+    }
+    await input.close();
+    const replies = (await new Response(child.stdout).text()).trim().split("\n")
+      .map((line) => JSON.parse(line));
+    assertJson(
+      replies.find((r) => r.id === 1),
+      { id: 1, ok: false, error: "open: the arguments are one object" },
+      "refused",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("dev browser: step refuses a field of another type", () => {
+  const step = {
+    tics: 36,
+    buttons: ["forward", "attack"],
+    yaw: 10,
+    pitch: -5,
+    face: 90,
+    impulse: 2,
+    hold: true,
+    format: "json",
+    ents: 5,
+    map: 21,
+  };
+  assertJson(Dev_StepArgs(step), step, "every field");
+  assertJson(Dev_StepArgs({}), {}, "none");
+  assertJson(Dev_StepArgs({ buttons: null }), { buttons: null }, "released");
+  assertJson(Dev_StepArgs({ buttons: "jump" }), { buttons: "jump" }, "one");
+  const refused: [args: Record<string, unknown>, pattern: RegExp][] = [
+    [{ yaw: "10" }, /yaw is a number/],
+    [{ tics: null }, /tics is a number/],
+    [{ map: true }, /map is a number/],
+    [{ buttons: 1 }, /buttons is a string or a list/],
+    [{ buttons: ["jump", 1] }, /buttons is a string or a list/],
+    [{ hold: "yes" }, /hold is true or false/],
+    [{ format: "xml" }, /format is text or json/],
+  ];
+  for (const [args, pattern] of refused) {
+    assertThrows(() => Dev_StepArgs(args), pattern, JSON.stringify(args));
   }
 });
 
