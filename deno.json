@@ -227,7 +227,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet src apps tools tests vite.config.ts content/base content/portal/gen"
+      "command": "deno check --quiet src apps tools tests vite.config.ts content"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",

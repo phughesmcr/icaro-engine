@@ -6,8 +6,11 @@
 import {
   assert,
   assertEqual,
+  assertExists,
   assertNear,
 } from "../../../tests/support/assert.ts";
+import { singleFrame, spriteOf } from "../../../tests/support/model_parts.ts";
+import { required } from "../../../tests/support/required.ts";
 import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import {
   guestEdict,
@@ -21,19 +24,30 @@ import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { SOLID_NOT, SOLID_PORTAL } from "../../../src/sim/limits.ts";
-import { angleVectors } from "../../../src/sim/mathlib.ts";
+import { angleVectors, type Vec3Read } from "../../../src/sim/mathlib.ts";
 import { MOVE_NOMONSTERS, Trace } from "../../../src/sim/trace.ts";
 import { svMoveInto } from "../../../src/sim/world.ts";
 import { edFindField } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
-import { prEdictToProg, prProgToEdict } from "../../../src/vm/edict_mem.ts";
+import {
+  type Edict,
+  prEdictNum,
+  prEdicts,
+  prEdictToProg,
+  prProgToEdict,
+} from "../../../src/vm/edict_mem.ts";
 import { prGetString } from "../../../src/vm/progs_strings.ts";
-import { prGlobalVector, qcvm } from "../../../src/vm/progs.ts";
+import { prGlobalStruct, prGlobalVector } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";
 import { Pak_Write } from "../../../tools/formats/pak.ts";
-import { Room_Build, Room_Parse } from "../../base/gen/room.ts";
+import {
+  Room_Build,
+  Room_Parse,
+  type RoomEntity,
+} from "../../base/gen/room.ts";
 import { Base_ReadSources } from "../../base/gen/sources.ts";
+import type { Vec3 } from "../../base/gen/vec.ts";
 import { Portal_Build } from "../gen/build.ts";
 import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "../gen/sprite.ts";
 import { modExtradata } from "../../../src/sim/model/load.ts";
@@ -55,8 +69,12 @@ const FLOOR = 24; // a standing player's origin
 
 // walls standing 16 out of the room's sides: one at y 0, a gap of 84 between
 // two at x 0
-const wall = (mins, maxs) => ({ keys: { classname: "func_wall" }, mins, maxs });
-const EXTRA = [
+const wall = (mins: Vec3, maxs: Vec3): RoomEntity => ({
+  keys: { classname: "func_wall" },
+  mins,
+  maxs,
+});
+const EXTRA: readonly RoomEntity[] = [
   wall([400, 0, 0], [624, 16, 256]),
   wall([0, 300, 0], [16, 316, 256]),
   wall([0, 400, 0], [16, 416, 256]),
@@ -65,53 +83,55 @@ const EXTRA = [
 // the game's own pak over the base, and the room
 await serverRealm({ argv: ["-listen", "4"] });
 comAddPack(
-  await comOpenBlobPak(
-    new Blob([
-      Portal_Build(Base_ReadSources(PORTAL_DIR)),
-    ]),
-    "pak1.pak",
+  required(
+    await comOpenBlobPak(
+      new Blob([
+        Portal_Build(Base_ReadSources(PORTAL_DIR)),
+      ]),
+      "pak1.pak",
+    ),
   ),
 );
 comAddPack(
-  await comOpenBlobPak(
-    new Blob([Pak_Write([{
-      name: "maps/portal.bsp",
-      data: Room_Build(
-        Room_Parse("portal", {
-          title: "portal",
-          size: [1024, 1024, 256],
-          light: [64, 176],
-          start: { origin: [512, 512, FLOOR], angle: 0 },
-          spawns: [[512, 800, FLOOR]],
-        }),
-        EXTRA,
-      ),
-    }])]),
-    "pak2.pak",
+  required(
+    await comOpenBlobPak(
+      new Blob([Pak_Write([{
+        name: "maps/portal.bsp",
+        data: Room_Build(
+          Room_Parse("portal", {
+            title: "portal",
+            size: [1024, 1024, 256],
+            light: [64, 176],
+            start: { origin: [512, 512, FLOOR], angle: 0 },
+            spawns: [[512, 800, FLOOR]],
+          }),
+          EXTRA,
+        ),
+      }])]),
+      "pak2.pak",
+    ),
   ),
 );
 cvarSetValue("deathmatch", 0);
 cvarSetValue("coop", 1);
 
 /** Starts the map again with this many players */
-function load(players = 1) {
+function load(players = 1): void {
   spawnMap("portal");
   hostTiming.hostFrametime = 0.05;
   for (let i = 0; i < players; i++) guestJoin(i);
   guestFrames(2);
 }
 
-const ofs = (name) => {
-  const def = edFindField(name);
-  assert(def !== null, "the progs has ." + name);
-  return def.ofs;
-};
-const vec = (ent, name) =>
+const ofs = (name: string): number =>
+  required(edFindField(name), "the progs has ." + name).ofs;
+const vec = (ent: Edict, name: string): number[] =>
   Array.from(ent._floatView.subarray(ofs(name), ofs(name) + 3));
-const ent = (e, name) => prProgToEdict(e._intView[ofs(name)]);
+const ent = (e: Edict, name: string): Edict =>
+  prProgToEdict(e._intView[ofs(name)]);
 
-function portals() {
-  return sv.edicts.slice(0, sv.numEdicts).filter((e) =>
+function portals(): Edict[] {
+  return prEdicts().slice(0, sv.numEdicts).filter((e) =>
     e.free === false && prGetString(e.v.classname) === "portal"
   );
 }
@@ -121,7 +141,14 @@ function portals() {
  * with second button3; then lets go. Returns their portal of that colour, or
  * world.
  */
-function fire(i, x, y, yaw, pitch, second = false) {
+function fire(
+  i: number,
+  x: number,
+  y: number,
+  yaw: number,
+  pitch: number,
+  second = false,
+): Edict {
   guestPlace(i, x, y, FLOOR);
   Object.assign(guests[i], { yaw, pitch, buttons: second ? 4 : 1 });
   guestFrames(1);
@@ -130,17 +157,29 @@ function fire(i, x, y, yaw, pitch, second = false) {
   return ent(guestEdict(i), second ? "portal_second" : "portal_first");
 }
 
-const world = () => sv.edicts[0];
+const world = (): Edict => prEdictNum(0);
 
-function assertVec(actual, expected, msg, eps = 0.01) {
+function assertVec(
+  actual: Vec3Read,
+  expected: Vec3Read,
+  msg: string,
+  eps = 0.01,
+): void {
   for (let k = 0; k < 3; k++) {
     assertNear(actual[k], expected[k], eps, msg + " [" + k + "]");
   }
 }
 
+/** The directions a portal turns: a velocity, or forward, then right and up */
+type Directions = readonly [f: Vec3Read, r: Vec3Read, u: Vec3Read];
+
 /** camera_transform of portal p, as the engine calls it: [origin, f, r, u] */
-function transform(p, org, f, r, u) {
-  const g = qcvm.prGlobalStruct;
+function transform(
+  p: Edict,
+  org: Vec3Read,
+  ...[f, r, u]: Directions
+): [org: number[], f: number[], r: number[], u: number[]] {
+  const g = prGlobalStruct();
   const self = g.self;
   g.self = prEdictToProg(p);
   prGlobalVector(OFS_PARM0).set(org);
@@ -170,10 +209,13 @@ Deno.test("portal: a shot at a wall opens a portal there, upright, its hole down
   assertEqual(p.v.owner, 0, "not owned by the player");
   // drawn, and so sent, as the oriented sprite whose frame is the hole
   assertEqual(prGetString(p.v.model), PORTAL_SPRITE_NAME, "its sprite");
-  const sprite = modExtradata(sv.models[p.v.modelindex]);
+  const sprite = spriteOf(
+    modExtradata(required(sv.models[p.v.modelindex], "the sprite's model")),
+  );
   assertEqual(sprite.type, SPR_ORIENTED, "an oriented sprite");
   assertEqual(sprite.numframes, 2, "a frame per colour");
-  for (const { frameptr: f } of sprite.frames) {
+  for (let i = 0; i < sprite.numframes; i++) {
+    const f = singleFrame(sprite, i);
     assertEqual(f.width, p.v.impulse, "a frame as wide as the hole");
     assertEqual(f.height, p.v.impulse, "and as high");
     assertEqual(f.left, -64, "centred on the origin: across");
@@ -198,14 +240,13 @@ Deno.test("portal: a shot at a wall opens a portal there, upright, its hole down
 });
 
 Deno.test("portal: floor and ceiling portals face out, their up the way the player looked", () => {
-  for (
-    const [pitch, fwd, z] of [
-      [89, [0, 0, 1], 0],
-      [90, [0, 0, 1], 0],
-      [-89, [0, 0, -1], 256],
-      [-90, [0, 0, -1], 256],
-    ]
-  ) {
+  const cases: readonly [pitch: number, fwd: Vec3, z: number][] = [
+    [89, [0, 0, 1], 0],
+    [90, [0, 0, 1], 0],
+    [-89, [0, 0, -1], 256],
+    [-90, [0, 0, -1], 256],
+  ];
+  for (const [pitch, fwd, z] of cases) {
     load();
     const p = fire(0, 512, 512, 90, pitch);
     assert(p !== world(), "pitch " + pitch + ": opened");
@@ -363,7 +404,7 @@ Deno.test("portal: a kill, leaving or a new map closes a player's portals", () =
 
   // player 1 half in a's hole when it closes: pushed out of the wall
   guestPlace(1, 1016, 512, FLOOR);
-  guestRunQc(0, qcvm.prGlobalStruct.ClientKill);
+  guestRunQc(0, prGlobalStruct().ClientKill);
   assertEqual(portals().length, 1, "a kill closes the pair");
   assert(ent(guestEdict(0), "portal_first") === world(), "forgotten");
   assert(a.free, "removed");
@@ -373,7 +414,7 @@ Deno.test("portal: a kill, leaving or a new map closes a player's portals", () =
   );
   assertNear(guestEdict(1).v.origin[1], 512, 0.001, "and not moved along it");
 
-  guestRunQc(1, qcvm.prGlobalStruct.ClientDisconnect);
+  guestRunQc(1, prGlobalStruct().ClientDisconnect);
   assert(c.free, "leaving closes the player's portal");
   assertEqual(portals().length, 0, "none open");
 
@@ -384,9 +425,9 @@ Deno.test("portal: a kill, leaving or a new map closes a player's portals", () =
   assertEqual(portals().length, 0, "a new map has none");
   // a field naming the new map's entity is forgotten, and the entity kept
   guestJoin(0);
-  const other = sv.edicts[sv.numEdicts - 1];
+  const other = prEdictNum(sv.numEdicts - 1);
   guestEdict(0)._intView[ofs("portal_first")] = prEdictToProg(other);
-  guestRunQc(0, qcvm.prGlobalStruct.PutClientInServer);
+  guestRunQc(0, prGlobalStruct().PutClientInServer);
   assert(ent(guestEdict(0), "portal_first") === world(), "forgotten");
   assert(other.free === false, "not removed");
 });
@@ -427,7 +468,7 @@ Deno.test("portal: the sprite is opaque, so all of the hole shows the far side",
 });
 
 Deno.test("portal: progs.src is the base's QuakeC, then portal.qc", () => {
-  const lines = (url) =>
+  const lines = (url: string): string[] =>
     readFileSync(new URL(url, import.meta.url), "utf8").trim().split("\n");
   assertEqual(
     lines("../qc/progs.src").join(" "),
@@ -444,14 +485,14 @@ Deno.test("portal: a player walks into one portal of a pair and out of the other
   for (const y of [512, 540]) {
     guestPlace(0, 900, y, FLOOR);
     Object.assign(guests[0], { yaw: 0, pitch: 0, forward: 320 });
-    let out = null;
+    let out: Edict["v"] | null = null;
     for (let i = 0; i < 12 && out === null; i++) {
       guestFrames(1);
       const v = guestEdict(0).v;
       if (v.origin[1] > 900) out = v;
     }
     guests[0].forward = 0;
-    assert(out !== null, "y " + y + ": came out of the second");
+    assertExists(out, "y " + y + ": came out of the second");
     assertNear(out.origin[0], y, 0.2, "y " + y + ": as far across it");
     assertNear(out.origin[2], FLOOR, 0.2, "y " + y + ": on the floor");
     assertNear(out.v_angle[1], -90, 0.01, "y " + y + ": looking out of it");
@@ -463,13 +504,14 @@ Deno.test("portal: a player walks into one portal of a pair and out of the other
   fire(0, 512, 512, 0, 0, true); // x 1024
   guestPlace(0, 512, 512, 200);
   Object.assign(guests[0], { yaw: 90, pitch: 0, forward: 0 });
-  let fall = 0, out = null;
+  let fall = 0;
+  let out: Edict["v"] | null = null;
   for (let i = 0; i < 20 && out === null; i++) {
     fall = -guestEdict(0).v.velocity[2];
     guestFrames(1);
     if (guestEdict(0).v.origin[0] > 900) out = guestEdict(0).v;
   }
-  assert(out !== null, "came out of the wall");
+  assertExists(out, "came out of the wall");
   assert(out.velocity[0] < -fall, "out of it, as fast as the fall");
   assertNear(out.velocity[2], 0, 0.01, "level");
 });
@@ -486,8 +528,9 @@ Deno.test("portal: the client's prediction finds a pair as sent, and goes throug
   const index = pair[0].v.modelindex;
   const saved = cl.modelPrecache[index];
   try {
-    modExtradata(sv.models[index]);
-    cl.modelPrecache[index] = sv.models[index];
+    const model = required(sv.models[index], "the sprite's model");
+    modExtradata(model);
+    cl.modelPrecache[index] = model;
     pair.forEach((p, i) => {
       const s = new EntityState();
       s.number = p.index;
@@ -510,7 +553,8 @@ Deno.test("portal: the client's prediction finds a pair as sent, and goes throug
         e.origin[0] === p.v.origin[0] && e.origin[1] === p.v.origin[1] &&
         e.origin[2] === p.v.origin[2]
       );
-      assert(pe !== undefined && pe.isportal, "a portal physent");
+      assertExists(pe, "a portal physent");
+      assert(pe.isportal, "a portal physent");
       assertEqual(pe.size, p.v.impulse, "its hole");
       // the box as the server links it (absmin/absmax are 1 out)
       const min = [0, 1, 2].map((k) => pe.origin[k] + pe.mins[k]);
@@ -520,22 +564,27 @@ Deno.test("portal: the client's prediction finds a pair as sent, and goes throug
 
       // a fall into it, looking down, as pmove hands it over
       const at = [p.v.origin[0] + 10, p.v.origin[1] - 20, p.v.origin[2] + 30];
-      const dirs = [[30, -40, -300], [0, 1, 0], [0.6, 0, 0.8]];
+      const dirs: Directions = [[30, -40, -300], [0, 1, 0], [0.6, 0, 0.8]];
       const [org, f, r, u] = transform(p, at, ...dirs);
-      const got = [at, ...dirs].map((v) => Float32Array.from(v));
+      const gotOrg = Float32Array.from(at);
+      const gotF = Float32Array.from(dirs[0]);
+      const gotR = Float32Array.from(dirs[1]);
+      const gotU = Float32Array.from(dirs[2]);
       assert(
         clPortalTransform(
           pe.info,
-          got[0],
+          gotOrg,
           new Float32Array(3),
-          ...got.slice(1),
+          gotF,
+          gotR,
+          gotU,
         ),
         "turned",
       );
-      assertVec(got[0], org, "the origin", 0.05);
-      assertVec(got[1], f, "the velocity", 0.05);
-      assertVec(got[2], r, "right");
-      assertVec(got[3], u, "up");
+      assertVec(gotOrg, org, "the origin", 0.05);
+      assertVec(gotF, f, "the velocity", 0.05);
+      assertVec(gotR, r, "right");
+      assertVec(gotU, u, "up");
     }
 
     // a lone portal is not one: the pair's other is in another packet
