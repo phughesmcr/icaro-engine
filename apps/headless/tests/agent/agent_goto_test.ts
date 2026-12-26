@@ -393,11 +393,11 @@ Deno.test({
 });
 
 // Stands the player at a point near a button or door, then lets it settle
-async function stand(at: number[]): Promise<void> {
+async function stand(at: number[], tics = 18): Promise<void> {
   // setpos leaves the player in noclip: the second command walks again
   await call("cmd", { text: "setpos " + at.join(" ") });
   await call("cmd", { text: "noclip" });
-  await agentStep({}, 18, { ents: 0 });
+  await agentStep({}, tics, { ents: 0 });
 }
 function edict(num: number): AgentServerEdict {
   const ed = agentEdict(num);
@@ -482,6 +482,29 @@ Deno.test({
 
 Deno.test({
   name:
+    "agent goto: with no path left under a lift that is up, it names the lift",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e3m6");
+    // in lift #249's shaft, falling into the pit below it: the walk starts with a
+    // path to the lift, and the plan made once it is stuck there finds none
+    await stand([-1440, 48, -1286]);
+    const under = first(
+      await call("goto", {
+        pos: [-1440, 48, 104],
+        ents: 0,
+        stop_on_enemy: false,
+      }),
+    );
+    assert(
+      /: blocked by #249 lift at \S+ \(opened by button #272\) /.test(under),
+      under,
+    );
+  },
+});
+
+Deno.test({
+  name:
     "agent goto: a lift its button has triggered is ridden, not opened by the button",
   ...ENGINE_TEST,
   fn: async () => {
@@ -502,6 +525,34 @@ Deno.test({
       /: blocked by #72 lift at \S+ \(step off the lift and wait for it to go down\) /
         .test(up),
       up,
+    );
+  },
+});
+
+Deno.test({
+  name:
+    "agent goto: a lift its button has triggered starts by touch once it is down",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e4m4");
+    await stand([-346, -416, -114]); // by button #68, at the foot of lift #65
+    const use = first(await agentUse(68, { ents: 0, stop_on_enemy: false }));
+    assert(use.startsWith("use #68 button: fired "), use);
+    await agentStep({}, 120, { ents: 0 });
+    // from the air by the shaft's top, falling onto a ledge beside it
+    await stand([-328, -408, 89], 3);
+    const { absmax, nextthink } = edict(65).v;
+    assert(absmax[2] < 0 && nextthink <= 0, "the lift waits at the bottom");
+    const down = first(
+      await call("goto", {
+        pos: [-328, -250, 88],
+        ents: 0,
+        stop_on_enemy: false,
+      }),
+    );
+    assert(
+      /: blocked by #65 lift at \S+ \(stand on the lift and wait\) /.test(down),
+      down,
     );
   },
 });
