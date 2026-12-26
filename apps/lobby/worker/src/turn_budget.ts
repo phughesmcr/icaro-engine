@@ -42,6 +42,9 @@ export const TURN_WINDOW_DAYS = 31;
 export const TURN_USAGE_TTL_MS = 5 * 60 * 1000;
 export const TURN_USAGE_RETRY_MS = 60 * 1000;
 
+/** The most of the usage API's own error text that a log or an alert repeats. */
+export const TURN_ERROR_TEXT_MAX = 200;
+
 const GRAPHQL_URL = "https://api.cloudflare.com/client/v4/graphql";
 const ALERT_TIMEOUT_MS = 3000;
 // Short: minting follows, and a client gives the whole request 10 s
@@ -223,7 +226,8 @@ export class TurnBudget {
     const body = await response.json();
     const errors = _at(body, "errors");
     if (Array.isArray(errors) && errors.length > 0) {
-      throw new Error(String(_at(errors, 0, "message")));
+      const message = String(_at(errors, 0, "message"));
+      throw new Error(message.slice(0, TURN_ERROR_TEXT_MAX));
     }
     const groups = _at(
       body,
@@ -236,7 +240,10 @@ export class TurnBudget {
     if (!Array.isArray(groups)) throw new Error("no usage data");
     if (groups.length === 0) return 0; // nothing relayed yet
     const bytes = _at(groups, 0, "sum", "egressBytes");
-    if (typeof bytes !== "number" || Number.isFinite(bytes) === false) {
+    // A negative count would pass as under the cap
+    if (
+      typeof bytes !== "number" || Number.isFinite(bytes) === false || bytes < 0
+    ) {
       throw new Error("no byte count");
     }
     return bytes;
