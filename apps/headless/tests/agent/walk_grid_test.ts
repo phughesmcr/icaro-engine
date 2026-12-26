@@ -3,7 +3,7 @@
 // src/platform/deno/game_data.ts; the expectations are LibreQuake's lq_e1m1): the built
 // graph, paths from the player start to the exit and to items, and waypoint
 // sanity. The teleporter is on another map, TELEPORT_MAP. Build time is
-// tools/bench/nav_bench.js's.
+// tools/bench/nav_bench.ts's.
 
 // walk_grid.ts first: it must load on its own, as the browser and tools use it
 import { navBuild } from "../../agent/walk_grid.ts";

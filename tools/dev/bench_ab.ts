@@ -1,6 +1,6 @@
 /**
  * Bench A/B: `deno task bench-ab <bench> --ref <commit>` runs one tools/bench/
- * benchmark alternately on an export of a commit (checkout.js) and on the
+ * benchmark alternately on an export of a commit (checkout.ts) and on the
  * working tree, a fresh process each time, and reports each timing's median and
  * spread on both. It exits with 1 if a checksum differs or a run fails, and with
  * 2 for a bad command line. Each side runs its own tree's bench script.
@@ -10,7 +10,7 @@
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { Dev_Checkout, Dev_ResolveRef } from "./checkout.js";
+import { Dev_Checkout, Dev_ResolveRef } from "./checkout.ts";
 import { dev_temp_dir } from "./temp_dir.ts";
 
 export type BenchAbSide = "base" | "tree";

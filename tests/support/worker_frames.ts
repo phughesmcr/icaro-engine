@@ -1,7 +1,7 @@
 // Frames for a headless client whose server runs in its Worker
 // (headlessInit's serverWorker). The Worker's replies arrive as messages, so
 // each frame yields a task (a microtask doesn't let them in), as
-// apps/web/tests/server_worker_levels_test.js does.
+// apps/web/tests/server_worker_levels_test.ts does.
 
 import { headlessFrame } from "../../apps/headless/host.ts";
 import { localServer } from "../../src/host/local_server.ts";

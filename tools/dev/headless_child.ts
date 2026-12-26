@@ -31,7 +31,7 @@ import type {
   SessionOpTable,
 } from "../../apps/headless/mcp/session_child.ts";
 import { dev_call_check } from "../../apps/headless/mcp/dev_calls.ts";
-import { Dev_SessionOps } from "./session_ops.js";
+import { Dev_SessionOps } from "./session_ops.ts";
 
 const log: DevLogEntry[] = [];
 const encoder = new TextEncoder();
@@ -84,17 +84,8 @@ globalThis.addEventListener("error", (e) => {
 
 const ROOT = new URL("../../", import.meta.url);
 
-// session_ops.js's, as globalThis.__icaroDev once it has run
-type Ops = {
-  hook(): void;
-  attach(): void;
-  map(name: unknown): Promise<"ok" | "missing" | "failed">;
-  cmd(text: unknown): Promise<string>;
-  dev(module: unknown, fn: unknown, rest: unknown[]): Promise<string>;
-  eval(source: unknown, rest: unknown[]): Promise<string>;
-  serverEval(source: unknown, rest: unknown[]): Promise<string>;
-};
-const ops = () => (globalThis as unknown as { __icaroDev: Ops }).__icaroDev;
+// session_ops.ts's, once open has run Dev_SessionOps
+const ops = () => globalThis.__icaroDev;
 
 // Loaded by open, after the console is replaced
 type Child = typeof import("../../apps/headless/mcp/session_child.ts");

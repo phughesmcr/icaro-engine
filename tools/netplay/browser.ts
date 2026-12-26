@@ -414,26 +414,6 @@ async function hostSample() {
 
 // THE HARNESS
 
-/** What this uses of tools/browser/lib.js, which has no types */
-interface browser_lib_t {
-  devSrcProbe(src: string): void;
-  devSrcUrl(root: string): string;
-  launchBrowser(options: { extraArgs: string[] }): Promise<Browser>;
-  openGame(page: Page, query: string, timeout: number): Promise<void>;
-  requireLibreQuake(): void;
-  startServer(options: {
-    root: string;
-    data: string;
-    started(stop: () => unknown): void;
-  }): Promise<void>;
-  waitFrames(page: Page, frames: number): Promise<void>;
-}
-
-async function browserLib() {
-  const lib: unknown = await import("../browser/lib.js");
-  return lib as browser_lib_t;
-}
-
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -595,7 +575,7 @@ async function openPage(
   own: boolean,
   errors: string[],
 ): Promise<Page> {
-  const lib = await browserLib();
+  const lib = await import("../browser/lib.ts");
   // the host's default context, which connectOverCDP made
   const context = own === true ?
     await browser.newContext({ viewport: { width: 640, height: 360 } }) :
@@ -626,7 +606,7 @@ async function openPage(
 }
 
 async function run(seconds: number, hidden: number) {
-  const lib = await browserLib();
+  const lib = await import("../browser/lib.ts");
   const { DataDir_Get } = await import("../../src/platform/deno/data_dir.ts");
   lib.requireLibreQuake();
 

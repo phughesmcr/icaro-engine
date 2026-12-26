@@ -1,5 +1,5 @@
 // src/host/debug_boxes.ts: the server's boxes, packed by a Worker and read back
-// on the page. apps/web/tests/server_worker_test.js sends real ones.
+// on the page. apps/web/tests/server_worker_test.ts sends real ones.
 
 import { assert, assertEquals, assertStrictEquals } from "@std/assert";
 import { DebugBoxes, debugBoxesPack } from "../../src/host/debug_boxes.ts";
