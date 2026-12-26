@@ -1,12 +1,21 @@
 // The Game data panel (apps/web/src/game_data_panel.ts) over a fake page, with
 // what it asks of the engine faked too.
 
-import { assertEqual } from "../../../tests/support/assert.ts";
+/// <reference lib="dom" />
+
 import {
+  assertEqual,
+  assertInstanceOf,
+} from "../../../tests/support/assert.ts";
+import {
+  type FakeElement,
   makeElement,
+  makeInputDom,
   withFakeGlobals,
 } from "../../../tests/support/fake_input_dom.ts";
-import { udInit } from "../src/game_data_panel.ts";
+import { required } from "../../../tests/support/required.ts";
+import { stubGlobal } from "../../../tests/support/stub_global.ts";
+import { type UDEngine, udInit } from "../src/game_data_panel.ts";
 import { udImport } from "../../../src/platform/browser/userdata.ts";
 import { padNav } from "../../../src/platform/browser/pad_nav.ts";
 import {
@@ -16,6 +25,7 @@ import {
   storageRegisterStoreOpener,
   storageRemoveSetting,
   storageSetSetting,
+  type StorageStore,
 } from "../../../src/platform/ports/storage_port.ts";
 import { saveDecode } from "../../../src/platform/save_store.ts";
 import {
@@ -27,57 +37,89 @@ import { quakeProducts } from "../../../src/games/quake/products.ts";
 
 productsSet(quakeProducts);
 
+/** An element with what the panel sets on its inputs and disclosures */
+type PanelElement = FakeElement & {
+  type?: string;
+  value?: string;
+  files?: File[];
+  open?: boolean;
+};
+
+/** The elements under `e`, in the page's order */
+const all = (e: FakeElement): PanelElement[] =>
+  e.children.flatMap((c) => [c, ...all(c)]);
+
+type StoreOp = Exclude<keyof StorageStore, "kind">;
+
+/** What a test does with the panel */
+interface Panel {
+  /** The operations that reject, for the keys each accepts */
+  broken: Partial<Record<StoreOp, (key: string) => boolean>>;
+  /** The keys still stored */
+  left(): string[];
+  press(name: string): Promise<void>;
+  settle(): Promise<void>;
+  find(test: (e: PanelElement) => boolean): PanelElement | undefined;
+  /** The element with the focus, which must be on the page */
+  focused(): PanelElement;
+  open(): Promise<void>;
+  status(): string;
+  text(): string;
+}
+
 // The Game data panel over a page of fakes and a store whose operations
 // named in `broken` reject. press() clicks a button by its name, then lets
 // what the click started run. `calls` stands in for engine callbacks.
-async function withPanel(files, fn, calls = {}) {
+async function withPanel(
+  files: Record<string, Blob>,
+  fn: (panel: Panel) => Promise<void>,
+  calls: Partial<UDEngine> = {},
+): Promise<void> {
   const map = new Map(Object.entries(files));
-  const broken = {};
-  const run = (op, key, result) =>
-    broken[op]?.(key) ?
+  const broken: Panel["broken"] = {};
+  const run = <T>(op: StoreOp, key: string, result: () => T): Promise<T> =>
+    broken[op]?.(key) === true ?
       Promise.reject(new Error(op + " refused")) :
       Promise.resolve(result());
-  const element = (tag) => {
-    const e = Object.assign(makeElement(tag.toUpperCase()), {
+  const page = makeInputDom();
+  const element = (tag: string): PanelElement => {
+    const e: PanelElement = Object.assign(makeElement(tag.toUpperCase()), {
       replaceChildren() {
-        this.children.length = 0;
+        e.children.length = 0;
       },
-      removeAttribute(name) {
-        delete this.attributes[name];
+      removeAttribute(name: string) {
+        delete e.attributes[name];
       },
-      querySelectorAll(name) {
+      querySelectorAll(name: string) {
         const tags = name.toUpperCase().split(/, ?/);
-        return all(this).filter((e) => tags.includes(e.tagName));
+        return all(e).filter((c) => tags.includes(c.tagName));
       },
       focus() {
-        document.activeElement = this;
+        page.document.activeElement = e;
       },
       click() {
-        this.fire("click");
+        e.fire("click", {});
       },
     });
     Object.defineProperty(e, "parentElement", { get: () => e.parent });
     return e;
   };
-  const all = (e) => e.children.flatMap((c) => [c, ...all(c)]);
-  const document = element("document");
-  Object.assign(document, {
+  page.body = element("body");
+  Object.assign(page.document, {
     createElement: element,
     getElementById: () => null,
     head: element("head"),
-    body: element("body"),
-    activeElement: null,
+    body: page.body,
   });
   // what nothing handles would end the whole file, not fail one assert
-  const leaked = [];
-  const unhandled = (e) => {
+  const leaked: string[] = [];
+  const unhandled = (e: PromiseRejectionEvent) => {
     e.preventDefault();
     leaked.push(e.reason.message);
   };
   addEventListener("unhandledrejection", unhandled);
   const saved = storageGetStoreOpener();
-  const hadElement = Object.hasOwn(globalThis, "HTMLElement");
-  if (!hadElement) globalThis.HTMLElement = class {};
+  using _element = stubGlobal("HTMLElement", class {});
   storageRegisterStoreOpener(() =>
     Promise.resolve({
       kind: "memory",
@@ -92,8 +134,8 @@ async function withPanel(files, fn, calls = {}) {
       remove: (key) => run("remove", key, () => void map.delete(key)),
     })
   );
-  const commands = new Map();
-  const engine = {
+  const commands = new Map<string, () => void>();
+  const engine: UDEngine = {
     addCommand: (name, f) => commands.set(name, f),
     conPrintf: () => {},
     addText: () => {},
@@ -107,15 +149,16 @@ async function withPanel(files, fn, calls = {}) {
   };
   try {
     await withFakeGlobals(
-      { document, window: element("window") },
+      page,
       async () => {
         udInit(engine);
-        const find = (test) => all(document.body).find(test);
-        const press = async (name) => {
-          find((e) =>
+        const find: Panel["find"] = (test) => all(page.body).find(test);
+        const press = async (name: string) => {
+          const button = find((e) =>
             e.tagName === "BUTTON" &&
             (e.attributes["aria-label"] ?? e.textContent) === name
-          ).fire("click");
+          );
+          required(button, "the button " + name).fire("click", {});
           await settle();
         };
         try {
@@ -125,13 +168,15 @@ async function withPanel(files, fn, calls = {}) {
             press,
             settle,
             find,
-            focused: () => document.activeElement,
+            focused: () =>
+              required(find((e) => e === page.document.activeElement)),
             open: async () => {
-              commands.get("menu_gamedata")();
+              required(commands.get("menu_gamedata"))();
               await settle();
             },
-            status: () => find((e) => e.id === "ud-status").textContent,
-            text: () => all(document.body).map((e) => e.textContent).join("|"),
+            status: () =>
+              required(find((e) => e.id === "ud-status")).textContent,
+            text: () => all(page.body).map((e) => e.textContent).join("|"),
           });
         } finally {
           if (padNav.take !== null) await press("Close");
@@ -142,7 +187,6 @@ async function withPanel(files, fn, calls = {}) {
   } finally {
     removeEventListener("unhandledrejection", unhandled);
     storageRegisterStoreOpener(saved);
-    if (!hadElement) delete globalThis.HTMLElement;
   }
 }
 
@@ -194,7 +238,7 @@ Deno.test("the Game data panel has one row for a game, and Remove takes all its 
   await withPanel(files, async (panel) => {
     const { find, left, open, press, status, text } = panel;
     await open();
-    const has = (name) =>
+    const has = (name: string) =>
       find((e) => e.attributes["aria-label"] === name) !== undefined;
     assertEqual(text().includes("|pak0.pak, pak1.pak, 1 KB"), true, "two");
     assertEqual(text().includes("|3 files, 1 KB"), true, "more than two");
@@ -218,15 +262,15 @@ Deno.test("the Game data panel has one row for a game, and Remove takes all its 
 
 Deno.test("adding files points to Play only when a game can start", async () => {
   const hint = "Press Play beside a game to start it.";
-  const addMap = async ({ find, open, settle }) => {
+  const addMap = async ({ find, open, settle }: Panel) => {
     await open();
-    find((e) => e.type === "text").value = "";
-    const input = find((e) => e.type === "file");
+    required(find((e) => e.type === "text")).value = "";
+    const input = required(find((e) => e.type === "file"));
     input.files = [new File(["map"], "hall.bsp")];
-    input.fire("change");
+    input.fire("change", {});
     await settle();
   };
-  const cases = [
+  const cases: [Record<string, Blob>, boolean, string][] = [
     [{}, false, "no game"],
     [{ "static/ad/pak0.pak": new Blob(["PACK"]) }, false, "a mod alone"],
     [{ "static/pak0.pak": new Blob(["PACK"]) }, true, "Quake"],
@@ -244,7 +288,7 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
   const [A, B, UP, DOWN] = [0, 1, 12, 13];
   const files = { "demos/a.dem": new Blob(["demo"]) };
   await withPanel(files, async ({ find, focused, open, status, text }) => {
-    const poll = (...down) =>
+    const poll = (...down: number[]) =>
       padNav.take?.({
         connected: true,
         buttons: Array.from({ length: 17 }, (_, i) => ({
@@ -252,14 +296,17 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
         })),
         axes: [0, 0],
       });
-    const tap = async (button) => {
+    const tap = async (button: number) => {
       poll(button);
       poll();
       await new Promise((r) => setTimeout(r, 20));
     };
-    const byLabel = (name) =>
-      find((e) => (e.attributes["aria-label"] ?? e.textContent) === name);
-    const picker = () => find((e) => e.type === "file");
+    const byLabel = (name: string) =>
+      required(
+        find((e) => (e.attributes["aria-label"] ?? e.textContent) === name),
+        name,
+      );
+    const picker = () => required(find((e) => e.type === "file"));
 
     await open();
     const add = byLabel("Add files");
@@ -285,7 +332,8 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
     await tap(DOWN);
     await tap(DOWN);
     assertEqual(focused().tagName, "SUMMARY", "past the hidden Cancel");
-    find((e) => e.className === "ui-help").open = true; // as a click does
+    // as a click does
+    required(find((e) => e.className === "ui-help")).open = true;
     await tap(DOWN);
     assertEqual(focused().type, "text", "the folder name");
     await tap(A);
@@ -314,10 +362,10 @@ Deno.test("a gamepad moves through the Game data panel, presses and closes it", 
 Deno.test("the browser closes the Game data panel, but a dismissed file picker doesn't", async () => {
   await withPanel({}, async ({ find, open }) => {
     await open();
-    const panel = find((e) => e.className === "ui ud-panel");
-    const cancel = (target) =>
+    const panel = required(find((e) => e.className === "ui ud-panel"));
+    const cancel = (target: PanelElement) =>
       panel.fire("cancel", { target, preventDefault() {} });
-    cancel(find((e) => e.type === "file"));
+    cancel(required(find((e) => e.type === "file")));
     assertEqual(panel.parent !== null, true, "the picker's cancel, bubbling");
     cancel(panel);
     assertEqual(panel.parent, null, "its own, as Android's Back sends");
@@ -346,17 +394,29 @@ Deno.test("the Game data panel says when it can't read what is stored", async ()
   });
 });
 
-Deno.test("a .sav file is stored compressed in a slot, and Export gives it back", async () => {
-  const text = "5\nkills\n100\n" + "{\n}\n".repeat(100);
+/** Keeps the file last exported, which the panel opens as an object URL */
+function catchExport(): { file: Blob } & Disposable {
   const createObjectURL = URL.createObjectURL;
-  let exported = new Blob([]);
+  const exported = {
+    file: new Blob([]),
+    [Symbol.dispose]() {
+      URL.createObjectURL = createObjectURL;
+    },
+  };
   URL.createObjectURL = (blob) => {
-    exported = blob;
+    assertInstanceOf(blob, Blob);
+    exported.file = blob;
     return "blob:test";
   };
+  return exported;
+}
+
+Deno.test("a .sav file is stored compressed in a slot, and Export gives it back", async () => {
+  const text = "5\nkills\n100\n" + "{\n}\n".repeat(100);
+  using exported = catchExport();
   try {
     await udImport([new File([text], "s3.sav")]);
-    const stored = storageGetSetting("quake_save_s3");
+    const stored = required(storageGetSetting("quake_save_s3"));
     assertEqual(saveDecode(stored), text, "the slot");
     assertEqual(stored.length < text.length, true, "compressed");
     await withPanel({}, async ({ open, press, status }) => {
@@ -367,9 +427,8 @@ Deno.test("a .sav file is stored compressed in a slot, and Export gives it back"
       await press("Export s3@id1.sav");
       assertEqual(status(), "s3@id1.sav couldn't be read", "a damaged slot");
     });
-    assertEqual(await exported.text(), text, "the exported file");
+    assertEqual(await exported.file.text(), text, "the exported file");
   } finally {
-    URL.createObjectURL = createObjectURL;
     storageRemoveSetting("quake_save_s3");
   }
 });
@@ -381,7 +440,7 @@ Deno.test("Remove deletes a save and what would load it again", async () => {
   for (const key of keys) storageSetSetting(key, "5\nkills\n100\n");
   for (const key of metas) storageSetSetting(key, record);
   // only the running game's (id1's) may be the last save, which autoload loads
-  const forgotten = [];
+  const forgotten: string[] = [];
   try {
     await withPanel({}, async ({ open, press, status, text }) => {
       await open();
@@ -401,7 +460,7 @@ Deno.test("Remove deletes a save and what would load it again", async () => {
         keys: () =>
           Array.from(
             { length: localStorage.length },
-            (_, i) => localStorage.key(i),
+            (_, i) => required(localStorage.key(i)),
           ),
       });
       await press("Remove s0@id1.sav");
@@ -423,12 +482,7 @@ Deno.test("Remove deletes a save and what would load it again", async () => {
 
 Deno.test("Export and import keep a save's game directory", async () => {
   const text = "5\nkills\n100\n";
-  const createObjectURL = URL.createObjectURL;
-  let exported = new Blob([]);
-  URL.createObjectURL = (blob) => {
-    exported = blob;
-    return "blob:test";
-  };
+  using exported = catchExport();
   try {
     // a mod's folder name says where a plain .sav goes
     const { lines } = await udImport(
@@ -443,49 +497,39 @@ Deno.test("Export and import keep a save's game directory", async () => {
     });
     storageRemoveSetting("quake_save:hipnotic:s3");
     // the exported file goes back there from any game
-    await udImport([new File([exported], "s3@hipnotic.sav")]);
+    await udImport([new File([exported.file], "s3@hipnotic.sav")]);
     assertEqual(
-      saveDecode(storageGetSetting("quake_save:hipnotic:s3")),
+      saveDecode(required(storageGetSetting("quake_save:hipnotic:s3"))),
       text,
       "the slot",
     );
     assertEqual(storageGetSetting("quake_save_s3"), null, "id1's slot");
   } finally {
-    URL.createObjectURL = createObjectURL;
     storageRemoveSetting("quake_save:hipnotic:s3");
   }
 });
 
 Deno.test("Play closes the panel and an open menu; Export config.cfg gives the saved config", async () => {
-  const createObjectURL = URL.createObjectURL;
-  let exported = new Blob([]);
-  URL.createObjectURL = (blob) => {
-    exported = blob;
-    return "blob:test";
-  };
+  using exported = catchExport();
   const files = { "demos/a.dem": new Blob(["demo"]) };
-  try {
-    for (const menu of [true, false]) {
-      const run = [];
-      await withPanel(files, async ({ open, press, status, text }) => {
-        await open();
-        await press("Export config.cfg");
-        assertEqual(status(), "config.cfg downloaded", "the export");
-        assertEqual(await exported.text(), "bind x y\n", "its text");
-        await press("Play a.dem");
-        assertEqual(text().includes("Game data"), false, "closed");
-        assertEqual(
-          run.join(""),
-          (menu ? "togglemenu\n" : "") + 'playdemo "a.dem"\n',
-          "the commands",
-        );
-      }, {
-        addText: (line) => run.push(line),
-        menuOpen: () => menu,
-        saveConfig: () => "bind x y\n",
-      });
-    }
-  } finally {
-    URL.createObjectURL = createObjectURL;
+  for (const menu of [true, false]) {
+    const run: string[] = [];
+    await withPanel(files, async ({ open, press, status, text }) => {
+      await open();
+      await press("Export config.cfg");
+      assertEqual(status(), "config.cfg downloaded", "the export");
+      assertEqual(await exported.file.text(), "bind x y\n", "its text");
+      await press("Play a.dem");
+      assertEqual(text().includes("Game data"), false, "closed");
+      assertEqual(
+        run.join(""),
+        (menu ? "togglemenu\n" : "") + 'playdemo "a.dem"\n',
+        "the commands",
+      );
+    }, {
+      addText: (line) => run.push(line),
+      menuOpen: () => menu,
+      saveConfig: () => "bind x y\n",
+    });
   }
 });

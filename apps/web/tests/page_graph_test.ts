@@ -12,13 +12,14 @@ Deno.test("the page and the headless host load no server module", () => {
   const next = Map.groupBy(analyse().edges, (e) => e.from);
   for (const entry of ENTRIES) {
     // file -> the file that first imported it
-    const seen = new Map([[entry, null]]);
+    const seen = new Map<string, string | null>([[entry, null]]);
     for (const from of seen.keys()) {
       for (const { to } of next.get(from) ?? []) {
         if (!seen.has(to)) seen.set(to, from);
       }
     }
-    const chain = (f) => f === null ? [] : [...chain(seen.get(f)), f];
+    const chain = (f: string | null): string[] =>
+      f === null ? [] : [...chain(seen.get(f) ?? null), f];
 
     // the walk got as far as the page's stand-in for the server
     assert(seen.has("src/host/page_server.ts"), entry);

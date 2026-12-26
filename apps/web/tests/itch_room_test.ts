@@ -8,33 +8,35 @@ const ITCH = "https://maker.itch.io/swarm/";
 const FRAME = "https://html-classic.itch.zone";
 const LINK = ITCH + "?room=ABCD2345";
 
-const opened = (referrer, search = "?v=1") =>
+const opened = (referrer: string, search = "?v=1") =>
   itchRoom(ITCH, { search, origin: FRAME }, referrer);
 
 // sessionStorage as a new tab has it, or one that throws, for the length of fn
-function withTab(fn, { blocked = false } = {}) {
+function withTab(fn: () => void, { blocked = false } = {}) {
   const saved = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
-  const items = new Map();
+  const items = new Map<string, string>();
   Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
     get: () => {
       if (blocked) throw new DOMException("no", "SecurityError");
       return {
-        getItem: (key) => items.get(key) ?? null,
-        setItem: (key, value) => items.set(key, value),
-        removeItem: (key) => items.delete(key),
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => items.set(key, value),
+        removeItem: (key: string) => items.delete(key),
       };
     },
   });
   try {
     fn();
   } finally {
-    Object.defineProperty(globalThis, "sessionStorage", saved);
+    if (saved !== undefined) {
+      Object.defineProperty(globalThis, "sessionStorage", saved);
+    } else Reflect.deleteProperty(globalThis, "sessionStorage");
   }
 }
 
 // The frame's address at search, as sys.ts moves it
-function frame(search) {
+function frame(search: string): (to: string) => void {
   const hooks = itchPageHooks({
     base: () => FRAME + "/html/1/index.html",
     search: () => search,

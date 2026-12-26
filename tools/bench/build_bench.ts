@@ -4,11 +4,11 @@
 // texels, the world's and the liquids' per-batch vertex arrays) so a change
 // can be checked byte for byte.
 //
-//   deno run --allow-read tools/bench/build_bench.js [-runs N] [-maps a,b] [-base rerelease]
+//   deno run --allow-read tools/bench/build_bench.ts [-runs N] [-maps a,b] [-base rerelease]
 //       [-hipnotic | -rogue | -game <dir>] [-json] [-nohash]
 //
 // Not part of the engine or the test suite. Needs the gitignored game data
-// for the rerelease, mission packs and -game dirs (see server_bench.js).
+// for the rerelease, mission packs and -game dirs (see server_bench.ts).
 
 import { comEnsureFile } from "../../src/fs/game_files.ts";
 import { cmdInit } from "../../src/console/cmd.ts";
@@ -30,15 +30,18 @@ const NOHASH = args.includes("-nohash"); // skip hashing in the timed loop (for 
 const JSON_OUT = args.includes("-json");
 
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
-globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
+if (!("window" in globalThis)) {
+  Object.assign(globalThis, { window: { devicePixelRatio: 1 } });
+}
 
 const { buildLightmaps } = await import("../../src/render/frontend/new_map.ts");
 const { threeScene } = await import("../../src/render/three_scene.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { cl } = await import("../../src/client/session.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
+const { WorldBatch } = await import("../../src/render/world_batch.ts");
 // What clHostRegister and Renderer.init do:
 // bind the client's frame and world, register the model uploader
 const { clFrame, clWorld } = await import(
@@ -59,33 +62,46 @@ await bench_mount(args, () => {
 gl_rmain.rInit();
 
 // FNV-1a over bytes
-function hashBytes(h, u8) {
+function hashBytes(h: number, u8: Uint8Array): number {
   for (let i = 0; i < u8.length; i++) h = Math.imul(h ^ u8[i], 16777619) >>> 0;
   return h;
 }
 
-function hashArray(h, a) {
+function hashArray(h: number, a: ArrayBufferView): number {
   return hashBytes(h, new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 }
 
 const enc = new TextEncoder();
 
-function hashBuild() {
+interface BuildHash {
+  hash: string;
+  verts: number;
+  batches: number;
+}
+
+function hashBuild(): BuildHash {
+  const { scene } = rState;
+  if (scene === null) throw new Error("no scene: rInit has not run");
   let h = 2166136261;
-  for (const t of gl_lightmap.lightmapTextures) h = hashArray(h, t.image.data);
+  for (const { image } of gl_lightmap.lightmapTextures) {
+    if (image.data === null) throw new Error("a lightmap has no texels");
+    h = hashArray(h, image.data);
+  }
   let verts = 0;
   let batches = 0;
   // the world's batches, then the liquids' (rBuildWaterBatches)
   const groups = ["quake_world", "quake_water"].map((name) =>
-    rState.scene.children.find((c) => c.name === name)
+    scene.children.find((c) => c.name === name)
   );
   for (
     const b of groups.flatMap((g) => g !== undefined ? g.children : [])
   ) {
+    if (!(b instanceof WorldBatch)) throw new Error(b.name + " is no batch");
     batches++;
     h = hashBytes(h, enc.encode(b.name));
     const attrNames = Object.keys(b.geometry.attributes).sort();
-    const indexArr = b.geometry.index !== null ? b.geometry.index.array : null;
+    const { index } = b.geometry;
+    if (index === null) throw new Error(b.name + " has no index");
     // a batch (WorldBatch, walls and liquids alike) keeps no per-surface
     // ranges: its whole vertex arrays and its index, which a built batch
     // draws in full
@@ -93,14 +109,21 @@ function hashBuild() {
       h = hashBytes(h, enc.encode(name));
       h = hashArray(h, b.geometry.attributes[name].array);
     }
-    h = hashArray(h, indexArr);
+    h = hashArray(h, index.array);
     verts += b.geometry.attributes.position.count;
   }
 
   return { hash: h.toString(16), verts, batches };
 }
 
-const results = {};
+interface BuildResult extends Partial<BuildHash> {
+  cold_ms: number;
+  build_ms: number;
+  lightmaps: number;
+  lit: boolean;
+}
+
+const results: Record<string, BuildResult> = {};
 for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     realLog("skip " + map + " (not found)");
@@ -114,8 +137,9 @@ for (const map of MAPS) {
     cl.modelPrecache.push(modForName("*" + i, true));
   }
 
-  const times = [];
-  let res = null, cold = 0;
+  const times: number[] = [];
+  let res: BuildHash | null = null;
+  let cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {
     const t0 = performance.now();
     buildLightmaps(threeScene, frontState, clWorld, clFrame);

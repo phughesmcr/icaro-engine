@@ -4,15 +4,17 @@
 // Also hashes the whole graph (node positions, links and their flags) so a
 // change can be checked byte for byte.
 //
-//   deno run --allow-read --allow-env tools/bench/nav_bench.js [-runs N] [-maps a,b]
+//   deno run --allow-read --allow-env tools/bench/nav_bench.ts [-runs N] [-maps a,b]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-json]
 //
 // Not part of the engine or the test suite. Needs the gitignored game data
-// for the rerelease, mission packs and -game dirs (see server_bench.js).
+// for the rerelease, mission packs and -game dirs (see server_bench.ts).
 
 import { comEnsureFile } from "../../src/fs/game_files.ts";
 import { cmdInit } from "../../src/console/cmd.ts";
 import { modForName, modInit } from "../../src/sim/model/load.ts";
+import type { Model } from "../../src/sim/model/types.ts";
+import type { NavGraph } from "../../apps/headless/agent/walk_graph.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { arg, median } from "./args.ts";
 import { bench_mount } from "./mount.ts";
@@ -23,7 +25,7 @@ const MAPS = arg("-maps", GD_BENCH_MAPS.build.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 console.debug = () => {}; // "backup past 0" from hull traces
 
@@ -41,15 +43,15 @@ await bench_mount(args, () => {
 cls.state = ca_dedicated; // no textures: as the Deno server loads maps
 
 // FNV-1a over a typed array's bytes
-function hashArray(h, a) {
+function hashArray(h: number, a: ArrayBufferView): number {
   const u8 = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   for (let i = 0; i < u8.length; i++) h = Math.imul(h ^ u8[i], 16777619) >>> 0;
   return h;
 }
 
 // The map's info_player_start, or its first entity with an origin
-function playerStart(world) {
-  const lump = world.entities.match(/\{[^}]*\}/g) ?? [];
+function playerStart(world: Model): number[] | null {
+  const lump: string[] = world.entities?.match(/\{[^}]*\}/g) ?? [];
   const placed = lump.filter((e) => e.includes('"origin"'));
   const start = placed.find((e) => e.includes('"info_player_start"')) ??
     placed[0];
@@ -58,14 +60,20 @@ function playerStart(world) {
 }
 
 // The centre of the map's first exit, or null
-function firstExit(graph) {
+function firstExit(graph: NavGraph): number[] | null {
   const exit = graph.ents.find((e) => e.classname === "trigger_changelevel");
   return exit?.mins.map((v, k) => (v + exit.maxs[k]) / 2) ?? null;
 }
 
-// Every node's links in node order, as { start, to, flags }: start[n] is where
-// node n's begin, and the last entry is their number
-function linksByNode(graph) {
+interface NodeLinks {
+  /** Where each node's links begin, then the number of links */
+  start: Int32Array;
+  to: Int32Array;
+  flags: Uint16Array;
+}
+
+// Every node's links in node order
+function linksByNode(graph: NavGraph): NodeLinks {
   const start = new Int32Array(graph.nodeCount + 1);
   const to = new Int32Array(graph.linkCount);
   const flags = new Uint16Array(graph.linkCount);
@@ -81,7 +89,17 @@ function linksByNode(graph) {
   return { start, to, flags };
 }
 
-const results = {};
+interface NavResult {
+  cold_ms: number;
+  build_ms: number;
+  plan_ms: number;
+  link_ms: number;
+  nodes: number;
+  links: number;
+  hash: string;
+}
+
+const results: Record<string, NavResult> = {};
 for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     realLog("skip " + map + " (not found)");
@@ -90,8 +108,11 @@ for (const map of MAPS) {
 
   const world = modForName("maps/" + map + ".bsp", true);
   const start = playerStart(world);
-  const times = [], planTimes = [], linkTimes = [];
-  let graph = null, cold = 0;
+  const times: number[] = [];
+  const planTimes: number[] = [];
+  const linkTimes: number[] = [];
+  let graph: NavGraph | null = null;
+  let cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {
     const t0 = performance.now();
     graph = navBuild(world);
@@ -110,6 +131,7 @@ for (const map of MAPS) {
     linkTimes.push(t3 - t2);
   }
 
+  if (graph === null) throw new Error("-runs must be 0 or more");
   const links = linksByNode(graph);
   let h = 2166136261;
   for (

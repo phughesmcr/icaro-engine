@@ -3,7 +3,7 @@
 // the repository's data (src/platform/deno/game_data.ts). No GPU: BatchedMesh is replaced by a stub that counts
 // setVisibleAt calls.
 //
-//   deno run --allow-read tools/bench/world_bench.js [-iters N] [-runs N] [-maps a,b] [-json]
+//   deno run --allow-read tools/bench/world_bench.ts [-iters N] [-runs N] [-maps a,b] [-json]
 //
 // Not part of the engine or the test suite. Prints median microseconds per
 // call so changes can be compared before and after on the same machine.
@@ -23,6 +23,7 @@ import {
   vright,
   vup,
 } from "../../src/render/frontend/refdef.ts";
+import type { WorldInstanceVis } from "../../src/render/surface_state.ts";
 import { angleVectors, dotProduct } from "../../src/sim/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
@@ -36,7 +37,7 @@ const MAPS = arg("-maps", GD_BENCH_MAPS.world.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
 const realLog = console.log;
-globalThis.__ICARO_QUIET_LOGS = true;
+(globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await import("../../src/render/world_surfaces.ts");
@@ -56,9 +57,7 @@ const { worldDescBuild } = await import(
 );
 // What clHostRegister and Renderer.init do:
 // bind the client's frame and world, register the model uploader
-const { clFrame, clWorld } = await import(
-  "../../src/client/frame.ts"
-);
+const { clFrame } = await import("../../src/client/frame.ts");
 const { glModelUploader, modelUploadBind } = await import(
   "../../src/render/frontend/model_upload.ts"
 );
@@ -72,29 +71,35 @@ await bench_mount([], () => {
   rInitTextures();
 });
 
-function time(fn) {
+/** Microseconds per call */
+function time(fn: (i: number) => void): number {
   const t = performance.now();
   for (let i = 0; i < ITERS; i++) fn(i);
   return (performance.now() - t) * 1000 / ITERS;
 }
 
-const results = {};
+/** By map, then by measure */
+const results: Record<string, Record<string, number>> = {};
 for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) continue;
   const world = modForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
   rSceneSizeWorld(world.numsurfaces); // as loadWorld
 
-  const { leafs, planes, surfaces } = world;
-  const { texture } = world.texinfo;
+  const { leafs, marksurfaces, planes, surfaces, texinfo } = world;
+  if (
+    leafs === null || marksurfaces === null || planes === null ||
+    surfaces === null || texinfo === null
+  ) throw new Error(map + " is not a map");
+  const { texture } = texinfo;
 
   // Instances like rBuildWorldMeshes: one per surface a leaf lists
-  const drawn = new Set();
+  const drawn = new Set<number>();
   for (let li = 1; li <= world.numleafs; li++) {
     if (leafs.contents[li] === -2) continue;
     const first = leafs.firstmarksurface[li];
     for (let j = first; j < first + leafs.nummarksurfaces[li]; j++) {
-      drawn.add(world.marksurfaces[j]);
+      drawn.add(marksurfaces[j]);
     }
   }
 
@@ -104,7 +109,7 @@ for (const map of MAPS) {
       sets++;
     },
   };
-  const visInfo = [];
+  const visInfo: WorldInstanceVis[] = [];
   for (const surface of drawn) {
     visInfo.push({
       batch: stub,
@@ -117,7 +122,7 @@ for (const map of MAPS) {
   const counts = new Uint32Array(40);
 
   // Viewpoints: a spread of leaves
-  const spots = [];
+  const spots: number[] = [];
   const step = Math.max(1, (world.numleafs / 24) | 0);
   for (let li = 1; li <= world.numleafs && spots.length < 24; li += step) {
     if (leafs.contents[li] !== -2) spots.push(li);
@@ -193,7 +198,9 @@ for (const map of MAPS) {
     }
   }
 
-  const mark = [], walk = [], vis = [];
+  const mark: number[] = [];
+  const walk: number[] = [];
+  const vis: number[] = [];
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
       frontState.rViewLeaf = spots[i % spots.length];

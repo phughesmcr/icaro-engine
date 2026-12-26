@@ -4,6 +4,8 @@ import {
   drawn_steps,
   netplay_input_probe,
   netplay_median,
+  type netplay_run_client_t,
+  type netplay_sample_t,
   netplay_stable,
   snapshot_gaps,
 } from "../netplay/metrics.ts";
@@ -11,7 +13,8 @@ import { assert, assertEqual } from "../../tests/support/assert.ts";
 
 Deno.test("the input probe cycles impulse, tap, impulse, hold and counts what took effect", () => {
   const probe = netplay_input_probe({ every: 1 }, 4);
-  const frame = (time, weapon, z) => probe.frame(time, weapon, z);
+  const frame = (time: number, weapon: number, z: number) =>
+    probe.frame(time, weapon, z);
 
   assertEqual(frame(0, 1, 0).join(), "impulse 1", "shotgun out: ask the axe");
   frame(0.5, 0, 0); // the axe: protocol 15 sends 0 for it
@@ -32,7 +35,7 @@ Deno.test("the input probe cycles impulse, tap, impulse, hold and counts what to
 });
 
 /** A player at 320 units/s, snapshots every 50 ms, seen by 100 frames/s */
-function samples(drawn_at_snapshot) {
+function samples(drawn_at_snapshot: boolean): netplay_sample_t[] {
   return Array.from({ length: 100 }, (_, frame) => {
     const time = frame / 100;
     const shot = Math.floor(frame / 5) * 0.05;
@@ -76,7 +79,11 @@ Deno.test("the longest snapshot gap counts the window's ends", () => {
   assertEqual(snapshot_gaps([], 2).maxGapMs, 2000, "none at all");
 });
 
-const client = (name, mean, extra = {}) => ({
+const client = (
+  name: string,
+  mean: number,
+  extra: Partial<netplay_run_client_t["predictionError"]> = {},
+): netplay_run_client_t => ({
   name,
   health: 100,
   predictionError: {

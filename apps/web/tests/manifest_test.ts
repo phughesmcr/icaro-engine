@@ -7,7 +7,9 @@ import {
   LauncherArt_Splashes,
 } from "../../../content/base/gen/launcher_art.js";
 import { Base_ReadSources } from "../../../content/base/gen/sources.js";
-import { assert } from "../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../tests/support/assert.ts";
+import { required } from "../../../tests/support/required.ts";
+
 const root = new URL("../../../", import.meta.url);
 // what the site serves at its root: manifest and page paths are relative to it
 const web = new URL("apps/web/", root);
@@ -16,7 +18,7 @@ const sources = Base_ReadSources(new URL("content/base", root).pathname);
 const generated = new Set(LauncherArt_Paths());
 
 // width and height from a PNG's IHDR
-async function pngSize(path) {
+async function pngSize(path: string): Promise<string> {
   const data = generated.has(path) ?
     LauncherArt_Build(path, sources) :
     await Deno.readFile(new URL(path, web));
@@ -25,7 +27,13 @@ async function pngSize(path) {
   return `${view.getUint32(16)}x${view.getUint32(20)}`;
 }
 
-const manifest = JSON.parse(
+/** What the tests read of manifest.webmanifest */
+interface Manifest {
+  icons: { src: string; sizes: string; type: string }[];
+  launch_handler: { client_mode: string[] };
+}
+
+const manifest: Manifest = JSON.parse(
   await Deno.readTextFile(new URL("apps/web/manifest.webmanifest", root)),
 );
 const html = await Deno.readTextFile(new URL("apps/web/index.html", root));
@@ -49,9 +57,10 @@ Deno.test("the manifest leaves launches to the page's launchQueue consumer", () 
 
 Deno.test("index.html links each iOS launch image to its screen", async () => {
   const links = html.match(/<link rel="apple-touch-startup-image"[^>]*>/g);
-  assert(links !== null, "no launch image links");
+  assertExists(links, "no launch image links");
   const found = links.map((link) =>
-    link.match(/media="([^"]*)"/)[1] + " " + link.match(/href="([^"]*)"/)[1]
+    required(link.match(/media="([^"]*)"/), link)[1] + " " +
+    required(link.match(/href="([^"]*)"/), link)[1]
   );
   const splashes = LauncherArt_Splashes();
   const wanted = splashes.map((s) => s.media + " " + s.path);

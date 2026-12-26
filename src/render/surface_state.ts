@@ -14,7 +14,7 @@ export type PvsBatch = WorldBatch;
 
 /** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
-  batch: PvsBatch;
+  batch: Pick<PvsBatch, "setVisibleAt">;
   batchIndex: number;
   instanceId: number;
   /** The surface's index in the world model: its byte in surfaceVisible. */

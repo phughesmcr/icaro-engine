@@ -5,9 +5,9 @@ import { assert, assertEqual } from "../../tests/support/assert.ts";
 
 Deno.test("held deliveries keep their order, and each has a task of its own", async () => {
   const delays = [30, 5, 5];
-  const line = netplay_delay_line(() => delays.shift());
-  const seen = [];
-  const last = Promise.withResolvers();
+  const line = netplay_delay_line(() => delays.shift() ?? 0);
+  const seen: string[] = [];
+  const last = Promise.withResolvers<void>();
   for (const name of ["a", "b", "c"]) {
     line.push(() => {
       seen.push(name);
@@ -25,7 +25,7 @@ Deno.test("held deliveries keep their order, and each has a task of its own", as
 Deno.test("no delay delivers at once, and flush delivers what is held", () => {
   let ms = 0;
   const line = netplay_delay_line(() => ms);
-  const seen = [];
+  const seen: number[] = [];
   line.push(() => seen.push(1));
   assertEqual(seen.length, 1, "at once");
   ms = 1000;

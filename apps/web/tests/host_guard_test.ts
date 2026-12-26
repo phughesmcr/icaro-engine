@@ -2,6 +2,8 @@
 // ones call Host_Error once, and Quake's own errors are left as they were
 
 import { assertEqual } from "../../../tests/support/assert.ts";
+import { required } from "../../../tests/support/required.ts";
+import { stubGlobal } from "../../../tests/support/stub_global.ts";
 import {
   HOSTGUARD_CLEAN_FRAMES,
   HOSTGUARD_LOG_REPEAT_MS,
@@ -16,10 +18,23 @@ import {
 } from "../../../src/platform/browser/vsync.ts";
 import { vid_vsync } from "../../../src/platform/vid_state.ts";
 
-// A guard over a stand-in hostFrame. next is what the following frames do:
-// "run" to the end, "skip" (as when _Host_FilterTime does) or throw.
-function setup(externals = {}) {
-  const state = {
+interface GuardState {
+  /**
+   * What the following frames do: "run" to the end, "skip" (as when
+   * _Host_FilterTime does), or throw this, which can be any value
+   */
+  next: unknown;
+  calls: number;
+  completed: number;
+  hostErrors: string[];
+  printed: unknown[];
+  logged: number;
+  time: number;
+}
+
+// A guard over a stand-in hostFrame.
+function setup(externals: Parameters<typeof hostGuardCreate>[0] = {}) {
+  const state: GuardState = {
     next: "run",
     calls: 0,
     completed: 0,
@@ -28,7 +43,7 @@ function setup(externals = {}) {
     logged: 0,
     time: 0,
   };
-  state.guard = hostGuardCreate({
+  const guard = hostGuardCreate({
     frame() {
       state.calls++;
       if (state.next === "run") state.completed++;
@@ -43,19 +58,19 @@ function setup(externals = {}) {
     now: () => state.time,
     ...externals,
   });
-  state.step = (next, count = 1) => {
+  const step = (next: unknown, count = 1): boolean => {
     state.next = next;
     const original = console.error;
     console.error = () => state.logged++;
     try {
       let result = true;
-      for (let i = 0; i < count; i++) result = state.guard(1 / 72);
+      for (let i = 0; i < count; i++) result = guard(1 / 72);
       return result;
     } finally {
       console.error = original;
     }
   };
-  return state;
+  return Object.assign(state, { guard, step });
 }
 
 const bug = new TypeError("cmd is null");
@@ -166,7 +181,7 @@ Deno.test("host guard: a plain Error is not a Host_Error", () => {
   });
   assertEqual(s.step(bug, HOSTGUARD_MAX_FAILURES), true, "the loop carries on");
   assertEqual(
-    s.printed.some((line) => line.startsWith("Host_Error failed:")),
+    s.printed.some((line) => String(line).startsWith("Host_Error failed:")),
     true,
     "the message prefix is not enough",
   );
@@ -180,7 +195,7 @@ Deno.test("host guard: a HostError from the cut-off is caught", () => {
   });
   assertEqual(s.step(bug, HOSTGUARD_MAX_FAILURES), true, "the loop carries on");
   assertEqual(
-    s.printed.some((line) => line.startsWith("Host_Error failed:")),
+    s.printed.some((line) => String(line).startsWith("Host_Error failed:")),
     false,
     "caught",
   );
@@ -188,7 +203,7 @@ Deno.test("host guard: a HostError from the cut-off is caught", () => {
 });
 
 Deno.test("host guard: Sys_Error stays fatal", () => {
-  let fatal = null;
+  let fatal: unknown = null;
   const original = console.error;
   console.error = () => {};
   try {
@@ -203,7 +218,7 @@ Deno.test("host guard: Sys_Error stays fatal", () => {
   assertEqual(sysIsFatalError(null), false, "null");
 
   const s = setup();
-  let thrown = null;
+  let thrown: unknown = null;
   try {
     s.step(fatal);
   } catch (e) {
@@ -229,7 +244,7 @@ Deno.test("host guard: Sys_Error stays fatal", () => {
   assertEqual(s2.step("run"), false, "halted");
 });
 
-function macrotask() {
+function macrotask(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -237,28 +252,27 @@ function macrotask() {
  * Turns of the event loop until done() is true, for a while at most: a posted
  * message and a timer run in no fixed order.
  */
-async function until(done) {
+async function until(done: () => boolean): Promise<void> {
   for (let i = 0; i < 1000 && done() === false; i++) await macrotask();
 }
 
 Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () => {
-  const hadDocument = "document" in globalThis;
-  const oldDocument = globalThis.document;
-  globalThis.document = { visibilityState: "visible" };
+  using _document = stubGlobal("document", { visibilityState: "visible" });
   const oldVsync = vid_vsync.value;
   // as Three's WebGLAnimation: the next frame is requested after the callback
   // returns, so a callback that throws is the last
+  type FrameLoop = (time: number) => void;
+  let loop: FrameLoop | null = null;
   const renderer = {
-    loop: null,
     requested: false,
-    setAnimationLoop(fn) {
-      this.loop = fn;
+    setAnimationLoop(fn: FrameLoop | null) {
+      loop = fn;
       this.requested = fn !== null;
     },
-    animationFrame(time) {
+    animationFrame(time: number) {
       if (this.requested === false) return false;
       this.requested = false;
-      this.loop(time);
+      required(loop)(time);
       this.requested = true;
       return true;
     },
@@ -292,7 +306,5 @@ Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () =
   } finally {
     vid_vsync.value = oldVsync;
     vidStopFrameLoop();
-    if (hadDocument) globalThis.document = oldDocument;
-    else delete globalThis.document;
   }
 });

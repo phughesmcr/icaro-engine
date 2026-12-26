@@ -9,7 +9,7 @@ const WIKI_PAGES = ["docs/wiki/cvars.md", "docs/wiki/console.md"];
 const UNBUILT = new Set(["missing", "not planned"]);
 
 /** Every .ts and .js file under dir (a URL ending in /). */
-function* sourceFiles(dir) {
+function* sourceFiles(dir: URL): Generator<URL> {
   for (const entry of Deno.readDirSync(dir)) {
     const url = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
     if (entry.isDirectory) yield* sourceFiles(url);
@@ -18,8 +18,8 @@ function* sourceFiles(dir) {
 }
 
 /** The cvar names src/ defines with `new Cvar("name", ...)`. */
-function definedCvars() {
-  const names = new Set();
+function definedCvars(): Set<string> {
+  const names = new Set<string>();
   for (const file of sourceFiles(new URL("src/", ROOT))) {
     const text = Deno.readTextFileSync(file);
     for (const m of text.matchAll(/new Cvar\(\s*"([^"]+)"/g)) {
@@ -30,8 +30,8 @@ function definedCvars() {
 }
 
 /** Each backticked name in a table row whose Status column is unbuilt. */
-function unbuiltNames(markdown) {
-  const out = [];
+function unbuiltNames(markdown: string): string[] {
+  const out: string[] = [];
   let status = -1;
   for (const line of markdown.split("\n")) {
     if (!line.startsWith("|")) {
@@ -53,7 +53,7 @@ function unbuiltNames(markdown) {
 
 Deno.test("a cvar the wiki marks missing or not planned is not defined", async () => {
   const defined = definedCvars();
-  const stale = [];
+  const stale: string[] = [];
   for (const page of WIKI_PAGES) {
     const text = await Deno.readTextFile(new URL(page, ROOT));
     for (const name of unbuiltNames(text)) {
