@@ -1,9 +1,15 @@
 // The base's collectible, progs/pickup.mdl (item_pickup in
 // content/base/qc/run.qc; web-only tooling): a gold coin with Icaro's sun on both
-// sides, which the engine turns. Plain JavaScript, as mdl.js.
+// sides, which the engine turns. Plain TypeScript, as mdl.ts.
 
-import { Mdl_NormalIndex, Mdl_Write } from "./mdl.js";
+import {
+  Mdl_NormalIndex,
+  Mdl_Write,
+  type MdlTri,
+  type MdlVert,
+} from "./mdl.ts";
 import { Image, inCircle, inPolygon } from "./raster.ts";
+import type { Vec3 } from "./vec.ts";
 
 /** Where the model goes in the pak */
 export const PICKUP_MDL_NAME = "progs/pickup.mdl";
@@ -14,9 +20,12 @@ const EF_ROTATE = 8;
 const RADIUS = 10;
 const HALF_THICKNESS = 1.5;
 
+/** A direction in the coin's plane */
+type Direction = readonly [y: number, z: number];
+
 /** The corners of a twelve-sided coin: cosine and sine, 30 degrees apart */
 const C30 = 0.8660254037844386;
-const RIM = [
+const RIM: readonly Direction[] = [
   [1, 0],
   [C30, 0.5],
   [0.5, C30],
@@ -38,7 +47,7 @@ const SIDE = 32;
 const EDGE = 8;
 const MIDDLE = (SIDE - 1) / 2;
 
-function Skin() {
+function Skin(): Image {
   const skin = new Image(SIDE + EDGE, SIDE, GOLD + 5);
   // eight rays: from the sun's edge to a point
   const rays = RAYS.map(([y, z]) => [
@@ -69,7 +78,7 @@ function Skin() {
 }
 
 const D45 = 0.7071067811865476;
-const RAYS = [
+const RAYS: readonly Direction[] = [
   [1, 0],
   [D45, D45],
   [0, 1],
@@ -81,11 +90,11 @@ const RAYS = [
 ];
 
 /** Builds progs/pickup.mdl: one frame, flat sides facing along x */
-export function PickupMdl_Build() {
-  const verts = [];
-  const positions = [];
-  const tris = [];
-  const add = (s, t, normal, position) => {
+export function PickupMdl_Build(): Uint8Array {
+  const verts: MdlVert[] = [];
+  const positions: Vec3[] = [];
+  const tris: MdlTri[] = [];
+  const add = (s: number, t: number, normal: Vec3, position: Vec3) => {
     verts.push({
       s: Math.round(s),
       t: Math.round(t),

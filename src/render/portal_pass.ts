@@ -120,7 +120,7 @@ export function rPortalRender(
  * The surface's rim, as fractions of its frame inward from each edge: the
  * sprite's own texels in the first band, then a glow of them fading into the
  * far side's image over the second. Icaro's portal sprite paints its rim and
- * glow there (content/portal/gen/sprite.js), so a portal with no image yet
+ * glow there (content/portal/gen/sprite.ts), so a portal with no image yet
  * shows the same border.
  */
 const PORTAL_RIM = 6 / 128;

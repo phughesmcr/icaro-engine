@@ -212,6 +212,10 @@ export function Weapon_Draw(name: WeaponName): Image {
       t.fill(44, 12, 2, 2, T_LIGHT);
       t.fill(45, 7, 2, 2, T_WHITE); // the arc
       break;
+    default: {
+      const missing: never = name;
+      throw new Error("no drawing for the weapon " + missing);
+    }
   }
   return outline(t);
 }

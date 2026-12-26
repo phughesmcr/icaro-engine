@@ -5,7 +5,7 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
-import { BACKDROPS } from "../../../content/base/gen/launcher_art.js";
+import { BACKDROPS } from "../../../content/base/gen/launcher_art.ts";
 import { assert, assertExists } from "../../../tests/support/assert.ts";
 import { pageImportMap } from "../../../tests/support/page_import_map.ts";
 import { required } from "../../../tests/support/required.ts";

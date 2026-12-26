@@ -1586,7 +1586,7 @@ function clLerpViewOrigin(ent: Entity, frac: number): void {
  */
 function clViewEntityRoll(ent: Entity, follow: boolean): void {
   // a camera on another player who has nothing to lean with: level, not the
-  // last lean, which vCalcViewRoll reads with the local player's velocity
+  // last lean, which the body and the scr_ofs offsets take
   if (follow === false) {
     ent.angles[2] = 0;
     return;

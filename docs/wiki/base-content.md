@@ -58,7 +58,7 @@ together in `content/base/maps/`. To change it:
    `shasum -a 256 start.map start.bsp start.lit > start.sha256`. A test compares them.
 
 The launcher's backdrop is drawn from `start.bsp`, from beside where Play starts
-(`content/base/gen/launcher_art.js`, `CAMERA`), so a change to what is seen from there needs
+(`content/base/gen/launcher_art.ts`, `CAMERA`), so a change to what is seen from there needs
 the new hashes in `content/base/tests/launcher_art_test.js`, which its failure prints.
 
 ## Features

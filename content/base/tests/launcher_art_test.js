@@ -1,4 +1,4 @@
-// content/base/gen/launcher_art.js: the launcher's backdrops, the icons, the iOS
+// content/base/gen/launcher_art.ts: the launcher's backdrops, the icons, the iOS
 // launch images and the pages' font (webfont.ts).
 
 import {
@@ -8,7 +8,7 @@ import {
   LauncherArt_Paths,
   LauncherArt_Splashes,
   WEB_FONT,
-} from "../gen/launcher_art.js";
+} from "../gen/launcher_art.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 import { assert, assertThrows } from "../../../tests/support/assert.ts";
 

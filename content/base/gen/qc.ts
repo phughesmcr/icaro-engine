@@ -2,7 +2,7 @@
 // the server, and content/base/csqc/ into csprogs.dat, for each player's screen
 // (docs/wiki/base-content.md; web-only tooling); and the portal game's
 // content/portal/qc/ with the base's QuakeC into its own progs.dat. Each compiled file is committed
-// beside its sources, with their hash. Only `deno task base-qc` (qc_main.js) runs
+// beside its sources, with their hash. Only `deno task base-qc` (qc_main.ts) runs
 // a compiler, after a QuakeC change: $FTEQCC, else <data folder>/fteqcc. The
 // pak build, the dev server and the tests take the committed files. Nothing
 // pins the compiler's version; content/base/qc/README.md says which one built
@@ -23,7 +23,9 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
-import { BASE_CSQC_PREFIX, BASE_QC_PREFIX } from "./build.js";
+import { BASE_CSQC_PREFIX, BASE_QC_PREFIX } from "./build.ts";
+import { Source_Get } from "./lump.ts";
+import type { Sources } from "./sources.ts";
 
 /**
  * The command line, run inside a folder holding progs.src and the .qc files:
@@ -39,14 +41,25 @@ export const QC_PORTAL_DIR = fileURLToPath(
   new URL("../../portal/", import.meta.url),
 );
 
-/**
- * The programs: dir is the content folder, prefix the program's folder under
- * it, output the compiled file in that, and hash the file holding the hash of
- * the sources it came from. base, when not null, is a folder of content/base/
- * whose .qc files compile with the program's own (its progs.src names them):
- * the portal game's progs.dat is the base's QuakeC and portal.qc.
- */
-export const QC_PROGRAMS = [
+/** A QuakeC program */
+export interface QcProgram {
+  /** The content folder */
+  dir: string;
+  /** The program's folder under dir */
+  prefix: string;
+  /** The compiled file in prefix */
+  output: string;
+  /** The file in prefix holding the hash of the sources output came from */
+  hash: string;
+  /**
+   * A folder of content/base/ whose .qc files compile with the program's own
+   * (its progs.src names them), or null
+   */
+  base: string | null;
+}
+
+/** The programs. The portal game's is the base's QuakeC and portal.qc. */
+export const QC_PROGRAMS: readonly QcProgram[] = [
   {
     dir: QC_BASE_DIR,
     prefix: BASE_QC_PREFIX,
@@ -74,19 +87,19 @@ export const QC_PROGRAMS = [
 const QC_SOURCE_FILE = /\.(qc|src)$/;
 
 /**
- * sources: the Map Base_ReadSources returns for content/base/; prefix: the
+ * sources: what Base_ReadSources returns for content/base/; prefix: the
  * program's folder. Returns the SHA-256, in hex, of every .qc and .src file
  * under it, by name and bytes. `base-qc`
  * records it, and content/base/tests/qc_test.js compares it, so that a QuakeC edit
  * without a recompile fails without needing a compiler.
  */
-export function Qc_SourcesHash(sources, prefix) {
+export function Qc_SourcesHash(sources: Sources, prefix: string): string {
   const names = [...sources.keys()].filter((name) =>
     name.startsWith(prefix) && QC_SOURCE_FILE.test(name)
   ).sort();
   const hash = createHash("sha256");
   for (const name of names) {
-    const data = sources.get(name);
+    const data = Source_Get(sources, name);
     // the length keeps one file's end from reading as the next one's start
     hash.update(name + "\n" + data.byteLength + "\n");
     hash.update(data);
@@ -95,12 +108,16 @@ export function Qc_SourcesHash(sources, prefix) {
 }
 
 /**
- * The hash program's .sha256 records: sources is the Map Base_ReadSources
+ * The hash program's .sha256 records: sources is what Base_ReadSources
  * returns for program.dir, baseSources the one for content/base/. A program
  * with a base folder hashes that folder's sources too, so that a change to
  * the base's QuakeC also asks for the program to be compiled again.
  */
-export function Qc_ProgramHash(program, sources, baseSources) {
+export function Qc_ProgramHash(
+  program: QcProgram,
+  sources: Sources,
+  baseSources: Sources,
+): string {
   const own = Qc_SourcesHash(sources, program.prefix);
   if (program.base === null) return own;
   return createHash("sha256")
@@ -113,7 +130,10 @@ export function Qc_ProgramHash(program, sources, baseSources) {
  * (src/platform/deno/data_dir.ts), with its trailing slash. Returns the path of the
  * compiler to use, or null when there is none.
  */
-export function Qc_FindCompiler(env, dataDir) {
+export function Qc_FindCompiler(
+  env: string | undefined,
+  dataDir: string,
+): string | null {
   const path = env !== undefined && env !== "" ? env : dataDir + "fteqcc";
   return existsSync(path) ? path : null;
 }
@@ -126,7 +146,7 @@ export function Qc_FindCompiler(env, dataDir) {
  * it every time. Returns null when that folder can't be written, and the
  * caller then copies to a temporary folder.
  */
-function Qc_Executable(compilerPath) {
+function Qc_Executable(compilerPath: string): string | null {
   const st = statSync(compilerPath);
   if ((st.mode & 0o111) !== 0) return compilerPath;
   const dest = join(
@@ -152,8 +172,12 @@ function Qc_Executable(compilerPath) {
 // Copies the sources of program into src, a fresh folder, and returns the path
 // to run the compiler from: its base folder's .qc files first (not their
 // progs.src), then its own. Throws when two of them share a name.
-function Qc_Prepare(compilerPath, program, src) {
-  const copy = (dir, only) => {
+function Qc_Prepare(
+  compilerPath: string,
+  program: QcProgram,
+  src: string,
+): string {
+  const copy = (dir: string, only: RegExp) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.isFile() === false) continue;
       if (only.test(entry.name) === false) continue;
@@ -182,7 +206,10 @@ function Qc_Prepare(compilerPath, program, src) {
  * temporary folder (removed afterwards) and the compile runs there; content/ is
  * not touched. Throws when the compiler fails.
  */
-export function Qc_Compile(compilerPath, program) {
+export function Qc_Compile(
+  compilerPath: string,
+  program: QcProgram,
+): { bytes: Uint8Array; log: string } {
   const src = Deno.makeTempDirSync({ prefix: "icaro-qc-" });
   try {
     const exe = Qc_Prepare(compilerPath, program, src);
@@ -195,9 +222,8 @@ export function Qc_Compile(compilerPath, program) {
     const out = join(src, program.output);
     let log = "";
     for (let attempt = 0; attempt < 3; attempt++) {
-      let run = null;
       try {
-        run = new Deno.Command(exe, {
+        const run = new Deno.Command(exe, {
           args: QC_COMPILER_ARGS,
           cwd: src,
           clearEnv: true,
@@ -217,7 +243,7 @@ export function Qc_Compile(compilerPath, program) {
 }
 
 /** What to tell someone who has no compiler */
-export function Qc_MissingMessage() {
+export function Qc_MissingMessage(): string {
   return "no QuakeC compiler: set $FTEQCC or put one at " + DataDir_Get() +
     "fteqcc (content/base/qc/README.md)";
 }
