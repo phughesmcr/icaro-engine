@@ -1,15 +1,15 @@
 // deno task wad [out.wad]: writes icaro.wad, a WAD2 of Icaro's own map
-// textures (maptex.js), for a map compiler such as ericw-tools' qbsp.
+// textures (maptex.ts), for a map compiler such as ericw-tools' qbsp.
 // It goes to <data folder>/icaro/icaro.wad (the data folder is
 // src/platform/deno/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
 // given; like a pak it is never committed, so it refuses a path in the
-// repository. The same sources always give the same bytes (maptex.js, wad.ts).
+// repository. The same sources always give the same bytes (maptex.ts, wad.ts).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
-import { Maptex_All } from "./maptex.js";
+import { Maptex_All, type MapTexture } from "./maptex.ts";
 import { PakFolder_IsInside } from "../../../tools/formats/pak_folder.ts";
 import {
   MIPTEX_BODY_BYTES,
@@ -27,14 +27,14 @@ export const TEXTURE_WAD_PATH = "icaro/icaro.wad";
  * One texture as a miptex lump (id's bspfile.h miptex_t, as qbsp reads it from
  * a WAD): the header, then its four mip levels, one after the other.
  */
-export function TextureWad_Miptex(tex) {
+export function TextureWad_Miptex(tex: MapTexture): Uint8Array {
   const out = new Uint8Array(MIPTEX_BODY_BYTES + tex.pixels.length);
   Miptex_Write(out, 0, tex.name, tex.width, tex.height, tex.pixels);
   return out;
 }
 
 /** icaro.wad's bytes */
-export function TextureWad_Build() {
+export function TextureWad_Build(): Uint8Array {
   return Wad_Write(
     Maptex_All().map((tex) => ({
       name: tex.name,
@@ -48,7 +48,7 @@ export function TextureWad_Build() {
  * Writes icaro.wad to out, unless out is in the repository (root, by default
  * this checkout), making out's folder if need be. Returns its size in bytes.
  */
-export function TextureWad_Write(out, root = ROOT) {
+export function TextureWad_Write(out: string, root = ROOT): number {
   if (/\.wad$/i.test(out) === false) {
     throw new Error("wad: the output is a .wad file, not " + out);
   }

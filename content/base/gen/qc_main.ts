@@ -1,5 +1,5 @@
 // deno task base-qc: recompiles the base's QuakeC programs and the portal
-// game's (QC_PROGRAMS in qc.js) and records the hash of each one's sources
+// game's (QC_PROGRAMS in qc.ts) and records the hash of each one's sources
 // beside it (web-only tooling). One whose
 // sources haven't changed is left alone, because the compiler writes the date into its
 // output. Run it after any change to the QuakeC and commit the compiled file and the
@@ -15,8 +15,8 @@ import {
   Qc_MissingMessage,
   Qc_ProgramHash,
   QC_PROGRAMS,
-} from "./qc.js";
-import { Base_ReadSources } from "./sources.ts";
+} from "./qc.ts";
+import { Base_ReadSources, type Sources } from "./sources.ts";
 
 const compiler = Qc_FindCompiler(Deno.env.get("FTEQCC"), DataDir_Get());
 if (compiler === null) {
@@ -26,10 +26,13 @@ if (compiler === null) {
 
 // hashed before the compile, so a source saved while it runs leaves a stale
 // hash and not a stale program that passes
-const read = new Map();
-const sourcesOf = (dir) => {
-  if (read.has(dir) === false) read.set(dir, Base_ReadSources(dir));
-  return read.get(dir);
+const read = new Map<string, Sources>();
+const sourcesOf = (dir: string): Sources => {
+  const known = read.get(dir);
+  if (known !== undefined) return known;
+  const sources = Base_ReadSources(dir);
+  read.set(dir, sources);
+  return sources;
 };
 const baseSources = sourcesOf(QC_BASE_DIR);
 for (const program of QC_PROGRAMS) {
