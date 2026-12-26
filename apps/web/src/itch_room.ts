@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only, for a game on itch.io (tools/client-build/itch.js). An invite links
+// Web-only, for a game on itch.io (tools/client-build/itch.ts). An invite links
 // to the game's itch page (src/ui/menu/invite.ts), which doesn't pass its query
 // to the frame the game runs in. Chromium tells the frame that page's whole
 // address as its referrer, so the room's code is read from there. Firefox and

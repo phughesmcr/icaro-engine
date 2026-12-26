@@ -1,7 +1,7 @@
 // Run by tools/tests/dev_browser_test.js, under deno run -A: whether a
 // Chromium page, and a Worker it starts, can reach a host off this machine by
 // HTTP and WebSocket, without and with a dev session's block
-// (browser_backend.js Dev_OffLoopbackProxy and Dev_BlockOffLoopback). The outside host is a name
+// (browser_backend.ts Dev_OffLoopbackProxy and Dev_BlockOffLoopback). The outside host is a name
 // Chromium resolves to a server here, so nothing leaves the machine and the
 // run without the block proves that the name would be reached. Prints JSON:
 // { skip } when there is no Chromium, else { open, blocked }, each with what
@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 import {
   Dev_BlockOffLoopback,
   Dev_OffLoopbackProxy,
-} from "../../dev/browser_backend.js";
+} from "../../dev/browser_backend.ts";
 
 if (existsSync(chromium.executablePath()) === false) {
   console.log(JSON.stringify({ skip: "no Chromium (npx playwright install)" }));
@@ -69,7 +69,7 @@ const reach = async (urls) => {
 };
 
 const browser = await chromium.launch({
-  channel: "chromium", // as tools/browser/lib.js launches it
+  channel: "chromium", // as tools/browser/lib.ts launches it
   args: ["--host-resolver-rules=MAP " + OUTSIDE + " 127.0.0.1"],
 });
 const result = {};

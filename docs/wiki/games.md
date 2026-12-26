@@ -126,7 +126,7 @@ browser selects it with `?base=librequake`; the launcher that offers it is on
   `apps/edge/librequake/` on a route in front of the client Worker, and the
   download is same-origin. Another host would need that header for the game's
   origin, and `Access-Control-Expose-Headers: Content-Range`; without it a resume
-  is trusted and the hash check catches a bad one. `tools/client-build/build.js`
+  is trusted and the hash check catches a bad one. `tools/client-build/build.ts`
   denies `static/librequake/`.
 
 LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.

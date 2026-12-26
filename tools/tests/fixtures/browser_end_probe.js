@@ -59,7 +59,7 @@ for (let i = 0; i < 600 && child === null; i++) {
   await sleep(100);
   const all = await processes();
   const c = all.find((p) =>
-    p.ppid === Deno.pid && p.command.includes("browser_backend.js")
+    p.ppid === Deno.pid && p.command.includes("browser_backend.ts")
   );
   if (c === undefined) continue;
   const under = descendants(all, c.pid);
@@ -72,7 +72,7 @@ if (child === null) {
   console.log(JSON.stringify({ open: await opening, left: null }));
   Deno.exit(0);
 }
-const folder = /browser_backend\.js\s+(\S+)/.exec(child.command)[1];
+const folder = /browser_backend\.ts\s+(\S+)/.exec(child.command)[1];
 
 if (mode === "abort") abort.abort();
 else Deno.kill(child.pid, "SIGKILL");

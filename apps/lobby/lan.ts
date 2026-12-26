@@ -60,7 +60,7 @@ async function lqListing(data: string): Promise<Response> {
 }
 
 // The <meta> a page built for a game directory names it in
-// (tools/client-build/join.js CLIENT_GAME_META)
+// (tools/client-build/join.ts CLIENT_GAME_META)
 const GAME_PAGE = /<meta name="icaro-game"/;
 
 /**

@@ -5,6 +5,10 @@
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import type { Efrag } from "../../../src/sim/entity_types.ts";
+import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import { TURN_PORTAL } from "../../../src/sim/teleport_turn.ts";
+import { angleVectors } from "../../../src/sim/mathlib.ts";
+import { vCalcRoll } from "../../../src/sim/view_roll.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_read.ts";
@@ -72,9 +76,11 @@ const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
 const {
   clGetPredictedPlayer,
+  clResetPrediction,
   clSetPlayerInfo,
   clSimorg,
   clSimvel,
+  clTeleportNote,
 } = await import("../../../src/client/predict/prediction.ts");
 
 const { rAddEfrags, rEfragInit } = await import(
@@ -102,7 +108,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     cl.velocity[1] = 0;
 
     cvarSet("cl_bobcycle", "0.6");
-    const bob = view.vCalcBob();
+    const bob = view.vCalcBob(0.05);
     assertEqual(
       Number.isFinite(bob) && bob !== 0,
       true,
@@ -110,7 +116,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     );
 
     cvarSet("cl_bobcycle", "0");
-    assertEqual(view.vCalcBob(), 0, "bob with cl_bobcycle 0");
+    assertEqual(view.vCalcBob(0.05), 0, "bob with cl_bobcycle 0");
   } finally {
     cvarSet("cl_bobcycle", saved.cycle);
     hostTiming.hostStepped = false;
@@ -621,6 +627,17 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
   }
 });
 
+/** The next frame, 0.05 seconds on, with `views` views of the player */
+function playerViews(views: number): { eye: number; pitch: number }[] {
+  hostTiming.hostFramecount++;
+  cl.oldtime = cl.time;
+  cl.time += 0.05;
+  return Array.from({ length: views }, () => {
+    view.vCalcViewRefdef(false);
+    return { eye: rRefdef.vieworg[2], pitch: rRefdef.viewangles[0] };
+  });
+}
+
 /**
  * Runs fn as the predicted player of a remote server, standing at the origin
  * on the ground in a running game, 0.05 seconds a frame
@@ -636,16 +653,28 @@ function predicted(fn: () => void): void {
       viewheight: 22,
       time: 2,
       oldtime: 1.95,
+      onground: false,
+      nodrift: false,
+      idealpitch: 0,
+      pitchvel: 0,
     }),
     TC_Set(cls, { demoplayback: false }),
+    // hostFramecount isn't put back: the next test's first frame is a new one
     TC_Set(hostTiming, { hostStepped: false, hostFrametime: 0.05 }),
     TC_Set(clState, { clPredictionActive: true, clSimonground: 0 }),
   ];
-  const vectors = [clSimorg, clSimvel, rRefdef.vieworg, rRefdef.viewangles];
+  const vectors = [
+    clSimorg,
+    clSimvel,
+    cl.viewangles,
+    rRefdef.vieworg,
+    rRefdef.viewangles,
+  ];
   const values = vectors.map((v) => Float32Array.from(v));
   try {
     clSimorg.fill(0);
     clSimvel.fill(0);
+    cl.viewangles.fill(0);
     fn();
   } finally {
     vectors.forEach((v, i) => v.set(values[i]));
@@ -655,8 +684,9 @@ function predicted(fn: () => void): void {
 
 Deno.test("a predicted player's bob stands still while paused", () => {
   predicted(() => {
-    clSimvel[0] = 300;
+    clSimvel[0] = 100; // slow enough for no limit on the bob
     const eye = () => {
+      hostTiming.hostFramecount++;
       view.vCalcViewRefdef(false);
       return rRefdef.vieworg[2];
     };
@@ -667,6 +697,82 @@ Deno.test("a predicted player's bob stands still while paused", () => {
     for (let i = 0; i < 3; i++) {
       assertEqual(eye(), running, "paused frame " + i);
     }
+  });
+});
+
+Deno.test("a frame's second view of a running player bobs no further", () => {
+  predicted(() => {
+    clSimvel[0] = 100; // slow enough for no limit on the bob
+    const [one, two] = playerViews(2);
+    assertEqual(two.eye, one.eye, "the same eye");
+    assertEqual(playerViews(1)[0].eye !== one.eye, true, "the next frame's");
+  });
+});
+
+Deno.test("a frame's second view climbs a stair no further", () => {
+  predicted(() => {
+    playerViews(1); // settles the smoothing at z 0
+    const start = rRefdef.vieworg[2];
+    clSimorg[2] = 10;
+    // 80 units a second
+    for (const climbed of [4, 8]) {
+      for (const { eye } of playerViews(2)) {
+        assertNear(eye - start, climbed, 1e-3, "climbed");
+      }
+    }
+  });
+});
+
+Deno.test("a frame's second view drifts the pitch no further", () => {
+  predicted(() => {
+    cl.onground = true;
+    cl.idealpitch = -20;
+    cl.pitchvel = 100;
+    const [one, two] = playerViews(2);
+    assertNear(one.pitch, -5, 1e-3, "one frame's drift");
+    assertEqual(two.pitch, one.pitch, "the same pitch");
+    assertEqual(playerViews(1)[0].pitch < one.pitch, true, "the next frame's");
+  });
+});
+
+Deno.test("a frame's second view levels a portal's roll no further", () => {
+  predicted(() => {
+    clResetPrediction();
+    const health = cl.stats[STAT_HEALTH];
+    cl.stats[STAT_HEALTH] = 100;
+    const half = Math.PI / 9; // a crossing that rolls the view 40 degrees
+    const turn = [Math.sin(half), 0, 0, Math.cos(half)];
+    clTeleportNote(1, 1, [TURN_PORTAL], [0], turn, null);
+    const ease = Math.exp(-0.05 / 0.12);
+    const roll = (views: number) => {
+      playerViews(views);
+      return rRefdef.viewangles[2];
+    };
+    try {
+      const one = roll(1);
+      assertNear(Math.abs(one), 40 * ease, 0.05, "eased");
+      assertNear(roll(2), one * ease, 0.05, "two views, one step");
+      assertNear(roll(1), one * ease * ease, 0.05, "the next frame's");
+    } finally {
+      clResetPrediction();
+      cl.stats[STAT_HEALTH] = health;
+    }
+  });
+});
+
+Deno.test("a draw with no time leaves the step to the frame", () => {
+  predicted(() => {
+    cl.onground = true;
+    cl.idealpitch = -20;
+    cl.pitchvel = 100;
+    // as a dev session's frozen draw: after the last frame's count went up
+    hostTiming.hostFramecount++;
+    hostTiming.hostFrametime = 0;
+    view.vCalcViewRefdef(false);
+    assertNear(rRefdef.viewangles[0], 0, 1e-3, "the frozen draw");
+    hostTiming.hostFrametime = 0.05;
+    view.vCalcViewRefdef(false);
+    assertNear(rRefdef.viewangles[0], -5, 1e-3, "the frame's drift");
   });
 });
 
@@ -683,6 +789,132 @@ Deno.test("the engine's own view is frozen while paused, and only then", () => {
     cl.paused = 0;
     assertNear(eyeX(200), 200, 0.1, "running again");
   });
+});
+
+Deno.test("the player's body pitches a third of the view, and the view the whole", () => {
+  if (cvarFindVar("cl_bobcycle") === null) view.vInit();
+  const ent = client.clEntities[1];
+  const undo = [
+    TC_Set(cl, {
+      paused: 0,
+      viewentity: 1,
+      playerentity: 1,
+      viewheight: 22,
+      onground: false,
+      time: 2,
+      oldtime: 1.99,
+    }),
+    TC_Set(hostTiming, { hostStepped: true }), // unpredicted, as id's view
+  ];
+  const vectors = [
+    cl.viewangles,
+    cl.velocity,
+    ent.angles,
+    ent.origin,
+    rRefdef.vieworg,
+    rRefdef.viewangles,
+  ];
+  const values = vectors.map((v) => Float32Array.from(v));
+  const health = cl.stats[STAT_HEALTH];
+  try {
+    cl.stats[STAT_HEALTH] = 100;
+    cl.velocity.set([150, -100, 0]);
+    ent.origin.fill(0);
+    for (const pitch of [60, -60]) {
+      cl.viewangles.set([pitch, 70, 0]);
+      ent.angles.set([0, 0, 8]); // the relink's lean
+      cvarSet("scr_ofsx", "0");
+      view.vCalcRefdef();
+      assertNear(ent.angles[0], -pitch / 3, 1e-4, "the body's pitch");
+      assertEqual(ent.angles[1], 70, "its yaw");
+      assertEqual(ent.angles[2], 8, "its lean");
+      assertNear(rRefdef.viewangles[0], pitch, 1e-4, "the view's pitch");
+      const lean = vCalcRoll([-pitch, 70, 8], cl.velocity);
+      assertNear(rRefdef.viewangles[2], lean, 1e-4, "the view's roll");
+      // an offset along the view goes by its whole pitch
+      const height = rRefdef.vieworg[2];
+      cvarSet("scr_ofsx", "4");
+      view.vCalcRefdef();
+      const down = 4 * Math.sin(pitch * Math.PI / 180);
+      assertNear(height - rRefdef.vieworg[2], down, 1e-3, "scr_ofsx");
+    }
+  } finally {
+    cvarSet("scr_ofsx", "0");
+    cl.stats[STAT_HEALTH] = health;
+    vectors.forEach((v, i) => v.set(values[i]));
+    for (const restore of undo.reverse()) restore();
+  }
+});
+
+Deno.test("a hit kicks by the view's whole pitch, also from an entity the view just moved to", () => {
+  if (cvarFindVar("cl_bobcycle") === null) view.vInit();
+  const [, player, camera] = client.clEntities;
+  const undo = [
+    TC_Set(cl, { paused: 0, viewentity: 1, playerentity: 1, protocol: 15 }),
+    TC_Set(hostTiming, { hostStepped: true }), // unpredicted
+    TC_Set(msgState, {
+      netMessage: net_framing.netMessage,
+      msgCoordMode: common.MSG_COORD_16,
+    }),
+    TC_Set(net_framing.netMessage, {
+      data: new Uint8Array(64),
+      maxsize: 64,
+      cursize: 8,
+    }),
+  ];
+  const vectors = [
+    cl.viewangles,
+    cl.velocity,
+    player.angles,
+    player.origin,
+    camera.angles,
+    camera.origin,
+    rRefdef.vieworg,
+    rRefdef.viewangles,
+  ];
+  const values = vectors.map((v) => Float32Array.from(v));
+  const health = cl.stats[STAT_HEALTH];
+  const flash = cl.cshifts[CSHIFT_DAMAGE].percent;
+  const forward = new Float32Array(3);
+  const right = new Float32Array(3);
+  const up = new Float32Array(3);
+  const draw = () => {
+    hostTiming.hostFramecount++;
+    view.vCalcRefdef();
+    return Float32Array.from(rRefdef.viewangles);
+  };
+  try {
+    cl.stats[STAT_HEALTH] = 100;
+    cl.velocity.fill(0);
+    cl.viewangles.set([60, 30, 0]);
+    for (const ent of [player, camera]) ent.origin.fill(0);
+    player.angles.set([0, 0, 8]);
+    camera.angles.set([10, 200, 8]); // its own, until it has had a view
+    // id's model has the view's pitch the other way
+    angleVectors([-60, 30, 8], forward, right, up);
+    for (const num of [1, 2]) {
+      view.vResetEffects();
+      cl.viewentity = 1;
+      const still = draw();
+      cl.viewentity = num;
+      // 20 of armour and 40 of blood, from (32, 0, 24): 0.8, 0, 0.6 away
+      net_framing.netMessage.data.set([20, 40, 0, 1, 0, 0, 192, 0]);
+      common.msgBeginReading();
+      view.vParseDamage();
+      const hit = draw();
+      const kick = (axis: Float32Array) =>
+        30 * 0.6 * (0.8 * axis[0] + 0.6 * axis[2]);
+      const name = num === 1 ? "the player" : "a camera";
+      assertNear(hit[0] - still[0], kick(forward), 1e-3, name + ": pitch");
+      assertNear(hit[2] - still[2], kick(right), 1e-3, name + ": roll");
+    }
+  } finally {
+    view.vResetEffects();
+    cl.cshifts[CSHIFT_DAMAGE].percent = flash;
+    cl.stats[STAT_HEALTH] = health;
+    vectors.forEach((v, i) => v.set(values[i]));
+    for (const restore of undo.reverse()) restore();
+  }
 });
 
 Deno.test("the view cvars Ironwail archives are saved in config.cfg", () => {

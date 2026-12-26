@@ -61,7 +61,7 @@ export const GPU_UNAVAILABLE = 2;
 
 /**
  * The state the overlay and the browser harness read. Also on `globalThis` as
- * `gpu_time` (like `cls` and `cl`), for debugging and tools/browser/perf.js.
+ * `gpu_time` (like `cls` and `cl`), for debugging and tools/browser/perf.ts.
  * `samples` and `total_ms` only grow, so a reader takes differences.
  */
 export const gputime = {

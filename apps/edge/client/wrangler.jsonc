@@ -1,5 +1,5 @@
 // The browser client as static files on a Worker (see README.md). A script
-// runs for the page alone, to put a nonce in its policy (src/nonce.js); every
+// runs for the page alone, to put a nonce in its policy (src/nonce.ts); every
 // other file is served without it. Run wrangler from this folder only, after
 // `deno task client-build` has filled apps/web/dist/ from the allowlist. From the
 // repository root, wrangler takes the whole repository for a static site,
@@ -8,7 +8,7 @@
   "name": "icaro-client",
   "compatibility_date": "2026-11-25",
   // Outside dist/, so the script is never served as an asset
-  "main": "./src/worker.js",
+  "main": "./src/worker.ts",
   "assets": {
     "directory": "../../web/dist",
     "binding": "ASSETS",

@@ -12,6 +12,7 @@ import { Trace } from "../../../src/sim/trace.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { CONTENTS_SOLID } from "../../../src/sim/model/bspfile.ts";
 import type { NavAvoid, NavGraph, NavNodes, NavPath } from "./walk_graph.ts";
+import { MAX_NUDGE } from "./walk_samples.ts";
 import { traceReset } from "./walk_traces.ts";
 
 const NEAREST_K = 8;
@@ -62,8 +63,8 @@ export function navNearestNode(
   const G = graph.grid;
   const cx = Math.round(p[0] / G) - graph.cellX0;
   const cy = Math.round(p[1] / G) - graph.cellY0;
-  // a node can sit 16 units off its cell's sample point (NUDGES)
-  const r = Math.ceil((maxdist + 16) / G) + 1;
+  // a node can sit MAX_NUDGE units off its cell's sample point
+  const r = Math.ceil((maxdist + MAX_NUDGE) / G) + 1;
   const pos = graph.nodePos;
   let count = 0;
   const max2 = maxdist * maxdist;

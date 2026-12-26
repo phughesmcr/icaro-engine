@@ -1,4 +1,4 @@
-// dev-compare (tools/dev/compare.ts, diff.js): the figures, the floor and the
+// dev-compare (tools/dev/compare.ts, diff.ts): the figures, the floor and the
 // command line. The browser runs themselves need a browser: see
 // tools/dev/README.md.
 
@@ -10,7 +10,7 @@ import {
   dev_compare_shots,
   dev_compare_view,
 } from "../dev/compare.ts";
-import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "../dev/diff.js";
+import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "../dev/diff.ts";
 import {
   assert,
   assertJson,

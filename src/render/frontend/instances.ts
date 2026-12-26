@@ -836,6 +836,8 @@ export function instancesFillEntities(
     const ent = visedicts[i];
     if (ent == null || ent.model == null) continue;
     if (ent.alpha === ENTALPHA_ZERO || ent === skip) continue;
+    // a view model sprite is drawn here: addViewModel takes alias models only
+    if ((ent.eflags & EFLAGS_EXTERIORMODEL) !== 0) continue;
     if (ent.model.type === mod_sprite) writeSprite(t, ent, frame.time);
   }
   return sky;

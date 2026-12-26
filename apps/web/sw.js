@@ -23,7 +23,7 @@
 // - Icaro's own two paks: the base, static/icaro/icaro/pak0.pak
 //   (docs/wiki/base-content.md), and the engine pak, static/icaro/engine.pak,
 //   and the paks of a game directory a
-//   fork's build ships (GAME_PAKS, which tools/client-build/build.js fills in
+//   fork's build ships (GAME_PAKS, which tools/client-build/build.ts fills in
 //   for client-build-game; empty otherwise): network first, as code is, in
 //   a cache of their own that a deploy doesn't purge, so ?base=icaro still
 //   starts offline after an update and every game keeps the
@@ -95,11 +95,11 @@ const BASE_PAK = "static/icaro/icaro/pak0.pak";
 // and its engine pak (content/base/gen/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them
-// (tools/client-build/join.js Client_GameServiceWorker), kept with Icaro's. A pak
+// (tools/client-build/join.ts Client_GameServiceWorker), kept with Icaro's. A pak
 // the build didn't name (the engine's probe for the next one) isn't kept.
 const GAME_PAKS = [];
 
-// A built client (tools/client-build/build.js) replaces "apps/web/src/main.ts" here with
+// A built client (tools/client-build/build.ts) replaces "apps/web/src/main.ts" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
 // appends a build id to CACHE_NAME so older deploy caches purge on activate.
 const SHELL = [
@@ -108,7 +108,7 @@ const SHELL = [
   "privacy/",
   // the launcher's link: a host with no directory index answers only this
   "privacy/index.html",
-  // every bundled library's licence (tools/client-build/licences.js)
+  // every bundled library's licence (tools/client-build/licences.ts)
   "static/licences.txt",
   "src/main.ts",
   "manifest.webmanifest",
