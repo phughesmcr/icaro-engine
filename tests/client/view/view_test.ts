@@ -78,6 +78,7 @@ const {
   clGetPredictedPlayer,
   clResetPrediction,
   clSetPlayerInfo,
+  clSimangles,
   clSimorg,
   clSimvel,
   clTeleportNote,
@@ -821,7 +822,7 @@ Deno.test("the player's body pitches a third of the view, and the view the whole
     cl.velocity.set([150, -100, 0]);
     ent.origin.fill(0);
     for (const pitch of [60, -60]) {
-      cl.viewangles.set([pitch, 70, 0]);
+      cl.viewangles.set([pitch, 70, 20]); // rolled, or the pitch has no part
       ent.angles.set([0, 0, 8]); // the relink's lean
       cvarSet("scr_ofsx", "0");
       view.vCalcRefdef();
@@ -829,8 +830,9 @@ Deno.test("the player's body pitches a third of the view, and the view the whole
       assertEqual(ent.angles[1], 70, "its yaw");
       assertEqual(ent.angles[2], 8, "its lean");
       assertNear(rRefdef.viewangles[0], pitch, 1e-4, "the view's pitch");
-      const lean = vCalcRoll([-pitch, 70, 8], cl.velocity);
-      assertNear(rRefdef.viewangles[2], lean, 1e-4, "the view's roll");
+      // the view rolls by its own angles, not the body's
+      const roll = 20 + vCalcRoll([pitch, 70, 20], cl.velocity);
+      assertNear(rRefdef.viewangles[2], roll, 1e-4, "the view's roll");
       // an offset along the view goes by its whole pitch
       const height = rRefdef.vieworg[2];
       cvarSet("scr_ofsx", "4");
@@ -846,11 +848,13 @@ Deno.test("the player's body pitches a third of the view, and the view the whole
   }
 });
 
-Deno.test("a hit kicks by the view's whole pitch, also from an entity the view just moved to", () => {
+Deno.test("a hit kicks by the view's own angles, a camera's and a predicted player's too", () => {
   if (cvarFindVar("cl_bobcycle") === null) view.vInit();
   const [, player, camera] = client.clEntities;
   const undo = [
     TC_Set(cl, { paused: 0, viewentity: 1, playerentity: 1, protocol: 15 }),
+    TC_Set(cls, { demoplayback: false }),
+    TC_Set(clState, { clPredictionActive: true }),
     TC_Set(hostTiming, { hostStepped: true }), // unpredicted
     TC_Set(msgState, {
       netMessage: net_framing.netMessage,
@@ -869,6 +873,9 @@ Deno.test("a hit kicks by the view's whole pitch, also from an entity the view j
     player.origin,
     camera.angles,
     camera.origin,
+    clSimangles,
+    clSimorg,
+    clSimvel,
     rRefdef.vieworg,
     rRefdef.viewangles,
   ];
@@ -888,23 +895,38 @@ Deno.test("a hit kicks by the view's whole pitch, also from an entity the view j
     cl.velocity.fill(0);
     cl.viewangles.set([60, 30, 0]);
     for (const ent of [player, camera]) ent.origin.fill(0);
-    player.angles.set([0, 0, 8]);
+    player.angles.set([0, 0, 8]); // its lean isn't the view's
     camera.angles.set([10, 200, 8]); // its own, until it has had a view
-    // id's model has the view's pitch the other way
-    angleVectors([-60, 30, 8], forward, right, up);
-    for (const num of [1, 2]) {
+    // what prediction has of the player, apart from the rest
+    clSimangles.set([-40, 100, 0]);
+    clSimorg.set([64, 0, 0]);
+    clSimvel.set([100, 0, 0]); // to the right of the predicted view
+    for (const name of ["the player", "a camera", "a predicted player"]) {
+      const predicts = name === "a predicted player";
+      const num = name === "a camera" ? 2 : 1;
+      hostTiming.hostStepped = predicts === false;
+      angleVectors(
+        predicts ? clSimangles : cl.viewangles,
+        forward,
+        right,
+        up,
+      );
       view.vResetEffects();
       cl.viewentity = 1;
       const still = draw();
+      const roll = predicts ? vCalcRoll(clSimangles, clSimvel) : 0;
+      assertEqual(roll !== 0, predicts, name + " strafes");
+      assertNear(still[2], roll, 1e-4, name + ": the still view's roll");
       cl.viewentity = num;
-      // 20 of armour and 40 of blood, from (32, 0, 24): 0.8, 0, 0.6 away
+      // 20 of armour and 40 of blood, from (32, 0, 24): 0.8, 0, 0.6 away, or
+      // -0.8, 0, 0.6 from where the player is predicted
+      const x = predicts ? -0.8 : 0.8;
       net_framing.netMessage.data.set([20, 40, 0, 1, 0, 0, 192, 0]);
       common.msgBeginReading();
       view.vParseDamage();
       const hit = draw();
       const kick = (axis: Float32Array) =>
-        30 * 0.6 * (0.8 * axis[0] + 0.6 * axis[2]);
-      const name = num === 1 ? "the player" : "a camera";
+        30 * 0.6 * (x * axis[0] + 0.6 * axis[2]);
       assertNear(hit[0] - still[0], kick(forward), 1e-3, name + ": pitch");
       assertNear(hit[2] - still[2], kick(right), 1e-3, name + ": roll");
     }

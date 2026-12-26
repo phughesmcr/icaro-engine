@@ -17,7 +17,7 @@ import { conState } from "../../../src/console/console_state.ts";
 import { comFindFile } from "../../../src/fs/game_files.ts";
 import { getWavInfo } from "../../../src/audio/sample_cache.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
-import { BASE_SOUND_NAMES } from "../gen/sound.js";
+import { BASE_SOUND_NAMES } from "../gen/sound.ts";
 import { wGetLumpName } from "../../../src/fs/wad.ts";
 import { drawPicFromWad } from "../../../src/ui/pics.ts";
 import { sysSetErrorDisplay } from "../../../src/platform/sys.ts";

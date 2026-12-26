@@ -1,7 +1,7 @@
 // The base's player model, progs/player.mdl (docs/wiki/base-content.md;
 // web-only tooling). A small low-poly winged pilot in the look of the status
 // bar's face (hud.ts): a leather cap with Icaro's sun, goggles, and a pair of
-// white wings, built from nine boxes. Plain JavaScript with no Deno or Node
+// white wings, built from nine boxes. Plain TypeScript with no Deno or Node
 // API; it uses only + - * /, comparisons and rounding (see raster.ts), so the
 // pak's SHA-256 holds on every platform.
 //
@@ -13,8 +13,14 @@
 // drawn in the ranges the engine translates for the player's colours
 // (rTranslatePlayerSkin, and the menu's player preview).
 
-import { Mdl_NormalIndex, Mdl_Write } from "./mdl.js";
+import {
+  Mdl_NormalIndex,
+  Mdl_Write,
+  type MdlTri,
+  type MdlVert,
+} from "./mdl.ts";
 import { Dither, Image, inCircle } from "./raster.ts";
+import type { Vec3 } from "./vec.ts";
 
 /** Where the model goes in the pak */
 export const PLAYER_MDL_NAME = "progs/player.mdl";
@@ -27,7 +33,7 @@ export const PLAYER_SKIN_HEIGHT = 96;
 
 /** Model units per vertex byte, and the model-space corner of byte (0, 0, 0) */
 const SCALE = 0.25;
-const SCALE_ORIGIN = [-32, -32, -24];
+const SCALE_ORIGIN: Vec3 = [-32, -32, -24];
 
 /** The tallest the model is drawn, past the hull's -24 and 32 */
 const BOUNDING_RADIUS = 40;
@@ -42,57 +48,95 @@ const BLUE = 208; // 208-215, bright to dark
 const GRAY = 0; // 0-15, black to white
 const OUTLINE = 1;
 
+/** What a box is drawn as on the skin */
+type Part = "leg" | "torso" | "arm" | "head" | "goggles" | "wing";
+
+/** A box's corner o and its edges A, B and C */
+type BoxShape = readonly [o: Vec3, a: Vec3, b: Vec3, c: Vec3];
+
+/** A box, and its shape in the air if that is another one */
+interface Box {
+  part: Part;
+  stand: BoxShape;
+  air?: BoxShape;
+}
+
+/** A wing's corner, its length and its width */
+interface WingEdges {
+  o: Vec3;
+  d: Vec3;
+  w: Vec3;
+}
+
+/** The corner numbers of a box's face */
+type BoxFace = readonly [number, number, number, number];
+
+/** The way a face looks most (x forward, y left, z up) */
+type FaceAxisName = "+x" | "-x" | "+y" | "-y" | "+z" | "-z";
+
+/** A vertex, and the corner of the box it is at */
+interface MeshVert extends MdlVert {
+  box: number;
+  corner: number;
+}
+
+interface Mesh {
+  skin: Image;
+  verts: MeshVert[];
+  tris: MdlTri[];
+}
+
 /**
  * The boxes. Each is a hexahedron: corner (a, b, c) of a, b, c in 0 and 1 is
  * o + a*A + b*B + c*C. A, B, C are right-handed (A x B . C > 0), which
  * the faces' winding below relies on, so the wings, which are mirrored, swap
  * two of their edges. `stand` and `air` give o, A, B, C in each frame.
  */
-const BOX_LEG_L = {
+const BOX_LEG_L: Box = {
   part: "leg",
   stand: [[-4, 1, -24], [8, 0, 0], [0, 8, 0], [0, 0, 20]],
 };
-const BOX_LEG_R = {
+const BOX_LEG_R: Box = {
   part: "leg",
   stand: [[-4, -9, -24], [8, 0, 0], [0, 8, 0], [0, 0, 20]],
 };
-const BOX_TORSO = {
+const BOX_TORSO: Box = {
   part: "torso",
   stand: [[-5, -10, -4], [10, 0, 0], [0, 20, 0], [0, 0, 18]],
 };
-const BOX_ARM_L = {
+const BOX_ARM_L: Box = {
   part: "arm",
   stand: [[-3, 10, 1], [6, 0, 0], [0, 5, 0], [0, 0, 13]],
 };
-const BOX_ARM_R = {
+const BOX_ARM_R: Box = {
   part: "arm",
   stand: [[-3, -15, 1], [6, 0, 0], [0, 5, 0], [0, 0, 13]],
 };
-const BOX_HEAD = {
+const BOX_HEAD: Box = {
   part: "head",
   stand: [[-7, -7, 14], [14, 0, 0], [0, 14, 0], [0, 0, 14]],
 };
-const BOX_GOGGLES = {
+const BOX_GOGGLES: Box = {
   part: "goggles",
   stand: [[7, -6, 19], [2, 0, 0], [0, 12, 0], [0, 0, 5]],
 };
 // Left wing: along D (the wing's length), across W, thick along T. Folded it
 // stands behind the back, spread it lies flat out to the side.
-const WING_L_STAND = { o: [-5, 1, 2], d: [-3, 3, 16], w: [0, 6, 0] };
-const WING_L_AIR = { o: [-5, 4, 10], d: [-3, 20, 6], w: [-8, 0, 0] };
-const WING_STAND_T = [-2, 0, 0];
-const WING_AIR_T = [0, 0, 2];
+const WING_L_STAND: WingEdges = { o: [-5, 1, 2], d: [-3, 3, 16], w: [0, 6, 0] };
+const WING_L_AIR: WingEdges = { o: [-5, 4, 10], d: [-3, 20, 6], w: [-8, 0, 0] };
+const WING_STAND_T: Vec3 = [-2, 0, 0];
+const WING_AIR_T: Vec3 = [0, 0, 2];
 // The right wing is the left's mirror image in y; mirroring flips the
 // handedness, so its edges are (W, D, T) where the left's are (D, W, T).
-function mirrorY(v) {
+function mirrorY(v: Vec3): Vec3 {
   return [v[0], -v[1], v[2]];
 }
-const BOX_WING_L = {
+const BOX_WING_L: Box = {
   part: "wing",
   stand: [WING_L_STAND.o, WING_L_STAND.d, WING_L_STAND.w, WING_STAND_T],
   air: [WING_L_AIR.o, WING_L_AIR.d, WING_L_AIR.w, WING_AIR_T],
 };
-const BOX_WING_R = {
+const BOX_WING_R: Box = {
   part: "wing",
   stand: [
     mirrorY(WING_L_STAND.o),
@@ -108,7 +152,7 @@ const BOX_WING_R = {
   ],
 };
 
-const BOXES = [
+const BOXES: readonly Box[] = [
   BOX_LEG_L,
   BOX_LEG_R,
   BOX_TORSO,
@@ -124,7 +168,7 @@ const BOXES = [
  * The six faces of a box as corner indices (a * 4 + b * 2 + c), counter-
  * clockwise seen from outside when A, B, C are right-handed.
  */
-const FACES = [
+const FACES: readonly BoxFace[] = [
   [4, 6, 7, 5], // a = 1
   [0, 1, 3, 2], // a = 0
   [2, 3, 7, 6], // b = 1
@@ -134,11 +178,11 @@ const FACES = [
 ];
 
 /** The corners of a box in a frame: 8 [x, y, z] */
-function Corners(box, frame) {
+function Corners(box: Box, frame: number): Vec3[] {
   const [o, a, b, c] = frame === 1 && box.air !== undefined ?
     box.air :
     box.stand;
-  const out = [];
+  const out: Vec3[] = [];
   for (let i = 0; i < 8; i++) {
     const fa = (i >> 2) & 1;
     const fb = (i >> 1) & 1;
@@ -152,7 +196,7 @@ function Corners(box, frame) {
   return out;
 }
 
-function Cross(u, v) {
+function Cross(u: Vec3, v: Vec3): Vec3 {
   return [
     u[1] * v[2] - u[2] * v[1],
     u[2] * v[0] - u[0] * v[2],
@@ -160,12 +204,12 @@ function Cross(u, v) {
   ];
 }
 
-function Sub(u, v) {
+function Sub(u: Vec3, v: Vec3): Vec3 {
   return [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
 }
 
 /** The face's outward normal (not a unit vector) and its centre sum */
-function FaceNormal(corners, face) {
+function FaceNormal(corners: readonly Vec3[], face: BoxFace): Vec3 {
   const p = face.map((i) => corners[i]);
   let n = Cross(Sub(p[1], p[0]), Sub(p[2], p[1]));
   const centre = [0, 0, 0];
@@ -187,7 +231,7 @@ function FaceNormal(corners, face) {
  * Which way a face is projected onto the skin: its dominant axis, as "+x",
  * "-x", "+y", "-y", "+z" or "-z" (the model's axes, x forward, y left, z up).
  */
-function FaceAxis(n) {
+function FaceAxis(n: Vec3): FaceAxisName {
   const ax = Math.abs(n[0]);
   const ay = Math.abs(n[1]);
   const az = Math.abs(n[2]);
@@ -201,7 +245,7 @@ function FaceAxis(n) {
  * outside with the front (+x) at the top for the top and bottom, and +z up
  * for the sides: [u to the right, v down].
  */
-function Project(axis, p) {
+function Project(axis: FaceAxisName, p: Vec3): readonly [u: number, v: number] {
   switch (axis) {
     case "+x":
       return [p[1], -p[2]];
@@ -219,14 +263,14 @@ function Project(axis, p) {
 }
 
 /** The shade of a ramp: base + the offset, dithered by position, 0 to 15 */
-function Ramp(x, y, base, t16x16) {
+function Ramp(x: number, y: number, base: number, t16x16: number): number {
   const whole = t16x16 >> 4;
   return Dither(x, y, base + whole, base + whole + 1, t16x16 & 15);
 }
 
 // Painters: draw a face's tile (an Image) by part and axis
 
-function PaintLeg(tile, axis) {
+function PaintLeg(tile: Image, axis: FaceAxisName): void {
   const { width: w, height: h } = tile;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -246,7 +290,7 @@ function PaintLeg(tile, axis) {
   }
 }
 
-function PaintTorso(tile, axis) {
+function PaintTorso(tile: Image, axis: FaceAxisName): void {
   const { width: w, height: h } = tile;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -286,7 +330,7 @@ function PaintTorso(tile, axis) {
   }
 }
 
-function PaintArm(tile, axis) {
+function PaintArm(tile: Image, axis: FaceAxisName): void {
   const { width: w, height: h } = tile;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -304,7 +348,7 @@ function PaintArm(tile, axis) {
   }
 }
 
-function PaintHead(tile, axis) {
+function PaintHead(tile: Image, axis: FaceAxisName): void {
   const { width: w, height: h } = tile;
   if (axis === "-z") {
     tile.rect(0, 0, w, h, SKIN_TONE[1]);
@@ -357,7 +401,7 @@ function PaintHead(tile, axis) {
   }
 }
 
-function PaintGoggles(tile, axis) {
+function PaintGoggles(tile: Image, axis: FaceAxisName): void {
   const { width: w, height: h } = tile;
   tile.rect(0, 0, w, h, LEATHER + 4);
   if (axis !== "+x") return;
@@ -372,7 +416,7 @@ function PaintGoggles(tile, axis) {
   }
 }
 
-function PaintWing(tile) {
+function PaintWing(tile: Image): void {
   const { width: w, height: h } = tile;
   tile.rect(0, 0, w, h, GRAY + 10);
   if (w < 6 || h < 6) return;
@@ -389,7 +433,7 @@ function PaintWing(tile) {
   tile.fill(0, 0, w, 1, GRAY + 9); // the leading edge
 }
 
-const PAINTERS = {
+const PAINTERS: Record<Part, (tile: Image, axis: FaceAxisName) => void> = {
   leg: PaintLeg,
   torso: PaintTorso,
   arm: PaintArm,
@@ -404,10 +448,10 @@ const PAINTERS = {
  * triangles. Returns { skin, verts: [{ s, t, normal, box, corner }],
  * tris: [[a, b, c]] } and the frames' positions are Frame_Positions.
  */
-function BuildMesh() {
+function BuildMesh(): Mesh {
   const skin = new Image(PLAYER_SKIN_WIDTH, PLAYER_SKIN_HEIGHT, OUTLINE);
-  const verts = [];
-  const tris = [];
+  const verts: MeshVert[] = [];
+  const tris: MdlTri[] = [];
   // shelf packing, one pixel apart
   let cursorX = 0;
   let cursorY = 0;
@@ -485,13 +529,13 @@ function BuildMesh() {
 }
 
 /** The positions of every vertex in a frame: [x, y, z] in model units */
-function FramePositions(mesh, frame) {
+function FramePositions(mesh: Mesh, frame: number): Vec3[] {
   const cache = BOXES.map((box) => Corners(box, frame));
   return mesh.verts.map((v) => cache[v.box][v.corner]);
 }
 
 /** Builds progs/player.mdl, with the frames of PLAYER_MDL_FRAMES */
-export function PlayerMdl_Build() {
+export function PlayerMdl_Build(): Uint8Array {
   const mesh = BuildMesh();
   return Mdl_Write({
     skin: mesh.skin,

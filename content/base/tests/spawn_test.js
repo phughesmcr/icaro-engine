@@ -20,7 +20,7 @@ import {
   guests,
 } from "../../../tests/support/guests.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
-import { Map_StartOrigins } from "../gen/map.js";
+import { Map_StartOrigins } from "../gen/map.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const MAX_PLAYERS = 16;
