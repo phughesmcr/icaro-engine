@@ -10,14 +10,22 @@ import {
 } from "../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../dev/run.ts";
-import { dev_open } from "../../apps/headless/mcp/sessions.ts";
+import {
+  dev_open,
+  type DevLogEntry,
+  type DevResult,
+  type DevSession,
+} from "../../apps/headless/mcp/sessions.ts";
 import { analyse } from "../layer_graph.ts";
 import { Pak_Write } from "../formats/pak.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-async function withScript(source, fn) {
+async function withScript<T>(
+  source: string,
+  fn: (dir: string) => Promise<T>,
+): Promise<T> {
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-test-" });
   try {
     await Deno.writeTextFile(dir + "/script.js", source);
@@ -25,6 +33,15 @@ async function withScript(source, fn) {
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
+}
+
+/** An op of the child's, whose answer sessions.ts leaves unknown */
+async function request(
+  s: DevSession,
+  op: string,
+  args: unknown,
+): Promise<DevResult> {
+  return await s.request(op, args) as DevResult;
 }
 
 // What the server and the client say of the level
@@ -52,7 +69,17 @@ Deno.test("dev-run: a script loads a map and reads state", async () => {
     const refusal = await s.dev("guard", "devWriteRefusal");
     return { state, echoed, observation, since, refusal, mark };
   }`;
-  const result = await withScript(script, (dir) => dev_run("script.js", dir));
+  const result = await withScript(
+    script,
+    (dir) => dev_run("script.js", dir),
+  ) as {
+    state: { active: boolean; map: string; signon: number; levelname: string };
+    echoed: string;
+    observation: string;
+    since: DevLogEntry[];
+    refusal: string | null;
+    mark: number;
+  };
 
   assertJson(result.state.active, true, "a server runs");
   assertJson(result.state.map, GD_BASE_MAPS.hub, "on the map asked for");
@@ -84,7 +111,9 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     assertJson(
       opened.map((o) => o.status),
       ["fulfilled", "fulfilled"],
-      "both opened: " + opened.map((o) => o.reason?.message).join(" "),
+      "both opened: " +
+        opened.map((o) => o.status === "rejected" ? o.reason.message : "")
+          .join(" "),
     );
     const [base, libre] = sessions;
     await Promise.all([
@@ -110,7 +139,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     );
 
     // lockstep runs no frames to slide the console away, so map puts it up
-    const con = (lines) =>
+    const con = (lines?: number) =>
       base.eval(async (load, n) => {
         const { scrState } = await load("src/ui/screen_state.ts");
         if (n !== undefined) scrState.scrConCurrent = n;
@@ -137,10 +166,10 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
 });
 
 // sent as source, like any eval
-async function eval_read_state(load) {
+const eval_read_state: Parameters<DevSession["eval"]>[0] = async (load) => {
   const { localServer } = await load("src/host/local_server.ts");
   return { map: localServer().name };
-}
+};
 
 Deno.test("dev-run: a script URL or a network share is refused", async () => {
   for (
@@ -233,7 +262,7 @@ Deno.test("dev session: what open, load, dev and eval refuse", async () => {
     // the child, where eval runs, has no network, subprocesses or wider writes
     assertJson(
       await s.eval(() =>
-        ["net", "run", "ffi", "write"].filter((name) =>
+        (["net", "run", "ffi", "write"] as const).filter((name) =>
           Deno.permissions.querySync({ name }).state === "granted"
         )
       ),
@@ -325,33 +354,33 @@ Deno.test("dev session: the play child's ops, with the tic count and hash, marke
   const s = await dev_open({ base: "icaro" });
   try {
     const start = { map: GD_BASE_MAPS.hub, skill: 1, seed: 7 };
-    const first = await s.request("start", start);
+    const first = await request(s, "start", start);
     assert(/^start /.test(first.text), "start's observation: " + first.text);
     assert(first.hash !== "", "a hash, from the server Worker");
-    const walked = await s.request("step", { tics: 36, buttons: "forward" });
+    const walked = await request(s, "step", { tics: 36, buttons: "forward" });
     assertJson(walked.tic, first.tic + 36, "the tics since start");
-    const seen = await s.request("observe", {});
+    const seen = await request(s, "observe", {});
     assertJson(seen.written, undefined, "not written");
     assertJson(seen.hash, walked.hash, "observe doesn't advance");
     await assertRejects(
-      () => s.request("nosuch", {}),
+      () => request(s, "nosuch", {}),
       /unknown op "nosuch"/,
       "an op of neither table",
     );
     await assertRejects(
-      () => s.request("step", 1),
+      () => request(s, "step", 1),
       /the arguments are one object/,
       "the positional form",
     );
 
     await s.eval(() => 1);
-    assertJson((await s.request("observe", {})).written, true, "after eval");
+    assertJson((await request(s, "observe", {})).written, true, "after eval");
 
     // a seeded start again: the same game, no longer written
-    const again = await s.request("start", start);
+    const again = await request(s, "start", start);
     assertJson(again.written, undefined, "start begins a game unwritten");
     assertJson(again.hash, first.hash, "the same seed's hash");
-    const walked_again = await s.request("step", {
+    const walked_again = await request(s, "step", {
       tics: 36,
       buttons: "forward",
     });
@@ -382,7 +411,7 @@ Deno.test("dev session: a request that hangs ends the session", async () => {
 });
 
 Deno.test("deno task dev-run runs a script with its own permissions", async () => {
-  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+  const task: string[] = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
     .tasks["dev-run"].command.split(" ");
   assertJson(task.slice(0, 2), ["deno", "run"], "the task");
   assert(
@@ -407,7 +436,7 @@ Deno.test("deno task dev-run runs a script with its own permissions", async () =
 });
 
 Deno.test("dev-run: a game directory beside Icaro's base", async () => {
-  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+  const task: string[] = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
     .tasks["dev-run"].command.split(" ");
   // the data folder holds only the game: the base is the session's own build
   const script = `export default async function ({ open }) {
@@ -442,7 +471,11 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
     }).output();
     const decoder = new TextDecoder();
     assert(output.success, decoder.decode(output.stderr));
-    const { missing, said, maps } = JSON.parse(
+    const { missing, said, maps }: {
+      missing: string;
+      said: string;
+      maps: { name: string; base: boolean }[];
+    } = JSON.parse(
       decoder.decode(output.stdout),
     );
     assert(
@@ -473,7 +506,7 @@ const ROOTS = [
 
 // Dev files the roots reach, and files outside apps/headless/dev/ that name it in a
 // string (an import() the graph can't follow)
-function devLeaks(root) {
+function devLeaks(root: string): { reached: Set<string>; leaks: string[] } {
   const { files, edges } = analyse(root);
   const reached = new Set(ROOTS.filter((f) => files.includes(f)));
   // a Set's iteration visits what is added during it
@@ -515,7 +548,7 @@ Deno.test("dev tools: the game and the servers don't import apps/headless/dev/",
 Deno.test("dev tools: the import-graph check sees a leak", async () => {
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-graph-" });
   try {
-    const write = async (path, text) => {
+    const write = async (path: string, text: string) => {
       const full = dir + "/" + path;
       await Deno.mkdir(full.slice(0, full.lastIndexOf("/")), {
         recursive: true,

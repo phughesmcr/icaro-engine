@@ -18,7 +18,9 @@ import {
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-async function withFolder(fn) {
+async function withFolder<T>(
+  fn: (dir: string) => T | Promise<T>,
+): Promise<T> {
   const dir = await Deno.makeTempDir({ prefix: "icaro-pak-folder-test-" });
   try {
     await Deno.mkdir(dir + "/game/maps", { recursive: true });
@@ -110,7 +112,7 @@ Deno.test("deno task pak: paths from where it was typed, and a refusal exits 1",
     .tasks.pak.command.split(" ");
   assertEqual(task.slice(0, 2).join(" "), "deno run", "the task");
   await withFolder(async (dir) => {
-    const run = (...args) =>
+    const run = (...args: string[]) =>
       new Deno.Command(Deno.execPath(), {
         args: [...task.slice(1), ...args],
         cwd: ROOT,
