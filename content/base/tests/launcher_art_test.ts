@@ -135,3 +135,15 @@ Deno.test("the art's paths are the backdrops, icons, launch images and font", ()
     "an unknown path was drawn",
   );
 });
+
+Deno.test("a backdrop without the palette fails by its name", () => {
+  const without = new Map(sources);
+  without.delete("gfx/palette.lmp");
+  for (const path of Object.keys(BACKDROPS)) {
+    assertThrows(
+      () => LauncherArt_Build(path, without),
+      /missing gfx\/palette\.lmp/,
+      path + " without a palette",
+    );
+  }
+});

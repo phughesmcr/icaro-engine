@@ -293,6 +293,16 @@ Deno.test("base sounds: bad descriptions and stray sources fail the build", () =
     "bad freq",
   );
   assertThrows(
+    bad({ duration: 1, layers: [null] }),
+    /a layer must be an object/,
+    "a null layer",
+  );
+  assertThrows(
+    bad({ duration: 1, layers: [{ wave: "sine", freq: 1, tremolo: 5 }] }),
+    /tremolo must be an object/,
+    "a tremolo that is a number",
+  );
+  assertThrows(
     bad({ duration: 1, layers: [{ wave: "sine", freq: 1, length: 2 }] }),
     /within the clip/,
     "layer past the end",
