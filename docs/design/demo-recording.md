@@ -109,7 +109,7 @@ sends them with `clientstat`.
 - `tests/client/net/record_test.ts` feeds the client messages, records them and
   reads the result with a decoder written from QuakeSpasm's `CL_ParseUpdate`, with
   entities, players, `svc_clientdata`, temporary entities, a mid-game start and a
-  level change. `apps/headless/tests/headless_record_test.js` records a real game
+  level change. `apps/headless/tests/headless_record_test.ts` records a real game
   and plays it back in Icaro.
 - A test runs each recorded message through a list of the messages QuakeSpasm and
   Ironwail know.

@@ -1,4 +1,4 @@
-; The main menu's Continue row under LibreQuake (content/base/gen/engine_pak.js):
+; The main menu's Continue row under LibreQuake (content/base/gen/engine_pak.ts):
 ; Icaro's own plain lettering, since LibreQuake has no Continue graphic.
 ; One line per pixel row; a short line is transparent to its end.
 size 240 21

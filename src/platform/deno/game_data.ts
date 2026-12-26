@@ -65,7 +65,7 @@ export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
 /**
  * Icaro's own base (docs/wiki/base-content.md), built from content/base/ by
  * `deno task base-build`: its basedir (not GD_BASE_DIR, which is LibreQuake's
- * basedir in common.c's sense). content/base/gen/build.js owns the layout
+ * basedir in common.c's sense). content/base/gen/build.ts owns the layout
  * (BASE_PAK_PATH); it is not imported because nothing in src/ imports
  * content/base/; content/base/tests/wiring_test.js checks that the two agree.
  */

@@ -44,7 +44,7 @@ export interface DevDiff {
 
 /**
  * Decodes an 8-bit RGB or RGBA PNG, not interlaced (what Chromium's
- * screenshots and tools/formats/png.js are). Alpha is dropped: a shot is opaque. Throws on any other PNG.
+ * screenshots and tools/formats/png.ts are). Alpha is dropped: a shot is opaque. Throws on any other PNG.
  */
 export async function Dev_DecodePng(bytes: Uint8Array): Promise<DevPicture> {
   if (SIGNATURE.some((byte, i) => bytes[i] !== byte)) {
