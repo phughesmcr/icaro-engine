@@ -1,6 +1,7 @@
 // Walks a test file's import graph, for the tests that show a host runs with
 // nothing from src/games/ loaded (stub_game_test.ts, stub_client_game_test.ts)
-// and for the room server's (dedicated_server_graph_test.ts).
+// and for the room server's, the lobby's and fetch-data's
+// (dedicated_server_graph_test.ts).
 
 import { parse } from "@babel/parser";
 import { isThree } from "../../tools/layer_graph.ts";

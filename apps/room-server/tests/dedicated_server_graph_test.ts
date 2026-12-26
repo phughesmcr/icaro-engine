@@ -4,7 +4,8 @@
 // through the ClientHost port (src/host/client_port.ts), which game_server.ts
 // leaves unset. The agent (apps/headless/agent/) is the same: the dedicated
 // server doesn't load it. The lobby server, the lobby Worker and
-// tools/fetch_data.js (the fetch-data graph) import no three module either.
+// tools/fetch_data.js (the fetch-data graph) import no three module either;
+// threeImports() parses those files itself, as layer_graph.ts skips most.
 
 import {
   relativeImports,
