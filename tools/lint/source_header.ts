@@ -21,14 +21,14 @@ const ORIGIN = /^[\s*/]*Origin: (.*)$/m;
 const ORIGIN_MAX_LINE = 15;
 
 /** The canonical engine `word` spells, ignoring case, or null. */
-function engineNamed(word) {
+function engineNamed(word: string): string | null {
   const lower = word.toLowerCase();
   const found = NAMED_ENGINES.find((e) => e.toLowerCase() === lower);
   return found !== undefined ? found : null;
 }
 
 /** Why `source`, one entry of an Origin line, is malformed, or null. */
-function originEntryError(source) {
+function originEntryError(source: string): string | null {
   if (source === "Icaro" || ID_PATH.test(source)) return null;
   const space = source.indexOf(" ");
   const engine = space !== -1 ? source.slice(0, space) : source;
@@ -49,7 +49,7 @@ function originEntryError(source) {
  * Why the citation after `@see ` (the rest of that line) is malformed, or
  * null. A cite that names no reference engine (a symbol, a URL) is left alone.
  */
-function seeError(rest) {
+function seeError(rest: string): string | null {
   const words = rest.trim().split(/\s+/);
   const first = words[0];
   if (/^(WinQuake|QW)\//.test(first)) {
@@ -77,12 +77,11 @@ const SRC_DIR = decodeURIComponent(
 );
 
 /** True for a file under the repository's `src/`. */
-function isSourceFile(filename) {
+function isSourceFile(filename: string): boolean {
   return filename.replaceAll("\\", "/").startsWith(SRC_DIR);
 }
 
-/** @type {Deno.lint.Plugin} */
-export default {
+const plugin: Deno.lint.Plugin = {
   name: "icaro-src",
   rules: {
     "origin-header": {
@@ -154,3 +153,5 @@ export default {
     },
   },
 };
+
+export default plugin;

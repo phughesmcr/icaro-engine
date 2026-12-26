@@ -3,7 +3,7 @@
 // autoexec.cfg, and the portal's sprite, generated (sprite.ts). The rest of the game is the base's, under it in the search
 // path. No compiler: `deno task base-qc` recompiles progs.dat.
 
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import type { PakFile } from "../../base/gen/lump.ts";
 import type { Sources } from "../../base/gen/sources.ts";
 import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "./sprite.ts";

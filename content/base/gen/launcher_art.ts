@@ -10,7 +10,7 @@ import { Bsp_Parse, Bsp_View, type BspCamera } from "./bsp_view.ts";
 import { Colormap_Build } from "./colormap.ts";
 import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.ts";
 import { Source_Get } from "./lump.ts";
-import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
+import { Png_EncodeIndexed } from "../../../tools/formats/png.ts";
 import { inCircle, inPolygon } from "./raster.ts";
 import type { Sources } from "./sources.ts";
 import { WebFont_Build } from "./webfont.ts";

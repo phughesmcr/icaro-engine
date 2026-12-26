@@ -7,7 +7,8 @@ import {
   assertJson,
   assertRejects,
 } from "../../../../tests/support/assert.ts";
-import { dev_open } from "../../mcp/sessions.ts";
+import { dev_open, type DevSession } from "../../mcp/sessions.ts";
+import type * as dev_edicts from "../../dev/edicts.ts";
 import {
   GD_BASE_MAPS,
   GD_MAPS,
@@ -16,18 +17,27 @@ import {
 /** An edict's origin and the abs box svLinkEdict alone writes */
 const BOX = ["origin", "absmin", "absmax"];
 
+type Fields = Pick<dev_edicts.DevEdict, "fields">;
+
+const vector = (of: Fields, name: string) => of.fields[name].value as number[];
+
 /** How far each of them moved */
-function moved(before, after) {
-  return BOX.map((name) =>
-    after.fields[name].value.map((v, i) => v - before.fields[name].value[i])
-  );
+function moved(before: Fields, after: Fields): number[][] {
+  return BOX.map((name) => {
+    const from = vector(before, name);
+    return vector(after, name).map((v, i) => v - from[i]);
+  });
 }
 
-function edicts(session) {
+/** The module's functions, which take wrong arguments here too */
+function edicts(session: DevSession) {
   return {
-    find: (...args) => session.dev("edicts", "find", ...args),
-    get: (...args) => session.dev("edicts", "get", ...args),
-    set: (...args) => session.dev("edicts", "set", ...args),
+    find: (...args: unknown[]): Promise<ReturnType<typeof dev_edicts.find>> =>
+      session.dev("edicts", "find", ...args),
+    get: (...args: unknown[]): Promise<dev_edicts.DevEdict> =>
+      session.dev("edicts", "get", ...args),
+    set: (...args: unknown[]): Promise<ReturnType<typeof dev_edicts.set>> =>
+      session.dev("edicts", "set", ...args),
   };
 }
 
@@ -106,13 +116,13 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       { enemy: { type: "entity", value: 0 } },
       "unless named",
     );
-    assertJson(player.client.model, "progs/player.mdl", "the client's model");
-    assertJson(player.client.current, true, "updated by the last message");
+    assertJson(player.client?.model, "progs/player.mdl", "the client's model");
+    assertJson(player.client?.current, true, "updated by the last message");
 
     // a written origin relinks: absmin and absmax follow with no tic run
     const before = await get(trigger.num, BOX);
     assertJson(before.server.linked, true, "the trigger is linked");
-    const origin = before.fields.origin.value;
+    const origin = vector(before, "origin");
     const after = await set(trigger.num, {
       origin: [origin[0] + 64, origin[1] - 32, origin[2] + 16],
     });
@@ -135,12 +145,12 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     );
 
     // and the client is told: noclip, so the player stays where it is put
-    const at = player.fields.origin.value;
+    const at = vector(player, "origin");
     const up = [at[0], at[1], Math.round(at[2]) + 40];
     await set(1, { movetype: 8, velocity: "0 0 0", origin: up });
     await s.step({ tics: 2 });
     assertJson(
-      (await get(1)).client.msg_origins[0],
+      (await get(1)).client?.msg_origins[0],
       up,
       "the client's last update",
     );
@@ -163,18 +173,17 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     assertJson((await set(1, { alpha: 0.5 })).server.alpha, 128, "alpha");
 
     // all or nothing: a bad name or value writes none of them
-    for (
-      const [values, error] of [
-        [{ health: 5, nosuch: 1 }, /no field nosuch/],
-        [{ health: 5, frame: "high" }, /frame wants a number/],
-        [{ health: 5, origin: [1, 2] }, /origin wants three numbers/],
-        [{ health: 5, enemy: 100000 }, /enemy wants an edict number/],
-        [{ health: 5, enemy: -1 }, /enemy wants an edict number/],
-        [{ health: 5, netname: 7 }, /netname wants a Latin-1 string/],
-        [{ health: 5, think: "no_such_function" }, /think wants the name/],
-        [{}, /set wants/],
-      ]
-    ) {
+    const refused: [values: Record<string, unknown>, error: RegExp][] = [
+      [{ health: 5, nosuch: 1 }, /no field nosuch/],
+      [{ health: 5, frame: "high" }, /frame wants a number/],
+      [{ health: 5, origin: [1, 2] }, /origin wants three numbers/],
+      [{ health: 5, enemy: 100000 }, /enemy wants an edict number/],
+      [{ health: 5, enemy: -1 }, /enemy wants an edict number/],
+      [{ health: 5, netname: 7 }, /netname wants a Latin-1 string/],
+      [{ health: 5, think: "no_such_function" }, /think wants the name/],
+      [{}, /set wants/],
+    ];
+    for (const [values, error] of refused) {
       await assertRejects(() => set(1, values), error, JSON.stringify(values));
     }
     assertJson((await get(1)).fields.health.value, 100, "nothing was written");
@@ -230,7 +239,7 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
 
     const [item] = (await find({ classname: "item_health", limit: 1 })).edicts;
     const before = await get(item.num, BOX);
-    const [x, y, z] = before.fields.origin.value;
+    const [x, y, z] = vector(before, "origin");
     await set(item.num, { origin: `${x + 8} ${y} ${z + 24}` });
     assertJson(
       moved(before, await get(item.num, BOX)),

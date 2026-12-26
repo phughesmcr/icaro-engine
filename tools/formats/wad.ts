@@ -6,9 +6,9 @@
 // Deterministic, like Pak_Write: lumps are sorted by name (UTF-16 code unit
 // order), each starts on a 4-byte boundary (so a view of an int32 can be made
 // anywhere) with zero padding, nothing carries a timestamp. Lumps are never
-// compressed. Plain JavaScript with no Deno or Node API.
+// compressed. It uses no Deno or Node API.
 
-/** Lump types (wad.h; wad.ts has the same numbers) */
+/** Lump types (wad.h; src/fs/wad.ts has the same numbers) */
 export const WAD_TYP_QPIC = 66;
 export const WAD_TYP_MIPTEX = 68;
 
@@ -18,20 +18,27 @@ export const WAD_NAME_CHARS = 15;
 const HEADER_BYTES = 12;
 const ENTRY_BYTES = 32;
 
-/**
- * lumps: an array of { name, type, data } (data a Uint8Array; name 1-15
- * characters of a-z, 0-9, _, and the * and + that start the names of Quake's
- * liquids and animated textures, lowercase because wCleanupName lowercases
- * what it looks up; type 0-255). Returns the WAD's bytes. Throws on a bad or
- * duplicate name or a bad type.
- */
-export function Wad_Write(lumps) {
+/** One lump of a WAD */
+export interface WadLump {
+  /**
+   * 1-15 characters of a-z, 0-9, _, and the * and + that start the names of
+   * Quake's liquids and animated textures. Lowercase, because wCleanupName
+   * lowercases what it looks up
+   */
+  name: string;
+  /** 0-255: WAD_TYP_QPIC, WAD_TYP_MIPTEX */
+  type: number;
+  data: Uint8Array;
+}
+
+/** The WAD's bytes. Throws on a bad or duplicate name or a bad type. */
+export function Wad_Write(lumps: readonly WadLump[]): Uint8Array<ArrayBuffer> {
   const sorted = lumps.toSorted((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
   );
 
   let pos = HEADER_BYTES;
-  const positions = [];
+  const positions: number[] = [];
   for (let i = 0; i < sorted.length; i++) {
     const { name, type, data } = sorted[i];
     if (
@@ -80,7 +87,14 @@ export const MIPTEX_BODY_BYTES = 40;
  * Writes a miptex into bytes at at: its header, then pixels, its four mips one
  * after another.
  */
-export function Miptex_Write(bytes, at, name, width, height, pixels) {
+export function Miptex_Write(
+  bytes: Uint8Array,
+  at: number,
+  name: string,
+  width: number,
+  height: number,
+  pixels: Uint8Array,
+): void {
   const view = new DataView(bytes.buffer, bytes.byteOffset + at);
   bytes.set(new TextEncoder().encode(name), at);
   view.setUint32(16, width, true);

@@ -1,6 +1,6 @@
 // The base's room generator (docs/wiki/base-content.md; web-only tooling):
 // a description of a closed, axis-aligned box room in, a BSP29 file out. It is
-// grown from synthetic_bsp.js, which writes the lumps. Plain TypeScript with no
+// grown from synthetic_bsp.ts, which writes the lumps. Plain TypeScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a lump byte
 // (no sin, pow or sqrt; raster.ts), so the pak's SHA-256 holds
 // everywhere.
@@ -24,7 +24,14 @@ import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.ts";
 import { Image } from "./raster.ts";
 import type { Vec3 } from "./vec.ts";
-import { writeMap } from "../../../tools/formats/synthetic_bsp.js";
+import {
+  type SyntheticModel,
+  type SyntheticNode,
+  writeMap,
+} from "../../../tools/formats/synthetic_bsp.ts";
+
+/** A Vec3 of the map's own, as writeMap takes them */
+type MapVec3 = [x: number, y: number, z: number];
 
 /** An axis: x, y or z */
 type Axis = 0 | 1 | 2;
@@ -262,7 +269,7 @@ function parseExit(
   return { map: exit.map, mins, maxs };
 }
 
-const AXIS_NORMALS: readonly [Vec3, Vec3, Vec3] = [
+const AXIS_NORMALS: readonly [MapVec3, MapVec3, MapVec3] = [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, 1],
@@ -270,7 +277,7 @@ const AXIS_NORMALS: readonly [Vec3, Vec3, Vec3] = [
 
 /** Collects unique planes (axial, normal +axis); returns their index */
 class Planes {
-  readonly list: { normal: Vec3; dist: number; type: Axis }[] = [];
+  readonly list: { normal: MapVec3; dist: number; type: Axis }[] = [];
   private readonly index = new Map<string, number>();
 
   get(axis: Axis, dist: number): number {
@@ -289,7 +296,7 @@ class Planes {
 type AxisPlane = readonly [axis: Axis, dist: number];
 
 /** A test of a tree: its plane, and the children in front and behind */
-type TreeTest = readonly [planenum: number, front: number, back: number];
+type TreeTest = [planenum: number, front: number, back: number];
 
 /**
  * The six planes of a box, in tree order (x low, x high, y low, ...), for hull
@@ -340,14 +347,14 @@ function chain(
 
 /** Vertices and edges, shared between faces, for a face's surfedges */
 class Geometry {
-  readonly vertexes: Vec3[] = [];
+  readonly vertexes: MapVec3[] = [];
   private readonly vertexIndex = new Map<string, number>();
   /** Edge 0 is never used (a surfedge's sign needs it) */
-  readonly edges: (readonly [from: number, to: number])[] = [[0, 0]];
+  readonly edges: [from: number, to: number][] = [[0, 0]];
   private readonly edgeIndex = new Map<string, number>();
   readonly surfedges: number[] = [];
 
-  vertex(p: Vec3): number {
+  vertex(p: MapVec3): number {
     const key = p.join(",");
     let i = this.vertexIndex.get(key);
     if (i === undefined) {
@@ -359,7 +366,7 @@ class Geometry {
   }
 
   /** Adds a face's loop of points; returns its firstedge */
-  loop(points: readonly Vec3[]): number {
+  loop(points: readonly MapVec3[]): number {
     const first = this.surfedges.length;
     const ids = points.map((p) => this.vertex(p));
     for (let i = 0; i < ids.length; i++) {
@@ -408,7 +415,7 @@ interface Face {
   firstedge: number;
   numedges: number;
   texinfo: Axis;
-  styles: readonly [number, number, number, number];
+  styles: [number, number, number, number];
   lightofs: number;
   axis: Axis;
   dist: number;
@@ -487,8 +494,8 @@ export function Room_Build(
     mins: desc.exit.mins,
     maxs: desc.exit.maxs,
   }, ...extra];
-  const size = desc.size;
-  const zero: Vec3 = [0, 0, 0];
+  const size: MapVec3 = [...desc.size];
+  const zero: MapVec3 = [0, 0, 0];
   const planes = new Planes();
   const geometry = new Geometry();
 
@@ -509,8 +516,8 @@ export function Room_Build(
       for (let u0 = 0; u0 < size[u]; u0 += ROOM_TILE) {
         const u1 = Math.min(u0 + ROOM_TILE, size[u]);
         const v1 = Math.min(v0 + ROOM_TILE, size[v]);
-        const at = (pu: number, pv: number): Vec3 => {
-          const p: [number, number, number] = [0, 0, 0];
+        const at = (pu: number, pv: number): MapVec3 => {
+          const p: MapVec3 = [0, 0, 0];
           p[axis] = dist;
           p[u] = pu;
           p[v] = pv;
@@ -574,7 +581,7 @@ export function Room_Build(
 
   // Hull 0: the nodes. The world's chain first, then the boxes'.
   const room = boxPlanes(zero, size, true, null);
-  const nodes = chain(
+  const nodes: SyntheticNode[] = chain(
     planes,
     room,
     -1 - LEAF_SOLID,
@@ -614,7 +621,7 @@ export function Room_Build(
     return first;
   };
   const world: readonly [Vec3, Vec3] = [zero, size];
-  const models = [{
+  const models: SyntheticModel[] = [{
     mins: zero,
     maxs: size,
     origin: zero,
@@ -641,15 +648,15 @@ export function Room_Build(
       nodes.push({
         planenum: planenum,
         children: [front, back],
-        mins: mins,
-        maxs: maxs,
+        mins: [...mins],
+        maxs: [...maxs],
         firstface: 0,
         numfaces: 0,
       });
     }
     models.push({
-      mins: mins,
-      maxs: maxs,
+      mins: [...mins],
+      maxs: [...maxs],
       origin: zero,
       headnode: [
         firstnode,
@@ -668,11 +675,12 @@ export function Room_Build(
     vertexes: geometry.vertexes,
     edges: geometry.edges,
     surfedges: geometry.surfedges,
-    texinfos: TEXINFOS.map((t) => {
-      const vecs = [[0, 0, 0, 0], [0, 0, 0, 0]];
-      vecs[0][t.s[0]] = t.s[1];
-      vecs[1][t.t[0]] = t.t[1];
-      return { vecs: vecs, miptex: t.miptex, flags: 0 };
+    texinfo: TEXINFOS.map((t) => {
+      const sAxis: [number, number, number, number] = [0, 0, 0, 0];
+      const tAxis: [number, number, number, number] = [0, 0, 0, 0];
+      sAxis[t.s[0]] = t.s[1];
+      tAxis[t.t[0]] = t.t[1];
+      return { vecs: [sAxis, tAxis], miptex: t.miptex, flags: 0 };
     }),
     textures: textures,
     faces: faces,

@@ -37,7 +37,7 @@ const {
 } = await import("../../src/sim/limits.ts");
 const { SURF_DRAWTURB } = await import("../../src/sim/model/types_brush.ts");
 const { writeMap, smallMap } = await import(
-  "../../tools/formats/synthetic_bsp.js"
+  "../../tools/formats/synthetic_bsp.ts"
 );
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../support/render_bind.ts"

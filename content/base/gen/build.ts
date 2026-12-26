@@ -15,7 +15,7 @@ import {
 } from "./map.ts";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.ts";
 import { type PakFile, Source_Get } from "./lump.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.ts";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.ts";
 import {

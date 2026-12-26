@@ -13,7 +13,7 @@ import {
 const EXTRA = { topic: "building", text: "How to build." };
 
 Deno.test("skills: one SKILL.md and a file for each other topic, per profile", () => {
-  for (const profile of ["play", "benchmark"]) {
+  for (const profile of ["play", "benchmark"] as const) {
     for (const extra of [null, EXTRA]) {
       const files = guide_skill_files(profile, extra);
       const topics = guide_topics(profile, extra);

@@ -1699,7 +1699,7 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
   assert(asked === false, "not asked");
 });
 
-// The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
+// The page loads the vendored copy, Deno (tests, tools/fetch_data.ts) the CDN
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const map = await pageImportMap();
@@ -1773,6 +1773,30 @@ Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host or
     await introLocalLibreQuake("192.168.1.5", f.fetch, false),
     "deno task lan's page",
   );
+});
+
+Deno.test("Intro_LocalLibreQuake: waits for a slow server, but not for good", async () => {
+  // a dev server that is compiling the page's modules answers after seconds
+  const served = async (seconds: number) => {
+    let limit = Infinity;
+    const timeout = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => {
+      limit = ms / 1000;
+      return new AbortController().signal;
+    };
+    const f = headFetch({ "static/librequake/id1/pak0.pak": { status: 200 } });
+    const fetch: typeof globalThis.fetch = (path, init) =>
+      seconds < limit ?
+        f.fetch(path, init) :
+        Promise.reject(new DOMException("timed out", "TimeoutError"));
+    try {
+      return await introLocalLibreQuake("localhost", fetch);
+    } finally {
+      AbortSignal.timeout = timeout;
+    }
+  };
+  assert(await served(10), "served after 10 s");
+  assert(await served(3600) === false, "never answers");
 });
 
 Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page", () => {

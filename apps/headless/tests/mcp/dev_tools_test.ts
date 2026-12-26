@@ -7,14 +7,29 @@
 // checkout and dev_root's check; that the table matches the dev modules'
 // exports; and that deno task agent-mcp-dev ends its sessions on stdio's end.
 
-import { assert, assertJson } from "../../../../tests/support/assert.ts";
-import { mcp_client } from "../../../../tests/support/agent_mcp_client.ts";
+import {
+  assert,
+  assertExists,
+  assertInstanceOf,
+  assertJson,
+} from "../../../../tests/support/assert.ts";
+import {
+  mcp_client,
+  type RpcMessage,
+  type ToolArguments,
+  type ToolResult,
+} from "../../../../tests/support/agent_mcp_client.ts";
+import type { AgentMcpSession } from "../../agent_mcp.ts";
+import type { AgentObservation } from "../../agent/types.ts";
 import * as dev from "../../mcp/dev_tools.ts";
 import { dev_call_check, DEV_READS, DEV_WRITES } from "../../mcp/dev_calls.ts";
+import type { ExecResult } from "../../mcp/exec.ts";
 import { OBSERVATION_SCHEMA } from "../../mcp/results.ts";
 import {
   dev_open,
   dev_root,
+  type DevLog,
+  type DevSession,
   play_backend,
   play_spawn,
 } from "../../mcp/sessions.ts";
@@ -22,6 +37,34 @@ import {
 const ROOT = decodeURIComponent(
   new URL("../../../../", import.meta.url).pathname,
 );
+
+/** A tool's annotations, as the tests read them */
+interface Hints {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
+/** The parts of a tools/list result the tests read */
+interface ToolList {
+  tools: {
+    name: string;
+    description: string;
+    annotations: Hints;
+    inputSchema: {
+      additionalProperties?: unknown;
+      properties: Record<string, unknown>;
+    };
+  }[];
+}
+
+/** exec's structured output: the run's result, and the session's stamp */
+type ExecOutput = Pick<ExecResult, "ended" | "calls"> & {
+  value: unknown[]; // the test's program returns a list
+  hash: string;
+  written?: boolean;
+};
 
 // The dev profile's tools, in order, and their annotations (R read-only, D
 // destructive, I idempotent): play's, then the dev tools
@@ -46,7 +89,7 @@ const DEV_TOOLS = [
   ["dev_write", "D"],
 ];
 
-function hints(a) {
+function hints(a: Hints) {
   return [
     a.readOnlyHint === true ? "R" : "",
     a.destructiveHint === true ? "D" : "",
@@ -59,7 +102,9 @@ const dev_client = () => mcp_client({ profile: "dev", dev });
 Deno.test("dev profile: its tools, with play's and step's format", async () => {
   const c = await dev_client();
   try {
-    const { tools } = (await c.request("tools/list", {})).result;
+    const { result } = await c.request<ToolList>("tools/list", {});
+    assertExists(result);
+    const { tools } = result;
     assertJson(
       tools.map((t) => [t.name, hints(t.annotations)]),
       DEV_TOOLS,
@@ -69,7 +114,11 @@ Deno.test("dev profile: its tools, with play's and step's format", async () => {
       assert(t.annotations.openWorldHint === false, t.name + " is local");
       assert(t.inputSchema.additionalProperties === false, t.name + " schema");
     }
-    const by = (name) => tools.find((t) => t.name === name);
+    const by = (name: string) => {
+      const tool = tools.find((t) => t.name === name);
+      assertExists(tool, "no tool " + name);
+      return tool;
+    };
     assertJson(
       Object.keys(by("open").inputSchema.properties).sort(),
       [
@@ -110,7 +159,7 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
   const c = await dev_client();
   try {
     const id = await c.open({ base: "icaro" });
-    const err = async (name, args) => {
+    const err = async (name: string, args: ToolArguments) => {
       const r = await c.raw(name, { session: id, ...args });
       assert(r.isError === true, name + " ran: " + r.content[0].text);
       const text = r.content[0].text;
@@ -149,7 +198,7 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
       const [module, fn, args] of [
         ["edicts", "set", [1, { health: 1 }]],
         ["view", "thaw", []],
-      ]
+      ] satisfies [string, string, unknown[]][]
     ) {
       assert(
         /^error: dev_write .* refused: this process runs no server/.test(
@@ -210,12 +259,12 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
     // the guide has the dev tools' topic, and only here
     const guide = await c.call("guide", { topic: "building" });
     assert(/dev_write/.test(guide), "building: " + guide);
-    const log = JSON.parse(
+    const log: DevLog = JSON.parse(
       (await c.call("log", { session: id, since: 0 })).split("\ntic=")[0],
     );
     assert(log.next === log.entries.length && log.next > 0, "log's cursor");
     await c.call("cmd", { session: id, text: "echo over mcp" });
-    const since = JSON.parse(
+    const since: DevLog = JSON.parse(
       (await c.call("log", { session: id, since: log.next })).split(
         "\ntic=",
       )[0],
@@ -226,17 +275,18 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
     );
 
     // step's json format: the observation's fields, within ents and map
-    const json_step = async (args) =>
+    const json_step = async (args: ToolArguments): Promise<AgentObservation> =>
       JSON.parse(
         (await c.call("step", { session: id, format: "json", ...args }))
           .split("\ntic=")[0],
       );
-    const { structuredContent } = await c.raw("step", {
-      session: id,
-      format: "json",
-    });
+    const { structuredContent } = await c.raw<{ exact: AgentObservation }>(
+      "step",
+      { session: id, format: "json" },
+    );
+    OBSERVATION_SCHEMA.parse(structuredContent);
     assert(
-      OBSERVATION_SCHEMA.parse(structuredContent).exact.player.hp === 100,
+      structuredContent?.exact.player?.hp === 100,
       "a json step's object is in its structured output",
     );
     const obs = await json_step({ face: 0, ents: 3, map: 5 });
@@ -244,8 +294,9 @@ Deno.test("dev profile: dev_read and dev_write call only what the table lists, a
     for (const e of obs.entities) {
       assert(Number.isInteger(e.id) && typeof e.x === "number", "an entity");
     }
-    assertJson(obs.map.size, 5, "a json step's map");
+    assertJson(obs.map?.size, 5, "a json step's map");
     const turned = await json_step({ yaw: 90 });
+    assertExists(turned.player);
     assert(
       Math.abs(turned.player.yaw - 90) < 1,
       "yaw turns: " + turned.player.yaw,
@@ -270,7 +321,7 @@ Deno.test("dev profile: open's checkout is a worktree of this repository, or ref
       const [checkout, refusal] of [
         [tmp, /is not a checkout of this repository/],
         ["tools/dev", /is an absolute path/],
-      ]
+      ] satisfies [string, RegExp][]
     ) {
       const r = await c.raw("open", { base: "icaro", checkout });
       assert(
@@ -284,10 +335,15 @@ Deno.test("dev profile: open's checkout is a worktree of this repository, or ref
   }
 });
 
-async function refused(promise, pattern, what) {
+async function refused(
+  promise: Promise<unknown>,
+  pattern: RegExp,
+  what: string,
+) {
   try {
     await promise;
   } catch (err) {
+    assertInstanceOf(err, Error);
     assert(pattern.test(err.message), what + ": " + err.message);
     return;
   }
@@ -302,19 +358,19 @@ Deno.test("dev profile: dev_root accepts only a worktree of the same repository"
     await Deno.makeTempDir({ prefix: "icaro-dev-root-test-" }),
   );
   try {
-    const folder = async (name) => {
+    const folder = async (name: string) => {
       const dir = tmp + "/" + name;
       await Deno.mkdir(dir + "/tools/dev", { recursive: true });
       await Deno.writeTextFile(dir + "/tools/dev/headless_child.ts", "");
       return dir;
     };
-    const repo = async (name) => {
+    const repo = async (name: string) => {
       const dir = await folder(name);
       await Deno.mkdir(dir + "/.git/worktrees", { recursive: true });
       return dir;
     };
     // as git worktree add leaves it: the .git file and the entry naming it
-    const worktree = async (name, of) => {
+    const worktree = async (name: string, of: string) => {
       const dir = await folder(name);
       const gitdir = of + "/.git/worktrees/" + name;
       await Deno.mkdir(gitdir, { recursive: true });
@@ -377,7 +433,7 @@ Deno.test("dev profile: dev_root accepts only a worktree of the same repository"
     );
     // and its errors name no folder of the server's
     await refused(
-      dev_root(other).then(() => {}, (err) => {
+      dev_root(other).then(() => {}, (err: Error) => {
         if (err.message.includes(ROOT.replace(/\/$/, ""))) {
           throw new Error("named " + ROOT);
         }
@@ -431,7 +487,7 @@ Deno.test("dev profile: the server refuses a call off the table, whatever the ch
         ["dev_read", "edicts", "set", /has no function "set"/],
         ["dev_write", "../dev/edicts", "set", /no module/],
         ["dev_write", "view", "constructor", /has no function/],
-      ]
+      ] satisfies [string, string, string, RegExp][]
     ) {
       const r = await c.raw(tool, { session: "s1", module, fn, args: [] });
       const text = r.content[0].text;
@@ -466,12 +522,13 @@ Deno.test("dev profile: the child refuses a call off the table, whoever sends it
           { module: "view", fn: "thaw", args: {} },
           /args is a list/,
         ],
-      ]
+      ] satisfies [string, ToolArguments, RegExp][]
     ) {
       let message = "";
       try {
         await s.request(op, args);
       } catch (err) {
+        assertInstanceOf(err, Error);
         message = err.message;
       }
       assert(
@@ -485,7 +542,7 @@ Deno.test("dev profile: the child refuses a call off the table, whoever sends it
 });
 
 Deno.test("dev profile: the table lists every function of the dev modules", async () => {
-  const listed = (table, module) =>
+  const listed = (table: typeof DEV_READS, module: string) =>
     (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
   for await (const entry of Deno.readDir(ROOT + "apps/headless/dev")) {
     const module = entry.name.replace(/\.ts$/, "");
@@ -513,8 +570,10 @@ Deno.test("dev profile: the table lists every function of the dev modules", asyn
 });
 
 Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its sessions", async () => {
-  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
-    .tasks["agent-mcp-dev"].command.split(" ");
+  const config: { tasks: Record<string, { command: string }> } = JSON.parse(
+    await Deno.readTextFile(ROOT + "deno.json"),
+  );
+  const task = config.tasks["agent-mcp-dev"].command.split(" ");
   // the sessions' folders go here, so that one left behind shows
   const tmp = await Deno.makeTempDir({ prefix: "icaro-agent-mcp-dev-test-" });
   try {
@@ -553,11 +612,13 @@ Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its ses
     const output = await child.output();
     const decoder = new TextDecoder();
     assert(output.success, decoder.decode(output.stderr));
-    const replies = decoder.decode(output.stdout).trim().split("\n")
+    const replies: RpcMessage<ToolResult>[] = decoder.decode(output.stdout)
+      .trim().split("\n")
       .map((line) => JSON.parse(line)); // stdout is the protocol's alone
-    const opened = replies.find((r) => r.id === 2).result.content[0].text;
+    const opened = replies.find((r) => r.id === 2)?.result?.content[0].text;
+    assertExists(opened);
     assert(/^session s1: /.test(opened), "the session opened: " + opened);
-    const left = [];
+    const left: string[] = [];
     for await (const entry of Deno.readDir(tmp)) left.push(entry.name);
     assertJson(
       left.filter((name) => name.startsWith("icaro-dev-")),
@@ -574,10 +635,10 @@ Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its ses
 // follows the text, and the structured output has the text's facts.
 Deno.test("dev profile: screenshot's image follows its text", async () => {
   const png = "iVBORw0KGgo=";
-  const asked = [];
-  const session = {
+  const asked: [op: string, args: unknown][] = [];
+  const session: AgentMcpSession = {
     ended: null,
-    request(op, args) {
+    request(op: string, args: { file?: string }) {
       asked.push([op, args]);
       const path = args.file !== undefined ?
         { path: "tools/dev/out/a.png" } :
@@ -602,8 +663,9 @@ Deno.test("dev profile: screenshot's image follows its text", async () => {
     ...dev,
     dev_session_open: () =>
       Promise.resolve({
-        session,
-        answer: (id) => ({
+        // the server reads only an AgentMcpSession of it
+        session: session as DevSession,
+        answer: (id: string) => ({
           text: "session " + id + ": browser",
           data: { session: id, content: "browser", map: "start", log: 0 },
         }),
@@ -663,7 +725,7 @@ Deno.test("dev profile: exec runs on a headless session's play ops, and reaches 
   try {
     const id = await c.open({ base: "icaro" });
     await c.raw("start", { session: id, seed: 3 });
-    const r = await c.raw("exec", {
+    const r = await c.raw<ExecOutput>("exec", {
       session: id,
       code: `
         const o = await step({ buttons: "forward", tics: 20 });
@@ -671,15 +733,16 @@ Deno.test("dev profile: exec runs on a headless session's play ops, and reaches 
     });
     assert(r.isError !== true, r.content[0].text);
     const o = r.structuredContent;
+    assertExists(o);
     assert(o.ended === "returned", r.content[0].text);
     assert(
       JSON.stringify(o.value.slice(1)) ===
         '["undefined","undefined","undefined"]',
       JSON.stringify(o.value),
     );
-    assert(
-      o.hash === r.structuredContent.calls.at(-1).hash && o.written !== true,
-    );
+    const last = o.calls.at(-1);
+    assertExists(last);
+    assert(o.hash === last.hash && o.written !== true);
   } finally {
     await c.close();
   }

@@ -2,7 +2,7 @@
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
-import { assert } from "../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../tests/support/assert.ts";
 import {
   HEADLESS_FRAMETIME,
   headlessFrame,
@@ -39,8 +39,8 @@ import { sOutputDevice } from "../../../src/audio/output.ts";
 // Counts every audio context made, under each name the browser code could
 // reach: on globalThis, and on the window headlessInit fakes (planted as it is
 // set, so the host's own window is kept)
-const audioContextsMade = [];
-function countingContext(name) {
+const audioContextsMade: string[] = [];
+function countingContext(name: string) {
   return class {
     constructor() {
       audioContextsMade.push(name);
@@ -50,13 +50,13 @@ function countingContext(name) {
 for (
   const name of ["AudioContext", "webkitAudioContext", "OfflineAudioContext"]
 ) {
-  globalThis[name] = countingContext(name);
+  Object.assign(globalThis, { [name]: countingContext(name) });
 }
-let fakeWindow;
+let fakeWindow: Record<string, unknown> | undefined;
 Object.defineProperty(globalThis, "window", {
   configurable: true,
   get: () => fakeWindow,
-  set: (w) => {
+  set: (w: Record<string, unknown>) => {
     w.AudioContext = countingContext("window.AudioContext");
     w.webkitAudioContext = countingContext("window.webkitAudioContext");
     fakeWindow = w;
@@ -76,8 +76,9 @@ await TD_WithBasePak((pak) =>
     menuPorts: null,
   })
 );
-const serverWorker = headlessServerWorker();
-assert(serverWorker !== null, "the server runs in its Worker");
+const started = headlessServerWorker();
+assertExists(started, "the server runs in its Worker");
+const serverWorker = started; // not null, in the functions below too
 globalThis.addEventListener("unload", () => serverWorker.stop());
 
 Deno.test("headless: a start makes no AudioContext and leaves sound off", async () => {
@@ -92,7 +93,7 @@ Deno.test("headless: a start makes no AudioContext and leaves sound off", async 
   assert(sOutputDevice() === null, "no sound device");
 });
 
-async function stepFrames(count) {
+async function stepFrames(count: number): Promise<number> {
   let ran = 0;
   for (let i = 0; i < count; i++) {
     if (headlessFrame() === true) ran++;
@@ -102,7 +103,7 @@ async function stepFrames(count) {
   return ran;
 }
 
-function playerOrigin() {
+function playerOrigin(): number[] {
   const ent = clEntities[cl.viewentity];
   return [ent.origin[0], ent.origin[1], ent.origin[2]];
 }
@@ -132,12 +133,14 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
 
   // view.ts's powerup colour shift comes from the game
   const cshift = { destcolor: [0, 0, 0], percent: 0 };
-  gameClientState.client.powerupCshift(IT_QUAD, cshift);
+  const { client } = gameClientState;
+  assertExists(client, "no game client");
+  client.powerupCshift(IT_QUAD, cshift);
   assert(
     cshift.destcolor.join() === "0,0,255" && cshift.percent === 30,
     "quad cshift " + JSON.stringify(cshift),
   );
-  gameClientState.client.powerupCshift(0, cshift);
+  client.powerupCshift(0, cshift);
   assert(cshift.percent === 0, "no powerup, no cshift");
 });
 
@@ -175,7 +178,7 @@ Deno.test("headless: map start signs a loopback client on", async () => {
  * reads its reply, so the server's clock keeps step with the frames. Returns
  * how many frames ran.
  */
-async function lockstepFrames(count) {
+async function lockstepFrames(count: number): Promise<number> {
   let ran = 0;
   for (let i = 0; i < count; i++) {
     const before = hostTiming.hostFramecount;
@@ -190,13 +193,13 @@ Deno.test("headless: frames advance client time, stats and entities", async () =
   // the free-running frames before may leave a tick or its reply in flight
   await lockstepFrames(1);
   const cltime = cl.time;
-  const svtime = await serverWorker.probe("time");
+  const svtime = await serverWorker.probe("time") as number;
 
   const ran = await lockstepFrames(720);
 
   assert(ran === 720, ran + " of 720 frames ran");
   const expected = 720 * HEADLESS_FRAMETIME;
-  const svadvanced = (await serverWorker.probe("time")) - svtime;
+  const svadvanced = (await serverWorker.probe("time") as number) - svtime;
   assert(
     Math.abs(svadvanced - expected) < 0.01,
     "sv.time advanced " + svadvanced,
@@ -271,7 +274,7 @@ Deno.test("headless: a second map waits for the new level", async () => {
 });
 
 Deno.test("headless: a missing map rejects instead of hanging", async () => {
-  let error = null;
+  let error: unknown = null;
   try {
     await headlessMap("nosuchmap", 30);
   } catch (e) {
@@ -279,7 +282,7 @@ Deno.test("headless: a missing map rejects instead of hanging", async () => {
   }
 
   assert(
-    error !== null && /did not start/.test(error.message),
+    error instanceof Error && /did not start/.test(error.message),
     "expected a rejection, got " + error,
   );
   // The old level keeps running

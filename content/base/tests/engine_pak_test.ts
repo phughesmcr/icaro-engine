@@ -30,7 +30,7 @@ import {
   EnginePak_Build,
   Picture_Parse,
 } from "../gen/engine_pak.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { Source_Get } from "../gen/lump.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 

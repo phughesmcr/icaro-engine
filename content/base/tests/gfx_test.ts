@@ -22,10 +22,10 @@ import {
 import { Gfx_Build } from "../gen/gfx.ts";
 import { Glyphs_Get, Glyphs_Parse } from "../gen/glyphs.ts";
 import { Source_Get } from "../gen/lump.ts";
-import { Png_Encode } from "../../../tools/formats/png.js";
+import { Png_Encode } from "../../../tools/formats/png.ts";
 import { Render_Art } from "../gen/render.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
-import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.js";
+import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

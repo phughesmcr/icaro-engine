@@ -1,14 +1,17 @@
-// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.js) that does none
+// A stand-in for apps/headless/mcp/exec_runner.js (exec_test.ts) that does none
 // of its hardening: what the process's own flags and environment leave a
 // program. It tries the storage Deno keeps on disk and reports how.
 
 const encoder = new TextEncoder();
-const out = {};
-const attempt = async (name, fn) => {
+const out: Record<string, string | null> = {};
+const attempt = async (
+  name: string,
+  fn: () => string | null | Promise<string>,
+) => {
   try {
     out[name] = (await fn()) ?? null;
   } catch (err) {
-    out[name] = err.name;
+    out[name] = err instanceof Error ? err.name : String(err);
   }
 };
 

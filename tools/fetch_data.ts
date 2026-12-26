@@ -13,7 +13,7 @@
 //   deno task fetch-data                     (full, into <data>/librequake)
 //   deno run --allow-net=github.com,release-assets.githubusercontent.com \
 //     --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE \
-//     tools/fetch_data.js [--variant full|lite] [--out <dir>] [--print-sha]
+//     tools/fetch_data.ts [--variant full|lite] [--out <dir>] [--print-sha]
 //
 // A zip whose size or SHA-256 differs from the pin is deleted and refused.
 // Entries are stored as the browser stores them (LQ_EntryPath: lower-cased,
@@ -25,14 +25,17 @@
 // alone: the run stops and says so. --print-sha prints the pinned SHA-256
 // and exits (CI's cache key).
 
+// @ts-types="../src/platform/zipjs.d.ts"
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
   lqExtract,
+  type LQRelease,
   UD_LQ_PREFIX,
 } from "../src/platform/librequake_release.ts";
 import { DataDir_Get } from "../src/platform/deno/data_dir.ts";
+import type { StorageStore } from "../src/platform/ports/storage_port.ts";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =
@@ -42,7 +45,7 @@ export const FD_RELEASE_URL =
  * The folder the repository's tools read: <data>/librequake/. A function, so
  * --print-sha (CI's cache key) needs no environment permission.
  */
-export function FetchData_DefaultOut() {
+export function FetchData_DefaultOut(): string {
   return DataDir_Get() + "librequake/";
 }
 
@@ -53,11 +56,28 @@ export const FD_MARKER = "fetch.json";
 // start with it
 const ID1 = "id1";
 
-function join(dir, name) {
+/** What FD_MARKER holds: the release that was unpacked */
+interface Marker {
+  version: string;
+  variant: string;
+  sha256: string;
+  files: number;
+}
+
+export interface FetchDataOptions {
+  /** LQ_RELEASES.full by default */
+  release?: LQRelease;
+  /** FetchData_DefaultOut() by default */
+  out?: string;
+  fetch?: (url: string) => Promise<Response>;
+  log?: (text: string) => void;
+}
+
+function join(dir: string, name: string): string {
   return dir.endsWith("/") ? dir + name : dir + "/" + name;
 }
 
-async function exists(path) {
+async function exists(path: string): Promise<boolean> {
   try {
     await Deno.lstat(path);
     return true;
@@ -67,13 +87,13 @@ async function exists(path) {
   }
 }
 
-async function hashFile(path) {
+async function hashFile(path: string): Promise<string> {
   const data = await Deno.readFile(path);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return new Uint8Array(digest).toHex();
 }
 
-async function readMarker(out) {
+async function readMarker(out: string): Promise<Marker | null> {
   try {
     return JSON.parse(await Deno.readTextFile(join(out, FD_MARKER)));
   } catch (e) {
@@ -84,14 +104,22 @@ async function readMarker(out) {
 }
 
 /** True when the zip at path has the release's size and SHA-256. */
-async function zipMatches(path, release) {
+async function zipMatches(
+  path: string,
+  release: LQRelease,
+): Promise<boolean> {
   const info = await Deno.stat(path);
   if (info.size !== release.size) return false;
   return await hashFile(path) === release.sha256;
 }
 
 // Downloads the release zip to path (through a .part file)
-async function download(release, path, doFetch, log) {
+async function download(
+  release: LQRelease,
+  path: string,
+  doFetch: (url: string) => Promise<Response>,
+  log: (text: string) => void,
+): Promise<void> {
   const url = FD_RELEASE_URL + release.version + "/" + release.file;
   log("Downloading " + url + " (" + release.size + " bytes)");
   const response = await doFetch(url);
@@ -109,8 +137,8 @@ async function download(release, path, doFetch, log) {
   await Deno.rename(part, path);
 }
 
-/** A store (src/platform/ports/storage_port.ts's interface, put only) that writes to dir. */
-function directoryStore(dir) {
+/** A store that writes to dir */
+function directoryStore(dir: string): Pick<StorageStore, "put"> {
   return {
     put: async (key, blob) => {
       if (key.startsWith(UD_LQ_PREFIX) === false) {
@@ -127,16 +155,17 @@ function directoryStore(dir) {
 
 /**
  * Makes out hold the release: its zip under LQ_DOWNLOAD_BASE's folder name,
- * its id1 folder, and the fetch.json marker. opts: { release (default
- * LQ_RELEASES.full), out (default <data>/librequake/), fetch, log }.
+ * its id1 folder, and the fetch.json marker.
  * Returns "current" when nothing needed doing, else "unpacked". Throws on a
  * bad hash (the zip is deleted) or an id1 folder it didn't write.
  */
-export async function FetchData_Run(opts = {}) {
+export async function FetchData_Run(
+  opts: FetchDataOptions = {},
+): Promise<"current" | "unpacked"> {
   const release = opts.release ?? LQ_RELEASES.full;
   const out = opts.out ?? FetchData_DefaultOut();
   const doFetch = opts.fetch ?? globalThis.fetch;
-  const log = opts.log ?? ((text) => console.error(text));
+  const log = opts.log ?? ((text: string) => console.error(text));
 
   const id1 = join(out, ID1);
   const marker = await readMarker(out);
@@ -156,7 +185,10 @@ export async function FetchData_Run(opts = {}) {
   }
 
   // <data>/librequake/v0.09-beta/: the folder the browser downloads from
-  const zipDir = join(out, LQ_DOWNLOAD_BASE.split("/").at(-2));
+  const zipDir = join(
+    out,
+    LQ_DOWNLOAD_BASE.split("/").at(-2) ?? release.version,
+  );
   const zipPath = join(zipDir, release.file);
   await Deno.mkdir(zipDir, { recursive: true });
   if (await exists(zipPath) === false || !await zipMatches(zipPath, release)) {
@@ -200,19 +232,33 @@ export async function FetchData_Run(opts = {}) {
   return "unpacked";
 }
 
-function parseArgs(args) {
-  const opts = { variant: "full", out: null, printSha: false };
+type Variant = keyof typeof LQ_RELEASES;
+
+function isVariant(name: string): name is Variant {
+  return Object.hasOwn(LQ_RELEASES, name);
+}
+
+interface Arguments {
+  variant: Variant;
+  out: string | undefined;
+  printSha: boolean;
+}
+
+function parseArgs(args: string[]): Arguments {
+  let variant = "full";
+  let out: string | undefined;
+  let printSha = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--variant" && i + 1 < args.length) opts.variant = args[++i];
-    else if (a === "--out" && i + 1 < args.length) opts.out = args[++i];
-    else if (a === "--print-sha") opts.printSha = true;
+    if (a === "--variant" && i + 1 < args.length) variant = args[++i];
+    else if (a === "--out" && i + 1 < args.length) out = args[++i];
+    else if (a === "--print-sha") printSha = true;
     else throw new Error("unknown argument " + a);
   }
-  if (Object.hasOwn(LQ_RELEASES, opts.variant) === false) {
+  if (!isVariant(variant)) {
     throw new Error("--variant must be one of " + Object.keys(LQ_RELEASES));
   }
-  return opts;
+  return { variant, out, printSha };
 }
 
 if (import.meta.main) {
@@ -222,10 +268,10 @@ if (import.meta.main) {
     if (opts.printSha) {
       console.log(release.sha256);
     } else {
-      await FetchData_Run({ release, out: opts.out ?? undefined });
+      await FetchData_Run({ release, out: opts.out });
     }
   } catch (e) {
-    console.error("fetch-data: " + e.message);
+    console.error("fetch-data: " + (e instanceof Error ? e.message : e));
     Deno.exit(1);
   }
 }

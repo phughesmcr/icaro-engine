@@ -7,7 +7,7 @@
 //   silent: never answers
 //   hang-after-open: answers open, then nothing
 //   answer-all: answers every request as done, as a child that checks
-//     nothing would (dev_tools_test.js)
+//     nothing would (dev_tools_test.ts)
 
 import { TextLineStream } from "@std/streams/text-line-stream";
 

@@ -15,7 +15,7 @@ export interface PakFile {
   data: Uint8Array;
 }
 
-/** A lump of a WAD, by its name there; type is one of wad.js's WAD_TYP_ numbers */
+/** A lump of a WAD, by its name there; type is one of wad.ts's WAD_TYP_ numbers */
 export interface WadLump extends PakFile {
   type: number;
 }

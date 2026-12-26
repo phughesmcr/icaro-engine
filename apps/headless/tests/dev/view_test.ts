@@ -7,18 +7,32 @@ import {
   assertJson,
   assertRejects,
 } from "../../../../tests/support/assert.ts";
-import { dev_open } from "../../mcp/sessions.ts";
+import { dev_open, type DevSession } from "../../mcp/sessions.ts";
+import type { DevViewResult } from "../../dev/view.ts";
+import type { Entity } from "../../../../src/sim/entity_types.ts";
 import { GD_BASE_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
-const view = (s, fn, ...args) => s.dev("view", fn, ...args);
+const view = (s: DevSession, fn: string, ...args: unknown[]) =>
+  s.dev("view", fn, ...args);
+
+interface State {
+  time: number;
+  oldtime: number;
+  realtime: number;
+  frametime: number;
+  cvars: number[];
+  syncbases: number;
+  swapped: boolean;
+}
 
 /** What a freeze changes or a frozen draw substitutes */
-function state(s) {
+function state(s: DevSession): Promise<State> {
   return s.eval(async (load) => {
     const { cl, clEntities } = await load("src/client/session.ts");
     const { hostTiming } = await load("src/sim/frame_clock.ts");
     const { cvarVariableValue } = await load("src/console/cvar.ts");
-    const kept = (globalThis.__random ??= Math.random);
+    const kept =
+      ((globalThis as { __random?: () => number }).__random ??= Math.random);
     return {
       time: cl.time,
       oldtime: cl.oldtime,
@@ -26,13 +40,14 @@ function state(s) {
       frametime: hostTiming.hostFrametime,
       cvars: ["gl_clear", "r_drawviewmodel", "con_notifytime", "scr_showfps"]
         .map(cvarVariableValue),
-      syncbases: clEntities.filter((e) => e.syncbase !== 0).length,
+      syncbases: clEntities.filter((e: Entity) => e.syncbase !== 0).length,
       swapped: Math.random !== kept,
     };
   });
 }
 
-const random = (s) => s.eval(() => [Math.random(), Math.random()]);
+const random = (s: DevSession): Promise<number[]> =>
+  s.eval(() => [Math.random(), Math.random()]);
 
 Deno.test("dev view: the player is put at an exact view", async () => {
   const s = await dev_open({ base: "icaro" });
@@ -49,14 +64,13 @@ Deno.test("dev view: the player is put at an exact view", async () => {
     );
     await s.map(GD_BASE_MAPS.hub);
     await s.step({ tics: 8 });
-    for (
-      const [arg, error] of [
-        [{}, /view set wants/],
-        [{ origin: [1, 2] }, /origin wants three numbers/],
-        [{ angles: [0, "north", 0] }, /angles wants three numbers/],
-        [{ fov: 200 }, /fov is from 10 to 170/],
-      ]
-    ) {
+    const refused: [arg: Record<string, unknown>, error: RegExp][] = [
+      [{}, /view set wants/],
+      [{ origin: [1, 2] }, /origin wants three numbers/],
+      [{ angles: [0, "north", 0] }, /angles wants three numbers/],
+      [{ fov: 200 }, /fov is from 10 to 170/],
+    ];
+    for (const [arg, error] of refused) {
       await assertRejects(
         () => view(s, "set", arg),
         error,
@@ -70,7 +84,11 @@ Deno.test("dev view: the player is put at an exact view", async () => {
       start.origin[1],
       start.origin[2] + 40,
     ];
-    const at = await view(s, "set", { origin, angles: [20, 135, 0], fov: 100 });
+    const at: DevViewResult = await view(s, "set", {
+      origin,
+      angles: [20, 135, 0],
+      fov: 100,
+    });
     assert(
       at.origin.every((n, i) => Math.abs(n - origin[i]) <= 0.2),
       "origin " + at.origin,
@@ -139,7 +157,12 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;
     });
-    for (const [fn, arg] of [["set", { fov: 90 }], ["freeze", {}], ["draw"]]) {
+    const calls: [fn: string, arg?: unknown][] = [
+      ["set", { fov: 90 }],
+      ["freeze", {}],
+      ["draw"],
+    ];
+    for (const [fn, arg] of calls) {
       await assertRejects(
         () => view(b, fn, ...(arg === undefined ? [] : [arg])),
         new RegExp(`view ${fn} refused: client 1 is not the loopback one`),

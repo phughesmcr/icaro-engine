@@ -3,7 +3,11 @@
 // accept, and keeps it in memory for playdemo (udKeepDemo). record while
 // connected heads the demo with the signon.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../tests/support/assert.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -27,7 +31,7 @@ Deno.test("headless: playdemo plays a demo record and stop made", async () => {
     headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
   );
   const serverWorker = headlessServerWorker();
-  assert(serverWorker !== null, "the server runs in its Worker");
+  assertExists(serverWorker, "the server runs in its Worker");
   globalThis.addEventListener("unload", () => serverWorker.stop());
   await headlessMap(GD_BASE_MAPS.hub);
 
@@ -51,7 +55,7 @@ Deno.test("headless: playdemo plays a demo record and stop made", async () => {
   assert(cls.demoplayback === true, "the demo was not found");
   await headlessWaitSignon();
   assert(
-    cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
+    cl.worldmodel?.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
     "the demo did not load its map",
   );
 });
@@ -95,7 +99,7 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   assert(cls.demoplayback === true, "the demo was not found");
   await headlessWaitSignon();
   await frames(12);
-  assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
+  assertEqual(cl.worldmodel?.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
   assertEqual(cl.viewentity, viewentity);
   assertEqual(cl.modelPrecache.length, models);
   const playedEntities = clEntities.slice(cl.maxclients + 1, cl.numEntities)

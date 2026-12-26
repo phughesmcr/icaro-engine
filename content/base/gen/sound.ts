@@ -5,7 +5,7 @@
 import type { PakFile } from "./lump.ts";
 import type { Sources } from "./sources.ts";
 import { Synth_Render } from "./synth.ts";
-import { Wav_Write } from "../../../tools/formats/wav.js";
+import { Wav_Write } from "../../../tools/formats/wav.ts";
 
 /**
  * The sounds of the pak. The engine and the Quake game module name these

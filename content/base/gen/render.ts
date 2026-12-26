@@ -16,8 +16,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Base_ReadSources, type Sources } from "./sources.ts";
 import { Gfx_Build } from "./gfx.ts";
-import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
-import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
+import { WAD_TYP_QPIC } from "../../../tools/formats/wad.ts";
+import { Png_Encode, Png_Expand } from "../../../tools/formats/png.ts";
 import { Source_Get } from "./lump.ts";
 import { BASE_ROOM_NAMES, Map_Describe } from "./map.ts";
 import { Maptex_All } from "./maptex.ts";
@@ -36,7 +36,7 @@ interface Picture {
 /** The files a render makes, by name */
 type RenderedFiles = Record<string, Uint8Array>;
 
-const BG = [24, 24, 40];
+const BG: readonly [number, number, number] = [24, 24, 40];
 
 /** Reads a qpic lump */
 function qpic(lump: Uint8Array): Picture {

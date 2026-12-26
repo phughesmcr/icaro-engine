@@ -4,7 +4,7 @@
 // ends only itself. Starting it needs --allow-run=deno.
 
 import { fileURLToPath } from "node:url";
-import { assert } from "../../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../../tests/support/assert.ts";
 import {
   EXEC_API,
   exec_args,
@@ -12,21 +12,51 @@ import {
   EXEC_MAX_CODE,
   EXEC_MAX_MS,
   exec_session,
+  type ExecHost,
   kill_runners,
   session_exec,
 } from "../../mcp/exec.ts";
 
+type Arguments = Record<string, unknown>;
+
+/** What game() is asked to do other than run the tics it is sent */
+interface GameOptions {
+  /** waits before each call */
+  slow?: () => Promise<unknown>;
+  /** whether an op fails, with fail_with, after fail_ran tics */
+  fail?: (op: string) => boolean;
+  fail_with?: string;
+  fail_ran?: number;
+  /** leaves ran out of its results */
+  no_ran?: boolean;
+}
+
+/** The game's record of what a program did */
+interface Game extends ExecHost {
+  calls: [op: string, args: Arguments][];
+  stopped: number;
+}
+
+// A number of tics, which exec.ts has set
+function count(v: unknown): number {
+  if (typeof v !== "number") throw new Error("not a number of tics: " + v);
+  return v;
+}
+
+const message_of = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
+
 // A game in which a step takes its tics, a macro its max_tics, and every
 // other call none
-function game(options = {}) {
+function game(options: GameOptions = {}): Game {
   let tics = 0;
-  const calls = [];
-  const host = {
+  const calls: Game["calls"] = [];
+  const host: Game = {
     calls,
     stopped: 0,
-    async call(op, args) {
+    call: async (op, args) => {
       calls.push([op, args]);
-      if (options.slow !== undefined) await options.slow(host);
+      if (options.slow !== undefined) await options.slow();
       if (options.fail?.(op) === true) {
         // an op that failed after some tics says how many
         tics += options.fail_ran ?? 0;
@@ -35,9 +65,9 @@ function game(options = {}) {
         });
       }
       const before = tics;
-      if (op === "step") tics += args.tics ?? 1;
+      if (op === "step") tics += count(args.tics ?? 1);
       // a macro runs to its cap
-      if (["goto", "use", "attack"].includes(op)) tics += args.max_tics;
+      if (["goto", "use", "attack"].includes(op)) tics += count(args.max_tics);
       return {
         text: op + " ok",
         tic: tics,
@@ -53,12 +83,14 @@ function game(options = {}) {
   return host;
 }
 
-const run = (host, code, extra = {}) => session_exec(host, { code, ...extra });
+const run = (host: ExecHost, code: string, extra: Arguments = {}) =>
+  session_exec(host, { code, ...extra });
 
 // ran is the child's, and not the program's to see
 Deno.test("exec: the program doesn't see ran, and a result without it counts from the call before", async () => {
   const seen = await run(game(), `return Object.keys(await step({tics: 4}))`);
-  assert(!seen.value.includes("ran"), JSON.stringify(seen.value));
+  const names = seen.value as string[];
+  assert(!names.includes("ran"), JSON.stringify(names));
   const r = await run(
     game({ no_ran: true }),
     `await step({tics: 5}); await step({tics: 7}); await step({tics: 8});`,
@@ -80,7 +112,7 @@ Deno.test("exec: the request's signal ends a program between calls", async () =>
       max_ms: 20000,
     });
   } catch (err) {
-    message = err.message;
+    message = message_of(err);
   }
   assert(message === "cancelled", "a cancel: " + message);
   assert(performance.now() - started < 5000, "it waited for the time cap");
@@ -92,7 +124,7 @@ Deno.test("exec: the request's signal ends a program between calls", async () =>
   try {
     await session_exec({ ...none, signal: done }, { code: `await step({})` });
   } catch (err) {
-    message = err.message;
+    message = message_of(err);
   }
   assert(message === "cancelled", "aborted first: " + message);
 });
@@ -100,10 +132,10 @@ Deno.test("exec: the request's signal ends a program between calls", async () =>
 // exec_session: the calls are the session's requests, then an observe for the
 // footer's tic and hash that marks no events read
 Deno.test("exec: exec_session sends each call to the session, and ends with a quiet observe", async () => {
-  const requests = [];
+  const requests: [op: string, args: Arguments][] = [];
   let cancels = 0;
   const session = {
-    request(op, args) {
+    request(op: string, args: Arguments) {
       requests.push([op, args]);
       if (op === "boom") throw new Error("not reached");
       return Promise.resolve({
@@ -169,7 +201,8 @@ Deno.test("exec: Math.random is seeded, so a program repeats", async () => {
   const a = await run(game(), code, { seed: 5 });
   const b = await run(game(), code, { seed: 5 });
   const c = await run(game(), code, { seed: 6 });
-  assert(a.value.length === 3 && a.value.every((n) => n >= 0 && n < 1));
+  const numbers = a.value as number[];
+  assert(numbers.length === 3 && numbers.every((n) => n >= 0 && n < 1));
   assert(JSON.stringify(a.value) === JSON.stringify(b.value), "seed 5 twice");
   assert(JSON.stringify(a.value) !== JSON.stringify(c.value), "seeds 5, 6");
   const d = await run(game(), code);
@@ -260,6 +293,7 @@ Deno.test("exec: a program can't reach files, the network, the environment or ot
   }
   // Most say what to do instead
   const refused = await run(game(), ESCAPES["Deno.readTextFileSync"]);
+  assertExists(refused.error, "no error");
   assert(
     refused.error.includes("use the play functions (" + EXEC_API.join(", ")),
     refused.error,
@@ -292,7 +326,7 @@ Deno.test("exec: only the allowlist's functions are parameters, and a forged cal
 
   // A process that writes calls of its own to its pipe: the stand-in does
   const forger = new URL(
-    "../fixtures/exec_runner_stand_in.js",
+    "../fixtures/exec_runner_stand_in.ts",
     import.meta.url,
   );
   const forged = await session_exec(
@@ -301,7 +335,7 @@ Deno.test("exec: only the allowlist's functions are parameters, and a forged cal
     forger,
   );
   assert(forged.ended === "returned", JSON.stringify(forged));
-  const replies = forged.value;
+  const replies = forged.value as { ok: boolean; error: string }[];
   assert(replies.length === 10, JSON.stringify(replies));
   for (const reply of replies) {
     assert(reply.ok === false, "a forged call ran: " + JSON.stringify(reply));
@@ -331,7 +365,7 @@ Deno.test("exec: the tic cap clamps a call and ends the run at the next one", as
     host.calls.map(([, a]) => a.tics).join(),
   );
   assert(r.calls.length === 3 && r.calls_total === 3, JSON.stringify(r.calls));
-  assert(/max_tics \(250\)/.test(r.error), r.error);
+  assert(/max_tics \(250\)/.test(r.error ?? ""), r.error);
 
   // macros take what is left, from their own default, and a free call goes on
   const macro = game();
@@ -361,7 +395,7 @@ Deno.test("exec: the time cap ends a program that loops, and a call in flight is
   const spin = game();
   const a = await run(spin, "for (;;) {}", { max_ms: 1000 });
   const took = performance.now() - t0;
-  assert(a.ended === "time" && /max_ms/.test(a.error), JSON.stringify(a));
+  assert(a.ended === "time" && /max_ms/.test(a.error ?? ""), JSON.stringify(a));
   assert(took >= 900 && took < 5000, "took " + Math.round(took) + " ms");
 
   // a call that outlasts it is asked to stop, and the run ends as time
@@ -378,7 +412,7 @@ Deno.test("exec: the time cap ends a program that loops, and a call in flight is
     try {
       exec_args({ code: "return 1", max_ms });
     } catch (err) {
-      message = err.message;
+      message = message_of(err);
     }
     assert(/max_ms/.test(message), max_ms + ": " + message);
   }
@@ -392,7 +426,8 @@ Deno.test("exec: running out of memory ends only the program's process", async (
   );
   assert(r.ended === "memory", JSON.stringify(r));
   assert(
-    /out of memory/.test(r.error) && /game is where it stopped/.test(r.error),
+    /out of memory/.test(r.error ?? "") &&
+      /game is where it stopped/.test(r.error ?? ""),
   );
   // this process, and the next program, are fine
   const after = await run(host, "return 2 + 2");
@@ -403,16 +438,16 @@ Deno.test("exec: errors, big returns and console lines are bounded and say what 
   const thrown = await run(game(), `throw new RangeError("too far")`);
   assert(thrown.ended === "error" && thrown.error === "RangeError: too far");
   const syntax = await run(game(), "let = = 1");
-  assert(syntax.ended === "error" && /^SyntaxError/.test(syntax.error));
+  assert(syntax.ended === "error" && /^SyntaxError/.test(syntax.error ?? ""));
   const dropped = await run(game(), `return await nope()`);
-  assert(/ReferenceError: nope is not defined/.test(dropped.error));
+  assert(/ReferenceError: nope is not defined/.test(dropped.error ?? ""));
   // a promise the program dropped, which failed
   const lost = await run(
     game(),
     `Promise.reject(new Error("lost")); await new Promise((r) => setTimeout(r, 200)); return 1`,
   );
   assert(
-    lost.ended === "error" && /lost/.test(lost.error),
+    lost.ended === "error" && /lost/.test(lost.error ?? ""),
     JSON.stringify(lost),
   );
 
@@ -429,7 +464,10 @@ Deno.test("exec: errors, big returns and console lines are bounded and say what 
   assert(caught.calls[0].error === "goto: blocked", JSON.stringify(caught));
 
   const big = await run(game(), `return "x".repeat(9000)`);
-  assert(big.ended === "error" && /return less/.test(big.error), big.error);
+  assert(
+    big.ended === "error" && /return less/.test(big.error ?? ""),
+    big.error,
+  );
   assert(big.value === undefined);
   const nothing = await run(game(), `return`);
   assert(nothing.ended === "returned" && nothing.value === undefined);
@@ -456,26 +494,25 @@ Deno.test("exec: a cancel ends the run and the process, and the arguments are ch
   try {
     await run(host, `await step({tics: 1}); return 1`);
   } catch (err) {
-    message = err.message;
+    message = message_of(err);
   }
   assert(message === "cancelled", "a cancel: " + message);
 
-  for (
-    const [args, want] of [
-      [{}, /code is the body/],
-      [{ code: "  " }, /code is the body/],
-      [{ code: "x".repeat(EXEC_MAX_CODE + 1) }, /at most/],
-      [{ code: "1", seed: -1 }, /seed/],
-      [{ code: "1", seed: 1.5 }, /seed/],
-      [{ code: "1", max_tics: 0 }, /max_tics/],
-      [{ code: "1", extra: 1 }, /no argument extra/],
-    ]
-  ) {
+  const wrong: [args: Arguments, want: RegExp][] = [
+    [{}, /code is the body/],
+    [{ code: "  " }, /code is the body/],
+    [{ code: "x".repeat(EXEC_MAX_CODE + 1) }, /at most/],
+    [{ code: "1", seed: -1 }, /seed/],
+    [{ code: "1", seed: 1.5 }, /seed/],
+    [{ code: "1", max_tics: 0 }, /max_tics/],
+    [{ code: "1", extra: 1 }, /no argument extra/],
+  ];
+  for (const [args, want] of wrong) {
     let got = "";
     try {
       exec_args(args);
     } catch (err) {
-      got = err.message;
+      got = message_of(err);
     }
     assert(want.test(got), JSON.stringify(args).slice(0, 40) + ": " + got);
   }
@@ -510,7 +547,7 @@ Deno.test("exec: typed arrays and buffers are capped, small ones work, and the o
   ) {
     const r = await run(game(), code);
     assert(
-      r.ended === "error" && /may hold 64 MB in all/.test(r.error),
+      r.ended === "error" && /may hold 64 MB in all/.test(r.error ?? ""),
       code + ": " + JSON.stringify(r),
     );
   }
@@ -561,12 +598,12 @@ Deno.test("exec: nothing of an earlier run or of the machine is there for a prog
   assert(JSON.stringify(a.value) === JSON.stringify(b.value));
 
   // A runner that didn't close them still has nowhere to keep them
-  const fixture = new URL("../fixtures/exec_runner_bare.js", import.meta.url);
+  const fixture = new URL("../fixtures/exec_runner_bare.ts", import.meta.url);
   const first = await session_exec(game(), { code: "x" }, fixture);
   const second = await session_exec(game(), { code: "x" }, fixture);
   for (const r of [first, second]) {
     assert(r.ended === "returned", JSON.stringify(r));
-    const v = r.value;
+    const v = r.value as Record<string, string | null>;
     // nothing an earlier run wrote, and nowhere to write for the next
     assert(v.local_before !== "v1", "storage was kept: " + JSON.stringify(v));
     assert(v.session_before === null, "kept: " + JSON.stringify(v));
@@ -593,7 +630,20 @@ Deno.test("exec: the clocks and the random bytes repeat, and differ by seed", as
   assert(JSON.stringify(a.value) === JSON.stringify(b.value), "seed 3 twice");
   assert(JSON.stringify(a.value) !== JSON.stringify(c.value), "seeds 3, 4");
   const [now, date, year, zero, kind, perf, bytes, , uuid, utc, same, subtle] =
-    a.value;
+    a.value as [
+      now: number,
+      date: number,
+      year: number,
+      zero: number,
+      kind: string,
+      perf: number,
+      bytes: number[],
+      words: number[],
+      uuid: string,
+      utc: number,
+      same: boolean,
+      subtle: string,
+    ];
   assert(now === 946684800000 && date === now && year === 2020 && zero === 0);
   assert(kind === "string" && perf === 0 && bytes.length === 8);
   assert(
@@ -676,7 +726,7 @@ Deno.test("exec: a run says whether its calls repeat it, and counts the tics of 
   await run(keys, `await step({tics: 8}); await key({name: "w", count: 99})`, {
     max_tics: 10,
   });
-  assert(keys.calls.at(-1)[1].count === 2, JSON.stringify(keys.calls));
+  assert(keys.calls.at(-1)?.[1].count === 2, JSON.stringify(keys.calls));
 });
 
 // The server closing its sessions ends a runner that never reads
@@ -705,17 +755,17 @@ for (const when of ["starting", "sent", "looping"]) {
           "--allow-read",
           "--allow-run=deno",
           fileURLToPath(
-            new URL("../fixtures/exec_orphan_parent.js", import.meta.url),
+            new URL("../fixtures/exec_orphan_parent.ts", import.meta.url),
           ),
           when,
         ],
         stdout: "piped",
         stderr: "inherit",
       }).spawn();
-      const pid = Number(
-        (await parent.stdout.pipeThrough(new TextDecoderStream()).getReader()
-          .read()).value.trim(),
-      );
+      const { value: line } = await parent.stdout
+        .pipeThrough(new TextDecoderStream()).getReader().read();
+      assertExists(line, "the parent printed no pid");
+      const pid = Number(line.trim());
       // checking takes a moment, so only "looping" does it before the kill
       const alive = async () => {
         // a stand-in for ps: this test may start deno and nothing else

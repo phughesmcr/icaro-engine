@@ -35,7 +35,7 @@ import {
   svc_temp_entity,
   TEDP_PARTICLERAIN,
 } from "../../../src/net/protocol/protocol_defs.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { Room_Build, Room_Parse, type RoomEntity } from "../gen/room.ts";
 import type { Vec3 } from "../gen/vec.ts";
 

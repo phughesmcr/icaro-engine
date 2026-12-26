@@ -7,21 +7,56 @@
 // cheat impulses. One test runs a benchmark engine in this process, to reach the
 // impulse and load commands by an alias.
 
-import { assert } from "../../../../tests/support/assert.ts";
+import { assert, assertExists } from "../../../../tests/support/assert.ts";
 import { TextLineStream } from "@std/streams/text-line-stream";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { play_backend } from "../../mcp/sessions.ts";
 import {
   session_child_open,
   session_child_run,
+  type SessionProfile,
+  type SessionProgress,
+  type SessionResult,
 } from "../../mcp/session_child.ts";
 
 const ROOT = new URL("../../../../", import.meta.url);
 const CONTENT = { base: null, argv: [], gamedirs: [] };
 
+type Args = Record<string, unknown>;
+
+/** An op and its arguments */
+type OpCall = [op: string, args: Args];
+
+/**
+ * A child's reply line, unchecked: result is there when ok is true, error when
+ * it is false. R is the parts of the result that are read.
+ */
+interface Reply<R = SessionResult> {
+  id: number;
+  ok: boolean;
+  result: R;
+  error: string;
+  ran?: number;
+}
+
+/** What a play child's open answers */
+interface Opened {
+  protocol: number;
+  profile: SessionProfile;
+}
+
+/** A SessionRecord of either kind, by the fields the tests read */
+interface RecordEntry {
+  impulse?: number[];
+  load?: string;
+  refused: boolean;
+}
+
+type Child = ReturnType<typeof spawn>;
+
 // A child of the profile, with sessions.ts's flags, and its pipes; call sends
 // an op and resolves with its reply
-function spawn(profile = "play") {
+function spawn(profile: SessionProfile = "play") {
   const child = new Deno.Command(Deno.execPath(), {
     args: play_backend("headless", ROOT, profile).args,
     stdin: "piped",
@@ -36,17 +71,20 @@ function spawn(profile = "play") {
   return {
     child,
     // the progress lines a long op sent, unasked, since the last call
-    progress: [],
+    progress: new Array<SessionProgress>(),
     // One line to the child, and the next line from it
-    async send(message) {
+    async send(message: unknown) {
       await writer.write(encoder.encode(JSON.stringify(message) + "\n"));
     },
-    async read() {
+    async read(): Promise<Reply> {
       const { value, done } = await lines.next();
       assert(done !== true, "the child ended");
       return JSON.parse(value);
     },
-    async call(op, ...args) {
+    async call<R = SessionResult>(
+      op: string,
+      ...args: unknown[]
+    ): Promise<Reply<R>> {
       const id = next++;
       this.progress = [];
       await writer.write(
@@ -55,7 +93,9 @@ function spawn(profile = "play") {
       for (;;) {
         const { value, done } = await lines.next();
         assert(done !== true, op + ": the child ended");
-        const reply = JSON.parse(value);
+        const reply: Reply<R> & { progress?: SessionProgress } = JSON.parse(
+          value,
+        );
         if (reply.progress !== undefined) {
           this.progress.push(reply.progress);
           continue;
@@ -65,8 +105,8 @@ function spawn(profile = "play") {
       }
     },
     // The text of an op that must succeed, with its tic and hash
-    async ok(op, args = {}) {
-      const r = await this.call(op, args);
+    async ok<R = SessionResult>(op: string, args: Args = {}): Promise<R> {
+      const r = await this.call<R>(op, args);
       assert(r.ok === true, op + " " + JSON.stringify(args) + ": " + r.error);
       return r.result;
     },
@@ -77,7 +117,7 @@ function spawn(profile = "play") {
   };
 }
 
-const LOG = [
+const LOG: OpCall[] = [
   ["step", { buttons: "forward", tics: 72 }],
   ["step", { yaw: 90, buttons: "forward,attack", tics: 90 }],
   ["cmd", { text: "give h 10" }],
@@ -85,28 +125,34 @@ const LOG = [
   ["step", { tics: 144 }],
 ];
 
-async function play(s, seed) {
+async function play(s: Child, seed: number) {
   const start = await s.ok("start", { map: GD_MAPS.level, skill: 1, seed });
   let end = start;
   for (const [op, args] of LOG) end = await s.ok(op, args);
   return { start, end };
 }
 
-const same = (a, b) => a.tic === b.tic && a.hash === b.hash;
+const same = (a: SessionResult, b: SessionResult) =>
+  a.tic === b.tic && a.hash === b.hash;
 
 Deno.test("session_child: a seeded run gives the same hash twice, in one process and in two", async () => {
   const one = spawn();
   const two = spawn();
   try {
     const [opened] = await Promise.all(
-      [one, two].map((s) => s.ok("open", CONTENT)),
+      [one, two].map((s) => s.ok<Opened>("open", CONTENT)),
     );
     assert(opened.protocol === 2, "open: " + JSON.stringify(opened));
 
     // The process's first game against a second process's, then a restart
     const [a, b] = await Promise.all([play(one, 1234), play(two, 1234)]);
     const c = await play(one, 1234);
-    for (const [name, r] of [["a second process", b], ["a restart", c]]) {
+    for (
+      const [name, r] of [
+        ["a second process", b],
+        ["a restart", c],
+      ] satisfies [string, typeof a][]
+    ) {
       assert(/^[0-9a-f]{8}$/.test(a.end.hash), "a hash: " + a.end.hash);
       assert(same(a.start, r.start), name + " at start");
       assert(
@@ -150,6 +196,7 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
     const progress = s.progress;
     const { paused, tic, text } = r.result;
     assert(paused !== undefined, "no pause in " + text);
+    assertExists(paused);
     assert(tic === before.tic + 10 + paused.done, "the game stopped at " + tic);
     assert(paused.done > 0 && paused.done < 4320, "done " + paused.done);
     assert(paused.resume.length === 36, "a handle: " + paused.resume);
@@ -164,9 +211,11 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
 
     // progress: about one line a second, each the status of an observation
     assert(progress.length >= 1, "no progress lines");
-    const status = (await s.ok("observe", { ents: 0 })).data.status;
+    const status = (await s.ok("observe", { ents: 0 })).data?.status;
+    assertExists(status);
     for (const p of progress) {
       assert(p.tic > before.tic && p.tic <= tic, "progress tic " + p.tic);
+      assertExists(p.status);
       assert(
         Object.keys(p.status).sort().join() ===
           Object.keys(status).sort().join(),
@@ -181,7 +230,7 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
 Deno.test("session_child: sampling the progress of a long op changes nothing the game or the events show", async () => {
   // One long step, which samples about once a second, against the same tics in
   // calls of 60 that sample never (a call under a second sends no progress)
-  const run = async (chunk) => {
+  const run = async (chunk: number) => {
     const s = spawn();
     try {
       await s.ok("open", CONTENT);
@@ -221,33 +270,41 @@ Deno.test("session_child: sampling the progress of a long op changes nothing the
 // Each long op, as one call and as the same call parked and resumed: the same
 // game, the same way to end and the same events. A pause parks the op between
 // two tics with all of its own state (steering, replans, what it has seen).
-const LONG_CASES = [
-  ["step", [], {
-    tics: 400,
-    buttons: "forward,attack",
-    yaw: 30,
-    impulse: 2,
-    ents: 3,
-  }],
-  ["goto", [], { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false }],
-  ["use", [], { id: 146, max_tics: 900 }],
-  ["attack", [["goto", { id: 157, max_tics: 720, stop_on_enemy: false }]], {
-    id: 157,
-    max_tics: 400,
-  }],
-  // without god: the macros' own stops (a monster sighted, damage taken) are
-  // crossed by pauses
-  ["goto", [], { id: 158, max_tics: 1500 }, false],
-  ["goto", [["goto", { id: 158, max_tics: 1500 }]], {
-    id: 158,
-    max_tics: 900,
-  }, false],
-  ["use", [], { id: 146, max_tics: 900 }, false],
-];
+const LONG_CASES: [op: string, before: OpCall[], args: Args, god?: boolean][] =
+  [
+    ["step", [], {
+      tics: 400,
+      buttons: "forward,attack",
+      yaw: 30,
+      impulse: 2,
+      ents: 3,
+    }],
+    ["goto", [], { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false }],
+    ["use", [], { id: 146, max_tics: 900 }],
+    ["attack", [["goto", { id: 157, max_tics: 720, stop_on_enemy: false }]], {
+      id: 157,
+      max_tics: 400,
+    }],
+    // without god: the macros' own stops (a monster sighted, damage taken) are
+    // crossed by pauses
+    ["goto", [], { id: 158, max_tics: 1500 }, false],
+    ["goto", [["goto", { id: 158, max_tics: 1500 }]], {
+      id: 158,
+      max_tics: 900,
+    }, false],
+    ["use", [], { id: 146, max_tics: 900 }, false],
+  ];
 
 // The case played with a first budget and then the rest's: how many times the
 // op paused, and what it ended as
-async function long_case(op, before, args, first, rest, god = true) {
+async function long_case(
+  op: string,
+  before: OpCall[],
+  args: Args,
+  first: number,
+  rest: number,
+  god = true,
+) {
   const s = spawn();
   try {
     await s.ok("open", CONTENT);
@@ -257,7 +314,7 @@ async function long_case(op, before, args, first, rest, god = true) {
     const tic0 = (await s.ok("observe", { ents: 0 })).tic;
     let call = args;
     let pauses = 0;
-    let r;
+    let r: SessionResult;
     for (;;) {
       const reply = await s.call(op, call, {
         budget_ms: pauses === 0 ? first : rest,
@@ -328,10 +385,12 @@ Deno.test("session_child: any other call drops a parked op and says so; a resume
     await s.ok("start", { map: GD_MAPS.level, skill: 1, seed: 3 });
     await s.ok("cmd", { text: "god" });
     const args = { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false };
-    const pause = async (op = "goto", a = args) => {
+    const pause = async (op = "goto", a: Args = args) => {
       const r = await s.call(op, a, { budget_ms: 1 });
       assert(r.ok === true && r.result.paused !== undefined, JSON.stringify(r));
-      return r.result;
+      const { paused, tic } = r.result;
+      assertExists(paused);
+      return { paused, tic };
     };
     const first = await pause();
     // the game stands where the parked op is, whatever is asked in between
@@ -358,7 +417,7 @@ Deno.test("session_child: any other call drops a parked op and says so; a resume
         ["step", (h) => ({ resume: h })],
         ["goto", () => ({ resume: "00000000" })],
         ["goto", (h) => ({ resume: h, max_tics: 5 })],
-      ]
+      ] satisfies [string, (h: string) => Args][]
     ) {
       const parked = await pause();
       const r = await s.call(op, a(parked.paused.resume));
@@ -414,7 +473,7 @@ Deno.test("session_child: the map tier and truth need a local server; the protoc
         ["observe", { truth: true }],
         ["step", { map: 5 }],
         ["goto", { id: 1, map: 5 }],
-      ]
+      ] satisfies OpCall[]
     ) {
       const r = await s.call(op, args);
       assert(
@@ -442,12 +501,13 @@ const TRUTH_ONLY =
   /^#[0-9]+ .*hp[0-9]+$|^#[0-9]+ (door|secret_door|button|lift|train|gate|exit|teleport) /m;
 
 // The text of an observation, without its footer
-const entities = (text) => text.split("\n").filter((l) => l.startsWith("#"));
+const entities = (text: string) =>
+  text.split("\n").filter((l) => l.startsWith("#"));
 
 Deno.test("session_child: truth is off unless asked for, on every op that observes", async () => {
   const s = spawn();
   try {
-    const opened = await s.ok("open", CONTENT);
+    const opened = await s.ok<Opened>("open", CONTENT);
     assert(opened.profile === "play", "open: " + JSON.stringify(opened));
     const start = await s.ok("start", { seed: 1 });
     assert(!TRUTH_ONLY.test(start.text), "start told truth:\n" + start.text);
@@ -462,7 +522,7 @@ Deno.test("session_child: truth is off unless asked for, on every op that observ
         ["turn_to", { ents: 64, yaw: 90 }],
         ["goto", { ents: 64, pos: [0, 0, 0], max_tics: 2 }],
         ["attack", { ents: 64, id: grunt, max_tics: 2 }],
-      ]
+      ] satisfies OpCall[]
     ) {
       const off = await s.ok(op, args);
       assert(!TRUTH_ONLY.test(off.text), op + " told truth:\n" + off.text);
@@ -475,7 +535,12 @@ Deno.test("session_child: truth is off unless asked for, on every op that observ
 });
 
 // A refused call's error, which must name the benchmark profile
-async function refused(s, op, args, pattern = /not in the benchmark profile/) {
+async function refused(
+  s: Child,
+  op: string,
+  args: Args,
+  pattern = /not in the benchmark profile/,
+) {
   const r = await s.call(op, args);
   assert(
     r.ok === false && pattern.test(r.error),
@@ -486,7 +551,7 @@ async function refused(s, op, args, pattern = /not in the benchmark profile/) {
 Deno.test("session_child: benchmark refuses the macros, cmd, truth, the map tier and the console over its pipes", async () => {
   const s = spawn("benchmark");
   try {
-    const opened = await s.ok("open", CONTENT);
+    const opened = await s.ok<Opened>("open", CONTENT);
     assert(opened.profile === "benchmark", "open: " + JSON.stringify(opened));
 
     // With no game the console is up and takes the keys: only escape works
@@ -509,7 +574,7 @@ Deno.test("session_child: benchmark refuses the macros, cmd, truth, the map tier
         ["step", { truth: true }],
         ["start", { truth: true }],
         ["key", { name: "~" }],
-      ]
+      ] satisfies OpCall[]
     ) await refused(s, op, args);
     const unknown = await s.call("eval", {});
     assert(unknown.ok === false && /unknown op/.test(unknown.error));
@@ -545,7 +610,7 @@ Deno.test("session_child: a benchmark observation has nothing only the server kn
   try {
     await Promise.all([play.ok("open", CONTENT), bench.ok("open", CONTENT)]);
     // lq_e1m2's start: an item in sight, grunts behind a wall
-    const run = async (s, args = {}) => {
+    const run = async (s: Child, args: Args = {}) => {
       await s.ok("start", { seed: 7, map: GD_MAPS.next });
       return (await s.ok("observe", { ents: 64, ...args })).text;
     };
@@ -616,9 +681,10 @@ Deno.test("session_child: benchmark sends only the game's fair impulses, loads n
     );
     // A key bound to a weapon (default.cfg's 3) runs its binding
     await s.ok("key", { name: "3" });
-    const bound = await s.ok("step", { tics: 2 });
+    const bound: { record?: RecordEntry[] } = await s.ok("step", { tics: 2 });
+    assertExists(bound.record);
     assert(
-      bound.record.length === 1 && bound.record[0].impulse[0] === 3 &&
+      bound.record.length === 1 && bound.record[0].impulse?.[0] === 3 &&
         bound.record[0].refused === false,
       "key 3: " + JSON.stringify(bound.record),
     );
@@ -639,8 +705,10 @@ Deno.test("session_child: benchmark sends only the game's fair impulses, loads n
       left.text.includes("ui=menu:load"),
       "left the Load menu: " + left.text,
     );
+    const loads: RecordEntry[] | undefined = left.record;
+    assertExists(loads);
     assert(
-      JSON.stringify(left.record.map((r) => [r.load, r.refused])) ===
+      JSON.stringify(loads.map((r) => [r.load, r.refused])) ===
         JSON.stringify([["s0", true], ["s0", true]]),
       "record: " + JSON.stringify(left.record),
     );
@@ -671,8 +739,9 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
     content: CONTENT,
     profile: "benchmark",
   });
-  const run = (op, args) => session_child_run(e, op, args);
-  const exec = (text) => e.cmd.cmdExecuteString(text, e.cmdState.srcCommand);
+  const run = (op: string, args: Args) => session_child_run(e, op, args);
+  const exec = (text: string) =>
+    e.cmd.cmdExecuteString(text, e.cmdState.srcCommand);
   await run("start", { seed: 1 });
   exec('alias cheat "impulse 9"');
   exec("bind k cheat");
@@ -684,7 +753,9 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
   assert(stock !== null && stock[1] === "0" && stock[2] === "-", cheat.text);
   await run("key", { name: "l" });
   const reload = await run("step", { tics: 2 });
-  const record = [...cheat.record, ...reload.record];
+  assertExists(cheat.record);
+  assertExists(reload.record);
+  const record: RecordEntry[] = [...cheat.record, ...reload.record];
   assert(
     record.length === 2 &&
       record[0].impulse?.[0] === 9 && record[0].refused === true &&
@@ -701,7 +772,9 @@ Deno.test("session_child: benchmark's impulse and load commands refuse an alias'
 // requests: the child has no op for it, in any profile, and says how many tics
 // each op ran, which the server's tic cap counts
 Deno.test("session_child: exec is no op here, and a result says the tics it ran", async () => {
-  for (const profile of ["play", "benchmark"]) {
+  for (
+    const profile of ["play", "benchmark"] satisfies SessionProfile[]
+  ) {
     const s = spawn(profile);
     try {
       await s.ok("open", CONTENT);
@@ -743,6 +816,7 @@ Deno.test("session_child: a cancelled op's error says the tics it ran", async ()
       reply.id === id && reply.ok === false && reply.error === "cancelled",
       JSON.stringify(reply),
     );
+    assertExists(reply.ran);
     assert(
       Number.isInteger(reply.ran) && reply.ran > 0 && reply.ran < 72 * 60,
       "ran " + reply.ran,
