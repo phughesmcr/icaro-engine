@@ -3,7 +3,7 @@
 // compressed download, and the launcher's prefetch handed to the loaders
 // (src/platform/pak_prefetch.ts). The browser's fetch is stood in for: it has
 // already decoded a compressed body, and keeps the response's headers. When the
-// launcher prefetches is in apps/web/tests/intro_test.js.
+// launcher prefetches is in apps/web/tests/intro_test.ts.
 
 import { assertExists, assertJson } from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
@@ -30,7 +30,7 @@ import {
 } from "../../src/platform/pak_prefetch.ts";
 import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
-import { Pak_Write } from "../../tools/formats/pak.js";
+import { Pak_Write } from "../../tools/formats/pak.ts";
 import { productsSet } from "../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 

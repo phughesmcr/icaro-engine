@@ -4,14 +4,14 @@
 // sources under content/base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
 
-import { Pak_Write } from "../../../tools/formats/pak.js";
-import { Png_EncodeStored } from "../../../tools/formats/png.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
+import { Png_EncodeStored } from "../../../tools/formats/png.ts";
 
 /**
  * Where the pak goes, under the data folder and static/: outside any id1/, so
  * no game directory holds it. src/fs/game_files.ts (COM_ENGINE_PAK_URL) and sw.js
  * repeat it, because neither can import tools/; tests/platform/pak_prefetch_test.ts and
- * apps/web/tests/sw_test.js check that they agree.
+ * apps/web/tests/sw_test.ts check that they agree.
  */
 export const ENGINE_PAK_PATH = "icaro/engine.pak";
 

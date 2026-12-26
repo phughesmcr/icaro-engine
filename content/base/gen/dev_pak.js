@@ -3,7 +3,7 @@
 // until content/base/ changes. vite.config.ts does the HTTP and the watching.
 
 import { Base_Build, Base_Progs } from "./build.js";
-import { Base_ReadSources } from "./sources.js";
+import { Base_ReadSources } from "./sources.ts";
 
 /** The base pak from content/base/'s sources, with the committed progs.dat */
 function buildBase(sources) {

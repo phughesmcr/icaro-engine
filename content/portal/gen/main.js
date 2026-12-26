@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
-import { Base_ReadSources } from "../../base/gen/sources.js";
+import { Base_ReadSources } from "../../base/gen/sources.ts";
 import { Portal_Build, PORTAL_PAK_PATH } from "./build.js";
 
 const sources = Base_ReadSources(

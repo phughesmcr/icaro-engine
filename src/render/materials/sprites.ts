@@ -135,6 +135,9 @@ export function glCreateScriptParticleMaterial(
     depthWrite: false,
     transparent: true,
     side: THREE.DoubleSide,
+    // three would draw them all twice, for each side in turn. Only the flat ones
+    // wind either way, by whether the eye is above or below them
+    forceSinglePass: true,
     // QSS draws every scripted particle and decal with fog off
     fog: false,
   });
@@ -332,6 +335,10 @@ export function glCreateScenePolyMaterial(
   // Quake's faces are clockwise seen from the front, which three's BackSide
   // draws (GLQuake culls GL_FRONT)
   material.side = twoSided ? THREE.DoubleSide : THREE.BackSide;
+  // three draws a two-sided transparent mesh twice, its back faces first: a
+  // run's polygons can wind either way, and would leave the order of the
+  // program's calls, which FTEQW keeps
+  material.forceSinglePass = true;
   if (blend === 1) {
     _additive(material);
   } else if (blend === 2) {

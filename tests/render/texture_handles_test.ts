@@ -66,7 +66,7 @@ const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { modForName } = await import("../../src/sim/model/load.ts");
 const { writeMap, smallMap } = await import(
-  "../../tools/formats/synthetic_bsp.js"
+  "../../tools/formats/synthetic_bsp.ts"
 );
 await import("../support/model_bind.ts");
 TR_BindClient();
@@ -340,9 +340,7 @@ function withBrushMap(
   textures: string[],
   fn: (mod: Model) => void,
 ): void {
-  // synthetic_bsp.js is untyped JavaScript; its maps take these fields
-  // deno-lint-ignore no-explicit-any
-  const map: any = smallMap();
+  const map = smallMap();
   map.textures = textures.map((name) => ({ name, flags: 0 }));
   map.lighting = new Uint8Array(128).fill(100);
   map.faces[0].lightofs = 0;

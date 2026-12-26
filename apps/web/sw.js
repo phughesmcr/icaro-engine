@@ -192,7 +192,7 @@ const SHELL = [
 ];
 
 // The formats the game plays: the extensions of music_formats.ts MUSIC_HANDLERS,
-// copied because this classic worker imports nothing (apps/web/tests/sw_test.js checks
+// copied because this classic worker imports nothing (apps/web/tests/sw_test.ts checks
 // that the two agree)
 const MUSIC_EXTENSIONS = [
   "ogg",
@@ -920,7 +920,7 @@ worker.addEventListener("message", (event) => {
   );
 });
 
-// For tests (apps/web/tests/sw_test.js)
+// For tests (apps/web/tests/sw_test.ts)
 worker.SW_Route = SW_Route;
 worker.SW_CACHE_NAME = CACHE_NAME;
 worker.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;

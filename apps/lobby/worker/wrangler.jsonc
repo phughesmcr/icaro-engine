@@ -4,7 +4,7 @@
 // included. This Worker serves no assets: never add an "assets" block.
 {
   "name": "icaro-lobby",
-  "main": "src/worker.js",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-11-25",
   "durable_objects": {
     "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }]
@@ -28,7 +28,7 @@
     // hostnames, never localhost here. The check is on only while the
     // TURNSTILE_SITEKEY secret is stored.
     "TURNSTILE_HOSTNAMES": "quake.anglezarke.games",
-    // Pages allowed to open lobby sockets (src/gate.js), comma-separated.
+    // Pages allowed to open lobby sockets (src/gate.ts), comma-separated.
     // While it is set, a request with no Origin is refused too. A browser
     // filter only: a script can send any Origin (README.md, "Abuse limits"). Add
     // "http://localhost:8137" to test a local page against this lobby, or
@@ -38,7 +38,7 @@
     // code (README.md, "Public room list")
     "PUBLIC_ROOMS": "off",
     // TURN credentials last 10 minutes, so little can be relayed past the
-    // spending cutoff (src/turn_budget.js)
+    // spending cutoff (src/turn_budget.ts)
     "TURN_TTL_SECONDS": "600"
   },
   // Cheap per-IP filters in front of the Durable Object's exact limits,

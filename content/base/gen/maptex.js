@@ -6,14 +6,14 @@
 // the brown-orange ramp 80-95 first, other ramps where a surface has to read
 // differently. Every mip level is drawn at its own size, not averaged down from
 // the first, so the grid's lines stay one pixel wide at 8x8. Plain JavaScript
-// with no Deno or Node API; only + - * / and integer hashing (raster.js), so
+// with no Deno or Node API; only + - * / and integer hashing (raster.ts), so
 // the pak's SHA-256 holds everywhere.
 //
 // Names that start with `*`, `sky` or `+` are the ones the engine and qbsp
 // treat specially, and indices from 224 up are fullbright: only the lava, the
 // teleporter, the light panel and the pressed button use those.
 
-import { Dither, Hash2, Image } from "./raster.js";
+import { Dither, Hash2, Image } from "./raster.ts";
 
 export const MAPTEX_SIZE = 64;
 export const MAPTEX_MIPLEVELS = 4;

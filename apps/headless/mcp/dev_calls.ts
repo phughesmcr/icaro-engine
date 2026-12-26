@@ -3,12 +3,12 @@
 // The dev functions a dev session's dev_read and dev_write may call: the one
 // table that writes those tools' descriptions (mcp/dev_tools.ts) and that the
 // dev children check each call against (tools/dev/headless_child.ts,
-// tools/dev/browser_backend.js) before they import anything. Any other module
+// tools/dev/browser_backend.ts) before they import anything. Any other module
 // or export of the dev modules is refused, however it is named. Web-only: no
 // C counterpart.
 //
 // A leaf: it imports nothing, so the play server can list it without
-// reaching the dev modules. apps/headless/tests/mcp/dev_tools_test.js checks
+// reaching the dev modules. apps/headless/tests/mcp/dev_tools_test.ts checks
 // it against the modules' exports.
 
 /** What a session may read, by dev module: name(arguments) */

@@ -5,9 +5,9 @@
 
 import { assertEqual } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
-import { Gfx_Build } from "../gen/gfx.js";
-import { HELP_PAGES } from "../gen/help.js";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Gfx_Build } from "../gen/gfx.ts";
+import { HELP_PAGES } from "../gen/help.ts";
+import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

@@ -3,7 +3,7 @@
 // What the launcher (launcher.ts) and the Game data page (game_data_panel.ts)
 // share: their look, the file picker and the list of games. In the launcher's
 // chunk, so nothing here may import the engine. The look is the game's own: the
-// menu's letters (content/base/gen/webfont.js), gold on slate, the mark, and a
+// menu's letters (content/base/gen/webfont.ts), gold on slate, the mark, and a
 // still of where Play starts behind it all.
 
 import { productsGet } from "../../../src/platform/ports/products_port.ts";

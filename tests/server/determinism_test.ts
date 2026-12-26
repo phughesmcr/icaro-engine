@@ -59,7 +59,7 @@ const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 
 let engineReady: Promise<void> | null = null;
 
-// Brings up the server side once, as tools/bench/server_bench.js does
+// Brings up the server side once, as tools/bench/server_bench.ts does
 function initEngine() {
   if (engineReady !== null) {
     return engineReady;

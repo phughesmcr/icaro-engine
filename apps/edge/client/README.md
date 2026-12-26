@@ -17,7 +17,7 @@ per file and 20,000 files per version.
 - `tools/client-build/build.ts`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rest is in six modules
-  that `apps/web/tests/client_build_test.js` drives:
+  that `apps/web/tests/client_build_test.ts` drives:
   - `policy.ts`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.ts`: whether a fork's game directory may ship, and its paks;
@@ -28,7 +28,7 @@ per file and 20,000 files per version.
   - `licences.ts`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
-- `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
+- `src/worker.ts` and `src/nonce.ts`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
 - `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
@@ -51,7 +51,7 @@ It writes `static/licences.txt`, which the launcher links (`licences.ts`), and f
 if a vendored or npm library has no licence file. A fork that changes the engine names
 its own repository in `src/platform/source_url.ts`, which the launcher, the credits and
 that file link.
-`apps/web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
+`apps/web/tests/client_build_test.ts` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist. `apps/web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.
@@ -292,7 +292,7 @@ response (`Client_Headers`):
   request, so no hash can cover it. When the policy's `script-src` holds a
   nonce, Cloudflare reads it and puts it on the scripts it injects. The Worker's
   script runs only for `/` (`run_worker_first`), takes the asset response with
-  its `_headers`, and adds a fresh `'nonce-…'` to `script-src` (`src/nonce.js`).
+  its `_headers`, and adds a fresh `'nonce-…'` to `script-src` (`src/nonce.ts`).
   Without the nonce, the console
   shows a policy violation for Cloudflare's script and JavaScript Detections
   doesn't run.

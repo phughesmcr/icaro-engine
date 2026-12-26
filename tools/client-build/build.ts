@@ -32,7 +32,7 @@ import {
   LauncherArt_Build,
   LauncherArt_Paths,
 } from "../../content/base/gen/launcher_art.js";
-import { Base_IsSource } from "../../content/base/gen/sources.js";
+import { Base_IsSource } from "../../content/base/gen/sources.ts";
 import {
   Client_BuildId,
   Client_Headers,
@@ -88,7 +88,7 @@ type ReadBytes = (path: string) => Promise<Uint8Array>;
 /** What the build itself makes: a path in dist/, and its bytes. */
 type Made = [path: string, bytes: Uint8Array<ArrayBuffer>];
 
-// The tracked files under content/base/, as content/base/gen/sources.js Base_ReadSources
+// The tracked files under content/base/, as content/base/gen/sources.ts Base_ReadSources
 // returns them (so a stray file in a checkout can't get in)
 async function baseSources(
   tracked: string[],

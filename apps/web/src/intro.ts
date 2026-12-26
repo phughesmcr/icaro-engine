@@ -98,11 +98,16 @@ export function introSaveData(): boolean {
 // (?connect) and to a map (?map, as agents use) start LibreQuake. A room
 // (?room) starts on Icaro's base until the lobby says what it runs.
 
+/**
+ * How long a local pak's HEAD may take before it counts as absent. Long: a
+ * development server that is still compiling the page's modules answers after
+ * seconds, and LibreQuake would then be downloaded again (115 MB), or on
+ * deno task lan's page, which can't check a download, not be playable.
+ */
+const INTRO_LOCAL_TIMEOUT_MS = 30_000;
+
 // The hosts introLocalPaks asks: this machine, as location.hostname writes
 // it. Not *.localhost or LAN addresses.
-/** How long a local pak's HEAD may take before it counts as absent. */
-const INTRO_LOCAL_TIMEOUT_MS = 2000;
-
 const INTRO_DEV_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Whether hostname (location.hostname) is a local development host. */
@@ -120,7 +125,7 @@ async function introServed(
     const response = await doFetch(path, {
       method: "HEAD",
       cache: "no-store",
-      // a hung local server mustn't hold the intro page
+      // a hung local server mustn't hold the intro page for good
       signal: typeof AbortSignal.timeout === "function" ?
         AbortSignal.timeout(INTRO_LOCAL_TIMEOUT_MS) :
         undefined,

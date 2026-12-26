@@ -2,7 +2,7 @@
 // The pinned LibreQuake release and how a verified zip is unpacked
 // (web-only, no C source). Shared by the browser installer
 // (src/platform/browser/librequake.ts), which downloads, resumes, checks
-// and installs, and by tools/fetch_data.js. This file imports nothing
+// and installs, and by tools/fetch_data.ts. This file imports nothing
 // from src/platform/browser/, and nothing here touches window, document or
 // navigator at import time.
 
@@ -97,7 +97,7 @@ export function lqEntryPath(
 export async function lqExtract(
   blob: Blob,
   release: LQRelease,
-  store: StorageStore,
+  store: Pick<StorageStore, "put">,
   zip: LQZip,
   onProgress?: (done: number, total: number) => void,
 ): Promise<string[]> {

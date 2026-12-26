@@ -3,7 +3,7 @@
 // sides, which the engine turns. Plain JavaScript, as mdl.js.
 
 import { Mdl_NormalIndex, Mdl_Write } from "./mdl.js";
-import { Image, inCircle, inPolygon } from "./raster.js";
+import { Image, inCircle, inPolygon } from "./raster.ts";
 
 /** Where the model goes in the pak */
 export const PICKUP_MDL_NAME = "progs/pickup.mdl";

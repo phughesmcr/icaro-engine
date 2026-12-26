@@ -1,4 +1,4 @@
-// The Cloudflare lobby's own logic (worker/src/lobby_core.js) behind a Deno
+// The Cloudflare lobby's own logic (worker/src/lobby_core.ts) behind a Deno
 // WebSocket: for development and the netplay browser check on 127.0.0.1, and
 // for a local network through lan.ts. `deno task lobby` keeps its storage on
 // disk, as the Worker does, so hosts get their rooms back after a restart;
@@ -7,7 +7,7 @@
 //
 //   deno task lobby
 
-import { LobbyCore } from "./worker/src/lobby_core.js";
+import { LobbyCore } from "./worker/src/lobby_core.ts";
 
 const HOST = "127.0.0.1";
 const PORT = 4433; // where a page on localhost looks (wsDefaultServer)

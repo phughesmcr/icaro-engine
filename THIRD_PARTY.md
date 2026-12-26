@@ -43,7 +43,7 @@ that two branches adding entries rarely touch the same lines:
   pinned `full.zip` or `lite.zip` (`LQ_RELEASES` in [src/platform/librequake_release.ts](src/platform/librequake_release.ts)) when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
   The tests, benchmarks and servers use the same files, which `deno task fetch-data`
-  (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
+  (`tools/fetch_data.ts`) puts in `librequake/` of the data folder outside the
   repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
   repository or the deployed client
   ([docs/wiki/games.md](docs/wiki/games.md#librequake) covers hosting).
@@ -87,7 +87,7 @@ Software's art.
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start map through the base's palette,
   `content/base/gfx/palette.lmp`, which is Quake's (above). The font is the
-  base's own small lettering (`content/base/gen/webfont.js`), drawn for Icaro.
+  base's own small lettering (`content/base/gen/webfont.ts`), drawn for Icaro.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row
   under LibreQuake, which Icaro adds above the game's rows while in a game, in plain
   block letters drawn for Icaro as a text bitmap and built into the engine pak
@@ -298,9 +298,8 @@ package.
   [open-telemetry/opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js).
 - **`@babel/parser` 8.1.7,** with `@babel/types` 8.1.6,
   `@babel/helper-string-parser` 8.1.5 and `@babel/helper-validator-identifier`
-  8.1.5. Loaded by `tools/layer_graph.ts`, `tests/support/import_graph.ts` and
-  `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
-  [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
+  8.1.5. Loaded by `tools/layer_graph.ts` and `tests/support/import_graph.ts`.
+  Licence: [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
 - **Electron** left this tree. The branch `archive/desktop-electron` keeps
   the host. Its MIT and Chromium notices stay on that branch.
