@@ -14,7 +14,7 @@ import {
   Map_SourceName,
 } from "./map.js";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.js";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {

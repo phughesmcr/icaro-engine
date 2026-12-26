@@ -9,7 +9,7 @@
 import { Bsp_Parse, Bsp_View } from "./bsp_view.js";
 import { Colormap_Build } from "./colormap.ts";
 import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.ts";
-import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
+import { Png_EncodeIndexed } from "../../../tools/formats/png.ts";
 import { inCircle, inPolygon } from "./raster.ts";
 import { WebFont_Build } from "./webfont.ts";
 

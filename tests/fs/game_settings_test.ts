@@ -1,7 +1,7 @@
 import { assertEqual } from "../support/assert.ts";
 import { comAddPack, comLoadPackFile } from "../../src/fs/game_files.ts";
 import { comFirstMap, comGameSettings } from "../../src/fs/game_settings.ts";
-import { Pak_Write } from "../../tools/formats/pak.js";
+import { Pak_Write } from "../../tools/formats/pak.ts";
 
 Deno.test("icaro.json: the mounted game's firstMap is New Game's map", () => {
   assertEqual(comFirstMap(), "start", "no game settings");

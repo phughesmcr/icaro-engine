@@ -9,11 +9,15 @@
 export const WAV_RATE = 11025;
 
 /**
- * samples: Uint8Array of unsigned 8-bit mono samples; loopstart: the sample
+ * samples: unsigned 8-bit mono samples; loopstart: the sample
  * the sound loops back to, or -1 for a sound that plays once. Returns the
  * file's bytes.
  */
-export function Wav_Write(samples, loopstart = -1, rate = WAV_RATE) {
+export function Wav_Write(
+  samples: Uint8Array,
+  loopstart = -1,
+  rate = WAV_RATE,
+): Uint8Array<ArrayBuffer> {
   if (Number.isInteger(loopstart) === false || loopstart < -1) {
     throw new Error("Wav_Write: bad loop start " + loopstart);
   }
@@ -27,14 +31,14 @@ export function Wav_Write(samples, loopstart = -1, rate = WAV_RATE) {
   const out = new Uint8Array(total);
   const view = new DataView(out.buffer);
   let p = 0;
-  const tag = (s) => {
+  const tag = (s: string): void => {
     for (let i = 0; i < 4; i++) out[p++] = s.charCodeAt(i);
   };
-  const u32 = (v) => {
+  const u32 = (v: number): void => {
     view.setUint32(p, v, true);
     p += 4;
   };
-  const u16 = (v) => {
+  const u16 = (v: number): void => {
     view.setUint16(p, v, true);
     p += 2;
   };

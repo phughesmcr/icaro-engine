@@ -22,7 +22,7 @@ import { edFindField, edFindGlobal } from "../../../src/vm/edict.ts";
 import { svCustomizeEntity } from "../../../src/server/candidates.ts";
 import { sv, svCustomstats, svs } from "../../../src/server/state.ts";
 import { svc_intermission } from "../../../src/net/protocol/protocol_defs.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { Room_Build, Room_Parse } from "../gen/room.js";
 
 const FLOOR = 24; // a standing player's origin

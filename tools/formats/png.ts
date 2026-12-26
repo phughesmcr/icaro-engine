@@ -1,11 +1,11 @@
-// A minimal PNG writer (web-only tooling). Plain JavaScript. Png_Encode, for
+// A minimal PNG writer (web-only tooling). Png_Encode, for
 // looking at the base's art (not part of a pak), takes its zlib stream from
 // CompressionStream("deflate"), which Deno, Node and browsers have.
 // Png_EncodeStored, for the engine pak's pictures, writes it itself, stored,
 // so the bytes are the same on every platform; Png_EncodeIndexed, for the
-// launcher's art, compresses with deflate.js, which is too.
+// launcher's art, compresses with deflate.ts, which is too.
 
-import { Deflate_Zlib } from "./deflate.js";
+import { Deflate_Zlib } from "./deflate.ts";
 
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -14,7 +14,7 @@ for (let n = 0; n < 256; n++) {
   CRC_TABLE[n] = c >>> 0;
 }
 
-function crc32(bytes) {
+function crc32(bytes: Uint8Array): number {
   let c = 0xffffffff;
   for (let i = 0; i < bytes.length; i++) {
     c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
@@ -22,7 +22,13 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function chunk(type, data) {
+/** The chunks written here */
+type ChunkType = "IHDR" | "PLTE" | "IDAT" | "IEND";
+
+/** The colour types written here: RGB, palette indices and RGBA */
+type ColourType = 2 | 3 | 6;
+
+function chunk(type: ChunkType, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(12 + data.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length);
@@ -32,7 +38,9 @@ function chunk(type, data) {
   return out;
 }
 
-async function deflate(bytes) {
+async function deflate(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([bytes]).stream().pipeThrough(
     new CompressionStream("deflate"),
   );
@@ -40,7 +48,7 @@ async function deflate(bytes) {
 }
 
 /** A zlib stream of bytes in stored (uncompressed) deflate blocks */
-function store(bytes) {
+function store(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const blocks = Math.max(1, Math.ceil(bytes.length / 0xffff));
   const out = new Uint8Array(2 + blocks * 5 + bytes.length + 4);
   const view = new DataView(out.buffer);
@@ -66,7 +74,11 @@ function store(bytes) {
 }
 
 /** The pixel rows, each after a filter byte: none */
-function scanlines(height, rowBytes, pixels) {
+function scanlines(
+  height: number,
+  rowBytes: number,
+  pixels: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   const raw = new Uint8Array((rowBytes + 1) * height);
   for (let y = 0; y < height; y++) {
     raw.set(
@@ -81,7 +93,13 @@ function scanlines(height, rowBytes, pixels) {
  * An 8-bit PNG of colour type, its image data the zlib stream idat; plte is
  * colour type 3's palette.
  */
-function png(width, height, colourType, idat, plte = null) {
+function png(
+  width: number,
+  height: number,
+  colourType: ColourType,
+  idat: Uint8Array,
+  plte: Uint8Array | null = null,
+): Uint8Array<ArrayBuffer> {
   const ihdr = new Uint8Array(13);
   const view = new DataView(ihdr.buffer);
   view.setUint32(0, width);
@@ -108,7 +126,11 @@ function png(width, height, colourType, idat, plte = null) {
  * Encodes width x height 8-bit RGBA pixels (4 bytes each) as an uncompressed
  * PNG, deterministically.
  */
-export function Png_EncodeStored(width, height, rgba) {
+export function Png_EncodeStored(
+  width: number,
+  height: number,
+  rgba: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   return png(width, height, 6, store(scanlines(height, width * 4, rgba)));
 }
 
@@ -116,13 +138,22 @@ export function Png_EncodeStored(width, height, rgba) {
  * Encodes width x height palette indices (a byte each) as a compressed PNG,
  * deterministically. palette is 3 bytes of RGB for each index used.
  */
-export function Png_EncodeIndexed(width, height, indices, palette) {
+export function Png_EncodeIndexed(
+  width: number,
+  height: number,
+  indices: Uint8Array,
+  palette: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   const idat = Deflate_Zlib(scanlines(height, width, indices));
   return png(width, height, 3, idat, palette);
 }
 
 /** Encodes width x height 8-bit RGB pixels (3 bytes each) as a PNG */
-export async function Png_Encode(width, height, rgb) {
+export async function Png_Encode(
+  width: number,
+  height: number,
+  rgb: Uint8Array,
+): Promise<Uint8Array<ArrayBuffer>> {
   const idat = await deflate(scanlines(height, width * 3, rgb));
   return png(width, height, 2, idat); // colour type: RGB
 }
@@ -130,17 +161,17 @@ export async function Png_Encode(width, height, rgb) {
 /**
  * Turns palette indices into RGB, each pixel repeated scale x scale times.
  * palette is the 768-byte lump. Pixels equal to transparent (an index, or -1
- * for none) show as the background colour bg ([r, g, b]).
+ * for none) show as the background colour bg (red, green and blue).
  */
 export function Png_Expand(
-  width,
-  height,
-  indices,
-  palette,
-  scale,
-  transparent,
-  bg,
-) {
+  width: number,
+  height: number,
+  indices: Uint8Array,
+  palette: Uint8Array,
+  scale: number,
+  transparent: number,
+  bg: readonly [number, number, number],
+): Uint8Array<ArrayBuffer> {
   const w = width * scale;
   const out = new Uint8Array(w * height * scale * 3);
   for (let y = 0; y < height * scale; y++) {

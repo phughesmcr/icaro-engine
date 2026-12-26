@@ -1,9 +1,9 @@
-// deno task pak <folder> <out.pak>: packs a folder into a pak with pak.js's
+// deno task pak <folder> <out.pak>: packs a folder into a pak with pak.ts's
 // writer (web-only tooling), for a game directory. Every file
 // under the folder goes in, named by its path from the folder with forward
 // slashes, except dot files and folders (.git, .DS_Store) and .pak files, so
 // the pak can be written into the folder it packs. The same files always give
-// the same bytes (pak.js).
+// the same bytes (pak.ts).
 //
 // Paks are never committed, so it refuses to write one into the repository it
 // runs from, a path through a link included.
@@ -17,22 +17,22 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Pak_Write } from "./pak.js";
+import { Pak_Write, type PakEntry } from "./pak.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /** Whether a file or folder name is left out of the pak */
-function skipped(name) {
+function skipped(name: string): boolean {
   return name.startsWith(".") || /\.pak$/i.test(name);
 }
 
 /**
- * The pak entries of a folder, { name, data } sorted by name. Throws when it
- * has no file to pack.
+ * The pak entries of a folder, sorted by name. Throws when it has no file to
+ * pack.
  */
-export function PakFolder_Entries(folder) {
-  const entries = [];
-  const walk = (dir, prefix) => {
+export function PakFolder_Entries(folder: string): PakEntry[] {
+  const entries: PakEntry[] = [];
+  const walk = (dir: string, prefix: string): void => {
     for (const item of readdirSync(dir, { withFileTypes: true })) {
       if (skipped(item.name)) continue;
       const path = join(dir, item.name);
@@ -55,7 +55,7 @@ export function PakFolder_Entries(folder) {
   return entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
 
-function readdirOrNull(path) {
+function readdirOrNull(path: string): string[] | null {
   try {
     return readdirSync(path);
   } catch {
@@ -65,9 +65,9 @@ function readdirOrNull(path) {
 
 // The real path of a file that may not exist yet: its nearest existing
 // folder's, with the rest added back
-function realPath(path) {
+function realPath(path: string): string {
   let dir = resolve(path);
-  const rest = [];
+  const rest: string[] = [];
   for (;;) {
     try {
       return join(realpathSync(dir), ...rest);
@@ -81,7 +81,7 @@ function realPath(path) {
 }
 
 /** Whether path is root or inside it, by real paths */
-export function PakFolder_IsInside(path, root) {
+export function PakFolder_IsInside(path: string, root: string): boolean {
   let a = realPath(path);
   let b = realPath(root).replace(/[\\/]+$/, "");
   // macOS and Windows file systems ignore case
@@ -97,7 +97,11 @@ export function PakFolder_IsInside(path, root) {
  * this checkout), making out's folder if need be. Returns the number of files
  * packed.
  */
-export function PakFolder_Write(folder, out, root = ROOT) {
+export function PakFolder_Write(
+  folder: string,
+  out: string,
+  root = ROOT,
+): number {
   if (/\.pak$/i.test(out) === false) {
     throw new Error("pak: the output is a .pak file, not " + out);
   }

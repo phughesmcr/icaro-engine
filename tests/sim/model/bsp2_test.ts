@@ -15,6 +15,13 @@ import {
   pixelsOf,
 } from "../../support/model_parts.ts";
 import type { Hull, HullTree } from "../../../src/sim/model/types_brush.ts";
+import type {
+  SyntheticFace,
+  SyntheticFormat,
+  SyntheticMap,
+  SyntheticModel,
+  SyntheticNode,
+} from "../../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -30,7 +37,7 @@ const types_mod = {
 const model_mod = await import("../../../src/sim/model/load.ts");
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
 const { writeMap, smallMap, buildBsp } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { svHullPointContents } = await import(
@@ -43,28 +50,6 @@ const { pmHullPointContents } = await import(
 const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const sky = await import("../../../src/render/sky_chain.ts");
 await import("../../support/model_bind.ts");
-
-type SmallMap = ReturnType<typeof smallMap>;
-
-/** What writeMap reads: smallMap, and the lumps it leaves to the default */
-interface MapFixture extends Omit<SmallMap, "planes"> {
-  planes: number | { normal: number[]; dist: number; type: number }[];
-  texinfos?: { vecs: number[][]; miptex: number; flags: number }[];
-  models?: {
-    mins: number[];
-    maxs: number[];
-    origin: number[];
-    headnode: number[];
-    visleafs: number;
-    firstface: number;
-    numfaces: number;
-  }[];
-}
-
-const mapFixture = (): MapFixture => smallMap();
-
-/** BSP29, RMQ's 2PSB and BSP2, as writeMap names them */
-type MapFormat = false | "2psb" | true;
 
 let pakSerial = 0;
 
@@ -154,7 +139,7 @@ Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
 });
 
 Deno.test("a hull's nodes hold their planes' values and their children", () => {
-  const map = mapFixture();
+  const map = smallMap();
   map.planes = [
     { normal: [0.25, -0.5, 0.75], dist: -12.625, type: 5 },
     { normal: [-0.75, 0.125, 0.5], dist: 100.375, type: 3 },
@@ -269,7 +254,7 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   // 70000 nodes: the root's front child is node 69999
   const map = smallMap();
   const count = 70000;
-  const filler = {
+  const filler: SyntheticNode = {
     planenum: 0,
     children: [-1, -1],
     mins: [0, 0, 0],
@@ -357,7 +342,7 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   map.edges.push([2, far], [far, 1], [1, 2]);
   map.surfedges.push(7, 8, 9);
   // enough faces that a marksurface needs more than 16 bits
-  const face = {
+  const face: SyntheticFace = {
     planenum: 2,
     side: 0,
     firstedge: 7,
@@ -385,7 +370,7 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
 });
 
 Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
-  const map = mapFixture();
+  const map = smallMap();
   // an 80-unit square at (928, 392) with one 64-unit tile fitted to it
   map.vertexes.splice(
     0,
@@ -395,7 +380,7 @@ Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
     [1008, 472, 0],
     [928, 472, 0],
   );
-  map.texinfos = [{
+  map.texinfo = [{
     vecs: [[0.8, 0, 0, 25.6], [0, -0.8, 0, 57.6]],
     miptex: 0,
     flags: 0,
@@ -412,7 +397,7 @@ Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
 Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
   // smallMap has 3 marksurfaces. BSP2's 32-bit count on an empty leaf would
   // spin the render loops; on a liquid leaf it threw a TypeError.
-  const cases: [MapFormat, leaf: number, first: number, num: number][] = [
+  const cases: [SyntheticFormat, leaf: number, first: number, num: number][] = [
     [true, 1, 0, 0xffffffff],
     ["2psb", 2, 2, 2],
     [false, 2, 0xffff, 1], // BSP29's 16 bits can still run past
@@ -439,7 +424,7 @@ Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
 Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
   // smallMap has 2 faces
   const nodeCases: [
-    MapFormat,
+    SyntheticFormat,
     node: number,
     first: number,
     num: number,
@@ -448,7 +433,7 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
     ["2psb", 0, 3, 0],
     [false, 1, 1, 2], // BSP29's 16 bits can still run past
   ];
-  const model = {
+  const model: SyntheticModel = {
     mins: [-64, -64, -64],
     maxs: [64, 64, 64],
     origin: [0, 0, 0],
@@ -473,7 +458,7 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
   const modelCases = [[0, 3], [3, 0], [-1, 1], [1, -1], [0x7fffffff, 1]];
   for (const format of [false, true]) {
     for (const [firstface, numfaces] of modelCases) {
-      const map = mapFixture();
+      const map = smallMap();
       map.models = [model, { ...model, firstface, numfaces }];
       assertThrows(
         () => loadBsp(writeMap(format, map)),
@@ -483,7 +468,7 @@ Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
     }
   }
 
-  const map = mapFixture();
+  const map = smallMap();
   map.nodes[1].firstface = 2; // empty, at the end: fine
   map.nodes[1].numfaces = 0;
   map.models = [model, { ...model, firstface: 2, numfaces: 0 }];
@@ -495,7 +480,7 @@ Deno.test("a face's plane, texinfo, surfedges, edges and vertexes are bounds che
   const extents = "^Host_Error: CalcSurfaceExtents: ";
   const cases: [
     what: string,
-    edit: (m: MapFixture) => void,
+    edit: (m: SyntheticMap) => void,
     pattern: string,
   ][] = [
     [
@@ -720,7 +705,7 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
     ],
   ];
 
-  for (const variant of [false, "2psb", true]) {
+  for (const variant of [false, "2psb", true] as const) {
     for (const [lumpId, ofs, len, pattern, label] of cases) {
       const bytes = writeMap(variant, smallMap());
       const view = new DataView(bytes.buffer);
@@ -786,7 +771,7 @@ function quake64Map(
 ): Uint8Array {
   const map = {
     ...smallMap(),
-    textures: textures.map(() => ({ flags: 0 })),
+    textures: textures.map(() => ({ name: "", flags: 0 })),
     lighting,
   };
   const bsp = writeMap(false, map);

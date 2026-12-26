@@ -7,8 +7,7 @@
 // locale's), the files follow in that order with no padding, and nothing
 // carries a timestamp, so the same entries always give the same bytes.
 //
-// Plain JavaScript with no Deno or Node API, so tests (Deno) and tools (Node)
-// can both import it.
+// It uses no Deno or Node API.
 
 /** The longest name a pak directory entry holds, with its null */
 export const PAK_NAME_BYTES = 56;
@@ -16,12 +15,20 @@ export const PAK_NAME_BYTES = 56;
 const HEADER_BYTES = 12;
 const ENTRY_BYTES = 64;
 
+/** One file of a pak */
+export interface PakEntry {
+  /** An ASCII path with forward slashes */
+  name: string;
+  data: Uint8Array;
+}
+
 /**
- * Builds a pak from entries, an array of { name, data } (data a Uint8Array;
- * name an ASCII path with forward slashes). Throws on an empty, over-long,
- * non-ASCII or duplicate name.
+ * Builds a pak from entries. Throws on an empty, over-long, non-ASCII or
+ * duplicate name.
  */
-export function Pak_Write(entries) {
+export function Pak_Write(
+  entries: readonly PakEntry[],
+): Uint8Array<ArrayBuffer> {
   const sorted = entries.toSorted((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
   );

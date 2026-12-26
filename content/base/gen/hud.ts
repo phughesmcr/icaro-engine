@@ -45,7 +45,7 @@ import {
   Qpic_Make,
   TRANSPARENT,
 } from "./raster.ts";
-import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
+import { WAD_TYP_QPIC } from "../../../tools/formats/wad.ts";
 
 const DIGIT_RAMP = [192, 193, 194, 195, 196, 197, 198, 199];
 const DIGIT_OUTLINE = 206;

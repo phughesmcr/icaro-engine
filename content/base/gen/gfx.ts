@@ -21,7 +21,7 @@ import {
   WAD_TYP_MIPTEX,
   WAD_TYP_QPIC,
   Wad_Write,
-} from "../../../tools/formats/wad.js";
+} from "../../../tools/formats/wad.ts";
 
 /** What Gfx_Build makes */
 interface Gfx {

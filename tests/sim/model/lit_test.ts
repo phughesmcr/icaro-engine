@@ -12,6 +12,7 @@ import {
 import { Model } from "../../../src/sim/model/types.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import { assertBrush, type BrushModel } from "../../support/model_parts.ts";
+import type { SyntheticMap } from "../../../tools/formats/synthetic_bsp.ts";
 
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
@@ -49,7 +50,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const {
   TR_AsDedicated,
@@ -799,8 +800,8 @@ function liquidMap(
     waterLightofs?: number;
     lit?: boolean;
   } = {},
-) {
-  const map = {
+): SyntheticMap {
+  const map: SyntheticMap = {
     ...smallMap(),
     texinfo: 2,
     textures: [
@@ -817,7 +818,7 @@ function liquidMap(
   return map;
 }
 
-function loadMapWater(map: ReturnType<typeof liquidMap>): BrushModel {
+function loadMapWater(map: SyntheticMap): BrushModel {
   const name = "maps/__litwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
   comAddPack(handPack({
