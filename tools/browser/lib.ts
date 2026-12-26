@@ -82,9 +82,8 @@ interface PageRenderer {
 
 declare global {
   interface Window {
-    /** Set for debugging (engine_start.ts), once the engine has started */
+    /** Set for debugging (engine_start.ts, gpu_time.ts) as the engine starts */
     renderer?: PageRenderer;
-    /** Set for debugging (gpu_time.ts), with WebGPU timestamps on */
     gpu_time?: typeof gputime;
     /** gpuErrorProbe's */
     __smokeGpuErrors?: string[];
