@@ -481,8 +481,7 @@ Deno.test({
 });
 
 Deno.test({
-  name:
-    "agent goto: with no path left under a lift that is up, it names the lift",
+  name: "agent goto: with no path left below where a lift stops, it says so",
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, true, "lq_e3m6");
@@ -497,8 +496,29 @@ Deno.test({
       }),
     );
     assert(
-      /: blocked by #249 lift at \S+ \(opened by button #272\) /.test(under),
+      /: blocked by #249 lift at \S+ \(it stops above you: try another target\) /
+        .test(under),
       under,
+    );
+
+    // and lift #261, up when the walk under it starts and down when it ends
+    const BOTTOM = [-2176, -324, -375];
+    await stand(BOTTOM);
+    await agentStep({}, 300, { ents: 0 });
+    assertEqual(edict(261).v.absmax[2], 81, "the lift is up");
+    await stand(BOTTOM);
+    const below = first(
+      await call("goto", {
+        pos: [-2176, -324, 104],
+        ents: 0,
+        stop_on_enemy: false,
+      }),
+    );
+    assert(edict(261).v.absmax[2] < 81, "the lift came down");
+    assert(
+      /: blocked by #261 lift at \S+ \(it stops above you: try another target\) /
+        .test(below),
+      below,
     );
   },
 });

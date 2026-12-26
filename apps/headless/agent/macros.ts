@@ -645,6 +645,10 @@ function agentGotoBlockedBy(e: number, at: string): string {
 // " (needs the gold key)" and the like, from the walk graph's record of a door
 // or plat
 function agentOpensText(rec: NavOpenable): string {
+  // In a pit deeper than the lift goes, where it can't be boarded
+  if (rec.classname === "func_plat" && gotoMe[2] < rec.mins[2] - rec.drop) {
+    return " (it stops above you: try another target)";
+  }
   switch (rec.opens) {
     case "gold_key":
       return " (needs the gold key)";
