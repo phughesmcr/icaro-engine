@@ -6,7 +6,7 @@ import {
   LauncherArt_Paths,
   LauncherArt_Splashes,
 } from "../../../content/base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../../content/base/gen/sources.js";
+import { Base_ReadSources } from "../../../content/base/gen/sources.ts";
 import { assert, assertExists } from "../../../tests/support/assert.ts";
 import { required } from "../../../tests/support/required.ts";
 

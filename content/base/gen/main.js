@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
 import { Base_Build, BASE_PAK_PATH, Base_Progs } from "./build.js";
 import { ENGINE_PAK_PATH, EnginePak_Build } from "./engine_pak.js";
-import { Base_ReadSources } from "./sources.js";
+import { Base_ReadSources } from "./sources.ts";
 
 const sources = Base_ReadSources(
   fileURLToPath(new URL("../", import.meta.url)),

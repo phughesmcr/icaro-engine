@@ -1,8 +1,8 @@
 // The base's player model, progs/player.mdl (docs/wiki/base-content.md;
 // web-only tooling). A small low-poly winged pilot in the look of the status
-// bar's face (hud.js): a leather cap with Icaro's sun, goggles, and a pair of
+// bar's face (hud.ts): a leather cap with Icaro's sun, goggles, and a pair of
 // white wings, built from nine boxes. Plain JavaScript with no Deno or Node
-// API; it uses only + - * /, comparisons and rounding (see raster.js), so the
+// API; it uses only + - * /, comparisons and rounding (see raster.ts), so the
 // pak's SHA-256 holds on every platform.
 //
 // Two frames, the ones the QuakeC uses (content/base/qc/defs.qc FRAME_STAND and
@@ -14,7 +14,7 @@
 // (rTranslatePlayerSkin, and the menu's player preview).
 
 import { Mdl_NormalIndex, Mdl_Write } from "./mdl.js";
-import { Dither, Image, inCircle } from "./raster.js";
+import { Dither, Image, inCircle } from "./raster.ts";
 
 /** Where the model goes in the pak */
 export const PLAYER_MDL_NAME = "progs/player.mdl";

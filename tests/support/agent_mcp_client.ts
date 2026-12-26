@@ -26,23 +26,26 @@ export const MODERN_META = {
   "io.modelcontextprotocol/clientInfo": { name: "icaro-test", version: "1" },
 };
 
-/** A JSON-RPC message from the server: a response, or a notification */
-interface RpcMessage {
+/**
+ * A JSON-RPC message from the server: a response, or a notification. R is the
+ * parts of the result that the caller reads.
+ */
+export interface RpcMessage<R = unknown> {
   id?: number | string;
   method?: string;
   params?: unknown;
-  result?: unknown;
+  result?: R;
   error?: { code: number; message: string; data?: unknown };
 }
 
-/** A tools/call result */
-interface ToolResult {
+/** A tools/call result. S is the parts of its structured output that are read */
+export interface ToolResult<S = unknown> {
   content: { type: string; text: string }[];
   isError?: boolean;
-  structuredContent?: { schema?: string };
+  structuredContent?: S & { schema?: string };
 }
 
-type ToolArguments = Record<string, unknown>;
+export type ToolArguments = Record<string, unknown>;
 
 // The process's one engine, for local_open: the host runs once a process
 let local_engine_p: Promise<SessionEngine> | null = null;
@@ -119,13 +122,13 @@ export function mcp_connect(options: AgentMcpServeOptions = {}) {
       input.write(JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
     },
     // Resolves with the whole response (result or error)
-    request(
+    request<R = unknown>(
       method: string,
       params?: unknown,
       id: number | string = next_id++,
-    ): Promise<RpcMessage> {
+    ): Promise<RpcMessage<R>> {
       return new Promise((resolve) => {
-        waiting.set(id, resolve);
+        waiting.set(id, (msg) => resolve(msg as RpcMessage<R>));
         input.write(
           JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n",
         );
@@ -153,15 +156,18 @@ export async function mcp_client(options: AgentMcpServeOptions = {}) {
   c.notify("notifications/initialized");
 
   // The tools/call result
-  async function raw(
+  async function raw<S = unknown>(
     name: string,
     args: ToolArguments = {},
-  ): Promise<ToolResult> {
-    const r = await c.request("tools/call", { name, arguments: args });
+  ): Promise<ToolResult<S>> {
+    const r = await c.request<ToolResult<S>>("tools/call", {
+      name,
+      arguments: args,
+    });
     if (r.result === undefined) {
       throw new Error(name + ": " + JSON.stringify(r));
     }
-    const result = r.result as ToolResult;
+    const { result } = r;
     // Every answer has structured output of a named version, as its tool says
     if (
       result.isError !== true &&
@@ -210,8 +216,8 @@ export async function mcp_session(
   return {
     ...c,
     session,
-    raw: (name: string, args: ToolArguments = {}) =>
-      c.raw(name, named(name, args)),
+    raw: <S = unknown>(name: string, args: ToolArguments = {}) =>
+      c.raw<S>(name, named(name, args)),
     call: (name: string, args: ToolArguments = {}) =>
       c.call(name, named(name, args)),
   };

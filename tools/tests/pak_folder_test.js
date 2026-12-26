@@ -1,4 +1,4 @@
-// deno task pak (tools/formats/pak_folder.js): a folder packed into a pak the
+// deno task pak (tools/formats/pak_folder.ts): a folder packed into a pak the
 // engine reads, the same bytes each time, and never a pak in the repository.
 
 import {
@@ -14,7 +14,7 @@ import {
   PakFolder_Entries,
   PakFolder_IsInside,
   PakFolder_Write,
-} from "../formats/pak_folder.js";
+} from "../formats/pak_folder.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 

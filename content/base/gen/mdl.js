@@ -1,6 +1,6 @@
 // Writes Quake's model files (.mdl) for the base's generated models
 // (player_mdl.js, pickup_mdl.js; web-only tooling). Plain JavaScript with no
-// Deno or Node API; only + - * /, comparisons and rounding (see raster.js), so
+// Deno or Node API; only + - * /, comparisons and rounding (see raster.ts), so
 // the pak's SHA-256 holds on every platform.
 
 /** modelgen.h: IDPO, version 6 */

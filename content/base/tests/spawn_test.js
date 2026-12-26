@@ -19,7 +19,7 @@ import {
   guestRunQc as run_qc,
   guests,
 } from "../../../tests/support/guests.ts";
-import { Base_ReadSources } from "../gen/sources.js";
+import { Base_ReadSources } from "../gen/sources.ts";
 import { Map_StartOrigins } from "../gen/map.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));

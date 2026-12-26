@@ -3,6 +3,11 @@
 
 import { assertEquals, assertThrows } from "@std/assert";
 import { handPack } from "../../support/hand_pack.ts";
+import type {
+  SyntheticFormat,
+  SyntheticMap,
+  SyntheticModel,
+} from "../../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -14,7 +19,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../../src/sim/model/bspfile.ts"
 );
 const { smallMap, writeMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { svHullPointContents } = await import(
@@ -25,27 +30,25 @@ const { World } = await import("../../../src/sim/world_state.ts");
 const { MAX_SUBMODELS } = await import("../../../src/sim/model/cache.ts");
 await import("../../support/model_bind.ts");
 
-type SyntheticMap = ReturnType<typeof smallMap>;
-
 const FORMATS = [false, "2psb", true] as const;
 
 let pakSerial = 0;
 
-function loadBsp(format: boolean | "2psb", map: object) {
-  const bytes: Uint8Array = writeMap(format, map);
+function loadBsp(format: SyntheticFormat, map: SyntheticMap) {
+  const bytes = writeMap(format, map);
   const name = "maps/__bsp_tree_" + (pakSerial++) + ".bsp";
   comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
-    data: bytes.buffer as ArrayBuffer,
+    data: bytes.buffer,
   }));
   return modForName(name, true);
 }
 
-function withClipnodes(clipnodes: number[][]): SyntheticMap {
+function withClipnodes(clipnodes: SyntheticMap["clipnodes"]): SyntheticMap {
   return { ...smallMap(), clipnodes };
 }
 
-function submodel(headnode: number[]) {
+function submodel(headnode: SyntheticModel["headnode"]): SyntheticModel {
   return {
     mins: [-64, -64, -64],
     maxs: [64, 64, 64],
@@ -58,7 +61,7 @@ function submodel(headnode: number[]) {
 }
 
 Deno.test("a loop of clipnodes is refused", () => {
-  const loops = {
+  const loops: Record<string, SyntheticMap["clipnodes"]> = {
     itself: [[0, 0, 0]],
     "through three": [
       [0, 1, CONTENTS_EMPTY],

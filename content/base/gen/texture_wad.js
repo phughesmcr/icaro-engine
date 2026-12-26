@@ -3,20 +3,20 @@
 // It goes to <data folder>/icaro/icaro.wad (the data folder is
 // src/platform/deno/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
 // given; like a pak it is never committed, so it refuses a path in the
-// repository. The same sources always give the same bytes (maptex.js, wad.js).
+// repository. The same sources always give the same bytes (maptex.js, wad.ts).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
 import { Maptex_All } from "./maptex.js";
-import { PakFolder_IsInside } from "../../../tools/formats/pak_folder.js";
+import { PakFolder_IsInside } from "../../../tools/formats/pak_folder.ts";
 import {
   MIPTEX_BODY_BYTES,
   Miptex_Write,
   WAD_TYP_MIPTEX,
   Wad_Write,
-} from "../../../tools/formats/wad.js";
+} from "../../../tools/formats/wad.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 

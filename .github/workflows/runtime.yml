@@ -80,7 +80,7 @@ jobs:
       - name: LibreQuake pin
         id: librequake
         run: |
-          sha256=$(deno run --no-prompt --frozen-lockfile tools/fetch_data.js --print-sha)
+          sha256=$(deno run --no-prompt --frozen-lockfile tools/fetch_data.ts --print-sha)
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -5,7 +5,7 @@ import { TC_BindClient } from "../../support/client_bind.ts";
 import { comAddPack, comLoadPackFile } from "../../../src/fs/game_files.ts";
 import { coop, skill, teamplay } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
-import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Pak_Write } from "../../../tools/formats/pak.ts";
 import * as cmd from "../../../src/console/cmd.ts";
 import * as keys from "../../../src/console/keys/keys.ts";
 import * as keyCodes from "../../../src/platform/key_codes.ts";
