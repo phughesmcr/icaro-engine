@@ -205,6 +205,41 @@ Deno.test("DarkPlaces' VF_* 201 to 211 set the fog and are read back", () => {
   }
 });
 
+Deno.test("csqc view: every view model entity is placed by the view and put back, however many", () => {
+  const guns = Array.from({ length: 70 }, (_, i) => {
+    const e = new Entity();
+    e.eflags = EFLAGS_VIEWMODEL;
+    e.origin.set([i, 2, -3]);
+    e.angles.set([0, i, 0]);
+    return e;
+  });
+  const n = clState.clNumvisedicts;
+  const list = clVisedicts.slice(0, guns.length);
+  const org = new Float32Array(rRefdef.vieworg);
+  const ang = new Float32Array(rRefdef.viewangles);
+  try {
+    guns.forEach((e, i) => clVisedicts[i] = e);
+    clState.clNumvisedicts = guns.length;
+    rRefdef.vieworg.set([100, 200, 300]);
+    rRefdef.viewangles.fill(0);
+    const moved = csqcViewmodelsToWorld();
+    assertEqual(moved, guns.length, "all of them");
+    guns.forEach((e, i) => {
+      assertEqual(e.origin.join(), `${100 + i},202,297`, "placed " + i);
+    });
+    csqcViewmodelsRestore(moved);
+    guns.forEach((e, i) => {
+      assertEqual(e.origin.join(), `${i},2,-3`, "origin back " + i);
+      assertEqual(e.angles.join(), `0,${i},0`, "angles back " + i);
+    });
+  } finally {
+    clState.clNumvisedicts = n;
+    list.forEach((e, i) => clVisedicts[i] = e);
+    rRefdef.vieworg.set(org);
+    rRefdef.viewangles.set(ang);
+  }
+});
+
 Deno.test("csqc view: a view model entity's origin and angles are relative to the view, for one scene", () => {
   const view = new Entity();
   view.eflags = EFLAGS_VIEWMODEL;
