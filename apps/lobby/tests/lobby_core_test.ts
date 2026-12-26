@@ -1082,6 +1082,45 @@ Deno.test("Cloudflare lobby: a byte count that isn't one stops TURN", async () =
   assertEqual(minted, 0, "nothing minted");
 });
 
+Deno.test("Cloudflare lobby: an empty usage list is zero bytes, unless the answer has errors", async () => {
+  // no errors field, null, and an empty list are an answer without errors
+  const cases: [errors: unknown, minted: number][] = [
+    [undefined, 1],
+    [null, 1],
+    [[], 1],
+    [[{ message: "bad" }], 0],
+    [{ message: "bad" }, 0],
+    [{}, 0],
+    ["bad", 0],
+    ["", 0],
+    [false, 0],
+    [0, 0],
+  ];
+  for (const [errors, minted] of cases) {
+    const core = new LobbyCore(new FakeContext(), TURN_ENV, {
+      fetch: (url) =>
+        Promise.resolve(Response.json(
+          url.endsWith("/graphql") ?
+            {
+              data: {
+                viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [] }] },
+              },
+              errors,
+            } :
+            {
+              iceServers: [{ urls: ["turn:turn.example:3478"], username: "u" }],
+            },
+        )),
+      now: () => 0,
+    });
+    assertEqual(
+      await mintedCount(core, "10.0.0.1", "host"),
+      minted,
+      "errors: " + JSON.stringify(errors),
+    );
+  }
+});
+
 Deno.test("Cloudflare lobby: an empty TURN or analytics secret means STUN only, and asks for nothing", async () => {
   for (
     const name of [

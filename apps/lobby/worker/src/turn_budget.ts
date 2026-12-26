@@ -225,9 +225,13 @@ export class TurnBudget {
     if (response.ok === false) throw new Error("HTTP " + response.status);
     const body = await response.json();
     const errors = _at(body, "errors");
-    if (Array.isArray(errors) && errors.length > 0) {
-      const message = String(_at(errors, 0, "message"));
-      throw new Error(message.slice(0, TURN_ERROR_TEXT_MAX));
+    if (Array.isArray(errors)) {
+      if (errors.length > 0) {
+        const message = String(_at(errors, 0, "message"));
+        throw new Error(message.slice(0, TURN_ERROR_TEXT_MAX));
+      }
+    } else if (errors !== undefined && errors !== null) {
+      throw new Error("errors isn't a list");
     }
     const groups = _at(
       body,
