@@ -1682,7 +1682,7 @@ Deno.test("client build: a bundled package without a version fails the build", a
   for (const manifest of ["{}", '{"version":1}', "null"]) {
     await assertRejects(
       () => Client_LibraryLicences([], () => Promise.resolve(manifest)),
-      /package\.json has no version/,
+      /package\.json: version isn't a string/,
       manifest,
     );
   }

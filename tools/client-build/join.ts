@@ -23,6 +23,7 @@ import {
   Client_SettingsPrivacy,
   Client_SettingsServiceWorker,
   Client_StylePlan,
+  type StyleFiles,
 } from "./game_settings.ts";
 import { PAGE_GAME_META } from "../../src/platform/page_settings.ts";
 import {
@@ -106,7 +107,11 @@ interface GameChanges {
   stamp: string;
 }
 
-const NO_STYLE_FILES = { backdropWide: null, backdropTall: null, font: null };
+const NO_STYLE_FILES: StyleFiles = {
+  backdropWide: null,
+  backdropTall: null,
+  font: null,
+};
 
 // What a game's icaro.json changes. Reads dist and writes nothing.
 async function settingsChanges(

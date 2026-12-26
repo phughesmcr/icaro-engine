@@ -695,7 +695,9 @@ export function Client_StylePlan(
   else if (tall !== null) plan.backdrop = { wide: tall, tall };
   if (style.font !== undefined) {
     const ext = styleExt(style.font);
-    if (!isKeyOf(FONT_KINDS, ext)) throw new Error(style.font + " is no font");
+    if (isKeyOf(FONT_KINDS, ext) === false) {
+      throw new Error(style.font + " is no font");
+    }
     plan.font = {
       path: put("static/game-font." + ext, style.font, files.font),
       ...FONT_KINDS[ext],

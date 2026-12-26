@@ -46,7 +46,9 @@ export async function Client_LibraryLicences(
   for (const name of BUNDLED_PACKAGES) {
     const dir = "node_modules/" + name + "/";
     const version = packageVersion(await read(dir + "package.json"));
-    if (version === null) throw new Error(dir + "package.json has no version");
+    if (version === null) {
+      throw new Error(dir + "package.json: version isn't a string");
+    }
     licences.push({
       title: name + " " + version,
       text: await read(dir + "LICENSE"),
