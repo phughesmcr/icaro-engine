@@ -4,24 +4,28 @@
 // and the build is deterministic.
 
 import { assertEqual } from "../../../tests/support/assert.ts";
+import { required } from "../../../tests/support/required.ts";
 import { fileURLToPath } from "node:url";
 import { Gfx_Build } from "../gen/gfx.ts";
 import { HELP_PAGES } from "../gen/help.ts";
+import { Source_Get } from "../gen/lump.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 const sources = Base_ReadSources(BASE_DIR);
-const GLYPH_TEXT = new TextDecoder().decode(sources.get("fonts/small.glyphs"));
-const PALETTE = sources.get("gfx/palette.lmp");
+const GLYPH_TEXT = new TextDecoder().decode(
+  Source_Get(sources, "fonts/small.glyphs"),
+);
+const PALETTE = Source_Get(sources, "gfx/palette.lmp");
 const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
 
-/** The wad's lumps: name to { width, height, data } for the qpics */
-function wadLumps(wad) {
+/** The wad's lumps' bytes, by name */
+function wadLumps(wad: Uint8Array): Map<string, Uint8Array> {
   const view = new DataView(wad.buffer, wad.byteOffset, wad.byteLength);
   const count = view.getInt32(4, true);
   const table = view.getInt32(8, true);
-  const lumps = new Map();
+  const lumps = new Map<string, Uint8Array>();
   for (let i = 0; i < count; i++) {
     const e = table + i * 32;
     const filepos = view.getInt32(e, true);
@@ -36,7 +40,7 @@ function wadLumps(wad) {
 }
 
 /** A qpic's width, height and indices */
-function qpic(bytes) {
+function qpic(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getInt32(0, true);
   const height = view.getInt32(4, true);
@@ -47,8 +51,10 @@ function qpic(bytes) {
 const lumps = wadLumps(gfx.wad);
 const loose = new Map(gfx.lmps.map((l) => [l.name, l.data]));
 
-/** Every gfx.wad picture sbarInit (status_bar.ts) loads for standard Quake: [w, h] */
-const HUD = new Map();
+type Size = readonly [w: number, h: number];
+
+/** Every gfx.wad picture sbarInit (status_bar.ts) loads for standard Quake */
+const HUD = new Map<string, Size>();
 for (let i = 0; i < 10; i++) {
   HUD.set("num_" + i, [24, 24]);
   HUD.set("anum_" + i, [24, 24]);
@@ -105,7 +111,7 @@ HUD.set("anum_colon", [24, 24]);
 HUD.set("anum_slash", [24, 24]);
 
 /** Every loose gfx/*.lmp of tier 2, with the sizes menu.ts and status_bar.ts draw */
-const LOOSE = new Map([
+const LOOSE = new Map<string, Size>([
   ["qplaque", [32, 144]],
   ["ttl_main", [151, 28]],
   ["ttl_sgl", [211, 28]],
@@ -168,7 +174,7 @@ Deno.test("menus: the loose files are every tier-2 picture and conback", () => {
   for (const name of LOOSE.keys()) want.push("gfx/" + name + ".lmp");
   assertEqual(names, want.sort().join(" "), "loose files");
   for (const [name, [w, h]] of LOOSE) {
-    const pic = qpic(loose.get("gfx/" + name + ".lmp"));
+    const pic = qpic(required(loose.get("gfx/" + name + ".lmp"), name));
     assertEqual(pic.width + "x" + pic.height, w + "x" + h, name);
     assertEqual(
       new Set(pic.data).size >= 2,
@@ -180,28 +186,28 @@ Deno.test("menus: the loose files are every tier-2 picture and conback", () => {
 
 Deno.test("menus: the screens that cover the view are opaque, the HUD's icons are not", () => {
   for (let i = 0; i < 6; i++) {
-    const pic = qpic(loose.get("gfx/help" + i + ".lmp"));
+    const pic = qpic(required(loose.get("gfx/help" + i + ".lmp"), "help" + i));
     assertEqual(pic.data.includes(255), false, "help" + i + " is opaque");
   }
   for (const name of ["sbar", "ibar", "scorebar"]) {
-    const pic = qpic(lumps.get(name));
+    const pic = qpic(required(lumps.get(name), name));
     assertEqual(pic.data.includes(255), false, name + " is opaque");
   }
   for (
     const name of ["inv_shotgun", "sb_key1", "num_0", "sb_armor1"]
   ) {
-    const pic = qpic(lumps.get(name));
+    const pic = qpic(required(lumps.get(name), name));
     assertEqual(pic.data.includes(255), true, name + " has transparency");
   }
   for (const name of ["menuplyr", "qplaque", "ttl_main", "menudot1"]) {
-    const pic = qpic(loose.get("gfx/" + name + ".lmp"));
+    const pic = qpic(required(loose.get("gfx/" + name + ".lmp"), name));
     assertEqual(pic.data.includes(255), true, name + " has transparency");
   }
 });
 
 Deno.test("menus: menuplyr translates through the shirt and pants ranges", () => {
   // M_BuildTranslationTable (menu.ts) maps 16-31 (shirt) and 96-111 (pants)
-  const pic = qpic(loose.get("gfx/menuplyr.lmp"));
+  const pic = qpic(required(loose.get("gfx/menuplyr.lmp"), "menuplyr"));
   let shirtLast = -1;
   let pantsFirst = pic.height;
   let shirt = 0;
@@ -230,8 +236,8 @@ Deno.test("menus: the ten damage faces are distinct", () => {
   // a smoke check that the five damage faces differ from one another
   const seen = new Set();
   for (let i = 1; i <= 5; i++) {
-    seen.add(qpic(lumps.get("face" + i)).data.join());
-    seen.add(qpic(lumps.get("face_p" + i)).data.join());
+    seen.add(qpic(required(lumps.get("face" + i), "face" + i)).data.join());
+    seen.add(qpic(required(lumps.get("face_p" + i), "face_p" + i)).data.join());
   }
   assertEqual(seen.size, 10, "ten different faces");
 });

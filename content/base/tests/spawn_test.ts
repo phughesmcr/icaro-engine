@@ -1,6 +1,6 @@
 // Where the base's QuakeC (content/base/qc/client.qc) puts players in a game with more
 // than one: spawn selection and the telefrag. A file of its own because the
-// server needs 16 client slots (play_test.js plays alone). A server realm with
+// server needs 16 client slots (play_test.ts plays alone). A server realm with
 // players who have no connection (tests/support/guests.ts). The realm boots
 // once per process, so the tests run in order.
 
@@ -9,7 +9,7 @@ import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import { fileURLToPath } from "node:url";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { prGetString } from "../../../src/vm/progs_strings.ts";
-import { qcvm } from "../../../src/vm/progs.ts";
+import { prGlobalStruct } from "../../../src/vm/progs.ts";
 import { svs } from "../../../src/server/state.ts";
 import {
   guestEdict as player,
@@ -32,7 +32,7 @@ const startOrigin = Map_StartOrigins(sources, "info_player_start")[0];
 await serverRealm({ argv: ["-listen", `${MAX_PLAYERS}`] });
 
 /** Loads a map with player 0 alone in it */
-function load(map, coop) {
+function load(map: string, coop: 0 | 1): void {
   for (let i = 0; i < svs.maxclients; i++) svs.clients[i].active = false;
   cvarSetValue("coop", coop);
   cvarSetValue("deathmatch", coop === 1 ? 0 : 1);
@@ -41,7 +41,7 @@ function load(map, coop) {
 }
 
 /** Server frames with every player in `walking` holding forward, facing yaw */
-function frames(n, walking = [], yaw = 180) {
+function frames(n: number, walking: readonly number[] = [], yaw = 180): void {
   guests.forEach((guest, i) => {
     guest.forward = walking.includes(i) ? 200 : 0;
     if (guest.forward !== 0) guest.yaw = yaw;
@@ -50,13 +50,13 @@ function frames(n, walking = [], yaw = 180) {
 }
 
 /** Puts a player at x, y on the floor */
-function place(i, x, y) {
+function place(i: number, x: number, y: number): void {
   guestPlace(i, x, y, startOrigin[2]);
 }
 
 /** The pairs of active players whose hulls (32 x 32 x 56) overlap */
 function overlaps() {
-  const out = [];
+  const out: string[] = [];
   for (let i = 0; i < svs.maxclients; i++) {
     for (let j = i + 1; j < svs.maxclients; j++) {
       if (svs.clients[i].active === false) continue;
@@ -72,13 +72,13 @@ function overlaps() {
   return out.join();
 }
 
-function at(i, origin) {
+function at(i: number, origin: readonly number[]): boolean {
   const o = player(i).v.origin;
   return Math.abs(o[0] - origin[0]) < 1 && Math.abs(o[1] - origin[1]) < 1;
 }
 
 /** Walks the players and checks that each one gets somewhere */
-function assert_all_walk(who) {
+function assert_all_walk(who: readonly number[]): void {
   frames(10);
   const before = who.map((i) => player(i).v.origin[0]);
   frames(15, who);
@@ -120,7 +120,7 @@ Deno.test("base spawn: kill respawns a player clear of the others", () => {
   join_guest(2);
   frames(2);
   for (let n = 0; n < 8; n++) {
-    run_qc(1, qcvm.prGlobalStruct.ClientKill);
+    run_qc(1, prGlobalStruct().ClientKill);
     frames(2);
     assertEqual(overlaps(), "", "overlapping players after kill " + n);
   }
@@ -159,10 +159,10 @@ Deno.test("base spawn: with every spawn point taken, the player on the one used 
 Deno.test("base spawn: a player who left doesn't hold a spawn point", () => {
   load("start", 1);
   join_guest(1);
-  run_qc(1, qcvm.prGlobalStruct.ClientDisconnect);
+  run_qc(1, prGlobalStruct().ClientDisconnect);
   svs.clients[1].active = false;
   assertEqual(player(1).v.solid, 0, "the empty slot is not solid");
-  run_qc(0, qcvm.prGlobalStruct.ClientDisconnect);
+  run_qc(0, prGlobalStruct().ClientDisconnect);
   join_guest(2);
   assert(at(2, startOrigin), "the start is free again");
 });

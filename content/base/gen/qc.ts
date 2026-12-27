@@ -90,7 +90,7 @@ const QC_SOURCE_FILE = /\.(qc|src)$/;
  * sources: what Base_ReadSources returns for content/base/; prefix: the
  * program's folder. Returns the SHA-256, in hex, of every .qc and .src file
  * under it, by name and bytes. `base-qc`
- * records it, and content/base/tests/qc_test.js compares it, so that a QuakeC edit
+ * records it, and content/base/tests/qc_test.ts compares it, so that a QuakeC edit
  * without a recompile fails without needing a compiler.
  */
 export function Qc_SourcesHash(sources: Sources, prefix: string): string {

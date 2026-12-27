@@ -4,7 +4,11 @@
 // the pak built with it is within its budget. No compiler is run: after a
 // QuakeC change, `deno task base-qc` recompiles it.
 
-import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertExists,
+} from "../../../tests/support/assert.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../../src/console/args.ts";
@@ -19,6 +23,7 @@ import { globalVarsFields, PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../../../src/vm/opcodes.ts";
 import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.ts";
 import { Qc_ProgramHash, QC_PROGRAMS, Qc_SourcesHash } from "../gen/qc.ts";
+import { Source_Get } from "../gen/lump.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
@@ -50,11 +55,8 @@ const REQUIRED_FUNCTIONS = [
   ).map((m) => m[1]),
 ];
 
-function progsBuffer() {
-  return progs.buffer.slice(
-    progs.byteOffset,
-    progs.byteOffset + progs.length,
-  );
+function progsBuffer(): ArrayBuffer {
+  return new Uint8Array(progs).buffer;
 }
 
 let loaded = false;
@@ -82,7 +84,7 @@ Deno.test("base qc: each program was compiled from the QuakeC as it is now", () 
     assert(own.has(prefix + output), dir + prefix + output + " is committed");
     assertEqual(
       Qc_ProgramHash(program, own, sources),
-      new TextDecoder().decode(own.get(prefix + hash)).trim(),
+      new TextDecoder().decode(Source_Get(own, prefix + hash)).trim(),
       dir + prefix + " or the base's QuakeC changed since " + output +
         " was compiled: run `deno task base-qc` and commit its output; " +
         "the sources' hash",
@@ -92,19 +94,20 @@ Deno.test("base qc: each program was compiled from the QuakeC as it is now", () 
 
 Deno.test("base qc: a program over the base's QuakeC is hashed with it", () => {
   const portal = QC_PROGRAMS.find((program) => program.base !== null);
+  assertExists(portal, "the portal game's program");
   const own = Base_ReadSources(portal.dir);
   const hash = Qc_ProgramHash(portal, own, sources);
   const copy = new Map(sources);
   copy.set("qc/world.qc", new TextEncoder().encode("// changed\n"));
   assert(Qc_ProgramHash(portal, own, copy) !== hash, "the base's QuakeC");
   copy.set("csqc/hud.qc", new TextEncoder().encode("// changed\n"));
-  copy.set("qc/world.qc", sources.get("qc/world.qc"));
+  copy.set("qc/world.qc", Source_Get(sources, "qc/world.qc"));
   assertEqual(Qc_ProgramHash(portal, own, copy), hash, "not its HUD");
 });
 
 Deno.test("base qc: the sources' hash covers every .qc and .src file, no other", () => {
   const hash = Qc_SourcesHash(sources, "qc/");
-  const edited = (name, text) => {
+  const edited = (name: string, text: string) => {
     const copy = new Map(sources);
     copy.set(name, new TextEncoder().encode(text));
     return Qc_SourcesHash(copy, "qc/");
@@ -121,8 +124,10 @@ Deno.test("base qc: the sources' hash covers every .qc and .src file, no other",
 
 Deno.test("base qc: progs.dat loads through the engine's loader with the engine's CRC", () => {
   load();
-  assertEqual(qcvm.progs.version, PROG_VERSION, "version");
-  assertEqual(qcvm.progs.crc, PROGHEADER_CRC, "header CRC");
+  const header = qcvm.progs;
+  assertExists(header, "the loaded progs");
+  assertEqual(header.version, PROG_VERSION, "version");
+  assertEqual(header.crc, PROGHEADER_CRC, "header CRC");
   assertEqual(
     PROGHEADER_CRC,
     5927,
@@ -130,8 +135,8 @@ Deno.test("base qc: progs.dat loads through the engine's loader with the engine'
   );
   // the system fields, then the base's own (.string map)
   assert(
-    qcvm.progs.entityfields >= ENTVARS_COUNT,
-    "entityfields " + qcvm.progs.entityfields,
+    header.entityfields >= ENTVARS_COUNT,
+    "entityfields " + header.entityfields,
   );
 });
 
@@ -142,7 +147,7 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   );
   for (const [name, ofs] of globalVarsFields) {
     const def = globals.get(name);
-    assert(def !== undefined, "global " + name + " is defined");
+    assertExists(def, "global " + name + " is defined");
     assertEqual(def.ofs, ofs, "global " + name);
   }
   const fields = new Map(
@@ -150,22 +155,20 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   );
   for (const [name, ofs] of entVarsFields) {
     const def = fields.get(name);
-    assert(def !== undefined, "field " + name + " is defined");
+    assertExists(def, "field " + name + " is defined");
     assertEqual(def.ofs, ofs, "field " + name);
   }
   assertEqual(fields.has("map"), true, "the base's .string map");
-  assertEqual(
-    globals.get("self").type & 0x7fff,
-    ev_entity,
-    "self is an entity",
-  );
+  const self = globals.get("self");
+  assertExists(self, "global self");
+  assertEqual(self.type & 0x7fff, ev_entity, "self is an entity");
 
   const functions = new Map(
     qcvm.prFunctions.map((f) => [prGetString(f.sName), f]),
   );
   for (const name of REQUIRED_FUNCTIONS) {
     const f = functions.get(name);
-    assert(f !== undefined, "function " + name + " is defined");
+    assertExists(f, "function " + name + " is defined");
     assert(f.firstStatement > 0, name + " is QuakeC, not a builtin");
   }
 });

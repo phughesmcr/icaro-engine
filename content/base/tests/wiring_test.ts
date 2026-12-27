@@ -29,6 +29,7 @@ import {
 import { Pak_Write } from "../../../tools/formats/pak.ts";
 import { BASE_PAK_PATH } from "../gen/build.ts";
 import { Base_DevPak } from "../gen/dev_pak.ts";
+import { Source_Get } from "../gen/lump.ts";
 import { BASE_MAP_NAMES } from "../gen/map.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
 import { serverGame } from "../../../src/games/server_games.ts";
@@ -38,7 +39,7 @@ comSetContent(quakeContent);
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
-function same(actual, expected, what) {
+function same(actual: unknown, expected: unknown, what: string): void {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
     what + ": " + JSON.stringify(actual),
@@ -108,7 +109,7 @@ Deno.test("base wiring: the dev server's pak is built once until base/ changes",
   const pak = Base_DevPak(BASE_DIR);
   const [a, b] = await Promise.all([pak.get(), pak.get()]);
   assert(a === b, "one build for both");
-  const progs = Base_ReadSources(BASE_DIR).get("qc/progs.dat");
+  const progs = Source_Get(Base_ReadSources(BASE_DIR), "qc/progs.dat");
   assert(
     comLoadPackFile("base.pak", a.buffer.slice(0)).files.some((f) =>
       f.name === "progs.dat" && f.filelen === progs.length

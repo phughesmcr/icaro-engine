@@ -124,7 +124,7 @@ deno task base-qc                            # compiles qc/ and csqc/ in place, 
 FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
 ```
 
-`content/base/tests/qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
+`content/base/tests/qc_test.ts` (`deno task test`, so CI too) fails when the `.qc` or
 `.src` files no longer match `progs.sha256`. It checks the sources only: it
 can't tell which compiler built `progs.dat`, or whether the file was replaced.
 After a merge conflict in `progs.dat` or `progs.sha256`, run the task again.
