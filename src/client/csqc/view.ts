@@ -943,8 +943,11 @@ export function csqcViewmodelsToWorld(): number {
 export function csqcViewmodelsRestore(n: number): void {
   for (let k = 0; k < n; k++) {
     const e = vmEntities[k]!;
-    e.origin.set(vmOrigins.subarray(k * 3, k * 3 + 3));
-    e.angles.set(vmAngles.subarray(k * 3, k * 3 + 3));
+    const at = k * 3;
+    for (let i = 0; i < 3; i++) {
+      e.origin[i] = vmOrigins[at + i];
+      e.angles[i] = vmAngles[at + i];
+    }
     vmEntities[k] = null;
   }
 }
