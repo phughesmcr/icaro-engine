@@ -9,8 +9,9 @@ Deno.test("checkout reuses node_modules only when it matches the lock file", () 
       "node_modules/fsevents": { version: "2.3.3", optional: true },
     },
   });
-  const installed = (packages) => JSON.stringify({ packages });
-  const cases = [
+  const installed = (packages: Record<string, { version: string }>) =>
+    JSON.stringify({ packages });
+  const cases: [name: string, installed: string | null, want: boolean][] = [
     [
       "all there, optional one skipped",
       installed({

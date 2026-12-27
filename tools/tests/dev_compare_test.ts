@@ -10,24 +10,26 @@ import {
   dev_compare_shots,
   dev_compare_view,
 } from "../dev/compare.ts";
-import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "../dev/diff.ts";
+import {
+  Dev_DecodePng,
+  Dev_DiffImages,
+  Dev_WithinFloor,
+  type DevPicture,
+} from "../dev/diff.ts";
 import {
   assert,
   assertJson,
+  assertRejects,
   assertThrows,
 } from "../../tests/support/assert.ts";
+import { required } from "../../tests/support/required.ts";
+import type { DevOpenOptions } from "../../apps/headless/mcp/sessions.ts";
 
-const assertRejects = async (fn, text = "") => {
-  try {
-    await fn();
-  } catch (err) {
-    assert(err.message.includes(text), "threw " + err.message);
-    return;
-  }
-  throw new Error("expected a rejection");
-};
-
-const picture = (width, height, rgb) => ({
+const picture = (
+  width: number,
+  height: number,
+  rgb: Iterable<number>,
+): DevPicture => ({
   width,
   height,
   rgb: new Uint8Array(rgb),
@@ -77,7 +79,7 @@ Deno.test("compare figures count, measure and box the pixels that differ", () =>
 Deno.test("compare holds a view to every figure of the floor", () => {
   const floor = { any: 1, mean: 0.5, max: 4 };
   assert(Dev_WithinFloor(floor, floor), "the floor itself");
-  for (const key of Object.keys(floor)) {
+  for (const key of ["any", "mean", "max"] as const) {
     assert(
       Dev_WithinFloor({ ...floor, [key]: floor[key] + 0.1 }, floor) === false,
       key,
@@ -95,7 +97,7 @@ Deno.test("compare decodes the PNG writers' pictures", async () => {
   const opaque = await Dev_DecodePng(Png_EncodeStored(2, 1, rgba));
   assertJson(Array.from(opaque.rgb), [1, 2, 3, 4, 5, 6], "check 16");
 
-  await assertRejects(() => Dev_DecodePng(new Uint8Array(16)));
+  await assertRejects(() => Dev_DecodePng(new Uint8Array(16)), /not a PNG/);
 });
 
 Deno.test("compare undoes each PNG row filter, as screenshots use", async () => {
@@ -111,7 +113,7 @@ Deno.test("compare undoes each PNG row filter, as screenshots use", async () => 
   const stream = new Blob([new Uint8Array(rows.flat())]).stream()
     .pipeThrough(new CompressionStream("deflate"));
   const idat = new Uint8Array(await new Response(stream).arrayBuffer());
-  const chunk = (type, data) => {
+  const chunk = (type: string, data: Uint8Array) => {
     const out = new Uint8Array(12 + data.length); // the CRC isn't read
     new DataView(out.buffer).setUint32(0, data.length);
     out.set([...type].map((c) => c.charCodeAt(0)), 4);
@@ -141,7 +143,7 @@ Deno.test("compare undoes each PNG row filter, as screenshots use", async () => 
 Deno.test("compare reports same, differing, missing and resized views", async () => {
   const dir = await Deno.makeTempDir({ prefix: "icaro-compare-test-" });
   try {
-    const shot = async (name, width, levels) => {
+    const shot = async (name: string, width: number, levels: number[]) => {
       const path = dir + "/" + name;
       const rgb = new Uint8Array(levels.flatMap((v) => [v, v, v]));
       await Deno.writeFile(
@@ -156,7 +158,8 @@ Deno.test("compare reports same, differing, missing and resized views", async ()
     const far = await shot("far.png", 2, [10, 40]);
     const tall = await shot("tall.png", 1, [10, 20]);
 
-    const shots = (entries) => new Map(Object.entries(entries));
+    const shots = (entries: Record<string, string>) =>
+      new Map(Object.entries(entries));
     const results = await dev_compare_shots(
       shots({ a: one, b: one, c: one, d: one, e: one }),
       shots({ a: one, b: noisy, c: one, d: one, e: one }),
@@ -175,11 +178,12 @@ Deno.test("compare reports same, differing, missing and resized views", async ()
       ],
       "check 18",
     );
-    assertJson(results[1].floor.max, 3, "check 19");
-    assertJson(results[2].figures.max, 20, "check 20");
-    assertJson(results[2].figures.box, [1, 0, 1, 0], "check 21");
+    assertJson(required(results[1].floor).max, 3, "check 19");
+    assertJson(required(results[2].figures).max, 20, "check 20");
+    assertJson(required(results[2].figures).box, [1, 0, 1, 0], "check 21");
     assertJson(
-      (await Dev_DecodePng(await Deno.readFile(results[2].diff))).width,
+      (await Dev_DecodePng(await Deno.readFile(required(results[2].diff))))
+        .width,
       2,
       "check 22",
     );
@@ -190,11 +194,11 @@ Deno.test("compare reports same, differing, missing and resized views", async ()
 
     await assertRejects(
       () => dev_compare_shots(shots({ a: one }), shots({}), shots({}), dir),
-      "different shots",
+      /took different shots/,
     );
     await assertRejects(
       () => dev_compare_shots(shots({}), shots({}), shots({}), dir),
-      "took none",
+      /took none/,
     );
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -240,14 +244,13 @@ Deno.test("compare chooses each session's browser, renderer and checkout", () =>
     backend: "browser",
     renderer: "webgpu",
   }, "check 26");
-  for (
-    const options of [
-      { backend: "headless" },
-      { renderer: "webgpu" },
-      { ref: "HEAD" },
-      { checkout: "/x" },
-    ]
-  ) {
+  const chosen: DevOpenOptions[] = [
+    { backend: "headless" },
+    { renderer: "webgpu" },
+    { ref: "HEAD" },
+    { checkout: "/x" },
+  ];
+  for (const options of chosen) {
     assertThrows(
       () => dev_compare_options(options, "webgpu", null),
       /^dev-compare/,

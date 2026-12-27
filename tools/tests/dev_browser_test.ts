@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   assert,
   assertJson,
+  assertRejects,
   assertThrows,
 } from "../../tests/support/assert.ts";
 import { dev_backend } from "../../apps/headless/mcp/sessions.ts";
@@ -22,6 +23,16 @@ import {
   Dev_ShotPath,
 } from "../dev/browser_backend.ts";
 import { dev_args, dev_options } from "../dev/run.ts";
+import { required } from "../../tests/support/required.ts";
+import { stubGlobal } from "../../tests/support/stub_global.ts";
+import type { BrowserEndProbe } from "./fixtures/browser_end_probe.ts";
+import type { LoopbackBlockProbe } from "./fixtures/loopback_block_probe.ts";
+import type { ScreenshotProbe, Shot } from "./fixtures/screenshot_probe.ts";
+
+/** What a probe prints when there is no Chromium */
+interface Skipped {
+  skip: string;
+}
 
 Deno.test("dev browser: ICARO_URL names this machine or is refused", () => {
   for (
@@ -68,22 +79,21 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
     "ad",
     "a list of one game",
   );
-  for (
-    const [options, pattern] of [
-      [{ bogus: 1 }, /no option bogus/],
-      [{ base: "ctf" }, /base is one of/],
-      [{ args: ["-nomonsters"] }, /no engine args/],
-      [{ game: ["a", "b"] }, /one game directory/],
-      [{ game: "../id1" }, /bad game directory/],
-      [{ game: "-hipnotic" }, /bad game directory/],
-      [{ game: "music" }, /bad game directory/],
-      [{ renderer: "webgl2" }, /renderer is one of/],
-      [{ size: [640] }, /size is/],
-      [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
-      [{ checkout: "other" }, /absolute path/],
-      [{ headed: "yes" }, /headed is true or false/],
-    ]
-  ) {
+  const refused: [options: Record<string, unknown>, pattern: RegExp][] = [
+    [{ bogus: 1 }, /no option bogus/],
+    [{ base: "ctf" }, /base is one of/],
+    [{ args: ["-nomonsters"] }, /no engine args/],
+    [{ game: ["a", "b"] }, /one game directory/],
+    [{ game: "../id1" }, /bad game directory/],
+    [{ game: "-hipnotic" }, /bad game directory/],
+    [{ game: "music" }, /bad game directory/],
+    [{ renderer: "webgl2" }, /renderer is one of/],
+    [{ size: [640] }, /size is/],
+    [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
+    [{ checkout: "other" }, /absolute path/],
+    [{ headed: "yes" }, /headed is true or false/],
+  ];
+  for (const [options, pattern] of refused) {
     assertThrows(
       () => Dev_BrowserOptions(options),
       pattern,
@@ -93,7 +103,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
 });
 
 Deno.test("dev browser: the files a base and game need", () => {
-  const game = (dir) => [
+  const game = (dir: string) => [
     dir + "pak0.pak",
     dir + "icaro-files.json",
     dir + "progs.dat",
@@ -162,7 +172,7 @@ Deno.test("dev browser: a session's page can't reach a host off this machine", a
       "run",
       "-A",
       fileURLToPath(
-        new URL("fixtures/loopback_block_probe.js", import.meta.url),
+        new URL("fixtures/loopback_block_probe.ts", import.meta.url),
       ),
     ],
     stdout: "piped",
@@ -170,8 +180,10 @@ Deno.test("dev browser: a session's page can't reach a host off this machine", a
   }).output();
   const decoder = new TextDecoder();
   assert(out.success, decoder.decode(out.stderr));
-  const result = JSON.parse(decoder.decode(out.stdout));
-  if (result.skip !== undefined) {
+  const result: Skipped | LoopbackBlockProbe = JSON.parse(
+    decoder.decode(out.stdout),
+  );
+  if ("skip" in result) {
     console.log("skipped: " + result.skip);
     return;
   }
@@ -179,7 +191,7 @@ Deno.test("dev browser: a session's page can't reach a host off this machine", a
   const both = { page: reached, worker: reached };
   assertJson(result.open, { outside: both, loopback: both }, "without it");
   assertJson(result.blocked.loopback, both, "loopback, with it");
-  for (const where of ["page", "worker"]) {
+  for (const where of ["page", "worker"] as const) {
     const { fetched, socket } = result.blocked.outside[where];
     assert(fetched !== "reached", where + "'s fetch got out");
     assert(socket !== "reached", where + "'s WebSocket got out");
@@ -195,37 +207,40 @@ Deno.test("dev browser: screenshot returns the view as an image, scaled", async 
     args: [
       "run",
       "-A",
-      fileURLToPath(new URL("fixtures/screenshot_probe.js", import.meta.url)),
+      fileURLToPath(new URL("fixtures/screenshot_probe.ts", import.meta.url)),
     ],
     stdout: "piped",
     stderr: "piped",
   }).output();
   const decoder = new TextDecoder();
   assert(out.success, decoder.decode(out.stderr));
-  const result = JSON.parse(decoder.decode(out.stdout));
-  if (result.skip !== undefined) {
+  const result: Skipped | ScreenshotProbe = JSON.parse(
+    decoder.decode(out.stdout),
+  );
+  if ("skip" in result) {
     console.log("skipped: " + result.skip);
     return;
   }
-  const size = (r) => [r.image?.width, r.image?.height];
+  const size = (r: Shot) => [r.image?.width, r.image?.height];
   for (
     const [name, wh] of [
       ["default", [640, 360]],
       ["full", [1280, 720]],
       ["small", [320, 180]],
       ["file", [320, 180]],
-    ]
+    ] as const
   ) {
     const r = result[name];
     assert(r.isError === false, name + ": " + r.text);
     assertJson(r.kinds, ["text", "image"], name + ": text first");
-    assert(r.image.magic === true, name + ": a PNG");
+    assert(r.image?.magic === true, name + ": a PNG");
     assertJson(size(r), wh, name + ": the image's size");
-    assertJson([r.data.width, r.data.height], wh, name + ": its facts");
-    assert(r.data.luminance > 0, name + ": a black view");
+    const data = required(r.data, name + ": its facts");
+    assertJson([data.width, data.height], wh, name + ": its facts");
+    assert(data.luminance > 0, name + ": a black view");
     assert(JSON.parse(r.text.split("\n")[0]).width === wh[0], name + ": text");
     assert(
-      (r.data.path !== undefined) === (name === "file"),
+      (data.path !== undefined) === (name === "file"),
       name + ": a path only with a file",
     );
   }
@@ -244,7 +259,7 @@ Deno.test("dev browser: a session ended in open leaves no process or folder", as
         "run",
         "-A",
         fileURLToPath(
-          new URL("fixtures/browser_end_probe.js", import.meta.url),
+          new URL("fixtures/browser_end_probe.ts", import.meta.url),
         ),
         mode,
       ],
@@ -253,8 +268,10 @@ Deno.test("dev browser: a session ended in open leaves no process or folder", as
     }).output();
     const decoder = new TextDecoder();
     assert(out.success, decoder.decode(out.stderr));
-    const result = JSON.parse(decoder.decode(out.stdout));
-    if (result.skip !== undefined) {
+    const result: Skipped | BrowserEndProbe = JSON.parse(
+      decoder.decode(out.stdout),
+    );
+    if ("skip" in result) {
       console.log("skipped: " + result.skip);
       return;
     }
@@ -281,7 +298,7 @@ Deno.test("dev-run: flags are open's defaults", () => {
   assertJson(dev_args(["a.js", "b.js"]), null, "two scripts");
   assertJson(dev_args(["--backend"]), null, "a flag with no value");
 
-  const { defaults } = parsed;
+  const { defaults } = required(parsed);
   assertJson(
     dev_options({ base: "icaro" }, defaults),
     { backend: "browser", base: "icaro", renderer: "webgl" },
@@ -300,25 +317,19 @@ Deno.test("dev-run: flags are open's defaults", () => {
 });
 
 Deno.test("dev browser: a game directory needs no pak0.pak", async () => {
-  const realFetch = globalThis.fetch;
   const have = new Set(["/static/icaro/icaro/pak0.pak"]);
-  globalThis.fetch = (url) => {
+  using _fetch = stubGlobal("fetch", (url: string) => {
     const ok = have.has(new URL(url).pathname);
     return Promise.resolve({ ok });
-  };
-  try {
-    const open = () => Dev_RequirePaks("http://127.0.0.1:1", "icaro", "mygame");
-    let message = "";
-    await open().catch((e) => message = e.message);
-    assert(
-      message.includes("static/icaro/mygame/progs.dat"),
-      "no directory: " + message,
-    );
-    have.add("/static/icaro/mygame/icaro-files.json");
-    await open();
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  });
+  const open = () => Dev_RequirePaks("http://127.0.0.1:1", "icaro", "mygame");
+  await assertRejects(
+    open,
+    /static\/icaro\/mygame\/progs\.dat/,
+    "no directory",
+  );
+  have.add("/static/icaro/mygame/icaro-files.json");
+  await open();
 });
 
 Deno.test("dev browser: the page must mount the base's pak and the game", () => {
@@ -340,7 +351,10 @@ Deno.test("dev browser: the page must mount the base's pak and the game", () => 
 });
 
 /** Runs the backend's --server mode, which starts a session's Vite, on ref */
-async function startsServer(ref, timeout) {
+async function startsServer(
+  ref: string | null,
+  timeout: number,
+): Promise<void> {
   const root = new URL("../../", import.meta.url);
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
   try {

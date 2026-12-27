@@ -10,6 +10,7 @@ import {
   assert,
   assertExists,
   assertInstanceOf,
+  assertJson,
   assertRejects,
   assertThrows,
 } from "../../../tests/support/assert.ts";
@@ -1767,6 +1768,16 @@ Deno.test("client build: a vendored library without a licence fails the build", 
   );
 });
 
+Deno.test("client build: a bundled package without a version fails the build", async () => {
+  for (const manifest of ["{}", '{"version":1}', "null"]) {
+    await assertRejects(
+      () => Client_LibraryLicences([], () => Promise.resolve(manifest)),
+      /package\.json: version isn't a string/,
+      manifest,
+    );
+  }
+});
+
 // Gives the page these <meta name> tags until the result is disposed
 function stubMetas(metas: Record<string, string>): Disposable {
   return stubGlobal("document", {
@@ -2041,19 +2052,30 @@ Deno.test("client build: a style file must begin as its extension says", () => {
   );
 });
 
+// The files a style names; the others are null
+const styleFiles = (files: Partial<StyleFiles>): StyleFiles => ({
+  backdropWide: null,
+  backdropTall: null,
+  font: null,
+  ...files,
+});
+
 Deno.test("client build: a style plan has fixed paths, and one backdrop does for both", () => {
-  const plan = (style: GameStyle, files: StyleFiles) =>
-    Client_StylePlan(required(settingsOf({ style }).style), files);
+  const plan = (style: GameStyle, files: Partial<StyleFiles>) =>
+    Client_StylePlan(required(settingsOf({ style }).style), styleFiles(files));
   const wide = plan({ backdropWide: "My Picture.JPG" }, {
     backdropWide: FILES.jpg,
   });
-  assert(wide.wide === "static/game-backdrop-wide.jpg", `${wide.wide}`);
-  assert(wide.tall === wide.wide, "the tall one is the wide one");
+  assertJson(wide.backdrop, {
+    wide: "static/game-backdrop-wide.jpg",
+    tall: "static/game-backdrop-wide.jpg",
+  }, "the tall one is the wide one");
   assert(wide.files.length === 1, "written once");
   const tall = plan({ backdropTall: "t.png" }, { backdropTall: FILES.png });
-  assert(
-    tall.wide === "static/game-backdrop-tall.png" && tall.tall === tall.wide,
-  );
+  assertJson(tall.backdrop, {
+    wide: "static/game-backdrop-tall.png",
+    tall: "static/game-backdrop-tall.png",
+  }, "the wide one is the tall one");
   const both = plan(
     { backdropWide: "a.png", backdropTall: "b.jpg", font: "f.ttf" },
     { backdropWide: FILES.png, backdropTall: FILES.jpg, font: FILES.ttf },
@@ -2064,7 +2086,9 @@ Deno.test("client build: a style plan has fixed paths, and one backdrop does for
   );
   assert(both.font?.type === "font/ttf" && both.font.format === "truetype");
   const none = plan({}, {});
-  assert(none.files.length === 0 && none.wide === null && none.font === null);
+  assert(
+    none.files.length === 0 && none.backdrop === null && none.font === null,
+  );
   assertThrows(() => plan({ font: "f.otf" }, {}), /no bytes/);
 });
 
@@ -2132,7 +2156,10 @@ Deno.test("client build: a style's page keeps Icaro's look for what it doesn't s
     {
       icon: false,
       share: null,
-      style: Client_StylePlan(required(fontOnly.style), { font: FILES.ttf }),
+      style: Client_StylePlan(
+        required(fontOnly.style),
+        styleFiles({ font: FILES.ttf }),
+      ),
     },
   );
   assert(
@@ -2320,7 +2347,7 @@ Deno.test("client build: a game with a style joins with its own backdrops and fo
   };
   try {
     const style = { backdropWide: "w.png", font: "f.woff2", accent: "#d0a040" };
-    const files = { backdropWide: FILES.png, font: FILES.woff2 };
+    const files = styleFiles({ backdropWide: FILES.png, font: FILES.woff2 });
     const first = await join(style, files);
     assert(
       first.added.includes("static/game-backdrop-wide.png") &&

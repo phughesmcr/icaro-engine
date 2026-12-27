@@ -1,7 +1,7 @@
 import { Deflate_Zlib } from "../formats/deflate.ts";
 import { assert } from "../../tests/support/assert.ts";
 
-async function inflate(bytes) {
+async function inflate(bytes: Uint8Array<ArrayBuffer>) {
   const stream = new Blob([bytes]).stream().pipeThrough(
     new DecompressionStream("deflate"),
   );

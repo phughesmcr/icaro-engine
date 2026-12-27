@@ -1,4 +1,4 @@
-// Run by tools/tests/dev_browser_test.js, under deno run -A: whether a
+// Run by tools/tests/dev_browser_test.ts, under deno run -A: whether a
 // Chromium page, and a Worker it starts, can reach a host off this machine by
 // HTTP and WebSocket, without and with a dev session's block
 // (browser_backend.ts Dev_OffLoopbackProxy and Dev_BlockOffLoopback). The outside host is a name
@@ -13,6 +13,26 @@ import {
   Dev_BlockOffLoopback,
   Dev_OffLoopbackProxy,
 } from "../../dev/browser_backend.ts";
+
+interface Urls {
+  http: string;
+  ws: string;
+}
+
+/** What a fetch and a WebSocket got: "reached", or how each failed */
+interface Reached {
+  fetched: string;
+  socket: string;
+}
+
+/** What the page and its Worker reached on each host */
+type Reaches = Record<
+  "outside" | "loopback",
+  { page: Reached; worker: Reached }
+>;
+
+/** What the probe prints, but for { skip }: without the block and with it */
+export type LoopbackBlockProbe = Record<"open" | "blocked", Reaches>;
 
 if (existsSync(chromium.executablePath()) === false) {
   console.log(JSON.stringify({ skip: "no Chromium (npx playwright install)" }));
@@ -43,12 +63,12 @@ const port = server.addr.port;
 
 // What a script reaches: a fetch's text and a WebSocket's first message, or
 // how each failed. Run on the page and in a Worker.
-const reach = async (urls) => {
+const reach = async (urls: Urls): Promise<Reached> => {
   const fetched = await fetch(urls.http).then(
     (r) => r.text(),
-    (err) => "failed: " + err.name,
+    (err: Error) => "failed: " + err.name,
   );
-  const socket = await new Promise((done) => {
+  const socket = await new Promise<string>((done) => {
     const ws = new WebSocket(urls.ws);
     const timer = setTimeout(() => done("timeout"), 5000);
     ws.onmessage = (e) => {
@@ -72,50 +92,58 @@ const browser = await chromium.launch({
   channel: "chromium", // as tools/browser/lib.ts launches it
   args: ["--host-resolver-rules=MAP " + OUTSIDE + " 127.0.0.1"],
 });
-const result = {};
-try {
-  for (const blocked of [false, true]) {
-    const context = await browser.newContext(
-      blocked === true ? { proxy: Dev_OffLoopbackProxy() } : {},
+// What the page and a Worker reach, without the block or with it
+async function reaches(blocked: boolean): Promise<Reaches> {
+  const context = await browser.newContext(
+    blocked === true ? { proxy: Dev_OffLoopbackProxy() } : {},
+  );
+  if (blocked === true) await Dev_BlockOffLoopback(context);
+  const page = await context.newPage();
+  await page.goto("http://127.0.0.1:" + port + "/");
+  const urls = (host: string): Urls => ({
+    http: "http://" + host + ":" + port + "/data",
+    ws: "ws://" + host + ":" + port + "/ws",
+  });
+  const run = (host: string) =>
+    page.evaluate(
+      async ({ source, urls }) => {
+        const reach: (urls: Urls) => Promise<Reached> = (0, eval)(
+          "(" + source + ")",
+        );
+        const blob = new Blob(
+          [
+            "onmessage = async (e) => postMessage(await (" + source +
+            ")(e.data));",
+          ],
+          { type: "text/javascript" },
+        );
+        const worker = new Worker(URL.createObjectURL(blob));
+        const in_worker = await new Promise<Reached>((done) => {
+          worker.onmessage = (e) => done(e.data);
+          worker.postMessage(urls);
+        });
+        worker.terminate();
+        return { page: await reach(urls), worker: in_worker };
+      },
+      { source: String(reach), urls: urls(host) },
     );
-    if (blocked === true) await Dev_BlockOffLoopback(context);
-    const page = await context.newPage();
-    await page.goto("http://127.0.0.1:" + port + "/");
-    const urls = (host) => ({
-      http: "http://" + host + ":" + port + "/data",
-      ws: "ws://" + host + ":" + port + "/ws",
-    });
-    const run = (host) =>
-      page.evaluate(
-        async ({ source, urls }) => {
-          const reach = (0, eval)("(" + source + ")");
-          const blob = new Blob(
-            [
-              "onmessage = async (e) => postMessage(await (" + source +
-              ")(e.data));",
-            ],
-            { type: "text/javascript" },
-          );
-          const worker = new Worker(URL.createObjectURL(blob));
-          const in_worker = await new Promise((done) => {
-            worker.onmessage = (e) => done(e.data);
-            worker.postMessage(urls);
-          });
-          worker.terminate();
-          return { page: await reach(urls), worker: in_worker };
-        },
-        { source: String(reach), urls: urls(host) },
-      );
-    result[blocked === true ? "blocked" : "open"] = {
-      outside: await run(OUTSIDE),
-      loopback: await run("127.0.0.1"),
-    };
-    await context.close();
-  }
+  const result = {
+    outside: await run(OUTSIDE),
+    loopback: await run("127.0.0.1"),
+  };
+  await context.close();
+  return result;
+}
+
+try {
+  const result: LoopbackBlockProbe = {
+    open: await reaches(false),
+    blocked: await reaches(true),
+  };
+  console.log(JSON.stringify(result));
 } finally {
   await browser.close();
   await server.shutdown();
 }
-console.log(JSON.stringify(result));
 // the refusing proxy listens until the process ends
 Deno.exit(0);
