@@ -594,16 +594,21 @@ async function open(
 /** An op's one argument, as it came down the pipe */
 type OpArgs = Record<string, unknown>;
 
+// A field that is a number, or left out: null counts as left out, as it does
+// in the headless child. JSON sends NaN and Infinity as null, so they are left
+// out too, without a word.
 function number_arg(op: string, a: OpArgs, name: string): number | undefined {
-  const value = a[name];
+  const value = a[name] ?? undefined;
   if (value === undefined || typeof value === "number") return value;
   throw new Error(op + ": " + name + " is a number");
 }
 
-const view_args = (op: string, a: OpArgs): Pick<DevStep, "ents" | "map"> => ({
-  ents: number_arg(op, a, "ents"),
-  map: number_arg(op, a, "map"),
-});
+function view_args(op: string, a: OpArgs): Pick<DevStep, "ents" | "map"> {
+  return {
+    ents: number_arg(op, a, "ents"),
+    map: typeof a.map === "boolean" ? a.map : number_arg(op, a, "map"),
+  };
+}
 
 /**
  * step's arguments, with each field's type checked: the agent API leaves out a
@@ -611,7 +616,8 @@ const view_args = (op: string, a: OpArgs): Pick<DevStep, "ents" | "map"> => ({
  * session_ops.ts's to check, and the buttons' names the agent API's.
  */
 export function Dev_StepArgs(a: OpArgs): DevStep {
-  const { buttons, hold, format } = a;
+  const { buttons, format } = a;
+  const hold = a.hold ?? undefined;
   const named = Array.isArray(buttons) &&
       buttons.every((name): name is string => typeof name === "string") ?
     buttons :
@@ -628,6 +634,7 @@ export function Dev_StepArgs(a: OpArgs): DevStep {
   if (format !== undefined && format !== "text" && format !== "json") {
     throw new Error("step: format is text or json");
   }
+  if (a.tics === null) throw new Error("step: tics is a number");
   return {
     tics: number_arg("step", a, "tics"),
     buttons: typeof buttons === "string" || buttons === undefined ?
@@ -641,6 +648,21 @@ export function Dev_StepArgs(a: OpArgs): DevStep {
     format,
     ...view_args("step", a),
   };
+}
+
+/** observe's arguments, checked as Dev_StepArgs checks step's */
+export function Dev_ObserveArgs(
+  a: OpArgs,
+): Pick<DevStep, "ents" | "map"> & { since?: number } {
+  const { since } = a;
+  if (
+    since !== undefined &&
+    (typeof since !== "number" || Number.isInteger(since) === false ||
+      since < 0)
+  ) {
+    throw new Error("observe: since is a whole number from 0");
+  }
+  return { ...view_args("observe", a), since };
 }
 
 async function map(name: unknown): Promise<void> {
@@ -693,10 +715,19 @@ async function evaluate(
   );
 }
 
-async function step(
-  { tics = 1, format, ents, map, buttons, yaw, pitch, face, impulse, hold }:
-    DevStep,
-): Promise<string> {
+async function step(a: OpArgs): Promise<string> {
+  const {
+    tics = 1,
+    format,
+    ents,
+    map,
+    buttons,
+    yaw,
+    pitch,
+    face,
+    impulse,
+    hold,
+  } = Dev_StepArgs(a);
   // Playwright sends an undefined field as one that is there, so they go
   const action: AgentAction = {
     ...(buttons !== undefined ? { buttons } : {}),
@@ -819,11 +850,7 @@ function no_truth(op: string, a: OpArgs): void {
 
 // play's observe: no tic, and the events stay unread
 async function observe(a: OpArgs): Promise<string> {
-  const { ents, map } = view_args("observe", a);
-  const since = number_arg("observe", a, "since");
-  if (since !== undefined && (Number.isInteger(since) === false || since < 0)) {
-    throw new Error("observe: since is a whole number from 0");
-  }
+  const { ents, map, since } = Dev_ObserveArgs(a);
   const result = await session_page().evaluate(
     (opts) => {
       const ops = globalThis.__icaroDev;
@@ -935,7 +962,7 @@ async function op_text(op: string, a: OpArgs): Promise<string> {
       return await start(a);
     case "step":
       no_truth("step", a);
-      return await step(Dev_StepArgs(a));
+      return await step(a);
     case "observe":
       no_truth("observe", a);
       return await observe(a);

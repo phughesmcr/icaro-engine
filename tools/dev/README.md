@@ -196,8 +196,11 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 (`buttons`, `yaw`, `pitch`, `face`, `impulse`, `hold`), and the observation's
 options: `format` (`"text"`, the default, or `"json"`, an object with the
 nearest entities as fields), `ents` (how many, default 10) and `map` (an ASCII
-map that many cells across, default none). Positions in either are rounded to
-whole units; `dev("edicts", "get", ...)` has exact ones.
+map that many cells across, or `true` for its default size; default none).
+Positions in either are rounded to whole units; `dev("edicts", "get", ...)` has
+exact ones. A browser session refuses a field of the wrong type; the headless
+child refuses only `tics`, `buttons` and `format`, and ignores a wrong `yaw`,
+`pitch`, `face` or `impulse`.
 
 The headless child runs the play child's game and ops (`start`, `goto`,
 `observe` and the rest, through `request`), so lockstep has one code path.
