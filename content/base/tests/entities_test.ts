@@ -15,6 +15,7 @@ import {
   guests,
   guestSoundCount,
 } from "../../../tests/support/guests.ts";
+import { required } from "../../../tests/support/required.ts";
 import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
@@ -22,7 +23,8 @@ import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { edFindField } from "../../../src/vm/edict.ts";
 import { edNewString } from "../../../src/vm/edict_text.ts";
 import { prGetString } from "../../../src/vm/progs_strings.ts";
-import { qcvm } from "../../../src/vm/progs.ts";
+import { prGlobalStruct } from "../../../src/vm/progs.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
   PE_MODEL,
@@ -34,31 +36,38 @@ import {
   TEDP_PARTICLERAIN,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { Pak_Write } from "../../../tools/formats/pak.ts";
-import { Room_Build, Room_Parse } from "../gen/room.ts";
+import { Room_Build, Room_Parse, type RoomEntity } from "../gen/room.ts";
+import type { Vec3 } from "../gen/vec.ts";
 
 const FLOOR = 24; // a standing player's origin
-const START = [64, 64, FLOOR];
+const START: Vec3 = [64, 64, FLOOR];
+
+type Keys = RoomEntity["keys"];
 
 /** A trigger_multiple to stand on, that fires target */
-const pad = (x, y, keys) => ({
+const pad = (x: number, y: number, keys: Keys): RoomEntity => ({
   keys: { classname: "trigger_multiple", wait: "1", ...keys },
   mins: [x - 8, y - 8, 0],
   maxs: [x + 8, y + 8, 16],
 });
 
-const corner = (targetname, origin, keys) => ({
+const corner = (
+  targetname: string,
+  origin: string,
+  keys: Keys,
+): RoomEntity => ({
   keys: { classname: "path_corner", targetname, origin, ...keys },
 });
 
 /** A func_pad, 8 high, in the pads' own map */
-const step = (x, y, keys) => ({
+const step = (x: number, y: number, keys: Keys = {}): RoomEntity => ({
   keys: { classname: "func_pad", target: "way", ...keys },
   mins: [x - 24, y - 24, 0],
   maxs: [x + 24, y + 24, 8],
 });
 
 // two pads, a door they hold open, and a wall that shows each firing
-const PADS = [
+const PADS: readonly RoomEntity[] = [
   step(300, 100, { targetname: "left" }),
   step(300, 300),
   {
@@ -119,11 +128,11 @@ const PADS = [
   },
 ];
 
-const light = (keys) => ({
+const light = (keys: Keys): RoomEntity => ({
   keys: { classname: "light", origin: "512 512 200", ...keys },
 });
 
-const ENTITIES = [
+const ENTITIES: readonly RoomEntity[] = [
   // two doors that meet, so they are one, with a wall that shows their firing
   {
     keys: { classname: "func_door", angle: "270", message: "Come closer" },
@@ -319,7 +328,7 @@ const ENTITIES = [
   })),
   // relays fired twice in a tic, by two triggers and by two relays, and what
   // counts their fires
-  ...[160, 240].map((x) => ({
+  ...[160, 240].map((x): RoomEntity => ({
     keys: { classname: "trigger_once", target: "both" },
     mins: [x - 8, 952, 0],
     maxs: [x + 8, 968, 16],
@@ -389,7 +398,7 @@ const ENTITIES = [
 ];
 
 // a day of 48 seconds that starts at noon, so two seconds are an hour
-const DAY = [
+const DAY: readonly RoomEntity[] = [
   {
     keys: {
       classname: "env_day",
@@ -400,7 +409,7 @@ const DAY = [
   },
 ];
 // storms a few seconds apart, over half the room, on a day that stands still
-const WEATHER = [
+const WEATHER: readonly RoomEntity[] = [
   {
     keys: {
       classname: "env_day",
@@ -417,7 +426,7 @@ const WEATHER = [
 ];
 
 await serverRealm({ argv: ["-listen", "4"] });
-comAddPack(
+comAddPack(required(
   await comOpenBlobPak(
     new Blob([Pak_Write(
       Object.entries({
@@ -441,7 +450,8 @@ comAddPack(
     )]),
     "pak1.pak",
   ),
-);
+  "pak1.pak",
+));
 cvarSetValue("deathmatch", 0);
 cvarSetValue("coop", 1);
 
@@ -455,25 +465,31 @@ function load(players = 1, tic = 0.1, map = "entities") {
   seconds(0.5);
 }
 
-function seconds(n) {
+function seconds(n: number): void {
   guestFrames(Math.round(n / hostTiming.hostFrametime));
 }
 
-/** The nth entity of a class that is still there */
-function entity(classname, n = 0) {
-  const found = sv.edicts.slice(0, sv.numEdicts).filter((e) =>
+const edicts = () => required(sv.edicts, "edicts").slice(0, sv.numEdicts);
+
+/** The nth entity of a class that is still there, or undefined */
+function findEntity(classname: string, n = 0): Edict | undefined {
+  return edicts().filter((e) =>
     e.free === false && prGetString(e.v.classname) === classname
-  );
-  return found[n];
+  ).at(n);
 }
 
-function wall(targetname) {
-  return sv.edicts.slice(0, sv.numEdicts).find((e) =>
+const entity = (classname: string, n = 0) =>
+  required(findEntity(classname, n), `${classname} ${n}`);
+
+function findWall(targetname: string): Edict | undefined {
+  return edicts().find((e) =>
     e.free === false && prGetString(e.v.targetname) === targetname
   );
 }
 
-function walk(i, yaw, time) {
+const wall = (targetname: string) => required(findWall(targetname), targetname);
+
+function walk(i: number, yaw: number, time: number): void {
   guests[i].yaw = yaw;
   guests[i].forward = 200;
   seconds(time);
@@ -481,18 +497,24 @@ function walk(i, yaw, time) {
 }
 
 /** How often an entity has played one of the movers' sounds since load() */
-const played = (ent, name) =>
-  guestSoundCount(sv.edicts.indexOf(ent), 2, "movers/" + name + ".wav");
+const played = (ent: Edict, name: string) =>
+  guestSoundCount(edicts().indexOf(ent), 2, "movers/" + name + ".wav");
 
 /** Whether what a joining client is sent has these bytes in a row */
-function signonHas(bytes) {
-  const sent = sv.signon.data.subarray(0, sv.signon.cursize);
+function signonHas(bytes: readonly number[]): boolean {
+  const signon = required(sv.signon, "a signon");
+  const sent = signon.data.subarray(0, signon.cursize);
   return sent.some((_, i) => bytes.every((b, j) => sent[i + j] === b));
 }
 
-const origin = (i) => [...guestEdict(i).v.origin];
+const origin = (i: number) => [...guestEdict(i).v.origin];
 
-function assertNear(actual, expected, what, slack = 1) {
+function assertNear(
+  actual: number,
+  expected: number,
+  what: string,
+  slack = 1,
+): void {
   assert(
     Math.abs(actual - expected) <= slack,
     `${what}: ${actual}, not ${expected}`,
@@ -675,7 +697,7 @@ Deno.test("base entities: trigger_once removes its killtarget and fires its targ
   const trigger = entity("trigger_once");
   guestPlace(0, 64, 300, FLOOR);
   guestFrames(1);
-  assertEqual(wall("barrier"), undefined, "the barrier is gone");
+  assertEqual(findWall("barrier"), undefined, "the barrier is gone");
   assertEqual(wall("lamp").v.frame, 1, "the lamp is on");
   seconds(2);
   assertEqual(wall("lamp").v.frame, 1, "and was fired once");
@@ -738,7 +760,7 @@ Deno.test("base entities: a train carries two players along its path, and waits 
   rideTrain(1 / 72);
 });
 
-function rideTrain(tic) {
+function rideTrain(tic: number): void {
   load(3, tic);
   const train = wall("train");
   // its lowest corner, a unit outside the brush, is on its path_corner's
@@ -748,7 +770,7 @@ function rideTrain(tic) {
     guestPlace(2, 900, 880, FLOOR);
   };
   const at = () => [0, 1, 2].map((i) => train.v.origin[i] + train.v.mins[i]);
-  const assertAt = (expected, what) =>
+  const assertAt = (expected: Vec3, what: string) =>
     expected.forEach((v, i) => assertNear(at()[i], v, what + ": " + at()));
   seconds(1);
   assertAt([600, 200, 40], "at its first corner until it is fired");
@@ -820,7 +842,7 @@ Deno.test("base entities: a train without a targetname starts by itself, is held
 
 Deno.test("base entities: a func_illusionary is part of the level and is walked through", () => {
   load();
-  assertEqual(entity("func_illusionary"), undefined, "its edict is free");
+  assertEqual(findEntity("func_illusionary"), undefined, "its edict is free");
   const box = ENTITIES.filter((e) => e.mins !== undefined)
     .findIndex((e) => e.keys.classname === "func_illusionary");
   const model = sv.modelPrecache.indexOf("*" + (box + 1));
@@ -835,7 +857,7 @@ Deno.test("base entities: a func_illusionary is part of the level and is walked 
 
 Deno.test("base entities: a counter fires its relay on the last count, once, whoever counts", () => {
   load(2);
-  const step = (i, y) => {
+  const step = (i: number, y: number) => {
     guestPlace(i, 600, y, FLOOR);
     guestFrames(1);
     guestPlace(i, 500 + 50 * i, 600, FLOOR);
@@ -894,7 +916,7 @@ Deno.test("base entities: relays that fire each other stop", () => {
   load();
   guestPlace(0, 700, 800, FLOOR);
   guestFrames(1);
-  const ring = sv.edicts.filter((e) =>
+  const ring = required(sv.edicts, "edicts").filter((e) =>
     prGetString(e.v.targetname) === "ring" && e.v.frame === 1
   );
   assertEqual(ring.length, 1, "the wall was fired");
@@ -905,7 +927,7 @@ Deno.test("base entities: relays that fire each other stop", () => {
   guestPlace(0, 500, 600, FLOOR);
   seconds(0.5);
   const pending = () =>
-    sv.edicts.slice(0, sv.numEdicts).filter((e) =>
+    edicts().filter((e) =>
       e.free === false && prGetString(e.v.classname) === "fire_later"
     ).length;
   for (let i = 0; i < 10; i++) {
@@ -937,8 +959,8 @@ Deno.test("base entities: a trigger_push throws players up, blows them along, or
 
 Deno.test("base entities: a fired light changes its style, and the rest are for the light tool", () => {
   load();
-  assertEqual(entity("light", 1) !== undefined, true, "two lights stay");
-  assertEqual(entity("light", 2), undefined, "and no more");
+  assertEqual(findEntity("light", 1) !== undefined, true, "two lights stay");
+  assertEqual(findEntity("light", 2), undefined, "and no more");
   const { lightstyles } = sv;
   assertEqual(lightstyles[32], "a", "the one that starts off");
   assertEqual(lightstyles[33], "m", "the one that starts on");
@@ -967,9 +989,9 @@ Deno.test("base entities: an ambient sound is sent to who joins, and leaves no e
     const [classname, name, x] of [
       ["ambient_water1", "ambience/water1.wav", 100],
       ["ambient_wind2", "ambience/wind2.wav", 300],
-    ]
+    ] as const
   ) {
-    assertEqual(entity(classname), undefined, classname + " is gone");
+    assertEqual(findEntity(classname), undefined, classname + " is gone");
     const message = new Uint8Array(15);
     const view = new DataView(message.buffer);
     message[0] = svc_spawnstaticsound2;
@@ -1002,9 +1024,10 @@ Deno.test("base entities: a lift, a button and a door with sounds are heard, and
 });
 
 /** The last sky a player was sent: density, red, green, blue and seconds */
-const sky = (i) =>
-  [...guests[i].heard.matchAll(/fog ([\d. ]+)\n/g)].at(-1)[1].split(" ")
-    .map(Number);
+const sky = (i: number) => {
+  const skies = [...guests[i].heard.matchAll(/fog ([\d. ]+)\n/g)];
+  return required(skies.at(-1), "a sky")[1].split(" ").map(Number);
+};
 
 const suns = () => [20, 21, 22].map((style) => sv.lightstyles[style]).join("");
 
@@ -1025,8 +1048,9 @@ Deno.test("base entities: the suns and the sky go round with the day, and who jo
   assert(Math.max(...night.slice(1, 4)) < 0.15, "a dark sky");
   guestJoin(1);
   seconds(0.1);
-  const first = guests[1].heard.match(/fog ([\d. ]+)\n/)[1].split(" ");
-  assertEqual(first.at(-1), "0", "who joins has no noon fading out");
+  const first = required(guests[1].heard.match(/fog ([\d. ]+)\n/), "a sky")[1]
+    .split(" ").map(Number);
+  assertEqual(first.at(-1), 0, "who joins has no noon fading out");
   assert(Math.max(...first.slice(1, 4)) < 0.15, "but the same dark sky");
   seconds(9.5);
   assertEqual(suns()[1], "y", "the dawn's sun");
@@ -1035,8 +1059,8 @@ Deno.test("base entities: the suns and the sky go round with the day, and who jo
 Deno.test("base entities: a map without a day sends who joins its own fog, not the last map's sky", () => {
   load(1, 0.1, "pads");
   assertEqual(sky(0).join(" "), "0 0.3 0.3 0.3 0", "no fog");
-  const ofs = edFindField("fog").ofs;
-  sv.edicts[0]._intView[ofs] = edNewString("0.02 0.1 0.2 0.3");
+  const { ofs } = required(edFindField("fog"), "fog");
+  edicts()[0]._intView[ofs] = edNewString("0.02 0.1 0.2 0.3");
   guestJoin(1);
   seconds(0.1);
   assertEqual(sky(1).map((n) => +n.toFixed(3)).join(" "), "0.02 0.1 0.2 0.3 0");
@@ -1049,7 +1073,7 @@ Deno.test("base entities: the weather clouds over, rains in its brush, thunders 
   const rain = () => {
     const bytes = new Uint8Array(guestDatagrams.splice(0));
     const view = new DataView(bytes.buffer);
-    const found = [];
+    const found: number[][] = [];
     for (let i = 0; i < bytes.length - 26; i++) {
       if (bytes[i] !== svc_temp_entity || bytes[i + 1] !== TEDP_PARTICLERAIN) {
         continue;
@@ -1060,9 +1084,9 @@ Deno.test("base entities: the weather clouds over, rains in its brush, thunders 
     }
     return found;
   };
-  const sounded = (name) => {
+  const sounded = (name: string) => {
     const number = sv.soundPrecache.indexOf("ambience/" + name + ".wav");
-    const entity = sv.edicts.indexOf(weather);
+    const entity = edicts().indexOf(weather);
     return guestDatagrams.some((_, i) =>
       (guestDatagrams[i] | guestDatagrams[i + 1] << 8) >> 3 === entity &&
       guestDatagrams[i + 2] === number
@@ -1103,7 +1127,7 @@ Deno.test("base entities: the weather clouds over, rains in its brush, thunders 
 const ON_PAD = FLOOR + 8;
 const OPEN = 122;
 /** How often a func_wall is fired in n seconds */
-function firings(shown, n) {
+function firings(shown: Edict, n: number): number {
   let fired = 0;
   for (let left = Math.round(n / hostTiming.hostFrametime); left > 0; left--) {
     const before = shown.v.frame;
@@ -1114,7 +1138,7 @@ function firings(shown, n) {
 }
 const doorUp = () => entity("func_door").v.origin[2];
 const pressed = () =>
-  [0, 1, 2].map((n) => entity("func_pad", n)?.v.frame ?? "-").join("");
+  [0, 1, 2].map((n) => findEntity("func_pad", n)?.v.frame ?? "-").join("");
 
 Deno.test("base entities: pads hold a door open while two players stand on them, together or apart", () => {
   for (const apart of [true, false]) {
@@ -1149,7 +1173,7 @@ Deno.test("base entities: pads never need more players than are still on their w
   guestPlace(1, 900, 100, FLOOR); // finishes
   seconds(1);
   assertEqual(wall("all").v.frame, 0, "there is another on their way");
-  guestRunQc(2, qcvm.prGlobalStruct.ClientDisconnect);
+  guestRunQc(2, prGlobalStruct().ClientDisconnect);
   svs.clients[2].active = false;
   seconds(0.5);
   assertEqual(wall("all").v.frame, 1, "until they leave");
@@ -1171,7 +1195,7 @@ Deno.test("base entities: pads go on working when a killtarget has removed one",
   seconds(1);
   guestPlace(2, 900, 900, FLOOR);
   assertEqual(firings(entity("func_wall"), 1), 0, "it isn't fired again");
-  assertEqual(entity("func_pad", 3), undefined, "a pad is gone");
+  assertEqual(findEntity("func_pad", 3), undefined, "a pad is gone");
   assertNear(doorUp(), OPEN, "and the door is held");
 });
 

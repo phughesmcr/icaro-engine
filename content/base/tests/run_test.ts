@@ -12,38 +12,49 @@ import {
   guestRunQc,
   guests,
 } from "../../../tests/support/guests.ts";
+import { required } from "../../../tests/support/required.ts";
 import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { prGetString } from "../../../src/vm/progs_strings.ts";
-import { qcvm } from "../../../src/vm/progs.ts";
+import { prGlobalStruct, qcvm } from "../../../src/vm/progs.ts";
+import type { Edict } from "../../../src/vm/edict_mem.ts";
 import { edFindField, edFindGlobal } from "../../../src/vm/edict.ts";
 import { svCustomizeEntity } from "../../../src/server/candidates.ts";
 import { sv, svCustomstats, svs } from "../../../src/server/state.ts";
 import { svc_intermission } from "../../../src/net/protocol/protocol_defs.ts";
 import { Pak_Write } from "../../../tools/formats/pak.ts";
-import { Room_Build, Room_Parse } from "../gen/room.ts";
+import { Room_Build, Room_Parse, type RoomEntity } from "../gen/room.ts";
+import type { Vec3 } from "../gen/vec.ts";
 
 const FLOOR = 24; // a standing player's origin
-const START = [64, 64, FLOOR];
+const START: Vec3 = [64, 64, FLOOR];
 const TIC = 1 / 64; // a fraction that floats hold
 
-const brush = (classname, x, y, keys = {}, half = 16) => ({
+type Keys = RoomEntity["keys"];
+
+const brush = (
+  classname: string,
+  x: number,
+  y: number,
+  keys: Keys = {},
+  half = 16,
+): RoomEntity => ({
   keys: { classname, ...keys },
   mins: [x - half, y - half, 0],
   maxs: [x + half, y + half, 32],
 });
-const lamp = (targetname) => ({
+const lamp = (targetname: string): RoomEntity => ({
   keys: { classname: "func_wall", targetname },
   mins: [1000, 1000, 200],
   maxs: [1010, 1010, 210],
 });
-const pickup = (x, y, keys = {}) => ({
+const pickup = (x: number, y: number, keys: Keys = {}): RoomEntity => ({
   keys: { classname: "item_pickup", origin: `${x} ${y} 24`, ...keys },
 });
 
-const CHECKPOINTS = [
+const CHECKPOINTS: readonly RoomEntity[] = [
   brush("trigger_checkpoint", 300, 100, { angle: "90" }),
   brush("trigger_checkpoint", 300, 300, { target: "mark", message: "Halfway" }),
   {
@@ -213,10 +224,10 @@ const MAPS = {
     brush("trigger_invite", 300, 300),
     brush("trigger_once", 600, 600, { killtarget: "spot" }),
   ],
-};
+} satisfies Record<string, readonly RoomEntity[]>;
 
 await serverRealm({ argv: ["-listen", "4"] });
-comAddPack(
+comAddPack(required(
   await comOpenBlobPak(
     new Blob([Pak_Write(
       Object.entries(MAPS).map(([name, entities]) => ({
@@ -235,11 +246,12 @@ comAddPack(
     )]),
     "pak1.pak",
   ),
-);
+  "pak1.pak",
+));
 cvarSetValue("deathmatch", 0);
 cvarSetValue("coop", 1);
 
-function load(map, players = 1) {
+function load(map: keyof typeof MAPS, players = 1): void {
   for (const client of svs.clients) client.active = false;
   spawnMap(map);
   hostTiming.hostFrametime = TIC;
@@ -247,28 +259,32 @@ function load(map, players = 1) {
   seconds(0.25);
 }
 
-const seconds = (n) => guestFrames(Math.round(n / TIC));
+const seconds = (n: number) => guestFrames(Math.round(n / TIC));
 
-function visit(i, x, y, z = FLOOR) {
+function visit(i: number, x: number, y: number, z = FLOOR): void {
   guestPlace(i, x, y, z);
   guestFrames(1);
 }
 
-const field = (ent, name) => ent._floatView[edFindField(name).ofs];
-const player = (i, name) => field(guestEdict(i), name);
-const global = (name) => qcvm.prGlobalsFloat[edFindGlobal(name).ofs];
-const origin = (i) => [...guestEdict(i).v.origin];
+const fieldOfs = (name: string) => required(edFindField(name), name).ofs;
+const field = (ent: Edict, name: string) => ent._floatView[fieldOfs(name)];
+const player = (i: number, name: string) => field(guestEdict(i), name);
+const global = (name: string) =>
+  qcvm.prGlobalsFloat[required(edFindGlobal(name), name).ofs];
+const origin = (i: number) => [...guestEdict(i).v.origin];
 const isDuring = () => global("results_at") > 0;
-const leave = (i) => {
-  guestRunQc(i, qcvm.prGlobalStruct.ClientDisconnect);
+const leave = (i: number) => {
+  guestRunQc(i, prGlobalStruct().ClientDisconnect);
   svs.clients[i].active = false;
 };
 const entities = () =>
-  sv.edicts.slice(0, sv.numEdicts).filter((e) => e.free === false);
-const named = (targetname) =>
+  required(sv.edicts, "edicts").slice(0, sv.numEdicts)
+    .filter((e) => e.free === false);
+const find = (targetname: string) =>
   entities().find((e) => prGetString(e.v.targetname) === targetname);
+const named = (targetname: string) => required(find(targetname), targetname);
 
-function assertAt(i, [x, y, z], what, slack = 1) {
+function assertAt(i: number, [x, y, z]: Vec3, what: string, slack = 1): void {
   const at = origin(i);
   assert(
     Math.hypot(at[0] - x, at[1] - y) <= slack && Math.abs(at[2] - z) <= 4,
@@ -308,7 +324,7 @@ Deno.test("base runs: a player who falls goes back to the last checkpoint they t
   visit(0, 400, 300);
   visit(0, 300, 300);
   visit(0, 900, 900);
-  guestRunQc(0, qcvm.prGlobalStruct.ClientKill);
+  guestRunQc(0, prGlobalStruct().ClientKill);
   seconds(0.5);
   assertAt(0, [400, 300, FLOOR], "kill does the same");
   assertEqual(svCustomstats.length, 0, "a map with no clock sends none");
@@ -481,14 +497,14 @@ Deno.test("base runs: the first to finish starts the countdown, and then everyon
     "the others are told: " + guests[1].heard,
   );
   assertEqual(named("flag").v.frame, 1, "its target is fired");
-  assertEqual(named("line"), undefined, "and it can remove itself");
+  assertEqual(find("line"), undefined, "and it can remove itself");
 
   seconds(4.5);
   assertEqual(isDuring(), false, "the other has 5 seconds");
   guests[0].heard = guests[1].heard = "";
   visit(0, 64, 64);
   assertEqual(player(0, "run_clock"), time, "a finished run stays finished");
-  const told = (i) =>
+  const told = (i: number) =>
     guests[i].heard.includes(String.fromCharCode(svc_intermission));
   assert(!told(0) && !told(1), "nobody is told yet");
   seconds(0.7);
@@ -558,11 +574,14 @@ Deno.test("base runs: a pickup that a killtarget removes is no longer counted", 
 
 Deno.test("base runs: a pickup with spawnflag 1 is there for every player once", () => {
   load("pickups", 2);
-  const ofs = edFindField("customizeentityforclient").ofs;
-  const coin = entities().find((e) =>
-    prGetString(e.v.classname) === "item_pickup" && e.v.spawnflags === 1
+  const ofs = fieldOfs("customizeentityforclient");
+  const coin = required(
+    entities().find((e) =>
+      prGetString(e.v.classname) === "item_pickup" && e.v.spawnflags === 1
+    ),
+    "an item_pickup with spawnflag 1",
   );
-  const seen = (i) =>
+  const seen = (i: number) =>
     svCustomizeEntity(coin._intView[ofs], coin, guestEdict(i));
   visit(0, 300, 300);
   seconds(0.2);
@@ -587,7 +606,8 @@ Deno.test("base runs: a pickup with spawnflag 1 is there for every player once",
 
 Deno.test("base runs: a trigger_invite opens the invite screen for whoever walks in, once each time", () => {
   load("invites", 2);
-  const asked = (i) => guests[i].heard.split("menu_invite\n").length - 1;
+  const asked = (i: number) =>
+    guests[i].heard.split("menu_invite\n").length - 1;
 
   visit(0, 300, 100);
   seconds(1);

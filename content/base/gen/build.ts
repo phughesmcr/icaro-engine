@@ -32,7 +32,7 @@ import type { Sources } from "./sources.ts";
  * Quake's id1, so -game <mod> stacks icaro/<mod> on icaro/icaro/ (decided
  * 2026-12-18; docs/wiki/base-content.md, Decisions). src/platform/deno/game_data.ts
  * (GD_BASE_PAK) and url_config.ts (?base=icaro) repeat them, because neither can
- * import tools/; content/base/tests/wiring_test.js checks that they agree.
+ * import tools/; content/base/tests/wiring_test.ts checks that they agree.
  */
 export const BASE_PAK_PATH = "icaro/icaro/pak0.pak";
 
@@ -88,7 +88,7 @@ export function Base_Progs(sources: Sources): Uint8Array {
 /**
  * The file that names the game module the base plays with, Icaro's own
  * (src/games/icaro/), and says the base is not id's data (GAME_MODULE_FILE in
- * src/fs/game_files.ts, which content/base/tests/build_test.js checks against this). A game
+ * src/fs/game_files.ts, which content/base/tests/build_test.ts checks against this). A game
  * directory on the base gets the same module unless its own pak has the file.
  */
 export const BASE_MODULE_FILE = "icaro-module.txt";

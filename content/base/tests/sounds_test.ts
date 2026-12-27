@@ -21,7 +21,7 @@ const pakBytes = Base_Build(sources);
 const pack = comLoadPackFile("base.pak", pakBytes.buffer.slice(0));
 
 /** A file of the pak, as the engine's COM_LoadFile would give it */
-function packFile(name) {
+function packFile(name: string): Uint8Array {
   const f = pack.files.find((e) => e.name === name);
   if (f === undefined) throw new Error(name + " is not in the pak");
   return pakBytes.subarray(f.filepos, f.filepos + f.filelen);
@@ -35,7 +35,7 @@ Deno.test("base sounds: every sound the engine or the progs name is in the pak",
   // without one here fails: buffer.ts (chat), output.ts (ambience),
   // the menu files (menu sounds), temp_entities.ts (temporary entities) and
   // the base's QuakeC (map entities)
-  const found = new Set();
+  const found = new Set<string>();
   for (
     const file of [
       "src/console/buffer.ts",
@@ -133,7 +133,7 @@ Deno.test("base sounds: the cue chunk carries the loop start GetWavinfo reads", 
 });
 
 /** The data chunk of a clip Wav_Write made */
-function dataOf(name) {
+function dataOf(name: string): Uint8Array {
   const wav = packFile(name);
   const info = getWavInfo(name, wav);
   return wav.subarray(info.dataofs, info.dataofs + info.samples);
@@ -279,7 +279,7 @@ Deno.test("base sounds: the synthesiser renders what a description says", () => 
 });
 
 Deno.test("base sounds: bad descriptions and stray sources fail the build", () => {
-  const bad = (clip) => () => Synth_Render("bad.json", clip);
+  const bad = (clip: unknown) => () => Synth_Render("bad.json", clip);
   assertThrows(bad({ layers: [] }), /duration/, "no duration");
   assertThrows(bad({ duration: 1 }), /needs layers/, "no layers");
   assertThrows(
@@ -291,6 +291,16 @@ Deno.test("base sounds: bad descriptions and stray sources fail the build", () =
     bad({ duration: 1, layers: [{ wave: "sine", freq: "high" }] }),
     /freq must be/,
     "bad freq",
+  );
+  assertThrows(
+    bad({ duration: 1, layers: [null] }),
+    /a layer must be an object/,
+    "a null layer",
+  );
+  assertThrows(
+    bad({ duration: 1, layers: [{ wave: "sine", freq: 1, tremolo: 5 }] }),
+    /tremolo must be an object/,
+    "a tremolo that is a number",
   );
   assertThrows(
     bad({ duration: 1, layers: [{ wave: "sine", freq: 1, length: 2 }] }),

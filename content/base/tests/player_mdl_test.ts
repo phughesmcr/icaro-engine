@@ -5,6 +5,7 @@
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { handPack } from "../../../tests/support/hand_pack.ts";
+import { aliasOf } from "../../../tests/support/model_parts.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -62,7 +63,8 @@ Deno.test("base player.mdl: frames, mesh winding and skin ranges", () => {
 
   // the colours the engine translates for the player: the shirt (16-31)
   // and the trousers (96-111), and nothing else of the skin in them
-  const count = (lo, hi) => mdl.skin.filter((p) => p >= lo && p <= hi).length;
+  const count = (lo: number, hi: number) =>
+    mdl.skin.filter((p) => p >= lo && p <= hi).length;
   assert(count(16, 31) > 200, "shirt pixels: " + count(16, 31));
   assert(count(96, 111) > 100, "trousers pixels: " + count(96, 111));
 });
@@ -76,7 +78,7 @@ Deno.test("base player.mdl: the engine's loader reads the mesh and the skin", ()
   }));
   const mod = model_mod.modForName(PLAYER_MDL_NAME, true);
   assertEqual(mod.type, types_mod.mod_alias, "an alias model");
-  const hdr = model_mod.modExtradata(mod);
+  const hdr = aliasOf(model_mod.modExtradata(mod));
   assertEqual(hdr.numframes, parsed.frames.length, "frames");
   assertEqual(hdr.numverts, parsed.verts.length, "verts");
   assertEqual(hdr.numtris, parsed.tris.length, "tris");

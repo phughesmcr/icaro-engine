@@ -28,8 +28,8 @@ const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
 // The player's own files: quake.rc execs them, and they are not base content
 const PLAYER_FILES = /^couldn't exec (config|autoexec)\.cfg\n$/;
 
-const lines = [];
-const sysErrors = [];
+const lines: string[] = [];
+const sysErrors: string[] = [];
 conSetAgentHook((text) => lines.push(text));
 sysSetErrorDisplay((message) => sysErrors.push(message));
 
@@ -82,7 +82,7 @@ Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
   assertEqual(problems.join(""), "", "console warnings");
 });
 
-// menus_test.js and gfx_test.js check each picture's size and
+// menus_test.ts and gfx_test.ts check each picture's size and
 // pixels; these check the booted engine finds and reads them
 Deno.test("base boot: the HUD and console pictures load through the wad", () => {
   const before = lines.length;
@@ -140,7 +140,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
       file.data.byteOffset,
       file.size,
     );
-    // sounds_test.js checks the format and loop points
+    // sounds_test.ts checks the format and loop points
     const info = getWavInfo(name, wav);
     assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }

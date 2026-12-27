@@ -2,7 +2,7 @@
 // format, conchars, the WAD2 writer (round-tripped through src/fs/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
-import { assertEqual } from "../../../tests/support/assert.ts";
+import { assertEqual, assertExists } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import {
   wCleanupName,
@@ -20,7 +20,8 @@ import {
   SHADOW,
 } from "../gen/conchars.ts";
 import { Gfx_Build } from "../gen/gfx.ts";
-import { Glyphs_Parse } from "../gen/glyphs.ts";
+import { Glyphs_Get, Glyphs_Parse } from "../gen/glyphs.ts";
+import { Source_Get } from "../gen/lump.ts";
 import { Png_Encode } from "../../../tools/formats/png.ts";
 import { Render_Art } from "../gen/render.ts";
 import { Base_ReadSources } from "../gen/sources.ts";
@@ -28,19 +29,20 @@ import { WAD_TYP_QPIC, Wad_Write } from "../../../tools/formats/wad.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
-function throws(fn, pattern, message) {
+function throws(fn: () => void, pattern: RegExp, message: string): void {
   try {
     fn();
   } catch (e) {
-    if (pattern.test(e.message) === false) {
-      throw new Error(`${message}: wrong error: ${e.message}`);
+    const text = e instanceof Error ? e.message : String(e);
+    if (pattern.test(text) === false) {
+      throw new Error(`${message}: wrong error: ${text}`);
     }
     return;
   }
   throw new Error(message + ": did not throw");
 }
 
-function sameBytes(a, b) {
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
@@ -55,22 +57,28 @@ const A_ROWS = [
   "........",
 ];
 
-function glyphText(code, rows, label = "") {
+function glyphText(
+  code: number | string,
+  rows: readonly string[],
+  label = "",
+): string {
   return "glyph " + code + (label === "" ? "" : " " + label) + "\n" +
     rows.join("\n") + "\n";
 }
 
 // The committed source, and all of it, as a Map of codes to rows
 const sources = Base_ReadSources(BASE_DIR);
-const GLYPH_TEXT = new TextDecoder().decode(sources.get("fonts/small.glyphs"));
-const PALETTE = sources.get("gfx/palette.lmp");
+const GLYPH_TEXT = new TextDecoder().decode(
+  Source_Get(sources, "fonts/small.glyphs"),
+);
+const PALETTE = Source_Get(sources, "gfx/palette.lmp");
 
 Deno.test("glyphs: a grid parses to its bits, in decimal or hex, with a label", () => {
   const text = "; a comment\n\n" + glyphText("0x41", A_ROWS, "A") +
     "\n" + glyphText(66, A_ROWS) + "glyph 0xFF\n" + A_ROWS.join("\n") + "\n";
   const glyphs = Glyphs_Parse(text);
   assertEqual(glyphs.size, 3, "glyphs");
-  const a = glyphs.get(0x41);
+  const a = Glyphs_Get(glyphs, 0x41);
   assertEqual(a.length, 64, "64 bits");
   assertEqual(a.slice(0, 8).join(""), "01110000", "row 0");
   assertEqual(a.slice(24, 32).join(""), "11111000", "row 3");
@@ -81,7 +89,7 @@ Deno.test("glyphs: a grid parses to its bits, in decimal or hex, with a label", 
 Deno.test("glyphs: CR line ends and no final newline are fine", () => {
   const text = glyphText(65, A_ROWS).replaceAll("\n", "\r\n").trimEnd();
   assertEqual(
-    Glyphs_Parse(text).get(65).slice(0, 8).join(""),
+    Glyphs_Get(Glyphs_Parse(text), 65).slice(0, 8).join(""),
     "01110000",
     "row 0",
   );
@@ -91,7 +99,7 @@ Deno.test("glyphs: '#' starts no comment, ';' only at a line start", () => {
   // a row of '#' is a row, not a comment
   const rows = Array(8).fill("########");
   assertEqual(
-    Glyphs_Parse(glyphText(1, rows)).get(1).every((v) => v === 1),
+    Glyphs_Get(Glyphs_Parse(glyphText(1, rows)), 1).every((v) => v === 1),
     true,
     "all ink",
   );
@@ -177,12 +185,12 @@ Deno.test("glyphs: the committed source is exactly printable ASCII", () => {
   assertEqual(glyphs.size, GLYPH_LAST - GLYPH_FIRST + 1, "95 glyphs");
   for (let code = GLYPH_FIRST; code <= GLYPH_LAST; code++) {
     assertEqual(glyphs.has(code), true, "glyph " + code);
-    const ink = glyphs.get(code).reduce((n, v) => n + v, 0);
+    const ink = Glyphs_Get(glyphs, code).reduce((n, v) => n + v, 0);
     if (code === 0x20) assertEqual(ink, 0, "space is blank");
     else if (ink < 1) throw new Error("glyph " + code + " is blank");
   }
   // every printable glyph is distinct from the others
-  const seen = new Map();
+  const seen = new Map<string, number>();
   for (const [code, bits] of glyphs) {
     const key = bits.join("");
     if (seen.has(key)) {
@@ -194,7 +202,7 @@ Deno.test("glyphs: the committed source is exactly printable ASCII", () => {
   }
 });
 
-function cell(chars, code) {
+function cell(chars: Uint8Array, code: number): Uint8Array[] {
   const out = [];
   const ox = (code & 15) * 8, oy = (code >> 4) * 8;
   for (let y = 0; y < 8; y++) {
@@ -203,7 +211,7 @@ function cell(chars, code) {
   return out;
 }
 
-function inkOf(chars, code) {
+function inkOf(chars: Uint8Array, code: number): number {
   return cell(chars, code).flatMap((r) => [...r]).filter((v) => v !== 0).length;
 }
 
@@ -229,7 +237,7 @@ Deno.test("conchars: 128x128, transparent 0, plain text in the grey ramp", () =>
   const a = cell(chars, 65);
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
-      const on = glyphs.get(65)[y * 8 + x] === 1;
+      const on = Glyphs_Get(glyphs, 65)[y * 8 + x] === 1;
       assertEqual(a[y][x] === INK, on, "A ink at " + x + "," + y);
     }
   }
@@ -326,11 +334,11 @@ Deno.test("conchars: a missing or extra glyph is refused", () => {
   }
 });
 
-function entryNames(wad) {
+function entryNames(wad: Uint8Array): string[] {
   const view = new DataView(wad.buffer, wad.byteOffset, wad.byteLength);
   const count = view.getInt32(4, true);
   const dir = view.getInt32(8, true);
-  const names = [];
+  const names: string[] = [];
   for (let i = 0; i < count; i++) {
     let name = "";
     for (let j = 0; j < 16 && wad[dir + i * 32 + 16 + j] !== 0; j++) {
@@ -413,7 +421,11 @@ Deno.test("wad: the padding is zero, the order of input does not matter", () => 
 });
 
 Deno.test("wad: bad names, types and duplicates are refused", () => {
-  const lump = (name, type = 66) => ({ name, type, data: new Uint8Array(1) });
+  const lump = (name: string, type = 66) => ({
+    name,
+    type,
+    data: new Uint8Array(1),
+  });
   const bads = ["", "Upper", "has space", "a-b", "a*", "x".repeat(16), "café"];
   for (const bad of bads) {
     throws(() => Wad_Write([lump(bad)]), /bad lump name/, JSON.stringify(bad));
@@ -435,7 +447,7 @@ Deno.test("wad: bad names, types and duplicates are refused", () => {
 });
 
 /** A qpic's width, height and indices */
-function qpic(bytes) {
+function qpic(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getInt32(0, true);
   const height = view.getInt32(4, true);
@@ -445,7 +457,7 @@ function qpic(bytes) {
 
 Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's sizes", () => {
   const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
-  // the HUD lumps are in it too (menus_test.js)
+  // the HUD lumps are in it too (menus_test.ts)
   const names = entryNames(gfx.wad);
   for (const name of ["backtile", "conchars", "disc", "net", "turtle"]) {
     assertEqual(names.includes(name), true, name + " is in gfx.wad");
@@ -467,7 +479,7 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
     assertEqual(new Set(pic.data).size > 2, true, name + " has detail");
   }
 
-  // the menu, screen and help pictures follow it (menus_test.js)
+  // the menu, screen and help pictures follow it (menus_test.ts)
   assertEqual(gfx.lmps[0].name, "gfx/conback.lmp", "first loose file");
   const conback = qpic(gfx.lmps[0].data);
   assertEqual(conback.width + "x" + conback.height, "320x200", "conback");
@@ -477,7 +489,7 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
 Deno.test("gfx: the pics use transparency where they should", () => {
   const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
   wLoadWadFile(gfx.wad.slice().buffer);
-  const pic = (name) => {
+  const pic = (name: string) => {
     const v = wGetLumpName(name);
     return qpic(v.data.subarray(v.offset, v.offset + v.size));
   };
@@ -532,7 +544,7 @@ Deno.test("png: Png_Encode writes a valid PNG", async () => {
   assertEqual(png[24] + "," + png[25], "8,2", "8-bit RGB");
 
   // walk the chunks: IHDR, IDAT, IEND, each with a correct CRC
-  const types = [];
+  const types: string[] = [];
   let pos = 8;
   let idat = null;
   while (pos < png.length) {
@@ -554,6 +566,7 @@ Deno.test("png: Png_Encode writes a valid PNG", async () => {
   }
   assertEqual(types.join(), "IHDR,IDAT,IEND", "chunks");
 
+  assertExists(idat, "an IDAT chunk");
   // the pixels come back out of the zlib stream, a filter byte per row
   const raw = new Uint8Array(
     await new Response(
@@ -588,7 +601,7 @@ Deno.test("png: Render_Art renders every picture sheet", async () => {
     ].join(),
     "files",
   );
-  const dims = (png) => {
+  const dims = (png: Uint8Array) => {
     const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
     return v.getUint32(16) + "x" + v.getUint32(20);
   };
