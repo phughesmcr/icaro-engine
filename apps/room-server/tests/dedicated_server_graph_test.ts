@@ -3,10 +3,14 @@
 // reads, from apps/room-server/game_server.ts. The host reaches the client only
 // through the ClientHost port (src/host/client_port.ts), which game_server.ts
 // leaves unset. The agent (apps/headless/agent/) is the same: the dedicated
-// server doesn't load it. The lobby server and tools/fetch_data.js (the
-// fetch-data graph) import no three module either.
+// server doesn't load it. The lobby server, the lobby Worker and
+// tools/fetch_data.ts (the fetch-data graph) import no three module either;
+// threeImports() parses those files itself, as layer_graph.ts skips most.
 
-import { relativeImports } from "../../../tests/support/import_graph.ts";
+import {
+  relativeImports,
+  threeImports,
+} from "../../../tests/support/import_graph.ts";
 import { analyse, type LayerAnalysis } from "../../../tools/layer_graph.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
@@ -171,17 +175,46 @@ Deno.test("the server Worker's import graph has no client or agent module", () =
 });
 
 Deno.test("the lobby server and the fetch-data graph import no three module", () => {
-  const result = analyse();
-  for (
-    const entry of [
-      "apps/lobby/local_lobby.ts",
-      "tools/fetch_data.js",
-    ]
-  ) {
-    const seen = reachable(result.edges, entry);
-    const three = result.three.filter((f) => seen.has(f));
-    if (three.length > 0) {
-      throw new Error(`${entry} imports three: ${three.join(", ")}`);
+  // Each entry, with files the walk must reach
+  const entries: [entry: string, reached: string[]][] = [
+    ["apps/lobby/local_lobby.ts", [
+      "apps/lobby/worker/src/lobby_core.ts",
+      "apps/lobby/lobby_rtc.ts",
+    ]],
+    ["apps/lobby/worker/src/worker.ts", [
+      "apps/lobby/worker/src/lobby_core.ts",
+      "apps/lobby/worker/src/gate.ts",
+    ]],
+    ["tools/fetch_data.ts", ["src/platform/deno/data_dir.ts"]],
+  ];
+  for (const [entry, reached] of entries) {
+    const { seen, chains } = threeImports(entry);
+    for (const f of reached) {
+      if (!seen.has(f)) {
+        throw new Error("the walk from " + entry + " misses " + f);
+      }
+    }
+    if (chains.length > 0) {
+      throw new Error(entry + " imports three: " + chains.join(", "));
+    }
+
+    // The check catches an import of three in the entry and in each of those
+    for (const f of [entry, ...reached]) {
+      const text = Deno.readTextFileSync(ROOT + f);
+      for (const extra of ['import "three";', 'import("three/webgpu");']) {
+        const found =
+          threeImports(entry, new Map([[f, text + "\n" + extra + "\n"]]))
+            .chains;
+        if (
+          found.length !== 1 || !found[0].startsWith(entry) ||
+          !found[0].endsWith(f)
+        ) {
+          throw new Error(
+            extra + " in " + f + " went unnoticed from " + entry + ": " +
+              JSON.stringify(found),
+          );
+        }
+      }
     }
   }
 });

@@ -1,7 +1,7 @@
 // Origin: Icaro; WinQuake/menu.c
 // Icaro's menus: one main menu that starts, loads and saves a game itself, the
 // credits, and what the shared screens (src/games/shared/menu_*.ts) take from
-// the game (icaroMenus). The pictures are Icaro's base's (content/base/gen/menus.js).
+// the game (icaroMenus). The pictures are Icaro's base's (content/base/gen/menus.ts).
 
 import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";

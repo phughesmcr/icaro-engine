@@ -7,7 +7,7 @@
  * devCheckWrite first, and so does a session's eval.
  *
  * Nothing the game reaches may import this folder: no console command, cvar,
- * QuakeC builtin or protocol message leads here (tools/tests/dev_run_test.js walks
+ * QuakeC builtin or protocol message leads here (tools/tests/dev_run_test.ts walks
  * the import graph). Web-only.
  */
 

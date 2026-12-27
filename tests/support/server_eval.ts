@@ -10,9 +10,10 @@ interface ServerModules {
   "src/net/msg_write.ts": typeof import("../../src/net/msg_write.ts");
   "src/server/serverinfo.ts": typeof import("../../src/server/serverinfo.ts");
   "src/server/state.ts": typeof import("../../src/server/state.ts");
+  "src/vm/progs_strings.ts": typeof import("../../src/vm/progs_strings.ts");
 }
 
-type LoadModule = <P extends keyof ServerModules>(
+export type LoadModule = <P extends keyof ServerModules>(
   path: P,
 ) => Promise<ServerModules[P]>;
 
