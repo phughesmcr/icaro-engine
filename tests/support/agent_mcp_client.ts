@@ -40,7 +40,13 @@ export interface RpcMessage<R = unknown> {
 
 /** A tools/call result. S is the parts of its structured output that are read */
 export interface ToolResult<S = unknown> {
-  content: { type: string; text: string }[];
+  /** an image has data (base64) and mimeType in place of text */
+  content: {
+    type: string;
+    text: string;
+    data?: string;
+    mimeType?: string;
+  }[];
   isError?: boolean;
   structuredContent?: S & { schema?: string };
 }

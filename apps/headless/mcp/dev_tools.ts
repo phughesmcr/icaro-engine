@@ -16,7 +16,7 @@
 // only. The scripts' free ops (dev, eval, serverEval) have no tool.
 //
 // This module imports no engine and no dev module: the import-graph test
-// (tools/tests/dev_run_test.js) walks it from agent_mcp.ts.
+// (tools/tests/dev_run_test.ts) walks it from agent_mcp.ts.
 
 import * as z from "zod";
 import { AGENT_MCP_BASES } from "./content.ts";
