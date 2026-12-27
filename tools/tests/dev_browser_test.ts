@@ -18,15 +18,18 @@ import {
   Dev_CheckMounted,
   Dev_ContentFiles,
   Dev_LoopbackOrigin,
+  Dev_ObserveArgs,
   Dev_OffLoopback,
   Dev_RequirePaks,
   Dev_ShotPath,
+  Dev_StepArgs,
 } from "../dev/browser_backend.ts";
 import { dev_args, dev_options } from "../dev/run.ts";
 import { required } from "../../tests/support/required.ts";
 import { stubGlobal } from "../../tests/support/stub_global.ts";
 import type { BrowserEndProbe } from "./fixtures/browser_end_probe.ts";
 import type { LoopbackBlockProbe } from "./fixtures/loopback_block_probe.ts";
+import type { OpArgsProbe } from "./fixtures/op_args_probe.ts";
 import type { ScreenshotProbe, Shot } from "./fixtures/screenshot_probe.ts";
 
 /** What a probe prints when there is no Chromium */
@@ -90,6 +93,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
     [{ renderer: "webgl2" }, /renderer is one of/],
     [{ size: [640] }, /size is/],
     [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
+    [{ ref: 5 }, /bad ref 5/],
     [{ checkout: "other" }, /absolute path/],
     [{ headed: "yes" }, /headed is true or false/],
   ];
@@ -99,6 +103,103 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       pattern,
       JSON.stringify(options),
     );
+  }
+});
+
+Deno.test("dev browser: open takes one object, not a list", async () => {
+  const root = new URL("../../", import.meta.url);
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
+  try {
+    const { command, args } = dev_backend("browser", dir, root);
+    await using child = new Deno.Command(command, {
+      args,
+      cwd: fileURLToPath(root),
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "null",
+    }).spawn();
+    const input = child.stdin.getWriter();
+    const requests = [
+      { id: 1, op: "open", args: [["icaro"]] },
+      { id: 2, op: "close", args: [] },
+    ];
+    for (const request of requests) {
+      await input.write(
+        new TextEncoder().encode(JSON.stringify(request) + "\n"),
+      );
+    }
+    await input.close();
+    const replies = (await new Response(child.stdout).text()).trim().split("\n")
+      .map((line) => JSON.parse(line));
+    assertJson(
+      replies.find((r) => r.id === 1),
+      { id: 1, ok: false, error: "open: the arguments are one object" },
+      "refused",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("dev browser: step refuses a field of another type", () => {
+  const step = {
+    tics: 36,
+    buttons: ["forward", "attack"],
+    yaw: 10,
+    pitch: -5,
+    face: 90,
+    impulse: 2,
+    hold: true,
+    format: "json",
+    ents: 5,
+    map: 21,
+  };
+  assertJson(Dev_StepArgs(step), step, "every field");
+  assertJson(Dev_StepArgs({}), {}, "none");
+  assertJson(Dev_StepArgs({ buttons: null }), { buttons: null }, "released");
+  assertJson(Dev_StepArgs({ buttons: "jump" }), { buttons: "jump" }, "one");
+  for (const map of [true, false]) {
+    assertJson(Dev_StepArgs({ map }), { map }, "a map of the default size");
+  }
+  const left_out = ["map", "ents", "yaw", "pitch", "face", "impulse", "hold"];
+  for (const name of left_out) {
+    assertJson(Dev_StepArgs({ [name]: null }), {}, name + ": null");
+  }
+  const refused: [args: Record<string, unknown>, pattern: RegExp][] = [
+    [{ yaw: "10" }, /yaw is a number/],
+    [{ tics: null }, /tics is a number/],
+    [{ map: "21" }, /map is a number/],
+    [{ ents: "5" }, /ents is a number/],
+    [{ buttons: 1 }, /buttons is a string or a list/],
+    [{ buttons: ["jump", 1] }, /buttons is a string or a list/],
+    [{ hold: "yes" }, /hold is true or false/],
+    [{ format: "xml" }, /format is text or json/],
+  ];
+  for (const [args, pattern] of refused) {
+    assertThrows(() => Dev_StepArgs(args), pattern, JSON.stringify(args));
+  }
+});
+
+Deno.test("dev browser: observe refuses a field of another type", () => {
+  const taken = [
+    {},
+    { ents: 5, map: 21, since: 0 },
+    { map: true },
+    { map: false },
+  ];
+  for (const args of taken) {
+    assertJson(Dev_ObserveArgs(args), args, "taken");
+  }
+  assertJson(Dev_ObserveArgs({ map: null, ents: null }), {}, "left out");
+  const refused: [args: Record<string, unknown>, pattern: RegExp][] = [
+    [{ map: "21" }, /observe: map is a number/],
+    [{ ents: "5" }, /observe: ents is a number/],
+    [{ since: "0" }, /since is a whole number from 0/],
+    [{ since: 1.5 }, /since is a whole number from 0/],
+    [{ since: -1 }, /since is a whole number from 0/],
+  ];
+  for (const [args, pattern] of refused) {
+    assertThrows(() => Dev_ObserveArgs(args), pattern, JSON.stringify(args));
   }
 });
 
@@ -247,6 +348,39 @@ Deno.test("dev browser: screenshot returns the view as an image, scaled", async 
   assert(result.written === true, "file wrote its PNG");
   assert(/is there: pick another name/.test(result.again.text), "no overwrite");
   assert(result.bad.isError === true, "scale 0");
+});
+
+// The ops themselves check their arguments, through a real session. In its own
+// process, as Chromium needs -A; CI has no Chromium, so there it is skipped.
+Deno.test("dev browser: a session's step and observe check their arguments", async () => {
+  const out = await new Deno.Command("deno", {
+    args: [
+      "run",
+      "-A",
+      fileURLToPath(new URL("fixtures/op_args_probe.ts", import.meta.url)),
+    ],
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const decoder = new TextDecoder();
+  assert(out.success, decoder.decode(out.stderr));
+  const result: Skipped | OpArgsProbe[] = JSON.parse(
+    decoder.decode(out.stdout),
+  );
+  if ("skip" in result) {
+    console.log("skipped: " + result.skip);
+    return;
+  }
+  assertJson(result.map((r) => r.answer), [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "step: yaw is a number",
+    "observe: ents is a number",
+    "observe: since is a whole number from 0",
+  ], JSON.stringify(result));
 });
 
 // The probe opens a browser session and ends it once Vite runs: by the

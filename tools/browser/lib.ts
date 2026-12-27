@@ -82,11 +82,11 @@ interface PageRenderer {
 
 declare global {
   interface Window {
-    /** Set for debugging (engine_start.ts, gpu_time.ts) */
-    renderer: PageRenderer;
-    gpu_time: typeof gputime;
+    /** Set for debugging (engine_start.ts, gpu_time.ts) as the engine starts */
+    renderer?: PageRenderer;
+    gpu_time?: typeof gputime;
     /** gpuErrorProbe's */
-    __smokeGpuErrors: string[];
+    __smokeGpuErrors?: string[];
     __smokePipelines: string[];
     __smokePipelinesPending: number;
     /** devSrcProbe's: the URL of src/, ending in "/" */
@@ -642,14 +642,15 @@ export function gpuErrorProbe(): void {
     const device = await requestDevice.apply(this, args);
     device.addEventListener("uncapturederror", (event) => {
       const { error } = event;
-      window.__smokeGpuErrors.push(
+      // drained by a new list in its place, so not kept in a constant
+      (window.__smokeGpuErrors ??= []).push(
         error.constructor.name + ": " + error.message,
       );
     });
     device.lost.then((info) => {
       // destroy() on teardown is expected; any other reason isn't
       if (info.reason !== "destroyed") {
-        window.__smokeGpuErrors.push(
+        (window.__smokeGpuErrors ??= []).push(
           "device lost: " + info.reason + " " + info.message,
         );
       }
@@ -877,9 +878,11 @@ export async function waitForEngine(
 }
 
 export function backendOf(page: Page): Promise<RendererName> {
-  return page.evaluate(() =>
-    window.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
-  );
+  return page.evaluate(() => {
+    const renderer = window.renderer;
+    if (renderer === undefined) throw new Error("no window.renderer");
+    return renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl";
+  });
 }
 
 export async function openGame(
@@ -930,9 +933,14 @@ export async function waitFrames(
   count: number,
   timeout = 60_000,
 ): Promise<void> {
-  const first = await page.evaluate(() => window.renderer.info.frame);
+  const first = await page.evaluate(() => {
+    const renderer = window.renderer;
+    if (renderer === undefined) throw new Error("no window.renderer");
+    return renderer.info.frame;
+  });
   await page.waitForFunction(
     ([first, count]) =>
+      window.renderer !== undefined &&
       window.renderer.info.frame >= first + count &&
       window.renderer.info.render.drawCalls > 0,
     [first, count],

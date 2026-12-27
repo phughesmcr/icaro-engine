@@ -292,7 +292,7 @@ export async function session_child_open(
 
 // OPS
 
-type View = { ents?: number; map?: number; truth?: boolean };
+type View = { ents?: number; map?: boolean | number; truth?: boolean };
 type Args = Record<string, unknown>;
 
 // What an observation reports: truth only when asked for (play), and in

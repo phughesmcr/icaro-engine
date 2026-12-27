@@ -72,7 +72,7 @@ export interface SessionOps {
 
 declare global {
   /** Missing until Dev_SessionOps has run, and again in a reloaded page */
-  var __icaroDev: SessionOps;
+  var __icaroDev: SessionOps | undefined;
 }
 
 /**
@@ -90,6 +90,8 @@ export async function Dev_SessionOps(
 ): Promise<void> {
   // Highest step in one call: agentStep clamps to it, this refuses instead
   const MAX_TICS = 72 * 60;
+  // any: the path is made at run time, so TypeScript can't know the module.
+  // Each caller gives the result its module's type.
   const engine = (path: string) => import(src + path);
   const con: typeof import("../../src/console/console.ts") = await engine(
     "console/console.ts",
