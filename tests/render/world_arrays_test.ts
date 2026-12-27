@@ -1,5 +1,5 @@
 // World texture arrays (src/render/world_arrays.ts) and the merged world
-// batches built on them (rMergeWorldBatchGroups, step 6.6b).
+// batches built on them (rMergeWorldBatchGroups).
 
 import type { DataArrayTexture, Texture as ThreeTexture } from "three";
 import type { QuakeTexture } from "../../src/render/definitions.ts";

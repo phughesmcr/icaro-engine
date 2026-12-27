@@ -1,4 +1,4 @@
-// Fidelity finding F8: the Levels and Mods menus (Ironwail menu.c
+// The Levels and Mods menus (Ironwail menu.c
 // M_Menu_Maps_f, M_Menu_Mods_f and their list box)
 
 import type { ClientServices } from "../../../src/game-api/game_module.ts";

@@ -1,4 +1,4 @@
-// Seeded fuzzing of the message parsers (audit finding S10): random bytes and
+// Seeded fuzzing of the message parsers: random bytes and
 // mutations of valid messages. A case depends only on its seed and the corpus.
 
 import type { msgState } from "../../src/net/msg_read.ts";

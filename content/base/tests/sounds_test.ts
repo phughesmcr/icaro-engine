@@ -303,6 +303,28 @@ Deno.test("base sounds: bad descriptions and stray sources fail the build", () =
     "a tremolo that is a number",
   );
   assertThrows(
+    bad({ duration: 1, layers: [{ wave: "sine", freq: 1, vibrato: 5 }] }),
+    /vibrato must be an object/,
+    "a vibrato that is a number",
+  );
+  for (
+    const env of [
+      null,
+      "ab",
+      [[0, 1]], // one point
+      [[0, 1], null],
+      [[0, 1], [1, 0, 0]],
+      [[0, 1], ["1", 0]],
+      [[0, 1], [1, "0"]],
+    ]
+  ) {
+    assertThrows(
+      bad({ duration: 1, layers: [{ wave: "sine", freq: 1, env }] }),
+      /env must be a list of \[t, level\] pairs/,
+      "env " + JSON.stringify(env),
+    );
+  }
+  assertThrows(
     bad({ duration: 1, layers: [{ wave: "sine", freq: 1, length: 2 }] }),
     /within the clip/,
     "layer past the end",

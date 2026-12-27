@@ -195,8 +195,7 @@ Deno.test("session_child: a long op past its budget stops at a tic and answers w
     assert(r.ok === true, JSON.stringify(r));
     const progress = s.progress;
     const { paused, tic, text } = r.result;
-    assert(paused !== undefined, "no pause in " + text);
-    assertExists(paused);
+    assertExists(paused, "no pause in " + text);
     assert(tic === before.tic + 10 + paused.done, "the game stopped at " + tic);
     assert(paused.done > 0 && paused.done < 4320, "done " + paused.done);
     assert(paused.resume.length === 36, "a handle: " + paused.resume);
@@ -387,9 +386,9 @@ Deno.test("session_child: any other call drops a parked op and says so; a resume
     const args = { pos: [688, 480, 80], max_tics: 400, stop_on_enemy: false };
     const pause = async (op = "goto", a: Args = args) => {
       const r = await s.call(op, a, { budget_ms: 1 });
-      assert(r.ok === true && r.result.paused !== undefined, JSON.stringify(r));
+      assert(r.ok === true, JSON.stringify(r));
       const { paused, tic } = r.result;
-      assertExists(paused);
+      assertExists(paused, JSON.stringify(r));
       return { paused, tic };
     };
     const first = await pause();
@@ -816,7 +815,7 @@ Deno.test("session_child: a cancelled op's error says the tics it ran", async ()
       reply.id === id && reply.ok === false && reply.error === "cancelled",
       JSON.stringify(reply),
     );
-    assertExists(reply.ran);
+    assertExists(reply.ran, "no count of tics in " + JSON.stringify(reply));
     assert(
       Number.isInteger(reply.ran) && reply.ran > 0 && reply.ran < 72 * 60,
       "ran " + reply.ran,

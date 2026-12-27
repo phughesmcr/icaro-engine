@@ -562,9 +562,25 @@ Deno.test("sw: cache-urls caches what the page loaded, skipping foreign URLs and
     }
   }
 
-  // Junk messages are ignored
-  await w.lifecycle("message", { data: null });
-  await w.lifecycle("message", { data: { type: "cache-urls", urls: "x" } });
+  // Junk messages are ignored. A Set can be posted, and iterates as a list does.
+  const urls = [SCOPE + "src/host.js"];
+  const stored = cache.entries.size;
+  for (
+    const data of [
+      null,
+      "cache-urls",
+      {},
+      { type: "cache-urls" },
+      { type: "cache-urls", urls: new Set(urls) },
+      { urls },
+      { type: "other", urls },
+    ]
+  ) {
+    await w.lifecycle("message", { data });
+    if (cache.entries.size !== stored) fail("cached for " + Deno.inspect(data));
+  }
+  await w.lifecycle("message", { data: { type: "cache-urls", urls } });
+  if (!cache.entries.has(urls[0])) fail("a real message was ignored");
 });
 
 // Chromium keeps a response without Cache-Control heuristically fresh, so

@@ -290,7 +290,7 @@ Deno.test("sv_altnoclip 0: noclip keeps id's SV_AirMove (pitch ignored, upmove n
   });
 });
 
-// Fuzzed client messages (S10): svRunClients on a server running the base's
+// Fuzzed client messages: svRunClients on a server running the base's
 // start map, with the client on a fake driver that hands it the case.
 
 /** The commands a client sends, with arguments that stress their handlers */
@@ -1391,7 +1391,7 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
 });
 
 /**
- * Stage 5 PR 6's exact match: the server's moves (svReadClientMove) and the
+ * The exact match: the server's moves (svReadClientMove) and the
  * client's prediction of them (playerMove, which the driver shares)
  * leave the same float origin after every move, from the same start
  */
