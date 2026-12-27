@@ -2449,14 +2449,18 @@ Deno.test("csqc view: the weapon is held in front of the program's view, not the
 });
 
 /** What each view of `frames` runs of a program drew, looking along +x */
+// The player is off the ground, so that the eye isn't still climbing out of the
+// stair smoothing: how far it climbs a view is the time of the last frame that
+// ran here, and how far it has got is the views earlier tests drew.
 function weaponViews(calls: Call[], frames = 1, before?: (n: number) => void) {
   return withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
       load({ CSQC_Init: [], CSQC_UpdateView: calls });
       const saved = [cl.viewangles, cl.velocity, cl.punchangle] as const;
       const values = saved.map((v) => new Float32Array(v));
-      const paused = cl.paused;
+      const { paused, onground } = cl;
       try {
+        cl.onground = false;
         for (const v of saved) v.fill(0);
         cl.viewent.origin.fill(0);
         for (let n = 0; n < frames; n++) {
@@ -2468,6 +2472,7 @@ function weaponViews(calls: Call[], frames = 1, before?: (n: number) => void) {
       } finally {
         saved.forEach((v, i) => v.set(values[i]));
         cl.paused = paused;
+        cl.onground = onground;
       }
     }));
 }
@@ -2822,7 +2827,14 @@ Deno.test("csqc view: only four views a frame are drawn into targets, and a targ
       ];
       load({
         CSQC_Init: [],
-        CSQC_UpdateView: [...scene, ...scene, ...scene, ...scene, ...scene],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ...scene,
+          ...scene,
+          ...scene,
+          ...scene,
+          ...scene,
+        ],
       });
       clUpdateCSQCView();
       const views = log.filter((e) => typeof e === "object");
