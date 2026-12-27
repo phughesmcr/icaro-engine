@@ -24,6 +24,7 @@ import {
 import {
   type LobbyFetch,
   TURN_ALERT_REPEAT_MS,
+  TURN_ERROR_TEXT_MAX,
   TURN_USAGE_TTL_MS,
 } from "../worker/src/turn_budget.ts";
 import {
@@ -303,12 +304,20 @@ Deno.test("Cloudflare lobby: the alarm drops silent hosts and stops once no sock
   assertEqual(ctx.alarm, null, "no alarm with no sockets");
 });
 
-// The analytics secrets, and a fetch that answers the usage query with
-// `bytes` and passes everything else to `mint`
+// The analytics secrets
 const BUDGET_ENV = {
   TURN_ANALYTICS_ACCOUNT_ID: "account",
   TURN_ANALYTICS_API_TOKEN: "analytics",
 };
+/** Everything that TURN needs */
+const TURN_ENV = {
+  ...BUDGET_ENV,
+  TURN_KEY_ID: "id",
+  TURN_KEY_API_TOKEN: "token",
+};
+
+// A fetch that answers the usage query with `bytes` and passes everything else
+// to `mint`
 function withUsage(mint: LobbyFetch, bytes = () => 0): LobbyFetch {
   return (url, init) =>
     url.endsWith("/graphql") ?
@@ -1031,4 +1040,168 @@ Deno.test("Cloudflare lobby: TURN stops at the usage cap, and when usage is unkn
     assertEqual(failed.n, 0, "unknown usage");
   }
   assertEqual(minted, 2, "nothing minted without usage");
+});
+
+// What the Worker is given isn't always what it expects: a secret left empty,
+// or an answer or stored value of the wrong type
+
+Deno.test("Cloudflare lobby: a byte count that isn't one stops TURN", async () => {
+  let minted = 0;
+  const mint = () => {
+    minted++;
+    return Promise.resolve(Response.json({
+      iceServers: [{ urls: ["turn:turn.example:3478"], username: "u" }],
+    }));
+  };
+  // Each as JSON; most would pass as under the cap if they were compared with
+  // it. 1e999 parses as Infinity.
+  const counts = [
+    '"0"',
+    '""',
+    "null",
+    "true",
+    "[]",
+    "[1]",
+    "{}",
+    "-1",
+    "1e999",
+  ];
+  for (const count of [...counts, null]) {
+    const sum = count === null ? "{}" : `{"egressBytes":${count}}`;
+    const answer =
+      `{"data":{"viewer":{"accounts":[{"callsTurnUsageAdaptiveGroups":[{"sum":${sum}}]}]}}}`;
+    const core = new LobbyCore(new FakeContext(), TURN_ENV, {
+      fetch: (url, init) =>
+        url.endsWith("/graphql") ?
+          Promise.resolve(new Response(answer)) :
+          withUsage(mint)(url, init),
+      now: () => 0,
+    });
+    assertEqual(await mintedCount(core, "10.0.0.1", "host"), 0, sum);
+  }
+  assertEqual(minted, 0, "nothing minted");
+});
+
+Deno.test("Cloudflare lobby: an empty usage list is zero bytes, unless the answer has errors", async () => {
+  // no errors field, null, and an empty list are an answer without errors
+  const cases: [errors: unknown, minted: number][] = [
+    [undefined, 1],
+    [null, 1],
+    [[], 1],
+    [[{ message: "bad" }], 0],
+    [{ message: "bad" }, 0],
+    [{}, 0],
+    ["bad", 0],
+    ["", 0],
+    [false, 0],
+    [0, 0],
+  ];
+  for (const [errors, minted] of cases) {
+    const core = new LobbyCore(new FakeContext(), TURN_ENV, {
+      fetch: (url) =>
+        Promise.resolve(Response.json(
+          url.endsWith("/graphql") ?
+            {
+              data: {
+                viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [] }] },
+              },
+              errors,
+            } :
+            {
+              iceServers: [{ urls: ["turn:turn.example:3478"], username: "u" }],
+            },
+        )),
+      now: () => 0,
+    });
+    assertEqual(
+      await mintedCount(core, "10.0.0.1", "host"),
+      minted,
+      "errors: " + JSON.stringify(errors),
+    );
+  }
+});
+
+Deno.test("Cloudflare lobby: an empty TURN or analytics secret means STUN only, and asks for nothing", async () => {
+  for (
+    const name of [
+      "TURN_KEY_ID",
+      "TURN_KEY_API_TOKEN",
+      "TURN_ANALYTICS_ACCOUNT_ID",
+      "TURN_ANALYTICS_API_TOKEN",
+    ]
+  ) {
+    const urls: string[] = [];
+    const core = new LobbyCore(new FakeContext(), { ...TURN_ENV, [name]: "" }, {
+      fetch: (url) => {
+        urls.push(url);
+        return Promise.resolve(Response.json({}));
+      },
+      now: () => 0,
+    });
+    assertEqual(await mintedCount(core, "10.0.0.1", "host"), 0, name);
+    assertEqual(urls.join(), "", name + ": no request");
+  }
+});
+
+Deno.test("Cloudflare lobby: a socket whose stored session id isn't a string is closed", async () => {
+  const ctx = new FakeContext();
+  const first = new LobbyCore(ctx, {}, { now: () => 0 });
+  const hostWs = await connect(first, "10.0.0.1");
+  await first.message(hostWs, frame(LOBBY_HOST, {}));
+  const record = savedRecord(hostWs);
+
+  for (const sid of [7, null, ["a"], undefined]) {
+    const ws = new FakeHibernatableSocket();
+    ws.serializeAttachment({ sid, record });
+    const woken = new FakeContext();
+    woken.acceptWebSocket(ws);
+    const core = new LobbyCore(woken, {}, { now: () => 0 });
+    assertEqual(ws.closed?.code, 1011, "closed: " + ws.attachment);
+    assertEqual(core.lobby.sessions.size, 0, "no session: " + ws.attachment);
+    assertEqual(core.lobby.rooms.size, 0, "no room: " + ws.attachment);
+  }
+});
+
+/** The alerts posted when the usage check gets `answer`, for a given ctx */
+async function alertsFor(ctx: FakeContext, answer: Response) {
+  const posts: { text: string; content: string }[] = [];
+  const core = new LobbyCore(ctx, {
+    ...TURN_ENV,
+    ALERT_WEBHOOK_URL: "https://hooks.example.test/alert",
+  }, {
+    fetch: (url, init) => {
+      if (url.endsWith("/graphql")) return Promise.resolve(answer);
+      posts.push(alertBody(init));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    },
+    now: () => 0,
+  });
+  assertEqual(await mintedCount(core, "10.0.0.1", "host"), 0, "TURN is off");
+  return posts;
+}
+
+Deno.test("Cloudflare lobby: a stored alert whose expiry isn't a number doesn't hold back the next", async () => {
+  for (const until of ["9999999999999", true, [1], null, undefined]) {
+    const ctx = new FakeContext();
+    ctx.storage.kv.put("alert:check", { until });
+    const failed = () => new Response("no", { status: 500 });
+    assertEqual((await alertsFor(ctx, failed())).length, 1, String(until));
+    // it was replaced by one that does
+    assertEqual((await alertsFor(ctx, failed())).length, 0, "once a day");
+  }
+});
+
+Deno.test("Cloudflare lobby: a long error from the usage API is cut short in the alert", async () => {
+  const errorOf = async (message: string) => {
+    const [post] = await alertsFor(
+      new FakeContext(),
+      Response.json({ data: null, errors: [{ message }] }),
+    );
+    return post.content;
+  };
+  const longest = "x".repeat(TURN_ERROR_TEXT_MAX);
+  assert((await errorOf(longest)).includes("(" + longest + ")"), "kept whole");
+  const cut = await errorOf(longest + "y".repeat(10_000));
+  assert(cut.includes("(" + longest + ")"), "cut at the limit: " + cut);
+  assert(cut.length < 2000, "within Discord's limit: " + cut.length);
 });
