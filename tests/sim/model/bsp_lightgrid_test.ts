@@ -4,6 +4,7 @@
 import { assertEqual, assertExists, assertNear } from "../../support/assert.ts";
 import { handPack } from "../../support/hand_pack.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
+import type { SyntheticMap } from "../../../tools/formats/synthetic_bsp.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { parseLightGrid, sampleLightGrid } = await import(
@@ -21,7 +22,7 @@ const { mod_lightgrid } = await import(
 );
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
@@ -164,7 +165,7 @@ let mapSerial = 0;
 
 function loadMap(lump: Uint8Array): Model {
   const name = "maps/__grid_" + (mapSerial++) + ".bsp";
-  const map = {
+  const map: SyntheticMap = {
     ...smallMap(),
     lighting: new Uint8Array(128).fill(30),
     bspx: [["LIGHTGRID_OCTREE", lump]],

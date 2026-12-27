@@ -43,7 +43,7 @@ that two branches adding entries rarely touch the same lines:
   pinned `full.zip` or `lite.zip` (`LQ_RELEASES` in [src/platform/librequake_release.ts](src/platform/librequake_release.ts)) when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
   The tests, benchmarks and servers use the same files, which `deno task fetch-data`
-  (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
+  (`tools/fetch_data.ts`) puts in `librequake/` of the data folder outside the
   repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
   repository or the deployed client
   ([docs/wiki/games.md](docs/wiki/games.md#librequake) covers hosting).
@@ -82,16 +82,16 @@ Software's art.
   `static/apple-touch-icon.png`, `static/splash/*.png`,
   `static/backdrop-{wide,tall}.png` and `static/icaro.woff` are not in the repository: the build and the
   development server draw them
-  ([content/base/gen/launcher_art.js](content/base/gen/launcher_art.js)) and the client
+  ([content/base/gen/launcher_art.ts](content/base/gen/launcher_art.ts)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start map through the base's palette,
   `content/base/gfx/palette.lmp`, which is Quake's (above). The font is the
-  base's own small lettering (`content/base/gen/webfont.js`), drawn for Icaro.
+  base's own small lettering (`content/base/gen/webfont.ts`), drawn for Icaro.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row
   under LibreQuake, which Icaro adds above the game's rows while in a game, in plain
   block letters drawn for Icaro as a text bitmap and built into the engine pak
-  (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
+  (`content/base/gen/engine_pak.ts`). Icaro's own, under the repository's licence. The
   other menu rows and graphics come from the loaded game data; under Quake, so do
   the letters of Continue, taken from its menu picture as it is drawn.
 - **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**

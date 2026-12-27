@@ -1,7 +1,7 @@
 // The game registry (src/games/registry.ts): registration, and which game the
 // mounted paks choose, and whether the base counts as id's data, over a base
 // that has no icaro-module.txt. The search
-// path only grows, so the tests run in order; content/base/tests/wiring_test.js has the
+// path only grows, so the tests run in order; content/base/tests/wiring_test.ts has the
 // same over Icaro's base.
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
@@ -23,7 +23,7 @@ import {
   comLoadPackFile,
 } from "../../src/fs/game_files.ts";
 import { BASE_PATH_ID } from "../../src/fs/pak_format.ts";
-import { Pak_Write } from "../../tools/formats/pak.js";
+import { Pak_Write } from "../../tools/formats/pak.ts";
 
 comSetContent(gameContent);
 

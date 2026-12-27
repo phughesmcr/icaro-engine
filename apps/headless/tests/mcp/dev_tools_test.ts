@@ -631,7 +631,7 @@ Deno.test("dev profile: deno task agent-mcp-dev serves on stdio and ends its ses
 });
 
 // A browser session's screenshot, answered by a stand-in child (CI has no
-// Chromium; tools/tests/dev_browser_test.js runs the real one): the image
+// Chromium; tools/tests/dev_browser_test.ts runs the real one): the image
 // follows the text, and the structured output has the text's facts.
 Deno.test("dev profile: screenshot's image follows its text", async () => {
   const png = "iVBORw0KGgo=";

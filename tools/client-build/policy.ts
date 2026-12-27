@@ -3,8 +3,8 @@
 // CD rips, certs) can't get in, and every file that lands in dist/ goes
 // through a deny check as a second guard.
 
-import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
-import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.ts";
+import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.ts";
 import { LOOSE_LISTING_FILE } from "../../src/fs/pak_format.ts";
 
 /**

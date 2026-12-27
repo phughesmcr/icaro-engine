@@ -14,6 +14,10 @@ import type { QuakeTexture } from "../../../src/render/definitions.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
 import type { AliasHdr } from "../../../src/sim/model/types_alias.ts";
 import type { Texture } from "../../../src/sim/model/types_brush.ts";
+import type {
+  SyntheticMap,
+  SyntheticTexture,
+} from "../../../tools/formats/synthetic_bsp.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -39,7 +43,7 @@ const { comAddPack, comEnsureFile, comFindFile, comReleaseFile } = await import(
 );
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
-  "../../../tools/formats/synthetic_bsp.js"
+  "../../../tools/formats/synthetic_bsp.ts"
 );
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../../support/render_bind.ts"
@@ -139,15 +143,9 @@ function addLazyFiles(
 
 let serial = 0;
 
-interface MapFixture extends ReturnType<typeof smallMap> {
-  textures: {
-    name: string;
-    flags: number;
-    width?: number;
-    height?: number;
-    pixels?: Uint8Array;
-  }[];
-  lighting?: Uint8Array;
+/** A map with textures */
+interface MapFixture extends SyntheticMap {
+  textures: SyntheticTexture[];
 }
 
 // smallMap with the given texture names, face 0 on the first. Returns the
