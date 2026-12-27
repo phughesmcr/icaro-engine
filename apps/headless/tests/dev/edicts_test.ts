@@ -263,6 +263,29 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
   }
 });
 
+// goto waits while the lift under the player moves, however slowly (macros.ts):
+// at this speed it comes no nearer for longer than a walk may be stuck
+Deno.test("dev edicts: goto rides a lift that was made slow", async () => {
+  const s = await dev_open();
+  try {
+    await s.map("lq_e4m4");
+    await s.request("cmd", { text: "god" });
+    await s.request("cmd", { text: "notarget" });
+    await edicts(s).set(48, { speed: 3 });
+    await s.request("cmd", { text: "setpos -1496 -344 -311" });
+    await s.request("cmd", { text: "noclip" }); // setpos turned it on
+    const walked = await s.request("goto", {
+      pos: [-1496, -344, -200],
+      ents: 0,
+      stop_on_enemy: false,
+    });
+    const { text } = walked as { text: string };
+    assert(/^goto \S+: arrived /.test(text), text.split("\n")[0]);
+  } finally {
+    await s.close();
+  }
+});
+
 // dev_run_test.ts checks nothing the game or the servers import reaches
 // apps/headless/dev/
 Deno.test("dev edicts: loading them registers no command or cvar", async () => {

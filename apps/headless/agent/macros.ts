@@ -595,10 +595,14 @@ function agentGotoMonsterNear() {
   return 0;
 }
 
+function agentGotoAt(): string {
+  return " at " + Math.round(gotoMe[0]) + "," + Math.round(gotoMe[1]) +
+    "," + Math.round(gotoMe[2]);
+}
+
 // "blocked by #id door (needs the gold key)" from the graph's own data
 function agentGotoBlocked(k: number): string {
-  const at = " at " + Math.round(gotoMe[0]) + "," + Math.round(gotoMe[1]) +
-    "," + Math.round(gotoMe[2]);
+  const at = agentGotoAt();
   // A monster in the way (one that doesn't attack: notarget, or asleep)
   const m = agentGotoMonsterNear();
   if (m > 0) {
@@ -623,8 +627,12 @@ function agentGotoBlocked(k: number): string {
     return "blocked" + at +
       " (the next goto tries another way; or jump, or step and look around)";
   }
+  return agentGotoBlockedBy(e, at);
+}
 
-  const rec = agentStore.navGraph!.ents[e]; // e >= 0: agentGotoLinkEnt had a graph
+// The same for entity e of the graph, which the next plans go around
+function agentGotoBlockedBy(e: number, at: string): string {
+  const rec = agentStore.navGraph!.ents[e]; // agentGotoLinkEnt had a graph
   const num = agentGraphEntEdict(rec);
   agentGotoAvoid(e, num);
   agentGotoApplyAvoid();
@@ -637,6 +645,10 @@ function agentGotoBlocked(k: number): string {
 // " (needs the gold key)" and the like, from the walk graph's record of a door
 // or plat
 function agentOpensText(rec: NavOpenable): string {
+  // In a pit deeper than the lift goes, where it can't be boarded
+  if (rec.classname === "func_plat" && gotoMe[2] < rec.mins[2] - rec.drop) {
+    return " (it stops above you: try another target)";
+  }
   switch (rec.opens) {
     case "gold_key":
       return " (needs the gold key)";
@@ -999,8 +1011,16 @@ async function agentGotoNow(
         } else if (stuck === 2 && ++replans <= 3) {
           agentSteerRelearn();
           gotoFrom.set(gotoMe);
+          // The plan replaces gotoK's link. Under a lift that is up there may
+          // be no other path, and then the lift is what blocks
+          const lift = riding ? agentGotoLinkEnt(gotoK) : -1;
           if (agentGotoPlan() === false) {
-            why = ends("no_path", GOTO_NO_PATH);
+            if (lift < 0) {
+              why = ends("no_path", GOTO_NO_PATH);
+            } else {
+              why = ends("blocked", agentGotoBlockedBy(lift, agentGotoAt()));
+              gotStuck = true;
+            }
             break;
           }
         } else {
