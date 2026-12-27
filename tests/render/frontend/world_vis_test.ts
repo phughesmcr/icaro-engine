@@ -1,8 +1,9 @@
 // The world's visibility (src/render/frontend/world_vis.ts, as world_fill.ts
 // runs it for a pass) against a reference copy of the rule it had in the
-// renderer before stage 6 PR 3 (GLQuake's R_MarkLeaves and
-// R_RecursiveWorldNode, and world_meshes.ts rSetWorldBatchVisibility), on E1M1 when id1 is in the data folder, on
-// LibreQuake's lq_e1m1 when it is fetched, and always on a synthetic map.
+// renderer before it moved here (GLQuake's R_MarkLeaves and
+// R_RecursiveWorldNode, and world_meshes.ts rSetWorldBatchVisibility), on E1M1
+// when id1 is in the data folder, on LibreQuake's lq_e1m1 when it is fetched,
+// and always on a synthetic map.
 // No map data is copied into the test: the reference runs on the loaded map.
 import { assert, assertEquals } from "@std/assert";
 import { handPack } from "../../support/hand_pack.ts";

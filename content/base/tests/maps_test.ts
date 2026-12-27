@@ -595,6 +595,16 @@ Deno.test("base maps: Room_Parse refuses a bad description", () => {
     { exit: { map: "next", mins: [0, 0, 0], maxs: [16, 16, 4096] } },
     /exit must be/,
   );
+  bad({ exit: null }, /exit\.map/);
+  bad({ exit: { map: 5, mins: [0, 0, 0], maxs: [16, 16, 16] } }, /exit\.map/);
+  bad(
+    { exit: { map: "next", mins: [-16, 0, 0], maxs: [16, 16, 16] } },
+    /exit must be/,
+  );
+  bad(
+    { exit: { map: "next", mins: [16, 0, 0], maxs: [16, 16, 16] } },
+    /exit must be/,
+  ); // flat
   bad({ spawns: [[4, 256, 24]] }, /spawns\[0\]\[0\]/); // inside the wall
   bad({ spawns: [[160, 256, 24]] }, /spawns\[0\] is too near/); // too near the start
   bad({ spawns: [[256, 64, 24], [320, 64, 24]] }, /spawns\[1\] is too near/); // too near each other

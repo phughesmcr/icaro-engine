@@ -1,10 +1,9 @@
-// Phase 4E: the engine boots and
-// runs a map with a stub GameModule (src/game-api/game_module.ts) and no src/games/
-// code. The test brings the server up as apps/room-server/game_server.ts's
-// Host_Init_Server does, minus the network, with no ClientHost
-// (src/host/client_port.ts), so it is a dedicated server. The map is Icaro's
-// base's (docs/wiki/base-content.md), so no data folder is needed. The stub's
-// progs.dat is built here in memory: the engine's field layout (EntVars and
+// The engine boots and runs a map with a stub GameModule
+// (src/game-api/game_module.ts) and no src/games/ code. The test brings the
+// server up as apps/room-server/game_server.ts's Host_Init_Server does, minus
+// the network, with no ClientHost (src/host/client_port.ts), so it is a
+// dedicated server. The map is Icaro's base's (docs/wiki/base-content.md), so
+// no data folder is needed. The stub's progs.dat is built here in memory: the engine's field layout (EntVars and
 // GlobalVars from progdefs.ts), empty functions for every entry point the
 // server calls, a worldspawn and a StartFrame that counts frames. A second test
 // walks this file's import graph and fails if it reaches src/games/.

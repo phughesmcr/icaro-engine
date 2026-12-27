@@ -20,7 +20,7 @@ const {
 } = await import("../game_server.ts");
 const common = await import("../../../src/console/args.ts");
 common.comSetContent(quakeContent);
-const { Room_IsRogue } = await import(
+const { DEFAULT_MAX_PLAYERS, Room_IsRogue } = await import(
   "../../../src/games/shared/room_config.ts"
 );
 const { GD_BaseGameDirectory, GD_GameBaseDirectory, GD_ICARO_DIR } =
@@ -478,6 +478,16 @@ Deno.test("parseArgs: -condebug reaches the engine's argv only when given", () =
   assertEqual(gameArgv(on).includes("-condebug"), true, "in the game argv");
   const off = parseArgs(["-map", "start"], createConfig());
   assertEqual(gameArgv(off).includes("-condebug"), false, "off by default");
+});
+
+Deno.test("-maxclients is held to 1 and the most a server takes", () => {
+  const max = (n: string) =>
+    parseArgs(["-maxclients", n], createConfig()).maxClients;
+  assertEqual(max("6"), 6, "a count");
+  assertEqual(max("0"), 1, "0");
+  assertEqual(max("-3"), 1, "negative");
+  assertEqual(max("999"), ROOM_MAX_PLAYERS, "too many");
+  assertEqual(max("many"), DEFAULT_MAX_PLAYERS, "not a number");
 });
 
 Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {

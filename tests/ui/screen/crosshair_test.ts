@@ -1,6 +1,5 @@
-// Port-inventory gap G5: GLQuake's crosshair (gl_screen.c SCR_UpdateScreen)
-// is drawn at the centre of scrVrect, and shows
-// during demo playback.
+// GLQuake's crosshair (gl_screen.c SCR_UpdateScreen) is drawn at the centre of
+// scrVrect, and shows during demo playback.
 
 import { assertEqual, assertExists } from "../../support/assert.ts";
 import { stubGlobal } from "../../support/stub_global.ts";

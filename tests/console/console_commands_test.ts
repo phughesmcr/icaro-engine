@@ -1,5 +1,5 @@
-// setpos, viewpos, condump, bindlist and writeconfig (fidelity finding F13),
-// against QuakeSpasm's host_cmd.c, cl_main.c, console.c and keys.c and
+// setpos, viewpos, condump, bindlist and writeconfig, against
+// QuakeSpasm's host_cmd.c, cl_main.c, console.c and keys.c and
 // Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
 // registration and the trust flags are the real ones. The server runs in its
 // Worker with the dev entry, whose eval reads and writes the server's state.

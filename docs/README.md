@@ -30,7 +30,7 @@ Code cites these.
 ## Deleted documents
 
 Finished plans, audits, browser checks and measurement reports are deleted, not
-archived. The wiki and some tests still name a few of them, or number their items
+archived. The wiki still names a few of them, or numbers their items
 ("step 6.6", findings such as F8). Read one, or list them, at the
 last commit that had them:
 

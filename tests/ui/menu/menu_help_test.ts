@@ -1,5 +1,5 @@
-// Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
-// limit rows) against WinQuake/menu.c.
+// The Help screen and Game Options' frag and time limit rows, against
+// WinQuake/menu.c.
 
 import { Pak_Write } from "../../../tools/formats/pak.ts";
 import type {

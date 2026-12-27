@@ -1,5 +1,4 @@
-// draw_init.ts: Draw_Init stamps "(gl 1.00) 1.09" onto gfx/conback.lmp
-// (port-inventory gap G7).
+// draw_init.ts: Draw_Init stamps "(gl 1.00) 1.09" onto gfx/conback.lmp.
 
 import type { D2DTexture } from "../../src/platform/ports/draw2d_port.ts";
 import { assertEqual, assertExists } from "../support/assert.ts";

@@ -17,7 +17,11 @@ import {
   guestRunQc,
   guests,
 } from "../../../tests/support/guests.ts";
-import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
+import {
+  comAddPack,
+  comLoadFileAsString,
+  comOpenBlobPak,
+} from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { SOLID_NOT, SOLID_PORTAL } from "../../../src/sim/limits.ts";
@@ -424,6 +428,14 @@ Deno.test("portal: the sprite is opaque, so all of the hole shows the far side",
     assertEqual(row[14], fill, "frame " + k + ": the fill inside");
   }
   assertEqual(bytes.length, 36 + 2 * (20 + n * n), "two frames and no more");
+});
+
+Deno.test("portal: the pak's autoexec.cfg binds the second portal", () => {
+  assertEqual(
+    comLoadFileAsString("autoexec.cfg"),
+    readFileSync(PORTAL_DIR + "autoexec.cfg", "utf8"),
+    "the committed file",
+  );
 });
 
 Deno.test("portal: progs.src is the base's QuakeC, then portal.qc", () => {

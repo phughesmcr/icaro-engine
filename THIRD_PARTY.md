@@ -131,7 +131,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
   features: the headers of `fog.ts`, `sky.ts`, `md5_mesh.ts`,
   `entity_alpha.ts`, `screen_warp.ts`, `gamma.ts`, `image.ts`,
-  `qc_sprintf.ts`, `default_cfg.ts`, `unicode_translit.js`, `output.ts`,
+  `qc_sprintf.ts`, `default_cfg.ts`, `unicode_translit.ts`, `output.ts`,
   `waterfx_worklet.ts` and `dlight_clusters.ts` (its clustered dynamic lights, at
   commit d5979e2) cite it, as do comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
@@ -182,7 +182,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   [`pr_cmds.c`](https://github.com/id-Software/Quake/blob/bf4ac424ce754894ac8f1dae6a3981954bc9852d/WinQuake/pr_cmds.c)
   is GPL version 2 or later). Source:
   [DarkPlacesEngine/darkplaces](https://github.com/DarkPlacesEngine/darkplaces).
-- **Unidecode tables.** `unicode_translit.js` is the table from Ironwail's
+- **Unidecode tables.** `unicode_translit.ts` is the table from Ironwail's
   [`unicode_translit.h`](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/unicode_translit.h),
   which is generated with the Python `unidecode` package. Licence:
   [GPL version 2 or later](https://github.com/avian2/unidecode/blob/158ec2c7e7b5d4bc7894cb2a99e050cdf3229c48/README.rst#copyright)

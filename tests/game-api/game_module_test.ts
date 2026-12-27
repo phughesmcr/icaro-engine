@@ -1,4 +1,4 @@
-// Phase 4A: the host takes Quake's parts from its GameModule (game.ts) and its
+// The host takes Quake's parts from its GameModule (game.ts) and its
 // manifest (manifest.ts) instead of importing them, and gives each to the
 // engine code that uses it.
 
@@ -148,7 +148,7 @@ function serverChains(
   });
 }
 
-Deno.test("each game's manifest loads nothing of the server (stage 4 PR 12b)", () => {
+Deno.test("each game's manifest loads nothing of the server", () => {
   const graph = analyse();
   const entry = 'import "../../src/games/quake/manifest.ts";\n' +
     'import "../../src/games/icaro/manifest.ts";\n';

@@ -1062,7 +1062,7 @@ Deno.test("unscaled ticks still cap at 100 ms", () => {
   });
 });
 
-// Netcode metrics (Phase 9 step 9.3)
+// Netcode metrics
 
 /** A svc_playerinfo, as clParsePlayerInfo hands it over */
 function playerInfo(playernum: number, origin: Vec3Read) {
@@ -2204,8 +2204,7 @@ Deno.test("clRotateMoves turns the commands the server has not answered, and is 
   clResetPrediction();
 });
 
-// From prediction_nq_test.ts, whose NetQuake walk differentials stage 5 PR 6
-// retired: the server moves walking players by pmove
+// The server moves walking players by pmove
 
 /** An angle read back the way svReadClientMove does */
 function netAngle(f: number) {

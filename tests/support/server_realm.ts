@@ -1,6 +1,6 @@
 // A server-only realm: the server booted with no client in the process, as
 // hostInit does with no ClientHost, but with the server's registrar
-// (svInitCommands and svInitClientCommands, stage 4 PR 9a) in place of the
+// (svInitCommands and svInitClientCommands) in place of the
 // page's. The page's own commands (map, changelevel, save, load, restart)
 // aren't registered: a test calls their server half (svMapSpawn and the rest).
 // Players join as peers (net_driver.ts serverPeer). Each test file boots one.

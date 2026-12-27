@@ -143,7 +143,7 @@ Deno.test("the Touch Controls Aim Assist slider goes by sv_aim", async () => {
   }
 });
 
-// Weapon wheel geometry and the overlay-button rule (port-roadmap items 11, 12)
+// Weapon wheel geometry and the overlay-button rule
 const IN = 30;
 
 const OUT = 190;

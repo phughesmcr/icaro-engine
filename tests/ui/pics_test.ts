@@ -1,6 +1,6 @@
 // pics.ts: the CSQC pics (drawSubPicScaled, drawCachePicQC, after Ironwail's
 // gl_draw.c and pr_cmds.c) against the 2D command list they append to, and the
-// conback's version stamp (port-inventory gap G7: Draw_CharToConback).
+// conback's version stamp (Draw_CharToConback).
 
 import type { D2DImage, GLPic } from "../../src/platform/ports/draw2d_port.ts";
 import {

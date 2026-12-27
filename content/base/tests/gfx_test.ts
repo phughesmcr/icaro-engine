@@ -430,6 +430,8 @@ Deno.test("wad: bad names, types and duplicates are refused", () => {
   for (const bad of bads) {
     throws(() => Wad_Write([lump(bad)]), /bad lump name/, JSON.stringify(bad));
   }
+  // a number matches the pattern as text, as a name read from JSON may be
+  throws(() => Wad_Write([lump(JSON.parse("5"))]), /bad lump name/, "5");
   assertEqual(
     Wad_Write([lump("x".repeat(15))]).length > 0,
     true,

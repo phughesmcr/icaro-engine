@@ -3,7 +3,7 @@
 A test goes in the test file of the module it covers, `tests/<folder>/<module>_test.ts` for `src/<folder>/<module>.ts`; `tools/tests/test_layout_test.ts` checks the name. Run one file with `deno test --no-check --preload=tests/support/preload.ts --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.ts`.
 
 - Asserts come from `@std/assert` and structure from `@std/testing`. `tests/support/assert.ts` keeps wrappers that are stricter than `@std/assert` for the older call sites (its header says how).
-- Files under `tests/` are TypeScript. Those converted from JavaScript start with `// @ts-nocheck`; remove it a folder at a time, fixing what `deno task check` then reports.
+- Files under `tests/` are TypeScript, and `deno task check` type-checks them: don't add `// @ts-nocheck`.
 - Tests of `apps/<app>/` modules live in `apps/<app>/tests/`, mirroring the app's folders (`src/` dropped).
 - Shared helpers and fakes go in `tests/support/`; data goes in a `fixtures/` folder beside its test. Restore cvars in `finally`.
 - A server test with no client boots `tests/support/server_realm.ts` (the server as its Worker runs it, with the server's registrar) once per file, and its players join as peers (`net_driver.ts` `serverPeer`, `loopbackPeer`). Tests of how the client reads what a server sends go in the client module's test file.
