@@ -6,7 +6,7 @@ import { parse } from "@babel/parser";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
-/** What the walk reads of tools/layer_graph.js's analyse() */
+/** What the walk reads of tools/layer_graph.ts's analyse() */
 interface ImportGraph {
   files: string[];
   edges: { from: string; to: string }[];
