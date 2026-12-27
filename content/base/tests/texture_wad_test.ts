@@ -5,10 +5,12 @@
 import {
   assert,
   assertEqual,
+  assertExists,
   assertThrows,
 } from "../../../tests/support/assert.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { WadLump } from "../gen/lump.ts";
 import { Maptex_All, MAPTEX_MIPLEVELS } from "../gen/maptex.ts";
 import {
   TEXTURE_WAD_PATH,
@@ -19,8 +21,16 @@ import { WAD_TYP_MIPTEX } from "../../../tools/formats/wad.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** The lumps of a WAD2: [ { name, type, data } ], in directory order */
-function readWad(wad) {
+/** What is read here of TrenchBroom's GameConfig.cfg */
+interface GameConfig {
+  tags: {
+    brush: { material?: string }[];
+    brushface: { pattern: string }[];
+  };
+}
+
+/** The lumps of a WAD2, in directory order */
+function readWad(wad: Uint8Array): WadLump[] {
   const view = new DataView(wad.buffer, wad.byteOffset, wad.byteLength);
   assertEqual(
     String.fromCharCode(wad[0], wad[1], wad[2], wad[3]),
@@ -29,7 +39,7 @@ function readWad(wad) {
   );
   const count = view.getInt32(4, true);
   const dir = view.getInt32(8, true);
-  const lumps = [];
+  const lumps: WadLump[] = [];
   for (let i = 0; i < count; i++) {
     const e = dir + i * 32;
     const pos = view.getInt32(e, true);
@@ -66,15 +76,16 @@ Deno.test("texture wad: holds the surfaces, liquids, sky and tool textures", () 
 });
 
 Deno.test("texture wad: the editor's tool tags name textures it holds", () => {
-  const config = JSON.parse(readFileSync(
+  const config: GameConfig = JSON.parse(readFileSync(
     ROOT + "content/trenchbroom/Icaro/GameConfig.cfg",
     "utf8",
   ));
   const names = Maptex_All().map((t) => t.name);
   const tags = config.tags.brushface.map((t) => t.pattern);
   assertEqual(tags.sort().join(), "clip,skip", "face tags");
-  const brush = config.tags.brush.filter((t) => t.material !== undefined);
-  for (const name of [...tags, ...brush.map((t) => t.material)]) {
+  const brush = config.tags.brush.map((t) => t.material)
+    .filter((name) => name !== undefined);
+  for (const name of [...tags, ...brush]) {
     assert(names.includes(name), name + " is in icaro.wad");
   }
 });
@@ -85,7 +96,7 @@ Deno.test("texture wad: each lump is a miptex with its four mips", () => {
   const textures = new Map(Maptex_All().map((t) => [t.name, t]));
   for (const lump of readWad(TextureWad_Build())) {
     const tex = textures.get(lump.name);
-    assert(tex !== undefined, lump.name + " is a map texture");
+    assertExists(tex, lump.name + " is a map texture");
     assertEqual(lump.type, WAD_TYP_MIPTEX, lump.name + " type");
     const d = lump.data;
     const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
@@ -122,7 +133,9 @@ Deno.test("texture wad: each lump is a miptex with its four mips", () => {
 });
 
 Deno.test("texture wad: the sky's near layer has clear and cloudy parts, its far layer no hole", () => {
-  const sky = Maptex_All().find((t) => t.name === "sky_icaro").mips[0];
+  const tex = Maptex_All().find((t) => t.name === "sky_icaro");
+  assertExists(tex, "sky_icaro");
+  const sky = tex.mips[0];
   let clear = 0;
   for (let y = 0; y < 128; y++) {
     for (let x = 0; x < 128; x++) {
